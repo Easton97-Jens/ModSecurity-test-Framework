@@ -2,8 +2,18 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-CONNECTOR_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
-REPO_ROOT=$(CDPATH='' cd -- "$CONNECTOR_DIR/../.." && pwd)
+
+missing_dependency() {
+    reason=$1
+    echo "haproxy_htx_runtime: BLOCKED - $reason" >&2
+    exit 77
+}
+
+REPO_ROOT=${CONNECTOR_ROOT:-}
+[ -n "$REPO_ROOT" ] || missing_dependency "CONNECTOR_ROOT is required explicitly"
+[ -d "$REPO_ROOT" ] || missing_dependency "Connector root is not an existing directory: $REPO_ROOT"
+REPO_ROOT=$(CDPATH='' cd -- "$REPO_ROOT" && pwd)
+CONNECTOR_DIR="$REPO_ROOT/connectors/haproxy"
 BUILD_ROOT=${BUILD_ROOT:-${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ModSecurity-conector-build}
 HAPROXY_BIN=${HAPROXY_BIN:-$BUILD_ROOT/haproxy-htx-runtime-smoke/overlay-build/worktree/haproxy}
 RUNTIME_ROOT=${RUNTIME_ROOT:-$BUILD_ROOT/haproxy-htx-runtime-smoke}
@@ -14,7 +24,6 @@ PYTHON_BIN=${PYTHON:-python3}
 HELPER="$SCRIPT_DIR/haproxy_htx_smoke_helper.py"
 CONTRACT_PARSER="$CONNECTOR_DIR/htx-overlay/version_contract.py"
 CONTRACT_FILE="$CONNECTOR_DIR/htx-overlay/version-contract.json"
-HAPROXY_HTX_VERSION=$("$PYTHON_BIN" "$CONTRACT_PARSER" --contract "$CONTRACT_FILE" --field version)
 SUMMARY="$RUNTIME_ROOT/runtime-summary.txt"
 VERSION_FILE="$RUNTIME_ROOT/haproxy-version.txt"
 UPSTREAM_LOG="$RUNTIME_ROOT/upstream-requests.jsonl"
@@ -31,18 +40,16 @@ haproxy_pid=
 sync_upstream_pid=
 streaming_client_pid=
 
-missing_dependency() {
-    reason=$1
-    echo "haproxy_htx_runtime: BLOCKED - $reason" >&2
-    exit 77
-}
-
 if [ ! -d "$FRAMEWORK_ROOT" ]; then
     missing_dependency "Framework root is not an existing directory: $FRAMEWORK_ROOT"
 fi
 FRAMEWORK_ROOT=$(CDPATH='' cd -- "$FRAMEWORK_ROOT" && pwd)
 SYNCHRONIZED_UPSTREAM="$FRAMEWORK_ROOT/tests/runners/synchronized_upstream.py"
 CANONICAL_RULES_FILE=${HAPROXY_HTX_CANONICAL_RULES_FILE:-$FRAMEWORK_ROOT/tests/rules/no-crs-baseline.conf}
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || missing_dependency "Python interpreter is missing: $PYTHON_BIN"
+[ -f "$CONTRACT_PARSER" ] || missing_dependency "HTX version contract parser is missing under CONNECTOR_ROOT: $CONTRACT_PARSER"
+[ -f "$CONTRACT_FILE" ] || missing_dependency "HTX version contract is missing under CONNECTOR_ROOT: $CONTRACT_FILE"
+HAPROXY_HTX_VERSION=$("$PYTHON_BIN" "$CONTRACT_PARSER" --contract "$CONTRACT_FILE" --field version)
 
 helper() {
     helper_command=$1
@@ -131,7 +138,6 @@ generate_loopback_tls_certificate() {
 [ -f "$SYNCHRONIZED_UPSTREAM" ] || missing_dependency "synchronized upstream helper is missing under FRAMEWORK_ROOT: $SYNCHRONIZED_UPSTREAM"
 [ -f "$BUILD_PROVENANCE" ] || missing_dependency "HTX overlay provenance is missing: $BUILD_PROVENANCE"
 [ -f "$CANONICAL_RULES_FILE" ] || missing_dependency "canonical No-CRS rules are missing: $CANONICAL_RULES_FILE"
-command -v "$PYTHON_BIN" >/dev/null 2>&1 || missing_dependency "Python interpreter is missing: $PYTHON_BIN"
 
 case "$RUNTIME_ROOT" in
     /*) ;;

@@ -4,8 +4,10 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 from pathlib import Path
+import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -97,6 +99,7 @@ failing_python=$2
 missing_output_python=$3
 successful_python=$4
 output=$5
+LOG_DIR=$(dirname "$output")
 CASE_CLI=case-cli
 . "$library"
 PYTHON_BIN=$failing_python
@@ -158,6 +161,88 @@ write_case_result example pass 403 "$output"
                 timeout=10,
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_child_result_keeps_observation_and_rejects_conflicting_binding(self) -> None:
+        framework = test_root()
+        runner = framework / "tests" / "runners" / "case_cli.py"
+        case_id = "allow_without_marker"
+        case = framework / "tests" / "cases" / "no-crs-baseline" / f"{case_id}.yaml"
+        revision = "a" * 40
+        row = {
+            "case": case_id, "case_id": case_id, "name": case_id, "path": str(case),
+            "executed_connector": "haproxy", "status": "pass", "actual_status": 200,
+            "run_id": "runtime-run", "source_revision": revision, "request_id": "request-1",
+            "transaction_id": "transaction-1", "transaction_ids": ["transaction-1"],
+            "evidence_identity": "bound", "decision_entries": 2, "event_metadata": {"phase": 1},
+        }
+        with tempfile.TemporaryDirectory(prefix="haproxy-child-result-") as directory:
+            root = Path(directory)
+            path = root / "result.json"
+            (root / "observed-status.txt").write_text("200\n", encoding="utf-8")
+            command = [
+                sys.executable, str(runner), "emit-child-result",
+                "--case", str(case), "--connector", "haproxy", "--status", "pass",
+                "--result", str(path), "--output-root", str(root),
+                "--run-id", "runtime-run", "--source-revision", revision,
+            ]
+            path.write_text(json.dumps(row), encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            status, document = result.stdout.split(" ", 1)
+            self.assertEqual(status, "pass")
+            self.assertEqual(json.loads(document), row)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), row)
+
+            for field, value, diagnostic in (
+                ("request_id", "", "explicit request_id"),
+                ("transaction_id", "", "explicit transaction_id"),
+                ("transaction_ids", ["transaction-2"], "conflicting transaction IDs"),
+                ("case_id", "wrong-case", "conflicting case identity"),
+                ("run_id", "stale-run", "another run"),
+                ("actual_status", 201, "observed HTTP status"),
+            ):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**row, field: value}), encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertEqual(result.stdout, "")
+
+    def test_summary_preserves_retries_with_distinct_request_and_transaction_ids(self) -> None:
+        runner = test_root() / "tests" / "runners" / "case_cli.py"
+        row = {
+            "case_id": "allow_without_marker", "path": "/cases/allow.yaml",
+            "status": "pass", "actual_status": 200, "run_id": "runtime-run",
+            "source_revision": "a" * 40, "request_id": "request-1",
+            "transaction_id": "transaction-1", "decision_entries": 1,
+        }
+        retry = {**row, "request_id": "request-2", "transaction_id": "transaction-2",
+                 "decision_entries": 2}
+        with tempfile.TemporaryDirectory(prefix="haproxy-retry-result-") as directory:
+            root = Path(directory)
+            path = root / "results.jsonl"
+            summary_path = root / "summary.json"
+            command = [
+                sys.executable, str(runner), "summarize-results",
+                "--connector", "haproxy", "--input-jsonl", str(path),
+                "--summary-json", str(summary_path), "--summary-text", str(root / "summary.txt"),
+                "--reject-duplicate-attempts", "--source-revision", row["source_revision"],
+            ]
+            path.write_text("\n".join(map(json.dumps, (row, retry))) + "\n", encoding="utf-8")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))["haproxy"]
+            self.assertEqual(summary["total_cases"], 1)
+            self.assertEqual(summary["attempts"], [row, retry])
+
+            for duplicate in (row, {**retry, "request_id": row["request_id"]},
+                              {**retry, "transaction_id": row["transaction_id"]}):
+                with self.subTest(duplicate=duplicate):
+                    path.write_text("\n".join(map(json.dumps, (row, duplicate))) + "\n",
+                                    encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("duplicate request or transaction ID", result.stderr)
 
     def test_receipt_process_check_rejects_pgrep_inspection_errors(self) -> None:
         source = self.source()

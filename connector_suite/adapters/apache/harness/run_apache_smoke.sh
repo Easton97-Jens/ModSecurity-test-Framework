@@ -76,6 +76,7 @@ MSCONNECTOR_FULL_LIFECYCLE_SYNC="${MSCONNECTOR_FULL_LIFECYCLE_SYNC:-0}"
 FULL_LIFECYCLE_EVIDENCE_OUTPUT="${FULL_LIFECYCLE_EVIDENCE_OUTPUT:-}"
 MSCONNECTOR_PHASE4_SYNC_EXPECTATION="${MSCONNECTOR_PHASE4_SYNC_EXPECTATION:-first_byte}"
 SYNCHRONIZED_UPSTREAM="${SYNCHRONIZED_UPSTREAM:-$FRAMEWORK_ROOT/tests/runners/synchronized_upstream.py}"
+SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="${SYNCHRONIZED_UPSTREAM_CONTROL_ROOT:-}"
 APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="${APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT:-0}"
 APACHE_PHASE4_ROGUE_TEST="${APACHE_PHASE4_ROGUE_TEST:-0}"
 APACHE_PHASE4_ROGUE_PROTOCOL="${APACHE_PHASE4_ROGUE_PROTOCOL:-http1}"
@@ -907,13 +908,14 @@ start_synchronized_upstream() {
         0|1) ;;
         *) fail "APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT must be 0 or 1" ;;
     esac
-    if [ "$APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" = "1" ]; then
-        set -- "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
-            --control-root "$SYNCHRONIZED_DIR"
-    else
-        set -- "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve
+    if [ -z "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" ] && \
+       [ "$APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" = "1" ]; then
+        SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="$SYNCHRONIZED_DIR"
     fi
-    "$@" \
+    [ -n "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" ] || \
+        fail "SYNCHRONIZED_UPSTREAM_CONTROL_ROOT is required for Apache synchronized upstream"
+    "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
+        --control-root "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" \
         --ready-file "$SYNCHRONIZED_READY_FILE" \
         --paused-file "$SYNCHRONIZED_PAUSED_FILE" \
         --release-file "$SYNCHRONIZED_RELEASE_FILE" \
@@ -1035,6 +1037,7 @@ send_synchronized_first_byte_request() {
                 --phase4-log "$APACHE_PHASE4_LOG_FILE" --output "$FIRST_BYTE_HOST_METADATA" || \
                 fail "could not derive bounded host metadata from the Phase-4 event"
             "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --merge-evidence \
+                --control-root "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" \
                 --paused-file "$SYNCHRONIZED_PAUSED_FILE" \
                 --client-first-byte-file "$RESPONSE_BODY" \
                 --host-metadata-json "$FIRST_BYTE_HOST_METADATA" \

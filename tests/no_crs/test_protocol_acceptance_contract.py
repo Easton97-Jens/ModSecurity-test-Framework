@@ -98,6 +98,9 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
                                       "client_event_monotonic": start + 2, "observation_monotonic": start + 3}}
                 if name == "target" and scenario == "upstream-reset":
                     upstream[path].update(eos_sent=False, upstream_aborted=True)
+        if protocol == "h2":
+            client.append({"event": "debug_observation", "name": "target", "alpn": "h2",
+                           "observation": "ALPN: server accepted h2"})
         if scenario in {"multiplex", "strict", "upstream-reset"}:
             peer_start = next(row for row in native if row["transaction_id"] == "native-transaction-1")
             native.remove(peer_start)
@@ -169,7 +172,7 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
 
     def test_corrupted_independent_witnesses_are_rejected(self):
         mutations = {
-            "missing request": lambda d: d["client.jsonl"].pop(),
+            "missing request": lambda d: d["client.jsonl"].remove(next(row for row in d["client.jsonl"] if row["event"] == "request_started" and row["name"] == "followup")),
             "client writer failure": lambda d: d["client.jsonl"][0].update(debug_failure=True),
             "zero client cases": lambda d: d["client.jsonl"].clear(),
             "connection crossover": lambda d: d["client.jsonl"][7].update(conn_id=99),
@@ -179,6 +182,10 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
             "duplicated transaction": lambda d: d["access.jsonl"][1].update(transaction_id="native-transaction-0"),
             "server connection mismatch": lambda d: d["access.jsonl"][1].update(connection_id="99"),
             "server ALPN mismatch": lambda d: d["access.jsonl"][0].update(alpn="http/1.1"),
+            "missing server ALPN": lambda d: d["access.jsonl"][0].pop("alpn"),
+            "missing client ALPN": lambda d: d["client.jsonl"].pop(),
+            "client ALPN mismatch": lambda d: d["client.jsonl"][-1].update(alpn="http/1.1"),
+            "incomplete peer capture": lambda d: d["client.jsonl"].remove(next(row for row in d["client.jsonl"] if row["event"] == "completed" and row["name"] == "peer")),
             "server status mismatch": lambda d: d["access.jsonl"][0].update(status=403),
             "native transaction crossover": lambda d: d["native-events.jsonl"][2].update(transaction_id="native-transaction-0"),
             "native stream mismatch": lambda d: d["native-events.jsonl"][0].update(stream_id="99"),

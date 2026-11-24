@@ -268,6 +268,10 @@ def _client(rows, paths, protocol, scenario):
         alpn = [row["alpn"] for row in events if "alpn" in row]
         require(not alpn if protocol == "h2c" else not alpn or set(alpn) == {protocol}, "client ALPN mismatch")
         _client_cancellation(events, name, scenario, completion)
+    if protocol == "h2":
+        require(any(row.get("event") == "debug_observation" and row.get("alpn") == "h2"
+                    and row.get("name") in paths for row in rows),
+                "client TLS connection requires an observed ALPN h2 negotiation")
     _client_overlap(rows, paths, connections, streams, starts, ends, opened)
     if scenario in {"strict", "upstream-reset"}:
         _client_reset_overlap(rows, reset_source, opened, ends)
