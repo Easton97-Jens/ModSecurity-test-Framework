@@ -28,7 +28,7 @@ Generating a replacement record in the parent process loses the child request wi
 
 ## Implementation decision
 
-Validate the child result before appending it and allocate a fresh directory for repeated cases. Preserve failed setup outcomes and verify child exit codes against result status. Bind NGINX summary expectations to the loaded case name. Align the Apache P3 fixture name with the catalog and forward the approved First-Byte root.
+Validate the child result before appending it and allocate a fresh directory for repeated cases. Preserve failed setup outcomes and verify child exit codes against result status. Bind NGINX summary expectations to the loaded case name. Align the Apache P3 fixture name with the catalog and forward the approved First-Byte root. A detached H2 completion can use the original OPENED witness for the same stream and request lifetime. The server-reset direction check still requires its own evidence.
 
 ## Changed files and tests
 

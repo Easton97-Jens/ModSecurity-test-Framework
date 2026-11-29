@@ -28,7 +28,7 @@ Ein im Elternprozess erzeugtes Ersatzresultat verliert das Requestfenster des Ki
 
 ## Implementierungsentscheidung
 
-Das Kindresultat vor dem Anhängen prüfen und für wiederholte Fälle ein frisches Verzeichnis reservieren. Fehlschläge im Setup erhalten und Kind-Exitcodes mit dem Resultatstatus abgleichen. Erwartete NGINX-IDs aus dem geladenen Fallnamen ableiten. Apache-P3-Fixturename und Katalog abgleichen und den zugelassenen First-Byte-Root weitergeben.
+Das Kindresultat vor dem Anhängen prüfen und für wiederholte Fälle ein frisches Verzeichnis reservieren. Fehlschläge im Setup erhalten und Kind-Exitcodes mit dem Resultatstatus abgleichen. Erwartete NGINX-IDs aus dem geladenen Fallnamen ableiten. Apache-P3-Fixturename und Katalog abgleichen und den zugelassenen First-Byte-Root weitergeben. Ein abgelöster H2-Abschluss kann den ursprünglichen OPENED-Beleg desselben Streams und derselben Anfragelebensdauer verwenden. Die Reset-Richtung benötigt ihren eigenen Beleg.
 
 ## Geänderte Dateien und Tests
 
