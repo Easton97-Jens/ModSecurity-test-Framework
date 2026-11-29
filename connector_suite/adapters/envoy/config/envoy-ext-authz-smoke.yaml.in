@@ -47,7 +47,7 @@ static_resources:
                   uri: http://127.0.0.1:@AUTHZ_PORT@
                   cluster: ext_authz
                   timeout: 1s
-                path_prefix: /auth
+                # Preserve the downstream path and query in the authorization request.
                 authorization_response:
                   # The authorization service creates this opaque, one-time
                   # capability server-side.  It goes only to the following

@@ -27,12 +27,14 @@ from types import SimpleNamespace
 
 CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "client_cancel", "upstream_reset")
 STRICT_CASE = "phase4_strict"
+EXTRA_CASES = ("phase2_allow", "phase4_off")
+P2_ALLOW_BODY = b"no-crs-request-body-sample"
 MAX_LOG = 16 * 1024 * 1024
 COMPLETION_LOG = "completion.jsonl"
 TLS_CERTIFICATE = "tls.crt"
 TLS_PRIVATE_KEY = "tls.key"
 STAT_PREFIX_ANCHOR = "          stat_prefix:"
-HELD_CASES = ("phase4_safe", STRICT_CASE, "client_cancel", "upstream_reset")
+HELD_CASES = ("phase4_safe", "phase4_off", STRICT_CASE, "client_cancel", "upstream_reset")
 ROLES = (("peer", 1), ("target", 3), ("followup", 5))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
@@ -139,17 +141,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # events are written explicitly by Fixture.record without body content.
         pass
 
+    def read_request_body(self) -> bytes:
+        if self.headers.get("transfer-encoding", "").lower() != "chunked":
+            count = int(self.headers.get("content-length", "0"))
+            require(0 <= count <= 1024, "invalid fixture request size")
+            body = self.rfile.read(count)
+            require(len(body) == count, "incomplete fixture request entity")
+            return body
+        require(self.headers.get("content-length") is None, "ambiguous fixture framing")
+        chunks = bytearray()
+        while True:
+            line = self.rfile.readline(64)
+            require(line.endswith(b"\r\n") and len(line) <= 32, "invalid fixture chunk size")
+            size = int(line[:-2], 16)
+            require(0 <= size <= 1024 - len(chunks), "invalid fixture request size")
+            if size == 0:
+                require(self.rfile.readline(3) == b"\r\n", "unexpected fixture trailers")
+                return bytes(chunks)
+            chunk = self.rfile.read(size)
+            require(len(chunk) == size and self.rfile.read(2) == b"\r\n", "incomplete fixture chunk")
+            chunks.extend(chunk)
+
     def do_GET(self) -> None:
         fixture = self.server
         transaction = self.headers.get("x-acceptance-id", "")
-        count = int(self.headers.get("content-length", "0"))
-        require(0 <= count <= 1024, "invalid fixture request size")
-        self.rfile.read(count)
-        fixture.record("upstream_request", transaction, request_body_bytes=count)
+        body = self.read_request_body()
+        if self.path == "/phase2_allow/target":
+            require(body == P2_ALLOW_BODY, "legitimate P2 upstream entity mismatch")
+        fixture.record("upstream_request", transaction, request_body_bytes=len(body))
         role = self.path.rsplit("/", 1)[-1]
         case = self.path.split("/")[1]
-        marker = b"no-crs-response-body-marker" if case in ("phase4_safe", STRICT_CASE) and role == "target" else b"end\n"
-        held = role == "peer" or (role == "target" and case in ("phase4_safe", STRICT_CASE, "client_cancel", "upstream_reset"))
+        marker = b"no-crs-response-body-marker" if case in ("phase4_safe", "phase4_off", STRICT_CASE) and role == "target" else b"end\n"
+        held = role == "peer" or (role == "target" and case in HELD_CASES)
         self.send_response(200)
         self.send_header("content-type", "text/plain")
         self.send_header("transfer-encoding", "chunked")
@@ -183,14 +206,31 @@ def validate_wire_request(case, wire, ids):
     require(len(requests) == 3 and {row.get("stream_id") for row in requests} == {1, 3, 5}, "missing/duplicate actual wire requests")
     for role, stream in (("peer", 1), ("target", 3), ("followup", 5)):
         request = next(row for row in requests if row["stream_id"] == stream)
-        size = 26 if role == "target" and case == "phase2" else 0
+        size = 26 if role == "target" and case in ("phase2", "phase2_allow") else 0
         require(request.get("transaction_id") == ids[role] and request.get("path") == f"/{case}/{role}"
                 and request.get("body_bytes") == size and request.get("method") == ("POST" if size else "GET"),
                 "wire request entity/identity mismatch")
     bodies = wire.get("body_bytes", {})
     require(bodies.get("1") == bodies.get("5") == 10, "peer/followup response incomplete")
-    expected_body = {"phase4_safe": 33, STRICT_CASE: 33, "client_cancel": 6, "upstream_reset": 6, "allow": 10}.get(case, 0)
+    expected_body = {"phase4_safe": 33, "phase4_off": 33, STRICT_CASE: 33, "client_cancel": 6, "upstream_reset": 6, "allow": 10, "phase2_allow": 10}.get(case, 0)
     require(bodies.get("3", 0) == expected_body, "target response body accounting mismatch")
+
+
+def validate_body_digests(case, wire):
+    """Bind complete successful response entities to independent client DATA."""
+    digests = wire.get("body_sha256", {})
+    for stream in ("1", "5"):
+        require(digests.get(stream) == hashlib.sha256(b"first\nend\n").hexdigest(), "peer/followup entity digest mismatch")
+    if case in ("allow", "phase2_allow", "phase4_safe", "phase4_off", STRICT_CASE):
+        marker = b"no-crs-response-body-marker" if case.startswith("phase4") else b"end\n"
+        require(digests.get("3") == hashlib.sha256(b"first\n" + marker).hexdigest(), "target entity digest mismatch")
+
+
+def validate_passive_sentinel(root, transaction, case):
+    matches = [line for line in read_text(root / "service.log").splitlines()
+               if '[id "1100399"]' in line and "`RESPONSE_BODY'" in line]
+    require(len(matches) == 1 and f'[unique_id "{transaction}"]' in matches[0]
+            and f'[uri "/{case}/target"]' in matches[0], "passive P4 body sentinel identity missing/duplicated")
 
 
 def select_native_records(case, access, completion, ids):
@@ -249,7 +289,7 @@ def validate_terminals(case, wire, ids):
     if case not in (STRICT_CASE, "upstream_reset", "client_cancel"):
         require(terminal["3"].get("type") in (0, 1) and terminal["3"].get("flags", 0) & 1,
                 "normal target did not finish with END_STREAM")
-    if case in ("phase4_safe", STRICT_CASE, "client_cancel", "upstream_reset"):
+    if case in HELD_CASES:
         first = [row for row in wire.get("frames", []) if row.get("type") == "first_byte_before_eos"]
         require(len(first) == 1 and first[0].get("peer_held") is True and first[0].get("target_eos_held") is True,
                 "first-byte/EOS barrier missing")
@@ -274,9 +314,11 @@ def validate_case_action(case, wire, selected, barriers):
     if case == "phase4_safe":
         require(selected["target"]["completion"]["late_action"] == "log_only", "Safe did not log late P4")
         require(selected["target"]["completion"]["close_reason"] == "response_end_of_stream", "Safe did not finish at EOS")
-    if case == "phase2":
+    if case in ("phase2", "phase2_allow"):
         require(selected["target"]["completion"]["request_body_bytes"] == len(b"no-crs-request-body-marker"),
                 "P2 did not evaluate the actual bounded request entity")
+    if case == "phase4_off":
+        require(selected["target"]["completion"].get("late_action") == "none", "Off requested a late intervention")
     if case == STRICT_CASE:
         require(terminal["3"]["type"] == 3 and terminal["3"].get("reset_code") == 2, "Strict did not produce server RST_STREAM")
         require(selected["target"]["completion"]["late_action"] == "strict_immediate_response_sent", "Strict native action not sent")
@@ -284,11 +326,12 @@ def validate_case_action(case, wire, selected, barriers):
 
 
 def validate_case(case: str, wire: dict, access: list[dict], completion: list[dict], common: list[dict]) -> dict:
-    require(case in (*CASES, STRICT_CASE), "unknown opt-in case")
+    require(case in (*CASES, STRICT_CASE, *EXTRA_CASES), "unknown opt-in case")
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True
             and wire.get("tls_version") == "TLSv1.3", "independent TLS/H2 proof missing")
     ids = {role: f"envoy-h2-{case}-{role}" for role in ("peer", "target", "followup")}
     validate_wire_request(case, wire, ids)
+    validate_body_digests(case, wire)
     selected = select_native_records(case, access, completion, ids)
     validate_native_identity(case, wire, selected)
     validate_native_decision(case, common, ids)
@@ -319,9 +362,12 @@ def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str) -> No
     try:
         client.request(1, f"/{case}/peer", f"envoy-h2-{case}-peer")
         client.wait(lambda: client.bytes.get(1, 0) > 0 and fixture.peer_started.is_set())
-        client.request(3, f"/{case}/target", f"envoy-h2-{case}-target",
-                       b"no-crs-request-body-marker" if case == "phase2" else b"", case == "phase1")
-        if case in ("phase4_safe", STRICT_CASE, "client_cancel", "upstream_reset"):
+        body = {
+            "phase2": b"no-crs-request-body-marker",
+            "phase2_allow": P2_ALLOW_BODY,
+        }.get(case, b"")
+        client.request(3, f"/{case}/target", f"envoy-h2-{case}-target", body, case == "phase1")
+        if case in HELD_CASES:
             client.wait(lambda: client.bytes.get(3, 0) > 0 and fixture.target_paused.is_set())
             require(3 not in client.terminal and 1 not in client.terminal, "first byte/EOS barrier failed")
             client.records.append({"type": "first_byte_before_eos", "peer_held": True, "target_eos_held": True,
@@ -386,14 +432,18 @@ def parse_arguments():
     parser.add_argument("--service", type=Path, required=True)
     parser.add_argument("--connector-revision", required=True)
     parser.add_argument("--framework-revision", required=True)
-    parser.add_argument("--late-action-policy", choices=("safe", "strict"), default="safe")
-    parser.add_argument("--case", choices=(*CASES, STRICT_CASE))
+    parser.add_argument("--late-action-policy", choices=("off", "safe", "strict"), default="safe")
+    parser.add_argument("--case", choices=(*CASES, STRICT_CASE, *EXTRA_CASES))
     args = parser.parse_args()
     cases = CASES
+    if args.late_action_policy == "off":
+        cases = ("phase4_off",)
     if args.late_action_policy == "strict":
         cases = (STRICT_CASE,)
     if args.case:
         cases = (args.case,)
+    require(all((case == "phase4_off") == (args.late_action_policy == "off") for case in cases),
+            "off case and explicit late-action policy disagree")
     require(all((case == STRICT_CASE) == (args.late_action_policy == "strict") for case in cases),
             "case and explicit late-action policy disagree")
     return args, cases
@@ -405,6 +455,8 @@ def prepare_environment(args, root, report):
         require(len(revision) == 40 and all(c in "0123456789abcdef" for c in revision), "exact source revision required")
         require(subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip() == revision,
                 "source HEAD differs from selected revision")
+        report.setdefault("source_worktree_dirty", {})[str(checkout)] = bool(
+            subprocess.check_output(["git", "-C", str(checkout), "status", "--porcelain", "--untracked-files=normal"], text=True).strip())
     env.update(TEST_ROOT=str(args.framework_root), CONNECTOR_ROOT=str(args.connector_root),
                CONNECTOR_REVISION=args.connector_revision, FRAMEWORK_REVISION=args.framework_revision,
                PYTHONPATH=f"{args.framework_root}:{args.framework_root / 'connector_suite'}")
@@ -471,8 +523,9 @@ def prepare_configs(args, root, env, listen, service_port, admin, upstream_port)
     require(content.count(STAT_PREFIX_ANCHOR) == 1, "unexpected native HCM template")
     config.write_text(content.replace(STAT_PREFIX_ANCHOR, insert + STAT_PREFIX_ANCHOR))
     runtime = root / "common.conf"
-    env.update(OUTPUT_CONFIG=str(runtime), RULES_FILE=str(args.framework_root / "tests/rules/no-crs-baseline.conf"),
+    env.update(OUTPUT_CONFIG=str(runtime), RULES_FILE=str(args.framework_root / ("tests/rules/envoy-h2-off.conf" if args.late_action_policy == "off" else "tests/rules/no-crs-baseline.conf")),
                EVENT_PATH=str(root / "common.jsonl"), ENVOY_EXT_PROC_PHASE4_MODE=args.late_action_policy)
+    env.pop("MSCONNECTOR_RULES_FILE", None)
     subprocess.run(["sh", str(args.connector_root / "connectors/envoy/config/prepare_envoy_ext_proc_runtime_config.sh")],
                    env=env, check=True, stdout=subprocess.DEVNULL)
     service_config = json.loads((args.connector_root / "connectors/envoy/config/envoy-ext-proc-service.json").read_text())
@@ -532,6 +585,8 @@ def collect_results(cases, root, access_log):
     require({record.get("transaction_id") for record in completions} == expected_ids, "foreign or missing completion")
     require(all(record.get("transaction_id") in expected_ids for record in common), "foreign Common transaction")
     for case in cases:
+        if case == "phase4_off":
+            validate_passive_sentinel(root, f"envoy-h2-{case}-target", case)
         results.append(validate_case(case, load_json(read_text(root / f"wire-{case}.json")), access, completions, common))
     return results
 
@@ -618,7 +673,9 @@ def main() -> int:
         report["status"] = "PASS"
         report["late_action_policy"] = args.late_action_policy
         report["artifact_hashes"] = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-                                     for path in (args.envoy, args.service, config, runtime)}
+                                     for path in (args.envoy, args.service, config, runtime, Path(__file__).resolve(),
+                                                  args.framework_root / "tests/runners/native_h2_probe.py",
+                                                  Path(env["RULES_FILE"]))}
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         report["error"] = str(error)
     finally:
