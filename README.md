@@ -42,3 +42,8 @@ Connector repositories own host adapters, configuration, harnesses, capability
 manifests, runtime artifacts, and promotion decisions. The Framework can select
 and report cases, but it does not infer host support from a starter check,
 generated report, or exit code.
+
+## License
+
+Project-owned material is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party material is subject to its applicable license terms.

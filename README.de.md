@@ -43,3 +43,8 @@ Connector-Repositories besitzen Host-Adapter, Konfiguration, Harnesses,
 Capability-Manifeste, Runtime-Artefakte und Promotion-Entscheidungen. Das
 Framework kann Fälle auswählen und berichten, leitet aber keine Host-
 Unterstützung aus einem Starter-Check, generierten Bericht oder Exit-Code ab.
+
+## Lizenz
+
+Projekteigene Inhalte stehen unter der [Apache License, Version 2.0](LICENSE).
+Für Inhalte Dritter gelten die jeweiligen Lizenzbedingungen.
