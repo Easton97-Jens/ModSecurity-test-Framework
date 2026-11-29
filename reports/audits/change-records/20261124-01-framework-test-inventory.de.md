@@ -8,8 +8,8 @@
 | --- | --- |
 | Change-ID | 20261124-01-framework-test-inventory |
 | UTC-Datum | Start 2026-11-24, letzte gezielte Validierung 2026-11-29 |
-| Framework-Basisrevision | `853ee5486f8dfde6252499510426f8dd3d0b0020` |
-| Issue oder Pull Request | Chat 03, Branch `codex/chat03-framework-inventory-20261124` |
+| Framework-Basisrevision | `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` |
+| Issue oder Pull Request | [Framework-PR #190](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/190) |
 
 ## Motivation und Problemstellung
 
@@ -52,7 +52,9 @@ Die Standardauswahl gewinnt den H2-Register-Vertragstest `protocol.h2-registry-o
 | `rtk bypass python -m unittest discover -s tests/connector_adapter -p test_active_execution_results.py -v` | 0 | Vier gezielte Belegprüfungen bestanden | gleich |
 | `rtk make test-makefile-contract` | 0 | Makefile-Vertrag bestanden | gleich |
 
-Die Befehle verwendeten den Framework-Interpreter und externe Taskwurzeln. Genaue Selektorlisten und Umgebungsbindungen stehen in der Laufübergabe und den Belegen der ausgewählten Läufe. Die Parent-Integrationsprüfungen liefen mit Parent `48c4672d` und Framework `b4d61912` samt lokalen Änderungen. Gegenüber dieser Framework-Testbasis ergänzt die PR-Basis einen manuellen Fuzz-Workflow und dessen Change Records.
+Die Befehle verwendeten den Framework-Interpreter und externe Taskwurzeln. Genaue Selektorlisten und Umgebungsbindungen stehen in der Laufübergabe und den Belegen der ausgewählten Läufe. Die anfänglichen Parent-Integrationsprüfungen liefen mit Parent `48c4672d` und Framework `b4d61912` samt lokalen Änderungen.
+
+Die Übernahme von Framework `3ee3ac86` ergab einen Konflikt im generierten Testarchiv. `update-inventory-bindings.py --apply` bestätigte die vorhandenen Bindings. `update-test-archive.py` erzeugte das Archiv aus den zusammengeführten Quellen. Es enthält die NGINX-Definitionen aus #189 und die neuen Testdefinitionen aus #190. `rtk make check-active-inventory` bestand mit explizitem Kandidaten-`TEST_ROOT` und demselben Parent `48c4672d`. Die gezielten Beleg- und Supplemental-Runnertests, `test-makefile-contract` und `test-contract-api` bestanden auf dem zusammengeführten Stand.
 
 ## Sicherheitsauswirkung
 

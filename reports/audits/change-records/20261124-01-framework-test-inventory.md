@@ -8,8 +8,8 @@
 | --- | --- |
 | Change ID | 20261124-01-framework-test-inventory |
 | UTC date | Started 2026-11-24, last focused validation 2026-11-29 |
-| Framework base revision | `853ee5486f8dfde6252499510426f8dd3d0b0020` |
-| Issue or pull request | Chat 03, branch `codex/chat03-framework-inventory-20261124` |
+| Framework base revision | `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` |
+| Issue or pull request | [Framework PR #190](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/190) |
 
 ## Motivation and problem statement
 
@@ -52,7 +52,9 @@ Use `--keep-going --strict-skips` on the existing connector CLI to collect attem
 | `rtk bypass python -m unittest discover -s tests/connector_adapter -p test_active_execution_results.py -v` | 0 | Four focused receipt checks passed | same |
 | `rtk make test-makefile-contract` | 0 | Makefile contract passed | same |
 
-The commands used the Framework interpreter and task-owned external working roots. Exact selector lists and environment bindings are retained in the run handoff and selected-run receipts. Parent integration checks used Parent `48c4672d` and Framework `b4d61912` with the local changes. The PR base adds a manual fuzz workflow and its records relative to that Framework test base.
+The commands used the Framework interpreter and task-owned external working roots. Exact selector lists and environment bindings are retained in the run handoff and selected-run receipts. Initial Parent integration checks used Parent `48c4672d` and Framework `b4d61912` with the local changes.
+
+The update to Framework `3ee3ac86` produced one conflict in the generated test archive. `update-inventory-bindings.py --apply` verified the existing bindings and `update-test-archive.py` regenerated the archive from the combined sources. The archive retains the NGINX definitions from #189 and the new test definitions from #190. `rtk make check-active-inventory` passed with explicit candidate `TEST_ROOT` and the same Parent `48c4672d`. The targeted receipt and supplemental-runner tests, `test-makefile-contract` and `test-contract-api` passed on the combined tree.
 
 ## Security impact
 

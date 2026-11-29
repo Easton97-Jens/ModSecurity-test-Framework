@@ -308,6 +308,100 @@ HEADER_RESPONSE_HEADER_COLLECTION_SANITY_BLOCK_PATTERN = re.compile(
     r'&header\s*->\s*key\s*,\s*&header\s*->\s*value\s*\)\s*;\s*'
     r'#[ \t]*endif\b'
 )
+# Reviewed Location-mirroring traversal (upstream ModSecurity-nginx #423).
+# Every chained header is still submitted exactly once through the validated
+# wrapper.  Only NGINX's own headers_out.location may be replaced, by the
+# read-only helper below, with the absolute value that the terminal header
+# filters send; the name changes to "Location" only with the value.
+HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_WRAPPER_CONTRACT_PATTERN = re.compile(
+    r'if\s*\(\s*ngx_http_modsecurity_add_n_response_header\s*\(\s*'
+    r'ctx\s*,\s*\(\s*const\s+unsigned\s+char\s*\*\s*\)\s*'
+    r'key\s*\.\s*data\s*,\s*key\s*\.\s*len\s*,\s*'
+    r'\(\s*const\s+unsigned\s+char\s*\*\s*\)\s*value\s*\.\s*data\s*,\s*'
+    r'value\s*\.\s*len\s*\)\s*!=\s*1\s*\)\s*\{\s*'
+    r'[^{}]*\breturn\s+NGX_ERROR\s*;\s*\}'
+)
+HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_PREFIX_CONTRACT_PATTERN = re.compile(
+    r'static\s+ngx_int_t\s+'
+    r'ngx_http_modsecurity_add_response_headers\s*\(\s*'
+    r'ngx_http_request_t\s*\*\s*r\s*,\s*'
+    r'ngx_http_modsecurity_ctx_t\s*\*\s*ctx\s*\)\s*\{\s*'
+    r'const\s+ngx_list_part_t\s*\*\s*part\s*=\s*&\s*r\s*->\s*headers_out\s*'
+    r'\.\s*headers\s*\.\s*part\s*;\s*'
+    r'ngx_table_elt_t\s*\*\s*data\s*=\s*part\s*->\s*elts\s*;\s*'
+    r'const\s+ngx_table_elt_t\s*\*\s*header\s*;\s*'
+    r'ngx_str_t\s+key\s*,\s*value\s*;\s*'
+    r'ngx_uint_t\s+i\s*;\s*'
+    r'for\s*\(\s*i\s*=\s*0\s*;\s*'
+    r'ngx_http_modsecurity_headers_out\s*\[\s*i\s*\]\s*\.\s*name\s*\.\s*len\s*;\s*'
+    r'i\s*\+\+\s*\)\s*\{\s*'
+    r'dd\s*\([^;]*\)\s*;\s*'
+    r'if\s*\(\s*ngx_http_modsecurity_headers_out\s*\[\s*i\s*\]\s*'
+    r'\.\s*resolver\s*\(\s*r\s*,\s*'
+    r'ngx_http_modsecurity_headers_out\s*\[\s*i\s*\]\s*\.\s*name\s*,\s*'
+    r'ngx_http_modsecurity_headers_out\s*\[\s*i\s*\]\s*\.\s*offset\s*\)\s*'
+    r'!=\s*1\s*\)\s*\{\s*[^{}]*\breturn\s+NGX_ERROR\s*;\s*\}\s*\}\s*'
+    r'i\s*=\s*0U\s*;\s*'
+    r'while\s*\(\s*\(\s*header\s*=\s*'
+    r'ngx_http_modsecurity_next_header\s*\(\s*&part\s*,\s*&data\s*,\s*&i\s*\)\s*\)\s*'
+    r'!=\s*NULL\s*\)\s*\{'
+)
+HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_CHAIN_TRAVERSAL_PATTERN = re.compile(
+    r'i\s*=\s*0U\s*;\s*'
+    r'while\s*\(\s*\(\s*header\s*=\s*'
+    r'ngx_http_modsecurity_next_header\s*\(\s*&part\s*,\s*&data\s*,\s*&i\s*\)\s*\)\s*'
+    r'!=\s*NULL\s*\)\s*\{\s*'
+    r'key\s*=\s*header\s*->\s*key\s*;\s*'
+    r'value\s*=\s*header\s*->\s*value\s*;\s*'
+    r'if\s*\(\s*header\s*==\s*r\s*->\s*headers_out\s*\.\s*location\s*\)\s*\{\s*'
+    r'if\s*\(\s*ngx_http_modsecurity_location\s*\(\s*r\s*,\s*&value\s*\)\s*'
+    r'!=\s*NGX_OK\s*\)\s*\{\s*[^{}]*\breturn\s+NGX_ERROR\s*;\s*\}\s*'
+    r'if\s*\(\s*value\s*\.\s*data\s*!=\s*header\s*->\s*value\s*\.\s*data\s*\)\s*\{\s*'
+    r'ngx_str_set\s*\(\s*&key\s*,\s*\)\s*;\s*\}\s*\}\s*'
+    r'if\s*\(\s*ngx_http_modsecurity_add_n_response_header\s*\(\s*'
+    r'ctx\s*,\s*\(\s*const\s+unsigned\s+char\s*\*\s*\)\s*'
+    r'key\s*\.\s*data\s*,\s*key\s*\.\s*len\s*,\s*'
+    r'\(\s*const\s+unsigned\s+char\s*\*\s*\)\s*value\s*\.\s*data\s*,\s*'
+    r'value\s*\.\s*len\s*\)\s*!=\s*1\s*\)\s*\{\s*'
+    r'[^{}]*\breturn\s+NGX_ERROR\s*;\s*\}\s*\}\s*'
+    r'return\s+NGX_OK\s*;\s*\}'
+)
+HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_SANITY_BLOCK_PATTERN = re.compile(
+    r'#[ \t]*if\s+defined\s*\(\s*MODSECURITY_SANITY_CHECKS\s*\)\s*&&\s*'
+    r'\(\s*MODSECURITY_SANITY_CHECKS\s*\)\s*'
+    r'ngx_http_modsecurity_store_ctx_header\s*\(\s*r\s*,\s*'
+    r'&key\s*,\s*&value\s*\)\s*;\s*'
+    r'#[ \t]*endif\b'
+)
+HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_NAME = (
+    'ngx_str_set(&key, "Location");'
+)
+# Any store into NGINX's own Location header (assignment, compound assignment,
+# increment/decrement) through r->headers_out.location or one of its members.
+HEADER_LOCATION_HELPER_HOST_WRITE_PATTERN = re.compile(
+    r'headers_out\s*\.\s*location\s*'
+    r'(?:->\s*[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)?\s*)?'
+    r'(?:\[[^\]]*\]\s*)?'
+    r'(?:=(?!=)|\+\+|--|[-+*/%&|^]=|<<=|>>=)'
+    r'|\b(?:ngx_memcpy|ngx_cpymem|ngx_memmove|ngx_memzero|ngx_memset|'
+    r'memcpy|memmove|memset|ngx_str_set|ngx_str_null)\s*\(\s*'
+    r'&?\s*\(?\s*r\s*->\s*headers_out\s*\.\s*location\b'
+)
+HEADER_LOCATION_HELPER_CALL_PATTERN = re.compile(
+    r'\bngx_http_modsecurity_location\s*\('
+)
+HEADER_LOCATION_HELPER_REQUIRED_FRAGMENTS = (
+    '*value = r->headers_out.location->value;',
+    "if (value->len == 0 || value->data[0] != '/') {\n        return NGX_OK;\n    }",
+    'if (!clcf->absolute_redirect) {\n        return NGX_OK;\n    }',
+    'p = ngx_pnalloc(r->pool, sizeof("https://:65535") - 1 + host.len\n'
+    '                             + r->headers_out.location->value.len);',
+    'if (p == NULL) {\n        return NGX_ERROR;\n    }',
+    'value->data = p;',
+    'p = ngx_cpymem(p, r->headers_out.location->value.data,\n'
+    '                   r->headers_out.location->value.len);',
+    'value->len = (size_t) (p - value->data);',
+)
 HEADER_VALIDATED_RESPONSE_HEADER_WRAPPER_CALL_PATTERN = re.compile(
     r'\bngx_http_modsecurity_add_n_response_header\s*\(\s*ctx\s*,'
 )
@@ -1563,8 +1657,12 @@ header_filter_all_branches = c_all_branch_function(
     header_c, HEADER_FILTER_SIGNATURE)
 response_header_collection, _ = c_checked_function(header_c,
     'static ngx_int_t\nngx_http_modsecurity_add_response_headers')
-response_header_collection_unmasked, _ = c_unmasked_function(header_c,
+response_header_collection_unmasked, response_header_collection_literal = c_unmasked_function(header_c,
     'static ngx_int_t\nngx_http_modsecurity_add_response_headers')
+header_location_helper, _ = c_checked_function(header_c,
+    'static ngx_int_t\nngx_http_modsecurity_location(')
+_, header_location_helper_literal = c_unmasked_function(header_c,
+    'static ngx_int_t\nngx_http_modsecurity_location(')
 header_date_resolver, _ = c_checked_function(header_c,
     'static ngx_int_t\nngx_http_modsecurity_resolv_header_date')
 _, header_lexical_visible = c_lexical_views(header_c)
@@ -1699,6 +1797,26 @@ header_response_header_collection_return_expressions = tuple(
     match.group('expression').strip()
     for match in C_RETURN_STATEMENT.finditer(response_header_collection)
 )
+header_response_header_collection_location_wrapper_contracts = list(
+    c_matches_at_brace_depth(
+        response_header_collection,
+        HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_WRAPPER_CONTRACT_PATTERN,
+        2,
+    ))
+header_response_header_collection_location_prefix_contracts = list(
+    HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_PREFIX_CONTRACT_PATTERN.finditer(
+        response_header_collection))
+header_response_header_collection_location_chain_traversals = c_direct_matches(
+    response_header_collection,
+    HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_CHAIN_TRAVERSAL_PATTERN,
+)
+header_response_header_collection_location_sanity_blocks = list(
+    HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_SANITY_BLOCK_PATTERN.finditer(
+        response_header_collection_unmasked))
+header_location_helper_calls = list(
+    HEADER_LOCATION_HELPER_CALL_PATTERN.finditer(header_all_code))
+header_location_helper_collection_calls = list(
+    HEADER_LOCATION_HELPER_CALL_PATTERN.finditer(response_header_collection))
 header_validated_response_header_wrapper_calls = list(
     HEADER_VALIDATED_RESPONSE_HEADER_WRAPPER_CALL_PATTERN.finditer(
         header_all_code))
@@ -2086,15 +2204,19 @@ header_response_header_collection_is_direct = (
     len(header_response_header_collection_contracts) == 1
 )
 header_response_header_collection_wrapper_surface_is_direct = (
-    len(header_response_header_collection_wrapper_contracts) == 1
+    len(header_response_header_collection_wrapper_contracts)
+    + len(header_response_header_collection_location_wrapper_contracts) == 1
     and len(header_validated_response_header_wrapper_calls)
     == EXPECTED_HEADER_VALIDATED_RESPONSE_HEADER_WRAPPER_CALLS
 )
-header_response_header_collection_traversal_is_direct = (
+# Pre-#423 reviewed traversal: chained headers are submitted as they are, and
+# no Location helper exists.
+header_response_header_collection_direct_traversal = (
     len(header_response_header_collection_synthetic_contracts) == 1
     and len(header_response_header_collection_prefix_contracts) == 1
     and len(header_response_header_collection_chain_traversals) == 1
     and len(header_response_header_collection_wrapper_contracts) == 1
+    and len(header_response_header_collection_location_wrapper_contracts) == 0
     and len(header_response_header_collection_sanity_blocks) == 1
     and header_response_header_collection_directive_lines
     == EXPECTED_RESPONSE_HEADER_COLLECTION_DIRECTIVES
@@ -2103,7 +2225,51 @@ header_response_header_collection_traversal_is_direct = (
     and header_response_header_collection_synthetic_contracts[0].start()
     < header_response_header_collection_chain_traversals[0].start()
     < header_response_header_collection_wrapper_contracts[0].start()
+    and not header_location_helper_calls
     and not c_has_unstructured_control_flow(response_header_collection)
+)
+# Read-only Location helper (upstream #423): it starts from NGINX's own value,
+# leaves non-relative values and absolute_redirect off unchanged, allocates the
+# absolute copy from the request pool, and never stores into NGINX's header.
+header_location_helper_is_read_only = (
+    bool(header_location_helper)
+    and all(fragment in header_location_helper_literal
+            for fragment in HEADER_LOCATION_HELPER_REQUIRED_FRAGMENTS)
+    and HEADER_LOCATION_HELPER_HOST_WRITE_PATTERN.search(
+        header_location_helper_literal) is None
+    and HEADER_LOCATION_HELPER_HOST_WRITE_PATTERN.search(
+        response_header_collection_literal) is None
+    # The helper keeps the upstream "else if" host selection; it may not use
+    # goto/switch, and stores into NGINX's header are rejected above.
+    and NON_LINEAR_CONTROL_FLOW.search(header_location_helper) is None
+    and len(header_location_helper_calls) == 2
+    and len(header_location_helper_collection_calls) == 1
+)
+# Reviewed #423 traversal: identical wrapper, synthetic loop and ordering; only
+# headers_out.location goes through the read-only helper first.
+header_response_header_collection_location_traversal = (
+    len(header_response_header_collection_synthetic_contracts) == 1
+    and len(header_response_header_collection_location_prefix_contracts) == 1
+    and len(header_response_header_collection_location_chain_traversals) == 1
+    and len(header_response_header_collection_location_wrapper_contracts) == 1
+    and len(header_response_header_collection_wrapper_contracts) == 0
+    and len(header_response_header_collection_location_sanity_blocks) == 1
+    and len(header_response_header_collection_sanity_blocks) == 0
+    and response_header_collection_literal.count(
+        HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_NAME) == 1
+    and header_response_header_collection_directive_lines
+    == EXPECTED_RESPONSE_HEADER_COLLECTION_DIRECTIVES
+    and header_response_header_collection_return_expressions
+    == ('NGX_ERROR', 'NGX_ERROR', 'NGX_ERROR', 'NGX_OK')
+    and header_response_header_collection_synthetic_contracts[0].start()
+    < header_response_header_collection_location_chain_traversals[0].start()
+    < header_response_header_collection_location_wrapper_contracts[0].start()
+    and header_location_helper_is_read_only
+    and not c_has_unstructured_control_flow(response_header_collection)
+)
+header_response_header_collection_traversal_is_direct = (
+    header_response_header_collection_direct_traversal
+    or header_response_header_collection_location_traversal
 )
 header_synthetic_resolvers_are_direct = (
     len(header_synthetic_resolver_table_contracts) == 1

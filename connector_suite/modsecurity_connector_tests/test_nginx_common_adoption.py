@@ -164,6 +164,187 @@ def inject_outer_guard_else_decoy(
     )
 
 
+HEADER_FILTER_SOURCE = Path("connectors/nginx/src/ngx_http_modsecurity_header_filter.c")
+COLLECTION_SIGNATURE = "static ngx_int_t\nngx_http_modsecurity_add_response_headers"
+LOCATION_HELPER_SIGNATURE = "static ngx_int_t\nngx_http_modsecurity_location("
+COLLECTION_TRAVERSAL_MESSAGE = (
+    "NGINX response-header collection retains the reviewed synthetic and chained traversal"
+)
+COLLECTION_WRAPPER_SURFACE_MESSAGE = (
+    "NGINX response-header collection retains the reviewed validated wrapper surface"
+)
+DIRECT_COLLECTION_DECLARATIONS = (
+    "    const ngx_table_elt_t *header;\n"
+    "    ngx_uint_t i;\n"
+)
+LOCATION_COLLECTION_DECLARATIONS = (
+    "    const ngx_table_elt_t *header;\n"
+    "    ngx_str_t key, value;\n"
+    "    ngx_uint_t i;\n"
+)
+DIRECT_COLLECTION_LOOP_BODY = (
+    "#if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)\n"
+    "        ngx_http_modsecurity_store_ctx_header(r, &header->key, &header->value);\n"
+    "#endif\n"
+    "\n"
+    "        /* Doing this ugly cast here, explanation on the request header. */\n"
+    "        if (ngx_http_modsecurity_add_n_response_header(ctx,\n"
+    "                (const unsigned char *)header->key.data,\n"
+    "                header->key.len,\n"
+    "                (const unsigned char *)header->value.data,\n"
+    "                header->value.len) != 1) {\n"
+)
+LOCATION_COLLECTION_LOOP_BODY = (
+    "        key = header->key;\n"
+    "        value = header->value;\n"
+    "\n"
+    "        if (header == r->headers_out.location) {\n"
+    "            if (ngx_http_modsecurity_location(r, &value) != NGX_OK) {\n"
+    "                ngx_log_error(NGX_LOG_WARN, r->connection->log, 0,\n"
+    "                    \"ModSecurity: failed to build the Location response \"\n"
+    "                    \"header for inspection\");\n"
+    "                return NGX_ERROR;\n"
+    "            }\n"
+    "\n"
+    "            /* nginx sends an absolute Location under this name */\n"
+    "            if (value.data != header->value.data) {\n"
+    "                ngx_str_set(&key, \"Location\");\n"
+    "            }\n"
+    "        }\n"
+    "\n"
+    "#if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)\n"
+    "        ngx_http_modsecurity_store_ctx_header(r, &key, &value);\n"
+    "#endif\n"
+    "\n"
+    "        /* Doing this ugly cast here, explanation on the request header. */\n"
+    "        if (ngx_http_modsecurity_add_n_response_header(ctx,\n"
+    "                (const unsigned char *)key.data,\n"
+    "                key.len,\n"
+    "                (const unsigned char *)value.data,\n"
+    "                value.len) != 1) {\n"
+)
+# The reviewed upstream ModSecurity-nginx #423 helper, as adopted by the Parent.
+LOCATION_HELPER = (
+    "static ngx_int_t\n"
+    "ngx_http_modsecurity_location(ngx_http_request_t *r, ngx_str_t *value)\n"
+    "{\n"
+    "    const ngx_http_core_loc_conf_t *clcf;\n"
+    "    const ngx_http_core_srv_conf_t *cscf;\n"
+    "    ngx_connection_t *c;\n"
+    "    ngx_str_t host;\n"
+    "    ngx_uint_t port, https;\n"
+    "    u_char *p;\n"
+    "    u_char addr[NGX_SOCKADDR_STRLEN];\n"
+    "\n"
+    "    *value = r->headers_out.location->value;\n"
+    "\n"
+    "    if (value->len == 0 || value->data[0] != '/') {\n"
+    "        return NGX_OK;\n"
+    "    }\n"
+    "\n"
+    "    clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);\n"
+    "\n"
+    "#if defined(nginx_version) && nginx_version >= 1011008\n"
+    "    if (!clcf->absolute_redirect) {\n"
+    "        return NGX_OK;\n"
+    "    }\n"
+    "#endif\n"
+    "\n"
+    "    c = r->connection;\n"
+    "\n"
+    "    if (clcf->server_name_in_redirect) {\n"
+    "        cscf = ngx_http_get_module_srv_conf(r, ngx_http_core_module);\n"
+    "        host = cscf->server_name;\n"
+    "\n"
+    "    } else if (r->headers_in.server.len) {\n"
+    "        host = r->headers_in.server;\n"
+    "\n"
+    "    } else {\n"
+    "        host.len = NGX_SOCKADDR_STRLEN;\n"
+    "        host.data = addr;\n"
+    "\n"
+    "        if (ngx_connection_local_sockaddr(c, &host, 0) != NGX_OK) {\n"
+    "            return NGX_ERROR;\n"
+    "        }\n"
+    "    }\n"
+    "\n"
+    "    https = 0;\n"
+    "\n"
+    "#if defined(nginx_version) && nginx_version >= 1025000\n"
+    "    if (r->http_version >= NGX_HTTP_VERSION_30) {\n"
+    "        https = 1;\n"
+    "    }\n"
+    "#endif\n"
+    "\n"
+    "#if (NGX_HTTP_SSL)\n"
+    "    if (c->ssl) {\n"
+    "        https = 1;\n"
+    "    }\n"
+    "#endif\n"
+    "\n"
+    "    port = 0;\n"
+    "\n"
+    "    if (clcf->port_in_redirect) {\n"
+    "        port = ngx_inet_get_port(c->local_sockaddr);\n"
+    "        if (port == (https ? 443U : 80U)) {\n"
+    "            port = 0;\n"
+    "        }\n"
+    "    }\n"
+    "\n"
+    "    p = ngx_pnalloc(r->pool, sizeof(\"https://:65535\") - 1 + host.len\n"
+    "                             + r->headers_out.location->value.len);\n"
+    "    if (p == NULL) {\n"
+    "        return NGX_ERROR;\n"
+    "    }\n"
+    "\n"
+    "    value->data = p;\n"
+    "\n"
+    "    p = ngx_sprintf(p, \"%s://%V\", https ? \"https\" : \"http\", &host);\n"
+    "\n"
+    "    if (port) {\n"
+    "        p = ngx_sprintf(p, \":%ui\", port);\n"
+    "    }\n"
+    "\n"
+    "    p = ngx_cpymem(p, r->headers_out.location->value.data,\n"
+    "                   r->headers_out.location->value.len);\n"
+    "\n"
+    "    value->len = (size_t) (p - value->data);\n"
+    "\n"
+    "    return NGX_OK;\n"
+    "}\n"
+)
+
+
+def use_location_collection(repository: Path) -> None:
+    """Give the fixture the reviewed #423 Location-mirroring collection."""
+    path = repository / HEADER_FILTER_SOURCE
+    if LOCATION_HELPER_SIGNATURE in path.read_text(encoding="utf-8"):
+        return
+    replace_in_function(path, COLLECTION_SIGNATURE,
+                        DIRECT_COLLECTION_DECLARATIONS,
+                        LOCATION_COLLECTION_DECLARATIONS)
+    replace_in_function(path, COLLECTION_SIGNATURE,
+                        DIRECT_COLLECTION_LOOP_BODY,
+                        LOCATION_COLLECTION_LOOP_BODY)
+    insert_before_signature(path, COLLECTION_SIGNATURE, LOCATION_HELPER)
+
+
+def use_direct_collection(repository: Path) -> None:
+    """Give the fixture the pre-#423 collection that submits headers as is."""
+    path = repository / HEADER_FILTER_SOURCE
+    if LOCATION_HELPER_SIGNATURE not in path.read_text(encoding="utf-8"):
+        return
+    replace_in_function(path, COLLECTION_SIGNATURE,
+                        LOCATION_COLLECTION_DECLARATIONS,
+                        DIRECT_COLLECTION_DECLARATIONS)
+    replace_in_function(path, COLLECTION_SIGNATURE,
+                        LOCATION_COLLECTION_LOOP_BODY,
+                        DIRECT_COLLECTION_LOOP_BODY)
+    source = path.read_text(encoding="utf-8")
+    start, end = function_bounds(source, LOCATION_HELPER_SIGNATURE)
+    path.write_text(source[:start] + source[end:], encoding="utf-8")
+
+
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     """Exercise semantic contracts against isolated inactive-branch decoys."""
 
@@ -2981,6 +3162,77 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
             mutate,
             "NGINX response-header collection retains the reviewed synthetic and chained traversal",
         )
+
+    def test_direct_and_location_mirroring_collections_are_accepted(self) -> None:
+        for name, convert in (
+            ("direct", use_direct_collection),
+            ("location mirroring", use_location_collection),
+        ):
+            with self.subTest(collection=name):
+                result = self._run_checker(convert)
+                lines = result.stdout.splitlines()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"PASS: {COLLECTION_TRAVERSAL_MESSAGE}", lines)
+                self.assertIn(f"PASS: {COLLECTION_WRAPPER_SURFACE_MESSAGE}", lines)
+
+    def test_location_mirroring_collection_rejects_unsafe_variants(self) -> None:
+        cases = (
+            ("unguarded substitution", COLLECTION_SIGNATURE,
+             "        if (header == r->headers_out.location) {\n",
+             "        if (header != NULL) {\n"),
+            ("ignored helper failure", COLLECTION_SIGNATURE,
+             "                    \"header for inspection\");\n"
+             "                return NGX_ERROR;\n",
+             "                    \"header for inspection\");\n"
+             "                value = header->value;\n"),
+            ("unconditional rename", COLLECTION_SIGNATURE,
+             "            if (value.data != header->value.data) {\n",
+             "            if (1) {\n"),
+            ("relative value submitted", COLLECTION_SIGNATURE,
+             "                (const unsigned char *)value.data,\n"
+             "                value.len) != 1) {\n",
+             "                (const unsigned char *)header->value.data,\n"
+             "                header->value.len) != 1) {\n"),
+            ("stale sanity record", COLLECTION_SIGNATURE,
+             "        ngx_http_modsecurity_store_ctx_header(r, &key, &value);\n",
+             "        ngx_http_modsecurity_store_ctx_header(r, &header->key, &header->value);\n"),
+            ("inactive second helper call", COLLECTION_SIGNATURE,
+             "        key = header->key;\n",
+             "#if 0\n"
+             "        (void) ngx_http_modsecurity_location(r, &value);\n"
+             "#endif\n"
+             "        key = header->key;\n"),
+            ("helper clears NGINX's header", LOCATION_HELPER_SIGNATURE,
+             "    value->data = p;\n",
+             "    value->data = p;\n"
+             "    r->headers_out.location->hash = 0;\n"),
+            ("helper copies into NGINX's header", LOCATION_HELPER_SIGNATURE,
+             "    value->data = p;\n",
+             "    value->data = p;\n"
+             "    ngx_memcpy(r->headers_out.location->value.data, p, 1);\n"),
+            ("absolute_redirect ignored", LOCATION_HELPER_SIGNATURE,
+             "    if (!clcf->absolute_redirect) {\n"
+             "        return NGX_OK;\n"
+             "    }\n",
+             ""),
+            ("non-relative value rewritten", LOCATION_HELPER_SIGNATURE,
+             "    if (value->len == 0 || value->data[0] != '/') {\n",
+             "    if (value->len == 0) {\n"),
+            ("helper jumps", LOCATION_HELPER_SIGNATURE,
+             "    https = 0;\n",
+             "    https = 0;\n"
+             "    goto done;\n"
+             "done:\n"),
+        )
+        for label, signature, old, new in cases:
+            with self.subTest(case=label):
+                def mutate(repository: Path, signature=signature, old=old, new=new) -> None:
+                    use_location_collection(repository)
+                    replace_in_function(repository / HEADER_FILTER_SOURCE,
+                                        signature, old, new)
+
+                self._assert_rejected(mutate, COLLECTION_TRAVERSAL_MESSAGE)
 
     def test_body_filter_cannot_invoke_chunk_before_direct_chain(self) -> None:
         direct_chain = (
