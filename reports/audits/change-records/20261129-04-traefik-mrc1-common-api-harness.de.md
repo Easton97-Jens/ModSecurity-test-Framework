@@ -32,15 +32,18 @@ Der Integration-Mode-Stub erhält Runtime-/Mode-Assertions und einen Setupzähle
 
 ## Geänderte Dateien und Tests
 
-`connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py`; `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.md` und `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.de.md`. Kein Hostrunner oder Quellabschluss wird verändert.
+`connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py`; `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.md` und `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.de.md`. `connector_suite/reports/testing/test-selection-archive.generated.json` wurde durch `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py` erneuert: Nur der Quellhash der geänderten Fixture wird aktualisiert. Inventarauswahl, Fallanzahl und Hostrunner bleiben gleich.
 
 ## Befehle und Ergebnisse
 
-Die Befehle liefen über RTK mit dem bestehenden task-eigenen Framework-Interpreter, explizitem `PYTHONPATH`, `TEST_ROOT`, `CONNECTOR_ROOT`, Revisionen, `ON_DEMAND_TESTS=1` und privatem externem `TMPDIR`. Der Admissiontest bestand (12 Mode-/Serve-/Provenance-Kombinationen plus ungültige Konfiguration). Die 17 Common-Security-/Worker-Tests bestanden. Die unveränderte Basisfixture war beim C-Kompilieren gescheitert; zwei reine Entwicklungsannahmen zum Zähler wurden für die bestehenden alternativen Strict-Abweisungspfade vor dem endgültigen PASS korrigiert. Record-Struktur, nativer Framework-EN/DE-Checker (508 versionierte Paare), Links und Diffprüfungen bestanden. Ein erster Aufruf des Parent-spezifischen EN/DE-Checkers auf dem Framework-Root erzeugte fremde Vertragskonflikte; maßgeblich sind die nativen Framework-Prüfungen.
+Die Befehle liefen über RTK mit dem bestehenden task-eigenen Framework-Interpreter, explizitem `PYTHONPATH`, `TEST_ROOT`, `CONNECTOR_ROOT`, Revisionen, `ON_DEMAND_TESTS=1` und privatem externem `TMPDIR`. Der Admissiontest bestand (12 Mode-/Serve-/Provenance-Kombinationen plus ungültige Konfiguration). Die 17 Common-Security-/Worker-Tests bestanden. Die unveränderte Basisfixture war beim C-Kompilieren gescheitert; zwei reine Entwicklungsannahmen zum Zähler wurden für die bestehenden alternativen Strict-Abweisungspfade vor dem endgültigen PASS korrigiert. Archivprüfung meldet Übereinstimmung mit Inventar und Quellendefinitionen; Inventarprüfung meldet `INVENTORY_BINDINGS_VERIFIED`. Der fokussierte Harness bestand erneut auf externem Parent `dfe1f1de8923e189725ba79929c29b16559bd9df`. Record-Struktur, nativer Framework-EN/DE-Checker (508 versionierte Paare), Links, Repository-Pfade und Diffprüfungen bestanden. Ein erster Aufruf des Parent-spezifischen EN/DE-Checkers auf dem Framework-Root erzeugte fremde Vertragskonflikte; maßgeblich sind die nativen Framework-Prüfungen.
 
 ```sh
 python -B connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py
 python -B -m unittest modsecurity_connector_tests.test_http_authorization_service_security_contract modsecurity_connector_tests.test_http_authorization_service_worker_contract -v
+python -B connector_suite/modsecurity_connector_ci/tools/update-test-archive.py
+python -B connector_suite/modsecurity_connector_ci/tools/update-test-archive.py --check
+python -B connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --check
 python -B ci/checks/documentation/check-change-records.py
 python -B ci/checks/documentation/check-variable-documentation.py
 python -B ci/checks/documentation/check-doc-links.py
@@ -57,7 +60,7 @@ Dieses Record-Paar dokumentiert den Fixture-/API-Kompatibilitätsfix. Er erzeugt
 
 ## Nicht ausgeführte Prüfungen
 
-Kein lokaler Sonar-Befehl oder Hook lief, weil der Nutzer sie aussetzte. Gehostete PR-Prüfungen und SonarCloud-Gates liefen für diese unveröffentlichte lokale Folgeänderung noch nicht. Parent- oder MRTS-Lieferaktionen sind nicht enthalten.
+Kein lokaler Sonar-Befehl oder Hook lief, weil der Nutzer sie aussetzte. Framework-[PR #211](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/211) wurde veröffentlicht. Sein Head `f5e58fb` scheiterte im gehosteten Lint, weil das Spezialistenarchiv noch den früheren Fixturehash enthielt. Dieser generatorbasierte Folgefix benötigt neue gehostete Prüfungen und SonarCloud-Gates nach Veröffentlichung. Parent- oder MRTS-Lieferaktionen sind nicht enthalten.
 
 ## Einschränkungen und Restrisiko
 
@@ -65,4 +68,4 @@ Der Harness bindet die aktuelle externe Parent-API. Künftige API-Änderungen er
 
 ## Finaler Diff- und Review-Status
 
-Fokussierter Testdiff und Record-Paar sind lokal auf dem Taskbranch committet; bei diesem Stand gibt es keinen Push oder PR. Lieferung, gehostete Prüfungen des aktuellen Heads, unabhängiger Review und eine Framework-master-Integration bleiben separate ausstehende Arbeit des Root-Agenten. Parent-Gitlink-Status ist update_required über seine separat autorisierte Änderung.
+Testdiff und Record-Paar wurden in Framework-PR #211 veröffentlicht. Die fehlende generierte Archivbindung wird lokal nachgeführt; Lieferung, gehostete Prüfungen des neuen Heads und eine Framework-master-Integration bleiben separate ausstehende Arbeit des Root-Agenten. Parent-Gitlink-Status ist update_required über seine separat autorisierte Änderung.

@@ -32,15 +32,18 @@ Add the integration-mode stub with runtime/mode assertions and a setup counter. 
 
 ## Changed files and tests
 
-`connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py`; `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.md` and `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.de.md`. No host runner or source closure is modified.
+`connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py`; `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.md` and `reports/audits/change-records/20261129-04-traefik-mrc1-common-api-harness.de.md`. `connector_suite/reports/testing/test-selection-archive.generated.json` was refreshed through `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py`: only the changed fixture source hash is updated. Inventory selection, case counts and host runners remain the same.
 
 ## Commands and results
 
-Commands ran through RTK with the existing task-owned Framework interpreter, explicit `PYTHONPATH`, `TEST_ROOT`, `CONNECTOR_ROOT`, revisions, `ON_DEMAND_TESTS=1` and private external `TMPDIR`. The admission test passed (12 mode/serve/provenance combinations plus invalid configuration). The 17 Common security/worker tests passed. The unmodified base fixture had failed C compilation; two development-only counter expectations were corrected for the existing alternative Strict rejection paths before the final PASS. Record structure, the Framework-native bilingual checker (508 tracked pairs), links and diff checks passed. An initial use of the Parent-specific bilingual checker against the Framework root produced unrelated contract mismatches; Framework-native checks are the applicable evidence.
+Commands ran through RTK with the existing task-owned Framework interpreter, explicit `PYTHONPATH`, `TEST_ROOT`, `CONNECTOR_ROOT`, revisions, `ON_DEMAND_TESTS=1` and private external `TMPDIR`. The admission test passed (12 mode/serve/provenance combinations plus invalid configuration). The 17 Common security/worker tests passed. The unmodified base fixture had failed C compilation; two development-only counter expectations were corrected for the existing alternative Strict rejection paths before the final PASS. Archive check reports agreement with inventory and source definitions; inventory check reports `INVENTORY_BINDINGS_VERIFIED`. The focused harness passed again against external Parent `dfe1f1de8923e189725ba79929c29b16559bd9df`. Record structure, the Framework-native bilingual checker (508 tracked pairs), links, repository paths and diff checks passed. An initial use of the Parent-specific bilingual checker against the Framework root produced unrelated contract mismatches; Framework-native checks are the applicable evidence.
 
 ```sh
 python -B connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py
 python -B -m unittest modsecurity_connector_tests.test_http_authorization_service_security_contract modsecurity_connector_tests.test_http_authorization_service_worker_contract -v
+python -B connector_suite/modsecurity_connector_ci/tools/update-test-archive.py
+python -B connector_suite/modsecurity_connector_ci/tools/update-test-archive.py --check
+python -B connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --check
 python -B ci/checks/documentation/check-change-records.py
 python -B ci/checks/documentation/check-variable-documentation.py
 python -B ci/checks/documentation/check-doc-links.py
@@ -57,7 +60,7 @@ This paired record documents the fixture/API compatibility fix. It produces comp
 
 ## Checks not run
 
-No local Sonar command or hook ran because the user suspended them. Hosted PR checks and SonarCloud gates have not run for this unpublished local follow-up. No Parent or MRTS delivery action is included.
+No local Sonar command or hook ran because the user suspended them. Framework [PR #211](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/211) was published. Its head `f5e58fb` failed hosted lint because the specialist archive still held the earlier fixture hash. This generator-based follow-up needs new hosted checks and SonarCloud gates after publication. No Parent or MRTS delivery action is included.
 
 ## Limitations and residual risk
 
@@ -65,4 +68,4 @@ The harness is bound to the current external Parent API. Future API changes requ
 
 ## Final diff and review status
 
-The focused test diff and paired record are committed locally on the task branch; no push or PR exists at this snapshot. Delivery, current-head hosted checks, independent review and any Framework master integration remain separate pending root-agent work. Parent gitlink disposition is update_required through its separately authorized change.
+The test diff and paired record were published in Framework PR #211. The missing generated archive binding is being refreshed locally; delivery, hosted checks for the new head and any Framework master integration remain separate pending root-agent work. Parent gitlink disposition is update_required through its separately authorized change.
