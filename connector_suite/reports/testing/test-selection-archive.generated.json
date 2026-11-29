@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "fe320e16975ba117f07badf329843aa932fc8760be5d0a9e01539a70e238465b",
+  "inventory_sha256": "8f2238299d65449323c2055bf1e6ffcc01188ba6846397d01d68551f099e1029",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8750,
+  "on_demand_definition_count": 8757,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3521,6 +3521,11 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_distinct_header_and_uri_rules_and_allowed_post",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_allowed_controls_reject_disruptive_rules",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_limit_rules_and_native_engine_provenance",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_native_limit_rejects_wrong_phase_rule_and_target_contradictions",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_curl_denies_keep_original_completion_requirement",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_client_keeps_detached_completion_and_uses_observed_stream_connection",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_client_rejects_missing_or_foreign_detached_stream_observations",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_reader_accepts_complete_independent_native_binding",
@@ -3536,18 +3541,20 @@
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_same_final_peer_data_frame_can_supply_first_byte_and_completion"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
-      "source_sha256": "5e5242bafe502699f7589b135e48595f20f425ae95ef52e3e36ff9c8fca594d1"
+      "source_sha256": "c957f8f0e29e784f019103807664d4d07c613982535ee5aa98edfba11e1ee2a0"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_wire.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_h2_wire.ApacheH2WireTests.test_limit_wire_counts_and_transports_are_closed",
+        "modsecurity_connector_tests.test_apache_h2_wire.ApacheH2WireTests.test_header_deny_requires_original_target_header_and_healthy_controls",
         "modsecurity_connector_tests.test_apache_h2_wire.ApacheH2WireTests.test_all_selected_modes_preserve_terminal_bytes_and_digest",
         "modsecurity_connector_tests.test_apache_h2_wire.ApacheH2WireTests.test_unbound_or_incomplete_wire_evidence_is_rejected",
         "modsecurity_connector_tests.test_apache_h2_wire.ApacheH2WireTests.test_safe_requires_complete_entity_and_end_stream"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_h2_wire.py",
-      "source_sha256": "0053e049b6492c381ae0ff14d17490605add126cc836007d4a10914ec86758e8"
+      "source_sha256": "263c4365b6397f2c5817b1aac4828f35f7a6a774fcfe5c7fbb5464dc29947cde"
     },
     {
       "contains_selected_definitions": [],
@@ -14356,7 +14363,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_non_nginx_h2_registry.NativeH2RegistryTests.test_missing_duplicate_foreign_zero_and_failed_results_rejected"
       ],
       "source": "framework/tests/no_crs/test_non_nginx_h2_registry.py",
-      "source_sha256": "4f58f153e2cdf52a78c20b41156bacde2c4392662921caf3a93aa99ab6233c7f"
+      "source_sha256": "f96700e667ce2204fc6fa528098354c9787c9bc4f75c42db2192119d31906758"
     },
     {
       "contains_selected_definitions": [],
