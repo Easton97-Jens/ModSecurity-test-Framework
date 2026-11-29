@@ -100,10 +100,10 @@ Hilfsfunktion werden in der literalerhaltenden Sicht geprüft.
 
 ## Befehle und Ergebnisse
 
-Verwendet wurde die Framework-Lock-Umgebung
-`/var/tmp/codex/ModSecurity-conector/venvs/framework` (Python 3.15.2), weil
-der in `.codex/context/python-policy.md` genannte Pfad auf diesem Host nicht
-existiert.
+Verwendet wurde die vom Parent bereitgestellte Framework-Lock-Umgebung
+`venvs/framework` unterhalb des externen Codex-State-Roots (Python 3.15.2),
+weil der in `.codex/context/python-policy.md` genannte Pfad auf diesem Host
+nicht existiert.
 
 | Befehl | Parent-Baum | Ergebnis |
 | --- | --- | --- |

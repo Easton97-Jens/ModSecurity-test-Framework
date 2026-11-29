@@ -94,9 +94,9 @@ literal-preserving view.
 
 ## Commands and results
 
-The Framework-lock environment `/var/tmp/codex/ModSecurity-conector/venvs/framework`
-(Python 3.15.2) was used, because the path named in `.codex/context/python-policy.md`
-does not exist on this host.
+The Parent-provisioned Framework-lock environment `venvs/framework` below
+the external Codex state root (Python 3.15.2) was used, because the path
+named in `.codex/context/python-policy.md` does not exist on this host.
 
 | Command | Parent tree | Result |
 | --- | --- | --- |
