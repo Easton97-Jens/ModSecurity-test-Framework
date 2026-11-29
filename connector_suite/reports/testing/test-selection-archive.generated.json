@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8618,
+  "on_demand_definition_count": 8619,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8047,6 +8047,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_response_body_chain_cannot_return_before_scope_gate",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_response_header_collection_cannot_neutralize_traversal_state",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_direct_and_location_mirroring_collections_are_accepted",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_location_collection_declaration_forms",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_location_mirroring_collection_rejects_unsafe_variants",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_body_filter_cannot_invoke_chunk_before_direct_chain",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_response_body_buffer_requires_limited_memory_path",
@@ -8069,7 +8070,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "afd496cdbffa11f56420df1a597c85487ab5c462fed303e9bbdc78e9ea42b20c"
+      "source_sha256": "de93a81ef99749feef83da9e52851a028d8ffb7cc935829da127278c89119eb7"
     },
     {
       "contains_selected_definitions": [],
