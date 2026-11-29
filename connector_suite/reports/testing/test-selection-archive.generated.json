@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1627f939e1e4a5455d861fa41ae9133df4ef41c439bbac8aad40fab139e2c3c7",
+  "inventory_sha256": "b4dbef822ed928a9113683bb5cb66c58a58fa2c70ae2b530254fcf5a2e59c5c5",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8643,
+  "on_demand_definition_count": 8653,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3300,6 +3300,11 @@
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_core_cap_accepts_100_plus_offline",
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_core_cap_rejects_101_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_offline_selector_restrictions_remain_binding",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_allows_only_four_reviewed_awk_starts",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_rejects_other_programs_arguments_environment_and_network",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_result_requires_the_four_exact_subcase_ids",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_rejects_missing_or_unsafe_system_awk",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_missing_staging_dependency_reports_unstarted_setup",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_schema4_and5_preserve_complete_execution_graph",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_invalid_indexed_references_reject_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_invalid_indexed_pool_rejects_before_child",
@@ -3329,7 +3334,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.InventoryCanonicalOwnerTests.test_alternate_inventory_cannot_inherit_selected_checkout_owner"
       ],
       "source": "tests/test_active_test_inventory.py",
-      "source_sha256": "b8c70997a8af96e54617f5ecb4b2e4b409418f83f9e6398723066921001d3904"
+      "source_sha256": "9d1f26a0d094ae52f6b177a78100e43d01f1e79676cc9ce7b2c2a8fb9042bdef"
     },
     {
       "contains_selected_definitions": [],
@@ -4691,7 +4696,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "ae7b71dde7bf7c6deae2582b64e59bef81613ace9a51e7f040b1e1d01dabc757"
+      "source_sha256": "17b0c45403d0bca1707da63399aa2c9b234ebb7be84f02779af57c55654df89a"
     },
     {
       "contains_selected_definitions": [],
@@ -5042,6 +5047,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_upstream_reads_legitimate_streamed_and_buffered_entities",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_exact_join",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_missing_duplicate_and_foreign_correlation_rejected",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_protocol_fallback_connection_replacement_peer_damage_rejected",
@@ -5052,13 +5058,15 @@
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_json_evidence_rejects_duplicates_and_nonfinite_numbers",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_reader_rejects_symlink_parent_leaf_and_hardlink",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_strict_requires_both_actual_reset_and_native_action_correlation",
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_additional_envoy_cases_require_body_and_digest",
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_passive_sentinel_rejects_wrong_retained_identity",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_raw_h2_fragmented_headers_continuation_data_and_ack",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_raw_h2_interleaving_ambiguous_status_and_goaway_fail_closed",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_private_runtime_root_rejects_traversal_and_symlink_ancestors",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_native_hpack_status_decoder"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
-      "source_sha256": "4918833a707a5784181ff8f12e8b9c19a12aec186dd6c04d2ca691eb7e4c93ed"
+      "source_sha256": "6f7b39ccaab5b2e15c1c7d811e3d0d60f374cf5f9ab08fe751823ea31dd24178"
     },
     {
       "contains_selected_definitions": [],
@@ -5128,19 +5136,21 @@
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_barrier_confirms_first_byte_before_upstream_eos",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_lifecycle_waits_for_exceptional_handler_exit",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_first_byte_evidence_binds_to_the_common_safe_event",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_baseline_phase4_first_byte_evidence_binds_to_its_actual_rule",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_ext_authz_response_phase_validator_binds_p3_and_p4_records_without_payloads",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_allow_event_binds_client_http200_to_one_normal_ext_proc_completion",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_allow_event_rejects_noncausal_client_or_completion_metadata",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_tls_path_materializer_keeps_paths_data_in_yaml_and_sed",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_ext_proc_materializer_selects_fail_closed_downstream_protocols",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_tls_renderer_explicitly_accepts_control_free_paths",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_classic_ext_authz_uses_the_http_request_target",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_ext_authz_compat_runtime_uses_private_loopback_tls",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_envoy_smokes_reject_unsafe_root_without_tls_cleanup",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_runtime_probe_keeps_cancellation_unattributed_and_nonpromoting",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_runtime_uses_an_unambiguous_allow_transaction"
       ],
       "source": "tests/test_envoy_transport_hardening_contract.py",
-      "source_sha256": "cf5e45fd04d1e78589db58322e5f8c68fdb3341b5decb59746a3c5fbacc74c0b"
+      "source_sha256": "15e2736e31e10307ce59a76d987520c3f09e10d03fca9b7460fdae30ce0e9708"
     },
     {
       "contains_selected_definitions": [],
@@ -14191,7 +14201,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_non_nginx_h2_registry.NativeH2RegistryTests.test_missing_duplicate_foreign_zero_and_failed_results_rejected"
       ],
       "source": "framework/tests/no_crs/test_non_nginx_h2_registry.py",
-      "source_sha256": "7ad4a6ddd19f93b251e877bd0be2d20a4fce35366eda42cd6fba208da18e4062"
+      "source_sha256": "64bdcfbd0c80514ca9c86c79a6c8cf5b28d18517b6f13f9ca59d38745e707a75"
     },
     {
       "contains_selected_definitions": [],

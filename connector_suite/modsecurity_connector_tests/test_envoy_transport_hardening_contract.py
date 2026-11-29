@@ -86,36 +86,27 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             "phase4_only_status=",
             "phase4_only_completion=PASS",
             "missing bounded P4-only completion evidence",
-            '"rule_id":"1101001"',
-            '"rule_id":"1102001"',
-            '"rule_id":"1103001"',
-            '"rule_id":"1103002"',
-            '"rule_id":"1104002"',
+            '=1101001',
+            '=1102001',
+            '=1103001',
+            '=1103002',
+            '=1104002',
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, source)
 
-        for obsolete in (
-            "/phase1-deny",
-            "/phase2-deny",
-            "/phase3-block",
-            "/phase3-redirect",
-            "/phase4-marker",
-            "X-Modsec-Smoke: block",
-            "no-crs-request-body-marker",
-            "no-crs-response-body-marker",
-            '"rule_id":"1100001"',
-            '"rule_id":"1100101"',
-            '"rule_id":"1100201"',
-            '"rule_id":"1100202"',
-            '"rule_id":"1100301"',
+        for marker in (
+            'fixture_profile=baseline',
+            "p1_header='X-Modsec-Smoke: block'",
+            'p1_rule=1100001', 'p2_rule=1100101', 'p3_rule=1100201',
+            'p4_rule=1100301', 'fixture_profile=vectors',
         ):
-            with self.subTest(obsolete=obsolete):
-                self.assertNotIn(obsolete, source)
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
 
         raw_gate = source[source.index("raw_event_ready=0"):source.index('if [ "$raw_event_ready" -ne 1 ]')]
+        self.assertIn('$p4_rule', raw_gate)
         self.assertNotIn('"rule_id":"1104001"', raw_gate)
-        self.assertIn('"rule_id":"1104002"', raw_gate)
 
     def test_ext_authz_runtime_does_not_claim_host_owned_response_body_verification(self) -> None:
         source = EXT_AUTHZ_RUNTIME_PATH.read_text(encoding="utf-8")
@@ -181,7 +172,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
 
         for name in ("http2_downstream", "http2_tls_alpn", "http2_multiplexing", "http2_stream_reset"):
             self.assertEqual(capabilities[name]["state"], "implemented_not_asserted")
-        self.assertIn("does not qualify ext_authz", capabilities["http2_downstream"]["reason"])
+        self.assertIn("Each requires its own matching source", capabilities["http2_downstream"]["reason"])
         self.assertIn("gRPC send is insufficient", capabilities["http2_stream_reset"]["reason"])
         for name in (
             "http2_upstream",
@@ -514,7 +505,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             thread.join(timeout=2)
 
         source = HELPER_PATH.read_text(encoding="utf-8")
-        self.assertIn('later_chunk = b"p4-safe-response-msconnector-p4-safe"', source)
+        self.assertIn('else b"p4-safe-response-msconnector-p4-safe"', source)
         self.assertNotIn('later_chunk = b"no-crs-response-body-marker\\n"', source)
         self.assertEqual(
             source.count('self.send_header("content-type", TEXT_PLAIN_CONTENT_TYPE)'), 3,
@@ -547,6 +538,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                 "-C",
                 str(source_path('connectors/envoy', root=ROOT)),
                 f"FRAMEWORK_ROOT={source_path('modules/ModSecurity-test-Framework', root=ROOT)}",
+                "ON_DEMAND_TESTS=1",
                 "RULES_FILE=/tmp/nonmatching.conf",
                 "MSCONNECTOR_RESPONSE_PHASE_SMOKE=0",
                 "--eval",
@@ -694,6 +686,12 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
         self.assertTrue(completed.is_set())
 
     def test_phase4_first_byte_evidence_binds_to_the_common_safe_event(self) -> None:
+        self.check_phase4_first_byte_evidence("vectors", "1104002", 451)
+
+    def test_baseline_phase4_first_byte_evidence_binds_to_its_actual_rule(self) -> None:
+        self.check_phase4_first_byte_evidence("baseline", "1100301", 403)
+
+    def check_phase4_first_byte_evidence(self, fixture_profile: str, rule_id: str, status: int) -> None:
         helper = load_helper()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -723,10 +721,10 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                 "event": "MSCONN_EVENT_RULE",
                 "message_id": "MSCONN_EVENT_RULE",
                 "transaction_id": "envoy-ext-proc-phase4-safe",
-                "rule_id": "1104002",
+                "rule_id": rule_id,
                 "phase": "response_body",
                 "status": "blocked",
-                "http_status": 451,
+                "http_status": status,
                 "original_http_status": 200,
                 "visible_http_status": 200,
                 "requested_action": "deny",
@@ -748,6 +746,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                 event_log=str(event_path),
                 observation_path=str(observation_path),
                 transaction_id="envoy-ext-proc-phase4-safe",
+                fixture_profile=fixture_profile,
                 evidence_output=str(evidence_path),
                 run_id="run-phase4-first-byte",
             )
@@ -767,7 +766,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             barrier_event = records[-1]
             self.assertEqual(barrier_event["event"], "phase4_first_byte_barrier")
             self.assertEqual(barrier_event["transaction_id"], "envoy-ext-proc-phase4-safe")
-            self.assertEqual(barrier_event["rule_id"], "1104002")
+            self.assertEqual(barrier_event["rule_id"], rule_id)
             self.assertEqual(barrier_event["phase"], 4)
             self.assertEqual(barrier_event["late_intervention_mode"], "safe")
             self.assertEqual(barrier_event["actual_action"], "log_only")
@@ -785,6 +784,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                 event_log=str(event_path),
                 observation_path=str(observation_path),
                 transaction_id="envoy-ext-proc-phase4-safe",
+                fixture_profile=fixture_profile,
                 evidence_output=str(evidence_path),
                 run_id="run-phase4-first-byte",
             )
@@ -792,7 +792,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             self.assertEqual(len(event_path.read_text(encoding="utf-8").splitlines()), 2)
 
             unexpected_status = dict(common_safe_event)
-            unexpected_status["http_status"] = 403
+            unexpected_status["http_status"] = 451 if status == 403 else 403
             event_path.write_text(json.dumps(unexpected_status) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unexpected status metadata"):
                 helper.write_phase4_first_byte_evidence(
@@ -800,6 +800,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                     event_log=str(event_path),
                     observation_path=str(observation_path),
                     transaction_id="envoy-ext-proc-phase4-safe",
+                fixture_profile=fixture_profile,
                 )
 
     def test_ext_authz_response_phase_validator_binds_p3_and_p4_records_without_payloads(self) -> None:
@@ -1108,6 +1109,16 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
         renderer = TLS_YAML_RENDERER.read_text(encoding="utf-8")
 
         self.assertIn('        *) : ;;\n', renderer)
+
+    def test_classic_ext_authz_uses_the_http_request_target(self) -> None:
+        adapter_path = source_path("connectors/envoy/src/envoy_ext_authz_service_main.c", root=ROOT)
+        adapter = adapter_path.read_text(encoding="utf-8")
+        profile = adapter.split("envoy_ext_authz_profile = {", 1)[1].split("};", 1)[0]
+        template = EXT_AUTHZ_TEMPLATE.read_text(encoding="utf-8")
+
+        self.assertIn(".original_uri_headers = NULL,", profile)
+        self.assertIn(".original_uri_header_count = 0U,", profile)
+        self.assertNotRegex(template, r"(?m)^\s*path_(?:prefix|override):")
 
     def test_ext_authz_compat_runtime_uses_private_loopback_tls(self) -> None:
         source = EXT_AUTHZ_RUNTIME_PATH.read_text(encoding="utf-8")
