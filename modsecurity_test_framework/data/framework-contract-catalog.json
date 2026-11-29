@@ -4934,8 +4934,7 @@
       },
       "area": "no-crs-baseline",
       "catalogs": [
-        "no-crs-baseline",
-        "framework-yaml"
+        "no-crs-baseline"
       ],
       "display_name": "Phase-3 deny before response commit",
       "expectation": {
@@ -4980,10 +4979,6 @@
         {
           "kind": "no_crs_catalog",
           "path": "tests/cases/no-crs-baseline/catalog.json"
-        },
-        {
-          "kind": "yaml_case",
-          "path": "tests/cases/no-crs-baseline/full-lifecycle/phase3_deny_before_commit.yaml"
         }
       ]
     },
@@ -11418,6 +11413,39 @@
         {
           "kind": "yaml_case",
           "path": "tests/cases/no-crs-baseline/full-lifecycle/phase2_marker_split_across_chunks.yaml"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": "future",
+        "portable": true,
+        "requires_crs": null
+      },
+      "area": null,
+      "catalogs": [
+        "framework-yaml"
+      ],
+      "display_name": "Declarative phase-3 denial before headers are committed",
+      "expectation": {
+        "action": "deny",
+        "http_status": 403,
+        "kind": "intervention"
+      },
+      "framework_test_id": "yaml:tests:cases:no-crs-baseline:full-lifecycle:phase3_deny_before_commit",
+      "phase": 3,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "intervention",
+        "phase3",
+        "response_headers"
+      ],
+      "scenario_category": "no-crs-full-lifecycle",
+      "sources": [
+        {
+          "kind": "yaml_case",
+          "path": "tests/cases/no-crs-baseline/full-lifecycle/phase3_deny_before_commit.yaml"
         }
       ]
     },

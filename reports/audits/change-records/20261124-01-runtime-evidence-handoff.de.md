@@ -12,7 +12,7 @@
 
 ## Motivation und Problemstellung
 
-Der HAProxy-Elternprozess erzeugte Kindresultate neu. Dabei gingen Request- und Transaction-ID für den Collector verloren. Der native Lifecycle zeigte weitere Abweichungen bei Fallnamen, Pfadfreigaben und Fixture-Auflösung.
+Der HAProxy-Elternprozess erzeugte Kindresultate neu. Dabei gingen Request- und Transaction-ID für den Collector verloren. Der native Lifecycle zeigte weitere Abweichungen bei Fallnamen, Pfadfreigaben und Fixture-Auflösung. Die öffentliche Apache-P3-YAML-ID behält ihren HTTP-403-Vertrag. Die nativen Werkzeuge für Inventar und Archiv haben sechs Quelldigests aktualisiert und die neuen Tests als On-demand-Definitionen erfasst.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
@@ -36,7 +36,7 @@ Shell-Entrypoints und gemeinsame Case-CLI decken Resultatübergabe, Reportselekt
 
 ## Befehle und Ergebnisse
 
-Framework-Makefile-Vertrag, öffentliche Contract-API und No-CRS-Katalog bestanden während der Implementierung. Der originale HAProxy-Mehrfallharness lieferte nach dem Fix zwei korrelierte Hostresultate. Eine wiederholte Auswahl erhielt drei Versuche für zwei Fall-IDs.
+Framework-Makefile-Vertrag, öffentliche Contract-API und No-CRS-Katalog bestanden während der Implementierung. Der originale HAProxy-Mehrfallharness lieferte nach dem Fix zwei korrelierte Hostresultate. Eine wiederholte Auswahl erhielt drei Versuche für zwei Fall-IDs. Die öffentliche Contract-API bestand nach der Katalogregeneration alle 30 Tests. Das Inventar wählt weiterhin 100 Fälle über 80 Ausführungen.
 
 ## Sicherheitsauswirkung
 

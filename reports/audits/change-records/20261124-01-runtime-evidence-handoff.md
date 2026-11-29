@@ -12,7 +12,7 @@
 
 ## Motivation and problem statement
 
-The HAProxy parent process regenerated child results and dropped the request and transaction identities needed by the collector. The native lifecycle also exposed mismatches between case names, path authority and fixture lookup.
+The HAProxy parent process regenerated child results and dropped the request and transaction identities needed by the collector. The native lifecycle also exposed mismatches between case names, path authority and fixture lookup. The public Apache P3 YAML ID retains its HTTP 403 contract. The native inventory and archive tools refreshed six source digests and indexed the new tests as on-demand definitions.
 
 ## Affected components and security boundaries
 
@@ -36,7 +36,7 @@ Shell entrypoints and the shared case CLI cover result handoff, report selection
 
 ## Commands and results
 
-The Framework Makefile contract, public contract API and No-CRS catalog passed during development. The original HAProxy multi-case harness produced two live correlated results after the fix. A repeated selection retained three attempts across two case IDs.
+The Framework Makefile contract, public contract API and No-CRS catalog passed during development. The original HAProxy multi-case harness produced two live correlated results after the fix. A repeated selection retained three attempts across two case IDs. The public contract API passed all 30 tests after catalog regeneration. Inventory metadata still selects 100 cases across 80 executions.
 
 ## Security impact
 

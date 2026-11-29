@@ -31,6 +31,10 @@ IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_.:/-]{0,127}$")
 MAX_CASES = 512
 REQUIRED_CAPABILITY_LABEL = "required capability"
 NATIVE_REJECT_FIXTURE_PATH = "tests/cases/connector-specific/nginx/phase4_body_reject.yaml"
+# Keep the established public YAML identity when its runner name becomes canonical.
+STANDALONE_YAML_FIXTURE_PATHS = {
+    "tests/cases/no-crs-baseline/full-lifecycle/phase3_deny_before_commit.yaml",
+}
 
 
 class GenerationError(ValueError):
@@ -483,7 +487,10 @@ def _yaml_record(document: Mapping[str, Any], relative_path: str, catalog_ids: s
     if connector is not None:
         connector = _identifier(connector, "connector")
     no_crs = document.get("no_crs_baseline") is True
-    merge_with_catalog = no_crs and connector is None and name in catalog_ids
+    merge_with_catalog = (
+        no_crs and connector is None and name in catalog_ids
+        and relative_path not in STANDALONE_YAML_FIXTURE_PATHS
+    )
     if merge_with_catalog:
         return f"no-crs-baseline:{name}", {}, True
     case_id = "yaml:" + relative_path.removesuffix(".yaml").replace("/", ":")

@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "7381bdc8a0ff7fbc339b540de8340ece64ea58d83bf798b329d641b5f97dfe9c",
+  "inventory_sha256": "ddcde4c9169ab93b1c72c3e5c53b9e557fe752106d6fcad9a2c25cb41c99b0b0",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8517,
+  "on_demand_definition_count": 8526,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1934,6 +1934,8 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_fixture_creation_requires_explicit_engine_limit_and_action",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_runtime_uses_explicit_framework_root_and_preserves_default",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_missing_framework_root_is_a_harness_blocker",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_parent_version_contract_reaches_the_binary_dependency_guard",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_missing_parent_version_contract_is_a_harness_blocker",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase2_upstream_profile_is_isolated_from_ordinary_requests",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_runtime_summary_uses_collector_recognized_phase_keys",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_bodyless_eos_controls_are_observation_only",
@@ -1952,7 +1954,7 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase4_safe_event_requires_real_barrier_and_native_late_decision"
       ],
       "source": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "source_sha256": "b99064ed7c6197921ae68c5da01b9ea94ba67b96d513b6eeffa4ee063356a691"
+      "source_sha256": "2581d3cbed495c7e2bff282e258f79420301ff108da9776e1c60262072f4b791"
     },
     {
       "contains_selected_definitions": [],
@@ -4421,6 +4423,16 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_synchronized_control_root.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_synchronized_control_root.ApacheSynchronizedControlRootTests.test_missing_approved_root_stops_before_upstream_invocation",
+        "modsecurity_connector_tests.test_apache_synchronized_control_root.ApacheSynchronizedControlRootTests.test_approved_root_reaches_both_upstream_operations"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_synchronized_control_root.py",
+      "source_sha256": "5d69d0bf1cc41713e41e82b5da46c52d132ce59975fd2fc13b1b05c6dcc88dc0"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_terminal_contract_failures.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_apache_terminal_contract_failures.ApacheTerminalContractFailureTests.test_p1_metadata_admission_precedes_uri_intervention",
@@ -5747,6 +5759,8 @@
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_harness_is_shell_syntax_valid",
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_receipt_startup_cleanup_fails_closed_on_a_stale_directory",
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_case_result_write_failure_is_not_ignored_before_evidence_cleanup",
+        "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_child_result_keeps_observation_and_rejects_conflicting_binding",
+        "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_summary_preserves_retries_with_distinct_request_and_transaction_ids",
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_receipt_process_check_rejects_pgrep_inspection_errors",
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_receipt_process_tools_ignore_path_shadowing",
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_receipt_cleanup_uses_fixed_rm_despite_path_shadowing",
@@ -5760,7 +5774,7 @@
         "modsecurity_connector_tests.test_haproxy_evidence_harness_contract.HaproxyEvidenceHarnessContractTests.test_receipt_uses_only_the_fixed_unprivileged_projector_and_fails_closed"
       ],
       "source": "tests/test_haproxy_evidence_harness_contract.py",
-      "source_sha256": "60fc550a772fd5ea8692e27caecab3cf45be1b07562970f31daebd3b70fa8af8"
+      "source_sha256": "509acd55f5b6601da7d986ff97dc4b79ca75eb35bd84c12b687faba751380af2"
     },
     {
       "contains_selected_definitions": [],
@@ -13229,7 +13243,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "58262cc361e506e91efc8914195867fe6cc71e4c232f0ad6a61cb1bd25c5e26f"
+      "source_sha256": "9feb393f900648d1a822d8dd6dd811957505d44d8bd37af75bc8c4b43dbf42ba"
     },
     {
       "contains_selected_definitions": [],
@@ -14021,6 +14035,17 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_phase4_execution_sentinel.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_phase4_execution_sentinel.Phase4ExecutionSentinelTest.test_baseline_has_one_body_only_non_disruptive_execution_rule",
+        "modsecurity_test_framework.selftests.no_crs.test_phase4_execution_sentinel.Phase4ExecutionSentinelTest.test_missing_host_event_cannot_pass_the_canonical_first_byte_validator",
+        "modsecurity_test_framework.selftests.no_crs.test_phase4_execution_sentinel.Phase4ExecutionSentinelTest.test_incomplete_client_capture_cannot_pass_the_canonical_first_byte_validator"
+      ],
+      "source": "framework/tests/no_crs/test_phase4_execution_sentinel.py",
+      "source_sha256": "1e9a48687f22f61b53200356c97b51538018c38aea35ed81563d0545f27e065f"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_protocol_acceptance_contract.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_registry_is_separate_and_strict_requires_server_reset",
@@ -14040,7 +14065,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_unknown_case_and_cross_run_never_pass"
       ],
       "source": "framework/tests/no_crs/test_protocol_acceptance_contract.py",
-      "source_sha256": "3a3b345289f4cce09785cec212654e8f4124dea07251ab73fa0b41c0ef31a0b0"
+      "source_sha256": "ad52cabb4682798bb2fd7d1e29ffd60c9c10feb326497ba07cd79587faac1df1"
     },
     {
       "contains_selected_definitions": [],
