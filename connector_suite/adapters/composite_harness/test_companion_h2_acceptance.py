@@ -1,8 +1,9 @@
-"""Closed reader controls using a payload-free real native H2 metadata fixture."""
+"""Reader controls using recorded metadata with synthetic body-digest inputs."""
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -137,25 +138,52 @@ class CompanionReaderTests(unittest.TestCase):
             admission.assert_not_called()
             self.assertEqual(report["results"], [])
 
-    def setUp(self):
-        self.proof = json.loads(
-            (
-                Path(__file__).with_name("fixtures") / "h2-allow-metadata.json"
-            ).read_text()
+    def metadata_with_synthetic_digests(self, name):
+        """Preserve archived observations; model the current producer digest fields."""
+        proof = json.loads(
+            (Path(__file__).with_name("fixtures") / f"h2-{name}-metadata.json").read_text()
         )
+        # These known upstream entities are test inputs, not recovered wire data.
+        bodies = {"1": b"first\nend\n", "5": b"first\nend\n"}
+        if proof["case"] == "allow":
+            bodies["3"] = b"first\nend\n"
+        elif proof["case"] == "phase4_strict":
+            bodies["3"] = b"first\nno-crs-response-body-marker"
+        else:
+            self.assertEqual(proof["case"], "client_cancel")
+            bodies["3"] = b"first\n"
+        self.assertEqual(
+            {stream: len(body) for stream, body in bodies.items()},
+            proof["wire"]["body_bytes"],
+        )
+        self.assertNotIn("body_sha256", proof["wire"])
+        proof["wire"]["body_sha256"] = {
+            stream: hashlib.sha256(body).hexdigest() for stream, body in bodies.items()
+        }
+        return proof
+
+    def setUp(self):
+        self.proof = self.metadata_with_synthetic_digests("allow")
 
     def validate(self):
         return harness.validate_case(**self.proof)
 
-    def test_actual_native_allow_metadata(self):
+    def test_recorded_allow_metadata_with_synthetic_digests(self):
         self.assertEqual(self.validate()["status"], "PASS")
+
+    def test_archived_metadata_without_client_digests_is_rejected(self):
+        archived = json.loads(
+            (Path(__file__).with_name("fixtures") / "h2-allow-metadata.json").read_text()
+        )
+        with self.assertRaisesRegex(ValueError, "entity digest mismatch"):
+            harness.validate_case(**archived)
 
     def test_missing_traffic_fails(self):
         self.proof["wire"]["requests"] = []
         with self.assertRaises(ValueError):
             self.validate()
 
-    def test_actual_native_binding_corruptions_fail(self):
+    def test_synthetic_digest_metadata_binding_corruptions_fail(self):
         original = copy.deepcopy(self.proof)
         corruptions = (
             lambda proof: proof["access"].clear(),
@@ -179,6 +207,10 @@ class CompanionReaderTests(unittest.TestCase):
             lambda proof: proof["wire"]["requests"][0].update(body_bytes=1),
             lambda proof: proof["wire"]["requests"][0].update(method="POST"),
             lambda proof: proof["wire"]["body_bytes"].update({"1": 0}),
+            lambda proof: proof["wire"].pop("body_sha256"),
+            lambda proof: proof["wire"]["body_sha256"].update({"1": "0" * 64}),
+            lambda proof: proof["wire"]["body_sha256"].update({"3": "0" * 64}),
+            lambda proof: proof["wire"]["body_sha256"].update({"5": "0" * 64}),
             lambda proof: proof["wire"]["frames"].clear(),
             lambda proof: proof["upstream"].append(
                 {"event": "fixture_error", "transaction_id": "writer"}
@@ -221,12 +253,8 @@ class CompanionReaderTests(unittest.TestCase):
                 self.proof["mapping"],
             )
 
-    def test_real_strict_metadata_and_corruption_controls(self):
-        self.proof = json.loads(
-            (
-                Path(__file__).with_name("fixtures") / "h2-strict-metadata.json"
-            ).read_text()
-        )
+    def test_synthetic_strict_digests_and_recorded_corruption_controls(self):
+        self.proof = self.metadata_with_synthetic_digests("strict")
         self.assertEqual(self.validate()["status"], "PASS")
         original = copy.deepcopy(self.proof)
         corruptions = (
@@ -257,12 +285,8 @@ class CompanionReaderTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.validate()
 
-    def test_real_cancel_requires_typed_transport_cleanup(self):
-        self.proof = json.loads(
-            (
-                Path(__file__).with_name("fixtures") / "h2-cancel-metadata.json"
-            ).read_text()
-        )
+    def test_synthetic_cancel_digests_require_typed_transport_cleanup(self):
+        self.proof = self.metadata_with_synthetic_digests("cancel")
         self.assertEqual(self.validate()["status"], "PASS")
         target = self.proof["mapping"]["target"]
         terminal = next(
@@ -274,13 +298,9 @@ class CompanionReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate()
 
-    def test_target_eos_absence_and_confounding_reset_are_rejected(self):
+    def test_synthetic_digests_retain_eos_and_reset_rejection(self):
         for name in ("allow", "strict"):
-            proof = json.loads(
-                (
-                    Path(__file__).with_name("fixtures") / f"h2-{name}-metadata.json"
-                ).read_text()
-            )
+            proof = self.metadata_with_synthetic_digests(name)
             self.proof = copy.deepcopy(proof)
             self.assertEqual(self.validate()["status"], "PASS")
             target = f"{proof['adapter']}-{proof['case']}-target"

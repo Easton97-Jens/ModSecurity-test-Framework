@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8649,
+  "on_demand_definition_count": 8650,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1373,20 +1373,21 @@
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_final_report_replaces_cleanup_intermediate_atomically",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_foreign_linked_or_changed_final_report_is_not_replaced",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_cleanup_failure_discards_validated_results",
-        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_actual_native_allow_metadata",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_recorded_allow_metadata_with_synthetic_digests",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_archived_metadata_without_client_digests_is_rejected",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_missing_traffic_fails",
-        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_actual_native_binding_corruptions_fail",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_digest_metadata_binding_corruptions_fail",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_failed_cleanup_is_rejected",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_phase2_entity_and_common_rule_required",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_held_case_requires_real_first_data_and_cleanup_barriers",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_unattributed_cancel_cannot_substitute_ordinary_eos",
-        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_real_strict_metadata_and_corruption_controls",
-        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_real_cancel_requires_typed_transport_cleanup",
-        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_target_eos_absence_and_confounding_reset_are_rejected",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_strict_digests_and_recorded_corruption_controls",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_cancel_digests_require_typed_transport_cleanup",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_digests_retain_eos_and_reset_rejection",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_safe_target_requires_confirmed_eos_and_no_abort"
       ],
       "source": "framework/connector_suite/adapters/composite_harness/test_companion_h2_acceptance.py",
-      "source_sha256": "ed9d005e57bd6c57a77223f10a2c720d9208656e357330a8f3a563ccde94fd3b"
+      "source_sha256": "5129d4733b70e02d84ace6205377db02f8d6c047722689efbb32e75c4ca327ed"
     },
     {
       "contains_selected_definitions": [],
@@ -6430,7 +6431,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h2_acceptance.SPOPHTTP2AcceptanceTests.test_protocol_status_foreign_transactions_and_late_cleanup_fail_closed"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h2_acceptance.py",
-      "source_sha256": "98bf066534f3d7871074d8b0a8479915e301f6b6030c86bba55e6cf2679f5847"
+      "source_sha256": "274d59f64d0ef325fe66131b4ac9f227c24771c5f8308c6613cf9dcf94ceeee8"
     },
     {
       "contains_selected_definitions": [],
