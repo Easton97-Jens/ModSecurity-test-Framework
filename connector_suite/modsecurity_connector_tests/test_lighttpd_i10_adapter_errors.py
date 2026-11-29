@@ -87,6 +87,37 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
             if result.returncode: raise AssertionError(result.stderr)
             cls.binaries[variant] = binary
 
+    def test_selected_sidecar_extraction_preserves_exact_optional_helper(self):
+        selected = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT).read_text()
+        parts = MATERIALIZER["lighttpd_parts"](sidecar=selected)
+        extracted = parts["native-lighttpd-sidecar-definitions.inc"]
+        reader = function_definition(selected, "sidecar_read_response_body")
+        self.assertIn(reader, extracted)
+        helper = "sidecar_receive_response_chunk"
+        if helper in selected:
+            exact = function_definition(selected, helper)
+            self.assertIn(exact, extracted)
+            self.assertLess(extracted.index(exact), extracted.index(reader))
+            without_helper = selected.replace(exact, "")
+            with self.assertRaises(AssertionError):
+                MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
+        else:
+            self.assertNotIn(helper, extracted)
+
+    def test_immutable_analysis_sidecar_extraction_without_optional_helper(self):
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "show",
+             "ad4b6b62073a647a1d9497525224836b8f06affa:connectors/lighttpd/stock_sidecar/stock_sidecar.c"],
+            capture_output=True, text=True,
+        )
+        if result.returncode:
+            self.skipTest("immutable analysis fixture is unavailable in this shallow Product checkout")
+        pinned = result.stdout
+        parts = MATERIALIZER["lighttpd_parts"](sidecar=pinned)
+        extracted = parts["native-lighttpd-sidecar-definitions.inc"]
+        self.assertIn(function_definition(pinned, "sidecar_read_response_body"), extracted)
+        self.assertNotIn("sidecar_receive_response_chunk", extracted)
+
     def test_sidecar_socket_errors_and_exchange_result(self):
         self.build_sidecar()
         for mode in range(3):
@@ -210,6 +241,13 @@ int main(void) {
         for variant, operation in (("downgrade-native-reject", 12), ("downgrade-native-error", 14)):
             value = self.call(1, 2, operation, 0, variant)
             self.assertNotEqual(value.returncode, 0, "native-limit/error guard mutation escaped assertions")
+
+    def test_committed_abort_or_ack_failure_is_terminal(self):
+        for mode, operation in ((0, 12), (1, 12), (2, 12), (2, 13)):
+            for fault in (11, 15):
+                with self.subTest(mode=mode, operation=operation, fault=fault):
+                    value = self.call(mode, 2, operation, fault)
+                    self.assertEqual(value.returncode, 0, value.stderr)
 
     def test_native_successful_control(self):
         for mode in (0, 1):
