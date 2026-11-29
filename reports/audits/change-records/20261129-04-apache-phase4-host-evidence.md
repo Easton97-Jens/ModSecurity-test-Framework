@@ -158,3 +158,4 @@ The canonical no-CRS event, case-result and aggregate P4 schemas now retain
 explicit `off` alongside historical `minimal`, `safe` and `strict`. The case
 CLI preserves this mode from native metadata. Unknown modes remain rejected;
 the schema change does not qualify a host intervention or infer an action.
+Canonical case normalization also retains explicit `off` from that metadata.

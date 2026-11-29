@@ -569,7 +569,7 @@ CLEANUP_REASONS = {
     "client_cancel", "upstream_disconnect", "correlation_missing", "correlation_expired",
     "correlation_mismatch", "cleanup_incomplete",
 }
-LATE_INTERVENTION_MODES = {"minimal", "safe", "strict"}
+LATE_INTERVENTION_MODES = {"off", "minimal", "safe", "strict"}
 CONTENT_TYPE_SCOPES = {"in_scope", "out_of_scope", "missing"}
 BODY_LIMIT_OUTCOMES = {"at_limit", "over_limit", "process_partial", "reject"}
 # Keep this historical vocabulary stable.  It is deliberately not extended

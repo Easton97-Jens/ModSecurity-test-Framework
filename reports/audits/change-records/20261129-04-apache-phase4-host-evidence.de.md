@@ -159,3 +159,4 @@ P4-Resultate erhalten nun explizites `off` neben historischem `minimal`, `safe`
 und `strict`. Die Case-CLI erhält diesen Modus aus nativen Metadaten. Unbekannte
 Modi bleiben abgewiesen; die Schemaänderung qualifiziert keine Hostintervention
 und leitet keine Aktion ab.
+Auch die kanonische Fallnormalisierung erhält explizites `off` aus diesen Metadaten.

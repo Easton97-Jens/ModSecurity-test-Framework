@@ -1530,6 +1530,14 @@ class NoCrsBaselineTest(unittest.TestCase):
                 self.assertNotIn("late_intervention_mode",
                                  phase4_runtime_evidence({field: "invalid-mode"}))
 
+    def test_explicit_off_mode_survives_canonical_case_normalization(self) -> None:
+        for mode, expected in (("off", "off"), ("invalid-mode", None)):
+            with self.subTest(mode=mode):
+                self.assertEqual(no_crs.normalize_late_intervention_mode(mode), expected)
+                event = self.phase4_event(late_intervention_mode=mode)
+                record = self.normalize_phase4("phase4_rule_observed", event)
+                self.assertEqual(record["late_intervention_mode"], expected)
+
     def test_explicit_off_mode_is_valid_at_all_canonical_evidence_boundaries(self) -> None:
         schemas = ROOT / "tests/schemas/no-crs-baseline"
         event_schema = no_crs.load_json(schemas / "event.schema.json")
