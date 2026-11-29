@@ -88,16 +88,18 @@ class ApacheEngineLimitProofTests(unittest.TestCase):
         for field, old, new in (("event", b'"response_committed": false', b'"response_committed": 0'),
                                 ("event", b'"eos_seen": true', b'"eos_seen": 1'),
                                 ("event", b'"http_status": 403', b'"http_status": "403"')):
+            changed_args = dict(args, events=args["events"].replace(old, new))
             with self.subTest(field=field, new=new), self.assertRaises(ValueError):
-                PROOF.verify("reject", **dict(args, events=args["events"].replace(old, new)))
+                PROOF.verify("reject", **changed_args)
         with self.assertRaises(ValueError):
             PROOF.verify("reject", **dict(args, events=b'[]'))
 
     def test_native_debug_counts_remain_ascii_decimal(self):
         args = self.arguments("at")
         for old, new in (("[9]", "[٩]"), ("8 bytes", "٨ bytes")):
+            changed_args = dict(args, debug=args["debug"].decode().replace(old, new).encode())
             with self.subTest(new=new), self.assertRaises(ValueError):
-                PROOF.verify("at", **dict(args, debug=args["debug"].decode().replace(old, new).encode()))
+                PROOF.verify("at", **changed_args)
 
     def test_writer_creates_private_proof_inside_case_root(self):
         with tempfile.TemporaryDirectory() as directory:

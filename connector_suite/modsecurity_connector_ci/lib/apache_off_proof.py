@@ -12,6 +12,7 @@ DENY_BODY = PREFIX + b"no-crs-response-body-marker"
 # tests.runners.runner_core.READY_BODY, written by the native materializer.
 READY_BODY = b"ready\n"
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}"
+REQUEST_WINDOW_FILENAME = "request-window.json"
 CASE_IDS = {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
 RAW_PROOF_FIELDS = frozenset({
     "schema_version", "case_id", "run_id", "uri", "mode", "authority_root",
@@ -55,7 +56,7 @@ def sentinel_witness(proof: dict, *, authority: Path, source_revision: str | Non
     transaction = transactions.pop()
     if not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
         raise ValueError("Apache off sentinel audit transaction is invalid")
-    window_path = audit_path.parent / "request-window.json"
+    window_path = audit_path.parent / REQUEST_WINDOW_FILENAME
     window, window_raw = _sentinel_window(proof, window_path, authority, source_revision)
     log = Path(window["event_log"])
     if proof["files"].get("phase4", str(log)) != str(log):
@@ -345,7 +346,7 @@ def deny_witness(proof: dict, *, authority: Path, source_revision: str | None = 
     """Freeze the native transaction from the completed, anchored target interval."""
     from tests.runners.case_cli import _request_artifact, _request_window_data
 
-    path = Path(proof["files"]["audit"]).parent / "request-window.json"
+    path = Path(proof["files"]["audit"]).parent / REQUEST_WINDOW_FILENAME
     window, window_raw = _sentinel_window(proof, path, authority, source_revision)
     log = Path(window["event_log"])
     if proof["files"].get("phase4") != str(log):
@@ -384,7 +385,7 @@ def _verify_deny_witness(proof: dict, root: Path,
               "request_window", "request_window_sha256", "request_id"}
     if not isinstance(witness, dict) or set(witness) != fields:
         raise ValueError("Apache off deny native request witness is missing or invalid")
-    if witness["request_window"] != str(Path(proof["files"]["audit"]).parent / "request-window.json"):
+    if witness["request_window"] != str(Path(proof["files"]["audit"]).parent / REQUEST_WINDOW_FILENAME):
         raise ValueError("Apache off deny witness substituted the request window")
     if proof.get("projection_version") != 1:
         if witness != deny_witness(proof, authority=root, source_revision=source_revision):
