@@ -39,6 +39,7 @@ WORKER_CLEANUP_LOG = 'worker/native-cleanup.jsonl'
 EVENTS_LOG = 'native-events.jsonl'
 ACCESS_LOG = 'access.jsonl'
 ERROR_LOG = 'error.log'
+ENGINE_DEBUG_LOG = 'engine-debug.log'
 UPSTREAM_PROOF = 'upstream.json'
 CLEANUP_PROOF = 'cleanup.json'
 TLS_CERTIFICATE = 'tls.crt'
@@ -164,7 +165,7 @@ class CleanupGate(threading.Event):
 
 class Upstream(DRIVER.Upstream):
     def __init__(self, scenario, paths):
-        generic = "strict" if scenario == "limit_reject" else "streaming" if scenario in LIMIT_SCENARIOS else scenario.replace("_", "-")
+        generic = upstream_limit_scenario(scenario, scenario.replace("_", "-"))
         super().__init__(generic, paths)
         self.apache_scenario = scenario
         self.RequestHandlerClass = PostHandler
@@ -188,6 +189,14 @@ class Upstream(DRIVER.Upstream):
             self.peer_release.set()
             return
         super().observe(row)
+
+
+def upstream_limit_scenario(scenario, fallback):
+    if scenario == "limit_reject":
+        return "strict"
+    if scenario in LIMIT_SCENARIOS:
+        return "streaming"
+    return fallback
 
 
 def observe_cleanup_gate(backend, runtime, paths, stop):
@@ -281,7 +290,7 @@ def configuration(runtime, prefix, module, observer, port, upstream, scenario):
               f'CustomLog "{runtime}/access.jsonl" acceptance']
     if scenario in LIMIT_SCENARIOS:
         index = lines.index(MIME_CLEAR_DIRECTIVE)
-        lines.insert(index + 1, f'modsecurity_rules "SecDebugLog {runtime}/worker/engine-debug.log"')
+        lines.insert(index + 1, f'modsecurity_rules "SecDebugLog {runtime}/worker/{ENGINE_DEBUG_LOG}"')
     return "\n".join(lines) + "\n"
 
 
@@ -519,7 +528,7 @@ def validate_limit_native_events(events, limits):
 
 def validate_engine_limit(output, paths, scenario):
     verifier = load_source(Path(__file__).with_name("apache_engine_limit_proof.py"))
-    lines, appends = verifier.engine_messages(HOST.bounded_capture(output / "engine-debug.log"), paths["target"])
+    lines, appends = verifier.engine_messages(HOST.bounded_capture(output / ENGINE_DEBUG_LOG), paths["target"])
     events = [row for row in read_jsonl(output / EVENTS_LOG) if row.get("transaction_id") == paths["target"]]
     limits = [row for row in events if row.get("event") == "body_limit"]
     validate_limit_native_events(events, limits)
@@ -550,15 +559,7 @@ def validate_engine_limit(output, paths, scenario):
             "engine_inspected_prefix_bytes": inspected, "native_transaction_count": 1}
 
 
-def validate_bundle(output, case_id, paths):
-    scenario = CASES[case_id]
-    receipt = json.loads((output / "receipt.json").read_text())
-    require(receipt.get("case_id") == case_id, "foreign bundle case identity")
-    for name, expected in receipt.get("sha256", {}).items():
-        require(Path(name).name == name and digest(output / name) == expected, "bundle digest mismatch")
-    client_artifact = "wire.json" if scenario in WIRE_SCENARIOS else "client.jsonl"
-    require({client_artifact, EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF,
-             ERROR_LOG, HTTPD_CONFIG, EFFECTIVE_RULES} <= set(receipt.get("sha256", {})), "required bundle digest missing")
+def validate_bundle_configuration(output, receipt, scenario):
     require(HOST.bounded_capture(output / EFFECTIVE_RULES) == rules(scenario).encode(),
             "effective Apache rule set differs from selected scenario")
     configuration_lines = HOST.bounded_capture(output / HTTPD_CONFIG).decode().splitlines()
@@ -568,8 +569,20 @@ def validate_bundle(output, case_id, paths):
             rule_loads[-1].startswith("modsecurity_rules_file "), "ordered Apache engine MIME loads missing")
     if scenario in LIMIT_SCENARIOS:
         root = next(line for line in configuration_lines if line.startswith("ServerRoot "))[12:-1]
-        require(rule_loads[1] == f'modsecurity_rules "SecDebugLog {root}/worker/engine-debug.log"'
-                and "engine-debug.log" in receipt.get("sha256", {}), "native limit debug binding missing")
+        require(rule_loads[1] == f'modsecurity_rules "SecDebugLog {root}/worker/{ENGINE_DEBUG_LOG}"'
+                and ENGINE_DEBUG_LOG in receipt.get("sha256", {}), "native limit debug binding missing")
+
+
+def validate_bundle(output, case_id, paths):
+    scenario = CASES[case_id]
+    receipt = json.loads((output / "receipt.json").read_text())
+    require(receipt.get("case_id") == case_id, "foreign bundle case identity")
+    for name, expected in receipt.get("sha256", {}).items():
+        require(Path(name).name == name and digest(output / name) == expected, "bundle digest mismatch")
+    client_artifact = "wire.json" if scenario in WIRE_SCENARIOS else "client.jsonl"
+    require({client_artifact, EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF,
+             ERROR_LOG, HTTPD_CONFIG, EFFECTIVE_RULES} <= set(receipt.get("sha256", {})), "required bundle digest missing")
+    validate_bundle_configuration(output, receipt, scenario)
     generic_scenario = {"allow": "streaming", "off": "streaming", "phase1": "multiplex", "phase1_header": "multiplex", "phase2": "multiplex", "phase2_allow": "streaming"}.get(
         scenario, scenario.replace("_", "-"))
     if scenario in WIRE_SCENARIOS:
@@ -578,7 +591,7 @@ def validate_bundle(output, case_id, paths):
     else:
         rows = read_jsonl(output / client_artifact)
         completed, reset = client_completions(rows, paths, generic_scenario)
-    generic_scenario = "strict" if scenario == "limit_reject" else "streaming" if scenario in LIMIT_SCENARIOS else generic_scenario
+    generic_scenario = upstream_limit_scenario(scenario, generic_scenario)
     DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)
     validate_request_entity(output, paths, rows, scenario)
     validate_target_outcome(completed, reset, rows, scenario)
@@ -679,7 +692,7 @@ def retire_resources(args, runtime, backend, thread, port, state):
     cleanup["verified"] = cleanup["verified"] and not thread.is_alive() and not state["monitor"].is_alive() and not HOST.listener_open(backend.server_port)
     for source, target in (("worker/native-events.jsonl", EVENTS_LOG),
                            (WORKER_CLEANUP_LOG, CLEANUP_LOG),
-                           (ACCESS_LOG, ACCESS_LOG), (ERROR_LOG, ERROR_LOG), ("worker/engine-debug.log", "engine-debug.log")):
+                           (ACCESS_LOG, ACCESS_LOG), (ERROR_LOG, ERROR_LOG), (f"worker/{ENGINE_DEBUG_LOG}", ENGINE_DEBUG_LOG)):
         if (runtime / source).is_file():
             (args.output / target).write_bytes(HOST.bounded_capture(runtime / source))
     shutil.rmtree(runtime)

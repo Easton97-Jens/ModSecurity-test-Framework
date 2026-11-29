@@ -181,21 +181,21 @@ def validate_terminal_order(wire, requests, terminal, reset_scenario):
             "wire peer/reset/follow-up sequence invalid")
 
 
-def completed_stream(wire, frames, terminal, name, scenario, reset_scenario):
-    stream = STREAMS[name]
-    final = terminal[stream]
-    if name != "target" or not reset_scenario:
-        require(final["type"] in (0, 1) and final["flags"] & 1,
-                "allowed wire stream did not receive END_STREAM")
-    count = wire.get("body_bytes", {}).get(str(stream), 0)
-    require(type(count) is int and count == sum(frame.get("entity_bytes", 0) for frame in frames
-            if frame["stream_id"] == stream and frame["type"] == 0), "wire body count mismatch")
+def expected_stream_entity(name, scenario):
     expected = b"0123456" if scenario in LIMIT_SCENARIOS else COMPLETE
     if name == "target":
         expected = {"safe": STRICT_BODY, "strict": STRICT_BODY, "upstream_reset": PREFIX,
                     "limit_partial": LIMIT_BODY, "limit_reject": LIMIT_BODY,
                     "limit_at": b"01234567", "limit_under": b"0123456"}.get(scenario, COMPLETE)
-    denied = name == "target" and scenario == "phase1_header"
+    return expected
+
+
+def validate_stream_entity(wire, frames, name, scenario, reset_scenario, denied):
+    stream = STREAMS[name]
+    count = wire.get("body_bytes", {}).get(str(stream), 0)
+    require(type(count) is int and count == sum(frame.get("entity_bytes", 0) for frame in frames
+            if frame["stream_id"] == stream and frame["type"] == 0), "wire body count mismatch")
+    expected = expected_stream_entity(name, scenario)
     if denied:
         require(count <= 65536, "oversized native deny response")
     elif name == "target" and reset_scenario:
@@ -205,6 +205,17 @@ def completed_stream(wire, frames, terminal, name, scenario, reset_scenario):
         require(count == len(expected), "complete wire response entity missing")
     require(denied or wire.get("body_sha256", {}).get(str(stream)) == hashlib.sha256(expected[:count]).hexdigest(),
             "wire response entity digest mismatch")
+    return count
+
+
+def completed_stream(wire, frames, terminal, name, scenario, reset_scenario):
+    stream = STREAMS[name]
+    final = terminal[stream]
+    if name != "target" or not reset_scenario:
+        require(final["type"] in (0, 1) and final["flags"] & 1,
+                "allowed wire stream did not receive END_STREAM")
+    denied = name == "target" and scenario == "phase1_header"
+    count = validate_stream_entity(wire, frames, name, scenario, reset_scenario, denied)
     status = wire.get("status", {}).get(str(stream))
     status_frames = [frame for frame in frames if frame["stream_id"] == stream and "status" in frame]
     require(len(status_frames) == 1 and status_frames[0]["type"] in (1, 9)
