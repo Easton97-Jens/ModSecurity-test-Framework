@@ -29,7 +29,7 @@ Eine Änderung des gemeinsamen Serialisierers würde curl-Syntax in HTTP-Headerd
 
 ## Implementierungsentscheidung
 
-Ein leerer Wert oder das einzelne Formatierungsleerzeichen des Serialisierers nach dem ersten Doppelpunkt wird in curls Syntax `Name;` übersetzt. Alle anderen Headerzeilen bleiben erhalten. Der gemeinsame Runner-Serialisierer bleibt unverändert.
+Ein leerer Wert oder das einzelne Formatierungsleerzeichen des Serialisierers nach dem ersten Doppelpunkt wird in curls Syntax `Name;` übersetzt. Alle anderen Headerzeilen bleiben erhalten. Der gemeinsame Runner-Serialisierer bleibt unverändert. Explizite Standardzweige ohne Aktion erhalten andere Zeilen und Werte und adressieren die beiden shell:S131-Meldungen ohne Änderung des Transportverhaltens.
 
 ## Geänderte Dateien und Tests
 

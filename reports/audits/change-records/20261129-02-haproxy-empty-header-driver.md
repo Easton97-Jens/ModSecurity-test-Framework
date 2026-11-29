@@ -29,7 +29,7 @@ Changing the shared serializer would put curl syntax into HTTP header files and 
 
 ## Implementation decision
 
-Map an empty value or the serializer's single formatting space after the first colon to curl's `Name;` syntax. Preserve all other header lines. The shared runner serializer stays unchanged.
+Map an empty value or the serializer's single formatting space after the first colon to curl's `Name;` syntax. Preserve all other header lines. The shared runner serializer stays unchanged. Explicit no-op default branches retain other lines and values, addressing the two shell:S131 reports without changing wire behavior.
 
 ## Changed files and tests
 
