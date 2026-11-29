@@ -1,0 +1,77 @@
+# Lighttpd patched Strict lifecycle
+
+**Language:** English | [Deutsch](20261129-03-lighttpd-patched-strict-lifecycle.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | 20261129-03-lighttpd-patched-strict-lifecycle |
+| UTC date | 2026-11-29 |
+| Framework base revision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
+| Issue or pull request | None; local candidate |
+
+## Motivation and problem statement
+
+The patched Lighttpd lifecycle runner covered Safe P4 but lacked a canonical Strict postcommit case. The collector also omitted the existing Strict case ID from the guard that rejects later technical failures.
+
+## Affected components and security boundaries
+
+Framework patched lifecycle runner, probe, result writer, profile resolver and collector. Parent H1 abort implementation is an external dependency. Preserve trusted namespace admission, source/run/transaction binding and raw host-event validation. Parent gitlink unchanged; MRTS read-only.
+
+## Acceptance criteria
+
+Select the existing Strict catalog case without verified capability promotion; observe a client prefix before upstream completion, incomplete declared entity followed by EOF, correlated host abort, and healthy follow-up. Reject missing/mismatched evidence and later technical faults. Retain the existing Safe case.
+
+## Alternatives considered
+
+A bounded connector diagnostic alone does not integrate canonical Framework selection. Marking capabilities verified without the canonical host run would overstate evidence. Bypassing namespace admission was rejected.
+
+## Implementation decision
+
+Run a separately configured Strict host after the Safe host inside the admitted namespace, using a bounded synchronized upstream/client probe and fail-closed writer. Make late_intervention_abort selectable as implemented_not_asserted. Carry the explicit Strict result row through generic collector ingestion and apply normal-outcome technical-fault precedence to the Strict case ID.
+
+## Changed files and tests
+
+`run_patched_full_lifecycle.sh`, `write_patched_lifecycle_results.py`, new `patched_strict_probe.py` and `test_patched_strict_probe.py`; lifecycle `resolve-full-lifecycle-profile.py` and `test_full_lifecycle_profiles.py`; `collect-no-crs-source.py` and `test_collect_no_crs_source.py`. `connector_suite/adapters/lighttpd/tests/test_patched_host_contract.py`: corrected Framework path resolution and Strict source-contract expectations.
+
+## Commands and results
+
+All commands ran through RTK using the Framework-owned Python environment.
+
+| Command or procedure | Exit code | Result | Evidence |
+| --- | --- | --- | --- |
+| Focused full-lifecycle profile unittest suite | 0 | 8/8 passed | Strict profile worker results |
+| `rtk bypass "${PYTHON}" -m unittest -v modsecurity_connector_tests.test_collect_no_crs_source` | 0 | 42 passed, 3 trusted-tree skips | `strict-collector-full-v2.log` |
+| `sh -n` on patched lifecycle runner | 0 | Syntax passed | Runner worker results |
+
+`rtk bypass "${PYTHON}" -m unittest -v adapters.lighttpd.harness.test_patched_strict_probe`: exit 0, final helper 9/9 passed in 7.106 seconds (`patched-strict-helper-get-final.log`). Final combined command `rtk bypass "${PYTHON}" -m unittest -v adapters.lighttpd.harness.test_patched_strict_probe adapters.lighttpd.tests.test_patched_event_validation`: exit 0, 21/21 passed in 42.783 seconds (`patched-strict-combined-final.log`). Shell syntax, AST and diff checks passed. `rtk make check-change-records check-bilingual-docs check-doc-links PYTHON="${PYTHON}" PYTHON_ENV_AUTO=0`: exit 0; record structure, bilingual/variable documentation and links passed (`framework-strict-docs-check-v2.log`).
+
+Final command `rtk bypass "${PYTHON}" -m unittest -v adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest`: exit 0, 34 total tests, 32 passed and two namespace skips in 5.745 seconds; no remaining class failures. Log: `patched-host-paths-class-v2.log`.
+
+## Security impact
+
+Collector regression reproduced all six later-fault precedence failures before correction: engine_error, host_error, timeout, short_write, upstream_reset and status:error. Legitimate abort alone remains eligible; later faults cannot preserve PASS. Namespace and event-binding gates remain required. No new Sonar pass is claimed under the user suspension.
+
+## Documentation and runtime evidence
+
+This EN/DE pair and the short added section in `connector_suite/adapters/lighttpd/harness/README.md` and `README.de.md` document the Framework integration. External Parent Candidate4 bounded native H1 evidence observed Strict 21/49 declared bytes, EOF and healthy follow-up. The earlier helper report under `chat08-patched-strict-probe-20261129/control/` is withdrawn as a PASS: stronger raw-event validation found a same-transaction protocol_error/status:error on its OPTIONS follow-up despite HTTP 200. The replacement bounded native run at `chat08-patched-strict-probe-20261129/control3/result.json` passed with fresh same-context preflight under UID/GID 33: Strict delivered 22/50 bytes then clean EOF and a correlated host abort; an independent ordinary GET returned its complete known 20/20 bytes with correct Content-Length, SHA-256, EOF, distinct host transaction identity and no raw technical fault. The host remained alive and was stopped. The raw Strict event retains eos_seen=false because abort occurred during body append; no Strict EOS is claimed. The prior independent Candidate4 21/49 diagnostic remains valid. This is bounded evidence, with canonical_qualification=false.
+
+## Checks not run
+
+Current normal-context gate probe `rtk bypass unshare --user --map-root-user --mount --pid --fork /usr/bin/true` exited 1 with Operation not permitted. Canonical full-lifecycle host execution remains unavailable in that namespace environment. Full CI/current-head Quality Gate has not run. Record structure, bilingual documentation and links passed in the Make invocation documented above.
+
+## Limitations and residual risk
+
+H1 selection only; H2/H3 remain unavailable. implemented_not_asserted is not verified. Three collector tests require a clean trusted tree/regular common.sh and were skipped in this modified checkout. Parent abort behavior still requires exact-source canonical host evidence.
+
+## Final diff and review status
+
+Local uncommitted Framework candidate; record pair reviewed for factual parity and whitespace; structure/bilingual/link checks passed. Final overall runner review remains with the coordinating task. No commit, push, PR or merge. Parent gitlink and MRTS unchanged. No raw payloads, credentials or sensitive logs recorded.
+
+
+**Current delivery candidate.**
+
+The user selected delivery of candidate corrections while canonical acceptance remains open. Framework base is `e69e60b36fd754f64388b8c631f6492853a19dbe`. The Framework capability validator requires exactly `implemented_not_asserted` for the 14 implemented H1/P4 candidate capabilities; its regression rejects `verified` and `not_implemented`. Inventory source bindings and the specialist archive were refreshed through the native generator; active selection and offline exceptions are unchanged. Focused probe/host/profile/collector tests: 96 total, 91 passed, five skips (two namespace and three gitlink/trusted-tree prerequisites). Log `framework-patched.log`. Complete documentation checks and shell syntax passed. Canonical Stock attestation, the canonical patched host run and genuine engine API failure evidence remain open.
+
+Capability contract suite including the H1 candidate regression: 19/19 passed (`framework-capabilities.log`).

@@ -149,7 +149,9 @@ static msconnector_transaction_error_class fixture_error_cause(void) {
 }
 static int native_result(msconnector_error *error) {
   ++native_calls;
-  if (fault) {
+  /* Faults 11 and 15 target the post-decision host acknowledgment and abort
+   * seam, so native response-body finalization must first succeed. */
+  if (fault && !(response_decision_kind && (fault == 11 || fault == 15))) {
     msconnector_error_code code = fixture_error_code();
     msconnector_error_set(error, code, "controlled native failure", "fixture");
     if (active_tx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -248,6 +250,12 @@ int fixture_msconnector_runtime_transaction_finish_request_body(
 enum msconnector_phase4_mode
 msconnector_runtime_phase4_mode(const msconnector_runtime *r) {
   return r->mode;
+}
+static int abort_calls;
+static int http_chunk_msconnector_abort_response(request_st *r) {
+  assert(r->write_queue.bytes_out > 0);
+  ++abort_calls;
+  return fault == 15 ? 0 : 1;
 }
 static handler_t http_status_set_err(request_st *r, int status) {
   ++status_calls;
@@ -494,6 +502,14 @@ static void fixture_verify_native_response(
     const fixture_verification_snapshot *snapshot, const request_st *r,
     const plugin_data *p, const handler_ctx *ctx) {
   assert(native_calls == 1);
+  if (snapshot->commit && snapshot->operation != 14 &&
+      (snapshot->operation == 12 || p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
+      (fault == 15 || fault == 11)) {
+    assert(snapshot->result == PLUGIN_BODY_HOOK_ERROR && ctx->technical_failed);
+    assert(abort_calls == 1 && status_calls == 0 && r->http_status == 200);
+    assert(ack_calls == (fault == 11));
+    return;
+  }
   if (snapshot->operation == 14) {
     assert(snapshot->result == PLUGIN_BODY_HOOK_ERROR && ctx->technical_failed);
     assert(status_calls == (snapshot->commit ? 0 : 1));
@@ -501,16 +517,17 @@ static void fixture_verify_native_response(
     return;
   }
   if (snapshot->commit && snapshot->operation == 12) {
-    assert(snapshot->result == PLUGIN_BODY_HOOK_ERROR && ctx->technical_failed);
-    assert(status_calls == 0 && ack_calls == 0 && r->http_status == 200);
+    assert(snapshot->result == PLUGIN_BODY_HOOK_ABORT && !ctx->technical_failed);
+    assert(status_calls == 0 && ack_calls == 1 && abort_calls == 1 && r->http_status == 200);
     return;
   }
   if (snapshot->commit && p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF) {
-    /* Genuine EOS rules keep Safe behavior. Strict's transport capability
-     * remains unproven; this callback never manufactures abort evidence. */
-    assert(snapshot->result == PLUGIN_BODY_HOOK_CONTINUE && !ctx->technical_failed);
+    const int strict = p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
+    assert(snapshot->result == (strict ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
+    assert(!ctx->technical_failed);
     assert(status_calls == 0 && r->http_status == 200);
-    assert(ack_calls == (p->runtime->mode == MSCONNECTOR_PHASE4_MODE_SAFE ? 1 : 0));
+    assert(ack_calls == 1);
+    assert(abort_calls == strict);
     return;
   }
   if (snapshot->commit) {
@@ -585,7 +602,7 @@ int main(int argc, char **argv) {
   msconnector_runtime_transaction tx = {0};
   const msconnector_transaction_profile *profile =
       msconnector_profile_registry_find("lighttpd-patched");
-  assert(profile != NULL && !profile->strict_post_commit_action);
+  assert(profile != NULL && profile->strict_post_commit_action);
   assert(msconnector_transaction_contract_init(
              &tx.contract, profile, "lighttpd-test", "lighttpd", "fixture",
              MSCONNECTOR_TRANSACTION_MODE_SAFE, 100U) == 0);

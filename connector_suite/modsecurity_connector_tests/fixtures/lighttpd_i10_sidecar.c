@@ -213,6 +213,7 @@ static int sidecar_write_upstream_request(int fd, const char *l,
 static int sidecar_read_final_response_headers(sidecar_exchange_state *s) {
   s->payload.response_headers.status_code = 200;
   s->payload.response_headers.content_length = 1;
+  s->payload.response_headers.has_content_length = 1;
   return 1;
 }
 static int sidecar_forward_response(sidecar_exchange_state *s) {
@@ -426,6 +427,7 @@ int main(int argc, char **argv) {
   state.upstream = upstream[0];
   state.client_response_started = committed;
   state.payload.response_headers.content_length = 1;
+  state.payload.response_headers.has_content_length = 1;
   switch (operation) {
   case 0:
     fixture_body(&state, client, upstream, committed);

@@ -211,6 +211,13 @@ int main(void) {
             value = self.call(1, 2, operation, 0, variant)
             self.assertNotEqual(value.returncode, 0, "native-limit/error guard mutation escaped assertions")
 
+    def test_committed_abort_or_ack_failure_is_terminal(self):
+        for mode, operation in ((0, 12), (1, 12), (2, 12), (2, 13)):
+            for fault in (11, 15):
+                with self.subTest(mode=mode, operation=operation, fault=fault):
+                    value = self.call(mode, 2, operation, fault)
+                    self.assertEqual(value.returncode, 0, value.stderr)
+
     def test_native_successful_control(self):
         for mode in (0, 1):
             for commitment in (0, 1, 2):

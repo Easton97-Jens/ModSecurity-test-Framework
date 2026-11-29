@@ -15,6 +15,7 @@ import unittest
 
 REPO_ROOT = connector_root()
 CONNECTOR = source_path('connectors/lighttpd', root=REPO_ROOT)
+HARNESS = source_path('connectors/lighttpd/harness', root=REPO_ROOT)
 CONTRACT = CONNECTOR / "lighttpd-version.contract"
 
 
@@ -52,7 +53,7 @@ PATCH = CONNECTOR / "patches" / contract_value("LIGHTTPD_PATCH_FILENAME")
 def _load_no_crs_namespace_tests():
     """Load the namespace integration tests without importing test packages."""
 
-    path = CONNECTOR / "tests" / "test_no_crs_fixture_namespace.py"
+    path = source_path("connectors/lighttpd/tests/test_no_crs_fixture_namespace.py", root=REPO_ROOT)
     specification = importlib.util.spec_from_file_location(
         "lighttpd_no_crs_fixture_namespace_tests", path
     )
@@ -415,7 +416,7 @@ class PatchedHostContractTest(unittest.TestCase):
     def test_patched_build_contract_stages_a_verified_core_and_module(self) -> None:
         core = (CONNECTOR / "build" / "build_patched_core.sh").read_text(encoding="utf-8")
         host = (CONNECTOR / "build" / "build_patched_host.sh").read_text(encoding="utf-8")
-        check = (CONNECTOR / "harness" / "check_patched_lifecycle_host.sh").read_text(
+        check = (HARNESS / "check_patched_lifecycle_host.sh").read_text(
             encoding="utf-8"
         )
 
@@ -457,7 +458,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("plugin_hook_abi=2", core)
 
     def test_patched_config_allows_only_identity_entity_body_input(self) -> None:
-        preparer = CONNECTOR / "harness" / "prepare_patched_lifecycle_smoke.sh"
+        preparer = HARNESS / "prepare_patched_lifecycle_smoke.sh"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "lighttpd-core-patched" / f"lighttpd-{LIGHTTPD_VERSION}" / "src"
@@ -491,7 +492,7 @@ class PatchedHostContractTest(unittest.TestCase):
             )
 
     def test_patched_config_adds_only_the_http1_proxy_routes_for_streaming(self) -> None:
-        preparer = CONNECTOR / "harness" / "prepare_patched_lifecycle_smoke.sh"
+        preparer = HARNESS / "prepare_patched_lifecycle_smoke.sh"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "lighttpd-core-patched" / f"lighttpd-{LIGHTTPD_VERSION}" / "src"
@@ -530,7 +531,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertNotIn("mod_h2", config)
 
     def test_patched_config_rejects_unproven_content_encoding(self) -> None:
-        preparer = CONNECTOR / "harness" / "prepare_patched_lifecycle_smoke.sh"
+        preparer = HARNESS / "prepare_patched_lifecycle_smoke.sh"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "lighttpd-core-patched" / f"lighttpd-{LIGHTTPD_VERSION}" / "src"
@@ -577,7 +578,28 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("msconnector_runtime_transaction_finish_response_body", finish)
         self.assertIn("msconnector_late_intervention_resolve", finish)
         self.assertIn("msconnector_runtime_phase4_mode", finish)
-        self.assertIn("NOT EXECUTED", finish)
+        self.assertIn("MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION", finish)
+        self.assertIn("return mod_msconnector_abort_committed_response(r, p, ctx, &decision);", finish)
+        self.assertLess(
+            finish.index("msconnector_late_intervention_resolve"),
+            finish.index("if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION)"),
+        )
+        abort = module.rsplit("static plugin_body_hook_result mod_msconnector_abort_committed_response", 1)[1].split(
+            "static plugin_body_hook_result mod_msconnector_finish_response_body", 1
+        )[0]
+        self.assertIn("if (!http_chunk_msconnector_abort_response(r))", abort)
+        self.assertIn("MSCONNECTOR_ERROR_HOST_API_FAILURE", abort)
+        self.assertIn("MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION", abort)
+        self.assertIn('"connection_aborted", 1, &runtime_error)', abort)
+        self.assertIn("return PLUGIN_BODY_HOOK_ABORT;", abort)
+        self.assertLess(
+            abort.index("http_chunk_msconnector_abort_response(r)"),
+            abort.index("msconnector_runtime_transaction_record_host_action"),
+        )
+        self.assertLess(
+            abort.index("msconnector_runtime_transaction_record_host_action"),
+            abort.index("return PLUGIN_BODY_HOOK_ABORT;"),
+        )
 
     def test_safe_phase4_host_action_marks_late_only_after_commit(self) -> None:
         module = (CONNECTOR / "module" / "mod_msconnector.c").read_text(encoding="utf-8")
@@ -742,7 +764,7 @@ class PatchedHostContractTest(unittest.TestCase):
             response_start.rindex("mod_msconnector_emit_host_transaction_id(r, p, ctx)"),
         )
 
-        preparer = CONNECTOR / "harness" / "prepare_native_smoke.sh"
+        preparer = HARNESS / "prepare_native_smoke.sh"
         with tempfile.TemporaryDirectory(prefix="lighttpd-host-id-header-") as temporary:
             root = Path(temporary)
             environment = os.environ.copy()
@@ -832,7 +854,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertEqual(response_hook.count("mod_msconnector_emit_host_transaction_id"), 2)
 
     def test_crs_harness_records_private_wire_correlation_without_a_client_transaction_id(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         crs_branch = runner.split("run_crs_runtime() {", 1)[1].split(
@@ -877,7 +899,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("len(correlated_raw_lines) != 1", crs_branch)
 
     def test_crs_wire_parsers_reconstruct_curl_folding_and_reject_multiple_responses(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         parser_source = "CURL_TRACE_SEND_HEADER =" + runner.split(
@@ -971,7 +993,7 @@ class PatchedHostContractTest(unittest.TestCase):
             )
 
     def test_crs_raw_rule_correlation_requires_exactly_one_record(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         helper_source = "def require_exactly_one_raw_crs_record" + runner.split(
@@ -991,7 +1013,7 @@ class PatchedHostContractTest(unittest.TestCase):
             require_record(f"{line}\n{line}", transaction_id, "block")
 
     def test_crs_event_uri_redaction_preserves_raw_wire_uri_expectation(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         helper_source = "def serialized_event_uri" + runner.split(
@@ -1008,7 +1030,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertEqual(serialized_uri("/"), "/")
 
     def test_crs_observation_correlates_same_redacted_uri_by_transaction_id(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         helper_source = "def require_exactly_one_raw_crs_record" + runner.split(
@@ -1044,7 +1066,7 @@ class PatchedHostContractTest(unittest.TestCase):
         )
 
     def test_crs_mode_never_materializes_the_no_crs_entity_fixture(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         setup = runner.split('mkdir -p "$SMOKE_DIR" "$FIRST_BYTE_DIR"', 1)[1].split(
@@ -1062,7 +1084,7 @@ class PatchedHostContractTest(unittest.TestCase):
 
     @property
     def _no_crs_fixture_io(self) -> Path:
-        return CONNECTOR / "harness" / "no_crs_fixture_descriptor_io.py"
+        return HARNESS / "no_crs_fixture_descriptor_io.py"
 
     def _run_no_crs_fixture_io(
         self, *arguments: str
@@ -1107,7 +1129,7 @@ class PatchedHostContractTest(unittest.TestCase):
     def _load_bound_fixture_result(
         self, root: Path, name: str, identity: str
     ) -> subprocess.CompletedProcess[str]:
-        harness = CONNECTOR / "harness"
+        harness = HARNESS
         code = (
             "from pathlib import Path\n"
             "import sys\n"
@@ -1187,10 +1209,10 @@ class PatchedHostContractTest(unittest.TestCase):
         )
 
     def test_opt_in_host_transaction_header_covers_p1_p2_and_p3_response_paths(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
-        preparer = (CONNECTOR / "harness" / "prepare_native_smoke.sh").read_text(
+        preparer = (HARNESS / "prepare_native_smoke.sh").read_text(
             encoding="utf-8"
         )
 
@@ -1210,10 +1232,10 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn('"X-Msconnector-Host-Transaction-Id" => "untrusted-upstream-value"', preparer)
 
     def test_full_lifecycle_runner_uses_real_http1_entity_and_barrier_evidence(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
-        fixture_io = (CONNECTOR / "harness" / "no_crs_fixture_descriptor_io.py").read_text(
+        fixture_io = (HARNESS / "no_crs_fixture_descriptor_io.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("LIGHTTPD_PATCHED_RESPONSE_BODY_MODE=streaming", runner)
@@ -1285,7 +1307,7 @@ class PatchedHostContractTest(unittest.TestCase):
         )
 
     def test_full_lifecycle_runner_centralizes_fixed_status_and_diagnostic_literals(self) -> None:
-        runner = (CONNECTOR / "harness" / "run_patched_full_lifecycle.sh").read_text(
+        runner = (HARNESS / "run_patched_full_lifecycle.sh").read_text(
             encoding="utf-8"
         )
         status_name = "HTTP_STATUS_FORMAT"
@@ -1306,7 +1328,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertEqual(runner.count(status_use), 4)
         self.assertEqual(runner.count(diagnostic_use), 5)
 
-        fixture_io = (CONNECTOR / "harness" / "no_crs_fixture_descriptor_io.py").read_text(
+        fixture_io = (HARNESS / "no_crs_fixture_descriptor_io.py").read_text(
             encoding="utf-8"
         )
         self.assertIn('"--write-out",', fixture_io)
@@ -1336,7 +1358,15 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("CHILD_STOP_ATTEMPTS=50", runner)
         self.assertIn('kill -KILL "$child_pid"', runner)
         self.assertIn("owned_child_is_current", runner)
-        self.assertIn('if ! verify_crs_cleanup \\', runner)
+        cleanup = runner.split("cleanup() {", 1)[1].split("\non_signal() {", 1)[0]
+        self.assertIn('if [ "$MSCONNECTOR_CRS_RUNTIME" = 1 ] && \\', cleanup)
+        self.assertRegex(
+            cleanup,
+            r'! verify_crs_cleanup \\\n\s+"\$cleanup_server_pid" "\$cleanup_server_token" \\\n'
+            r'\s+"\$cleanup_upstream_pid" "\$cleanup_upstream_token"; then\n'
+            r'\s+cleanup_failed=1\n\s+fi',
+        )
+        self.assertIn('return "$cleanup_failed"', cleanup)
         self.assertIn('"$cleanup_server_pid" "$cleanup_server_token"', runner)
         self.assertIn("require_exactly_one_raw_crs_record", runner)
         self.assertIn("len(correlated_raw_lines) != 1", runner)
@@ -1357,7 +1387,7 @@ class PatchedHostContractTest(unittest.TestCase):
             self.assertIn(f'[ "${result_name}" = {expected} ] || fail', runner)
 
     def test_result_writer_projects_only_bounded_eos_metadata_from_one_safe_event(self) -> None:
-        writer = CONNECTOR / "harness" / "write_patched_lifecycle_results.py"
+        writer = HARNESS / "write_patched_lifecycle_results.py"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
 

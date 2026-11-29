@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "981139f77737139b4f1a0ec4dec92ce73a396d144e96650736052f469d19d14e",
+  "inventory_sha256": "32f4e1514af2b1676e01f4e056f3d3738e16f6b2035f3cb0341c7ef24b041629",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1147,12 +1147,12 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
       "source": "tests/fixtures/lighttpd_i10_native.c",
-      "source_sha256": "0bee7e89d84f3709404f16b99df28f6e20007fe3d8be43a8a9450416c7682301"
+      "source_sha256": "b5accae573ce7849bdcc5f05871aedfa9d1e88960580f4d31d4ca17acd104127"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c",
       "source": "tests/fixtures/lighttpd_i10_sidecar.c",
-      "source_sha256": "6a70d7e60d877f6f5e9327f8f7d29eb319bfdf18d2e6249f8adec3cf3c9aad54"
+      "source_sha256": "9eb6fa42885dab6b9c0e0f93c12039bccdb1f0e238b89eb892491e616f9e870e"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/nginx_common_input_fault.c",
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8623,
+  "on_demand_definition_count": 8648,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1984,6 +1984,23 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_correlated_abort_and_incomplete_eof_are_required",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_later_target_or_followup_fault_cannot_be_dropped_by_projection",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_selected_strict_case_requires_all_evidence_inputs",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_backend_waits_for_client_acknowledgement_before_tail",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_probe_records_prefix_eof_and_distinct_followup",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_full_response_is_observed_and_rejected_by_contract",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_followup_with_incomplete_or_transfer_encoded_framing_is_not_healthy",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_reset_does_not_publish_successful_eof",
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_writer_publishes_only_the_selected_correlated_strict_row"
+      ],
+      "source": "framework/connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
+      "source_sha256": "ed8bae1929641d0fedf234930198a562361e31523f74386e545ac5510feb9a13"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/adapters/lighttpd/tests/test_backend_close_harness_contract.py",
       "on_demand_definitions": [
         "connector_suite.adapters.lighttpd.tests.test_backend_close_harness_contract.BackendCloseHarnessContractTest.test_receipt_write_is_confined_to_private_root_and_rejects_symlinks",
@@ -2173,7 +2190,7 @@
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_result_writer_projects_only_bounded_eos_metadata_from_one_safe_event"
       ],
       "source": "connectors/lighttpd/tests/test_patched_host_contract.py",
-      "source_sha256": "d0958ae2d868cf24a47ea979d97db99f5c81adc4e06164547855965ae1aaf632"
+      "source_sha256": "10312a900aeadc87ee2684b70aa8a860183a69f8fe3e57dd2eadf1ae19af4105"
     },
     {
       "contains_selected_definitions": [],
@@ -2282,6 +2299,14 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_request_marker_after_former_cap_reaches_native_p2_without_upstream",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_spooled_request_larger_than_former_cap_is_replayed_after_native_p2",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_limits_and_unsafe_framing_fail_closed_without_upstream_release",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_signed_or_overflowing_content_length_is_rejected_before_forwarding",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_decimal_content_length_accepts_http_optional_whitespace",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_backend_response_remains_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_close_delimited_response_finishes_p4_and_allows_followup",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_empty_close_delimited_response_reaches_p4",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_close_delimited_timeout_does_not_fabricate_p4_eos",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_readable_close_delimited_stream_obeys_absolute_deadline",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_close_delimited_backend_reset_does_not_fabricate_p4_eos",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_head_and_status_without_body_do_not_read_or_forward_a_body",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_not_modified_representation_length_is_metadata_only",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_request_target_reaches_the_canonical_uri_boundary",
@@ -2292,7 +2317,19 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "e4785beb857b78abbbb2db314968bdac58be1566e85c4ada6fd8f46c5fa5e2cc"
+      "source_sha256": "14d8a1c062cd54c735a7981be0d20c707f707448ec48859a2071db3663111741"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/lighttpd/tests/test_stock_strict_real_backend_catalog.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.lighttpd.tests.test_stock_strict_real_backend_catalog.StockStrictRealBackendCatalogTest.test_strict_case_records_stock_full_entity_boundary",
+        "connector_suite.adapters.lighttpd.tests.test_stock_strict_real_backend_catalog.StockStrictRealBackendCatalogTest.test_safe_and_strict_p4_interventions_require_followup",
+        "connector_suite.adapters.lighttpd.tests.test_stock_strict_real_backend_catalog.StockStrictRealBackendCatalogTest.test_strict_followup_failure_is_not_success",
+        "connector_suite.adapters.lighttpd.tests.test_stock_strict_real_backend_catalog.StockStrictRealBackendCatalogTest.test_strict_event_requires_actual_abort_metadata"
+      ],
+      "source": "framework/connector_suite/adapters/lighttpd/tests/test_stock_strict_real_backend_catalog.py",
+      "source_sha256": "13c57a6f1f7ccee3b07ed6c3f4990054af803ea590502aedf80ab42ffd864c7f"
     },
     {
       "contains_selected_definitions": [],
@@ -4712,6 +4749,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_nonpromoted_native_host_is_not_reclassified_as_source_failure",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_not_executable_harness_case_is_canonical_not_executed",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_explicit_terminal_statuses_keep_their_existing_precedence",
+        "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_strict_abort_case_rejects_later_technical_failures",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_rule_engine_summary_keeps_explicit_case_evidence",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_summary_without_engine_bridge_stays_nonpromoting",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_raw_source_event_payload_field_invalidates_absence_claim",
@@ -4753,7 +4791,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_first_byte_log_stays_under_connector_run_root"
       ],
       "source": "tests/test_collect_no_crs_source.py",
-      "source_sha256": "ad0a41596ec3fc284a010854d38617e3d124338b595c87d45815d0a2f037abe2"
+      "source_sha256": "f32763b7114d5cdce7b744290d2060800ba3549ffe3c7f884255c567fadd37f2"
     },
     {
       "contains_selected_definitions": [],
@@ -4864,6 +4902,7 @@
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_static_payload_remains_source_contract_only",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_envoy_and_traefik_host_model_state_invariants_are_fail_closed",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_companion_profiles_distinguish_direct_service_from_logical_connector",
+        "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_lighttpd_h1_candidate_states_cannot_claim_canonical_promotion",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_host_model_state_requirements_are_deeply_immutable",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_traefik_requires_versioned_official_forwardauth_reference",
         "modsecurity_connector_tests.test_connector_capabilities.ConnectorCapabilitiesTest.test_runtime_merge_is_report_only_and_promotes_checked_capabilities",
@@ -4876,7 +4915,7 @@
         "modsecurity_connector_tests.test_connector_capabilities.SourceContractOwnershipTests.test_source_contract_paths_follow_their_selected_owner"
       ],
       "source": "tests/test_connector_capabilities.py",
-      "source_sha256": "d45acf7e0a51b03c845651ab37ce78443c03ed1cf4aa1728e538030d49663162"
+      "source_sha256": "a84d8fce51ec8edb73ccfcdf59add996993dba471bb749a91aca8bd35d474536"
     },
     {
       "contains_selected_definitions": [],
@@ -5416,10 +5455,11 @@
         "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_common_bridge_profiles_select_only_unpromoted_native_capabilities",
         "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_patched_lighttpd_keeps_entity_body_lifecycle_selectable",
         "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_h2_profile_availability_cannot_promote_or_leak_to_other_profiles",
+        "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_patched_lighttpd_strict_catalog_case_is_selectable_without_promotion",
         "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_wrong_connector_profile_is_rejected_and_write_is_atomic"
       ],
       "source": "tests/test_full_lifecycle_profiles.py",
-      "source_sha256": "ed65bb7b6cd8248f279e48cf4004d8a3d550d9f2c3aaa8a889059beb13413fe6"
+      "source_sha256": "0f9d307a35c57cde13be5d266a15807c9372537c498e73d2817b5c6fced82725"
     },
     {
       "contains_selected_definitions": [],
@@ -7285,11 +7325,12 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_reset_finish_ack_failure_is_terminal_after_one_cleanup",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_reject_and_errors_never_use_safe_rule_downgrade",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_removing_native_reject_or_error_guard_reproduces_safe_downgrade",
+        "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_committed_abort_or_ack_failure_is_terminal",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_successful_control",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "6ced356eb3290ac0ec67ff5fa0a22c040481dc0c13245b7cf159368d6f757b58"
+      "source_sha256": "ec6e2eb77069dc313d25b9acd9c8a8ec319b65be2bff8ce91949e1343dd24cf2"
     },
     {
       "contains_selected_definitions": [],
