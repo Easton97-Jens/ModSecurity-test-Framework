@@ -56,4 +56,4 @@ The selected test requires an executable, root-owned system AWK with trusted per
 
 ## Final diff and review status
 
-The change is Framework-owned. The Parent gitlink and MRTS revision are outside the patch.
+The first hosted SonarQube Cloud analysis reported four maintainability issues. The test now prepares each audit hook before the single exception assertion. Subcase validation has its own helper with the same checks and error order. The change is Framework-owned. The Parent gitlink and MRTS revision are outside the patch.

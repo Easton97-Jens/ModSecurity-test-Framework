@@ -1121,6 +1121,11 @@ def _validate_python_result(execution: dict[str, Any], result: dict[str, Any], s
         raise InventoryError("selected Python execution reported an expected failure")
     if not result["method_started"] and not result["skips"]:
         raise InventoryError("selected Python test method did not start")
+    _validate_python_subcases(execution, result)
+
+
+def _validate_python_subcases(execution: dict[str, Any], result: dict[str, Any]) -> None:
+    target = execution["selector"]["target"]
     expected = execution.get("expected_subtests", len(execution["cases"]))
     if (("expected_subtests" in execution or result["subcases"]) and
             result["subcases"] != expected):

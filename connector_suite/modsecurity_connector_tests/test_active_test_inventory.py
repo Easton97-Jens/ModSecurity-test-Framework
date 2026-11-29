@@ -513,16 +513,18 @@ class MaintenanceStagingGuardTests(unittest.TestCase):
         )
         prefix = "offline.inventory.staging-awk-effects."
         for label, arguments in variants:
+            hook = self.audit_hook()
             with self.subTest(inventory_case_id=prefix + label), self.assertRaises(active.InventoryError):
-                self.audit_hook()("subprocess.Popen", arguments)
+                hook("subprocess.Popen", arguments)
         for label, event in (("network-connect", "socket.connect"), ("network-bind", "socket.bind"),
                              ("shell-launch", "os.system"), ("posix-spawn", "os.posix_spawn")):
+            hook = self.audit_hook()
             with self.subTest(inventory_case_id=prefix + label), self.assertRaises(active.InventoryError):
-                self.audit_hook()(event, ())
+                hook(event, ())
+        hook = self.audit_hook("other.module.Test.test_method")
         with (self.subTest(inventory_case_id=prefix + "other-target"),
               self.assertRaises(active.InventoryError)):
-            self.audit_hook("other.module.Test.test_method")(
-                "subprocess.Popen", (self.command[0], self.command, "/", {"LC_ALL": "C"}))
+            hook("subprocess.Popen", (self.command[0], self.command, "/", {"LC_ALL": "C"}))
         with (self.subTest(inventory_case_id=prefix + "helper-program-drift"),
               self.assertRaises(active.InventoryError)):
             active.maintenance_staging_awk_command("BEGIN {exit 0}")

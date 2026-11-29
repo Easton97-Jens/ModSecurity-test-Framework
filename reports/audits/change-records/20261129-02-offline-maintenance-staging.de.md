@@ -56,4 +56,4 @@ Der ausgewählte Test benötigt ein ausführbares System-AWK unter `/usr/bin` mi
 
 ## Finaler Diff- und Review-Status
 
-Die Änderung gehört zum Framework. Der Parent-Gitlink und die MRTS-Revision liegen außerhalb des Patches.
+Die erste gehostete SonarQube-Cloud-Analyse meldete vier Wartbarkeitsissues. Der Test bereitet den Audit-Hook vor der einzelnen Exception-Assertion vor. Die Subcase-Validierung liegt in einer eigenen Funktion mit denselben Prüfungen und derselben Fehlerreihenfolge. Die Änderung gehört zum Framework. Der Parent-Gitlink und die MRTS-Revision liegen außerhalb des Patches.
