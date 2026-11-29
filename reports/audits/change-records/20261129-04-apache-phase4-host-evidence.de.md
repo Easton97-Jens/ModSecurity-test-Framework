@@ -112,7 +112,7 @@ Native Limitdiagnosen zeigten veraltete Fixture-Erwartungen. Die Reject-Fixture 
 
 Die frische Vier-Fälle-Limitserie nach der Verifier-Gegenprüfung bestand ihre unabhängige äußere Verifikation. Der Beleg bindet exakte native Binary-, Modul- und Quellhashes, ursprüngliche Artefaktdigests, Hostvorprüfung und Cleanup. Der SHA-256 der Helperquelle war `64c959bb60df16a0b41d93a6a989b0bf77c52dc7b84f3c0de84085ebef1c3473`. Die ursprünglichen Versuche mit falschem MIME und veraltetem 500-Orakel bleiben fehlgeschlagene Diagnosen; diese zusätzlichen Limitfälle ersetzen den kanonischen H1-Collector-Prüfschritt nicht.
 
-Lokale Limitbelege des Laufs: `/var/tmp/codex/ModSecurity-conector/runs/chat04-apache-20261129.pgnh2j/h1-limit-final-v2/report.md` und die benachbarte `verification.json`.
+Lokale Limitbelege des Laufs: `h1-limit-final-v2/report.md` und die benachbarte `verification.json`.
 
 Synchronisierte Apache-Anfragen publizieren nun denselben an Quelle und Lauf gebundenen Request-Window-Beleg wie gewöhnliche Anfragen. Das Fenster beginnt vor dem Start des Zielclients und endet nach dessen Abschluss, vor modusspezifischen Folgeanfragen. Verhaltenstests weisen fehlenden Beginn oder Abschluss sowie eine geänderte Laufidentität ab und prüfen, dass frühere und folgende Phasenereignisse außerhalb des Zielintervalls bleiben.
 

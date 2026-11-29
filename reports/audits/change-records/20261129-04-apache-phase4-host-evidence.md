@@ -112,7 +112,7 @@ Native limit diagnostics exposed stale fixture expectations. The Reject fixture 
 
 The fresh four-case limit series after verifier review passed its independent outer verification. The receipt binds the exact native binary, module and source hashes, original artifact digests, host preflight and cleanup. The helper source SHA-256 was `64c959bb60df16a0b41d93a6a989b0bf77c52dc7b84f3c0de84085ebef1c3473`. The original wrong-MIME and stale-500 attempts remain failed diagnostics; these companion limit cases do not replace the canonical H1 collector gate.
 
-Run-local limit evidence: `/var/tmp/codex/ModSecurity-conector/runs/chat04-apache-20261129.pgnh2j/h1-limit-final-v2/report.md` and its sibling `verification.json`.
+Run-local limit evidence: `h1-limit-final-v2/report.md` and its sibling `verification.json`.
 
 Synchronized Apache requests now publish the same source- and run-bound request-window receipt as ordinary requests. The window begins before the target client starts and closes after its completion, before mode-specific follow-up requests. Behavioral regressions reject missing begin/end and changed run identity, and verify that prior and follow-up phase events remain outside the target interval.
 
