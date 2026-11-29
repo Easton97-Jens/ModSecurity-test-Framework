@@ -83,6 +83,7 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/request_body_telemetry_test.c",
     "connector_suite/modsecurity_connector_tests/response_companion_client_test.c",
     "connector_suite/modsecurity_connector_tests/response_companion_transport_test.c",
+    "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c",
     "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
