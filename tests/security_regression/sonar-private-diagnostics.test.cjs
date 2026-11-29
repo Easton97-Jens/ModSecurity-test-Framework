@@ -102,8 +102,11 @@ test('Framework original arguments accept; scope injection rejects', () => {
   const expected = args + ' -Dsonar.log.level=DEBUG -Dsonar.verbose=true';
   assert.equal(api.validateArguments(args, '/private', revision), expected);
   const env = {'INPUT_OWNER-MODE': 'framework', GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-test-Framework',
-    CONNECTOR_REVISION: 'cfd5e49cada3fc793ef50993147e3796a0907443', SONAR_USER_HOME: '/private/framework-sonar-cache', INPUT_ARGS: args};
+    CONNECTOR_REVISION: 'ad4b6b62073a647a1d9497525224836b8f06affa', SONAR_USER_HOME: '/private/framework-sonar-cache', INPUT_ARGS: args};
   assert.equal(api.profileArguments(env, '/private', revision).args, expected);
+  for (const fixture of ['cfd5e49cada3fc793ef50993147e3796a0907443', 'master', 'a'.repeat(40)]) {
+    assert.throws(() => api.profileArguments({...env, CONNECTOR_REVISION: fixture}, '/private', revision));
+  }
   for (const bad of [args + ' -Dsonar.exclusions=**', args.replace(revision, 'master'), args.replace('compile_commands.json', 'partial.json'),
     ...['-Dsonar.verbose=false', '-Dsonar.verbose=true', '-Dsonar.log.level=TRACE', '-Dsonar.log.level=DEBUG', '-X',
       '-Dsonar.cfamily.analysisCache.mode=server', '-Dsonar.cfamily.analysisCache.path=/outside'].map(value => args + ' ' + value)]) {
