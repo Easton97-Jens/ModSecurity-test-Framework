@@ -79,6 +79,41 @@ class ConfigtestReceiptTest(unittest.TestCase):
             'timestamp': '2026-10-01T12:00:00Z',
         }
 
+    def with_native_invocation(self) -> dict:
+        raw = self.valid_raw()
+        receipt = raw['configtest_receipt']
+        origin = self.artifact_root / 'inventory/configtests/invalid_boolean'
+        receipt['native_parser_invocation'] = {
+            'schema_version': 1, 'invoked': True,
+            'argv': [str(origin / 'nginx-binary'), '-e', 'stderr', '-t', '-c',
+                     str(origin / 'nginx.conf'), '-p', str(origin) + '/'],
+            'cwd': str(self.artifact_root), 'pid': 1234, 'returncode': 1,
+            'exit_code': 1, 'signal': None, 'capture_failure': None,
+            'stdout_sha256': receipt['stdout_sha256'], 'stderr_sha256': receipt['stderr_sha256'],
+        }
+        return raw
+
+    def test_native_parser_observation_is_retained(self) -> None:
+        raw = self.with_native_invocation()
+        record = no_crs.normalize_case_record(raw, 'nginx', self.cases, [], 'native-nginx-http-module',
+                                             configtest_artifact_root=self.artifact_root)
+        self.assertEqual(record['status'], 'PASS', record['reason'])
+        self.assertEqual(record['configtest_receipt'], raw['configtest_receipt'])
+
+    def test_native_parser_observation_rejects_mixed_or_unbounded_metadata(self) -> None:
+        changes = {'argv': ['/foreign/nginx'] * 8, 'invoked': False, 'pid': True,
+                   'returncode': 0, 'exit_code': 0, 'signal': 9,
+                   'capture_failure': 'configtest_timeout', 'stdout_sha256': 'f' * 64,
+                   'stderr_sha256': 'f' * 64, 'cwd': '/tmp/../foreign',
+                   'body': 'undeclared payload'}
+        for field, value in (*changes.items(), ("cwd", None)):
+            with self.subTest(field=field):
+                raw = self.with_native_invocation()
+                raw['configtest_receipt']['native_parser_invocation'][field] = value
+                record = no_crs.normalize_case_record(raw, 'nginx', self.cases, [], 'native-nginx-http-module',
+                                                     configtest_artifact_root=self.artifact_root)
+                self.assertEqual(record['status'], 'FAIL', record)
+
     def test_selected_required_config_has_an_explicit_host_invocation(self) -> None:
         capabilities = {name: {'state': 'verified', 'reason': 'unit host capability'}
                         for name in no_crs.CAPABILITIES}

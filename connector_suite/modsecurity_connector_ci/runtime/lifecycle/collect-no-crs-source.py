@@ -126,6 +126,8 @@ def configtest_source_fields(
         allowed_fields = allowed_fields | {"fixture_leaf", "fixture_state", "fixture_sha256"}
     if row.get("case_id") == "valid_rules_file":
         allowed_fields = allowed_fields | VALID_RULES_RECEIPT_FIELDS
+    else:
+        allowed_fields = allowed_fields | {"native_parser_invocation"}
     if set(receipt) - allowed_fields or len(json.dumps(receipt)) > 8192:
         raise ValueError("configuration receipt contains unbounded or undeclared fields")
     fields = {"configtest_receipt": receipt}
