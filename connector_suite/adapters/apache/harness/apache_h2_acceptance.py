@@ -266,14 +266,15 @@ def admitted_library_dirs(args, record):
     return sorted(selected | {(args.httpd_prefix / "lib").resolve()}), library
 
 
-def client_completions(rows):
-    completed = {name: [row for row in rows if row.get("event") == "completed" and row.get("name") == name]
-                 for name in ("target", "peer", "followup")}
-    require(all(len(items) == 1 for items in completed.values()), "missing/duplicate client completion")
-    result = {name: values[0] for name, values in completed.items()}
-    require(all(row.get("http_version") == 3 for row in result.values()), "HTTP/2 client negotiation missing")
-    connections = {row.get("conn_id") for row in result.values()}
-    require(len(connections) == 1 and None not in connections, "client physical connection changed")
+def client_completions(rows, paths):
+    result, connections = {}, set()
+    for name in ("target", "peer", "followup"):
+        events = [row for row in rows if row.get("name") == name]
+        _start, _end, completion, connection = DRIVER.CONTRACT._client_lifetime(
+            rows, events, paths[name], "h2")
+        result[name] = completion
+        connections.add(connection)
+    require(len(connections) == 1, "client physical connection changed")
     streams = [row.get("stream_id") for row in result.values()]
     require(all(type(stream) is int and stream > 0 for stream in streams) and len(set(streams)) == 3,
             "missing/duplicate actual client stream identity")
@@ -381,7 +382,7 @@ def validate_bundle(output, case_id, paths):
     require({"client.jsonl", EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF, ERROR_LOG}
             <= set(receipt.get("sha256", {})), "required bundle digest missing")
     rows = read_jsonl(output / "client.jsonl")
-    completed = client_completions(rows)
+    completed = client_completions(rows, paths)
     generic_scenario = {"allow": "streaming", "phase1": "multiplex", "phase2": "multiplex"}.get(scenario, scenario.replace("_", "-"))
     _completed, _streams, _connections, reset = DRIVER.CONTRACT._client(rows, paths, "h2", generic_scenario)
     DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)

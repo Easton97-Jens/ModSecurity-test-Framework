@@ -247,6 +247,54 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
         self.assertEqual(completion["stream_id"], 3)
         self.assertEqual(completion["xfer_id"], 1)
 
+    def received_reset_evidence(self, scenario="strict"):
+        case_id, run, data = self.evidence(scenario=scenario)
+        rows = data["client.jsonl"]
+        error = "HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)"
+        reset = next(row for row in rows if row["name"] == "target"
+                     and row.get("event") == "debug_observation" and row.get("debug_failure"))
+        frame = {"event": "debug_observation", "name": "target", "reset_stream_id": 1,
+                 "reset_error_code": 2, "conn_id": 0, "monotonic_ns": reset["monotonic_ns"] - 1,
+                 "reset_observation": "[HTTP/2] [1] <- FRAME[RST_STREAM, len=4, flags=0, error=2]"}
+        rows.insert(rows.index(reset), frame)
+        for row in rows:
+            if row["name"] == "target" and row.get("debug_failure"):
+                row["debug_failure"] = error
+            if row["name"] == "target" and row["event"] == "completed":
+                row.update(error=error, curl_code=92)
+        return case_id, run, data, frame
+
+    def test_current_libcurl_stream_error_requires_observed_received_reset(self):
+        for scenario in ("strict", "upstream-reset"):
+            with self.subTest(scenario=scenario):
+                case_id, run, data, _ = self.received_reset_evidence(scenario)
+                self.write(case_id, run, data)
+                result = contract.validate_bundle(self.bundle, case_id, run)
+                self.assertEqual(result["client_connection_id"], 0)
+
+    def test_current_libcurl_reset_frame_rejects_missing_or_conflicting_attribution(self):
+        mutations = {
+            "missing frame": lambda rows, frame: rows.remove(frame),
+            "duplicate frame": lambda rows, frame: rows.insert(rows.index(frame), dict(frame)),
+            "wrong role": lambda rows, frame: frame.update(name="peer"),
+            "wrong connection": lambda rows, frame: frame.update(conn_id=99),
+            "wrong stream": lambda rows, frame: frame.update(reset_stream_id=3),
+            "wrong code": lambda rows, frame: frame.update(reset_error_code=8),
+            "zero code": lambda rows, frame: frame.update(reset_error_code=0),
+            "sent frame": lambda rows, frame: frame.update(reset_observation=frame["reset_observation"].replace("<-", "->")),
+            "different wire code": lambda rows, frame: frame.update(reset_observation=frame["reset_observation"].replace("error=2", "error=8")),
+            "before opening": lambda rows, frame: frame.update(monotonic_ns=1),
+            "after error": lambda rows, frame: frame.update(monotonic_ns=7 * 10**9),
+            "wrong event": lambda rows, frame: frame.update(event="first_data"),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(mutation=name):
+                case_id, run, data, frame = self.received_reset_evidence()
+                mutate(data["client.jsonl"], frame)
+                self.write(case_id, run, data)
+                with self.assertRaises(ValueError):
+                    contract.validate_bundle(self.bundle, case_id, run)
+
     def test_detached_h2_completion_requires_one_current_matching_opening(self):
         for corrupt in ("missing", "duplicate", "stale time", "late time", "stale order",
                         "crossed role", "crossed stream", "missing stream", "unknown connection",
