@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "19e7c4c46f6208925a2de4c0c06c6cdcf49be4e7c6df9e7210c9f7cca3078836",
+  "inventory_sha256": "e858e8b03eee7b4aa7ea48280c059b2ebdca0d5d6fdba1c3fef7d2ce287f75b7",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8628,
+  "on_demand_definition_count": 8629,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8899,11 +8899,12 @@
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_owned_read_rejects_links_and_permissions",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_event_children_are_independent_and_parent_sealed",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_result_append_preserves_other_cases_and_rejects_duplicates",
+        "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_harness_initializes_private_result_stream_under_shared_umask",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_source_hash_whitelist_and_symlink_denial",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_dispatch_orchestration_retains_actual_exit_and_fresh_outputs"
       ],
       "source": "tests/test_nginx_native_operation_dispatch.py",
-      "source_sha256": "fd7c2a3eb351c7cd7e6af5367235935d52d6919c263e0bac6b3dfaa266eeb4ff"
+      "source_sha256": "f4a1942f1515f647c4462ac4fe2f0a1032ca7e563063d2d50676d56fcd7042e2"
     },
     {
       "contains_selected_definitions": [],
