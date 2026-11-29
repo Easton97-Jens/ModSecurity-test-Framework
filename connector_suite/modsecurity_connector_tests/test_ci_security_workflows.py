@@ -20,6 +20,7 @@ from modsecurity_test_framework.workflow_sources import (
 )
 from yaml.tokens import AliasToken, AnchorToken, KeyToken, ScalarToken, TagToken
 from modsecurity_test_framework.product_sources.ci.lib.framework_revision_pins import load_project_version_pins
+from modsecurity_connector_ci.lib.active_test_inventory import maintenance_staging_awk_command
 
 
 ROOT = connector_root()
@@ -4474,7 +4475,9 @@ namespace_status=0
             ("missing primary", valid_raw.splitlines(keepends=True)[0], 1),
         ):
             with self.subTest(python_primary_scope=label):
-                outcome = subprocess.run(["awk", raw_guard.group(1)], input=raw, capture_output=True, text=True, timeout=10)
+                outcome = subprocess.run(maintenance_staging_awk_command(raw_guard.group(1)),
+                                         input=raw, capture_output=True, text=True, timeout=10,
+                                         env={"LC_ALL": "C"}, cwd="/")
                 self.assertEqual(outcome.returncode, expected)
         self.assertIn("git diff --cached --check", publisher)
         self.assertNotIn("git add -A", publisher)
