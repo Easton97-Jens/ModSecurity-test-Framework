@@ -21,7 +21,7 @@ Framework catalog selection, lifecycle entrypoint and evidence identity. Evidenc
 
 ## Acceptance criteria
 
-The fixed 24-case `apache_h1_v1` selection covers all existing H1 host cases and core aliases, including Off/Safe/Strict and First Byte. HTTP/1 and profile identity are explicit and verified across canonical artifacts. Missing evidence remains `NOT_EXECUTED`.
+The fixed 21-case `apache_h1_v1` selection covers existing H1 request/header cases and progressive P4 core aliases, including Off/Safe/Strict and First Byte. The real native Apache capability manifest selects all 21 without claiming full response buffering. HTTP/1 and profile identity are explicit and verified across canonical artifacts. Missing evidence remains `NOT_EXECUTED`.
 
 ## Alternatives considered
 
@@ -30,6 +30,8 @@ Arbitrary environment case lists and post-run plan reduction lack a stable accep
 ## Implementation decision
 
 The Apache lifecycle make target sets the named profile. Select/init require Apache full lifecycle over HTTP/1. Fresh selection comparison rejects edited case sets. Plan, manifest, inventory and result retain the profile; finalization and readback reject mismatched identity. Generic selection keeps the complete catalog.
+
+Three generic buffered P4 claims are outside the named profile. Their original late host fixtures still feed progressive Safe/Strict aliases and their source artifacts remain retained. Only successful diagnostic records are omitted from canonical promotion after normalization and alias derivation. Invalid, failed or blocked diagnostics and source failures retain their failure precedence. Named summary flags derive from validated progressive aliases. The named eight-case core gate replaces buffered rule observation with the stricter native Strict abort/EOS requirement; it retains Safe, First Byte and balanced lifecycle checks. Generic catalog prerequisites are unchanged.
 
 ## Changed files and tests
 
@@ -40,9 +42,10 @@ Catalog selector, lifecycle runner/make target, three artifact schemas, paired t
 | Command | Exit code | Concise result |
 | --- | --- | --- |
 | Focused profile tests | 0 | Ten positive and negative tests passed |
-| Profile, existing no-CRS and core-completion unit tests | 0 | 102 tests passed on frozen source |
+| Revised real-capability profile and core tests | 0 | 19 tests passed; actual Apache capabilities select 21/21, buffer claim absent |
+| Profile, existing no-CRS and core-completion unit tests | 0 | 109 tests passed on frozen revised source |
 | Protocol/NGINX selection and catalog maintainability regressions | 0 | 21 tests passed |
-| Catalog, EN/DE docs, Change Record, shell syntax and diff checks | 0 | All passed; 502 language pairs checked |
+| Catalog, EN/DE docs, Change Record, shell syntax and diff checks | 0 | All passed; 504 language pairs checked |
 
 ## Security impact
 
@@ -60,7 +63,7 @@ The optional Parent gate test `test_strict_phase4_targets_invoke_parent_identity
 
 ## Limitations and residual risk
 
-The profile proves its named H1 scope only. H2 and broader catalog cases require their own execution and evidence.
+The profile proves its named H1 scope only. H2 and broader catalog cases require their own execution and evidence. The initial 24-row design incorrectly included three buffered-only obligations; real-capability preflight exposed this before delivery. The revised selection and diagnostic projection preserve the progressive product contract without changing capability declarations.
 
 ## Final diff and review status
 

@@ -21,7 +21,7 @@ Framework-Katalogauswahl, Lifecycle-Einstieg und Evidenzidentität. Die vorhande
 
 ## Akzeptanzkriterien
 
-Die feste 24-Fälle-Auswahl `apache_h1_v1` umfasst alle bestehenden H1-Hostfälle und Kernaliase einschließlich Off/Safe/Strict und First Byte. HTTP/1 und Profilidentität sind explizit und werden über die kanonischen Artefakte geprüft. Fehlende Evidenz bleibt `NOT_EXECUTED`.
+Die feste 21-Fälle-Auswahl `apache_h1_v1` umfasst bestehende H1-Request-/Headerfälle und progressive P4-Kernaliase einschließlich Off/Safe/Strict und First Byte. Das echte native Apache-Fähigkeitsmanifest wählt alle 21 aus, ohne vollständige Antwortpufferung zu behaupten. HTTP/1 und Profilidentität sind explizit und werden über die kanonischen Artefakte geprüft. Fehlende Evidenz bleibt `NOT_EXECUTED`.
 
 ## Untersuchte Alternativen
 
@@ -30,6 +30,8 @@ Beliebige Umgebungsfalllisten und nachträgliche Plankürzung besitzen keinen st
 ## Implementierungsentscheidung
 
 Das Apache-Lifecycle-Make-Ziel setzt das benannte Profil. Select/init verlangen Apache Full Lifecycle über HTTP/1. Der Vergleich mit einer frischen Auswahl weist veränderte Fallmengen zurück. Plan, Manifest, Inventar und Ergebnis speichern das Profil; Finalisierung und erneutes Lesen weisen ungleiche Identitäten zurück. Die generische Auswahl behält den vollständigen Katalog.
+
+Drei generische gepufferte P4-Behauptungen gehören nicht zum benannten Profil. Ihre ursprünglichen späten Host-Fixtures speisen weiterhin progressive Safe-/Strict-Aliase; ihre Quellartefakte bleiben erhalten. Nur erfolgreiche Diagnosedatensätze werden nach Normalisierung und Aliasableitung von der kanonischen Promotion ausgenommen. Ungültige, fehlgeschlagene oder blockierte Diagnosen und Quellfehler behalten ihren Fehlervorrang. Benannte Zusammenfassungsflags folgen validierten progressiven Aliasen. Das benannte Acht-Fälle-Kerngate ersetzt gepufferte Regelbeobachtung durch die strengere native Strict-Abbruch-/EOS-Pflicht; Safe, First Byte und balancierte Lifecycle-Prüfungen bleiben erhalten. Generische Katalogvoraussetzungen bleiben unverändert.
 
 ## Geänderte Dateien und Tests
 
@@ -40,9 +42,10 @@ Katalogselektor, Lifecycle-Runner/Make-Ziel, drei Artefaktschemata, zweisprachig
 | Befehl | Exit-Code | Kurzes Ergebnis |
 | --- | --- | --- |
 | Fokussierte Profiltests | 0 | Zehn positive und negative Tests bestanden |
-| Profil-, bestehende No-CRS- und Kernabschluss-Unit-Tests | 0 | 102 Tests auf eingefrorener Quelle bestanden |
+| Überarbeitete Real-Capability-Profil- und Kerntests | 0 | 19 Tests bestanden; echte Apache-Fähigkeiten wählen 21/21, keine Pufferbehauptung |
+| Profil-, bestehende No-CRS- und Kernabschluss-Unit-Tests | 0 | 109 Tests auf eingefrorener überarbeiteter Quelle bestanden |
 | Protokoll-/NGINX-Auswahl- und Katalogwartbarkeitsregressionen | 0 | 21 Tests bestanden |
-| Katalog-, EN/DE-Doku-, Change-Record-, Shellsyntax- und Diffprüfungen | 0 | Alle bestanden; 502 Sprachpaare geprüft |
+| Katalog-, EN/DE-Doku-, Change-Record-, Shellsyntax- und Diffprüfungen | 0 | Alle bestanden; 504 Sprachpaare geprüft |
 
 ## Sicherheitsauswirkung
 
@@ -60,7 +63,7 @@ Der optionale Parent-Gatetest `test_strict_phase4_targets_invoke_parent_identity
 
 ## Einschränkungen und Restrisiko
 
-Das Profil belegt ausschließlich seinen benannten H1-Umfang. H2 und breitere Katalogfälle benötigen eigene Ausführung und Evidenz.
+Das Profil belegt ausschließlich seinen benannten H1-Umfang. H2 und breitere Katalogfälle benötigen eigene Ausführung und Evidenz. Der erste Entwurf mit 24 Zeilen enthielt irrtümlich drei Pflichten für vollständige Pufferung; die Prüfung mit echten Fähigkeiten deckte dies vor der Lieferung auf. Überarbeitete Auswahl und Diagnoseprojektion erhalten den progressiven Produktvertrag ohne Änderung der Fähigkeitsdeklarationen.
 
 ## Finaler Diff- und Review-Status
 

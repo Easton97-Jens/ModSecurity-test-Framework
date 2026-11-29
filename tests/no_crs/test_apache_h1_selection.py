@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -22,7 +23,7 @@ class ApacheH1SelectionTest(unittest.TestCase):
 
     def test_fixed_profile_preserves_host_cases_and_requires_first_byte(self) -> None:
         plan = self.select()
-        self.assertEqual(len(plan["cases"]), 24)
+        self.assertEqual(len(plan["cases"]), 21)
         self.assertEqual({row["case_id"] for row in plan["cases"]}, no_crs.APACHE_H1_CASE_IDS)
         self.assertTrue(all(row["selection_status"] == "SELECTED" for row in plan["cases"]))
         self.assertEqual(plan["selection_profile"], "apache_h1_v1")
@@ -34,6 +35,55 @@ class ApacheH1SelectionTest(unittest.TestCase):
         plan = no_crs.select_cases("apache", self.capabilities, self.catalog)
         self.assertEqual(len(plan["cases"]), len(no_crs.catalog_cases(self.catalog)))
         self.assertEqual(plan["selection_profile"], "full_catalog")
+
+    def test_real_native_apache_capabilities_select_every_profile_obligation(self) -> None:
+        from modsecurity_test_framework.connector_context import connector_root, load_source, source_path
+        parent = connector_root()
+        profiles = load_source(source_path("ci/runtime/lifecycle/resolve-full-lifecycle-profile.py", root=parent))
+        native = profiles.effective_manifest(
+            json.loads((parent / "connectors/apache/capabilities.json").read_text()), "native-httpd-module")
+        self.assertEqual(native["capabilities"]["response_body_buffered"]["state"], "not_implemented")
+        plan = no_crs.select_cases("apache", native, self.catalog, "no_crs_baseline",
+                                   "full_lifecycle", "http1", "apache_h1_v1")
+        self.assertEqual(plan["counts"]["SELECTED"], 21)
+        self.assertEqual(plan["counts"]["NOT_EXECUTED"], 0)
+        self.assertTrue(all("response_body_buffered" not in row["required_capabilities"]
+                            for row in plan["cases"]))
+
+    def test_successful_buffered_diagnostics_do_not_promote_named_profile(self) -> None:
+        raw = [{"case_id": case_id, "status": "PASS", "required_capabilities": ["response_body_buffered"]}
+               for case_id in no_crs.APACHE_H1_DIAGNOSTIC_CASE_IDS]
+        safe = {"case_id": "phase4_deny_after_commit_log_only_safe", "status": "PASS",
+                "required_capabilities": ["response_body_incremental_ingest", "late_intervention"]}
+        records = no_crs.selected_profile_records(self.select(), raw + [safe])
+        self.assertEqual(records, [safe])
+        verified, _, _ = no_crs.finalize_capability_sets(records, self.capabilities)
+        self.assertNotIn("response_body_buffered", verified)
+        self.assertEqual(len(raw), 3)
+        self.assertEqual(no_crs.selected_profile_records({"selection_profile": "full_catalog"}, raw), raw)
+
+    def test_failed_or_blocked_diagnostics_and_source_failures_remain(self) -> None:
+        plan = self.select()
+        selected = [{"case_id": row["case_id"], "status": "PASS"} for row in plan["cases"]]
+        for status in ("FAIL", "BLOCKED"):
+            diagnostic = {"case_id": "phase4_deny_after_commit_abort", "status": status}
+            records = no_crs.selected_profile_records(plan, selected + [diagnostic])
+            self.assertIn(diagnostic, records)
+            self.assertEqual(no_crs.aggregate_status(records, 0, selected_case_ids=no_crs.APACHE_H1_CASE_IDS)[0], status)
+        self.assertEqual(no_crs.aggregate_status(selected, 0, source_failure=True,
+                                               selected_case_ids=no_crs.APACHE_H1_CASE_IDS)[0], "FAIL")
+        missing = [row for row in selected if row["case_id"] != "phase4_deny_after_commit_abort_strict"]
+        self.assertEqual(no_crs.aggregate_status(missing, 0, selected_case_ids=no_crs.APACHE_H1_CASE_IDS)[0], "NOT_EXECUTED")
+
+    def test_named_summary_flags_require_valid_progressive_aliases(self) -> None:
+        safe = {"phase4_deny_after_commit_log_only_safe"}
+        strict = {"phase4_deny_after_commit_abort_strict"}
+        self.assertFalse(no_crs.response_body_enforcement_verified(safe, "apache_h1_v1"))
+        self.assertTrue(no_crs.response_body_enforcement_verified(strict, "apache_h1_v1"))
+        self.assertFalse(no_crs.response_body_enforcement_verified(strict))
+        self.assertTrue(no_crs.late_intervention_verified(safe, ["late_intervention"], "apache_h1_v1"))
+        self.assertFalse(no_crs.late_intervention_verified(safe, [], "apache_h1_v1"))
+        self.assertFalse(no_crs.late_intervention_verified(safe, ["late_intervention"], "full_catalog"))
 
     def test_profile_rejects_wrong_protocol_stage_artifacts_or_connector(self) -> None:
         for options in ({"downstream_protocol": "any"}, {"downstream_protocol": "h2"},
@@ -116,6 +166,9 @@ class ApacheH1SelectionTest(unittest.TestCase):
         runner = (ROOT / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh").read_text()
         self.assertEqual(runner.count('--selection-profile "$selection_profile"'), 2)
         self.assertIn("selection_downstream_protocol=http1", runner)
+        harness = (ROOT / "connector_suite/adapters/apache/harness/run_apache_smoke.sh").read_text()
+        self.assertIn("phase4_deny_after_commit_abort|phase4_deny_after_commit_abort_strict)", harness)
+        self.assertIn("phase4_deny_after_commit_log_only|phase4_deny_after_commit_log_only_safe", harness)
 
 
 if __name__ == "__main__":

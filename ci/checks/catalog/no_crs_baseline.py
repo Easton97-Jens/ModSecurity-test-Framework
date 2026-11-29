@@ -393,9 +393,11 @@ RESPONSE_BODY_ENFORCEMENT_CASE_IDS = frozenset(
 )
 
 
-def response_body_enforcement_verified(pass_ids: Iterable[str]) -> bool:
+def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | None = None) -> bool:
     """Require a disruptive Phase-4 outcome, not rule observation alone."""
 
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        return "phase4_deny_after_commit_abort_strict" in pass_ids
     return bool(RESPONSE_BODY_ENFORCEMENT_CASE_IDS.intersection(pass_ids))
 
 
@@ -1711,10 +1713,12 @@ APACHE_H1_CASE_IDS = frozenset({
     "deny_request_body_marker_403", "multiple_headers", "duplicate_header_names",
     "empty_header_value", "case_insensitive_header_name", "log_only", "redirect_if_supported",
     "phase3_deny_before_commit", "phase3_redirect_before_commit",
-    "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
     "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
-    "phase4_deny_after_commit_abort_strict", "phase4_rule_observed",
+    "phase4_deny_after_commit_abort_strict",
     "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering",
+})
+APACHE_H1_DIAGNOSTIC_CASE_IDS = frozenset({
+    "phase4_rule_observed", "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
 })
 
 
@@ -7863,7 +7867,28 @@ def normalize_finalize_records(
         expected_integration_mode=str(context.manifest.get("integration_mode") or ""),
     )
     prevent_synthetic_first_byte_promotion(records, first_byte_evidence)
+    records = selected_profile_records(context.plan, records)
     return records, deduplicated_case_records(records)
+
+
+def selected_profile_records(
+    plan: Mapping[str, Any], records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Keep failed diagnostics; successful legacy buffer claims stay in raw sources."""
+    if selection_profile(plan) != APACHE_H1_SELECTION_PROFILE:
+        return records
+    return [record for record in records if not (
+        record.get("case_id") in APACHE_H1_DIAGNOSTIC_CASE_IDS and record.get("status") == "PASS"
+    )]
+
+
+def late_intervention_verified(
+    pass_ids: set[str], verified_capabilities: Iterable[str], profile: str,
+) -> bool:
+    cases = {"phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort"}
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        cases = {"phase4_deny_after_commit_log_only_safe", "phase4_deny_after_commit_abort_strict"}
+    return bool(cases.intersection(pass_ids) and "late_intervention" in verified_capabilities)
 
 
 def append_verified_native_protocol_events(
@@ -8639,13 +8664,11 @@ def build_finalize_result(
         "request_headers_verified": {"allow_without_marker", "deny_header_marker_403"}.issubset(summary.pass_ids),
         "request_body_verified": "deny_request_body_marker_403" in summary.pass_ids,
         "response_headers_verified": "deny_response_header_marker_403" in summary.pass_ids,
-        "response_body_verified": response_body_enforcement_verified(summary.pass_ids),
-        "late_intervention_verified": bool(
-            {
-                "phase4_deny_after_commit_log_only",
-                "phase4_deny_after_commit_abort",
-            }.intersection(summary.pass_ids)
-            and "late_intervention" in summary.verified_capabilities
+        "response_body_verified": response_body_enforcement_verified(
+            summary.pass_ids, selection_profile(context.plan),
+        ),
+        "late_intervention_verified": late_intervention_verified(
+            summary.pass_ids, summary.verified_capabilities, selection_profile(context.plan),
         ),
         "phase4_case_results": [
             phase4_case_result_projection(record)
@@ -9983,13 +10006,11 @@ def status_record_facts(
         }.issubset(pass_ids),
         "request_body_verified": "deny_request_body_marker_403" in pass_ids,
         "response_headers_verified": "deny_response_header_marker_403" in pass_ids,
-        "response_body_verified": response_body_enforcement_verified(pass_ids),
-        "late_intervention_verified": bool(
-            {
-                "phase4_deny_after_commit_log_only",
-                "phase4_deny_after_commit_abort",
-            }.intersection(pass_ids)
-            and "late_intervention" in verified_capabilities
+        "response_body_verified": response_body_enforcement_verified(
+            pass_ids, selection_profile(identity or {}),
+        ),
+        "late_intervention_verified": late_intervention_verified(
+            pass_ids, verified_capabilities, selection_profile(identity or {}),
         ),
         "phase4_case_results": [
             phase4_case_result_projection(record)
