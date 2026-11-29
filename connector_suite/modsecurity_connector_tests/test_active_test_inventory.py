@@ -71,6 +71,51 @@ class ActiveTestInventoryTests(unittest.TestCase):
         child.assert_not_called()
         self.assertFalse(sentinel.exists())
 
+    def test_standard_cli_rejects_required_skip_without_opt_in(self):
+        self.source.write_text(
+            "import unittest\nclass ControlTests(unittest.TestCase):\n"
+            "    @unittest.skip('required fixture unavailable')\n"
+            "    def test_pass(self):\n        self.fail('skipped body must not run')\n",
+            encoding="utf-8")
+        self.data["executions"][0]["sources"][0]["sha256"] = hashlib.sha256(self.source.read_bytes()).hexdigest()
+        self.inventory_path = self.root / active.INVENTORY_PATH
+        self.inventory_path.parent.mkdir(parents=True)
+        self.load()
+        target = self.data["executions"][0]["selector"]["target"]
+        observed = {"discovered_ids": [target], "started_ids": [target],
+                    "tests_run": 1, "method_started": False, "subcases": 0,
+                    "skips": 1, "expected_failures": 0}
+
+        def skipped_child(_command, _directory, _environment, stream, **_options):
+            stream.write("ACTIVE_TEST_RESULT=" + json.dumps(observed) + "\n")
+            return 0
+
+        selections = (
+            ("default", [], 2),
+            ("explicit-core", ["--execution", "fixture.control"], 2),
+            ("specialist", ["--on-demand", "--execution", "fixture.control"], 0),
+            ("strict-specialist", ["--on-demand", "--execution", "fixture.control", "--strict-skips"], 2),
+        )
+        for name, arguments, expected_exit in selections:
+            with self.subTest(inventory_case_id="offline.inventory.standard-cli-required-skip." + name):
+                output = self.output / name
+                output.mkdir()
+                with (patch.object(active, "_run_child", side_effect=skipped_child) as child,
+                      redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as error):
+                    status = active.main(["--output-root", str(output), *arguments], root=self.root)
+                child.assert_called_once()
+                self.assertEqual(status, expected_exit, error.getvalue())
+                summaries = list(output.glob("*/summary.json"))
+                self.assertEqual(len(summaries), 1)
+                summary = json.loads(summaries[0].read_text())
+                self.assertEqual(summary["unrecorded_execution_ids"], [])
+                result, = summary["results"]
+                self.assertEqual(result["execution_id"], "fixture.control")
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["observed"]["skips"], 1)
+                self.assertFalse(result["observed"]["method_started"])
+                self.assertEqual(result["exit_code"], 0)
+
     def test_duplicate_case_id_is_rejected(self):
         self.data["executions"][0]["cases"].append(copy.deepcopy(self.data["executions"][0]["cases"][0]))
         with self.assertRaisesRegex(active.InventoryError, "duplicate expanded case"):
