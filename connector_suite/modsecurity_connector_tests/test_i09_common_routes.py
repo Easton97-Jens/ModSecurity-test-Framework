@@ -12,7 +12,9 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition
-from modsecurity_connector_tests.test_runtime_event_sink_failures import FUNCTIONS, INCLUDES
+from modsecurity_connector_tests.test_runtime_event_sink_failures import (
+    FUNCTIONS, INCLUDES, runtime_fixture_definitions, runtime_fixture_lock_macros,
+)
 
 ROOT = connector_root()
 SOURCES = (
@@ -32,7 +34,7 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
     runtime->config.phase4_mode = MSCONNECTOR_PHASE4_MODE_SAFE;
     strcpy(runtime->connector_name, "common");
     strcpy(runtime->integration_mode, "compiled-i09-route");
-    atomic_flag_clear(&runtime->operation_lock);
+    if (fixture_runtime_lock_init(runtime) != 0) return 0;
     runtime->event_file = open_memstream(&event_text, &event_text_size);
     if (runtime->event_file == NULL || profile == NULL) return 0;
     tx->runtime = runtime;
@@ -105,6 +107,7 @@ int main(int argc, char **argv) {
     msconnector_runtime_transaction_destroy(&tx);
     printf("\"cleanup\":%d,\"destroyed\":%d}\n", cleanup_calls, tx == NULL);
     fclose(runtime.event_file);
+    fixture_runtime_lock_destroy(&runtime);
     free(event_text);
     return 0;
 }
@@ -123,14 +126,14 @@ class CommonRouteErrorTests(unittest.TestCase):
         source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
         types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
         names = list(FUNCTIONS) + ["msconnector_runtime_transaction_fail"]
-        definitions = [function_definition(source, name) for name in names]
+        definitions = runtime_fixture_definitions(source, names)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         includes = INCLUDES.replace("static int audit_calls, cleanup_calls;",
                                     "static int audit_calls, cleanup_calls, audit_failure;")
         includes = includes.replace("(void)tx; (void)error; ++audit_calls; return 1;",
             '(void)tx; ++audit_calls; if (audit_failure) { msconnector_error_set(error, '
             'MSCONNECTOR_ERROR_MODSECURITY_FAILURE, "native logging failed", "fixture"); return 0; } return 1;')
-        cls.binary = cls.compile("runtime", includes + types + declarations + "\n" +
+        cls.binary = cls.compile("runtime", includes + types + runtime_fixture_lock_macros(source) + declarations + "\n" +
                                  "\n".join(definitions) + MAIN, SOURCES)
 
     @classmethod
