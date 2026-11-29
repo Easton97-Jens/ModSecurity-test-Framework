@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9ff2dd3933a3b36c78461892d1d5b2c57ceca915032aba6afe0069797e278a75",
+  "inventory_sha256": "50d5a607189d6bdaa11bdaa7e2084ad1163b7bd94c6d1295d1586ccc70237dc9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8633,
+  "on_demand_definition_count": 8636,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -9178,7 +9178,7 @@
         "modsecurity_connector_tests.test_nginx_raw_run_creation.RawRunCreationTests.test_checkout_and_relative_path_still_rejected"
       ],
       "source": "tests/test_nginx_raw_run_creation.py",
-      "source_sha256": "7b67e162696f155989a7ea514fb6a0efb2ffd07846721dd89a94bfe9b00b200a"
+      "source_sha256": "f6e708bd36e9c344c4087febf950bda5e38e149bc0957fc02af332451618faaa"
     },
     {
       "contains_selected_definitions": [],
@@ -13517,6 +13517,9 @@
       "framework_path": "tests/no_crs/test_configtest_receipt.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_parser_observation_is_retained",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_startup_metadata_and_captures_are_retained",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_startup_rejects_foreign_process_metadata",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_startup_capture_tampering_and_configtest_claims_are_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_parser_observation_rejects_mixed_or_unbounded_metadata",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_selected_required_config_has_an_explicit_host_invocation",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_claimed_config_rejection_without_receipt_is_not_pass",
@@ -13529,7 +13532,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_canonical_run_identity_cannot_borrow_foreign_config_receipt"
       ],
       "source": "framework/tests/no_crs/test_configtest_receipt.py",
-      "source_sha256": "c03f6244d2b433077058ee6b761cb6ec96f61f296607d9e0ed643ace3565365f"
+      "source_sha256": "cb74b84a20fde2e259f0e2d39b2420784badd45665abd2aa64c1b1f45eb9feab"
     },
     {
       "contains_selected_definitions": [],
