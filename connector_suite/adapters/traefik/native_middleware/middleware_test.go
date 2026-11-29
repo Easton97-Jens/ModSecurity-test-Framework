@@ -1838,6 +1838,75 @@ func TestPhase4ModeRejectsUnknownPolicy(t *testing.T) {
 	}
 }
 
+func TestPhase4ModeDefaultsToOffAndAcceptsExplicitPolicies(t *testing.T) {
+	if got := CreateConfig().Phase4Mode; got != "off" {
+		t.Errorf("CreateConfig().Phase4Mode = %q, want off", got)
+	}
+	for _, mode := range []string{"", "off", "safe", "strict"} {
+		t.Run(mode, func(t *testing.T) {
+			config, err := normalizedConfig(&Config{EngineSocketPath: "/private/engine.sock", Phase4Mode: mode})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := mode
+			if want == "" {
+				want = "off"
+			}
+			if config.Phase4Mode != want {
+				t.Errorf("normalized phase4Mode = %q, want %q", config.Phase4Mode, want)
+			}
+		})
+	}
+}
+
+func TestPhase4OffPreservesNativeResponseInspectionAndIntervention(t *testing.T) {
+	for _, denyAtEnd := range []bool{false, true} {
+		name := "before-commit"
+		if denyAtEnd {
+			name = "after-commit"
+		}
+		t.Run(name, func(t *testing.T) {
+			transaction := &recordingTransaction{bodyDecision: func(direction Direction, _ []byte, end bool) Decision {
+				if direction == DirectionResponse && end == denyAtEnd {
+					return Decision{Action: ActionDeny, Status: http.StatusForbidden}
+				}
+				return allowDecision()
+			}}
+			config := CreateConfig()
+			config.EngineSocketPath = "/private/engine.sock"
+			config.Phase4Mode = "off"
+			handler, err := newWithEngine(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte("response inspected in off mode"))
+			}), config, "off", &recordingEngine{transaction: transaction})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writer := httptest.NewRecorder()
+			handler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "http://example.test/", nil))
+			wantStatus := http.StatusForbidden
+			if denyAtEnd {
+				wantStatus = http.StatusOK
+				if got := writer.Body.String(); got != "response inspected in off mode" {
+					t.Errorf("late deny response body = %q", got)
+				}
+			}
+			if writer.Code != wantStatus {
+				t.Errorf("status = %d, want %d", writer.Code, wantStatus)
+			}
+			if len(transaction.closed) != 1 {
+				t.Fatalf("Close calls = %d, want 1", len(transaction.closed))
+			}
+			summary := transaction.closed[0]
+			if summary.ResponseBodyChunks == 0 {
+				t.Error("off mode skipped response inspection")
+			}
+			if denyAtEnd && (summary.ResponseIncomplete || summary.LateAction != "log_only") {
+				t.Errorf("late deny summary = %+v, want complete log_only", summary)
+			}
+		})
+	}
+}
+
 func TestCompleteDenialSurvivesDownstreamAbort(t *testing.T) {
 	transaction := &recordingTransaction{headerDecision: func(direction Direction, _ []Header, _ bool) Decision {
 		if direction == DirectionResponse {

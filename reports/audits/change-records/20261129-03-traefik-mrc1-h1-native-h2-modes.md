@@ -1,0 +1,87 @@
+# Change record
+
+**Language:** English | [Deutsch](20261129-03-traefik-mrc1-h1-native-h2-modes.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | 20261129-03-traefik-mrc1-h1-native-h2-modes |
+| UTC date | 2026-11-29 |
+| Framework base revision | e69e60b36fd754f64388b8c631f6492853a19dbe |
+| Issue or pull request | Local Chat 07 integration |
+
+
+Delivery preparation uses Framework master `e69e60b36fd754f64388b8c631f6492853a19dbe`. The host receipts cited here were produced from the earlier development base `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` with the recorded local changes. Their original source/revision binding is preserved; they are historical diagnostic evidence and do not qualify a new clean delivery commit. The current delivery checkout repeats focused local contract, inventory and documentation checks.
+
+
+## Motivation and problem statement
+
+The classic Traefik ForwardAuth MRC1 smoke did not qualify request-body denial and late P4 mode behavior together. The native H2 runner also needed an explicit Off selection and matching plugin/service mode configuration after the native smoke generator gained its own mode field.
+
+## Affected components and security boundaries
+
+Framework MRC1 H1 diagnostic runner and tests; native H2 runner, contract tests and paired runner documentation; existing inventory digests and generated specialist archive. Parent production code is an external dependency. Parent gitlink is unchanged. MRTS remains read-only.
+
+## Acceptance criteria
+
+The opt-in MRC1 diagnostic correlates P1 through P4 with native rule and transaction evidence, proves no protected upstream request for P1/P2 denial, observes P3 denial before the original entity, and proves late P4 output and a healthy followup on the same connection. Native H2 binds exactly one selected mode in both plugin and service configuration, accepts Off explicitly, and keeps host and wire evidence distinct from unit checks. A non-disruptive P4 allow case requires rule 1100399 on the target transaction and a complete H2 entity in each mode.
+
+## Alternatives considered
+
+Task-local scripts would lose reusable diagnostics. Reusing the Safe fixture for Off keeps the same late-rule stimulus while an explicit result ID and mode identify the Off run. Adding another YAML mode key would leave ambiguous host configuration, so the existing key is replaced with cardinality validation.
+
+## Implementation decision
+
+Add the opt-in MRC1 diagnostic without promoting its receipt to canonical qualification. Use a bounded harmless response prefix to cross ReverseProxy buffering before upstream EOS. Validate transaction-bound native deny and non-disruptive sentinel audit matches. Bind H2 service and plugin modes explicitly and validate real event forms: Off/Safe confirm late log-only action; Strict combines effective configuration, native decision, reset and cleanup evidence. A Traefik-local fixture adds the response-only sentinel without changing the shared Envoy fixture. Native audit reads use the existing 16 MiB bounded reader with regular-file, ownership, single-link and O_NOFOLLOW checks. The private audit starts with mode 0600; validation retains only explicitly derived rule/transaction/count/hash evidence, then removes the raw audit before publishing PASS because audit part H can include a synthetic body match value. A lifetime guard also removes the raw audit on runtime, event-writer and validation failures; three focused negative controls cover these paths.
+
+## Changed files and tests
+
+- connector_suite/adapters/traefik/scripts/runtime_smoke.py
+- connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py
+- connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py
+- connector_suite/adapters/traefik/harness/native-h2-rules.conf
+- connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py
+- connector_suite/adapters/traefik/harness/README.native-h2.md and README.native-h2.de.md
+- connector_suite/config/testing/active-cases.json and generated specialist archive
+
+## Commands and results
+
+| Command or procedure | Exit code | Result |
+| --- | --- | --- |
+| MRC1 opt-in real Traefik H1 diagnostic, Off | 0 | Eight P1-P4 cases and controls pass; coordinator receipt |
+| MRC1 opt-in real Traefik H1 diagnostic, Safe | 0 | Eight P1-P4 cases and controls pass; coordinator receipt |
+| Focused MRC1 diagnostic Python tests | 0 | Two tests pass; coordinator receipt |
+| Native H2 contract Python tests | 0 | 32 tests pass after failure-path audit cleanup; coordinator receipt |
+| Native H2 real Traefik host, Off | 0 | Two cases pass including native P4 allow sentinel; matching plugin/service modes and cleanup |
+| Native H2 real Traefik host, Safe | 0 | Eight selected scenarios pass including native P4 allow sentinel; matching plugin/service modes and cleanup |
+| Native H2 real Traefik host, Strict | 0 | Two cases pass including native P4 allow sentinel; late target reset code 2, healthy peer/followup and cleanup |
+| MSC2 TLS-H2 after no-write completion fix | 0 | Eight actual host cases pass; 182 stable source hashes and cleanup confirmed |
+| Canonical Native launcher retry | 124 | 600-second timeout before host start; manifest NOT_EXECUTED |
+| update-inventory-bindings.py --apply | 0 | Earlier integration refreshed runtime_smoke.py; final integration refreshed only the changed composite middleware_test.go digest slot |
+| update-test-archive.py | 0 | Specialist definitions regenerated through the generator |
+| update-inventory-bindings.py --check | 0 | Existing bindings verified |
+| update-test-archive.py --check | 0 | Archive matches inventory and retained definitions |
+| Combined native H2 and MRC1 diagnostic Python tests | 0 | 34 tests pass with explicit Parent context |
+| Change Record, bilingual, repository path and documentation link checks | 0 | All four checks pass |
+| git diff --check | 0 | No whitespace errors |
+
+## Security impact
+
+Synthetic markers, private local runtime paths, native transaction correlation, cleanup and evidence validation are retained. No automatic default case selection or connector capability promotion is added. Local Sonar checks are suspended by the user's explicit instruction.
+
+## Documentation and runtime evidence
+
+MRC1 Off and Safe receipts are diagnostic host evidence with process, socket and upstream cleanup. After the failure-path audit cleanup fix, fresh native H2 receipts under `native-h2-audit-cleanup-final` passed Off two cases, Safe eight cases and Strict two cases, each with exit 0, matching plugin/service modes, verified TLS 1.3/ALPN h2, first byte before upstream EOS and owned cleanup. Rule 1100399 matched the target transaction exactly once in every mode; the retained record is explicitly derived from native libmodsecurity audit part H and contains no match value. Raw audits were removed before PASS. The independent verification in `native-h2-audit-cleanup-final/verification.json` checked all 171 current source hashes per mode and every retained raw-artifact hash. Off/Safe complete with END_STREAM. Strict late target stream 3 returns HTTP 200 and 33 body bytes before RST_STREAM code 2; peer and followup finish with HTTP 200 and END_STREAM on the same connection. The fresh MSC2 H2 retake after the no-write completion fix separately passed all eight cases with a freshly built service and 182 stable source hashes. Its `msc2-h2-no-write-final/final-verification.json` confirms binary hash `eb7a4eb76a843554afc7a1c81b6ea1b2cbaf1c2aff28de5386a4a77c2695f1d4`, Strict target reset code 2, healthy peer/followup and fully checked cleanup. These two adapter variants keep distinct receipts. Source identities explicitly record uncommitted Parent and Framework changes; clean final-pair delivery qualification remains open. Earlier receipts retain their original source binding; the fresh native retake covers the final audit-cleanup harness.
+
+## Checks not run
+
+Current-head CI and local Sonar were not run. The canonical Native launcher was attempted but did not reach host start within 600 seconds: `canonical-native-resume/result.json` records exit 124 and manifest NOT_EXECUTED. Both source worktrees contain uncommitted changes. Canonical Native full-lifecycle and MRC1 completion-chain acceptance remain open.
+
+## Limitations and residual risk
+
+The streaming ReverseProxy commits headers before libmodsecurity evaluates P4 at EOS. A real P4 body denial before commit is not proved by this route; the synthetic Writer control covers its seam only. Canonical MRC1 completion-chain qualification and technical host failure cases remain open. These Framework changes do not deliver a new Parent gitlink or prove all transport profiles.
+
+## Final diff and review status
+
+Uncommitted changes in the isolated Framework checkout. No commit, push, publication, merge or Parent gitlink update. Generator and documentation check outcomes are recorded by the integration worker.

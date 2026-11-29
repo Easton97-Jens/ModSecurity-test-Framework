@@ -1,0 +1,75 @@
+# Change record
+
+**Language:** English | [Deutsch](20261129-01-traefik-native-h1-phase4-modes.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | `20261129-01-traefik-native-h1-phase4-modes` |
+| UTC date | 2026-11-29 |
+| Framework base revision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
+| Issue or pull request | Local Chat 07 work, no delivery requested |
+
+
+Delivery preparation uses Framework master `e69e60b36fd754f64388b8c631f6492853a19dbe`. The host receipts cited here were produced from the earlier development base `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` with the recorded local changes. Their original source/revision binding is preserved; they are historical diagnostic evidence and do not qualify a new clean delivery commit. The current delivery checkout repeats focused local contract, inventory and documentation checks.
+
+
+## Motivation and problem statement
+
+The native H1 smoke selects Safe and does not execute Strict. Its results cannot qualify Off or Strict. An explicit mode needs matching service/plugin configuration, a native body rule match, wire completion, and a healthy control request.
+
+## Affected components and security boundaries
+
+The native Traefik runtime runner and its focused Python tests are Framework-owned. Native middleware behavior is an external Parent dependency. Parent gitlink is unchanged and MRTS remains read-only.
+
+## Acceptance criteria
+
+- An explicit `TRAEFIK_NATIVE_PHASE4_MODE` accepts exactly `off`, `safe`, or `strict` and configures both engine and plugin.
+- A non-disruptive P4 body sentinel and the late deny rule match natively on their own transaction IDs.
+- Client framing, byte count, digest, first byte before upstream EOS, and follow-up result are observed independently.
+- Off/Safe preserve a complete entity and same-connection follow-up. Strict requires incomplete chunked framing and recovery on a fresh connection.
+- Explicit receipts remain diagnostic. The existing absent-variable Safe lifecycle remains selected by default.
+
+## Alternatives considered
+
+Reusing Safe synthetic finalization for Strict would mislabel the host outcome. Treating a complete Content-Length body followed by close as truncation would overstate the client effect. The explicit probe therefore uses a separate receipt and chunked Strict response.
+
+## Implementation decision
+
+The explicit mode path adds a private rules wrapper with native Serial/H audit output and rule `1100399`. The audit predicate requires rule ID and transaction unique ID on the same line. The live response fixture holds EOS until the client receives its first body byte. Strict uses a close-delimited upstream response so Traefik owns chunk termination. Payloads are counted and hashed without persisting body artifacts. The receipt records selected modes, source/artifact hashes, and cleanup. CRS and canonical Safe evidence output are rejected for this diagnostic path.
+
+## Changed files and tests
+
+- `connector_suite/adapters/traefik/scripts/runtime_native_smoke.py` adds explicit mode diagnostics.
+- `connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py` checks mode binding, same-transaction audit matching, live HTTP barriers/keepalive, and positive/negative Strict framing.
+- This English/German Change Record pair records the Framework change.
+
+## Commands and results
+
+| Command | Exit code | Concise result | Run ID or approved evidence path |
+| --- | --- | --- | --- |
+| Focused `python -B -m unittest ...test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest` with explicit connector/test roots | 0 | Five tests pass. Local HTTP fixtures test the probe, not Traefik support. | `t07.AgO4VxCY/framework-h1-tests` |
+| Existing native local-plugin test class, selected directly with `unittest` | 1 | 50 pass and two stale Parent source assertions fail: ten expected config fields versus eleven, and an absent old listener hook name. | local task validation |
+| Module-level native local-plugin selection | 1 | Reviewed runner digest mismatch refuses the modified runner. The coordinator subsequently regenerated the reviewed bindings and specialist archive; both checks pass. | local task validation |
+| Explicit real-host mode diagnostics, `off`, `safe`, `strict` | 0 each | Native audit matches for deny `1100301` and sentinel `1100399`, wire outcomes, follow-up requests, and stopped processes. | `t07.AgO4VxCY/native-h1-mode-{off,safe,strict}` |
+
+## Security impact
+
+The new predicate rejects a rule match from another transaction and rejects a complete entity as Strict success. A Strict reset can follow all payload bytes. The observed 55/55 bytes do not establish withholding or confidentiality protection.
+
+## Documentation and runtime evidence
+
+The paired record documents the opt-in variable and evidence limits. Real-host diagnostics used pinned Traefik 3.7.17 and a real Common/libmodsecurity UDS service against task-owned Parent source. This is explicit external runtime validation, not Framework connector promotion or a canonical P1–P4 receipt.
+
+## Checks not run
+
+Repository-wide lint, current-head CI, canonical completion, H2, CRS, engine limit/MIME variants, and P4 precommit are outside this focused patch. The configured Framework venv was absent. The parent agent selected the existing pinned Framework interpreter at the coordinator-selected external Framework interpreter for focused checks.
+
+## Limitations and residual risk
+
+The rules wrapper hashes its base file and wrapper, not the transitive include closure. The diagnostic expects Native Serial/H audit formatting. The reviewed source bindings and specialist archive have been regenerated and their checks pass. Canonical lifecycle integration and remaining mode/transport matrix cases stay open. Parent native parser support for Off is required.
+
+## Final diff and review status
+
+This is an uncommitted patch in an isolated Framework clone. No push, PR, merge, Parent gitlink change, or MRTS change has occurred. The coordinator integrated this patch into the isolated Framework checkout. Canonical evidence reconciliation remains required.

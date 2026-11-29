@@ -1,0 +1,77 @@
+# Change Record
+
+**Sprache:** [English](20261129-02-traefik-regression-contracts.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | 20261129-02-traefik-regression-contracts |
+| UTC-Datum | 2026-11-29 |
+| Framework-Basisrevision | e69e60b36fd754f64388b8c631f6492853a19dbe |
+| Issue oder Pull Request | Lokale Chat-07-Integration |
+
+
+Die Liefervorbereitung verwendet Framework-master `e69e60b36fd754f64388b8c631f6492853a19dbe`. Die hier genannten Host-Receipts entstanden auf der früheren Entwicklungsbasis `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` mit den protokollierten lokalen Änderungen. Ihre ursprüngliche Quell-/Revisionsbindung bleibt erhalten; sie sind historische Diagnosebelege und qualifizieren keinen neuen sauberen Liefercommit. Der aktuelle Liefercheckout wiederholt fokussierte lokale Vertrags-, Inventar- und Dokumentationsprüfungen.
+
+
+## Motivation und Problemstellung
+
+Externe Parent-Änderungen ergänzen natives P4 Off, technischen MSC2-Antwortabbruch und die Ablehnung von nicht unterstütztem MRC1 Strict. Die Regressionstests gehören dem Framework.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Native und Composite-Go-Overlays, kompilierter MRC1-Admissiontest und Quellvertragsprüfungen des nativen Runners. Parent-Produktcode ist eine externe Abhängigkeit. Parent-Gitlink unverändert, MRTS lesend.
+
+## Akzeptanzkriterien
+
+Native Off prüft weiter und erhält den historischen Interventionspfad. Technische MSC2-Abschlussfehler erzeugen keinen erfolgreichen Entityabschluss. MRC1 Strict scheitert vor Listenern. Bestehende Runnertests verwenden aktuelle Produktionsseams.
+
+## Untersuchte Alternativen
+
+Task-lokale Tests wären nicht dauerhaft reproduzierbar. Tests im Produkt verletzten die Framework-Zuständigkeit. Quellassertionen behalten die Cleanup-Invariante mit aktuellen Funktionsgrenzen.
+
+## Implementierungsentscheidung
+
+Native Modus-/Standardtests und echte HTTP-/private UDS-Fehlerkontrollen ergänzen bestehende Overlays. Tatsächliche MRC1-Produktionsfunktionen werden gegen kontrollierte Seams kompiliert. AF_UNIX-Tests verwenden ein kurzes privates externes Tempverzeichnis. Der RequestTerminal-Pfad erhält echte HTTP-/private-MSC2-UDS-Kontrollen für erfolgreiche, verlorene, abgelehnte und einem falschen Opcode zugeordnete Finish-Bestätigungen. Die Fehlerkontrollen reproduzierten vor dem Parent-Fix eine vollständige Entity und verlangen danach einen unvollständigen Abschluss. Weitere echte HTTP-/UDS-Kontrollen prüfen Handler ohne Ausgabe: Claim-, Responseheader- und Commit-Fehler müssen vor impliziter 200-/Headerausgabe in den geschlossenen Fehlerpfad führen.
+
+## Geänderte Dateien und Tests
+
+- connector_suite/adapters/traefik/native_middleware/middleware_test.go
+- connector_suite/adapters/traefik/composite_middleware/middleware_test.go
+- connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py
+- connector_suite/modsecurity_connector_tests/test_traefik_native_local_plugin.py
+- Geprüfte Inventar-Quelldigests und generiertes Spezialarchiv.
+
+## Befehle und Ergebnisse
+
+| Befehl | Exitcode | Ergebnis |
+| --- | --- | --- |
+| Native-Go-Overlay nach externer Off-Änderung | 0 | Gesamtes Paket besteht laut Coordinator-Beleg |
+| Composite-Go-Overlay nach finalen Abschlusskorrekturen | 0 | Gesamtes Overlay: 49 bestandene Testknoten, kein Skip; Coordinator-Beleg |
+| RequestTerminal-Finish-Bestätigungsregression vor Parent-Fix | 1 | Erfolgskontrolle besteht; verlorene, abgelehnte und falschen Opcodes zugeordnete Bestätigungen zeigen den Fehler |
+| RequestTerminal-Finish-Bestätigungsregression nach Parent-Fix | 0 | Vier Szenarien bestehen (fünf bestandene Testknoten einschließlich Elterntest); Coordinator-Beleg |
+| No-write-Abschlussregression vor Parent-Fix | 1 | Drei Disconnectfälle zeigen implizite 200-/Headerausgabe; Allow-Kontrolle besteht |
+| No-write-Abschlussregression nach Parent-Fix | 0 | Alle vier Szenarien bestehen; gesamtes Composite-Overlay 49 Passknoten ohne Skip |
+| Kompilierte MRC1-Admissionregression | 0 | Zwölf Modus-/Startkombinationen bestehen laut Coordinator-Beleg |
+| unittest modsecurity_connector_tests.test_traefik_native_local_plugin | 0 | 52 Tests mit kurzem privatem TMPDIR bestanden |
+
+## Sicherheitsauswirkung
+
+Tests erhalten Cleanup-Zuständigkeit und Fail-closed-Fehlerverträge. Kein Gate wird geschwächt. Quellkorrekturen verwenden aktuelle Listener-Makros und die aktuelle Serve-Funktion.
+
+## Dokumentation und Runtime-Evidenz
+
+Dieses Nachweispaar dokumentiert Framework-Validierung. Go-HTTP/UDS- und kompilierte Seamtests belegen keine Traefik-Hostfähigkeit. Separate Hostevidenz gehört zum Parent-Auftrag. Der aktuelle Parent-MSC2-Lauf nach der No-write-Korrektur bestand acht echte TLS-H2-Hostfälle mit 182 stabilen Quellhashes, Strict-Zielreset Code 2, gesundem Peer/Folgestream und Cleanup; sein Beleg liegt in `msc2-h2-no-write-final/final-verification.json`. Die Fehler-ACK- und No-write-Injektionen werden durch die Go-Regressionen belegt, nicht durch diese acht Hostfälle.
+
+## Nicht ausgeführte Prüfungen
+
+Aktuelles CI und lokale Sonar-Prüfungen wurden nicht ausgeführt. Der Nutzer setzte lokale Sonar-Prüfungen für diese Aufgabe ausdrücklich aus. Der versuchte kanonische Native-Launcher endete vor Hoststart am 600-Sekunden-Zeitlimit mit Exit 124 und Manifest NOT_EXECUTED; beide Quellarbeitsbäume enthalten Änderungen ohne Commit.
+
+## Einschränkungen und Restrisiko
+
+Die unveränderte native Body-Policy-Integration wurde separat mit echten Common/libmodsecurity-UDS-Fixtures für Reject und ProcessPartial ausgeführt: Beide fokussierten Läufe bestanden mit zehn Testknoten und ohne Skip. Das sind Engine-Integrationsergebnisse. Kanonische Traefik-Hostqualifikation liegt außerhalb dieser Tests. Der Parent muss eine gelieferte Framework-Revision auswählen, damit sein Gitlink diese Tests enthält.
+
+## Finaler Diff- und Review-Status
+
+Änderungen ohne Commit in einem isolierten Framework-Checkout; keine Veröffentlichung, kein Merge oder Gitlinkwechsel. Dokumentationsprüfungen hält der Task-Coordinator fest.

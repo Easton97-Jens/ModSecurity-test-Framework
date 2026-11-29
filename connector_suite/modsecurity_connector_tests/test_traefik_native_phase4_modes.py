@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import http.server
+import os
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from modsecurity_test_framework.connector_context import connector_root, load_source, source_path
+
+
+runner = load_source(source_path("connectors/traefik/scripts/runtime_native_smoke.py", root=connector_root()))
+
+
+class TraefikNativePhase4ModesTest(unittest.TestCase):
+    def test_explicit_mode_binds_both_service_and_plugin(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for mode in ("off", "safe", "strict"):
+                with self.subTest(mode=mode), mock.patch.dict(os.environ, {runner.PHASE4_MODE_ENV: mode}):
+                    runner.write_engine_config(root / "engine.conf", root / "rules.conf", root / "events.jsonl")
+                    runner.write_dynamic_config(root / "dynamic.yaml", 18080, root / "engine.sock")
+                    self.assertIn(f"phase4_mode={mode}\n", (root / "engine.conf").read_text())
+                    self.assertIn(f"phase4Mode: {mode}\n", (root / "dynamic.yaml").read_text())
+            with mock.patch.dict(os.environ, {runner.PHASE4_MODE_ENV: "minimal"}):
+                with self.assertRaises(runner.MissingDependency):
+                    runner.selected_phase4_mode()
+
+    def test_smoke_default_remains_explicit_safe(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runner.selected_phase4_mode(), "safe")
+
+    def test_native_audit_requires_rule_and_same_transaction(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            audit = Path(temporary) / "audit.log"
+            audit.write_text('[id "1100399"] [unique_id "other"]\n[id "1100301"] [unique_id "target"]\n')
+            with self.assertRaises(RuntimeError):
+                runner.require_native_audit_match(audit, "target", "1100399")
+            audit.write_text('[id "1100399"] [unique_id "target"]\n')
+            runner.require_native_audit_match(audit, "target", "1100399")
+
+    def test_non_disruptive_probe_observes_barrier_and_same_connection_followup(self) -> None:
+        for mode in ("off", "safe"):
+            state = runner.UpstreamState()
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), runner.upstream_handler(state))
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                observation = runner.phase4_wire_probe(server.server_port, state, mode, sentinel=True)
+                self.assertEqual(observation["terminal"], "complete_http_entity")
+                self.assertTrue(observation["first_byte_before_upstream_eos"])
+                self.assertTrue(observation["followup_connection_reused"])
+                self.assertEqual(observation["followup_status"], 200)
+                self.assertEqual(len(observation["body_sha256"]), 64)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
+
+    def test_strict_requires_incomplete_chunked_entity_and_recovers(self) -> None:
+        state = runner.UpstreamState()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            complete_entity = False
+
+            def log_message(self, *_args) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                if self.headers.get("X-Native-P4-Rule") == "block":
+                    self.send_header("Transfer-Encoding", "chunked")
+                    self.end_headers()
+                    with state.lock:
+                        state.barrier_response_bytes = 2
+                    self.wfile.write(b"1\r\na\r\n")
+                    self.wfile.flush()
+                    state.barrier_reached.set()
+                    if not state.barrier_release.wait(timeout=3):
+                        return
+                    with state.lock:
+                        state.barrier_eos_sent = True
+                    self.wfile.write(b"1\r\nb\r\n")
+                    if self.complete_entity:
+                        self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                    self.close_connection = True
+                else:
+                    self.send_header("Content-Length", "2")
+                    self.end_headers()
+                    self.wfile.write(b"ok")
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            observation = runner.phase4_wire_probe(server.server_port, state, "strict", sentinel=False)
+            self.assertEqual(observation["terminal"], "incomplete_http_entity")
+            self.assertEqual(observation["body_bytes"], 2)
+            self.assertEqual(observation["upstream_body_bytes"], 2)
+            self.assertFalse(observation["followup_connection_reused"])
+            self.assertEqual(observation["followup_status"], 200)
+            Handler.complete_entity = True
+            with self.assertRaisesRegex(RuntimeError, "Strict did not interrupt"):
+                runner.phase4_wire_probe(server.server_port, state, "strict", sentinel=False)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
+
+
+if __name__ == "__main__":
+    unittest.main()

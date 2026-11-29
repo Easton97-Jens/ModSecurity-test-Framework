@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "90e1e4743a55237c64d507e981ea3c998ac9bddebaae74e4e4b0620d516c6413",
+  "inventory_sha256": "2a564f9dd458be1ab954c9f825a4191e9321e3af8f66e52fc8c1d30c3eef70ad",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8619,
+  "on_demand_definition_count": 8642,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2344,7 +2344,10 @@
         "TestResponseWriterFailsClosedForHijackAndUnwrap",
         "TestReservationPayloadRejectsUnboundedHeadersBeforeCopy",
         "TestMiddlewarePreservesForwardAuthRequestTerminalResponse",
+        "TestMiddlewareRequestTerminalRequiresFinishAcknowledgement",
+        "TestMiddlewareNoWriteCompletionFailsClosed",
         "TestMiddlewareReplacesPreCommitUDSFailureWith503",
+        "TestMiddlewarePostCommitFailureDoesNotCompleteResponse",
         "TestMiddlewareForwardsInformationalResponseWithoutP3Commit",
         "TestMiddlewareRejectsProtocolSwitchBeforeP3",
         "TestParseResultRejectsUnexpectedTerminalFlag",
@@ -2356,7 +2359,7 @@
         "TestCompanionStrictFlagAcceptedOnlyForBodyReply"
       ],
       "source": "connectors/traefik/composite_middleware/middleware_test.go",
-      "source_sha256": "ef4465a5996333bafe0fe1978addd5dec874cfe18d0eb572e1d8cef3eb7a789a"
+      "source_sha256": "4a25164f62ffe25152579cd841031c4c7a262a82c4627b382cba96757ff26b88"
     },
     {
       "contains_selected_definitions": [],
@@ -2530,11 +2533,13 @@
         "TestRemovedResponseBodyOptionIsRejected",
         "TestStrictLateResponseRequestsHostAbort",
         "TestPhase4ModeRejectsUnknownPolicy",
+        "TestPhase4ModeDefaultsToOffAndAcceptsExplicitPolicies",
+        "TestPhase4OffPreservesNativeResponseInspectionAndIntervention",
         "TestCompleteDenialSurvivesDownstreamAbort",
         "TestUnrelatedDownstreamPanicEscapes"
       ],
       "source": "connectors/traefik/native_middleware/middleware_test.go",
-      "source_sha256": "6bcc7dcac61e7a2d12c52045350c26bd27ea104a40a13ab2bd00650c2dd437db"
+      "source_sha256": "af40c693125aa1599b32b8daeca67ae49fa4751fc95b2f1fdd8ee5a1245b2aa7"
     },
     {
       "contains_selected_definitions": [],
@@ -2624,6 +2629,15 @@
       ],
       "source": "connectors/traefik/tests/test_i09_api_returns.py",
       "source_sha256": "ad8030cf956b94001d8cc0e2f797c8fc1d12c73fc268ce9f8bebe25680fa9fd0"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.traefik.tests.test_mrc1_strict_admission.MRC1StrictAdmission.test_route_and_config_check_apply_profile"
+      ],
+      "source": "framework/connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py",
+      "source_sha256": "308977f53159fe1ae5ac98be60137e2232126fae2ed099187498e77ba7b1d337"
     },
     {
       "contains_selected_definitions": [],
@@ -11943,9 +11957,29 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_modes_preserve_default_and_reject_unsupported_strict",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_native_audit_rejects_wrong_transaction_or_rule"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py",
+      "source_sha256": "e837f8af1c3d41b14e55de35f50a666458a1d982878996bbedf361d85b78c73a"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_complete_strict_evidence_is_accepted",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_mode_binding_requires_one_explicit_engine_value",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_strict_decision_without_optional_mode_field_is_accepted",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_engine_mode_mismatch_fails",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_off_requires_late_deny_and_log_only_acknowledgement",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_sentinel_requires_native_same_transaction_audit_and_complete_wire",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_sentinel_audit_rejects_oversize_and_symlink",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_raw_audit_is_removed_before_receipt",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_raw_audit_cleanup_after_writer_stop_on_failures",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_raw_audit_cleanup_preserves_failure_before_log_creation",
+        "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_raw_audit_lifetime_keeps_log_until_successful_validation",
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_zero_native_rows_fail",
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_missing_wire_traffic_fails",
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_wrong_reset_code_fails",
@@ -11969,7 +12003,7 @@
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_phase2_requires_native_method_uri_and_actual_entity"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py",
-      "source_sha256": "8527fb438631045e5048c88e75e56181fedd3806646564926c54113a86365b0e"
+      "source_sha256": "10cc296fab0a81f70a735d9297f94ad9a2e460acfa92aefc588e7de4bcae0f26"
     },
     {
       "contains_selected_definitions": [],
@@ -12029,7 +12063,20 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_crs_transaction_ids_are_not_reused_across_run_ids"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "4e1d590f7bc8500a208bf9cf5ecbeeda1bbc88382ce3c07dce7b1c1384d1b769"
+      "source_sha256": "82a9ee4d906533cf1720d750fa1c2f1bbab1e66a8ece7098031ae1456dd34d49"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_explicit_mode_binds_both_service_and_plugin",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_smoke_default_remains_explicit_safe",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_native_audit_requires_rule_and_same_transaction",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_non_disruptive_probe_observes_barrier_and_same_connection_followup",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_requires_incomplete_chunked_entity_and_recovers"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
+      "source_sha256": "b1db3cc0152f5d10f24ef15e3f26f2f427d50f0ba29a58a8a753536d4476274b"
     },
     {
       "contains_selected_definitions": [],

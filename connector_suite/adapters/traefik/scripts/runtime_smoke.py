@@ -7,6 +7,8 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import argparse
 import contextlib
 import http.server
+import http.client
+import hashlib
 import json
 import os
 import re
@@ -897,10 +899,186 @@ def run(args: argparse.Namespace) -> int:
         upstream.server_close()
 
 
+
+def diagnostic_mode() -> str | None:
+    mode = os.environ.get("TRAEFIK_MRC1_PHASE4_MODE")
+    if mode is not None and mode not in {"off", "safe"}:
+        raise MissingDependency("MRC1 diagnostic supports off/safe; Strict requires admission rejection")
+    return mode
+
+
+def diagnostic_upstream(state: dict, reached: threading.Event, release: threading.Event):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_args):
+            pass
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            identity = self.headers.get("X-Request-Id", "")
+            state[identity] = {"request_bytes": len(body), "request_sha256": hashlib.sha256(body).hexdigest()}
+            prefix = b"mrc1-first-prefix\n" * 512
+            response = prefix + (
+                b"no-crs-response-body-marker\n" if self.path == "/p4-deny" else
+                b"no-crs-phase4-exec-sentinel\n" if self.path == "/p4-allow" else b"mrc1-clean-tail\n")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(response)))
+            if self.path == "/p3-deny":
+                self.send_header("X-Modsec-Upstream", "block")
+            self.end_headers()
+            if self.path.startswith("/p4-"):
+                reached.set()
+                self.wfile.write(response[:len(prefix)])
+                self.wfile.flush()
+                if not release.wait(8):
+                    return
+                state[identity]["eos_released"] = True
+                self.wfile.write(response[len(prefix):])
+            else:
+                self.wfile.write(response)
+    return Handler
+
+
+def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
+    if not any(f'[id "{rule}"]' in line and f'[unique_id "{identity}"]' in line
+               for line in path.read_text().splitlines()):
+        raise RuntimeError("missing transaction-bound native rule match")
+
+
+def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
+    mode = diagnostic_mode()
+    assert mode is not None
+    repo = connector_root()
+    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
+    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
+    audit = logs / "native-audit.log"
+    rules = configs / "diagnostic-rules.conf"
+    rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
+                     'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,pass,log,auditlog,msg:phase4-sentinel"\n')
+    text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
+    text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
+    service_config.write_text(text)
+    reached, release = threading.Event(), threading.Event()
+    upstream_state: dict = {}
+    upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), diagnostic_upstream(upstream_state, reached, release))
+    thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+    thread.start()
+    auth_port, host_port = free_port(), free_port()
+    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+    processes = []
+    results = {}
+    handles = []
+    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode}
+    try:
+        check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
+        if check.returncode:
+            raise RuntimeError("MRC1 config check rejected diagnostic configuration")
+        for label, command, cwd, env in (
+            ("service", connector.arguments("--serve", "--config", str(service_config), "--listen", f"127.0.0.1:{auth_port}"), repo,
+             {**os.environ, "MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET": str(sock)}),
+            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy()),
+        ):
+            handle = (logs / (label + ".log")).open("wb")
+            handles.append(handle)
+            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
+            processes.append(process)
+            wait_for_tcp(auth_port if label == "service" else host_port, process, label)
+        # File-provider readiness uses bounded real requests and distinct IDs.
+        for attempt in range(100):
+            c = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
+            c.request("POST", "/ready", body=b"ready", headers={"Content-Type": "text/plain", "X-Request-Id": f"ready-{attempt}"})
+            r = c.getresponse()
+            status = r.status
+            r.read()
+            c.close()
+            if status == 200:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError("MRC1 plugin route did not become ready")
+        wait_for_private_socket(sock, processes[0])
+        cases = [("p1-allow", "/clean", b"clean", {}, 200),
+                 ("p1-deny", "/clean", b"clean", {"X-Modsec-Smoke": "block"}, 403),
+                 ("p2-allow", "/clean", b"clean-request", {}, 200),
+                 ("p2-deny", "/clean", b"no-crs-request-body-marker", {}, 403),
+                 ("p3-allow", "/clean", b"clean", {}, 200),
+                 ("p3-deny", "/p3-deny", b"clean", {}, 403),
+                 ("p4-deny", "/p4-deny", b"clean", {}, 200),
+                 ("p4-allow", "/p4-allow", b"clean", {}, 200)]
+        for name, path, body, extra, expected in cases:
+            identity = f"mrc1-{mode}-{name}"
+            reached.clear()
+            release.clear()
+            c = http.client.HTTPConnection("127.0.0.1", host_port, timeout=5)
+            try:
+                c.request("POST", path, body=body, headers={"Content-Type": "text/plain", "X-Request-Id": identity, **extra})
+                response = c.getresponse()
+                first = response.read(1)
+                if path.startswith("/p4-"):
+                    if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
+                        raise RuntimeError("client prefix did not precede upstream EOS")
+                    release.set()
+                data = first + response.read()
+                if response.status != expected:
+                    raise RuntimeError(f"{name}: expected {expected}, observed {response.status}")
+                if name in {"p1-deny", "p2-deny"} and identity in upstream_state:
+                    raise RuntimeError("denied request reached protected upstream")
+                if name == "p3-deny" and b"mrc1-first-prefix" in data:
+                    raise RuntimeError("P3 denial exposed original entity")
+                original_socket = c.sock
+                followup = identity + "-followup"
+                c.request("POST", "/clean", body=b"control", headers={"Content-Type": "text/plain", "X-Request-Id": followup})
+                control = c.getresponse()
+                control_body = control.read()
+                if control.status != 200 or not control_body:
+                    raise RuntimeError("follow-up failed")
+                results[name] = {"transaction_id": identity, "http_status": response.status,
+                                 "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
+                                 "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
+                                 "first_byte_before_upstream_eos": path.startswith("/p4-"),
+                                 "followup_status": control.status, "followup_transaction_id": followup,
+                                 "followup_same_connection": original_socket is not None and c.sock is original_socket}
+                if path.startswith("/p4-") and not results[name]["followup_same_connection"]:
+                    raise RuntimeError("P4 follow-up lost keepalive")
+            finally:
+                release.set()
+                c.close()
+        for name, rule in (("p1-deny", "1100001"), ("p2-deny", "1100101"), ("p3-deny", "1100201"), ("p4-deny", "1100301"), ("p4-allow", "1100399")):
+            diagnostic_audit_match(audit, f"mrc1-{mode}-{name}", rule)
+        records = [json.loads(line) for line in events.read_text().splitlines() if line.strip()]
+        for name, rule, action in (("p3-deny", "1100201", "deny"), ("p4-deny", "1100301", "log_only")):
+            selected = [v for v in records if v.get("transaction_id") == f"mrc1-{mode}-{name}" and v.get("rule_id") == rule and v.get("actual_action") == action]
+            if not selected or selected[0].get("response_committed") != (name == "p4-deny"):
+                raise RuntimeError("missing correlated host outcome")
+        payload.update(status="PASS", cases=results, native_rule_match_verified=True,
+                       parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
+                       source_hashes={"runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},
+                       artifact_hashes={"connector": hashlib.sha256(connector.path.read_bytes()).hexdigest(), "traefik": hashlib.sha256(host.path.read_bytes()).hexdigest()},
+                       rules_sha256=hashlib.sha256(rules.read_bytes()).hexdigest(), base_rules_sha256=hashlib.sha256(base_rules.read_bytes()).hexdigest())
+    except Exception as exc:
+        payload.update(error=str(exc), cases=results)
+    finally:
+        release.set()
+        for process in reversed(processes):
+            stop_process(process)
+        upstream.shutdown()
+        upstream.server_close()
+        thread.join(timeout=3)
+        for handle in handles:
+            handle.close()
+        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes), "socket": not sock.exists(), "upstream": not thread.is_alive()}
+        if not all(payload["cleanup"].values()):
+            payload["status"] = "FAIL"
+        write_runtime_result(result_root, payload)
+    return 0 if payload["status"] == "PASS" else 1
+
+
 def main() -> int:
     args = parse_args()
     try:
-        return run(args)
+        return run_mrc1_diagnostic(args) if diagnostic_mode() is not None else run(args)
     except MissingDependency as exc:
         print(f"BLOCKED: {exc}", file=sys.stderr)
         return 77
