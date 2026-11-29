@@ -12,7 +12,7 @@
 
 ## Motivation und Problemstellung
 
-Ein übersprungener Pflichtfall konnte in der öffentlichen Connector-CLI ohne `--strict-skips` den Exitstatus 0 liefern. Der Ergebnisbeleg meldete bereits `blocked`. Auch der Exitstatus muss die unvollständige Standardauswahl anzeigen. Ein Go-Abhängigkeitsfehler vor Testbeginn erschien bisher als gewöhnlicher Testfehler.
+Ein übersprungener Pflichtfall konnte in der öffentlichen Connector-CLI ohne `--strict-skips` den Exitstatus 0 liefern. Der Ergebnisbeleg meldete bereits `blocked`. Auch der Exitstatus muss die unvollständige Standardauswahl anzeigen. Eine Exception in der Python-Discovery konnte den Kindprozess ohne Setup-Beleg beenden. Ein Go-Abhängigkeitsfehler vor Testbeginn erschien bisher als gewöhnlicher Testfehler.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
@@ -28,7 +28,7 @@ Die Make-Ziele verwenden bereits `--strict-skips`. Die öffentliche CLI erzwingt
 
 ## Implementierungsentscheidung
 
-Für die Standardauswahl der CLI gilt die strenge Skip-Prüfung. Explizite On-demand-Aufrufe können dieselbe Prüfung mit `--strict-skips` wählen. Ihr bisheriges Verhalten bei optionalen Skips bleibt erhalten. Go-Setupfehler werden anhand der strukturierten Buildereignisse erkannt. Der ursprüngliche Exitstatus und das Rohlog bleiben erhalten.
+Für die Standardauswahl der CLI gilt die strenge Skip-Prüfung. Explizite On-demand-Aufrufe können dieselbe Prüfung mit `--strict-skips` wählen. Ihr bisheriges Verhalten bei optionalen Skips bleibt erhalten. Go-Setupfehler werden anhand strukturierter Buildereignisse erkannt. Python-Discovery-Exceptions erzeugen einen leeren Beleg ohne Methodenstart und behalten ihren Traceback. Beide liefern weiterhin einen Fehlerstatus.
 
 ## Geänderte Dateien und Tests
 
@@ -39,7 +39,7 @@ Der Inventar-Runner setzt die strenge Prüfung am CLI-Einstieg. Eine Regression 
 | Befehl | Exitstatus | Ergebnis |
 | --- | --- | --- |
 | Connector-CLI mit `--on-demand --strict-skips --execution offline.inventory.standard-cli-required-skip` | 0 | Eine gestartete Methode und alle vier erwarteten Subcase-IDs beobachtet, keine übersprungenen Subcases |
-| Ergänzendes Ergebnistestmodul | 0 | Fünf Methoden bestanden, darunter acht Go-Szenarien für Exitstatus und Ergebnisbeleg |
+| Ergänzendes Ergebnistestmodul | 0 | Sechs Methoden bestanden, darunter acht Go-Belegszenarien und vier Python-Discovery- oder Signalszenarien |
 | Explizite Lighttpd-Selektoren für Decoder und Grenzen des Quellpfads | 0 | Drei Methoden gestartet und bestanden ohne Skips |
 | Aktualisierung der Inventarbindung und Archivgenerierung mit anschließenden `--check`-Läufen | 0 | Bestehende Bindungen aktualisiert, das Spezialarchiv stimmt mit seinen Quellen überein |
 

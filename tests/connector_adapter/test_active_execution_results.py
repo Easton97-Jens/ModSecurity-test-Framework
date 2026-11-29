@@ -21,6 +21,31 @@ class ActiveExecutionResultTests(unittest.TestCase):
             status = active.python_child(target)
         return status, active._python_record(output.getvalue())
 
+    def test_discovery_exception_retains_unstarted_receipt_and_diagnostics(self):
+        target = "missing_fixture.ControlTests.test_method"
+        for error in (FileNotFoundError("missing dependency fixture"),
+                      ImportError("dependency import failed")):
+            with self.subTest(error=type(error).__name__):
+                output, diagnostic = io.StringIO(), io.StringIO()
+                with (patch.object(unittest.TestLoader, "loadTestsFromName", side_effect=error),
+                      redirect_stdout(output), redirect_stderr(diagnostic)):
+                    status = active.python_child(target)
+                self.assertEqual(status, 1)
+                self.assertEqual(active._python_record(output.getvalue()),
+                                 {"discovered_ids": [], "started_ids": [], "method_started": False,
+                                  "tests_run": 0, "subcases": 0, "skips": 0, "expected_failures": 0})
+                self.assertIn(type(error).__name__ + ": " + str(error), diagnostic.getvalue())
+                self.assertIn("Traceback", diagnostic.getvalue())
+        for signal in (SystemExit(29), KeyboardInterrupt()):
+            with self.subTest(signal=type(signal).__name__):
+                output = io.StringIO()
+                with (patch.object(unittest.TestLoader, "loadTestsFromName", side_effect=signal),
+                      redirect_stdout(output), redirect_stderr(io.StringIO()),
+                      self.assertRaises(type(signal)) as raised):
+                    active.python_child(target)
+                self.assertIs(raised.exception, signal)
+                self.assertNotIn("ACTIVE_TEST_RESULT=", output.getvalue())
+
     def test_setup_failure_is_distinguishable_from_method_failure(self):
         class SetupFailure(unittest.TestCase):
             def setUp(self):

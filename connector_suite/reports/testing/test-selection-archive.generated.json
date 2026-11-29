@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "566ad4630ce1d7f16525790ac3b5f4a17437b9f7f3180fdaf75f2e315a8606d2",
+  "inventory_sha256": "b65706080e4fb824e37393c29e3f1232c7f91cce8cdfe2b3dd11891c4df89859",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8710,
+  "on_demand_definition_count": 8711,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13345,6 +13345,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_active_execution_results.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_active_execution_results.ActiveExecutionResultTests.test_discovery_exception_retains_unstarted_receipt_and_diagnostics",
         "modsecurity_test_framework.selftests.connector_adapter.test_active_execution_results.ActiveExecutionResultTests.test_setup_failure_is_distinguishable_from_method_failure",
         "modsecurity_test_framework.selftests.connector_adapter.test_active_execution_results.ActiveExecutionResultTests.test_missing_subcase_and_skip_reject_required_case",
         "modsecurity_test_framework.selftests.connector_adapter.test_active_execution_results.ActiveExecutionResultTests.test_go_requires_unique_terminal_events_for_selected_leaves",
@@ -13352,7 +13353,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_active_execution_results.ActiveExecutionResultTests.test_keep_going_records_failed_attempt_and_following_success"
       ],
       "source": "framework/tests/connector_adapter/test_active_execution_results.py",
-      "source_sha256": "e002ddd4a7077b6b59de7bfce3c46d37a986ab75afc00903d42c2cfa54ad0155"
+      "source_sha256": "afe6d9f78e0c60882ff28c9830c237c2c68af95712bbfdfa08682e0be415236c"
     },
     {
       "contains_selected_definitions": [],

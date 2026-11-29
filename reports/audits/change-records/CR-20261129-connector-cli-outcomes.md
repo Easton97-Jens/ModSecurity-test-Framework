@@ -12,7 +12,7 @@
 
 ## Motivation and problem statement
 
-A skipped required test could leave the public Connector CLI with exit status 0 when the caller omitted `--strict-skips`. The terminal receipt already showed `blocked`. The exit code also needs to describe an incomplete standard selection. A Go dependency build failure before the test starts was reported as an ordinary failed test.
+A skipped required test could leave the public Connector CLI with exit status 0 when the caller omitted `--strict-skips`. The terminal receipt already showed `blocked`. The exit code also needs to describe an incomplete standard selection. An exception during Python discovery could end the child before it emitted a setup receipt. A Go dependency build failure before the test starts was reported as an ordinary failed test.
 
 ## Affected components and security boundaries
 
@@ -28,7 +28,7 @@ The Make targets already pass `--strict-skips`. Enforcing this policy in the pub
 
 ## Implementation decision
 
-Enable strict skip validation for standard CLI selections. On-demand callers can opt into the same validation with `--strict-skips`. Their existing optional-skip behavior is preserved. Go setup is identified from the structured build events, with the original nonzero code and raw log preserved.
+Enable strict skip validation for standard CLI selections. On-demand callers can opt into the same validation with `--strict-skips`. Their existing optional-skip behavior is preserved. Go setup is identified from structured build events. Python discovery exceptions emit an empty, unstarted receipt and retain their traceback. Both preserve their nonzero result.
 
 ## Changed files and tests
 
@@ -39,7 +39,7 @@ The inventory engine applies strict skip handling at the CLI boundary. One guard
 | Command | Exit code | Result |
 | --- | --- | --- |
 | Connector CLI with `--on-demand --strict-skips --execution offline.inventory.standard-cli-required-skip` | 0 | One method started and all four expected subcase IDs were observed, with zero skipped subcases |
-| Supplemental execution-result module | 0 | Five methods passed, including eight Go exit and receipt scenarios |
+| Supplemental execution-result module | 0 | Six methods passed, including eight Go receipt scenarios and four Python discovery or signal scenarios |
 | Explicit Lighttpd decoder and outside-root selectors | 0 | Three methods started and passed with zero skips |
 | Inventory binding refresh and archive generation with their subsequent `--check` runs | 0 | Existing bindings were refreshed and the specialist archive matched its sources |
 

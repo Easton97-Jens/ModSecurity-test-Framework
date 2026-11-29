@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from typing import Any
 import unittest
 
@@ -930,8 +931,13 @@ def python_child(target: str) -> int:
             super().addSubTest(test, subtest, error)
 
     loader = unittest.TestLoader()
-    suite = loader.loadTestsFromName(target)
-    discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
+    try:
+        suite = loader.loadTestsFromName(target)
+        discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
+    except Exception:
+        traceback.print_exc()
+        print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
+        return 1
     summary["discovered_ids"] = discovered_ids
     if discovered_ids != [target]:
         for diagnostic in loader.errors:
