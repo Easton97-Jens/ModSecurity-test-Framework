@@ -33,6 +33,8 @@ The H1 runner selects matching baseline or vector expectations. The H2 fixture r
 
 For B4, `connector_suite/adapters/envoy/config/envoy-ext-authz-smoke.yaml.in` preserves the HTTP authorization target. The Envoy transport contract test requires the classic service to use the target and covers both path-changing configuration fields.
 
+The follow-up replaces nested H2 case selections with direct mappings and gives the Companion preflight, reset and request-body validation dedicated functions. The native assertions cover the same events and transport outcomes.
+
 ## Changed files and tests
 
 Envoy runner/helper and contract tests, direct and companion H2 runners, native_h2_probe.py, non_nginx_h2_acceptance.py, its registry tests, the off ruleset, bilingual protocol documentation and native generated inventory/archive outputs.

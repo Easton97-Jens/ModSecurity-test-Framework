@@ -362,8 +362,11 @@ def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str) -> No
     try:
         client.request(1, f"/{case}/peer", f"envoy-h2-{case}-peer")
         client.wait(lambda: client.bytes.get(1, 0) > 0 and fixture.peer_started.is_set())
-        client.request(3, f"/{case}/target", f"envoy-h2-{case}-target",
-                       b"no-crs-request-body-marker" if case == "phase2" else (P2_ALLOW_BODY if case == "phase2_allow" else b""), case == "phase1")
+        body = {
+            "phase2": b"no-crs-request-body-marker",
+            "phase2_allow": P2_ALLOW_BODY,
+        }.get(case, b"")
+        client.request(3, f"/{case}/target", f"envoy-h2-{case}-target", body, case == "phase1")
         if case in HELD_CASES:
             client.wait(lambda: client.bytes.get(3, 0) > 0 and fixture.target_paused.is_set())
             require(3 not in client.terminal and 1 not in client.terminal, "first byte/EOS barrier failed")

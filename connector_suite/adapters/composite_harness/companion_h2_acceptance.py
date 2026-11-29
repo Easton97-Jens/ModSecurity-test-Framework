@@ -103,7 +103,10 @@ def exercise(port, cert, root, fixture, case, adapter):
             3,
             f"/{case}/target",
             f"{adapter}-{case}-target",
-            b"no-crs-request-body-marker" if case == "phase2" else (native.P2_ALLOW_BODY if case == "phase2_allow" else b""),
+            {
+                "phase2": b"no-crs-request-body-marker",
+                "phase2_allow": native.P2_ALLOW_BODY,
+            }.get(case, b""),
             case == "phase1",
         )
         wait_event(
@@ -449,6 +452,30 @@ def validate_first_data(case, wire, barrier):
     )
 
 
+def validate_server_reset(case, wire, target):
+    terminal = wire.get("terminal", {}).get("3", {})
+    expected_reset = (
+        2  # Both pinned native hosts observed INTERNAL_ERROR on this response path.
+    )
+    native.require(
+        terminal.get("type") == 3 and terminal.get("reset_code") == expected_reset,
+        "real pinned server stream reset missing",
+    )
+    if case == "phase4_strict":
+        native.require(
+            any(
+                row.get("phase") == "host_action_request"
+                and row.get("actual_host_action")
+                in (
+                    "strict_immediate_response_sent",
+                    "strict_stream_abort_requested",
+                )
+                for row in target
+            ),
+            "Strict native abort request missing",
+        )
+
+
 def validate_terminal(case, wire, records, mapping):
     target = [row for row in records if row.get("decision_id") == mapping["target"]]
     native.require(
@@ -489,27 +516,7 @@ def validate_terminal(case, wire, records, mapping):
             "actual client reset missing",
         )
     elif case in ("upstream_reset", "phase4_strict"):
-        terminal = wire.get("terminal", {}).get("3", {})
-        expected_reset = (
-            2  # Both pinned native hosts observed INTERNAL_ERROR on this response path.
-        )
-        native.require(
-            terminal.get("type") == 3 and terminal.get("reset_code") == expected_reset,
-            "real pinned server stream reset missing",
-        )
-        if case == "phase4_strict":
-            native.require(
-                any(
-                    row.get("phase") == "host_action_request"
-                    and row.get("actual_host_action")
-                    in (
-                        "strict_immediate_response_sent",
-                        "strict_stream_abort_requested",
-                    )
-                    for row in target
-                ),
-                "Strict native abort request missing",
-            )
+        validate_server_reset(case, wire, target)
     else:
         native.require(
             wire.get("terminal", {}).get("3", {}).get("flags", 0) & 1,
@@ -568,6 +575,16 @@ def validate_peer_chronology(selected, wire):
     )
 
 
+def validate_allowed_request_body(case, selected):
+    if case == "phase2_allow":
+        requests = [row for row in selected if row.get("event") == "upstream_request"]
+        native.require(
+            len(requests) == 1
+            and requests[0].get("request_body_bytes") == len(native.P2_ALLOW_BODY),
+            "legitimate P2 entity missing at upstream",
+        )
+
+
 def validate_upstream(adapter, case, upstream, wire):
     native.require(
         upstream and not any(row.get("event") == "fixture_error" for row in upstream),
@@ -593,10 +610,7 @@ def validate_upstream(adapter, case, upstream, wire):
             request_count == expected_count, "upstream request mapping/count mismatch"
         )
         if role == "target":
-            if case == "phase2_allow":
-                requests = [row for row in selected if row.get("event") == "upstream_request"]
-                native.require(len(requests) == 1 and requests[0].get("request_body_bytes") == len(native.P2_ALLOW_BODY),
-                               "legitimate P2 entity missing at upstream")
+            validate_allowed_request_body(case, selected)
             validate_target_eos(case, selected)
         if role != "target":
             native.require(
@@ -1025,6 +1039,34 @@ def finalize_report(args, root, report):
         report.update(status="FAIL", results=[], error=f"{type(exc).__name__}: {exc}")
 
 
+def run_execution_preflight(args, root, env):
+    preflight = [
+        sys.executable,
+        "-P",
+        "-m",
+        "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
+        "--execution-context-only",
+        "--connector",
+        "envoy" if args.adapter.startswith("envoy") else "traefik",
+        "--profile",
+        PROFILES[args.adapter],
+        "--runtime-root",
+        str(root),
+        "--output-dir",
+        str(root / "preflight"),
+    ]
+    if args.adapter.startswith("traefik"):
+        preflight.extend(("--uds-path", str(root / SOCKET_NAME)))
+    with (root / "preflight.log").open("wb") as log:
+        subprocess.run(
+            preflight,
+            env=env,
+            check=True,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+
+
 def main():
     args = parse_arguments()
     os.environ.update(
@@ -1051,30 +1093,7 @@ def main():
         env = os.environ | {
             "PYTHONPATH": f"{args.framework_root}:{args.framework_root / 'connector_suite'}"
         }
-        preflight = [
-            sys.executable,
-            "-P",
-            "-m",
-            "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-            "--execution-context-only",
-            "--connector",
-            "envoy" if args.adapter.startswith("envoy") else "traefik",
-            "--profile",
-            PROFILES[args.adapter],
-            "--runtime-root",
-            str(root),
-            "--output-dir",
-            str(root / "preflight"),
-        ]
-        if args.adapter.startswith("traefik"):
-            preflight.extend(("--uds-path", str(root / SOCKET_NAME)))
-        subprocess.run(
-            preflight,
-            env=env,
-            check=True,
-            stdout=(root / "preflight.log").open("wb"),
-            stderr=subprocess.STDOUT,
-        )
+        run_execution_preflight(args, root, env)
         validate_host_version(args, report)
         cert, key = native.prepare_tls(root)
         native.start_fixture(state, cert, key, root)
@@ -1083,7 +1102,10 @@ def main():
         state.ports.extend((listen, auth, admin))
         runtime = root / "common.conf"
         rules = args.framework_root / ("tests/rules/envoy-h2-off.conf" if args.case == "phase4_off" else "tests/rules/no-crs-baseline.conf")
-        phase4_mode = "strict" if args.case == "phase4_strict" else ("off" if args.case == "phase4_off" else "safe")
+        phase4_mode = {
+            "phase4_strict": "strict",
+            "phase4_off": "off",
+        }.get(args.case, "safe")
         runtime.write_text(
             f"enabled=on\nrules_file={rules}\ntransaction_id_header=x-acceptance-id\nrequest_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode={phase4_mode}\ndefault_block_status=403\ndefault_error_status=500\nuse_error_log=off\nevent_path={root}/common.jsonl\n"
         )

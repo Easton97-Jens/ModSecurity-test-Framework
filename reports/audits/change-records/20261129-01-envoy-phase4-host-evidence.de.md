@@ -33,6 +33,8 @@ Der H1-Runner wählt passende Baseline- oder Vektorerwartungen. Die H2-Fixture l
 
 Für B4 erhält `connector_suite/adapters/envoy/config/envoy-ext-authz-smoke.yaml.in` das HTTP-Autorisierungsziel. Der Envoy-Transportvertragstest prüft die Bindung an das Request-Target im klassischen Dienst und beide pfadändernden Konfigurationsfelder.
 
+Der Folgepatch verwendet direkte Zuordnungen für die H2-Fallauswahl und eigene Funktionen für den Companion-Preflight sowie die Reset- und Requestbody-Prüfung. Die nativen Assertions prüfen dieselben Ereignisse und Transportergebnisse.
+
 ## Geänderte Dateien und Tests
 
 Envoy-Runner/Helper und Vertragstests, direkter und Companion-H2-Runner, native_h2_probe.py, non_nginx_h2_acceptance.py, dessen Registertests, Off-Regelsatz, zweisprachige Protokolldokumentation und nativ generierte Inventar-/Archivausgaben.
