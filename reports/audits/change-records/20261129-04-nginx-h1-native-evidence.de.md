@@ -41,6 +41,7 @@ Die Runner- und Collector-Änderungen enthalten Regressionen für die Anlage des
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
 | Gezielte `unittest`-Auswahl | 0 | 83 Tests bestanden | Fortsetzung von n12-receipt-h1 |
+| Configtest- und Startup-Regression nach Aufteilung der Validatoren | 0 | 89 Tests bestanden | Fortsetzung von n12-receipt-h1 |
 | `make test-makefile-contract check-no-crs-catalog` | 0 | Makefile-Vertrag und 166 Katalogfälle bestanden | Fortsetzung von n12-receipt-h1 |
 | `make test-contract-api` | 0 | Katalog und 30 API-Tests bestanden | Fortsetzung von n12-receipt-h1 |
 | `make check-documentation` | 0 | Links, zweisprachige Doku, Referenzen und Change Records bestanden | Fortsetzung von n12-receipt-h1 |

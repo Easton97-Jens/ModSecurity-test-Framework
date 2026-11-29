@@ -4506,28 +4506,44 @@ def configtest_native_invocation_errors(
     if (receipt.get("operation") != "configtest"
             and not (record.get("case_id") == "valid_rules_file" and receipt.get("operation") == "startup")):
         errors.append("native parser invocation requires a configuration-only receipt")
-    if record.get("status") == "PASS":
-        if (native.get("invoked") is not True or type(native.get("pid")) is not int
-                or native.get("pid", 0) <= 0
-                or not isinstance(native.get("cwd"), str)
-                or native.get("returncode") != receipt.get("observed_exit_code")
-                or native.get("exit_code") != receipt.get("observed_exit_code")
-                or native.get("signal") is not None or native.get("capture_failure") is not None):
-            errors.append("native parser invocation does not bind the successful process observation")
-        for field in ("stdout_sha256", "stderr_sha256"):
-            if native.get(field) != receipt.get(field):
-                errors.append(f"native parser invocation {field} differs from retained capture")
-    startup = receipt.get("native_startup_invocation")
-    if startup is not None and record.get("status") == "PASS":
-        if (not isinstance(startup, Mapping) or startup.get("invoked") is not True
-                or type(startup.get("pid")) is not int or startup.get("pid", 0) <= 0
-                or not isinstance(startup.get("cwd"), str)
-                or type(startup.get("returncode")) is not int or startup.get("returncode") != 0
-                or type(startup.get("exit_code")) is not int or startup.get("exit_code") != 0
-                or startup.get("signal") is not None or startup.get("capture_failure") is not None
-                or startup.get("readiness_observed") is not True):
-            errors.append("native startup invocation does not bind the successful process observation")
+    if record.get("status") != "PASS":
+        return errors
+    errors.extend(configtest_native_parser_observation_errors(native, receipt))
+    errors.extend(configtest_native_startup_observation_errors(receipt.get("native_startup_invocation")))
     return errors
+
+
+def configtest_native_parser_observation_errors(
+    native: Mapping[str, Any], receipt: Mapping[str, Any],
+) -> list[str]:
+    """Bind a successful parser observation to its exit and capture digests."""
+    errors: list[str] = []
+    if (native.get("invoked") is not True or type(native.get("pid")) is not int
+            or native.get("pid", 0) <= 0
+            or not isinstance(native.get("cwd"), str)
+            or native.get("returncode") != receipt.get("observed_exit_code")
+            or native.get("exit_code") != receipt.get("observed_exit_code")
+            or native.get("signal") is not None or native.get("capture_failure") is not None):
+        errors.append("native parser invocation does not bind the successful process observation")
+    for field in ("stdout_sha256", "stderr_sha256"):
+        if native.get(field) != receipt.get(field):
+            errors.append(f"native parser invocation {field} differs from retained capture")
+    return errors
+
+
+def configtest_native_startup_observation_errors(startup: object) -> list[str]:
+    """Require successful process completion and observed startup readiness."""
+    if startup is None:
+        return []
+    if (not isinstance(startup, Mapping) or startup.get("invoked") is not True
+            or type(startup.get("pid")) is not int or startup.get("pid", 0) <= 0
+            or not isinstance(startup.get("cwd"), str)
+            or type(startup.get("returncode")) is not int or startup.get("returncode") != 0
+            or type(startup.get("exit_code")) is not int or startup.get("exit_code") != 0
+            or startup.get("signal") is not None or startup.get("capture_failure") is not None
+            or startup.get("readiness_observed") is not True):
+        return ["native startup invocation does not bind the successful process observation"]
+    return []
 
 
 def configtest_receipt_identity_errors(
@@ -5188,6 +5204,19 @@ def configtest_bundle_captures(record: Mapping[str, Any], bundle: Path) -> dict[
     return captures
 
 
+def validate_configtest_process_binding(
+    native: object, expected_argv: list[str], label: str,
+) -> None:
+    """Verify optional native process arguments and lexical working directory."""
+    if not isinstance(native, Mapping):
+        return
+    if native.get("invoked") is True and native.get("argv") != expected_argv:
+        raise ContractError(f"{label} invocation does not bind the retained configuration")
+    cwd = native.get("cwd")
+    if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
+        raise ContractError(f"{label} invocation cwd is not a lexical absolute path")
+
+
 def validate_configtest_bundle_template(
     record: Mapping[str, Any], bundle: Path, captures: Mapping[str, bytes], *, canonical: bool,
 ) -> None:
@@ -5200,25 +5229,15 @@ def validate_configtest_bundle_template(
         raise ContractError("configuration template does not bind its retained module")
     receipt = record.get("configtest_receipt")
     native = receipt.get("native_parser_invocation") if isinstance(receipt, Mapping) else None
-    if isinstance(native, Mapping):
-        expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
-                         str(origin / "nginx.conf"), "-p", str(origin) + "/"]
-        if native.get("invoked") is True and native.get("argv") != expected_argv:
-            raise ContractError("native parser invocation does not bind the retained configuration")
-        cwd = native.get("cwd")
-        if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
-            raise ContractError("native parser invocation cwd is not a lexical absolute path")
+    expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
+                     str(origin / NGINX_CONFIG_FILE_NAME), "-p", str(origin) + "/"]
+    validate_configtest_process_binding(native, expected_argv, "native parser")
     invocation = NGINX_CONFIGTEST_CONTRACTS[str(record.get("case_id"))]
     if record.get("case_id") == "valid_rules_file":
         startup = receipt.get("native_startup_invocation")
-        if isinstance(startup, Mapping):
-            expected_startup_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-c",
-                                     str(origin / "nginx.conf"), "-p", str(origin) + "/"]
-            if startup.get("invoked") is True and startup.get("argv") != expected_startup_argv:
-                raise ContractError("native startup invocation does not bind the retained configuration")
-            cwd = startup.get("cwd")
-            if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
-                raise ContractError("native startup invocation cwd is not a lexical absolute path")
+        expected_startup_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-c",
+                                 str(origin / NGINX_CONFIG_FILE_NAME), "-p", str(origin) + "/"]
+        validate_configtest_process_binding(startup, expected_startup_argv, "native startup")
         validate_valid_rules_bundle_template(record, origin, captures, config, invocation)
         return
     value = invocation["value"]

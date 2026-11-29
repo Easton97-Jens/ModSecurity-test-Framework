@@ -41,6 +41,7 @@ The runner and collector changes include regressions for the raw-run path bounda
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
 | Focused `unittest` selection | 0 | 83 tests passed | n12-receipt-h1 follow-up |
+| Configtest and startup regression after validator refactor | 0 | 89 tests passed | n12-receipt-h1 follow-up |
 | `make test-makefile-contract check-no-crs-catalog` | 0 | Makefile contract and 166 catalog cases passed | n12-receipt-h1 follow-up |
 | `make test-contract-api` | 0 | Catalog and 30 API tests passed | n12-receipt-h1 follow-up |
 | `make check-documentation` | 0 | Links, bilingual docs, references and Change Records passed | n12-receipt-h1 follow-up |
