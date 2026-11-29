@@ -4236,6 +4236,39 @@ def apache_off_pass_errors(
     return []
 
 
+def is_apache_off_case(record: Mapping[str, Any]) -> bool:
+    expected = {
+        "apache_phase4_off_sentinel": "apache_off_sentinel",
+        "apache_phase4_off_deny": "apache_off_deny",
+    }
+    return (record.get("connector") == "apache"
+            and record.get("case_id") in expected
+            and record.get("expected_result") == expected[record["case_id"]])
+
+
+def apache_off_protocol_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]], required_protocol: str | None,
+) -> list[str]:
+    # The reopened request audit establishes HTTP/1. A sentinel deliberately
+    # has no intervention event, so the generic event-backed protocol gate
+    # cannot certify this contract.
+    errors = apache_off_pass_errors(record, matching_event, events, str(record["expected_result"]))
+    errors.extend(case_event_identity_errors(record, matching_event, str(record.get("run_id") or "")))
+    if required_protocol != "http1":
+        errors.append("Apache off proof requires the HTTP/1 catalog profile")
+    if record.get("integration_mode") != "native-httpd-module" or record.get("actual_status") != 200:
+        errors.append("Apache off proof requires a native HTTPD HTTP 200 result")
+    if re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(record.get("source_revision"))) is None:
+        errors.append("Apache off proof requires a source revision")
+    for field in ("requested_protocol", "downstream_protocol", "negotiated_protocol", "upstream_protocol"):
+        if record.get(field) is not None and record[field] != "http1":
+            errors.append(f"Apache off HTTP/1 proof conflicts with {field}")
+    if record.get("alpn") not in (None, "", "http/1.1") or record.get("transport") not in (None, "tcp"):
+        errors.append("Apache off HTTP/1 proof conflicts with transport metadata")
+    return errors
+
+
 def phase4_pass_errors(
     record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
     runtime_evidence_errors: Sequence[str] = (),
@@ -5478,6 +5511,8 @@ def copy_optional_case_receipts(raw: Mapping[str, Any], record: dict[str, Any]) 
     for field in ("apache_off_proof", "configtest_receipt"):
         if field in raw:
             record[field] = raw[field]
+    if is_apache_off_case(record):
+        record["source_revision"] = raw.get("source_revision")
 
 
 def normalize_case_record(
@@ -7345,7 +7380,7 @@ def bind_case_protocol_provenance(
             case or record, matching_event, run_id,
         ))
         context_errors.extend(case_protocol_pass_errors(
-            record, matching_event, case, run_id, integration_mode,
+            record, matching_event, case, run_id, integration_mode, events=events,
         ))
         mark_protocol_provenance_invalid(record, context_errors)
 
@@ -7387,8 +7422,11 @@ def case_protocol_pass_errors(
     case: Mapping[str, Any] | None,
     run_id: str,
     integration_mode: str,
+    *, events: Sequence[Mapping[str, Any]] = (),
 ) -> list[str]:
     required_protocol = case_protocol_profile(case) if case is not None else None
+    if is_apache_off_case(record):
+        return apache_off_protocol_errors(record, matching_event, events, required_protocol)
     return protocol_pass_errors(
         record,
         matching_event,
@@ -7936,6 +7974,9 @@ def normalized_finalize_case_record(
                 or identity["source_revision"] != context.manifest.get("connector_commit")):
             raise ContractError("client request observation differs from the canonical run or source revision")
     case = context.case_by_id.get(str(case_identifier(raw)), {})
+    if (is_apache_off_case(dict(raw, connector=context.connector, expected_result=case.get("expected_result")))
+            and raw.get("source_revision") != context.manifest.get("connector_commit")):
+        raise ContractError("Apache off proof source differs from the canonical source revision")
     if "protocol_bundle" in raw:
         raw = retain_finalize_protocol_bundle(context, raw)
     configuration = config_invocation_for_case(case, context.connector)
@@ -9562,6 +9603,12 @@ def generic_pass_case_completeness_errors(
     connector: str, integration_mode: str | None,
 ) -> list[str]:
     case_id = record.get("case_id")
+    if is_apache_off_case(record) and connector == "apache":
+        case = next((case for case in catalog_cases(load_catalog()) if case["case_id"] == case_id), {})
+        event = matching_protocol_event(record, case, events, integration_mode)
+        return [f"{case_id}: {error}" for error in apache_off_protocol_errors(
+            record, event, events, case_protocol_profile(case),
+        )]
     errors: list[str] = []
     if "protocol_bundle" in record:
         return [f"{case_id}: protocol proof requires artifact revalidation"]
