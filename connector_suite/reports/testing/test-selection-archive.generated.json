@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "64041d121cb8c4cdfc5d29c8f19a5e9f0284c39e032ff1d400a314cb2c17bab2",
+  "inventory_sha256": "d8c680c5285e7396313310fcd0caa37cff9c0882fa4fb3931c86bfef507c4db3",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8622,
+  "on_demand_definition_count": 8624,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10574,6 +10574,8 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_result_identity_contract.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_result_identity_contract.ResultIdentityContractTests.test_native_redirect_uses_catalog_id_through_request_and_result",
+        "modsecurity_connector_tests.test_result_identity_contract.ResultIdentityContractTests.test_uncatalogued_copy_retains_its_declared_case_name",
         "modsecurity_connector_tests.test_result_identity_contract.ResultIdentityContractTests.test_haproxy_result_binds_only_its_completed_request_interval",
         "modsecurity_connector_tests.test_result_identity_contract.ResultIdentityContractTests.test_different_cases_cannot_union_capabilities_across_runs_or_revisions",
         "modsecurity_connector_tests.test_result_identity_contract.ResultIdentityContractTests.test_summary_context_cannot_relabel_a_bound_run_or_revision",
@@ -10613,7 +10615,7 @@
         "modsecurity_connector_tests.test_result_identity_contract.RequestObservationContractTests.test_request_observation_marker_cannot_authorize_partial_or_promoting_rows"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_result_identity_contract.py",
-      "source_sha256": "1ed450fc3887fee4ec4d44ea4f49f956559dfb2c674ea8fbead06cf7d053b6fe"
+      "source_sha256": "8606cc2d103cbf04aea19251f6e87952e372a2764154cec77fd3eec5472bff03"
     },
     {
       "contains_selected_definitions": [],

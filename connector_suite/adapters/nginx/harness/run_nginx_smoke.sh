@@ -1298,9 +1298,9 @@ run_all_cases() {
         case_id=$("$PYTHON_BIN" -c '
 import sys
 
-from modsecurity_test_framework.runners.runner_core import load_case
+from modsecurity_test_framework.runners.runner_core import load_case, runtime_case_id
 
-print(load_case(sys.argv[1])["name"])
+print(runtime_case_id(load_case(sys.argv[1]), sys.argv[1]))
 ' "$case_path") || fail "cannot resolve selected case ID: $case_path"
         set -- "$@" --expected-case "$case_id"
     done <<EOF
