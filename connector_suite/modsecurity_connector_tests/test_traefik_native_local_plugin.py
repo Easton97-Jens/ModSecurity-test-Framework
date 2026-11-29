@@ -461,7 +461,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         # Two decoder tombstones reject removed inspection limits; they are
         # not configurable host controls and must stay out of the inventory.
         removed_fields = {"maxRequestBodyBytes", "maxResponseBodyBytes"}
-        self.assertEqual(len(fields), 10)
+        self.assertEqual(len(fields), 11)
         self.assertTrue(removed_fields.issubset(fields))
         active_fields = set(fields) - removed_fields
         native_options = {
@@ -1184,8 +1184,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         self.assertIn("traefik_engine_remove_owned_socket", source)
         self.assertIn("traefik_engine_listener_accepts_self_probe", source)
         self.assertIn("SO_PEERCRED", source)
-        self.assertIn("traefik_engine_listener_post_bind_hook", source)
-        self.assertIn("traefik_engine_listener_post_probe_hook", source)
+        self.assertIn("TRAEFIK_ENGINE_LISTENER_POST_BIND_CHECK(socket_path)", source)
+        self.assertIn("TRAEFIK_ENGINE_LISTENER_POST_PROBE_CHECK(socket_path)", source)
         self.assertIn("traefik_engine_private_directory_is_safe", source)
         self.assertIn("traefik_engine_socket_parent_is_safe", source)
         self.assertNotIn("umask(", source)
@@ -1195,8 +1195,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             )
         ]
         serve_source = source[
-            source.index("static int traefik_engine_serve") : source.index(
-                "static int traefik_engine_self_test_append_u16"
+            source.index("static int traefik_engine_serve(const char *config_path") : source.index(
+                "static int traefik_engine_parse_positive_size"
             )
         ]
         self.assertNotIn("(void)unlink(socket_path);", listener_source)

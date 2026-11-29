@@ -628,6 +628,28 @@ class IndexedSourceInventoryTests(unittest.TestCase):
             "tests/fixture_active.py": hashlib.sha256(self.source.read_bytes()).hexdigest(),
             "product.txt": hashlib.sha256((self.root / "product.txt").read_bytes()).hexdigest()})
 
+    def test_traefik_sentinel_dependency_drift_rejects_before_child(self):
+        inventory = active.load_inventory(connector_root())
+        helper = "modules/ModSecurity-test-Framework/modsecurity_test_framework/phase4_sentinel_rules.py"
+        consumers = {
+            "runtime.config.traefik", "runtime.no-crs.traefik", "runtime.crs.traefik",
+            "offline.traefik-config-offline.provenance-effective-chain-and-atomic-sett-e81c9a61",
+            "specialist.sec-traefik-native-001.host",
+        }
+        actual = {row["id"] for row in inventory.executions if helper in row["sources"]}
+        self.assertEqual(actual, consumers)
+        read_source = active.read_source
+
+        def changed_helper(root, relative):
+            content = read_source(root, relative)
+            return content + b"\n# unreviewed helper drift\n" if relative == helper else content
+
+        with (patch.object(active, "read_source", side_effect=changed_helper),
+              patch.object(active, "_run_child") as child):
+            with self.assertRaisesRegex(active.InventoryError, "digest mismatch before execution.*phase4_sentinel_rules"):
+                active.execute_selected(inventory, inventory.default_executions, self.output)
+        child.assert_not_called()
+
     def test_invalid_indexed_references_reject_before_child(self):
         self.indexed()
         original = copy.deepcopy(self.data)
