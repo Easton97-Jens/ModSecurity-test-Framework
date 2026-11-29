@@ -91,6 +91,12 @@ Hilfsfunktion werden in der literalerhaltenden Sicht geprüft.
   sodass die Tests für einen Parent-Baum beider Formen gelten.
 - `reports/audits/change-records/CR-20261128-nginx-location-collection-contract.md`
   und `.de.md`.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`,
+  mit `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py`
+  in einem Folge-Commit neu erzeugt, nachdem der `scaffold-lint`-Check des PR
+  das veraltete Archiv gemeldet hatte: Es trägt die beiden neuen Tests als
+  On-Demand-Definitionen ein (8517 → 8519) samt neuem Quell-Digest. Kein
+  aktiver Default-Fall kommt hinzu.
 
 ## Befehle und Ergebnisse
 
@@ -104,7 +110,8 @@ existiert.
 | `check-nginx-common-adoption.py` | Parent-Branch `claude/nginx-upstream-sync-20261128` (#423-Form) | 77 PASS, 0 FAIL |
 | `check-nginx-common-adoption.py` | Parent `48c4672dc07458411288570515bb8357f1e9e581` (Form vor #423) | 77 PASS, 0 FAIL |
 | `python -m unittest` (7 ausgewählte Sammlungstests) | beide Bäume | OK, je 7 Tests |
-| `ON_DEMAND_TESTS=1 python -m unittest modsecurity_connector_tests.test_nginx_common_adoption` | beide Bäume | lief beim Commit dieses Records noch; das Ergebnis steht im Pull Request |
+| `ON_DEMAND_TESTS=1 python -m unittest modsecurity_connector_tests.test_nginx_common_adoption` | beide Bäume | OK: je 122 Tests pro Baum (1639 s mit dem #423-Baum, 1591 s mit dem Baum vor #423); lief beim ersten Commit noch |
+| `update-inventory-bindings.py --check`, `update-test-archive.py --check` | n/a | Inventar bestanden; Archiv bis zur Neuerzeugung fehlgeschlagen, danach bestanden |
 | `make check-change-records`, `make check-bilingual-docs`, `make check-doc-links` | n/a | bestanden |
 | `python -m py_compile` für beide geänderten Dateien, `make test-change-record-contract` | n/a | bestanden |
 
@@ -142,9 +149,9 @@ Abhängigkeit, keine Framework-Evidenz.
 
 ## Finaler Diff- und Review-Status
 
-Der finale Diff umfasst den Checker, sein Testmodul und dieses
-Change-Record-Paar und wurde vor dem Commit geprüft. Die fokussierten
-Prüfungen oben haben bestanden; das vollständige archivierte Testmodul lief
-beim Commit noch, und sein tatsächliches Ergebnis steht im Pull Request,
-statt hier angenommen zu werden. Ein Framework-Merge aktualisiert den
+Der finale Diff umfasst den Checker, sein Testmodul, das neu erzeugte
+Spezialarchiv und dieses Change-Record-Paar und wurde vor jedem Commit
+geprüft. Die fokussierten Prüfungen oben haben bestanden, und das
+vollständige archivierte Testmodul hat mit 122 Tests gegen beide
+Parent-Bäume bestanden. Ein Framework-Merge aktualisiert den
 Parent-Gitlink nicht; das ist ein separater Parent-Schritt.

@@ -86,6 +86,11 @@ literal-preserving view.
   hold for a Parent tree of either shape.
 - `reports/audits/change-records/CR-20261128-nginx-location-collection-contract.md`
   and `.de.md`.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`,
+  regenerated with `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py`
+  in a follow-up commit after the PR's `scaffold-lint` check reported the
+  stale archive: it registers the two new tests as on-demand definitions
+  (8517 → 8519) and the new source digest. No default active case is added.
 
 ## Commands and results
 
@@ -98,7 +103,8 @@ does not exist on this host.
 | `check-nginx-common-adoption.py` | Parent branch `claude/nginx-upstream-sync-20261128` (#423 shape) | 77 PASS, 0 FAIL |
 | `check-nginx-common-adoption.py` | Parent `48c4672dc07458411288570515bb8357f1e9e581` (pre-#423 shape) | 77 PASS, 0 FAIL |
 | `python -m unittest` (7 selected collection tests) | both trees | OK, 7 tests each |
-| `ON_DEMAND_TESTS=1 python -m unittest modsecurity_connector_tests.test_nginx_common_adoption` | both trees | still running when this record was committed; the result is reported in the pull request |
+| `ON_DEMAND_TESTS=1 python -m unittest modsecurity_connector_tests.test_nginx_common_adoption` | both trees | OK: 122 tests against each tree (1639 s with the #423 tree, 1591 s with the pre-#423 tree); still running when the first commit was made |
+| `update-inventory-bindings.py --check`, `update-test-archive.py --check` | n/a | inventory passed; archive failed until regenerated, then passed |
 | `make check-change-records`, `make check-bilingual-docs`, `make check-doc-links` | n/a | passed |
 | `python -m py_compile` on both changed files, `make test-change-record-contract` | n/a | passed |
 
@@ -134,9 +140,9 @@ dependency, not Framework evidence.
 
 ## Final diff and review status
 
-The final diff covers the checker, its test module and this Change Record
-pair, and was reviewed before commit. The focused checks above passed; the
-full archived test module was still running at commit time, and its actual
-result is reported in the pull request rather than assumed here. A
+The final diff covers the checker, its test module, the regenerated
+specialist archive and this Change Record pair, and was reviewed before each
+commit. The focused checks above passed, and the full archived test module
+passed with 122 tests against both Parent trees. A
 Framework merge does not update the Parent gitlink; that is a separate
 Parent step.
