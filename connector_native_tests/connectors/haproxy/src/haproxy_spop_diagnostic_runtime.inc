@@ -655,6 +655,8 @@ static int run_spop_sample_framing_self_test(void)
     for (size_t index = 0U; index < sizeof(lengths) / sizeof(lengths[0]); ++index) {
         notify_request request;
         memset(&request, 0, sizeof(request));
+        request.http_metadata.has_http_version = 1;
+        strcpy(request.http_metadata.http_version, "1.1");
         request.has_headers_bin = 1;
         request.has_body = 1;
         request.has_body_len_arg = 1;

@@ -86,6 +86,34 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         block = self.command_block("set +e\n", "run-connector-stage.sh")
         self.check_child_boundary(block, "run-connector-stage.sh", ["apache", "no_crs_baseline"], "apache")
 
+    def test_haproxy_first_byte_stage_output_is_admitted_and_copied(self):
+        start = self.source.index('FIRST_BYTE_EVIDENCE=$CONNECTOR_RUN_ROOT/')
+        selection = self.source[start:self.source.index('ENGINE_ARTIFACT_DIR=', start)]
+        start = self.source.index('    if [ -n "$FIRST_BYTE_EVIDENCE_SOURCE" ]; then')
+        copying = self.source[start:self.source.index('    elif [ ! -f "$FIRST_BYTE_EVIDENCE" ]; then', start)] + "\n    fi\n"
+        raw = self.root / "raw run"
+        runtime = raw / "host/runtime"
+        runtime.mkdir(parents=True)
+        payload = b'{"observation":"host-produced"}\n'
+        (runtime / "first-byte-evidence.json").write_bytes(payload)
+        env = dict(os.environ, connector="haproxy", NO_CRS_ARTIFACT_PROFILE="full_lifecycle",
+                   CONNECTOR_RUN_ROOT=str(raw), RAW_DIR=str(raw),
+                   STAGE_RUNTIME_ROOT=str(runtime))
+        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+                                env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((raw / "first-byte-evidence.json").read_bytes(), payload)
+        (raw / "first-byte-evidence.json").unlink()
+        (runtime / "first-byte-evidence.json").unlink()
+        foreign = self.root / "foreign.json"
+        foreign.write_bytes(payload)
+        (runtime / "first-byte-evidence.json").symlink_to(foreign)
+        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+                                env=env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be a symlink", result.stderr)
+        self.assertFalse((raw / "first-byte-evidence.json").exists())
+
     def test_post_snapshot_live_cache_reassertion_without_unused_export(self):
         start = self.source.index("CONNECTOR_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE", self.source.index("runtime_env=$RUNTIME_COMPONENT_ENV_SNAPSHOT"))
         end = self.source.index("RUNTIME_COMPONENT_ENV_SNAPSHOT=$runtime_env", start)
