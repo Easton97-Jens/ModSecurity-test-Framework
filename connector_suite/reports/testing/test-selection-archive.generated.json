@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "2c684f390f446864d1d1f219def2cd4d1f9f7cb21a003dea7ddc28a4ddd371e3",
+  "inventory_sha256": "768017333363274eae085a05e5f178ebd869f468d68da497a47056a8e2802348",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8722,
+  "on_demand_definition_count": 8726,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1946,6 +1946,8 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_missing_parent_version_contract_is_a_harness_blocker",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase2_upstream_profile_is_isolated_from_ordinary_requests",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_runtime_summary_uses_collector_recognized_phase_keys",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_selected_phase3_dispatch_executes_exactly_one_catalog_probe",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_selected_phase3_event_reports_its_native_decision_identity",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_bodyless_eos_controls_are_observation_only",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_runtime_diagnostic_range_is_centralized_without_changing_sed_calls",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_generated_config_selects_only_native_htx_filter",
@@ -1962,7 +1964,7 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase4_safe_event_requires_real_barrier_and_native_late_decision"
       ],
       "source": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "source_sha256": "2581d3cbed495c7e2bff282e258f79420301ff108da9776e1c60262072f4b791"
+      "source_sha256": "97815639586e686c4297be169a1e43a7712e124013652e95fa6d5383d67d675a"
     },
     {
       "contains_selected_definitions": [],
@@ -4795,6 +4797,8 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_explicit_terminal_statuses_keep_their_existing_precedence",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_strict_abort_case_rejects_later_technical_failures",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_rule_engine_summary_keeps_explicit_case_evidence",
+        "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_selected_native_htx_phase3_summary_requires_its_own_identity",
+        "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_selected_native_htx_phase3_binds_before_exact_status_reuse",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_summary_without_engine_bridge_stays_nonpromoting",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_raw_source_event_payload_field_invalidates_absence_claim",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_unknown_raw_event_field_invalidates_absence_claim",
@@ -4835,7 +4839,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_first_byte_log_stays_under_connector_run_root"
       ],
       "source": "tests/test_collect_no_crs_source.py",
-      "source_sha256": "f32763b7114d5cdce7b744290d2060800ba3549ffe3c7f884255c567fadd37f2"
+      "source_sha256": "7c89c33b50b5e8b359fc01cf4c86c6f568045e87299e4ecc7fb5310beaeb595d"
     },
     {
       "contains_selected_definitions": [],

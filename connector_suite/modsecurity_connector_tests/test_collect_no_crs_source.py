@@ -244,6 +244,77 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             with self.subTest(case_id=case_id):
                 self.assertEqual(records[case_id]["observed_rule_ids"], [1100301])
 
+    def test_selected_native_htx_phase3_summary_requires_its_own_identity(self) -> None:
+        summary = {
+            "status": "PASS", "integration_mode": "native-htx-filter",
+            "rule_evaluation": "libmodsecurity_host_runtime",
+            "phase3_deny_client_status": 403,
+            "phase3_deny_before_commit_status": 403,
+            "phase3_deny_before_commit_transaction_id": "haproxy-htx-2",
+        }
+        by_id = {record["case_id"]: record
+                 for record in collector.native_host_summary_cases([summary])}
+        selected = by_id["phase3_deny_before_commit"]
+        self.assertEqual(selected["transaction_ids"], ["haproxy-htx-2"])
+        self.assertEqual(selected["observed_rule_ids"], [1100201])
+        self.assertEqual(selected["actual_status"], 403)
+        compact_only = {key: value for key, value in summary.items()
+                        if not key.startswith("phase3_deny_before_commit_")}
+        self.assertEqual([row["case_id"] for row in
+                          collector.native_host_summary_cases([compact_only])],
+                         ["deny_response_header_marker_403"])
+        for invalid in (None, "", "foreign id", "x" * 128):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(ValueError, "native transaction identity"):
+                    collector.native_host_summary_cases([
+                        {**summary, "phase3_deny_before_commit_transaction_id": invalid}])
+        with self.assertRaisesRegex(ValueError, "native transaction identity"):
+            collector.native_host_summary_cases([{**summary, "integration_mode": "spoe"}])
+
+    def test_selected_native_htx_phase3_binds_before_exact_status_reuse(self) -> None:
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        case_by_id = {case["case_id"]: case
+                      for case in baseline.catalog_cases(baseline.load_catalog())}
+        mode = "native-htx-filter"
+        event = {
+            "connector": "haproxy", "integration_mode": mode,
+            "event": "native_htx_host_intervention", "message_id": "P3",
+            "transaction_id": "haproxy-htx-2", "case": "phase3_deny_before_commit",
+            "rule_id": 1100201, "phase": 3, "status": "blocked",
+            "requested_action": "deny", "actual_action": "deny", "http_status": 403,
+            "original_http_status": 200, "visible_http_status": 403,
+            "headers_sent": False, "response_committed": False,
+            "connection_aborted": False, "transport_result": "http_status",
+        }
+        event = collector.sanitized_event(event)
+        summary = {
+            "status": "PASS", "integration_mode": mode,
+            "rule_evaluation": "libmodsecurity_host_runtime",
+            "phase3_deny_before_commit_status": 403,
+            "phase3_deny_before_commit_transaction_id": event["transaction_id"],
+        }
+        raw = collector.native_host_summary_cases([summary])[0]
+        raw.update({"run_id": "unit-htx-p3", "integration_mode": mode})
+        record = baseline.normalize_case_record(raw, "haproxy", case_by_id, [event], mode)
+        self.assertEqual(record["status"], "PASS", record["reason"])
+        records = [record]
+        plan = {"connector": "haproxy", "run_id": "unit-htx-p3", "cases": [
+            {"case_id": "phase3_original_and_visible_status", "selection_status": "SELECTED"}]}
+        baseline.append_explicit_reuse_records(records, plan, case_by_id, [event], mode)
+        self.assertEqual([row["case_id"] for row in records],
+                         ["phase3_deny_before_commit", "phase3_original_and_visible_status"])
+        self.assertEqual(records[1]["transaction_ids"], [event["transaction_id"]])
+        for broken in ({**event, "transaction_id": "other"},
+                       {**event, "headers_sent": True}, {**event, "phase": 1}):
+            with self.subTest(broken=broken):
+                candidate = baseline.normalize_case_record(
+                    raw, "haproxy", case_by_id, [broken], mode)
+                self.assertNotEqual(candidate["status"], "PASS")
+        duplicated = [record]
+        baseline.append_explicit_reuse_records(
+            duplicated, plan, case_by_id, [event, dict(event)], mode)
+        self.assertEqual(len(duplicated), 1)
+
     def test_native_summary_without_engine_bridge_stays_nonpromoting(self) -> None:
         summary = {
             "status": "PASS",

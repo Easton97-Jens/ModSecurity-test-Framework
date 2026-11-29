@@ -187,6 +187,7 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("phase3_deny_client_status", "deny_response_header_marker_403", 1100201),
     ("p3_precommit_deny_status", "deny_response_header_marker_403", 1100201),
     ("phase3_redirect_status", "phase3_redirect_before_commit", 1100202),
+    ("phase3_deny_before_commit_status", "phase3_deny_before_commit", 1100201),
     ("phase4_rule_observed_status", "phase4_rule_observed", 1100301),
     ("phase4_safe_status", "phase4_deny_after_commit_log_only_safe", 1100301),
     ("p4_safe_log_only_status", "phase4_deny_after_commit_log_only_safe", 1100301),
@@ -1997,6 +1998,22 @@ def native_rule_engine_observed(objects: list[dict[str, Any]]) -> bool:
     return False
 
 
+def bind_native_htx_phase3_summary_identity(
+    record: dict[str, Any], summary: dict[str, Any],
+) -> None:
+    """Bind the selected HTX P3 row to its own native host decision."""
+    if record["case_id"] != "phase3_deny_before_commit":
+        return
+    transaction_id = summary.get("phase3_deny_before_commit_transaction_id")
+    if (
+        summary.get("integration_mode") != "native-htx-filter"
+        or not isinstance(transaction_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
+    ):
+        raise ValueError("selected native HTX P3 summary requires its native transaction identity")
+    record["transaction_ids"] = [transaction_id]
+
+
 def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Project explicit native-host statuses into their catalog cases.
 
@@ -2029,6 +2046,7 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
             }
             if rule_id is not None:
                 record["observed_rule_ids"] = [rule_id]
+            bind_native_htx_phase3_summary_identity(record, value)
             records.append(record)
             seen_case_ids.add(case_id)
     return records

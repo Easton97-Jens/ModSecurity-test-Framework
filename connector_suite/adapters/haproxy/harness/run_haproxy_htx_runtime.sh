@@ -208,6 +208,7 @@ upstream_pid=$!
 phase2_upstream_request_count=not_observed
 phase2_request_dispatch_observed=not_observed
 phase2_host_action=enforced_reply
+selected_phase3_transaction_id=
 
 run_case() {
     case_name=$1
@@ -303,9 +304,15 @@ run_case() {
                 --header 'X-Request-Id: haproxy-htx-phase2-bodyless-eos' \
                 --tls-certificate "$TLS_CA_CERTIFICATE_PATH" --evidence-path "$probe_file")
             ;;
-        phase3_403)
-            status=$(helper probe --url "https://127.0.0.1:$listener_port/no-crs/response-header" \
-                --header 'X-Request-Id: haproxy-htx-phase3-403' --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
+        phase3_403|phase3_deny_before_commit)
+            phase3_path=/no-crs/response-header
+            phase3_request_id=haproxy-htx-phase3-403
+            if [ "$case_name" = phase3_deny_before_commit ]; then
+                phase3_path=/no-crs/full-lifecycle/response-header-deny
+                phase3_request_id=haproxy-htx-phase3-deny-before-commit
+            fi
+            status=$(helper probe --url "https://127.0.0.1:$listener_port$phase3_path" \
+                --header "X-Request-Id: $phase3_request_id" --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
                 --evidence-path "$probe_file")
             expected_log="modsecurity-htx: response-header intervention observed; transaction_id=[A-Za-z0-9._-]+ phase=3 status=403 rule_id=$rule_id action=deny"
             ;;
@@ -372,7 +379,12 @@ run_case() {
     fi
     case "$host_action" in
         enforced_reply)
-            if [ "$phase" -eq 3 ]; then
+            if [ "$case_name" = phase3_deny_before_commit ]; then
+                selected_phase3_transaction_id=$(helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
+                    --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
+                    --observed-status "$status" --host-action enforced_reply --original-http-status 200 \
+                    --print-transaction-id)
+            elif [ "$phase" -eq 3 ]; then
                 helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
                     --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
                     --observed-status "$status" --host-action enforced_reply --original-http-status 200
@@ -559,7 +571,15 @@ run_case phase1_403 1 1100001 403 ordinary 0 enforced_reply
 run_case phase1_429 1 1100002 429 ordinary 0 enforced_reply
 run_case phase2_client_deny 2 1100101 403 phase2 0-or-1 enforced_reply
 run_case phase2_bodyless_eos 2 0 200 phase2 1 observed_only
-run_case phase3_403 3 1100201 403 phase3 1 enforced_reply
+# Execute the selected catalog probe itself, rather than relabeling the old
+# compact probe.  Keep one P3 request per run: HAProxy stream IDs restart with
+# each case process, so two same-rule processes could have ambiguous IDs.
+case " ${NO_CRS_SELECTED_CASE_IDS:-} " in
+    *" phase3_deny_before_commit "*|*" phase3_original_and_visible_status "*)
+        run_case phase3_deny_before_commit 3 1100201 403 phase3 1 enforced_reply
+        ;;
+    *) run_case phase3_403 3 1100201 403 phase3 1 enforced_reply ;;
+esac
 run_case phase4_bodyless_eos 4 0 200 phase4 1 observed_only
 run_phase4_safe_barrier
 # Append the no-rule allow event after the Phase-4 evidence.  The canonical
@@ -600,6 +620,10 @@ fi
     printf 'phase1_deny_client_status=403\n'
     printf 'phase1_alternative_status_client_status=429\n'
     printf 'phase3_deny_client_status=403\n'
+    if [ -n "$selected_phase3_transaction_id" ]; then
+        printf 'phase3_deny_before_commit_status=403\n'
+        printf 'phase3_deny_before_commit_transaction_id=%s\n' "$selected_phase3_transaction_id"
+    fi
     printf 'phase2_deny_status=403\n'
     printf 'phase2_client_status=403\n'
     printf 'phase2_upstream_request_count=%s\n' "$phase2_upstream_request_count"
