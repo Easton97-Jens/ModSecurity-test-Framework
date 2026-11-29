@@ -15,7 +15,6 @@ import tempfile
 import unittest
 
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_tests.c_source_contract import function_definition
 from modsecurity_connector_tests import test_runtime_event_sink_failures as BASE
 
 ROOT = connector_root()
@@ -38,12 +37,13 @@ def build(cls, functions, includes, main, variants=None, extra_flags=(), model32
     directory = Path(temporary.name)
     source = RUNTIME.read_text(encoding="utf-8")
     types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
-    definitions = [function_definition(source, name) for name in functions]
+    definitions = BASE.runtime_fixture_definitions(source, functions)
     declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
     # Only the actual host-size guard arithmetic is modeled. Real pointers,
     # standard headers, chunk sizes and allocations retain their native ABI.
     model = "\n#undef SIZE_MAX\n#define SIZE_MAX UINT32_MAX\n" if model32 else "\n"
-    body = includes + types + declarations + model + "\n".join(definitions) + main
+    body = (includes + types + BASE.runtime_fixture_lock_macros(source) + declarations +
+            model + "\n".join(definitions) + main)
     cls.binaries = {}
     for label, transform in (variants or {"current": lambda value: value}).items():
         fixture = directory / (label + ".c")
@@ -102,7 +102,7 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
     strcpy(runtime->connector_name, "common");
     strcpy(runtime->integration_mode, "compiled-runtime-policy");
     msconnector_resource_limits_init(&runtime->limits);
-    atomic_flag_clear(&runtime->operation_lock);
+    if (fixture_runtime_lock_init(runtime) != 0) return 0;
     tx->runtime = runtime;
     strcpy(tx->metadata.transaction_id, "safe-policy");
     strcpy(tx->metadata.request_method, "GET");
@@ -233,6 +233,7 @@ int main(int argc, char **argv) {
         tx == NULL, MSCONNECTOR_ERROR_IO, MSCONNECTOR_ERROR_EVENT_TOO_LARGE);
     msconnector_runtime_transaction_destroy(&tx);
     sink.failure = 0; clearerr(runtime.event_file); (void)fclose(runtime.event_file);
+    fixture_runtime_lock_destroy(&runtime);
     return 0;
 }
 """
@@ -363,7 +364,7 @@ static int append_request_body_to_engine(msconnector_runtime_transaction *tx,
 }
 """
 COUNTER_FUNCTIONS = ("runtime_error", "contract_error", "transaction_now_ms",
-    "transaction_mutable_runtime", "runtime_operation_lock", "runtime_operation_unlock",
+    "transaction_mutable_runtime",
     "begin_contract_phase", "begin_companion_contract_phase", "begin_or_resume_streaming_body_phase",
     "validate_response_body_append", "append_response_body_to_engine", "append_response_body_chunk_internal",
     "msconnector_runtime_transaction_append_response_body_chunk",
@@ -379,7 +380,7 @@ static int prepare_counter(msconnector_runtime *runtime, msconnector_runtime_tra
     runtime->config.enable = response ? MSCONNECTOR_BOOL_ON : MSCONNECTOR_BOOL_OFF;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_STREAMING;
     runtime->body_policy.response_body_mode = MSCONNECTOR_BODY_MODE_STREAMING;
-    atomic_flag_clear(&runtime->operation_lock);
+    if (fixture_runtime_lock_init(runtime) != 0) return 0;
     if (msconnector_transaction_contract_init(&tx->contract, profile,
             "counter", "common", "fixture", MSCONNECTOR_TRANSACTION_MODE_SAFE, 1U) != 0) return 0;
     for (enum msconnector_phase phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;

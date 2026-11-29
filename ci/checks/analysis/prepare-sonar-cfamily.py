@@ -598,6 +598,12 @@ def compile_unit(
                 source, obj, capture.includes, capture.headers
             )
             if (
+                source == capture.suite
+                / "modsecurity_connector_tests/runtime_parallel_transactions_probe.c"
+            ):
+                runtime = capture.product / "common/runtime/msconnector_runtime.c"
+                arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
+            if (
                 source
                 == capture.suite
                 / "adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c"
