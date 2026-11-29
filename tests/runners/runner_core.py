@@ -411,6 +411,23 @@ def load_case(path: str | Path) -> Mapping[str, Any]:
     return case
 
 
+def runtime_case_id(case: Mapping[str, Any], path: str | Path) -> str:
+    """Bind registered native fixtures to their catalog ID, preserving YAML names."""
+    case_path = Path(path).resolve(strict=True)
+    catalog_root = Path(__file__).resolve().parents[1] / "cases/no-crs-baseline"
+    if not case_path.is_relative_to(catalog_root):
+        return str(case["name"])
+    catalog = json.loads((catalog_root / "catalog.json").read_text(encoding="utf-8"))
+    matches = [
+        entry["case_id"] for entry in catalog["cases"]
+        if entry.get("runner_case")
+        and (catalog_root / entry["runner_case"]).resolve(strict=True) == case_path
+    ]
+    if len(matches) > 1:
+        raise ValueError(f"native fixture has multiple catalog identities: {case_path}")
+    return str(matches[0]) if matches else str(case["name"])
+
+
 def validate_case(case: Mapping[str, Any], path: Path | None = None) -> None:
     where = f" in {path}" if path is not None else ""
     _validate_case_metadata(case, where)
