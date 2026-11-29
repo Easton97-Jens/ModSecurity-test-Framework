@@ -17,7 +17,7 @@ ACCESSOR = "3f0ada7c405a54a28462359711f800ff4e18d0f2bb205b217fb5dfac82a05e0a"
 
 
 def load(name, relative):
-    module = load_source(ROOT / relative)
+    module = load_source(source_path(relative, root=ROOT))
     return module
 
 
@@ -49,13 +49,13 @@ class MimePreparationTests(unittest.TestCase):
         self.accessor = self.external / "selected-mime-accessor.cpp"
         self.accessor.write_bytes(self.accessor_bytes)
         self.destination = self.source / "ci/runtime/lifecycle/native-lifecycle-sdk-mime.cpp"
-        self.maintained_before = {relative: hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
+        self.maintained_before = {relative: hashlib.sha256(source_path(relative, root=ROOT).read_bytes()).hexdigest()
                                   for relative in (PRODUCER, CAPTURE)}
         self.addCleanup(self.assert_maintained_sources_unchanged)
 
     def assert_maintained_sources_unchanged(self):
         self.assertEqual(self.maintained_before,
-                         {relative: hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
+                         {relative: hashlib.sha256(source_path(relative, root=ROOT).read_bytes()).hexdigest()
                           for relative in self.maintained_before})
 
     def extend(self):
@@ -63,7 +63,7 @@ class MimePreparationTests(unittest.TestCase):
 
     def test_exact_mime_and_constructor_overlays_bind_actual_source_bytes(self):
         receipt = self.extend()
-        self.assertEqual(Path(self.producer.__file__), ROOT / PRODUCER)
+        self.assertEqual(Path(self.producer.__file__), source_path(PRODUCER, root=ROOT))
         self.assertEqual(receipt["collector_before_sha256"], OBSERVER)
         self.assertEqual(receipt["collector_after_sha256"], hashlib.sha256(self.collector.read_bytes()).hexdigest())
         self.assertEqual(receipt["accessor_source_sha256"], ACCESSOR)

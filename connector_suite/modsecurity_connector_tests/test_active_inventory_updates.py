@@ -271,7 +271,7 @@ class InventoryMaintenanceTests(unittest.TestCase):
               mock.patch.object(actions, "update_workflow_references"),
               mock.patch.object(actions, "update_documentation_references")):
             with self.assertRaises(updates.InventoryUpdateError):
-                actions.apply_candidate(root, {})
+                actions.apply_candidate(root, {"actions": {}, "tools": {}})
         self.assertEqual(path.read_bytes(), b"trusted primary\n")
         self.assertEqual((root / updates.INVENTORY).read_bytes(), foreign)
         self.assertEqual((root / updates.ARCHIVE).read_bytes(), old_archive)
