@@ -98,6 +98,9 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
                                       "client_event_monotonic": start + 2, "observation_monotonic": start + 3}}
                 if name == "target" and scenario == "upstream-reset":
                     upstream[path].update(eos_sent=False, upstream_aborted=True)
+        if protocol == "h2":
+            client.append({"event": "debug_observation", "name": "target", "alpn": "h2",
+                           "observation": "ALPN: server accepted h2"})
         if scenario in {"multiplex", "strict", "upstream-reset"}:
             peer_start = next(row for row in native if row["transaction_id"] == "native-transaction-1")
             native.remove(peer_start)
@@ -169,7 +172,7 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
 
     def test_corrupted_independent_witnesses_are_rejected(self):
         mutations = {
-            "missing request": lambda d: d["client.jsonl"].pop(),
+            "missing request": lambda d: d["client.jsonl"].remove(next(row for row in d["client.jsonl"] if row["event"] == "request_started" and row["name"] == "followup")),
             "client writer failure": lambda d: d["client.jsonl"][0].update(debug_failure=True),
             "zero client cases": lambda d: d["client.jsonl"].clear(),
             "connection crossover": lambda d: d["client.jsonl"][7].update(conn_id=99),
@@ -179,6 +182,10 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
             "duplicated transaction": lambda d: d["access.jsonl"][1].update(transaction_id="native-transaction-0"),
             "server connection mismatch": lambda d: d["access.jsonl"][1].update(connection_id="99"),
             "server ALPN mismatch": lambda d: d["access.jsonl"][0].update(alpn="http/1.1"),
+            "missing server ALPN": lambda d: d["access.jsonl"][0].pop("alpn"),
+            "missing client ALPN": lambda d: d["client.jsonl"].pop(),
+            "client ALPN mismatch": lambda d: d["client.jsonl"][-1].update(alpn="http/1.1"),
+            "incomplete peer capture": lambda d: d["client.jsonl"].remove(next(row for row in d["client.jsonl"] if row["event"] == "completed" and row["name"] == "peer")),
             "server status mismatch": lambda d: d["access.jsonl"][0].update(status=403),
             "native transaction crossover": lambda d: d["native-events.jsonl"][2].update(transaction_id="native-transaction-0"),
             "native stream mismatch": lambda d: d["native-events.jsonl"][0].update(stream_id="99"),
@@ -208,6 +215,75 @@ class ProtocolAcceptanceContractTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 case_id, run, data = self.evidence()
                 mutate(data)
+                self.write(case_id, run, data)
+                with self.assertRaises(ValueError):
+                    contract.validate_bundle(self.bundle, case_id, run)
+
+    def test_detached_h2_completion_uses_its_original_stream_connection(self):
+        case_id, run, data = self.evidence()
+        target = next(row for row in data["client.jsonl"]
+                      if row["event"] == "completed" and row["name"] == "target")
+        target.update(conn_id=-1, stream_id=1, xfer_id=1, bytes=45, num_connects=0)
+        self.write(case_id, run, data)
+        result = contract.validate_bundle(self.bundle, case_id, run)
+        self.assertEqual(result["client_connection_id"], 0)
+        self.assertEqual(target["conn_id"], -1)
+
+    def test_recorded_h2_reset_attribution_survives_detached_completion(self):
+        path = "/acceptance/recorded-run/target"
+        rows = [
+            {"event": "request_started", "name": "target", "path": path,
+             "monotonic_ns": 386228192559501},
+            {"event": "debug_observation", "name": "target", "stream_id": 3, "conn_id": 0,
+             "monotonic_ns": 386228213093010,
+             "observation": "[HTTP/2] [3] OPENED stream for https://127.0.0.1:40725" + path},
+            {"event": "completed", "name": "target", "stream_id": 3, "conn_id": -1,
+             "monotonic_ns": 386228223210621, "xfer_id": 1, "bytes": 45,
+             "curl_code": 92, "http_version": 3, "num_connects": 0},
+        ]
+        _, _, completion, connection = contract._client_lifetime(rows, rows, path, "h2")
+        self.assertEqual(connection, 0)
+        self.assertEqual(completion["conn_id"], -1)
+        self.assertEqual(completion["stream_id"], 3)
+        self.assertEqual(completion["xfer_id"], 1)
+
+    def test_detached_h2_completion_requires_one_current_matching_opening(self):
+        for corrupt in ("missing", "duplicate", "stale time", "late time", "stale order",
+                        "crossed role", "crossed stream", "missing stream", "unknown connection",
+                        "wrong positive connection", "unobserved opening", "missing completion connection"):
+            with self.subTest(corrupt=corrupt):
+                case_id, run, data = self.evidence()
+                rows = data["client.jsonl"]
+                opening = next(row for row in rows if row["name"] == "target"
+                               and row["event"] == "debug_observation" and "stream_id" in row)
+                target = next(row for row in rows
+                              if row["event"] == "completed" and row["name"] == "target")
+                target.update(conn_id=-1, stream_id=opening["stream_id"])
+                if corrupt == "missing":
+                    rows.remove(opening)
+                elif corrupt == "duplicate":
+                    rows.insert(rows.index(opening), copy.deepcopy(opening))
+                elif corrupt == "stale time":
+                    opening["monotonic_ns"] = 1
+                elif corrupt == "late time":
+                    opening["monotonic_ns"] = target["monotonic_ns"]
+                elif corrupt == "stale order":
+                    rows.remove(opening)
+                    rows.insert(0, opening)
+                elif corrupt == "crossed role":
+                    opening["name"] = "peer"
+                elif corrupt == "crossed stream":
+                    target["stream_id"] = 99
+                elif corrupt == "missing stream":
+                    target.pop("stream_id")
+                elif corrupt == "unknown connection":
+                    opening["conn_id"] = -1
+                elif corrupt == "wrong positive connection":
+                    target["conn_id"] = 99
+                elif corrupt == "unobserved opening":
+                    opening["observation"] = "[HTTP/2] [1] guessed stream"
+                else:
+                    target.pop("conn_id")
                 self.write(case_id, run, data)
                 with self.assertRaises(ValueError):
                     contract.validate_bundle(self.bundle, case_id, run)

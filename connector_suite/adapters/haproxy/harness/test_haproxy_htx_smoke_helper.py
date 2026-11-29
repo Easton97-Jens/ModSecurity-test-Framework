@@ -88,6 +88,7 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
                 [str(RUNTIME_PATH)],
                 env={
                     **os.environ,
+                    "CONNECTOR_ROOT": str(connector_root()),
                     "FRAMEWORK_ROOT": str(root / "missing-framework"),
                     "HAPROXY_BIN": str(fake_haproxy),
                     "RUNTIME_ROOT": str(runtime_root),
@@ -99,6 +100,53 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
             )
             self.assertEqual(completed.returncode, 77)
             self.assertIn("Framework root is not an existing directory", completed.stderr)
+
+    def test_parent_version_contract_reaches_the_binary_dependency_guard(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [str(RUNTIME_PATH)],
+                env={
+                    **os.environ,
+                    "CONNECTOR_ROOT": str(connector_root()),
+                    "FRAMEWORK_ROOT": str(FRAMEWORK_ROOT_PATH),
+                    "PYTHON": sys.executable,
+                    "HAPROXY_BIN": str(root / "missing-haproxy"),
+                    "RUNTIME_ROOT": str(root / "runtime"),
+                    "BUILD_ROOT": str(root / "build"),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            self.assertEqual(completed.returncode, 77, completed.stderr)
+            self.assertIn("patched HAProxy binary is not executable", completed.stderr)
+            self.assertFalse((root / "runtime").exists())
+
+    def test_missing_parent_version_contract_is_a_harness_blocker(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [str(RUNTIME_PATH)],
+                env={
+                    **os.environ,
+                    "CONNECTOR_ROOT": str(root),
+                    "FRAMEWORK_ROOT": str(FRAMEWORK_ROOT_PATH),
+                    "PYTHON": sys.executable,
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            self.assertEqual(completed.returncode, 77, completed.stderr)
+            self.assertIn("HTX version contract parser is missing under CONNECTOR_ROOT", completed.stderr)
+            self.assertIn(str(root / "connectors/haproxy/htx-overlay/version_contract.py"), completed.stderr)
 
     def test_phase2_upstream_profile_is_isolated_from_ordinary_requests(self) -> None:
         self.assertEqual(

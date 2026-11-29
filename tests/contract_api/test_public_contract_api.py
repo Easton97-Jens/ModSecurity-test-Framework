@@ -178,6 +178,19 @@ class PublicContractApiTests(unittest.TestCase):
         yaml_cases = contracts.load_test_catalog(catalog="framework-yaml")
         self.assertEqual(len(all_cases["test_ids"]), 350)
         self.assertEqual(len(yaml_cases["test_ids"]), 200)
+        legacy_phase3_id = (
+            "yaml:tests:cases:no-crs-baseline:full-lifecycle:phase3_deny_before_commit"
+        )
+        phase3_fixture = next(record for record in yaml_cases["tests"]
+                              if record["framework_test_id"] == legacy_phase3_id)
+        self.assertEqual(phase3_fixture["phase"], 3)
+        self.assertEqual(phase3_fixture["expectation"], {
+            "kind": "intervention", "action": "deny", "http_status": 403,
+        })
+        self.assertEqual(phase3_fixture["sources"], [{
+            "kind": "yaml_case",
+            "path": "tests/cases/no-crs-baseline/full-lifecycle/phase3_deny_before_commit.yaml",
+        }])
         native_reject = next(record for record in yaml_cases["tests"]
                              if record["framework_test_id"] == "no-crs-baseline:phase4_body_reject")
         self.assertIn(

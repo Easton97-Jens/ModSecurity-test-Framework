@@ -176,6 +176,25 @@ def _client_lifetime(rows, events, path, protocol):
     require(type(start) is int and type(end) is int and 0 < start < end, "client monotonic lifetime required")
     require(ended[0].get("http_version") == (30 if protocol == "h3" else 3), "client protocol fallback")
     connection = ended[0].get("conn_id")
+    if protocol == "h2" and type(connection) is int and connection == -1:
+        # libcurl may detach a completed transfer from its still-live connection.
+        # Retain only an independently recorded opening of this exact stream.
+        openings = [row for row in events
+                    if row.get("event") == "debug_observation" and "stream_id" in row]
+        require(len(openings) == 1, "detached transfer requires one observed stream opening")
+        opening = openings[0]
+        stream = ended[0].get("stream_id")
+        require(type(stream) is int and stream >= 0 and opening.get("stream_id") == stream,
+                "detached transfer stream differs from its observed opening")
+        witness = opening.get("observation")
+        require(isinstance(witness, str) and re.search(
+                    r"\[HTTP/2\]\s*\[" + str(stream) + r"\] OPENED stream(?:\s|$)", witness),
+                "detached transfer lacks an original HTTP/2 stream-opening witness")
+        observed = opening.get("monotonic_ns")
+        require(type(observed) is int and start <= observed < end
+                and rows.index(begun[0]) < rows.index(opening) < rows.index(ended[0]),
+                "detached transfer opening is outside its request lifetime")
+        connection = opening.get("conn_id")
     require(type(connection) is int and connection >= 0, "actual libcurl connection identity required")
     return start, end, ended[0], connection
 
@@ -268,6 +287,10 @@ def _client(rows, paths, protocol, scenario):
         alpn = [row["alpn"] for row in events if "alpn" in row]
         require(not alpn if protocol == "h2c" else not alpn or set(alpn) == {protocol}, "client ALPN mismatch")
         _client_cancellation(events, name, scenario, completion)
+    if protocol == "h2":
+        require(any(row.get("event") == "debug_observation" and row.get("alpn") == "h2"
+                    and row.get("name") in paths for row in rows),
+                "client TLS connection requires an observed ALPN h2 negotiation")
     _client_overlap(rows, paths, connections, streams, starts, ends, opened)
     if scenario in {"strict", "upstream-reset"}:
         _client_reset_overlap(rows, reset_source, opened, ends)

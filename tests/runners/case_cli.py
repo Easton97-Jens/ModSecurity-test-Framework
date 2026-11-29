@@ -630,6 +630,58 @@ def case_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def emit_child_result(args: argparse.Namespace) -> int:
+    """Forward one intact child row only when it belongs to the invocation."""
+    case_path = Path(args.case)
+    case_id = str(load_case(case_path)["name"])
+    root = Path(args.output_root)
+    row = json.loads(_request_artifact(Path(args.result), root, 1024 * 1024))
+    if not isinstance(row, dict):
+        raise ValueError(f"{case_id}: child result must be a JSON object")
+    if (
+        any(row.get(field) != case_id for field in ("case_id", "name", "case"))
+        or row.get("path") != args.case
+        or row.get("executed_connector") != args.connector
+    ):
+        raise ValueError(f"{case_id}: child result has a conflicting case identity")
+    status = row.get("status")
+    if status != args.status and (status, args.status) != ("not_executable", "pass"):
+        raise ValueError(f"{case_id}: child result status conflicts with the child exit status")
+
+    if args.run_id:
+        context = {"case_id": case_id, "run_id": args.run_id,
+                   "source_revision": args.source_revision}
+        validate_result_context(context)
+        if status == "pass" or row.get("transaction_id"):
+            try:
+                validate_result_binding(row)
+            except ValueError as exc:
+                raise ValueError(f"{case_id}: {exc}") from exc
+            if row.get("evidence_identity") != "bound":
+                raise ValueError(f"{case_id}: child result must have bound evidence")
+            if row.get("transaction_ids") != [row["transaction_id"]]:
+                raise ValueError(f"{case_id}: child result has conflicting transaction IDs")
+            if any(row.get(field) != value for field, value in context.items()):
+                raise ValueError(f"{case_id}: child result belongs to another run or source revision")
+        else:
+            if any(row.get(field) for field in ("request_id", "transaction_ids")):
+                raise ValueError(f"{case_id}: child result has incomplete request/transaction identity")
+            if any(row.get(field) != value for field, value in context.items()):
+                raise ValueError(f"{case_id}: child result belongs to another run or source revision")
+
+    status_path = Path(args.result).with_name("observed-status.txt")
+    if status_path.exists() or status_path.is_symlink():
+        observed_status = _request_artifact(status_path, root, 16).strip()
+        if observed_status and re.fullmatch(rb"[0-9]{3}", observed_status) is None:
+            raise ValueError(f"{case_id}: invalid observed HTTP status")
+        actual_status = int(observed_status) if observed_status else None
+        if row.get("actual_status") != actual_status:
+            raise ValueError(f"{case_id}: child result conflicts with the observed HTTP status")
+
+    print(status, json.dumps(row, sort_keys=True))
+    return 0
+
+
 def _request_artifact(path: Path, output_root: Path, maximum: int) -> bytes:
     """Read one bounded regular run artifact without following path links."""
     root = output_root.resolve(strict=True)
@@ -895,8 +947,31 @@ def write_summary_text(entries: list[dict[str, object]], path: Path) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
+def _check_attempt_identities(entries: list[dict[str, object]]) -> None:
+    sources = {}
+    transactions = set()
+    requests = set()
+    for entry in entries:
+        case_id, case_path = entry.get("case_id"), entry.get("path")
+        if not isinstance(case_id, str) or not case_id or not isinstance(case_path, str) or not case_path:
+            raise ValueError("attempt requires a selected case ID and source path")
+        if sources.setdefault(case_id, case_path) != case_path:
+            raise ValueError(f"{case_id}: different selected sources share a case ID")
+        if not entry.get("transaction_id"):
+            continue
+        binding = validate_result_binding(entry)
+        transaction = (binding["run_id"], binding["transaction_id"])
+        request = (binding["run_id"], binding["request_id"])
+        if transaction in transactions or request in requests:
+            raise ValueError(f"{case_id}: duplicate request or transaction ID")
+        transactions.add(transaction)
+        requests.add(request)
+
+
 def summarize_results(args: argparse.Namespace) -> int:
     entries = read_jsonl(Path(args.input_jsonl))
+    if getattr(args, "reject_duplicate_attempts", False):
+        _check_attempt_identities(entries)
     summary = {args.connector: connector_summary(args, entries)}
     cases = summary[args.connector]["cases"]
     expected_cases = getattr(args, "expected_case", [])
@@ -1065,6 +1140,18 @@ def build_parser() -> argparse.ArgumentParser:
         info_parser.add_argument("--" + field.replace("_", "-"), default="")
     info_parser.set_defaults(func=case_info)
 
+    child_parser = subparsers.add_parser(
+        "emit-child-result", help="validate a child runner result and emit its status and JSON"
+    )
+    child_parser.add_argument("--case", required=True)
+    child_parser.add_argument("--connector", required=True, choices=CONNECTOR_CHOICES)
+    child_parser.add_argument("--status", required=True, choices=("pass", "fail", "blocked"))
+    child_parser.add_argument("--result", required=True)
+    child_parser.add_argument("--output-root", required=True)
+    child_parser.add_argument("--run-id", default="")
+    child_parser.add_argument("--source-revision", default="")
+    child_parser.set_defaults(func=emit_child_result)
+
     window_parser = subparsers.add_parser("request-window", help="bind a host event interval around one actual request")
     window_parser.add_argument("--phase", required=True, choices=("begin", "end"))
     window_parser.add_argument("--case", required=True)
@@ -1083,6 +1170,7 @@ def build_parser() -> argparse.ArgumentParser:
     summarize_parser.add_argument("--input-jsonl", required=True)
     summarize_parser.add_argument("--expected-case", action="append", default=[])
     summarize_parser.add_argument("--expected-count", type=int)
+    summarize_parser.add_argument("--reject-duplicate-attempts", action="store_true")
     summarize_parser.add_argument("--summary-json", required=True)
     summarize_parser.add_argument("--summary-text", required=True)
     summarize_parser.add_argument("--import-status-file")

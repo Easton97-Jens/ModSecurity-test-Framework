@@ -1,4 +1,4 @@
-name: phase3_deny_before_commit_fixture
+name: phase3_deny_before_commit
 title: Declarative phase-3 denial before headers are committed
 category: no-crs-full-lifecycle
 portable: true

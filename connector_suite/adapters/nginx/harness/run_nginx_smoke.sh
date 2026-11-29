@@ -1294,9 +1294,18 @@ run_all_cases() {
     done
 
     set --
-    for case_path in $cases; do
-        set -- "$@" --expected-case "$(basename "$case_path" .yaml)"
-    done
+    while IFS= read -r case_path; do
+        case_id=$("$PYTHON_BIN" -c '
+import sys
+
+from modsecurity_test_framework.runners.runner_core import load_case
+
+print(load_case(sys.argv[1])["name"])
+' "$case_path") || fail "cannot resolve selected case ID: $case_path"
+        set -- "$@" --expected-case "$case_id"
+    done <<EOF
+$cases
+EOF
     "$PYTHON_BIN" "$CASE_CLI" summarize-results "$@" \
         --connector nginx \
         --input-jsonl "$results_jsonl" \
