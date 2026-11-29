@@ -57,4 +57,3 @@ Fresh terminal HTX lifecycle required for runtime acceptance. / Für die Laufzei
 ## Finaler Diff- und Review-Status
 
 Local commit only. No push/PR/merge. Parent gitlink disposition: unchanged. MRTS impact: default_read_only.
-
