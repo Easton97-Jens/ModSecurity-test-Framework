@@ -69,6 +69,23 @@ static size_t receive(char *data, size_t size, size_t count, void *userdata) {
   }
   return output_failed ? CURL_WRITEFUNC_ERROR : n;
 }
+static void received_reset(const struct request *r, const char *observation,
+                           long stream, unsigned int reset_code, curl_off_t conn) {
+  const struct request *observed = NULL;
+  for(size_t i = 0; i < 3; ++i) {
+    const struct request *candidate = &r->siblings[i];
+    curl_off_t candidate_conn = -1;
+    if(candidate->easy && candidate->stream_id == stream &&
+       curl_easy_getinfo(candidate->easy, CURLINFO_CONN_ID, &candidate_conn) == CURLE_OK &&
+       candidate_conn == conn) observed = candidate;
+  }
+  if(observed) {
+    begin("debug_observation", observed);
+    printf(",\"reset_stream_id\":%ld,\"reset_error_code\":%u,\"conn_id\":%" CURL_FORMAT_CURL_OFF_T,
+           stream, reset_code, conn);
+    printf(",\"reset_observation\":"); quoted(observation); finish();
+  }
+}
 static int debug_text(CURL *easy, curl_infotype type, const char *data, size_t size, void *userdata) {
   struct request *r = userdata;
   char line[512];
@@ -83,22 +100,9 @@ static int debug_text(CURL *easy, curl_infotype type, const char *data, size_t s
   p = strstr(line, "[HTTP/2] [");
   if(p && sscanf(p, "[HTTP/2] [%ld] <- FRAME[RST_STREAM, len=4, flags=0, error=%u]",
                  &stream, &reset_code) == 2) {
-    struct request *observed = NULL;
     if(curl_easy_getinfo(easy, CURLINFO_CONN_ID, &conn) != CURLE_OK || conn < 0)
       return 0;
-    for(size_t i = 0; i < 3; ++i) {
-      struct request *candidate = &r->siblings[i];
-      curl_off_t candidate_conn = -1;
-      if(candidate->easy && candidate->stream_id == stream &&
-         curl_easy_getinfo(candidate->easy, CURLINFO_CONN_ID, &candidate_conn) == CURLE_OK &&
-         candidate_conn == conn) observed = candidate;
-    }
-    if(observed) {
-      begin("debug_observation", observed);
-      printf(",\"reset_stream_id\":%ld,\"reset_error_code\":%u,\"conn_id\":%" CURL_FORMAT_CURL_OFF_T,
-             stream, reset_code, conn);
-      printf(",\"reset_observation\":"); quoted(p); finish();
-    }
+    received_reset(r, p, stream, reset_code, conn);
   }
   p = strstr(line, "] [");
   if(p && (strstr(line, "[HTTP/2]") || strstr(line, "[HTTP/3]")) &&

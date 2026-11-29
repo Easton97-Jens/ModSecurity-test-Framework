@@ -231,6 +231,28 @@ def _received_h2_reset(events, stream, connection, code, reset_source):
             "received HTTP/2 reset frame must precede its stream error")
 
 
+def _client_reset_code(witness, name, scenario, protocol, stream, completion):
+    needs_frame = False
+    witness = witness if isinstance(witness, str) else ""
+    match = re.fullmatch(r"HTTP/([23]) stream (\d+) reset by server \(error (0x[0-9a-fA-F]+) [A-Z0-9_]+\)",
+                         witness)
+    modern = re.fullmatch(r"HTTP/2 stream (\d+) was not closed cleanly: [A-Z0-9_]+ \(err (\d+)\)", witness)
+    require(name == "target" and scenario in {"strict", "upstream-reset"}
+            and (match is not None or modern is not None),
+            "unexpected client failure or reset identity mismatch")
+    if match is not None:
+        require(int(match[1]) == (3 if protocol == "h3" else 2) and int(match[2]) == stream,
+                "server reset protocol or stream mismatch")
+        code = int(match[3], 16)
+    else:
+        require(protocol == "h2" and int(modern[1]) == stream and completion.get("curl_code") == 92,
+                "HTTP/2 stream error attribution mismatch")
+        code = int(modern[2])
+        needs_frame = True
+    require(0 < code <= 0xffffffff, "nonzero HTTP/2 or HTTP/3 reset code required")
+    return code, needs_frame
+
+
 def _client_reset(events, name, scenario, protocol, stream, completion, connection):
     failures = [row for row in events if row.get("debug_failure")]
     reset_witnesses = []
@@ -238,23 +260,9 @@ def _client_reset(events, name, scenario, protocol, stream, completion, connecti
     needs_frame = False
     reset_codes = set()
     for row in failures:
-        witness = row["debug_failure"] if isinstance(row["debug_failure"], str) else ""
-        match = re.fullmatch(r"HTTP/([23]) stream (\d+) reset by server \(error (0x[0-9a-fA-F]+) [A-Z0-9_]+\)",
-                             witness)
-        modern = re.fullmatch(r"HTTP/2 stream (\d+) was not closed cleanly: [A-Z0-9_]+ \(err (\d+)\)", witness)
-        require(name == "target" and scenario in {"strict", "upstream-reset"}
-                and (match is not None or modern is not None),
-                "unexpected client failure or reset identity mismatch")
-        if match is not None:
-            require(int(match[1]) == (3 if protocol == "h3" else 2) and int(match[2]) == stream,
-                    "server reset protocol or stream mismatch")
-            code = int(match[3], 16)
-        else:
-            require(protocol == "h2" and int(modern[1]) == stream and completion.get("curl_code") == 92,
-                    "HTTP/2 stream error attribution mismatch")
-            code = int(modern[2])
-            needs_frame = True
-        require(0 < code <= 0xffffffff, "nonzero HTTP/2 or HTTP/3 reset code required")
+        code, frame_required = _client_reset_code(
+            row["debug_failure"], name, scenario, protocol, stream, completion)
+        needs_frame = needs_frame or frame_required
         reset_codes.add(code)
         if row.get("event") == "debug_observation":
             reset_witnesses.append(row["debug_failure"])
