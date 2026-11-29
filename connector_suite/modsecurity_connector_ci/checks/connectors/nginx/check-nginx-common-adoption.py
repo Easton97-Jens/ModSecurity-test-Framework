@@ -330,7 +330,10 @@ HEADER_RESPONSE_HEADER_COLLECTION_LOCATION_PREFIX_CONTRACT_PATTERN = re.compile(
     r'\.\s*headers\s*\.\s*part\s*;\s*'
     r'ngx_table_elt_t\s*\*\s*data\s*=\s*part\s*->\s*elts\s*;\s*'
     r'const\s+ngx_table_elt_t\s*\*\s*header\s*;\s*'
-    r'ngx_str_t\s+key\s*,\s*value\s*;\s*'
+    # One declaration per identifier (Sonar c:S1659) or the original
+    # combined declaration; both declare exactly the two inspected copies.
+    r'(?:ngx_str_t\s+key\s*;\s*ngx_str_t\s+value\s*;'
+    r'|ngx_str_t\s+key\s*,\s*value\s*;)\s*'
     r'ngx_uint_t\s+i\s*;\s*'
     r'for\s*\(\s*i\s*=\s*0\s*;\s*'
     r'ngx_http_modsecurity_headers_out\s*\[\s*i\s*\]\s*\.\s*name\s*\.\s*len\s*;\s*'
