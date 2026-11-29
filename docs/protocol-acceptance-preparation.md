@@ -107,10 +107,17 @@ remain required. Preparation evidence and later full acceptance are separate.
 
 ## Separate non-NGINX H2 registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **56** additional
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **60** additional
 opt-in IDs, separately from the 25 NGINX IDs and the 100 standard cases.
 Each prefix below has eight suffixes: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
+
+The two Envoy prefixes additionally expose `phase2_allow` and `phase4_off`.
+The legitimate POST must arrive byte-for-byte at the approved upstream. The
+Off case selects its own `envoy-h2-off.conf` ruleset and verifies passive P4
+body rule `1100399` on the retained target. Use `--late-action-policy off`
+for direct ext_proc. Successful Envoy entities have independent SHA-256
+client digests, including the 33-byte Strict body before the stream reset.
 
 | Prefix | Selected profile | Executable Framework adapter |
 | --- | --- | --- |
@@ -125,7 +132,7 @@ Each prefix below has eight suffixes: `allow`, `phase1`, `phase2`, `phase3`,
 The original 32 IDs remain selected. The three separate profile paths add
 24 IDs; registration does not imply a successful host run. Together with the
 25 NGINX IDs and eight existing H2/H3 neighbour checks, the preparation scope
-contains 89 requested host executions and 85 distinct bare case IDs, plus three
+contains 93 requested host executions and 89 distinct bare case IDs, plus three
 separately counted Apache H1 regressions. Four NGINX names occur in both driver
 catalogs; their driver contracts and traffic variants must be stated explicitly.
 Repeated executions are not additional unique cases.
