@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "91fb0364980de3841c474b8d8ee06a9062d94df0240d21a8e191d68cf3574de0",
+  "inventory_sha256": "4e0a45f150c456c1b72766a6a6388d1b01e459ff7b9e0970bad6baa2f46f6312",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8803,
+  "on_demand_definition_count": 8804,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4389,6 +4389,7 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_measures_every_allowed_entity_prefix_without_claiming_truncation",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_measured_deny_rejects_body_completion_and_transport_corruption",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_full_entity_reset_and_collector_projection_keep_measurement",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_canonical_entity_metadata_passes_redaction_and_reopens_original_bytes",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_failed_off_case_without_proof_remains_canonical_failure",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_binds_native_transaction_to_window_before_and_after_projection",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_rejects_missing_ambiguous_or_repeated_audit_transactions",
@@ -4397,7 +4398,7 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_redacted_audit_projection_remains_bound_after_source_scrub"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_off_proof.py",
-      "source_sha256": "27cb2952052f7584ed3c961f28c0961e7698913a8206b3145409dc684647dc4f"
+      "source_sha256": "cf182e400a4e45c86b7506322e1818849b18864b3c3814800ebc066435fd1427"
     },
     {
       "contains_selected_definitions": [],

@@ -159,3 +159,11 @@ explicit `off` alongside historical `minimal`, `safe` and `strict`. The case
 CLI preserves this mode from native metadata. Unknown modes remain rejected;
 the schema change does not qualify a host intervention or infer an action.
 Canonical case normalization also retains explicit `off` from that metadata.
+
+Canonical Off proofs name the original response artifact `client_entity_artifact`
+in their file and digest maps. Raw ingress retains its native `body` key; the
+collector verifies it before projection. The projected verifier requires the
+alias in both maps, rejects duplicate or missing names, and reopens the original
+entity for digest and expected-byte verification. The source publisher's payload
+filter remains unchanged. Sentinel and deny regression cases pass the real
+source-payload validator and reject altered original bytes or claimed digests.

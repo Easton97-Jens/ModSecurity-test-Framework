@@ -426,6 +426,18 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
            allow_collector_projection: bool = False, source_revision: str | None = None) -> None:
     """Validate original artifacts and the mode-specific native decision contract."""
     _verify_identity(proof, case_id, run_id, allow_collector_projection)
+    # Canonical receipts use a metadata name admitted by the payload filter.
+    # Reopen the same original artifact under its raw proof name internally.
+    if "projection_version" in proof or any("client_entity_artifact" in proof.get(field, {}) for field in ("files", "hashes")):
+        if not allow_collector_projection or proof.get("projection_version") != 1:
+            raise ValueError("entity artifact requires collector projection")
+        proof = dict(proof)
+        for field in ("files", "hashes"):
+            values = dict(proof[field])
+            if "client_entity_artifact" not in values or "body" in values:
+                raise ValueError("ambiguous or missing projected entity artifact")
+            values["body"] = values.pop("client_entity_artifact")
+            proof[field] = values
     root = _authority_root(proof, authority, allow_collector_projection)
     paths, data = _read_artifacts(proof, case_id, root)
     _verify_pause(proof, paths, data)

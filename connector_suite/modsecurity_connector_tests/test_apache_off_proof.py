@@ -26,6 +26,8 @@ class ApacheOffProofTests(unittest.TestCase):
             path.write_bytes(raw)
             projected["files"][name] = str(path)
             projected["hashes"][name] = digest(raw)
+        for field in ("files", "hashes"):
+            projected[field]["client_entity_artifact"] = projected[field].pop("body")
         return projected
 
     def test_sentinel_rejects_target_intervention_before_projection(self):
@@ -199,6 +201,8 @@ class ApacheOffProofTests(unittest.TestCase):
                         proof["hashes"]["audit"] = digest(raw)
                         proof.update(projection_version=1, projection_producer="apache_off_collector_v1",
                                      original_hashes=original)
+                        for field in ("files", "hashes"):
+                            proof[field]["client_entity_artifact"] = proof[field].pop("body")
                         for item in events:
                             item["source_sha256"] = original["phase4"]
                     raw = "\n".join(json.dumps(item) for item in events).encode()
@@ -428,6 +432,67 @@ class ApacheOffProofTests(unittest.TestCase):
                                  "tests/schemas/no-crs-baseline/case-result.schema.json").read_text())
             self.assertEqual(no_crs.json_schema_errors(projected, schema["properties"]["apache_off_proof"]), [])
 
+    def test_canonical_entity_metadata_passes_redaction_and_reopens_original_bytes(self):
+        path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+        spec = importlib.util.spec_from_file_location("entity_metadata_collector", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        from tests.no_crs.test_no_crs_baseline import no_crs
+        schema = json.loads((Path(__file__).resolve().parents[2] /
+                             "tests/schemas/no-crs-baseline/case-result.schema.json").read_text())
+        for deny in (False, True):
+            with self.subTest(deny=deny), tempfile.TemporaryDirectory(
+                    dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+                root = Path(temp)
+                raw = self.proof(root, deny=deny)
+                (root / "apache-off-proof.json").write_text(json.dumps(raw))
+                projected = collector.collected_apache_off_proof(
+                    {"run_id": "run", "transaction_id": "tx", "request_id": "request-" + "1" * 32},
+                    "apache", raw["case_id"], root, root / "audit")
+                source = {"connector": "apache", "cases": [{"apache_off_proof": projected}]}
+                no_crs.validate_source_payload(source, {"connector": "apache"}, "source-result.json")
+                self.assertEqual(no_crs.json_schema_errors(
+                    projected, schema["properties"]["apache_off_proof"]), [])
+                for field in ("files", "hashes"):
+                    self.assertNotIn("body", projected[field])
+                    self.assertEqual(projected[field]["client_entity_artifact"], raw[field]["body"])
+                for mutation in ("old", "dual", "missing", "unknown", "mismatch", "hash"):
+                    candidate = copy.deepcopy(projected)
+                    for field in ("files", "hashes"):
+                        if mutation in {"old", "dual"}:
+                            candidate[field]["body"] = candidate[field]["client_entity_artifact"]
+                        if mutation in {"old", "missing"}:
+                            candidate[field].pop("client_entity_artifact")
+                        if mutation == "unknown":
+                            candidate[field]["unexpected_entity"] = candidate[field].pop("client_entity_artifact")
+                    if mutation == "mismatch":
+                        candidate["hashes"].pop("client_entity_artifact")
+                    if mutation == "hash":
+                        candidate["hashes"]["client_entity_artifact"] = "0" * 64
+                    with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                        verify(candidate, case_id=raw["case_id"], run_id="run", authority=root,
+                               allow_collector_projection=True)
+                    if mutation in {"old", "dual", "missing", "unknown", "mismatch"}:
+                        self.assertTrue(no_crs.json_schema_errors(
+                            candidate, schema["properties"]["apache_off_proof"]))
+                    if mutation in {"old", "dual"}:
+                        with self.assertRaises(no_crs.ContractError):
+                            no_crs.validate_source_payload(
+                                {"cases": [{"apache_off_proof": candidate}]}, {}, "source-result.json")
+                aliased_raw = copy.deepcopy(raw)
+                for field in ("files", "hashes"):
+                    aliased_raw[field]["client_entity_artifact"] = aliased_raw[field].pop("body")
+                with self.assertRaises(ValueError):
+                    verify_ingress(aliased_raw, audit_path=root / "audit", case_id=raw["case_id"],
+                                   run_id="run", authority=root)
+                Path(projected["files"]["client_entity_artifact"]).write_bytes(b"forged entity")
+                for refresh_hash in (False, True):
+                    if refresh_hash:
+                        projected["hashes"]["client_entity_artifact"] = digest(b"forged entity")
+                    with self.subTest(refresh_hash=refresh_hash), self.assertRaises(ValueError):
+                        verify(projected, case_id=raw["case_id"], run_id="run", authority=root,
+                               allow_collector_projection=True)
+
     def test_failed_off_case_without_proof_remains_canonical_failure(self):
         path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
         spec = importlib.util.spec_from_file_location("failed_off_collector", path)
@@ -620,6 +685,8 @@ class ApacheOffProofTests(unittest.TestCase):
             proof["hashes"]["phase4"] = digest(negative_raw)
             proof["files"]["audit"] = str(path)
             proof["hashes"]["audit"] = digest(raw)
+            for field in ("files", "hashes"):
+                proof[field]["client_entity_artifact"] = proof[field].pop("body")
             (root / "audit").write_bytes(b"source scrubbed")
             with self.assertRaisesRegex(ValueError, "raw Apache off ingress"):
                 verify(proof, case_id=proof["case_id"], run_id="run", authority=root)

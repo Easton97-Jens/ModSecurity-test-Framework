@@ -160,3 +160,12 @@ und `strict`. Die Case-CLI erhält diesen Modus aus nativen Metadaten. Unbekannt
 Modi bleiben abgewiesen; die Schemaänderung qualifiziert keine Hostintervention
 und leitet keine Aktion ab.
 Auch die kanonische Fallnormalisierung erhält explizites `off` aus diesen Metadaten.
+
+Kanonische Off-Belege benennen das originale Antwortartefakt in Datei- und
+Digestzuordnung als `client_entity_artifact`. Der rohe Eingang erhält seinen
+nativen Schlüssel `body`; der Collector prüft ihn vor der Projektion. Der
+Projektionsprüfer verlangt den Alias in beiden Zuordnungen, weist doppelte oder
+fehlende Namen ab und öffnet die Originalentity erneut für Digest- und
+Sollbyteprüfung. Der Payloadfilter des Source-Publishers bleibt unverändert.
+Sentinel- und Deny-Regressionen bestehen den echten Source-Payload-Validator und
+weisen veränderte Originalbytes oder behauptete Digests ab.

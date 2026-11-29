@@ -1928,6 +1928,8 @@ def collected_apache_off_proof(row, connector, case_id, allowed_source_root, aud
         write_runtime_artifact_text_atomic(allowed_source_root, path, serialized, "Apache off metadata projection")
         proof["files"][name] = str(path)
         proof["hashes"][name] = hashlib.sha256(serialized.encode()).hexdigest()
+    for field in ("files", "hashes"):
+        proof[field]["client_entity_artifact"] = proof[field].pop("body")
     verify(proof, case_id=case_id, run_id=str(row.get("run_id")),
            authority=allowed_source_root, allow_collector_projection=True,
            source_revision=row.get("source_revision"))
