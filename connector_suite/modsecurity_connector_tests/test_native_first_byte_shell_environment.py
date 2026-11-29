@@ -44,6 +44,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
                         NGINX_DOCROOT_PROJECTION_PARENT=str(self.root / "projections"),
                         NGINX_DOCROOT_PROJECTION_ROOT=str(self.root / "projections/batch-seed"),
                         APACHE_CASE_OUTPUT_ROOT=str(self.root / "stale unrelated build"),
+                        NO_CRS_RUN_ID="first-byte-shell-run", CONNECTOR_REVISION="a" * 40,
                         UNIT_CAPTURE=str(self.root / "capture.json"),
                         UNIT_WRAPPER=str(self.root / "wrapper.json"),
                         UNIT_VALIDATOR=str(self.root / "validator.json"), CDPATH=str(self.framework))
@@ -86,6 +87,33 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         self.assertIn("MODSECURITY_RULE_PREAMBLE_FILE=" + self.env["NO_CRS_RULES_FILE"], wrapper_args)
         self.assertIn("APACHE_CASE_OUTPUT_ROOT=" + self.env["HOST_RUNTIME_ROOT"], wrapper_args)
         self.assertFalse((self.root / "results/apache-first-byte-results.jsonl").exists())
+
+    def test_successful_apache_passes_its_observed_request_to_the_source_writer(self):
+        harness = self.harness("apache")
+        harness.write_text(
+            '#!/bin/sh\nset -eu\nmkdir -p "$LOG_DIR"\n'
+            'printf "{}\\n" > "$LOG_DIR/phase4.log"\n'
+            'printf "{}\\n" > "$FULL_LIFECYCLE_EVIDENCE_OUTPUT"\n'
+        )
+        writer = self.framework / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-first-byte-source-results.py"
+        writer.parent.mkdir(parents=True)
+        writer.write_text(
+            "import json, os, sys\nfrom pathlib import Path\n"
+            "Path(os.environ['UNIT_CAPTURE']).write_text(json.dumps(sys.argv[1:]))\n"
+        )
+        result = self.run_script("apache")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads((self.root / "capture.json").read_text())
+        expected = {
+            "--connector": "apache",
+            "--phase4-log": str(self.root / "host/apache-first-byte-logs/phase4.log"),
+            "--request-window": str(self.root / "host/apache-first-byte-logs/request-window.json"),
+            "--client-status-file": str(self.root / "host/apache-first-byte-logs/first-byte-status.txt"),
+            "--run-id": self.env["NO_CRS_RUN_ID"],
+            "--source-revision": self.env["CONNECTOR_REVISION"],
+        }
+        for name, value in expected.items():
+            self.assertEqual(arguments[arguments.index(name) + 1], value)
 
     def test_recording_nginx_boundary_retains_safe_mode_and_fresh_projection(self):
         self.harness("nginx")
