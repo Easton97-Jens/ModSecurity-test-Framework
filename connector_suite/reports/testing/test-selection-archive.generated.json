@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "90e1e4743a55237c64d507e981ea3c998ac9bddebaae74e4e4b0620d516c6413",
+  "inventory_sha256": "f4282a03d4bb1fdbf1024ec2f16ce6a3c309cdc760cfd9e989a3460a545c1e6c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8618,
+  "on_demand_definition_count": 8621,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8120,6 +8120,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_configtest_collection.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_explicit_contained_bundle_reference_survives_collection",
+        "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_native_invocation_retention_keeps_the_aggregate_bound",
         "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_bundle_references_require_authority_and_closed_existing_files",
         "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_actual_source_receipt_and_identity_survive_without_event",
         "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_target_path_fixture_metadata_is_retained_only_for_declared_cases",
@@ -8131,7 +8132,7 @@
         "modsecurity_connector_tests.test_nginx_configtest_collection.ConfigtestCollectionTest.test_closed_startup_probe_is_an_actual_request_not_configtest_only"
       ],
       "source": "tests/test_nginx_configtest_collection.py",
-      "source_sha256": "faf93243b2686d8fa847f72fe1586e2afd7ef6a880209e7834c7398042d35c05"
+      "source_sha256": "49d8476519d2464a7bfef0981f5f31fc4ef898113f9bf79285005dd8c5845122"
     },
     {
       "contains_selected_definitions": [],
@@ -8168,7 +8169,7 @@
         "modsecurity_connector_tests.test_nginx_configtest_driver.NativeParserInvocationTest.test_existing_four_tuple_without_receipt_remains_supported"
       ],
       "source": "tests/test_nginx_configtest_driver.py",
-      "source_sha256": "e9109594cdbdc706fdcc3ee5a2c4989fd2218910284699c998a4b5aa0b49d97a"
+      "source_sha256": "2619ba9c1a2eaadcd7751789eee41f596ba7bbb76dcce2b2d34e8487dd47b106"
     },
     {
       "contains_selected_definitions": [],
@@ -13493,6 +13494,8 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_configtest_receipt.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_parser_observation_is_retained",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_native_parser_observation_rejects_mixed_or_unbounded_metadata",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_selected_required_config_has_an_explicit_host_invocation",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_claimed_config_rejection_without_receipt_is_not_pass",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_exact_config_receipt_is_complete_without_synthetic_event",
@@ -13504,7 +13507,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_configtest_receipt.ConfigtestReceiptTest.test_canonical_run_identity_cannot_borrow_foreign_config_receipt"
       ],
       "source": "framework/tests/no_crs/test_configtest_receipt.py",
-      "source_sha256": "86cb7ce33114b549f31541f19bc60b3ad581ed998a62e13a285a404122183312"
+      "source_sha256": "c03f6244d2b433077058ee6b761cb6ec96f61f296607d9e0ed643ace3565365f"
     },
     {
       "contains_selected_definitions": [],
