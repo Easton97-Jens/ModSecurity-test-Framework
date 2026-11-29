@@ -69,3 +69,5 @@ Der Harness bindet die aktuelle externe Parent-API. Künftige API-Änderungen er
 ## Finaler Diff- und Review-Status
 
 Testdiff und Record-Paar wurden in Framework-PR #211 veröffentlicht. Die fehlende generierte Archivbindung wurde lokal erneuert und geprüft; der aktuelle PR-Head benötigt neue gehostete Prüfungen und eine Framework-master-Integration bleibt separate ausstehende Arbeit. Parent-Gitlink-Status ist update_required über seine separat autorisierte Änderung.
+
+Ein normaler Basismerge integriert Framework-master `8ab5c458d85ed8747b23c9dff3c37b544a538d29` (Apache-First-Byte-PR #207). Das Archiv wurde aus zusammengeführten Quellen regeneriert und bewahrt die vollständige Master-Struktur einschließlich der Apache-First-Byte-Testzeile; gegenüber Master unterscheidet sich nur der Traefik-Fixturehash. Nach Veröffentlichung bleiben gehostete Prüfungen des aktuellen Heads erforderlich.

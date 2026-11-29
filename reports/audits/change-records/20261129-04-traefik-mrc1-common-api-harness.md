@@ -69,3 +69,5 @@ The harness is bound to the current external Parent API. Future API changes requ
 ## Final diff and review status
 
 The test diff and paired record were published in Framework PR #211. The missing generated archive binding was refreshed and checked locally; the current PR head requires new hosted checks and any Framework master integration remains separate pending work. Parent gitlink disposition is update_required through its separately authorized change.
+
+A normal base merge integrates Framework master `8ab5c458d85ed8747b23c9dff3c37b544a538d29` (Apache First-Byte PR #207). The archive was regenerated from merged sources and preserves the complete master structure, including the Apache First-Byte test row, with only the Traefik fixture digest differing from master. Current-head hosted checks remain required after publication.
