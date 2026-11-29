@@ -1149,8 +1149,15 @@ send_synchronized_first_byte_request() {
                     require_audit_rule 1100301 "safe deny rule missing"
                 fi
             else
-                [ "$client_rc" -ne 0 ] || fail "late off deny ended as a successful response"
-                printf '%s' "$PHASE4_FIRST_BYTE_PREFIX" | cmp -s - "$RESPONSE_BODY" || fail "late off deny did not retain only the visible prefix"
+                "$PYTHON_BIN" - "$RESPONSE_BODY" "$client_rc" "$PHASE4_FIRST_BYTE_PREFIX" "$PHASE4_RESPONSE_BODY_MARKER" <<'PY_LATE_CLIENT' >"$LOG_DIR/late-client-observation.json" || fail "late deny client entity or interrupted transport differs"
+import json
+import sys
+from pathlib import Path
+from modsecurity_connector_ci.lib.apache_off_proof import interrupted_client_observation
+prefix = sys.argv[3].encode()
+expected = prefix + sys.argv[4].encode()
+print(json.dumps(interrupted_client_observation(Path(sys.argv[1]).read_bytes(), int(sys.argv[2]), expected, prefix)))
+PY_LATE_CLIENT
                 require_audit_rule 1100301 "late off deny rule missing"
 
             fi

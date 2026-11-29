@@ -61,6 +61,21 @@ def capture(args: argparse.Namespace) -> None:
         raise ValueError("upstream released during prefix capture")
 
 
+def late_client_observation(log: Path, files: dict, root: Path) -> dict:
+    from modsecurity_connector_ci.lib.apache_off_proof import interrupted_client_observation, verify_interrupted_transport
+
+    if not {"response_headers", "client_error"} <= files.keys():
+        raise ValueError("late client observation requires original transport artifacts")
+    measured = interrupted_client_observation(files["body"].read_bytes(),
+                                              int(files["client_exit"].read_bytes().strip()))
+    observation = contained(str(log / "late-client-observation.json"), root)
+    if json.loads(observation.read_bytes()) != measured:
+        raise ValueError("late client observation differs from original entity")
+    verify_interrupted_transport(files["response_headers"].read_bytes(),
+                                 files["client_error"].read_bytes(), measured["client_exit"])
+    return measured
+
+
 def finalize(args: argparse.Namespace) -> None:
     root = Path(args.authority_root).resolve(strict=True)
     log = Path(args.log_dir)
@@ -75,6 +90,10 @@ def finalize(args: argparse.Namespace) -> None:
                   "audit": args.audit}
     if Path(args.phase4).is_file():
         candidates["phase4"] = args.phase4
+    for name, filename in (("response_headers", "response-headers.txt"),
+                           ("client_error", "first-byte-client.err")):
+        if (log / filename).is_file():
+            candidates[name] = str(log / filename)
     files = {key: contained(value, root) for key, value in candidates.items()}
     receipt = json.loads(files["paused_receipt"].read_text(encoding="utf-8"))
     identity = {"schema_version": 1, "case_id": args.case_id,
@@ -91,6 +110,11 @@ def finalize(args: argparse.Namespace) -> None:
                    files={key: str(value) for key, value in files.items()},
                    hashes={key: digest(value) for key, value in files.items()},
                    expected_followup_sha256=digest(expected_followup))
+    observation = log / "late-client-observation.json"
+    if not observation.is_file() and (args.mode == "strict" or args.case_id.endswith("_deny")):
+        raise ValueError("late deny requires an original client observation")
+    if observation.is_file():
+        payload["client_observation"] = late_client_observation(log, files, root)
     write_json(log / "apache-off-proof.json", payload)
 
 

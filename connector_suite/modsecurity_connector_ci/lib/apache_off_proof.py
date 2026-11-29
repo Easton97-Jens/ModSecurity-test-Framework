@@ -8,6 +8,7 @@ from pathlib import Path
 
 PREFIX = b"first-byte-prefix"
 BODY = PREFIX + b"no-crs-phase4-exec-sentinel"
+DENY_BODY = PREFIX + b"no-crs-response-body-marker"
 # tests.runners.runner_core.READY_BODY, written by the native materializer.
 READY_BODY = b"ready\n"
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}"
@@ -17,9 +18,11 @@ RAW_PROOF_FIELDS = frozenset({
     "files", "hashes", "expected_followup_sha256",
 })
 PROJECTION_FIELDS = frozenset({"projection_version", "projection_producer", "original_hashes"})
+CLIENT_OBSERVATION_FIELDS = frozenset({"client_observation"})
 ARTIFACT_NAMES = frozenset({
     "prefix_snapshot", "paused", "paused_receipt", "release", "body", "status",
     "client_exit", "followup_body", "followup_status", "followup_headers", "audit", "phase4",
+    "response_headers", "client_error",
 })
 
 
@@ -136,7 +139,7 @@ def _verify_sentinel_witness(proof: dict, witness: dict, authority: Path,
 
 def _verify_identity(proof: dict, case_id: str, run_id: str,
                      allow_collector_projection: bool) -> None:
-    if not isinstance(proof, dict) or set(proof) - RAW_PROOF_FIELDS - PROJECTION_FIELDS:
+    if not isinstance(proof, dict) or set(proof) - RAW_PROOF_FIELDS - PROJECTION_FIELDS - CLIENT_OBSERVATION_FIELDS:
         raise ValueError("Apache off proof contains unapproved fields")
     if not RAW_PROOF_FIELDS <= proof.keys():
         raise ValueError("Apache off proof fields missing")
@@ -229,15 +232,51 @@ def _verify_pause(proof: dict, paths: dict, data: dict) -> None:
         raise ValueError("Apache off first byte did not precede release")
 
 
+def interrupted_client_observation(body: bytes, client_exit: int,
+                                   expected: bytes = DENY_BODY, prefix: bytes = PREFIX) -> dict:
+    """Measure an interrupted response without claiming entity truncation."""
+    if (client_exit not in {18, 56} or not body.startswith(prefix)
+            or not expected.startswith(body) or not expected.startswith(prefix)):
+        raise ValueError("Apache late deny client entity or interrupted transport differs")
+    return {"received_entity_bytes": len(body), "received_entity_sha256": digest(body),
+            "expected_entity_bytes": len(expected), "expected_entity_sha256": digest(expected),
+            "entity_complete": body == expected, "transport_complete": False,
+            "client_exit": client_exit}
+
+
+def verify_interrupted_transport(headers: bytes, diagnostic: bytes, client_exit: int) -> None:
+    """Require captured chunked-response framing failure or a peer reset."""
+    header_lines = [line.lower().split(b":", 1) for line in headers.splitlines() if b":" in line]
+    if not any(name.strip() == b"transfer-encoding" and value.strip() == b"chunked"
+               for name, value in header_lines):
+        raise ValueError("Apache late deny lacks original chunked response headers")
+    expected = (b"transfer closed with outstanding read data remaining"
+                if client_exit == 18 else b"connection reset by peer")
+    if expected not in diagnostic.lower():
+        raise ValueError("Apache late deny lacks original interrupted transport diagnostic")
+
+
+def _verify_interrupted_client(proof: dict, data: dict, client_exit: int) -> None:
+    measured = interrupted_client_observation(data["body"], client_exit)
+    if "client_observation" not in proof:
+        raise ValueError("Apache off deny requires original transport observation")
+    if proof["client_observation"] != measured:
+        raise ValueError("Apache off client observation differs from original bytes")
+    verify_interrupted_transport(data.get("response_headers", b""),
+                                 data.get("client_error", b""), client_exit)
+
+
 def _verify_client(proof: dict, data: dict, sentinel: bool) -> None:
     if data["status"].strip() != b"200" or data["followup_status"].strip() != b"200":
         raise ValueError("Apache off client status differs")
     if (data["followup_body"] != READY_BODY
             or proof.get("expected_followup_sha256") != digest(READY_BODY)):
         raise ValueError("Apache off followup entity differs")
-    if (data["body"] != (BODY if sentinel else PREFIX)
-            or (int(data["client_exit"].strip()) == 0) != sentinel):
+    client_exit = int(data["client_exit"].strip())
+    if sentinel and (data["body"] != BODY or client_exit != 0 or "client_observation" in proof):
         raise ValueError("Apache off client bytes or completion differ")
+    if not sentinel:
+        _verify_interrupted_client(proof, data, client_exit)
 
 
 def _verify_audit(proof: dict, data: dict, case_id: str, run_id: str, rule: str) -> dict | str:

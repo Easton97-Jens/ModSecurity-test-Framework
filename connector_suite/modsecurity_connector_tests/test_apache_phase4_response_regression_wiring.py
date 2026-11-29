@@ -66,7 +66,11 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
                 ("off_sentinel", "first-byte-prefixno-crs-phase4-exec-sentinel", "0", "0", 1),
                 ("off_deny", "first-byte-prefix", "18", "1", 0),
                 ("off_deny", "first-byte-prefix", "0", "1", 1),
-                ("off_deny", "first-byte-prefixno-crs-response-body-marker", "18", "1", 1),
+                ("off_deny", "first-byte-prefixno-crs-response-body-marker", "18", "1", 0),
+                ("off_deny", "first-byte-prefixno-crs-response", "18", "1", 0),
+                ("off_deny", "first-byte-prefixno-crs-response-body-markerEXTRA", "18", "1", 1),
+                ("off_deny", "first-byte-prefixno-crs-response-body-marker", "0", "1", 1),
+                ("off_deny", "first-byte-prefixno-crs-response-body-marker", "7", "1", 1),
                 ("off_deny", "wrong-byte-prefix", "18", "1", 1),
             ):
                 body.write_text(payload)
@@ -96,13 +100,13 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
                        "requested_action": "deny", "actual_action": "log_only" if safe else "abort_connection",
                        "late_intervention_mode": "safe" if safe else "strict",
                        "response_committed": True, "eos_seen": True}
-                for mutation in (None, "actual_action", "late_intervention_mode", "uri", "followup"):
+                for mutation in (None, "full_entity", "actual_action", "late_intervention_mode", "uri", "followup"):
                     event = dict(row)
                     if mutation in event:
                         event[mutation] = "incorrect"
                     (root / "phase4.log").write_text(json.dumps(event) + "\n")
                     (root / "off-followup-body.txt").write_text("corrupt" if mutation == "followup" else "ready")
-                    (root / "body").write_text("first-byte-prefix" + ("no-crs-response-body-marker" if safe else ""))
+                    (root / "body").write_text("first-byte-prefix" + ("no-crs-response-body-marker" if safe or mutation == "full_entity" else ""))
                     env = dict(os.environ, MSCONNECTOR_PHASE4_SYNC_EXPECTATION=mode,
                                RESPONSE_BODY=str(root / "body"), LOG_DIR=str(root),
                                APACHE_PHASE4_LOG_FILE=str(root / "phase4.log"),
@@ -112,7 +116,7 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
                                PYTHON_BIN=sys.executable, DOCROOT=str(root), REQUEST_PATH="/target")
                     script = 'fail() { exit 1; }; require_audit_rule() { :; }; persist_synchronized_case_proof() { :; }; test_curl() { printf 200; }; case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in\n' + branch + '\nesac'
                     result = subprocess.run(["sh", "-c", script], env=env, capture_output=True)
-                    self.assertEqual(result.returncode, 0 if mutation is None else 1, (mode, mutation, result.stderr))
+                    self.assertEqual(result.returncode, 0 if mutation in (None, "full_entity") else 1, (mode, mutation, result.stderr))
 
     def test_audit_rule_requires_exact_token_and_same_request_block(self) -> None:
         source = HARNESS.read_text()

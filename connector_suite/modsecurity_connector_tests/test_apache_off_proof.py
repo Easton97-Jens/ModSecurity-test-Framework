@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from modsecurity_connector_ci.lib.apache_off_proof import BODY, PREFIX, digest, sentinel_witness, verify, verify_ingress
+from modsecurity_connector_ci.lib.apache_off_proof import BODY, DENY_BODY, PREFIX, digest, interrupted_client_observation, sentinel_witness, verify, verify_ingress
 
 
 class ApacheOffProofTests(unittest.TestCase):
@@ -356,6 +356,100 @@ class ApacheOffProofTests(unittest.TestCase):
             record = dict(case, connector="apache", live_executed=True, run_id="run")
             self.assertTrue(module.phase4_pass_errors(record, None))
 
+    def test_deny_measures_every_allowed_entity_prefix_without_claiming_truncation(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            for length in range(len(PREFIX), len(DENY_BODY) + 1):
+                proof = self.proof(root, deny=True)
+                body = DENY_BODY[:length]
+                self.add_client_measurement(proof, root, body)
+                verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+                self.assertEqual(proof["client_observation"]["received_entity_bytes"], length)
+                self.assertEqual(proof["client_observation"]["entity_complete"], body == DENY_BODY)
+                self.assertFalse(proof["client_observation"]["transport_complete"])
+
+    def add_client_measurement(self, proof, root, body, client_exit=18):
+        payloads = {"body": body, "client_exit": str(client_exit).encode(),
+                    "response_headers": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n",
+                    "client_error": b"curl: (18) transfer closed with outstanding read data remaining\n"}
+        for name, raw in payloads.items():
+            path = root / name
+            path.write_bytes(raw)
+            proof["files"][name], proof["hashes"][name] = str(path), digest(raw)
+        proof["client_observation"] = interrupted_client_observation(body, client_exit)
+
+    def test_measured_deny_rejects_body_completion_and_transport_corruption(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            mutations = {"body": DENY_BODY + b"extra", "prefix": b"wrong" + DENY_BODY[len(PREFIX):],
+                         "short": PREFIX[:-1], "client_exit": b"0", "unrelated_exit": b"7",
+                         "response_headers": b"HTTP/1.1 200 OK\r\nContent-Length: 44\r\n",
+                         "client_error": b"unrelated error"}
+            for name, payload in mutations.items():
+                proof = self.proof(root, deny=True)
+                self.add_client_measurement(proof, root, DENY_BODY)
+                field = "body" if name in {"prefix", "short"} else "client_exit" if name == "unrelated_exit" else name
+                Path(proof["files"][field]).write_bytes(payload)
+                proof["hashes"][field] = digest(payload)
+                with self.subTest(mutation=name), self.assertRaises(ValueError):
+                    verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+            proof = self.proof(root, deny=True)
+            self.add_client_measurement(proof, root, DENY_BODY)
+            proof["client_observation"]["received_entity_bytes"] = len(PREFIX)
+            with self.assertRaisesRegex(ValueError, "observation differs"):
+                verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+            proof.pop("client_observation")
+            with self.assertRaisesRegex(ValueError, "requires original transport observation"):
+                verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+            proof = self.proof(root, deny=True)
+            proof.pop("client_observation")
+            for name in ("response_headers", "client_error"):
+                proof["files"].pop(name)
+                proof["hashes"].pop(name)
+            with self.assertRaisesRegex(ValueError, "requires original transport observation"):
+                verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+
+    def test_full_entity_reset_and_collector_projection_keep_measurement(self):
+        path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+        spec = importlib.util.spec_from_file_location("late_entity_collector", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            proof = self.proof(root, deny=True)
+            self.add_client_measurement(proof, root, DENY_BODY, client_exit=56)
+            diagnostic = b"curl: (56) Recv failure: Connection reset by peer\n"
+            (root / "client_error").write_bytes(diagnostic)
+            proof["hashes"]["client_error"] = digest(diagnostic)
+            verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+            (root / "apache-off-proof.json").write_text(json.dumps(proof))
+            projected = collector.collected_apache_off_proof(
+                {"run_id": "run"}, "apache", proof["case_id"], root, root / "audit")
+            self.assertEqual(projected["client_observation"], proof["client_observation"])
+            verify(projected, case_id=proof["case_id"], run_id="run", authority=root,
+                   allow_collector_projection=True)
+            from tests.no_crs.test_no_crs_baseline import no_crs
+            schema = json.loads((Path(__file__).resolve().parents[2] /
+                                 "tests/schemas/no-crs-baseline/case-result.schema.json").read_text())
+            self.assertEqual(no_crs.json_schema_errors(projected, schema["properties"]["apache_off_proof"]), [])
+
+    def test_failed_off_case_without_proof_remains_canonical_failure(self):
+        path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+        spec = importlib.util.spec_from_file_location("failed_off_collector", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            proof = self.proof(root, deny=True)
+            row = dict(case_id=proof["case_id"], run_id="run", status="FAIL", actual_status=200,
+                       audit_log_path=str(root / "audit"), source_revision="a" * 40)
+            expected = {proof["case_id"]: (200, "1100301", 4)}
+            observations, _ = collector.case_row_observations(row, "apache", expected, root, [], None)
+            self.assertEqual(observations[0]["status"], "FAIL")
+            self.assertNotIn("apache_off_proof", observations[0])
+            with self.assertRaises(FileNotFoundError):
+                collector.case_row_observations(dict(row, status="PASS"), "apache", expected, root, [], None)
+
     def proof(self, root, deny=False):
         case = "apache_phase4_off_" + ("deny" if deny else "sentinel")
         proof = dict(schema_version=1, case_id=case, run_id="run", uri="/apache-phase4/off-" + ("deny" if deny else "sentinel"),
@@ -397,6 +491,8 @@ class ApacheOffProofTests(unittest.TestCase):
             window = dict(anchor, state="completed", begin_sha256=digest(raw), end_offset=0,
                           interval_sha256=digest(b""))
             (root / "request-window.json").write_text(json.dumps(window))
+        if deny:
+            self.add_client_measurement(proof, root, PREFIX)
         return proof
 
     def test_sentinel_and_deny_require_original_artifacts(self):

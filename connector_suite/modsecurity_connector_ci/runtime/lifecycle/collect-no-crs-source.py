@@ -1885,7 +1885,7 @@ def apache_off_deny_projection(proof):
 
 
 def collected_apache_off_proof(row, connector, case_id, allowed_source_root, audit_path):
-    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, sentinel_witness, verify, verify_ingress
+    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, CLIENT_OBSERVATION_FIELDS, sentinel_witness, verify, verify_ingress
     if connector != "apache" or allowed_source_root is None or audit_path is None:
         raise ValueError("Apache off proof requires explicit source authority")
     proof_path = audit_path.parent / "apache-off-proof.json"
@@ -1896,8 +1896,8 @@ def collected_apache_off_proof(row, connector, case_id, allowed_source_root, aud
     negative = (sentinel_witness(proof, authority=allowed_source_root,
                                  source_revision=row.get("source_revision"))
                 if case_id.endswith("_sentinel") else None)
-    proof = {key: (dict(proof[key]) if key in {"files", "hashes"} else proof[key])
-             for key in RAW_PROOF_FIELDS}
+    proof = {key: (dict(proof[key]) if key in {"files", "hashes", "client_observation"} else proof[key])
+             for key in RAW_PROOF_FIELDS | (CLIENT_OBSERVATION_FIELDS & proof.keys())}
     # Preserve reviewed metadata before generic source scrubbing. Raw audit
     # and event logs remain subject to the normal redaction path.
     import hashlib
@@ -1991,7 +1991,9 @@ def case_row_observations(
         runtime_records,
         allowed_source_root,
     )
-    if case_id in {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}:
+    if (case_id in {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
+            and status not in {"FAIL", "FAILED", "ERROR"}
+            and case_status_value(status) is None):
         observation["apache_off_proof"] = collected_apache_off_proof(
             row, connector, case_id, allowed_source_root, audit_path,
         )
