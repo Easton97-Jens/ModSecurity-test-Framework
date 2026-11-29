@@ -173,6 +173,27 @@ The canonical No-CRS implementation is
 `validate`, and `summarize` operations keep selection, canonical artifacts,
 and validation separate.
 
+The native `full-lifecycle-apache` target selects the versioned `apache_h1_v1`
+profile with explicit downstream `http1`. Its 21 obligations cover the existing
+H1 host cases, P1–P4 core aliases, Off/Safe/Strict decisions and the synchronized
+First Byte/no-full-buffering proofs. The profile is recorded in the plan,
+manifest, inventory and result. `select` and `init` accept
+`--selection-profile apache_h1_v1` only with Apache `full_lifecycle` over HTTP/1;
+init and final validation recompute the fixed selection and reject omitted
+obligations or changed identity. A selected case without valid runtime evidence
+remains `NOT_EXECUTED`; the selection does not grant capabilities or protocol
+coverage. Generic selection keeps `full_catalog`, including catalog cases that
+the selected host entrypoint may not execute. H2 acceptance uses its own register.
+
+Apache declares full response buffering unavailable. The profile therefore uses
+the progressive Safe/Strict aliases and excludes the three legacy buffered P4
+claims. The existing raw late fixtures still run and their source artifacts are
+retained. After the usual validation and alias derivation, only their successful
+buffered diagnostics are excluded from canonical promotion; all failures and
+blocked results still prevent a pass. The named core gate replaces the buffered
+rule-observation case with a native Strict abort at EOS and retains Safe, First
+Byte and lifecycle checks. Generic catalog prerequisites and promotion stay intact.
+
 An NGINX `full_lifecycle` selection and its matching `init` require the
 explicit downstream protocol (`http1`, `h2`, `h2c`, or `h3`). A case that
 requires another protocol is `NOT_APPLICABLE` to that run; a capable build or

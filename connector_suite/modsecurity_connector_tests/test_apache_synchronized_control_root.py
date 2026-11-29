@@ -108,6 +108,7 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="0",
                 MSCONNECTOR_FULL_LIFECYCLE_SYNC="1",
                 MSCONNECTOR_PHASE4_SYNC_EXPECTATION="first_byte",
+                PHASE4_RESPONSE_BODY_MARKER="no-crs-response-body-marker",
                 FULL_LIFECYCLE_EVIDENCE_OUTPUT=str(root / "result.json"),
                 RESPONSE_BODY=str(logs / "body.txt"), RESPONSE_HEADERS=str(logs / "headers.txt"),
                 APACHE_PHASE4_LOG_FILE=str(phase4_log), CURL_BIN=str(curl),

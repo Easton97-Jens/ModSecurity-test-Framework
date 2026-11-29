@@ -4,6 +4,7 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = connector_root()
@@ -11,6 +12,52 @@ checker = load_source(source_path('ci/checks/evidence/check-six-connector-core-c
 
 
 class SixConnectorCoreCompletionTest(unittest.TestCase):
+    @staticmethod
+    def strict_fixture() -> dict[str, object]:
+        return {
+            "requested_action": "deny", "actual_action": "abort_connection",
+            "late_intervention": True, "late_intervention_mode": "strict",
+            "headers_sent": True, "body_started": True, "response_committed": True,
+            "connection_aborted": True, "http_status": 403, "original_http_status": 200,
+            "visible_http_status": 200, "transport_result": "connection_aborted", "eos_seen": True,
+        }
+
+    def test_named_apache_core_requires_strict_instead_of_buffered_rule_observed(self) -> None:
+        identity = {"selection_profile": "apache_h1_v1", "downstream_protocol": "http1"}
+        result = dict(identity, status="PASS")
+        errors: list[str] = []
+        with mock.patch.object(checker, "load_json", return_value=identity):
+            cases = checker.profile_core_cases(Path("unused"), "apache", result, errors)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(cases), 8)
+        self.assertNotIn("phase4_rule_observed", cases)
+        self.assertIn(checker.STRICT_CASE_ID, cases)
+        self.assertIn("phase4_deny_after_commit_log_only_safe", cases)
+        self.assertEqual(checker.profile_core_cases(Path("unused"), "apache", {}, []), checker.CORE_CASES)
+
+    def test_named_core_rejects_changed_identity_protocol_or_nonpass_result(self) -> None:
+        errors: list[str] = []
+        with mock.patch.object(checker, "load_json", return_value={"selection_profile": "full_catalog"}):
+            checker.profile_core_cases(Path("unused"), "apache",
+                                       {"selection_profile": "apache_h1_v1", "status": "NOT_EXECUTED"}, errors)
+        self.assertIn("identities differ", ";".join(errors))
+        self.assertIn("downstream http1", ";".join(errors))
+        self.assertIn("not PASS", ";".join(errors))
+
+    def test_strict_core_requires_real_committed_abort_at_eos(self) -> None:
+        event = self.strict_fixture()
+        self.assertTrue(checker.strict_event(event))
+        for field, invalid in (("actual_action", "log_only"), ("eos_seen", False),
+                               ("response_committed", False), ("connection_aborted", False),
+                               ("visible_http_status", 403)):
+            with self.subTest(field=field):
+                self.assertFalse(checker.strict_event(dict(event, **{field: invalid})))
+        errors, _, _ = checker.phase4_evidence_errors("apache", {}, require_strict=True)
+        self.assertIn("P4 Strict lacks", ";".join(errors))
+        errors, _, _ = checker.phase4_evidence_errors(
+            "apache", {checker.STRICT_CASE_ID: [event]}, require_strict=True)
+        self.assertNotIn("P4 Strict lacks", ";".join(errors))
+
     def test_safe_event_requires_real_post_commit_log_only_semantics(self) -> None:
         event = {
             "requested_action": "deny",

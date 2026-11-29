@@ -20,6 +20,8 @@ capabilities:
   logging: true
 rules: |
   SecRuleEngine On
+  SecAuditEngine On
+  SecAuditLog "@@AUDIT_LOG@@"
 
 apache:
   phase4_mode: safe

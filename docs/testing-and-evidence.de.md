@@ -186,6 +186,30 @@ Die kanonische No-CRS-Implementierung ist
 `finalize`, `validate` und `summarize` halten Auswahl, kanonische Artefakte
 und Validierung getrennt.
 
+Das native Ziel `full-lifecycle-apache` wählt das versionierte Profil
+`apache_h1_v1` mit explizitem Downstream `http1`. Seine 21 Pflichten umfassen die
+bestehenden H1-Hostfälle, P1–P4-Kernaliase, Off-/Safe-/Strict-Entscheidungen und die
+synchronisierten First-Byte-/No-Full-Buffering-Belege. Das Profil wird in Plan,
+Manifest, Inventar und Ergebnis gespeichert. `select` und `init` akzeptieren
+`--selection-profile apache_h1_v1` nur für Apache `full_lifecycle` über HTTP/1;
+Initialisierung und Abschlussprüfung berechnen die feste Auswahl neu und weisen
+fehlende Pflichten oder eine geänderte Identität zurück. Ein ausgewählter Fall
+ohne gültigen Laufzeitbeleg bleibt `NOT_EXECUTED`; die Auswahl vergibt keine
+Fähigkeiten oder Protokollabdeckung. Generische Auswahl behält `full_catalog`,
+einschließlich Katalogfällen, die der gewählte Hosteinstieg möglicherweise nicht
+ausführt. Die H2-Abnahme verwendet ihr eigenes Register.
+
+Apache deklariert vollständige Antwortpufferung als nicht implementiert. Das Profil
+verwendet daher die progressiven Safe-/Strict-Aliase und schließt die drei alten
+gepufferten P4-Behauptungen aus. Die bestehenden rohen Spätfall-Fixtures laufen
+weiter; ihre Quellartefakte bleiben erhalten. Nach der üblichen Validierung und
+Aliasableitung werden nur ihre erfolgreichen gepufferten Diagnosen von der
+kanonischen Promotion ausgenommen; Fehler und blockierte Ergebnisse verhindern
+weiterhin einen Pass. Das benannte Kerngate ersetzt den gepufferten
+Regelbeobachtungsfall durch einen nativen Strict-Abbruch bei EOS und behält Safe-,
+First-Byte- und Lifecycle-Prüfungen. Generische Katalogvoraussetzungen und Promotion
+bleiben erhalten.
+
 Für NGINX `full_lifecycle` benötigen `select` und das dazugehörige `init`
 ein explizites Downstream-Protokoll (`http1`, `h2`, `h2c` oder `h3`). Ein Fall,
 der ein anderes Protokoll verlangt, ist für diesen Lauf `NOT_APPLICABLE`;

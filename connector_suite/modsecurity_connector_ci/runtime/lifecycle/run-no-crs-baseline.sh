@@ -347,8 +347,17 @@ fi
 
 # Selection must describe the same downstream the NGINX harness will use.
 # Preserve its existing HTTP/1 default; an enhanced build profile alone does
-# not select H2/H3. Other connectors and generic plans retain "any".
+# not select H2/H3. The named Apache H1 profile binds HTTP/1 explicitly;
+# other connectors and generic plans retain "any".
 selection_downstream_protocol=any
+selection_profile=${NO_CRS_SELECTION_PROFILE:-full_catalog}
+if [ "$selection_profile" = apache_h1_v1 ]; then
+    if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != apache:full_lifecycle:no_crs_baseline ]; then
+        echo "FAIL: apache_h1_v1 requires Apache full-lifecycle H1" >&2
+        exit 1
+    fi
+    selection_downstream_protocol=http1
+fi
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}
     nginx_protocol_profile=${NGINX_PROTOCOL_PROFILE:-h1}
@@ -647,6 +656,7 @@ export RUNTIME_COMPONENT_ENV_SNAPSHOT
     --evidence-stage "$evidence_stage" \
     --artifact-profile "$NO_CRS_ARTIFACT_PROFILE" \
     --downstream-protocol "$selection_downstream_protocol" \
+    --selection-profile "$selection_profile" \
     --output "$PLAN"
 if [ "${ON_DEMAND_TESTS:-0}" != 1 ]; then
     "$PYTHON" - "$CONNECTOR_ROOT" "$PLAN" "$connector" "$evidence_stage" <<'ACTIVE_PLAN'
@@ -730,6 +740,7 @@ fi
     --evidence-stage "$evidence_stage" \
     --artifact-profile "$NO_CRS_ARTIFACT_PROFILE" \
     --downstream-protocol "$selection_downstream_protocol" \
+    --selection-profile "$selection_profile" \
     --host-profile "${FULL_LIFECYCLE_HOST_PROFILE:-default}" \
     --executed-target "$executed_target" \
     --host-version not_provisioned \
@@ -739,6 +750,12 @@ prepare_nginx_native_authority
 
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 set +e
+if [ "$connector" = apache ]; then
+    # Batch Off/Safe/Strict cases use the same paused-upstream contract as the
+    # separate first-byte child. Bind controls to this canonical raw run.
+    SYNCHRONIZED_UPSTREAM_CONTROL_ROOT=$CONNECTOR_RUN_ROOT
+    export SYNCHRONIZED_UPSTREAM_CONTROL_ROOT
+fi
 env \
 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \

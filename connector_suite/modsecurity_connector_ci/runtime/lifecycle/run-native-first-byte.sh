@@ -48,6 +48,13 @@ runtime_root=$HOST_RUNTIME_ROOT/first-byte-$connector
 log_root=$HOST_RUNTIME_ROOT/$connector-first-byte-logs
 results_output=$RESULTS_DIR/$connector-first-byte-results.jsonl
 synchronized_control_root=${SYNCHRONIZED_UPSTREAM_CONTROL_ROOT:-$HOST_RUNTIME_ROOT/..}
+apache_case_output_root=$HOST_RUNTIME_ROOT
+if [ "$connector" = apache ]; then
+    # Apache materializes runtime files and records case results through one
+    # output authority. The canonical build root is a sibling of the raw run;
+    # use the raw run containing both host-runtime/ and results/ instead.
+    apache_case_output_root=$(dirname "$HOST_RUNTIME_ROOT")
+fi
 if [ "$connector" = nginx ]; then
     # First-byte is an independent harness invocation, not another consumer
     # of a batch case's projection. Preserve authority and never pre-create it.
@@ -80,7 +87,7 @@ NO_CRS_RULES_FILE="$NO_CRS_RULES_FILE" \
     RESULTS_DIR="$RESULTS_DIR" \
     RUNTIME_ROOT="$runtime_root" \
     RUNTIME_BASE="$HOST_RUNTIME_ROOT" \
-    APACHE_CASE_OUTPUT_ROOT="$HOST_RUNTIME_ROOT" \
+    APACHE_CASE_OUTPUT_ROOT="$apache_case_output_root" \
     LOG_DIR="$log_root" \
     PORT="$port" \
     NGINX_HARNESS_PARENT="$HOST_RUNTIME_ROOT" \

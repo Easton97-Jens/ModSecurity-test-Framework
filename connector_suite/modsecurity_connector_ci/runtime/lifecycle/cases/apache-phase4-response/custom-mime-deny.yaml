@@ -1,5 +1,5 @@
 name: apache_phase4_response_custom_mime_deny
-title: Apache Phase-4 custom-MIME pre-commit deny regression
+title: Apache Phase-4 custom-MIME late deny in safe mode
 category: apache-phase4-response
 portable: false
 connector: apache
@@ -13,7 +13,7 @@ rules: |
   SecResponseBodyMimeType application/vnd.apache-phase4+json
   SecAuditEngine On
   SecAuditLog "@@AUDIT_LOG@@"
-  SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" "id:2190404,phase:4,deny,status:403,log,t:none,msg:'Apache Phase-4 custom MIME pre-commit response deny regression'"
+  SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" "id:2190404,phase:4,deny,status:403,log,t:none,msg:'Apache Phase-4 custom MIME progressive response deny regression'"
 request:
   method: GET
   path: /apache-phase4/custom-mime-deny
@@ -21,7 +21,7 @@ response:
   body: first-byte-prefixno-crs-response-body-marker
   content_type: application/vnd.apache-phase4+json
 expect:
-  status: 403
+  status: 200
   transport: http_status
-  intervention: deny
+  intervention: none
   rule_id: 2190404

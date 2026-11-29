@@ -990,7 +990,7 @@ no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-base
 # evidence merely because they share a connector name.
 full-lifecycle-apache: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-httpd-module FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-apache sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh apache no_crs_baseline
+	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=apache_h1_v1 FULL_LIFECYCLE_HOST_PROFILE=native-httpd-module FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-apache sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh apache no_crs_baseline
 
 full-lifecycle-nginx: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))

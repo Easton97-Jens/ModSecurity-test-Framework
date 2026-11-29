@@ -168,7 +168,7 @@ def _project_phase4_actions(output: dict[str, object], metadata: dict[str, objec
 def _project_phase4_enums(output: dict[str, object], metadata: dict[str, object]) -> None:
     fields = (
         ("transport_result", ("transport_result", "observed_transport_result"), {"aborted", "completed", "log_only", "connection_aborted", "stream_reset", "client_cancelled", "client_disconnected", "upstream_reset", "upstream_disconnected", "timeout", "short_write", "write_would_block", "engine_error", "host_error", "http_status", "not_observable"}),
-        ("late_intervention_mode", ("late_intervention_mode", "phase4_mode"), {"minimal", "safe", "strict"}),
+        ("late_intervention_mode", ("late_intervention_mode", "phase4_mode"), {"off", "minimal", "safe", "strict"}),
         ("content_type_scope", ("content_type_scope", "scope_result"), {"in_scope", "out_of_scope", "missing"}),
         ("body_limit_outcome", ("body_limit_outcome", "limit_outcome"), {"at_limit", "over_limit", "process_partial", "reject"}),
         ("transfer_encoding", ("transfer_encoding",), {"content_length", "chunked", "none"}),

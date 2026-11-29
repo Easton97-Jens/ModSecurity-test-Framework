@@ -77,6 +77,9 @@ def infer_report_scope(
         tail = parts[index:]
         if len(tail) >= 5 and tail[1] == "cases" and tail[2] == "connector-specific":
             return tail[3]
+        if (len(tail) >= 6 and tail[1:4] == ("cases", "no-crs-baseline", "connector-specific")
+                and tail[4] == "apache"):
+            return "apache"
         if len(tail) >= 3 and tail[1] == "cases":
             return "common"
     if path_is_in_extra_root(candidate, extra_roots):

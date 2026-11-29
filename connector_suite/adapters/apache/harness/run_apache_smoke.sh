@@ -120,6 +120,7 @@ prepare_runtime_directory "$APACHE_CASE_OUTPUT_ROOT" "APACHE_CASE_OUTPUT_ROOT" 0
 readonly PHASE4_FIRST_BYTE_PREFIX='first-byte-prefix'
 readonly PHASE4_TRANSACTION_REBIND_REFUSAL='request transaction cannot be safely rebound to the target URI'
 readonly PHASE4_RESPONSE_BODY_MARKER='no-crs-response-body-marker'
+readonly PHASE4_EXEC_SENTINEL_MARKER='no-crs-phase4-exec-sentinel'
 readonly APACHE_LOCATION_END='</Location>'
 readonly HTTP2_PROTOCOL_LABEL='HTTP/2'
 readonly CURL_H2_ALPN_ACCEPT_PATTERN='ALPN: server accepted h2|ALPN, server accepted to use h2'
@@ -159,10 +160,17 @@ fail() {
 require_audit_rule() {
     audit_rule_id=$1
     audit_failure=$2
-    if [ ! -s "$AUDIT_LOG_FILE" ] || \
-        ! grep -F "$audit_rule_id" "$AUDIT_LOG_FILE" >/dev/null 2>&1; then
-        fail "$audit_failure"
-    fi
+    "$PYTHON_BIN" - "$AUDIT_LOG_FILE" "$audit_rule_id" "$REQUEST_PATH" <<'PY_AUDIT' || fail "$audit_failure"
+import re
+import sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text()
+rule = '[id "' + sys.argv[2] + '"]'
+# Each native audit block has its own boundary identifier and request line.
+blocks = re.split(r'(?m)^---[^\n]+---A--$', text)
+if not any(rule in block and (' ' + sys.argv[3] + ' HTTP/') in block for block in blocks[1:]):
+    raise SystemExit(1)
+PY_AUDIT
 }
 
 not_executable() {
@@ -230,9 +238,11 @@ list_case_files() {
 
 append_smoke_case() {
     fixture=$1
-    case " $SMOKE_CASES " in
-        *" $fixture "*|*" $fixture.yaml "*) return 0 ;;
-    esac
+    for selected_fixture in $SMOKE_CASES; do
+        selected_basename=${selected_fixture##*/}
+        selected_basename=${selected_basename%.yaml}
+        [ "$selected_basename" != "$fixture" ] || return 0
+    done
     SMOKE_CASES="${SMOKE_CASES}${SMOKE_CASES:+ }$fixture"
 }
 
@@ -251,11 +261,15 @@ append_selected_phase4_fixtures() {
     set -f
     for case_id in $NO_CRS_SELECTED_CASE_IDS; do
         case "$case_id" in
-            phase4_deny_after_commit_log_only)
+            phase4_deny_after_commit_log_only|phase4_deny_after_commit_log_only_safe|phase4_deny_after_commit_log_only_minimal)
                 append_smoke_case apache_phase4_deny_after_commit_log_only
+                append_smoke_case apache_phase4_off_sentinel
+                append_smoke_case apache_phase4_off_deny
                 ;;
-            phase4_deny_after_commit_abort)
+            phase4_deny_after_commit_abort|phase4_deny_after_commit_abort_strict)
                 append_smoke_case apache_phase4_deny_after_commit_abort
+                append_smoke_case apache_phase4_off_sentinel
+                append_smoke_case apache_phase4_off_deny
                 ;;
             *[!A-Za-z0-9_]*|"")
                 set +f
@@ -329,7 +343,18 @@ run_all_cases() {
         case_runtime="$RUNTIME_BASE/$case_name"
         case_port=$((BASE_PORT + index))
         echo "apache_smoke: running case=$case_name port=$case_port"
+        case_sync=$MSCONNECTOR_FULL_LIFECYCLE_SYNC
+        case_expectation=$MSCONNECTOR_PHASE4_SYNC_EXPECTATION
+        case "$case_name" in
+            apache_phase4_deny_after_commit_log_only) case_sync=1; case_expectation=late_safe ;;
+            apache_phase4_deny_after_commit_abort) case_sync=1; case_expectation=late_strict ;;
+            apache_phase4_off_sentinel) case_sync=1; case_expectation=off_sentinel ;;
+            apache_phase4_off_deny) case_sync=1; case_expectation=off_deny ;;
+            *) : ;;
+        esac
         set +e
+        MSCONNECTOR_FULL_LIFECYCLE_SYNC="$case_sync" \
+        MSCONNECTOR_PHASE4_SYNC_EXPECTATION="$case_expectation" \
         RUN_ONE_CASE=1 \
             TEST_CASE="$case_path" \
             LOG_DIR="$case_log_dir" \
@@ -914,7 +939,12 @@ start_synchronized_upstream() {
     fi
     [ -n "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" ] || \
         fail "SYNCHRONIZED_UPSTREAM_CONTROL_ROOT is required for Apache synchronized upstream"
+    synchronized_body_marker=$PHASE4_RESPONSE_BODY_MARKER
+    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = off_sentinel ]; then
+        synchronized_body_marker=$PHASE4_EXEC_SENTINEL_MARKER
+    fi
     "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
+        --body-marker "$synchronized_body_marker" \
         --control-root "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" \
         --ready-file "$SYNCHRONIZED_READY_FILE" \
         --paused-file "$SYNCHRONIZED_PAUSED_FILE" \
@@ -947,10 +977,43 @@ PY
     ) || blocked "synchronized upstream ready record has no valid port"
 }
 
+persist_synchronized_case_proof() {
+    "$PYTHON_BIN" "$FRAMEWORK_ROOT/connector_suite/adapters/apache/harness/apache_sync_proof.py" finalize \
+        --authority-root "$APACHE_CASE_OUTPUT_ROOT" --log-dir "$LOG_DIR" \
+        --case-id "$case_name" --run-id "$RESULT_RUN_ID" --uri "$REQUEST_PATH" \
+        --mode "$sync_proof_mode" --paused "$SYNCHRONIZED_PAUSED_FILE" \
+        --release "$SYNCHRONIZED_RELEASE_FILE" --body "$RESPONSE_BODY" \
+        --audit "$AUDIT_LOG_FILE" --phase4 "$APACHE_PHASE4_LOG_FILE" \
+        --expected-followup "$DOCROOT/__modsec_smoke_ready" || fail "could not persist synchronized case proof"
+}
+
+verify_engine_limit_case() {
+    limit_mode=$1
+    set -- --mode "$limit_mode" --uri "$REQUEST_PATH" --root "$APACHE_CASE_OUTPUT_ROOT" \
+        --rules "$RULES_FILE" --debug "$AUDIT_LOG_DIR/engine-debug.log" \
+        --headers "$RESPONSE_HEADERS" --body "$RESPONSE_BODY" --events "$APACHE_PHASE4_LOG_FILE" \
+        --status "$http_status" --client-exit "$client_rc" --output "$LOG_DIR/engine-limit-proof.json"
+    if [ "$limit_mode" = partial ]; then
+        set -- "$@" --prefix "$LOG_DIR/engine-limit-prefix.bin" \
+            --paused "$SYNCHRONIZED_PAUSED_FILE" --release "$SYNCHRONIZED_RELEASE_FILE"
+    fi
+    MSCONNECTOR_LIMIT_PROOF_AUTHORITY_ROOT="$APACHE_CASE_OUTPUT_ROOT" \
+        "$PYTHON_BIN" "$FRAMEWORK_ROOT/connector_suite/adapters/apache/harness/apache_engine_limit_proof.py" "$@" || \
+        fail "native engine-limit evidence did not validate"
+}
+
+record_case_request_window() {
+    request_window_phase=$1
+    "$PYTHON_BIN" "$CASE_CLI" request-window --phase "$request_window_phase" \
+        --case "$TEST_CASE" --event-log "$LOG_DIR/phase4.log" \
+        --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
+        --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION"
+}
+
 send_synchronized_first_byte_request() {
     [ "$MSCONNECTOR_FULL_LIFECYCLE_SYNC" = "1" ] || return 1
     case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
-        first_byte|bypass|precommit_deny|custom_mime_deny|allow|log_only|client_abort|engine_append_failure) ;;
+        first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|precommit_deny|custom_mime_deny|allow|log_only|client_abort|engine_append_failure|engine_process_partial) ;;
         *) fail "unsupported MSCONNECTOR_PHASE4_SYNC_EXPECTATION=$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" ;;
     esac
     if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = "first_byte" ]; then
@@ -959,13 +1022,7 @@ send_synchronized_first_byte_request() {
     fi
     request_url_path=$(quote_request_path "$REQUEST_PATH")
     : > "$RESPONSE_BODY"
-    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = first_byte ]; then
-        "$PYTHON_BIN" "$CASE_CLI" request-window --phase begin \
-            --case "$TEST_CASE" --event-log "$APACHE_PHASE4_LOG_FILE" \
-            --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
-            --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || \
-            fail "could not begin the synchronized request observation"
-    fi
+    record_case_request_window begin || fail "could not begin synchronized target request window"
     "$CURL_BIN" -sS --http1.1 --no-buffer -D "$RESPONSE_HEADERS" -X GET -o "$RESPONSE_BODY" -w "$CURL_HTTP_STATUS_FORMAT" \
         "http://127.0.0.1:$PORT$request_url_path" >"$LOG_DIR/first-byte-status.txt" \
         2>"$LOG_DIR/first-byte-client.err" &
@@ -980,10 +1037,10 @@ send_synchronized_first_byte_request() {
                 observed_first_byte=1
             fi
             case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
-                first_byte|bypass)
+                first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|engine_process_partial)
                     [ "$observed_first_byte" -eq 1 ] && break
                     ;;
-                precommit_deny|custom_mime_deny|allow|log_only|client_abort|engine_append_failure)
+                precommit_deny|allow|log_only|client_abort|engine_append_failure)
                     # Keep a bounded observation window after the upstream has
                     # confirmed that its first chunk is sent but EOS is absent.
                     # A P4 gate must not release original body bytes here.
@@ -998,6 +1055,27 @@ send_synchronized_first_byte_request() {
         i=$((i + 1))
         sleep 0.1
     done
+    case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
+        off_sentinel|off_deny|late_safe|late_strict)
+            case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
+                late_safe) sync_proof_mode=safe ;;
+                late_strict) sync_proof_mode=strict ;;
+                *) sync_proof_mode=off ;;
+            esac
+            "$PYTHON_BIN" "$FRAMEWORK_ROOT/connector_suite/adapters/apache/harness/apache_sync_proof.py" capture \
+                --authority-root "$APACHE_CASE_OUTPUT_ROOT" --log-dir "$LOG_DIR" \
+                --case-id "$case_name" --run-id "$RESULT_RUN_ID" --uri "$REQUEST_PATH" \
+                --mode "$sync_proof_mode" --paused "$SYNCHRONIZED_PAUSED_FILE" \
+                --release "$SYNCHRONIZED_RELEASE_FILE" --body "$RESPONSE_BODY" \
+                --expected-prefix "$PHASE4_FIRST_BYTE_PREFIX" || fail "could not bind client prefix before EOS"
+            ;;
+        *) : ;;
+    esac
+    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = engine_process_partial ]; then
+        [ "$observed_first_byte" -eq 1 ] || fail "ProcessPartial did not stream its prefix before EOS"
+        cp "$RESPONSE_BODY" "$LOG_DIR/engine-limit-prefix.bin"
+        sleep 0.01
+    fi
     if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = "client_abort" ]; then
         [ "$upstream_paused" -eq 1 ] || \
             fail "client-abort test did not reach the paused-before-EOS barrier"
@@ -1026,15 +1104,11 @@ send_synchronized_first_byte_request() {
         set -e
         upstream_rc=0
     fi
-    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = first_byte ]; then
-        "$PYTHON_BIN" "$CASE_CLI" request-window --phase end \
-            --case "$TEST_CASE" --event-log "$APACHE_PHASE4_LOG_FILE" \
-            --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
-            --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || \
-            fail "could not complete the synchronized request observation"
-    fi
+    # Close the target interval before any mode-specific follow-up request.
+    record_case_request_window end || fail "could not complete synchronized target request window"
     [ "$upstream_paused" -eq 1 ] || \
         fail "synchronized upstream did not publish its paused-before-EOS barrier"
+    printf '%s\n' "$client_rc" > "$LOG_DIR/first-byte-client-exit.txt"
     http_status=$(cat "$LOG_DIR/first-byte-status.txt" 2>/dev/null || true)
     case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
         first_byte)
@@ -1058,6 +1132,57 @@ send_synchronized_first_byte_request() {
                 --evidence-origin real_host \
                 --output "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" || \
                 fail "could not write synchronized first-byte evidence"
+            ;;
+        late_safe|late_strict|off_sentinel|off_deny)
+            [ "$observed_first_byte" -eq 1 ] || fail "off response prefix was not visible before EOS"
+            [ "$http_status" = "200" ] || fail "off response did not start with HTTP 200"
+            if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = off_sentinel ] || [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = late_safe ]; then
+                [ "$client_rc" -eq 0 ] || fail "off sentinel response failed"
+                expected_late_body_marker=$PHASE4_RESPONSE_BODY_MARKER
+                if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = off_sentinel ]; then
+                    expected_late_body_marker=$PHASE4_EXEC_SENTINEL_MARKER
+                fi
+                printf '%s%s' "$PHASE4_FIRST_BYTE_PREFIX" "$expected_late_body_marker" | cmp -s - "$RESPONSE_BODY" || fail "off sentinel body differs"
+                if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = off_sentinel ]; then
+                    require_audit_rule 1100399 "off sentinel rule missing"
+                else
+                    require_audit_rule 1100301 "safe deny rule missing"
+                fi
+            else
+                "$PYTHON_BIN" - "$RESPONSE_BODY" "$client_rc" "$PHASE4_FIRST_BYTE_PREFIX" "$PHASE4_RESPONSE_BODY_MARKER" <<'PY_LATE_CLIENT' >"$LOG_DIR/late-client-observation.json" || fail "late deny client entity or interrupted transport differs"
+import json
+import sys
+from pathlib import Path
+from modsecurity_connector_ci.lib.apache_off_proof import interrupted_client_observation
+prefix = sys.argv[3].encode()
+expected = prefix + sys.argv[4].encode()
+print(json.dumps(interrupted_client_observation(Path(sys.argv[1]).read_bytes(), int(sys.argv[2]), expected, prefix)))
+PY_LATE_CLIENT
+                require_audit_rule 1100301 "late off deny rule missing"
+
+            fi
+            if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" != off_sentinel ]; then
+                "$PYTHON_BIN" - "$APACHE_PHASE4_LOG_FILE" "$REQUEST_PATH" "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" <<'PY_EVENT' || fail "late decision does not match target request"
+import json
+import sys
+mode = sys.argv[3]
+reason = {"off_deny": "native_phase4_mode_off", "late_safe": "response_committed_safe", "late_strict": "response_committed_strict"}[mode]
+expected_mode = {"off_deny": "off", "late_safe": "safe", "late_strict": "strict"}[mode]
+expected_action = {"off_deny": "deny", "late_safe": "log_only", "late_strict": "abort_connection"}[mode]
+rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+if not any(row.get("uri") == sys.argv[2] and str(row.get("rule_id")) == "1100301"
+           and row.get("transaction_id") and row.get("requested_action") == "deny"
+           and row.get("response_committed") is True and row.get("eos_seen") is True
+           and row.get("reason") == reason and row.get("actual_action") == expected_action
+           and row.get("late_intervention_mode") == expected_mode for row in rows):
+    raise SystemExit(1)
+PY_EVENT
+            fi
+            followup_status=$("$CURL_BIN" -q -sS --http1.1 --max-time 10 -o "$LOG_DIR/off-followup-body.txt" -D "$LOG_DIR/off-followup-headers.txt" -w "$CURL_HTTP_STATUS_FORMAT" "http://127.0.0.1:$PORT/__modsec_smoke_ready") || fail "off follow-up request failed"
+            printf '%s\n' "$followup_status" > "$LOG_DIR/off-followup-status.txt"
+            [ "$followup_status" = "200" ] || fail "off follow-up status differs"
+            cmp -s "$DOCROOT/__modsec_smoke_ready" "$LOG_DIR/off-followup-body.txt" || fail "follow-up entity differs"
+            persist_synchronized_case_proof
             ;;
         bypass)
             [ "$observed_first_byte" -eq 1 ] || \
@@ -1109,29 +1234,43 @@ send_synchronized_first_byte_request() {
                 "pre-commit deny audit log lacks rule 2190401"
             ;;
         custom_mime_deny)
-            [ "$observed_first_byte" -eq 0 ] || \
-                fail "custom-MIME pre-commit deny released original response bytes before EOS"
+            [ "$observed_first_byte" -eq 1 ] || \
+                fail "custom-MIME safe response did not expose its prefix before EOS"
             [ "$client_rc" -eq 0 ] || \
-                fail "custom-MIME pre-commit deny client failed after release rc=$client_rc"
-            [ "$http_status" = "403" ] || \
-                fail "custom-MIME pre-commit deny expected status 403, observed $http_status"
-            assert_single_h1_status 403
-            if grep -F "$PHASE4_FIRST_BYTE_PREFIX" "$RESPONSE_BODY" >/dev/null 2>&1 || \
-                grep -F "$PHASE4_RESPONSE_BODY_MARKER" "$RESPONSE_BODY" >/dev/null 2>&1; then
-                fail "custom-MIME pre-commit deny leaked original response bytes"
-            fi
-            [ -s "$APACHE_PHASE4_LOG_FILE" ] || \
-                fail "custom-MIME pre-commit deny Phase-4 intervention log is missing"
-            grep -F '"rule_id":"2190404"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "custom-MIME pre-commit deny did not record Phase-4 rule 2190404"
-            grep -F '"actual_action":"deny"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "custom-MIME pre-commit deny did not retain the disruptive action"
-            grep -F '"reason":"response_not_committed"' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "custom-MIME pre-commit deny did not record the uncommitted boundary"
-            grep -F '"response_committed":false' "$APACHE_PHASE4_LOG_FILE" >/dev/null 2>&1 || \
-                fail "custom-MIME pre-commit deny recorded an already-committed response"
+                fail "custom-MIME safe response client failed after release rc=$client_rc"
+            [ "$http_status" = "200" ] || \
+                fail "custom-MIME safe response expected status 200, observed $http_status"
+            assert_single_h1_status 200
+            tr -d '\r' < "$RESPONSE_HEADERS" | grep -ix 'Content-Type: application/vnd.apache-phase4+json' >/dev/null || \
+                fail "custom-MIME response did not preserve its Content-Type"
+            printf '%s%s' "$PHASE4_FIRST_BYTE_PREFIX" "$PHASE4_RESPONSE_BODY_MARKER" | cmp -s - "$RESPONSE_BODY" || \
+                fail "custom-MIME safe response body was lost, reordered, or emitted more than once"
+            "$PYTHON_BIN" - "$APACHE_PHASE4_LOG_FILE" "$REQUEST_PATH" <<'PY' || \
+                fail "custom-MIME safe response lacks its correlated late rule decision"
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    decisions = [json.loads(line) for line in stream if line.strip()]
+if not any(
+    row.get("uri") == sys.argv[2]
+    and isinstance(row.get("transaction_id"), str)
+    and bool(row["transaction_id"].strip())
+    and str(row.get("rule_id")) == "2190404"
+    and row.get("requested_action") == "deny"
+    and row.get("actual_action") == "log_only"
+    and row.get("reason") == "response_committed_safe"
+    and row.get("response_committed") is True
+    and row.get("eos_seen") is True
+    for row in decisions
+):
+    raise SystemExit(1)
+PY
             require_audit_rule 2190404 \
-                "custom-MIME pre-commit deny audit log lacks rule 2190404"
+                "custom-MIME safe response audit log lacks rule 2190404"
+            ;;
+        engine_process_partial)
+            verify_engine_limit_case partial
             ;;
         engine_append_failure)
             [ "$client_rc" -eq 0 ] || \
@@ -1205,7 +1344,12 @@ PY
         *) fail "unsupported MSCONNECTOR_PHASE4_SYNC_EXPECTATION=$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" ;;
     esac
     printf '%s\n' "$http_status" > "$LOG_DIR/observed-status.txt"
-    printf '%s\n' "$OBSERVED_TRANSPORT_HTTP_STATUS" > "$LOG_DIR/observed-transport-result.txt"
+    sync_transport=$OBSERVED_TRANSPORT_HTTP_STATUS
+    case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
+        off_deny|late_strict) sync_transport=connection_aborted ;;
+        *) : ;;
+    esac
+    printf '%s\n' "$sync_transport" > "$LOG_DIR/observed-transport-result.txt"
     return 0
 }
 
@@ -1386,16 +1530,10 @@ send_case_request() {
     fi
     request_url_path=$(quote_request_path "$REQUEST_PATH")
     set -- "$@" "http://127.0.0.1:$PORT$request_url_path"
-    "$PYTHON_BIN" "$CASE_CLI" request-window --phase begin \
-        --case "$TEST_CASE" --event-log "$LOG_DIR/phase4.log" \
-        --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
-        --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || return 1
+    record_case_request_window begin || return 1
     request_status=0
     "$@" 2>"$LOG_DIR/curl-attack.err" || request_status=$?
-    "$PYTHON_BIN" "$CASE_CLI" request-window --phase end \
-        --case "$TEST_CASE" --event-log "$LOG_DIR/phase4.log" \
-        --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
-        --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || return 1
+    record_case_request_window end || return 1
     return "$request_status"
 }
 
@@ -2361,6 +2499,11 @@ write_backend_proxy_directives() {
 
 write_phase4_terminal_test_support() {
     : > "$APACHE_PHASE4_EXTRA_CONFIG"
+    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = "custom_mime_deny" ]; then
+        # Load MIME clearing and selection separately. V3.0.17 discards MIME
+        # types when the clear flag and the values enter the same rules merge.
+        printf '%s\n' 'modsecurity_rules "SecResponseBodyMimeTypesClear"' >> "$APACHE_PHASE4_EXTRA_CONFIG"
+    fi
 
     case "$APACHE_PHASE4_NESTED_ERROR_REDIRECT_TEST" in
         0|1) ;;
@@ -2957,6 +3100,13 @@ if [ "$curl_rc" -ne 0 ]; then
 fi
 printf '%s\n' "$http_status" > "$LOG_DIR/observed-status.txt"
 printf '%s\n' "$observed_transport_result" > "$LOG_DIR/observed-transport-result.txt"
+
+case "$CASE_NAME" in
+    apache_phase4_response_limit_reject) client_rc=$curl_rc; verify_engine_limit_case reject ;;
+    apache_phase4_response_limit_at) client_rc=$curl_rc; verify_engine_limit_case at ;;
+    apache_phase4_response_limit_under) client_rc=$curl_rc; verify_engine_limit_case under ;;
+    *) : ;;
+esac
 
 if "$PYTHON_BIN" "$CASE_CLI" assert-status \
     --case "$TEST_CASE" \

@@ -55,6 +55,13 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         harness.write_text('#!/bin/sh\n"$PYTHON" - "$@" <<\'PY\'\n'
                            "import json, os, sys\nfrom pathlib import Path\n"
                            "Path(os.environ['UNIT_CAPTURE']).write_text(json.dumps({'argv': sys.argv[1:], 'env': dict(os.environ)}))\n"
+                           "if os.environ.get('UNIT_VALIDATE_OUTPUT_AUTHORITY') == '1':\n"
+                           "    authority = Path(os.environ['APACHE_CASE_OUTPUT_ROOT']).resolve()\n"
+                           "    for key, name in [('RUNTIME_ROOT', 'conf/materialized.conf'), ('LOG_DIR', 'request-window.json'), ('RESULTS_DIR', 'case.jsonl')]:\n"
+                           "        output = Path(os.environ[key]) / name\n"
+                           "        output.resolve().relative_to(authority)\n"
+                           "        output.parent.mkdir(parents=True, exist_ok=True)\n"
+                           "        output.write_text('recording fixture only\\n')\n"
                            'PY\nexit "${UNIT_HARNESS_EXIT:-23}"\n')
         harness.chmod(0o700)
         return harness
@@ -79,14 +86,33 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         self.assertEqual(env["PORT"], "19280")
         self.assertEqual(env["RUNTIME_ROOT"], str(self.root / "host/first-byte-apache"))
         self.assertEqual(env["LOG_DIR"], str(self.root / "host/apache-first-byte-logs"))
-        self.assertEqual(env["APACHE_CASE_OUTPUT_ROOT"], self.env["HOST_RUNTIME_ROOT"])
+        self.assertEqual(env["APACHE_CASE_OUTPUT_ROOT"], str(self.root))
         self.assertEqual(env["SYNCHRONIZED_UPSTREAM_CONTROL_ROOT"], str(self.root / "control"))
         wrapper_args = json.loads((self.root / "wrapper.json").read_text())
         self.assertEqual(wrapper_args[0], "env")
         self.assertEqual(wrapper_args[-1], str(harness))
         self.assertIn("MODSECURITY_RULE_PREAMBLE_FILE=" + self.env["NO_CRS_RULES_FILE"], wrapper_args)
-        self.assertIn("APACHE_CASE_OUTPUT_ROOT=" + self.env["HOST_RUNTIME_ROOT"], wrapper_args)
+        self.assertIn("APACHE_CASE_OUTPUT_ROOT=" + str(self.root), wrapper_args)
         self.assertFalse((self.root / "results/apache-first-byte-results.jsonl").exists())
+
+    def test_apache_materialization_and_results_share_raw_run_authority(self):
+        self.harness("apache")
+        raw = self.root / "runs/apache/recording-run"
+        self.env.update(BUILD_ROOT=str(self.root / "build/apache/recording-run"),
+                        HOST_RUNTIME_ROOT=str(raw / "host-runtime"),
+                        RESULTS_DIR=str(raw / "results"),
+                        APACHE_CASE_OUTPUT_ROOT=str(self.root / "stale-build-authority"),
+                        UNIT_VALIDATE_OUTPUT_AUTHORITY="1")
+        result = self.run_script("apache")
+        self.assertEqual(result.returncode, 23, result.stderr)
+        captured = json.loads((self.root / "capture.json").read_text())["env"]
+        self.assertEqual(captured["APACHE_CASE_OUTPUT_ROOT"], str(raw))
+        for path in (raw / "host-runtime/first-byte-apache/conf/materialized.conf",
+                     raw / "host-runtime/apache-first-byte-logs/request-window.json",
+                     raw / "results/case.jsonl"):
+            self.assertTrue(path.is_file(), path)
+        self.assertFalse(Path(self.env["BUILD_ROOT"]).exists())
+        self.assertFalse(Path(self.env["APACHE_CASE_OUTPUT_ROOT"]).exists())
 
     def test_successful_apache_passes_its_observed_request_to_the_source_writer(self):
         harness = self.harness("apache")
@@ -117,6 +143,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
 
     def test_recording_nginx_boundary_retains_safe_mode_and_fresh_projection(self):
         self.harness("nginx")
+        self.env["APACHE_CASE_OUTPUT_ROOT"] = str(self.root / "unused-apache-authority")
         result = self.run_script("nginx")
         self.assertEqual(result.returncode, 23, result.stderr)
         actual = json.loads((self.root / "capture.json").read_text())["env"]
@@ -124,6 +151,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         self.assertEqual(actual["NGINX_SYNCHRONIZED_PHASE4_MODE"], "safe")
         self.assertEqual(actual["NGINX_PHASE4_LOG_SCOPE"], "server_with_location_override")
         self.assertEqual(actual["NGINX_DOCROOT_PROJECTION"], "1")
+        self.assertEqual(actual["APACHE_CASE_OUTPUT_ROOT"], self.env["HOST_RUNTIME_ROOT"])
         projection = Path(actual["NGINX_DOCROOT_PROJECTION_ROOT"])
         self.assertEqual(projection.parent, Path(self.env["NGINX_DOCROOT_PROJECTION_PARENT"]))
         self.assertRegex(projection.name, r"^nginx-first-byte-[0-9a-f]{32}$")
