@@ -173,6 +173,32 @@ class CollectNoCrsSourceTest(unittest.TestCase):
                     )
                     self.assertEqual(cases[0]["status"], expected_status)
 
+    def test_strict_abort_case_rejects_later_technical_failures(self) -> None:
+        case_id = "phase4_deny_after_commit_abort_strict"
+        abort = {
+            "phase": 4,
+            "rule_id": "1100301",
+            "actual_action": "abort_connection",
+            "transport_result": "connection_aborted",
+        }
+
+        def passes(records: list[dict[str, object]]) -> bool:
+            return collector.case_passes(
+                "PASS", True, 200, None, "1100301", 4,
+                case_id, {"1100301"}, records,
+            )
+
+        self.assertTrue(passes([abort]))
+        faults = [
+            {"transport_result": result}
+            for result in (
+                "engine_error", "host_error", "timeout", "short_write", "upstream_reset",
+            )
+        ] + [{"status": "error"}]
+        for fault in faults:
+            with self.subTest(fault=fault):
+                self.assertFalse(passes([abort, fault]))
+
     def test_native_rule_engine_summary_keeps_explicit_case_evidence(self) -> None:
         summary = {
             "status": "PASS",

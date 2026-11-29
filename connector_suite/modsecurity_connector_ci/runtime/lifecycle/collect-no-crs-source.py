@@ -1686,6 +1686,7 @@ def case_passes(
     normal_outcome_case = case_id in {
         "phase3_deny_before_commit", "phase3_redirect_before_commit",
         "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
+        "phase4_deny_after_commit_abort_strict",
         "phase4_deny_after_commit_log_only_safe", "phase4_rule_observed",
         "phase4_no_full_response_buffering", "phase4_first_byte_before_response_end",
     }

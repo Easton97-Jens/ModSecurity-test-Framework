@@ -5,6 +5,7 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -127,6 +128,41 @@ def generic_source_contract_checks(connector: str, base: Path, errors: list[str]
     )
 
 
+def lighttpd_strict_contract_checks(
+    module: str, core_patch: str, capabilities: dict, errors: list[str]
+) -> None:
+    """Check source wiring and the unpromoted H1 candidate declaration only."""
+    require(
+        errors,
+        all(token in module for token in (
+            "msconnector_late_intervention_resolve", "msconnector_runtime_phase4_mode",
+            "mod_msconnector_abort_committed_response", "if (!http_chunk_msconnector_abort_response(r)) {",
+            "MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION", "return PLUGIN_BODY_HOOK_ABORT;",
+            "msconnector_runtime_transaction_record_host_action",
+        )) and "strict Phase-4 intervention is NOT EXECUTED" not in module,
+        "lighttpd: Strict P4 requires the checked H1 abort and recorded host action",
+    )
+    require(
+        errors,
+        all(token in core_patch for token in (
+            "int http_chunk_msconnector_abort_response(request_st *r);",
+            "http_chunk_msconnector_abort_response (request_st * const r)",
+            "http_response_backend_error(r);",
+        )),
+        "lighttpd: matched core must export the native H1 abort helper",
+    )
+    declarations = capabilities.get("capabilities", {})
+    if not isinstance(declarations, dict):
+        declarations = {}
+    for capability in ("late_intervention_abort", "abort_connection"):
+        entry = declarations.get(capability, {})
+        require(
+            errors,
+            isinstance(entry, dict) and entry.get("state") == "implemented_not_asserted",
+            f"lighttpd: {capability} must remain implemented_not_asserted pending canonical qualification",
+        )
+
+
 def connector_specific_checks(connector: str, base: Path, errors: list[str]) -> None:
 
     if connector == "envoy":
@@ -164,8 +200,8 @@ def connector_specific_checks(connector: str, base: Path, errors: list[str]) -> 
             require(errors, token in module, f"lighttpd: native module missing {token}")
         # The Framework-version-synchronized patched core supplies borrowed HTTP/1.x entity ranges at
         # http_chunk append time, before transfer framing or socket writes.
-        # It is therefore a real incremental-ingest path, but Strict remains
-        # non-promotable until a real client proves the post-commit abort.
+        # It is an incremental-ingest path with a matched H1 abort export.
+        # Source wiring does not promote the candidate to canonical qualification.
         core_patch = read(base / "patches" / "0001-lighttpd-msconnector-stream-hooks.patch")
         require(
             errors,
@@ -194,14 +230,14 @@ def connector_specific_checks(connector: str, base: Path, errors: list[str]) -> 
             "no synthetic Phase-4 finalization" in module,
             "lighttpd: entity EOS or disconnect cleanup is not once-only",
         )
-        require(
-            errors,
-            "msconnector_late_intervention_resolve" in module and
-            "msconnector_runtime_phase4_mode" in module and
-            "strict Phase-4 intervention is NOT EXECUTED" in module and
-            "MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION" not in module,
-            "lighttpd: strict P4 must remain non-promoted without a client-visible abort",
-        )
+        try:
+            capabilities = json.loads(read(base / "capabilities.json"))
+        except (ValueError, TypeError):
+            capabilities = {}
+        if not isinstance(capabilities, dict):
+            capabilities = {}
+        lighttpd_strict_contract_checks(module, core_patch, capabilities, errors)
+
 
 
 def connector_checks(connector: str, errors: list[str]) -> None:
