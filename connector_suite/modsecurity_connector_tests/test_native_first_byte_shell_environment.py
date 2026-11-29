@@ -22,20 +22,20 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         upstream = self.framework / "tests/runners/synchronized_upstream.py"
         upstream.parent.mkdir(parents=True)
         upstream.write_text("# Recording fixture only; never invoked.\n")
-        wrapper = self.parent / "ci/provisioning/cache/with-runtime-components.sh"
+        wrapper = self.framework / "connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh"
         wrapper.parent.mkdir(parents=True)
         wrapper.write_text('#!/bin/sh\n"$PYTHON" - "$@" <<\'PY\'\n'
                            "import json, os, sys\nfrom pathlib import Path\n"
                            "Path(os.environ['UNIT_WRAPPER']).write_text(json.dumps(sys.argv[1:]))\n"
                            'PY\nexec "$@"\n')
         wrapper.chmod(0o700)
-        validator = self.parent / "ci/runtime/common/validate-nginx-harness-paths.py"
+        validator = self.framework / "connector_suite/modsecurity_connector_ci/runtime/common/validate-nginx-harness-paths.py"
         validator.parent.mkdir(parents=True)
         validator.write_text("import json, os, sys\nfrom pathlib import Path\n"
                              "Path(os.environ['UNIT_VALIDATOR']).write_text(json.dumps(sys.argv))\n"
                              "sys.exit(int(os.environ.get('UNIT_VALIDATOR_EXIT', '0')))\n")
         self.env = dict(os.environ, CONNECTOR_ROOT=str(self.parent),
-                        FRAMEWORK_ROOT=str(self.framework), PYTHON=os.sys.executable,
+                        FRAMEWORK_ROOT=str(self.framework), TEST_ROOT=str(self.framework), PYTHON=os.sys.executable,
                         VERIFIED_RUN_ROOT=str(self.root), BUILD_ROOT=str(self.root / "build"),
                         RESULTS_DIR=str(self.root / "results"), HOST_RUNTIME_ROOT=str(self.root / "host"),
                         NO_CRS_RULES_FILE=str(self.root / "rules with spaces.conf"),
@@ -43,12 +43,13 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
                         SYNCHRONIZED_UPSTREAM_CONTROL_ROOT=str(self.root / "control"),
                         NGINX_DOCROOT_PROJECTION_PARENT=str(self.root / "projections"),
                         NGINX_DOCROOT_PROJECTION_ROOT=str(self.root / "projections/batch-seed"),
+                        APACHE_CASE_OUTPUT_ROOT=str(self.root / "stale unrelated build"),
                         UNIT_CAPTURE=str(self.root / "capture.json"),
                         UNIT_WRAPPER=str(self.root / "wrapper.json"),
                         UNIT_VALIDATOR=str(self.root / "validator.json"), CDPATH=str(self.framework))
 
     def harness(self, connector):
-        harness = self.parent / f"connectors/{connector}/harness/run_{connector}_smoke.sh"
+        harness = self.framework / f"connector_suite/adapters/{connector}/harness/run_{connector}_smoke.sh"
         harness.parent.mkdir(parents=True)
         harness.write_text('#!/bin/sh\n"$PYTHON" - "$@" <<\'PY\'\n'
                            "import json, os, sys\nfrom pathlib import Path\n"
@@ -77,11 +78,13 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         self.assertEqual(env["PORT"], "19280")
         self.assertEqual(env["RUNTIME_ROOT"], str(self.root / "host/first-byte-apache"))
         self.assertEqual(env["LOG_DIR"], str(self.root / "host/apache-first-byte-logs"))
+        self.assertEqual(env["APACHE_CASE_OUTPUT_ROOT"], self.env["HOST_RUNTIME_ROOT"])
         self.assertEqual(env["SYNCHRONIZED_UPSTREAM_CONTROL_ROOT"], str(self.root / "control"))
         wrapper_args = json.loads((self.root / "wrapper.json").read_text())
         self.assertEqual(wrapper_args[0], "env")
         self.assertEqual(wrapper_args[-1], str(harness))
         self.assertIn("MODSECURITY_RULE_PREAMBLE_FILE=" + self.env["NO_CRS_RULES_FILE"], wrapper_args)
+        self.assertIn("APACHE_CASE_OUTPUT_ROOT=" + self.env["HOST_RUNTIME_ROOT"], wrapper_args)
         self.assertFalse((self.root / "results/apache-first-byte-results.jsonl").exists())
 
     def test_recording_nginx_boundary_retains_safe_mode_and_fresh_projection(self):
@@ -99,7 +102,7 @@ class FirstByteShellEnvironmentTests(unittest.TestCase):
         self.assertNotEqual(str(projection), self.env["NGINX_DOCROOT_PROJECTION_ROOT"])
         self.assertFalse(projection.exists())
         args = json.loads((self.root / "validator.json").read_text())
-        self.assertEqual(args[0], str(self.parent / "ci/runtime/common/validate-nginx-harness-paths.py"))
+        self.assertEqual(args[0], str(self.framework / "connector_suite/modsecurity_connector_ci/runtime/common/validate-nginx-harness-paths.py"))
         self.assertIn(self.env["NGINX_DOCROOT_PROJECTION_ROOT"], args)
         self.assertFalse((self.root / "results/nginx-first-byte-results.jsonl").exists())
 

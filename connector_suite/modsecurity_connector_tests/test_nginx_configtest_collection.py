@@ -37,6 +37,19 @@ class ConfigtestCollectionTest(unittest.TestCase):
             self.assertEqual(observation.get('artifacts'), row['artifacts'])
             self.assertEqual(observation['configtest_receipt'], row['configtest_receipt'])
 
+    def test_native_invocation_retention_keeps_the_aggregate_bound(self) -> None:
+        row = self.row()
+        row['configtest_receipt']['native_parser_invocation'] = {'schema_version': 1}
+        fields = collector.configtest_source_fields(row, 0, None)
+        self.assertEqual(fields['configtest_receipt'], row['configtest_receipt'])
+        row['configtest_receipt']['native_parser_invocation']['argv'] = ['x' * 8192]
+        with self.assertRaises(ValueError):
+            collector.configtest_source_fields(row, 0, None)
+        row['case_id'] = 'valid_rules_file'
+        row['configtest_receipt']['native_parser_invocation'] = {'schema_version': 1}
+        with self.assertRaises(ValueError):
+            collector.configtest_source_fields(row, 0, None)
+
     def test_bundle_references_require_authority_and_closed_existing_files(self) -> None:
         with tempfile.TemporaryDirectory(prefix='configtest-collector-') as temporary:
             root = Path(temporary)

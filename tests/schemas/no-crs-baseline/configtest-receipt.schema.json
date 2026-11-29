@@ -7,7 +7,7 @@
   "required": ["schema_version", "case_id", "connector", "operation", "run_id", "integration_mode", "parent_sha", "framework_sha", "mrts_sha", "binary_sha256", "module_sha256", "config_path_identity", "directive", "value", "expected_outcome", "expected_exit_code", "observed_exit_code", "observed_outcome", "error_class", "diagnostic_fragments", "stdout_sha256", "stderr_sha256", "process_started", "listener_created", "timestamp"],
   "allOf": [
     {"if": {"properties": {"case_id": {"const": "valid_rules_file"}}},
-     "then": {"required": ["request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent", "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256", "roles_sha256", "cleanup_sha256"], "properties": {"operation": {"const": "startup"}, "expected_outcome": {"const": "config_accepted"}, "expected_exit_code": {"const": 0}, "process_started": {"const": true}, "listener_created": {"const": true}}},
+     "then": {"not": {"required": ["native_parser_invocation"]}, "required": ["request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent", "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256", "roles_sha256", "cleanup_sha256"], "properties": {"operation": {"const": "startup"}, "expected_outcome": {"const": "config_accepted"}, "expected_exit_code": {"const": 0}, "process_started": {"const": true}, "listener_created": {"const": true}}},
      "else": {"properties": {"operation": {"const": "configtest"}, "expected_outcome": {"const": "config_rejected"}, "expected_exit_code": {"const": 1}, "process_started": {"const": false}, "listener_created": {"const": false}}, "not": {"anyOf": [{"required": ["request_probe"]}, {"required": ["cleanup_verified"]}, {"required": ["listen_port"]}, {"required": ["docroot_projection_parent"]}, {"required": ["docroot_projection_root"]}, {"required": ["rules_sha256"]}, {"required": ["events_sha256"]}, {"required": ["request_sha256"]}, {"required": ["roles_sha256"]}, {"required": ["cleanup_sha256"]}]}}},
     {"if": {"properties": {"case_id": {"const": "missing_rules_file"}}},
      "then": {"required": ["fixture_leaf", "fixture_state"], "properties": {"fixture_leaf": {"const": "missing-rules.conf"}, "fixture_state": {"const": "absent"}}}},
@@ -23,6 +23,143 @@
      "then": {"not": {"required": ["fixture_sha256"]}}}
   ],
   "properties": {
+    "native_parser_invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "invoked",
+        "argv",
+        "cwd",
+        "pid",
+        "returncode",
+        "exit_code",
+        "signal",
+        "capture_failure",
+        "stdout_sha256",
+        "stderr_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "invoked": {
+          "type": "boolean"
+        },
+        "argv": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^/[^\\x00-\\x1f\\x7f]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pid": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "returncode": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -255,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capture_failure": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]+$",
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stdout_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stderr_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
     "fixture_leaf": {"enum": ["missing-rules.conf", "unsafe-event-directory", "invalid-content-type-scope.txt", "wildcard-content-type-scope.txt"]},
     "fixture_state": {"enum": ["absent", "directory", "regular"]},
     "fixture_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
