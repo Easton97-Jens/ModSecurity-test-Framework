@@ -1,6 +1,10 @@
 """Opt-in native Traefik H2 evidence contract controls."""
 
 import copy
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from connector_suite.adapters.traefik.harness import (
     traefik_native_h2_acceptance as harness,
@@ -76,6 +80,7 @@ def strict_fixture():
             "uri": f"/{case}/target",
             "method": "GET",
             "body_bytes_seen": 33,
+            "late_intervention_mode": "strict",
         }
     )
     upstream = []
@@ -132,11 +137,176 @@ class NativeH2ContractTests(unittest.TestCase):
 
     def test_complete_strict_evidence_is_accepted(self):
         self.assertEqual(self.validate()["status"], "PASS")
-        self.assertEqual(harness.selected_cases("strict"), ("phase4_strict",))
+        self.assertEqual(harness.selected_cases("strict"), ("phase4_allow", "phase4_strict"))
         self.assertEqual(
             harness.selected_cases("safe"),
             tuple(case for case in harness.CASES if case != "phase4_strict"),
         )
+
+    def test_mode_binding_requires_one_explicit_engine_value(self):
+        self.assertEqual(
+            harness.bind_engine_mode("enabled=on\nphase4_mode=safe\n", "off"),
+            "enabled=on\nphase4_mode=off\n",
+        )
+        self.assertEqual(harness.selected_cases("off"), ("phase4_allow", "phase4_safe"))
+        self.assertEqual(
+            harness.bind_dynamic_mode("          phase4Mode: safe\n", "strict"),
+            "          phase4Mode: strict\n",
+        )
+        for config in ("engineMode: uds\n", "phase4Mode: off\nphase4Mode: safe\n"):
+            with self.subTest(dynamic_config=config), self.assertRaises(ValueError):
+                harness.bind_dynamic_mode(config, "off")
+        for config, mode in (
+            ("enabled=on\n", "off"),
+            ("phase4_mode=safe\nphase4_mode=strict\n", "safe"),
+            ("phase4_mode=safe\n", "invalid"),
+        ):
+            with self.subTest(config=config, mode=mode), self.assertRaises(ValueError):
+                harness.bind_engine_mode(config, mode)
+
+    def test_strict_decision_without_optional_mode_field_is_accepted(self):
+        self.events[-1].pop("late_intervention_mode")
+        self.assertEqual(self.validate()["status"], "PASS")
+
+    def test_engine_mode_mismatch_fails(self):
+        self.events[-1]["late_intervention_mode"] = "safe"
+        self.rejected()
+
+    def test_off_requires_late_deny_and_log_only_acknowledgement(self):
+        wire, events, upstream, access = strict_fixture()
+        import json
+
+        wire = json.loads(json.dumps(wire).replace("phase4_strict", "phase4_safe"))
+        events = json.loads(json.dumps(events).replace("phase4_strict", "phase4_safe"))
+        upstream = json.loads(json.dumps(upstream).replace("phase4_strict", "phase4_safe"))
+        access = json.loads(json.dumps(access).replace("phase4_strict", "phase4_safe"))
+        wire["terminal"]["3"] = {"type": 0, "flags": 1}
+        events[-1].pop("late_intervention_mode")
+        events.append({
+            "transaction_id": "traefik-native-h2-phase4_safe-target",
+            "event": "phase4_intervention",
+            "actual_action": "log_only",
+            "late_intervention_mode": "off",
+            "rule_id": "1100301",
+        })
+        result = harness.validate("phase4_safe", wire, events, upstream, access, "off")
+        self.assertEqual(result["case_id"], "traefik_native_h2_phase4_off")
+        self.assertEqual(result["phase4_mode"], "off")
+        events[-1]["actual_action"] = "deny"
+        with self.assertRaises(ValueError):
+            harness.validate("phase4_safe", wire, events, upstream, access, "off")
+
+    def test_sentinel_requires_native_same_transaction_audit_and_complete_wire(self):
+        values = json.loads(json.dumps(strict_fixture()).replace("phase4_strict", "phase4_allow"))
+        wire, events, upstream, access = values
+        events.pop()
+        events[1]["eos_seen"] = True
+        wire["terminal"]["3"] = {"type": 0, "flags": 1}
+        wire["body_bytes"]["3"] = 6 + len(harness.SENTINEL)
+        access[1]["DownstreamContentSize"] = wire["body_bytes"]["3"]
+        transaction = "traefik-native-h2-phase4_allow-target"
+        with TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.log"
+            def validate():
+                return harness.validate("phase4_allow", wire, events, upstream, access, "off", audit)
+            with self.assertRaises(ValueError):
+                validate()
+            audit.write_text('[id "1100399"] [unique_id "foreign"]\n')
+            with self.assertRaises(ValueError):
+                validate()
+            audit.write_text(f'[id "1100399"] [unique_id "{transaction}"]\n')
+            self.assertEqual(validate()["native_sentinel"]["transaction_id"], transaction)
+            wire["terminal"]["3"] = {"type": 3, "reset_code": 2}
+            with self.assertRaises(ValueError):
+                validate()
+            wire["terminal"]["3"] = {"type": 0, "flags": 1}
+            audit.write_text(audit.read_text() * 2)
+            with self.assertRaises(ValueError):
+                validate()
+
+    def test_sentinel_audit_rejects_oversize_and_symlink(self):
+        with TemporaryDirectory() as directory:
+            audit = Path(directory) / "audit.log"
+            with audit.open("wb") as stream:
+                stream.truncate(harness.MAX_LOG + 1)
+            with self.assertRaisesRegex(ValueError, "oversize evidence"):
+                harness.validate_sentinel(audit, "target")
+            link = Path(directory) / "link.log"
+            link.symlink_to(audit)
+            with self.assertRaises(OSError):
+                harness.validate_sentinel(link, "target")
+
+    def test_raw_audit_is_removed_before_receipt(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit = root / harness.AUDIT_NAME
+            audit.write_text("native synthetic match value")
+            result = harness.remove_raw_audit(root)
+            self.assertTrue(result["raw_audit_removed"])
+            self.assertFalse(result["raw_audit_retained"])
+            self.assertFalse(audit.exists())
+            with self.assertRaises(ValueError):
+                harness.remove_raw_audit(root)
+
+    def test_raw_audit_cleanup_after_writer_stop_on_failures(self):
+        for failure in ("runtime", "fault_event_writer", "validation"):
+            with self.subTest(failure=failure), TemporaryDirectory() as directory:
+                root = Path(directory)
+                audit = root / harness.AUDIT_NAME
+                order = []
+
+                @contextmanager
+                def writer():
+                    audit.write_text("native synthetic match value")
+                    try:
+                        yield
+                    finally:
+                        self.assertTrue(audit.exists())
+                        order.append("writer_stopped")
+
+                receipt = None
+
+                def exercise_failure():
+                    nonlocal receipt
+                    with harness.raw_audit_lifetime(root) as receipt:
+                        with writer():
+                            if failure != "validation":
+                                raise ValueError(failure)
+                        self.assertTrue(audit.exists())
+                        raise ValueError(failure)
+
+                with self.assertRaisesRegex(ValueError, failure):
+                    exercise_failure()
+                order.append("audit_removed")
+                self.assertEqual(order, ["writer_stopped", "audit_removed"])
+                self.assertFalse(audit.exists())
+                self.assertTrue(receipt["raw_audit_removed"])
+                self.assertFalse(receipt["raw_audit_retained"])
+
+    def test_raw_audit_cleanup_preserves_failure_before_log_creation(self):
+        with TemporaryDirectory() as directory:
+            receipt = None
+
+            def fail_before_log_creation():
+                nonlocal receipt
+                with harness.raw_audit_lifetime(Path(directory)) as receipt:
+                    raise RuntimeError("setup failed")
+
+            with self.assertRaisesRegex(RuntimeError, "setup failed"):
+                fail_before_log_creation()
+            self.assertFalse(receipt["raw_audit_removed"])
+            self.assertFalse(receipt["raw_audit_retained"])
+
+    def test_raw_audit_lifetime_keeps_log_until_successful_validation(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit = root / harness.AUDIT_NAME
+            with harness.raw_audit_lifetime(root) as receipt:
+                audit.write_text("native synthetic match value")
+                self.assertTrue(audit.exists())
+                self.assertEqual(receipt, {})
+            self.assertFalse(audit.exists())
+            self.assertTrue(receipt["raw_audit_removed"])
 
     def test_zero_native_rows_fail(self):
         self.events.clear()
