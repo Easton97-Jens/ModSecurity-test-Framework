@@ -1860,50 +1860,65 @@ func TestPhase4ModeDefaultsToOffAndAcceptsExplicitPolicies(t *testing.T) {
 }
 
 func TestPhase4OffPreservesNativeResponseInspectionAndIntervention(t *testing.T) {
-	for _, denyAtEnd := range []bool{false, true} {
-		name := "before-commit"
-		if denyAtEnd {
-			name = "after-commit"
-		}
-		t.Run(name, func(t *testing.T) {
-			transaction := &recordingTransaction{bodyDecision: func(direction Direction, _ []byte, end bool) Decision {
-				if direction == DirectionResponse && end == denyAtEnd {
-					return Decision{Action: ActionDeny, Status: http.StatusForbidden}
-				}
-				return allowDecision()
-			}}
-			config := CreateConfig()
-			config.EngineSocketPath = "/private/engine.sock"
-			config.Phase4Mode = "off"
-			handler, err := newWithEngine(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write([]byte("response inspected in off mode"))
-			}), config, "off", &recordingEngine{transaction: transaction})
-			if err != nil {
-				t.Fatal(err)
-			}
-			writer := httptest.NewRecorder()
-			handler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "http://example.test/", nil))
-			wantStatus := http.StatusForbidden
-			if denyAtEnd {
-				wantStatus = http.StatusOK
-				if got := writer.Body.String(); got != "response inspected in off mode" {
-					t.Errorf("late deny response body = %q", got)
-				}
-			}
-			if writer.Code != wantStatus {
-				t.Errorf("status = %d, want %d", writer.Code, wantStatus)
-			}
-			if len(transaction.closed) != 1 {
-				t.Fatalf("Close calls = %d, want 1", len(transaction.closed))
-			}
-			summary := transaction.closed[0]
-			if summary.ResponseBodyChunks == 0 {
-				t.Error("off mode skipped response inspection")
-			}
-			if denyAtEnd && (summary.ResponseIncomplete || summary.LateAction != "log_only") {
-				t.Errorf("late deny summary = %+v, want complete log_only", summary)
-			}
+	cases := []struct {
+		name       string
+		denyAtEnd  bool
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "before-commit", wantStatus: http.StatusForbidden},
+		{name: "after-commit", denyAtEnd: true, wantStatus: http.StatusOK, wantBody: "response inspected in off mode"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			checkPhase4OffResponse(t, test.denyAtEnd, test.wantStatus, test.wantBody)
 		})
+	}
+}
+
+func phase4OffBodyDecision(denyAtEnd bool) func(Direction, []byte, bool) Decision {
+	return func(direction Direction, _ []byte, end bool) Decision {
+		if direction == DirectionResponse && end == denyAtEnd {
+			return Decision{Action: ActionDeny, Status: http.StatusForbidden}
+		}
+		return allowDecision()
+	}
+}
+
+func checkPhase4OffResponse(t *testing.T, denyAtEnd bool, wantStatus int, wantBody string) {
+	t.Helper()
+	transaction := &recordingTransaction{bodyDecision: phase4OffBodyDecision(denyAtEnd)}
+	config := CreateConfig()
+	config.EngineSocketPath = "/private/engine.sock"
+	config.Phase4Mode = "off"
+	handler, err := newWithEngine(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("response inspected in off mode"))
+	}), config, "off", &recordingEngine{transaction: transaction})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := httptest.NewRecorder()
+	handler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "http://example.test/", nil))
+	if wantBody != "" && writer.Body.String() != wantBody {
+		t.Errorf("late deny response body = %q, want %q", writer.Body.String(), wantBody)
+	}
+	if writer.Code != wantStatus {
+		t.Errorf("status = %d, want %d", writer.Code, wantStatus)
+	}
+	checkPhase4OffSummary(t, transaction, denyAtEnd)
+}
+
+func checkPhase4OffSummary(t *testing.T, transaction *recordingTransaction, denyAtEnd bool) {
+	t.Helper()
+	if len(transaction.closed) != 1 {
+		t.Fatalf("Close calls = %d, want 1", len(transaction.closed))
+	}
+	summary := transaction.closed[0]
+	if summary.ResponseBodyChunks == 0 {
+		t.Error("off mode skipped response inspection")
+	}
+	if denyAtEnd && (summary.ResponseIncomplete || summary.LateAction != "log_only") {
+		t.Errorf("late deny summary = %+v, want complete log_only", summary)
 	}
 }
 

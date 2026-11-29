@@ -33,6 +33,8 @@ RESULT_FILE_NAME = "result.json"
 SERVICE_CONFIG_FILE_NAME = "traefik-forwardauth.conf"
 OBSERVER_MODULE = "github.com/Easton97-Jens/ModSecurity-conector/connectors/traefik/response_observer"
 FORWARDAUTH_P2_BODY_LIMIT = 4096
+PLAIN_TEXT_CONTENT_TYPE = "text/plain"
+DIAGNOSTIC_CLEAN_PATH = "/clean"
 
 
 class TrustedExecutable:
@@ -64,7 +66,7 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/phase4-marker":
             body = b"no-crs-response-body-marker\n"
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
         for name, value in response_headers:
             self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
@@ -912,6 +914,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
         protocol_version = "HTTP/1.1"
 
         def log_message(self, *_args):
+            # Keep synthetic request IDs and payloads out of server access logs.
             pass
 
         def do_POST(self):
@@ -919,11 +922,15 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
             identity = self.headers.get("X-Request-Id", "")
             state[identity] = {"request_bytes": len(body), "request_sha256": hashlib.sha256(body).hexdigest()}
             prefix = b"mrc1-first-prefix\n" * 512
-            response = prefix + (
-                b"no-crs-response-body-marker\n" if self.path == "/p4-deny" else
-                b"no-crs-phase4-exec-sentinel\n" if self.path == "/p4-allow" else b"mrc1-clean-tail\n")
+            if self.path == "/p4-deny":
+                tail = b"no-crs-response-body-marker\n"
+            elif self.path == "/p4-allow":
+                tail = b"no-crs-phase4-exec-sentinel\n"
+            else:
+                tail = b"mrc1-clean-tail\n"
+            response = prefix + tail
             self.send_response(200)
-            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
             self.send_header("Content-Length", str(len(response)))
             if self.path == "/p3-deny":
                 self.send_header("X-Modsec-Upstream", "block")
@@ -945,6 +952,109 @@ def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
     if not any(f'[id "{rule}"]' in line and f'[unique_id "{identity}"]' in line
                for line in path.read_text().splitlines()):
         raise RuntimeError("missing transaction-bound native rule match")
+
+
+def wait_for_diagnostic_route(host_port: int) -> None:
+    """Poll the file-provider route with distinct bounded requests."""
+    for attempt in range(100):
+        connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
+        try:
+            connection.request("POST", "/ready", body=b"ready", headers={
+                "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": f"ready-{attempt}"})
+            response = connection.getresponse()
+            status = response.status
+            response.read()
+        finally:
+            connection.close()
+        if status == 200:
+            return
+        time.sleep(.1)
+    raise RuntimeError("MRC1 plugin route did not become ready")
+
+
+def diagnostic_cases():
+    return (("p1-allow", DIAGNOSTIC_CLEAN_PATH, b"clean", {}, 200),
+            ("p1-deny", DIAGNOSTIC_CLEAN_PATH, b"clean", {"X-Modsec-Smoke": "block"}, 403),
+            ("p2-allow", DIAGNOSTIC_CLEAN_PATH, b"clean-request", {}, 200),
+            ("p2-deny", DIAGNOSTIC_CLEAN_PATH, b"no-crs-request-body-marker", {}, 403),
+            ("p3-allow", DIAGNOSTIC_CLEAN_PATH, b"clean", {}, 200),
+            ("p3-deny", "/p3-deny", b"clean", {}, 403),
+            ("p4-deny", "/p4-deny", b"clean", {}, 200),
+            ("p4-allow", "/p4-allow", b"clean", {}, 200))
+
+
+def read_diagnostic_response(response, path, identity, reached, release, upstream_state):
+    first = response.read(1)
+    if path.startswith("/p4-"):
+        if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
+            raise RuntimeError("client prefix did not precede upstream EOS")
+        release.set()
+    return first + response.read()
+
+
+def verify_diagnostic_response(name, identity, response, data, expected, upstream_state):
+    if response.status != expected:
+        raise RuntimeError(f"{name}: expected {expected}, observed {response.status}")
+    if name in {"p1-deny", "p2-deny"} and identity in upstream_state:
+        raise RuntimeError("denied request reached protected upstream")
+    if name == "p3-deny" and b"mrc1-first-prefix" in data:
+        raise RuntimeError("P3 denial exposed original entity")
+
+
+def diagnostic_followup(connection, identity):
+    original_socket = connection.sock
+    followup = identity + "-followup"
+    connection.request("POST", DIAGNOSTIC_CLEAN_PATH, body=b"control", headers={
+        "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": followup})
+    control = connection.getresponse()
+    control_body = control.read()
+    if control.status != 200 or not control_body:
+        raise RuntimeError("follow-up failed")
+    return {"followup_status": control.status, "followup_transaction_id": followup,
+            "followup_same_connection": original_socket is not None and connection.sock is original_socket}
+
+
+def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None):
+    name, path, body, extra, expected = case
+    identity = f"mrc1-{mode}-{name}"
+    reached.clear()
+    release.clear()
+    connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=5)
+    try:
+        connection.request("POST", path, body=body, headers={
+            "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": identity, **extra})
+        response = connection.getresponse()
+        data = read_diagnostic_response(response, path, identity, reached, release, upstream_state)
+        verify_diagnostic_response(name, identity, response, data, expected, upstream_state)
+        result = {"transaction_id": identity, "http_status": response.status,
+                  "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
+                  "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
+                  "first_byte_before_upstream_eos": path.startswith("/p4-")}
+        result.update(diagnostic_followup(connection, identity))
+        if results is not None:
+            results[name] = result
+        if path.startswith("/p4-") and not result["followup_same_connection"]:
+            raise RuntimeError("P4 follow-up lost keepalive")
+        return result
+    finally:
+        release.set()
+        connection.close()
+
+
+def verify_diagnostic_outcome(records, identity, rule, action, committed):
+    selected = [record for record in records if record.get("transaction_id") == identity
+                and record.get("rule_id") == rule and record.get("actual_action") == action]
+    if not selected or selected[0].get("response_committed") != committed:
+        raise RuntimeError("missing correlated host outcome")
+
+
+def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
+    for name, rule in (("p1-deny", "1100001"), ("p2-deny", "1100101"),
+                       ("p3-deny", "1100201"), ("p4-deny", "1100301"), ("p4-allow", "1100399")):
+        diagnostic_audit_match(audit, f"mrc1-{mode}-{name}", rule)
+    records = [json.loads(line) for line in events.read_text().splitlines() if line.strip()]
+    for name, rule, action in (("p3-deny", "1100201", "deny"), ("p4-deny", "1100301", "log_only")):
+        verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action, name == "p4-deny")
 
 
 def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
@@ -985,73 +1095,12 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
             process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
             processes.append(process)
             wait_for_tcp(auth_port if label == "service" else host_port, process, label)
-        # File-provider readiness uses bounded real requests and distinct IDs.
-        for attempt in range(100):
-            c = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
-            c.request("POST", "/ready", body=b"ready", headers={"Content-Type": "text/plain", "X-Request-Id": f"ready-{attempt}"})
-            r = c.getresponse()
-            status = r.status
-            r.read()
-            c.close()
-            if status == 200:
-                break
-            time.sleep(.1)
-        else:
-            raise RuntimeError("MRC1 plugin route did not become ready")
+        wait_for_diagnostic_route(host_port)
         wait_for_private_socket(sock, processes[0])
-        cases = [("p1-allow", "/clean", b"clean", {}, 200),
-                 ("p1-deny", "/clean", b"clean", {"X-Modsec-Smoke": "block"}, 403),
-                 ("p2-allow", "/clean", b"clean-request", {}, 200),
-                 ("p2-deny", "/clean", b"no-crs-request-body-marker", {}, 403),
-                 ("p3-allow", "/clean", b"clean", {}, 200),
-                 ("p3-deny", "/p3-deny", b"clean", {}, 403),
-                 ("p4-deny", "/p4-deny", b"clean", {}, 200),
-                 ("p4-allow", "/p4-allow", b"clean", {}, 200)]
-        for name, path, body, extra, expected in cases:
-            identity = f"mrc1-{mode}-{name}"
-            reached.clear()
-            release.clear()
-            c = http.client.HTTPConnection("127.0.0.1", host_port, timeout=5)
-            try:
-                c.request("POST", path, body=body, headers={"Content-Type": "text/plain", "X-Request-Id": identity, **extra})
-                response = c.getresponse()
-                first = response.read(1)
-                if path.startswith("/p4-"):
-                    if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
-                        raise RuntimeError("client prefix did not precede upstream EOS")
-                    release.set()
-                data = first + response.read()
-                if response.status != expected:
-                    raise RuntimeError(f"{name}: expected {expected}, observed {response.status}")
-                if name in {"p1-deny", "p2-deny"} and identity in upstream_state:
-                    raise RuntimeError("denied request reached protected upstream")
-                if name == "p3-deny" and b"mrc1-first-prefix" in data:
-                    raise RuntimeError("P3 denial exposed original entity")
-                original_socket = c.sock
-                followup = identity + "-followup"
-                c.request("POST", "/clean", body=b"control", headers={"Content-Type": "text/plain", "X-Request-Id": followup})
-                control = c.getresponse()
-                control_body = control.read()
-                if control.status != 200 or not control_body:
-                    raise RuntimeError("follow-up failed")
-                results[name] = {"transaction_id": identity, "http_status": response.status,
-                                 "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
-                                 "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
-                                 "first_byte_before_upstream_eos": path.startswith("/p4-"),
-                                 "followup_status": control.status, "followup_transaction_id": followup,
-                                 "followup_same_connection": original_socket is not None and c.sock is original_socket}
-                if path.startswith("/p4-") and not results[name]["followup_same_connection"]:
-                    raise RuntimeError("P4 follow-up lost keepalive")
-            finally:
-                release.set()
-                c.close()
-        for name, rule in (("p1-deny", "1100001"), ("p2-deny", "1100101"), ("p3-deny", "1100201"), ("p4-deny", "1100301"), ("p4-allow", "1100399")):
-            diagnostic_audit_match(audit, f"mrc1-{mode}-{name}", rule)
-        records = [json.loads(line) for line in events.read_text().splitlines() if line.strip()]
-        for name, rule, action in (("p3-deny", "1100201", "deny"), ("p4-deny", "1100301", "log_only")):
-            selected = [v for v in records if v.get("transaction_id") == f"mrc1-{mode}-{name}" and v.get("rule_id") == rule and v.get("actual_action") == action]
-            if not selected or selected[0].get("response_committed") != (name == "p4-deny"):
-                raise RuntimeError("missing correlated host outcome")
+        for case in diagnostic_cases():
+            probe_diagnostic_case(
+                host_port, mode, case, reached, release, upstream_state, results)
+        verify_diagnostic_evidence(audit, events, mode)
         payload.update(status="PASS", cases=results, native_rule_match_verified=True,
                        parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
                        source_hashes={"runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},

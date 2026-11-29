@@ -36,6 +36,7 @@ FRAMEWORK = Path(__file__).resolve().parents[4]
 OBSERVER_SOURCE = "native_h2_observer.c"
 SENTINEL = b"no-crs-phase4-exec-sentinel"
 AUDIT_NAME = "native-phase4-audit.log"
+UNSUPPORTED_MODE = "unsupported native H2 P4 mode"
 
 CASES = (
     "allow",
@@ -620,7 +621,7 @@ def source_identity(parent):
 
 
 def bind_dynamic_mode(config, mode):
-    require(mode in ("off", "safe", "strict"), "unsupported native H2 P4 mode")
+    require(mode in ("off", "safe", "strict"), UNSUPPORTED_MODE)
     lines = config.splitlines(keepends=True)
     matches = [
         index for index, line in enumerate(lines)
@@ -633,7 +634,7 @@ def bind_dynamic_mode(config, mode):
 
 
 def bind_engine_mode(config, mode):
-    require(mode in ("off", "safe", "strict"), "unsupported native H2 P4 mode")
+    require(mode in ("off", "safe", "strict"), UNSUPPORTED_MODE)
     lines = config.splitlines(keepends=True)
     matches = [index for index, line in enumerate(lines) if line.startswith("phase4_mode=")]
     require(len(matches) == 1, "native H2 engine P4 mode binding missing/ambiguous")
@@ -690,6 +691,7 @@ def configure_tls(args, artifacts):
     artifacts.dynamic_config.write_text(dynamic)
     audit_path = args.root / AUDIT_NAME
     with audit_path.open("x"):
+        # Create an empty audit exclusively; the native writer populates it later.
         pass
     audit_path.chmod(0o600)
     effective_rules = args.root / "native-h2-effective-rules.conf"
@@ -866,7 +868,7 @@ def selected_cases(mode):
         return ("phase4_allow", "phase4_strict")
     if mode == "off":
         return ("phase4_allow", "phase4_safe")
-    require(mode == "safe", "unsupported native H2 P4 mode")
+    require(mode == "safe", UNSUPPORTED_MODE)
     return tuple(case for case in CASES if case != "phase4_strict")
 
 

@@ -75,6 +75,8 @@ FIRST_BYTE_EVIDENCE_FILENAME = "first-byte-evidence.json"
 ENGINE_SOCKET_FILENAME = "engine.sock"
 ENGINE_SOCKET_PARENT_LABEL = "Traefik engine socket parent"
 ENGINE_SOCKET_DIRECTORY_RANDOM_HEX_LENGTH = 16
+PERSISTENT_ENGINE_DESCRIPTION = "persistent Traefik engine service"
+PHASE4_PROBE_RULES_FILENAME = "phase4-probe-rules.conf"
 ENGINE_STDERR_LOG_FILENAME = "engine.stderr.log"
 TRAEFIK_STDOUT_LOG_FILENAME = "traefik.stdout.log"
 # Linux sockaddr_un traditionally permits 107 pathname bytes plus NUL. Keep a
@@ -623,7 +625,7 @@ def build_engine_service(runtime_root: Path, logs_dir: Path, include_dir: Path, 
         )
     if completed.returncode != 0:
         raise RuntimeError("persistent Traefik engine build failed")
-    return require_local_executable(engine_bin, "persistent Traefik engine service")
+    return require_local_executable(engine_bin, PERSISTENT_ENGINE_DESCRIPTION)
 
 
 def stop_process(process: subprocess.Popen[bytes] | None) -> bool:
@@ -664,7 +666,7 @@ def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHa
             except (BrokenPipeError, ConnectionResetError):
                 return
 
-        def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
+        def read_request_body_bytes(self) -> int:
             expected = int(self.headers.get("Content-Length", "0"))
             seen = 0
             while seen < expected:
@@ -672,37 +674,9 @@ def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHa
                 if not chunk:
                     break
                 seen += len(chunk)
-            p3_requested = self.headers.get("X-Native-Response-Rule") == "block"
-            p4_requested = self.headers.get("X-Native-P4-Rule") == "block"
-            sentinel_requested = self.headers.get("X-Native-P4-Sentinel") == "true"
-            barrier_requested = self.headers.get("X-Native-P4-Barrier") == "true"
-            p1_allow_requested = self.headers.get("X-Request-Id") == P1_ALLOW_TRANSACTION_ID
-            if barrier_requested and not (p4_requested or sentinel_requested):
-                self.send_error(http.HTTPStatus.BAD_REQUEST)
-                return
-            chunks = (
-                b"native-traefik-first-chunk\n",
-                b"no-crs-response-body-marker\n" if p4_requested else (
-                    P4_SENTINEL_BODY if sentinel_requested else b"native-traefik-final-chunk\n"
-                ),
-            )
-            with state.lock:
-                state.request_count += 1
-                state.request_body_bytes += seen
-                state.response_chunks += len(chunks)
-                state.p1_allow_upstream_requests += int(p1_allow_requested)
-                state.p3_requests += int(p3_requested)
-                state.p4_requests += int(p4_requested)
-            self.send_response(200)
-            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
-            if p3_requested:
-                self.send_header("X-Modsec-Upstream", "block")
-            if self.headers.get("X-Native-P4-Close-Delimited") == "true":
-                self.send_header("Connection", "close")
-                self.close_connection = True
-            else:
-                self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
-            self.end_headers()
+            return seen
+
+        def write_response_chunks(self, chunks: tuple[bytes, bytes], barrier_requested: bool) -> None:
             try:
                 self.wfile.write(chunks[0])
                 self.wfile.flush()
@@ -721,6 +695,42 @@ def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHa
                         state.barrier_eos_sent = True
             except (BrokenPipeError, ConnectionResetError):
                 return
+
+        def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
+            seen = self.read_request_body_bytes()
+            p3_requested = self.headers.get("X-Native-Response-Rule") == "block"
+            p4_requested = self.headers.get("X-Native-P4-Rule") == "block"
+            sentinel_requested = self.headers.get("X-Native-P4-Sentinel") == "true"
+            barrier_requested = self.headers.get("X-Native-P4-Barrier") == "true"
+            p1_allow_requested = self.headers.get("X-Request-Id") == P1_ALLOW_TRANSACTION_ID
+            if barrier_requested and not (p4_requested or sentinel_requested):
+                self.send_error(http.HTTPStatus.BAD_REQUEST)
+                return
+            if p4_requested:
+                tail = b"no-crs-response-body-marker\n"
+            elif sentinel_requested:
+                tail = P4_SENTINEL_BODY
+            else:
+                tail = b"native-traefik-final-chunk\n"
+            chunks = (b"native-traefik-first-chunk\n", tail)
+            with state.lock:
+                state.request_count += 1
+                state.request_body_bytes += seen
+                state.response_chunks += len(chunks)
+                state.p1_allow_upstream_requests += int(p1_allow_requested)
+                state.p3_requests += int(p3_requested)
+                state.p4_requests += int(p4_requested)
+            self.send_response(200)
+            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
+            if p3_requested:
+                self.send_header("X-Modsec-Upstream", "block")
+            if self.headers.get("X-Native-P4-Close-Delimited") == "true":
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            else:
+                self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
+            self.end_headers()
+            self.write_response_chunks(chunks, barrier_requested)
 
         def do_GET(self) -> None:  # noqa: N802 - HTTP server callback name
             with state.lock:
@@ -1069,6 +1079,56 @@ def synchronized_safe_followup_attempt(
         connection.close()
 
 
+def read_phase4_entity(response: http.client.HTTPResponse, first_byte: bytes) -> tuple[int, str, str]:
+    """Retain a bounded body digest, including bytes returned with incomplete framing."""
+    digest = hashlib.sha256(first_byte)
+    body_bytes = len(first_byte)
+    terminal = "complete_http_entity"
+    try:
+        while True:
+            chunk = response.read(1)
+            if not chunk:
+                break
+            digest.update(chunk)
+            body_bytes += len(chunk)
+            if body_bytes > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
+                raise RuntimeError("P4 probe exceeded its body bound")
+    except http.client.IncompleteRead as exc:
+        digest.update(exc.partial)
+        body_bytes += len(exc.partial)
+        terminal = "incomplete_http_entity"
+    except ConnectionResetError:
+        terminal = "incomplete_http_entity"
+    return body_bytes, digest.hexdigest(), terminal
+
+
+def require_phase4_entity(
+    response: http.client.HTTPResponse, terminal: str, body_bytes: int,
+    expected_bytes: int, strict_target: bool,
+) -> None:
+    if strict_target:
+        if terminal != "incomplete_http_entity" or not response.chunked:
+            raise RuntimeError("Strict did not interrupt the chunked HTTP entity")
+    elif terminal != "complete_http_entity" or body_bytes != expected_bytes:
+        raise RuntimeError("non-disruptive P4 probe did not complete its entity")
+
+
+def phase4_followup(
+    connection: http.client.HTTPConnection, transaction_id: str, *, require_same_socket: bool,
+) -> tuple[str, int, int]:
+    original_socket = connection.sock
+    followup_id = transaction_id + "-followup"
+    connection.request("POST", NATIVE_REQUEST_PATH, body=REQUEST_BODY,
+                       headers={"Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": followup_id})
+    followup = connection.getresponse()
+    followup_status, followup_bytes, _ = read_complete_response(followup)
+    if followup_status != 200 or followup_bytes < 1:
+        raise RuntimeError("P4 follow-up request did not recover")
+    if require_same_socket and original_socket is not connection.sock:
+        raise RuntimeError("P4 follow-up silently reconnected")
+    return followup_id, followup_status, followup_bytes
+
+
 def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: bool) -> dict[str, Any]:
     """Observe one bounded HTTP/1 entity and a recovery request on the host."""
     transaction_id = f"traefik-native-p4-{mode}-{'sentinel' if sentinel else 'deny'}"
@@ -1077,9 +1137,7 @@ def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: b
     with state.lock:
         state.barrier_eos_sent = False
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    digest = hashlib.sha256()
-    body_bytes = 0
-    terminal = "complete_http_entity"
+    strict_target = mode == "strict" and not sentinel
     try:
         headers = {
             "Content-Type": PLAIN_TEXT_CONTENT_TYPE,
@@ -1087,7 +1145,7 @@ def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: b
             "X-Native-P4-Barrier": "true",
         }
         headers["X-Native-P4-Sentinel" if sentinel else "X-Native-P4-Rule"] = "true" if sentinel else "block"
-        if mode == "strict" and not sentinel:
+        if strict_target:
             # Content-Length can make the entire entity complete before the
             # EOS policy decision. Force a stream whose terminal framing is
             # still owned by net/http when ErrAbortHandler escapes.
@@ -1102,51 +1160,24 @@ def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: b
             expected_bytes = state.barrier_response_bytes
         if not first_byte or not paused:
             raise RuntimeError("P4 first byte did not precede upstream EOS")
-        digest.update(first_byte)
-        body_bytes += len(first_byte)
         state.barrier_release.set()
-        try:
-            while True:
-                chunk = response.read(1)
-                if not chunk:
-                    break
-                digest.update(chunk)
-                body_bytes += len(chunk)
-                if body_bytes > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
-                    raise RuntimeError("P4 probe exceeded its body bound")
-        except http.client.IncompleteRead as exc:
-            digest.update(exc.partial)
-            body_bytes += len(exc.partial)
-            terminal = "incomplete_http_entity"
-        except ConnectionResetError:
-            terminal = "incomplete_http_entity"
-        strict_target = mode == "strict" and not sentinel
-        if strict_target and (terminal != "incomplete_http_entity" or not response.chunked):
-            raise RuntimeError("Strict did not interrupt the chunked HTTP entity")
-        if not strict_target and (terminal != "complete_http_entity" or body_bytes != expected_bytes):
-            raise RuntimeError("non-disruptive P4 probe did not complete its entity")
-        original_socket = connection.sock
+        body_bytes, body_sha256, terminal = read_phase4_entity(response, first_byte)
+        require_phase4_entity(response, terminal, body_bytes, expected_bytes, strict_target)
         if strict_target:
             connection.close()
             connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        elif response.will_close or original_socket is None:
+        elif response.will_close or connection.sock is None:
             raise RuntimeError("non-disruptive P4 probe lost its keepalive connection")
-        followup_id = transaction_id + "-followup"
-        connection.request("POST", NATIVE_REQUEST_PATH, body=REQUEST_BODY,
-                           headers={"Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": followup_id})
-        followup = connection.getresponse()
-        followup_status, followup_bytes, _ = read_complete_response(followup)
-        if followup_status != 200 or followup_bytes < 1:
-            raise RuntimeError("P4 follow-up request did not recover")
-        if not strict_target and original_socket is not connection.sock:
-            raise RuntimeError("P4 follow-up silently reconnected")
+        followup_id, followup_status, followup_bytes = phase4_followup(
+            connection, transaction_id, require_same_socket=not strict_target,
+        )
         return {
             "transaction_id": transaction_id,
             "phase4_mode": mode,
             "sentinel": sentinel,
             "http_status": int(response.status),
             "body_bytes": body_bytes,
-            "body_sha256": digest.hexdigest(),
+            "body_sha256": body_sha256,
             "upstream_body_bytes": expected_bytes,
             "framing": "chunked" if response.chunked else "content_length",
             "terminal": terminal,
@@ -1730,7 +1761,7 @@ def start_native_runtime_setup(
         write_dynamic_config(artifacts.dynamic_config, upstream_port, engine_socket)
         rules_file = inputs.rules_file
         if PHASE4_MODE_ENV in os.environ:
-            rules_file = artifacts.engine_config.parent / "phase4-probe-rules.conf"
+            rules_file = artifacts.engine_config.parent / PHASE4_PROBE_RULES_FILENAME
             rules_file.write_text(
                 f"Include {json.dumps(str(inputs.rules_file))}\n"
                 "SecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
@@ -1740,7 +1771,7 @@ def start_native_runtime_setup(
                 '"id:1100399,phase:4,pass,log,auditlog,msg:phase4-body-sentinel"\n',
                 encoding="utf-8",
             )
-            shutil.copyfile(rules_file, artifacts.logs_dir / "phase4-probe-rules.conf")
+            shutil.copyfile(rules_file, artifacts.logs_dir / PHASE4_PROBE_RULES_FILENAME)
         write_engine_config(artifacts.engine_config, rules_file, artifacts.event_path)
         state = UpstreamState()
         upstream = http.server.ThreadingHTTPServer(
@@ -1827,7 +1858,7 @@ def run_native_requests(
         artifacts,
         setup,
         processes,
-        engine_description="persistent Traefik engine service",
+        engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native local-plugin host",
     ):
         p1_allow_status, p1_allow_bytes = request_through_traefik(
@@ -2311,7 +2342,7 @@ def run_explicit_phase4_probe(
     mode = selected_phase4_mode()
     with running_traefik_host(
         inputs, artifacts, setup, processes,
-        engine_description="persistent Traefik engine service",
+        engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native P4 diagnostic host",
     ):
         request_through_traefik(setup.traefik_port, REQUEST_BODY,
@@ -2354,7 +2385,7 @@ def run_explicit_phase4_probe(
             "effective_plugin_config": hashlib.sha256(artifacts.dynamic_config.read_bytes()).hexdigest(),
         },
         "rules_file_sha256": hashlib.sha256(inputs.rules_file.read_bytes()).hexdigest(),
-        "probe_rules_sha256": hashlib.sha256((artifacts.logs_dir / "phase4-probe-rules.conf").read_bytes()).hexdigest(),
+        "probe_rules_sha256": hashlib.sha256((artifacts.logs_dir / PHASE4_PROBE_RULES_FILENAME).read_bytes()).hexdigest(),
         "rules_profile": inputs.rules_profile, "traefik_version": traefik_version(inputs.binary),
     })
 

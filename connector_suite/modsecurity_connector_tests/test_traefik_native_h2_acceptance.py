@@ -264,13 +264,19 @@ class NativeH2ContractTests(unittest.TestCase):
                         self.assertTrue(audit.exists())
                         order.append("writer_stopped")
 
-                with self.assertRaisesRegex(ValueError, failure):
+                receipt = None
+
+                def exercise_failure():
+                    nonlocal receipt
                     with harness.raw_audit_lifetime(root) as receipt:
                         with writer():
                             if failure != "validation":
                                 raise ValueError(failure)
                         self.assertTrue(audit.exists())
                         raise ValueError(failure)
+
+                with self.assertRaisesRegex(ValueError, failure):
+                    exercise_failure()
                 order.append("audit_removed")
                 self.assertEqual(order, ["writer_stopped", "audit_removed"])
                 self.assertFalse(audit.exists())
@@ -279,9 +285,15 @@ class NativeH2ContractTests(unittest.TestCase):
 
     def test_raw_audit_cleanup_preserves_failure_before_log_creation(self):
         with TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(RuntimeError, "setup failed"):
+            receipt = None
+
+            def fail_before_log_creation():
+                nonlocal receipt
                 with harness.raw_audit_lifetime(Path(directory)) as receipt:
                     raise RuntimeError("setup failed")
+
+            with self.assertRaisesRegex(RuntimeError, "setup failed"):
+                fail_before_log_creation()
             self.assertFalse(receipt["raw_audit_removed"])
             self.assertFalse(receipt["raw_audit_retained"])
 

@@ -475,137 +475,164 @@ func TestMiddlewarePreservesForwardAuthRequestTerminalResponse(t *testing.T) {
 func TestMiddlewareRequestTerminalRequiresFinishAcknowledgement(t *testing.T) {
 	for _, scenario := range []string{"finish-allow", "finish-disconnect", "finish-rejected", "finish-wrong-opcode"} {
 		t.Run(scenario, func(t *testing.T) {
-			token := testToken()
-			socket, done := startMSC2Server(t, func(conn net.Conn) error {
-				op, _, err := readMSC2Frame(conn)
-				if err != nil || op != opReserve {
-					return fmt.Errorf("reserve = op %d err %v", op, err)
-				}
-				if err := writeMSC2Result(conn, opReserve, decisionAllow, 0, 0, token); err != nil {
-					return err
-				}
-				if err := expectClaim(conn, token); err != nil {
-					return err
-				}
-				if err := writeMSC2Result(conn, opClaim, decisionAllow, resultFlagRequestTerminal, 0, ""); err != nil {
-					return err
-				}
-				if err := expectEmptyOp(conn, opFinish); err != nil {
-					return err
-				}
-				switch scenario {
-				case "finish-disconnect":
-					return nil
-				case "finish-rejected":
-					return writeMSC2Result(conn, opFinish, decisionDeny, 0, http.StatusConflict, "")
-				case "finish-wrong-opcode":
-					return writeMSC2Result(conn, opOutcome, decisionAllow, 0, 0, "")
-				default:
-					return writeMSC2Result(conn, opFinish, decisionAllow, 0, 0, "")
-				}
-			})
-			mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusForbidden)
-				_, _ = w.Write([]byte("blocked\n"))
-				w.(http.Flusher).Flush()
-			}), &Config{SocketPath: socket}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := httptest.NewServer(mw)
-			defer server.Close()
-			client := server.Client()
-			client.Timeout = 3 * time.Second
-			response, err := client.Get(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer response.Body.Close()
-			body, readErr := io.ReadAll(response.Body)
-			if response.StatusCode != http.StatusForbidden || string(body) != "blocked\n" {
-				t.Fatalf("request-terminal response = %d %q", response.StatusCode, body)
-			}
-			if scenario == "finish-allow" {
-				if readErr != nil {
-					t.Fatalf("acknowledged request-terminal response aborted: %v", readErr)
-				}
-			} else if !errors.Is(readErr, io.ErrUnexpectedEOF) {
-				t.Fatalf("unacknowledged request-terminal response completed HTTP entity: %v", readErr)
-			}
-			if err := <-done; err != nil {
-				t.Fatal(err)
-			}
+			checkRequestTerminalFinish(t, scenario)
 		})
 	}
 }
 
+func checkRequestTerminalFinish(t *testing.T, scenario string) {
+	t.Helper()
+	token := testToken()
+	socket, done := startMSC2Server(t, func(conn net.Conn) error {
+		return serveRequestTerminalFinish(conn, token, scenario)
+	})
+	mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("blocked\n"))
+		w.(http.Flusher).Flush()
+	}), &Config{SocketPath: socket}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(mw)
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 3 * time.Second
+	response, err := client.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, readErr := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusForbidden || string(body) != "blocked\n" {
+		t.Fatalf("request-terminal response = %d %q", response.StatusCode, body)
+	}
+	if scenario == "finish-allow" {
+		if readErr != nil {
+			t.Fatalf("acknowledged request-terminal response aborted: %v", readErr)
+		}
+	} else if !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		t.Fatalf("unacknowledged request-terminal response completed HTTP entity: %v", readErr)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func serveRequestTerminalFinish(conn net.Conn, token, scenario string) error {
+	if err := reserveAndReadClaim(conn, token); err != nil {
+		return err
+	}
+	if err := writeMSC2Result(conn, opClaim, decisionAllow, resultFlagRequestTerminal, 0, ""); err != nil {
+		return err
+	}
+	if err := expectEmptyOp(conn, opFinish); err != nil {
+		return err
+	}
+	switch scenario {
+	case "finish-disconnect":
+		return nil
+	case "finish-rejected":
+		return writeMSC2Result(conn, opFinish, decisionDeny, 0, http.StatusConflict, "")
+	case "finish-wrong-opcode":
+		return writeMSC2Result(conn, opOutcome, decisionAllow, 0, 0, "")
+	default:
+		return writeMSC2Result(conn, opFinish, decisionAllow, 0, 0, "")
+	}
+}
+
 func TestMiddlewareNoWriteCompletionFailsClosed(t *testing.T) {
-	for _, scenario := range []string{"allow", "claim-disconnect", "headers-disconnect", "commit-disconnect"} {
-		t.Run(scenario, func(t *testing.T) {
-			token := testToken()
-			socket, done := startMSC2Server(t, func(conn net.Conn) error {
-				op, _, err := readMSC2Frame(conn)
-				if err != nil || op != opReserve {
-					return fmt.Errorf("reserve = op %d err %v", op, err)
-				}
-				if err := writeMSC2Result(conn, opReserve, decisionAllow, 0, 0, token); err != nil {
-					return err
-				}
-				if err := expectClaim(conn, token); err != nil {
-					return err
-				}
-				if scenario == "claim-disconnect" {
-					return nil
-				}
-				if err := writeMSC2Result(conn, opClaim, decisionAllow, 0, 0, ""); err != nil {
-					return err
-				}
-				for _, opcode := range []byte{opResponseHeaders, opResponseCommit, opResponseEOS, opOutcome, opFinish} {
-					op, _, err := readMSC2Frame(conn)
-					if err != nil || op != opcode {
-						return fmt.Errorf("expected op %d, got %d err %v", opcode, op, err)
-					}
-					if (opcode == opResponseHeaders && scenario == "headers-disconnect") || (opcode == opResponseCommit && scenario == "commit-disconnect") {
-						return nil
-					}
-					if err := writeMSC2Result(conn, opcode, decisionAllow, 0, 0, ""); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
-			mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				// A handler may set headers and return without writing a response.
-				w.Header().Set("X-Upstream-Only", "must-not-survive-failure")
-			}), &Config{SocketPath: socket}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := httptest.NewServer(mw)
-			defer server.Close()
-			client := server.Client()
-			client.Timeout = 3 * time.Second
-			response, err := client.Get(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer response.Body.Close()
-			body, readErr := io.ReadAll(response.Body)
-			want := http.StatusServiceUnavailable
-			if scenario == "allow" {
-				want = http.StatusOK
-			}
-			if response.StatusCode != want || len(body) != 0 || readErr != nil {
-				t.Errorf("no-write response = %d %q err %v, want %d empty complete entity", response.StatusCode, body, readErr, want)
-			}
-			if scenario != "allow" && response.Header.Get("X-Upstream-Only") != "" {
-				t.Error("upstream header survived precommit failure")
-			}
-			if err := <-done; err != nil {
-				t.Fatal(err)
-			}
+	for _, scenario := range []struct {
+		name         string
+		disconnectAt byte
+		wantStatus   int
+	}{
+		{"allow", 0, http.StatusOK},
+		{"claim-disconnect", opClaim, http.StatusServiceUnavailable},
+		{"headers-disconnect", opResponseHeaders, http.StatusServiceUnavailable},
+		{"commit-disconnect", opResponseCommit, http.StatusServiceUnavailable},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			checkNoWriteCompletion(t, scenario.disconnectAt, scenario.wantStatus)
 		})
 	}
+}
+
+func checkNoWriteCompletion(t *testing.T, disconnectAt byte, wantStatus int) {
+	t.Helper()
+	token := testToken()
+	socket, done := startMSC2Server(t, func(conn net.Conn) error {
+		return serveNoWriteCompletion(conn, token, disconnectAt)
+	})
+	mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// A handler may set headers and return without writing a response.
+		w.Header().Set("X-Upstream-Only", "must-not-survive-failure")
+	}), &Config{SocketPath: socket}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(mw)
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 3 * time.Second
+	response, err := client.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, readErr := io.ReadAll(response.Body)
+	if response.StatusCode != wantStatus || len(body) != 0 || readErr != nil {
+		t.Errorf("no-write response = %d %q err %v, want %d empty complete entity", response.StatusCode, body, readErr, wantStatus)
+	}
+	if disconnectAt != 0 && response.Header.Get("X-Upstream-Only") != "" {
+		t.Error("upstream header survived precommit failure")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func serveNoWriteCompletion(conn net.Conn, token string, disconnectAt byte) error {
+	if err := reserveAndReadClaim(conn, token); err != nil {
+		return err
+	}
+	if disconnectAt == opClaim {
+		return nil
+	}
+	if err := writeMSC2Result(conn, opClaim, decisionAllow, 0, 0, ""); err != nil {
+		return err
+	}
+	for _, opcode := range []byte{opResponseHeaders, opResponseCommit, opResponseEOS, opOutcome, opFinish} {
+		if err := expectOp(conn, opcode); err != nil {
+			return err
+		}
+		if opcode == disconnectAt {
+			return nil
+		}
+		if err := writeMSC2Result(conn, opcode, decisionAllow, 0, 0, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reserveAndReadClaim(conn net.Conn, token string) error {
+	op, _, err := readMSC2Frame(conn)
+	if err != nil || op != opReserve {
+		return fmt.Errorf("reserve = op %d err %v", op, err)
+	}
+	if err := writeMSC2Result(conn, opReserve, decisionAllow, 0, 0, token); err != nil {
+		return err
+	}
+	return expectClaim(conn, token)
+}
+
+func expectOp(conn net.Conn, want byte) error {
+	op, _, err := readMSC2Frame(conn)
+	if err != nil || op != want {
+		return fmt.Errorf("expected op %d, got %d err %v", want, op, err)
+	}
+	return nil
 }
 
 func TestMiddlewareReplacesPreCommitUDSFailureWith503(t *testing.T) {
@@ -655,108 +682,131 @@ func TestMiddlewarePostCommitFailureDoesNotCompleteResponse(t *testing.T) {
 		"finish-disconnect", "finish-rejected", "chunk-disconnect", "safe-log-only",
 	} {
 		t.Run(scenario, func(t *testing.T) {
-			token := testToken()
-			socket, done := startMSC2Server(t, func(conn net.Conn) error {
-				if err := reserveAndClaim(conn, token); err != nil {
-					return err
-				}
-				for _, want := range []byte{opResponseHeaders, opResponseCommit, opResponseChunk} {
-					op, _, err := readMSC2Frame(conn)
-					if err != nil || op != want {
-						return fmt.Errorf("response frame = op %d err %v; want %d", op, err, want)
-					}
-					if err := writeMSC2Result(conn, op, decisionAllow, 0, 0, ""); err != nil {
-						return err
-					}
-				}
-				if scenario == "chunk-disconnect" {
-					op, _, err := readMSC2Frame(conn)
-					if err != nil || op != opResponseChunk {
-						return fmt.Errorf("second chunk = op %d err %v", op, err)
-					}
-					return nil
-				}
-				if err := expectEmptyOp(conn, opResponseEOS); err != nil {
-					return err
-				}
-				if scenario == "eos-disconnect" {
-					return nil
-				}
-				if scenario == "eos-rejected" {
-					return writeMSC2Result(conn, opResponseEOS, decisionDeny, 0, http.StatusServiceUnavailable, "")
-				}
-				flags := byte(0)
-				if scenario == "safe-log-only" {
-					flags = resultFlagPostCommitLogOnly
-				}
-				if err := writeMSC2Result(conn, opResponseEOS, decisionAllow, flags, 0, ""); err != nil {
-					return err
-				}
-				op, payload, err := readMSC2Frame(conn)
-				if err != nil || op != opOutcome {
-					return fmt.Errorf("outcome = op %d err %v", op, err)
-				}
-				if scenario == "outcome-disconnect" {
-					return nil
-				}
-				if scenario == "outcome-rejected" {
-					return writeMSC2Result(conn, opOutcome, decisionDeny, 0, http.StatusServiceUnavailable, "")
-				}
-				if scenario == "outcome-conflict" {
-					return writeMSC2Result(conn, opOutcome, decisionDeny, 0, http.StatusConflict, "")
-				}
-				if scenario == "safe-log-only" && (len(payload) != 3 || payload[0] != actualLogOnly) {
-					return fmt.Errorf("safe outcome = %v", payload)
-				}
-				if err := writeMSC2Result(conn, opOutcome, decisionAllow, 0, 0, ""); err != nil {
-					return err
-				}
-				if err := expectEmptyOp(conn, opFinish); err != nil {
-					return err
-				}
-				if scenario == "finish-disconnect" {
-					return nil
-				}
-				if scenario == "finish-rejected" {
-					return writeMSC2Result(conn, opFinish, decisionDeny, 0, http.StatusConflict, "")
-				}
-				return writeMSC2Result(conn, opFinish, decisionAllow, 0, 0, "")
-			})
-			mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write([]byte("prefix\n"))
-				if scenario == "chunk-disconnect" {
-					// A handler can swallow Write's error. The outer wrapper must
-					// still prevent net/http from declaring this response complete.
-					_, _ = w.Write([]byte("tail\n"))
-				}
-			}), &Config{SocketPath: socket}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := httptest.NewServer(mw)
-			defer server.Close()
-			client := server.Client()
-			client.Timeout = 3 * time.Second
-			response, err := client.Get(server.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer response.Body.Close()
-			body, readErr := io.ReadAll(response.Body)
-			if response.StatusCode != http.StatusOK || string(body) != "prefix\n" {
-				t.Fatalf("committed response = %d %q", response.StatusCode, body)
-			}
-			if scenario == "safe-log-only" {
-				if readErr != nil {
-					t.Fatalf("Safe response was aborted: %v", readErr)
-				}
-			} else if !errors.Is(readErr, io.ErrUnexpectedEOF) {
-				t.Fatalf("technical failure completed HTTP entity: %v", readErr)
-			}
-			if err := <-done; err != nil {
-				t.Fatal(err)
-			}
+			checkPostCommitFailure(t, scenario)
 		})
+	}
+}
+
+func checkPostCommitFailure(t *testing.T, scenario string) {
+	t.Helper()
+	token := testToken()
+	socket, done := startMSC2Server(t, func(conn net.Conn) error {
+		return servePostCommitFailure(conn, token, scenario)
+	})
+	mw, err := New(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("prefix\n"))
+		if scenario == "chunk-disconnect" {
+			// A handler can swallow Write's error. The outer wrapper must
+			// still prevent net/http from declaring this response complete.
+			_, _ = w.Write([]byte("tail\n"))
+		}
+	}), &Config{SocketPath: socket}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(mw)
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 3 * time.Second
+	response, err := client.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, readErr := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || string(body) != "prefix\n" {
+		t.Fatalf("committed response = %d %q", response.StatusCode, body)
+	}
+	if scenario == "safe-log-only" {
+		if readErr != nil {
+			t.Fatalf("Safe response was aborted: %v", readErr)
+		}
+	} else if !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		t.Fatalf("technical failure completed HTTP entity: %v", readErr)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func servePostCommitFailure(conn net.Conn, token, scenario string) error {
+	if err := reserveAndClaim(conn, token); err != nil {
+		return err
+	}
+	if err := acknowledgeResponsePrefix(conn); err != nil {
+		return err
+	}
+	if scenario == "chunk-disconnect" {
+		return expectOp(conn, opResponseChunk)
+	}
+	if stop, err := acknowledgeResponseEOS(conn, scenario); stop || err != nil {
+		return err
+	}
+	if stop, err := acknowledgeResponseOutcome(conn, scenario); stop || err != nil {
+		return err
+	}
+	return acknowledgeResponseFinish(conn, scenario)
+}
+
+func acknowledgeResponsePrefix(conn net.Conn) error {
+	for _, want := range []byte{opResponseHeaders, opResponseCommit, opResponseChunk} {
+		if err := expectOp(conn, want); err != nil {
+			return err
+		}
+		if err := writeMSC2Result(conn, want, decisionAllow, 0, 0, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func acknowledgeResponseEOS(conn net.Conn, scenario string) (bool, error) {
+	if err := expectEmptyOp(conn, opResponseEOS); err != nil {
+		return true, err
+	}
+	switch scenario {
+	case "eos-disconnect":
+		return true, nil
+	case "eos-rejected":
+		return true, writeMSC2Result(conn, opResponseEOS, decisionDeny, 0, http.StatusServiceUnavailable, "")
+	}
+	flags := byte(0)
+	if scenario == "safe-log-only" {
+		flags = resultFlagPostCommitLogOnly
+	}
+	return false, writeMSC2Result(conn, opResponseEOS, decisionAllow, flags, 0, "")
+}
+
+func acknowledgeResponseOutcome(conn net.Conn, scenario string) (bool, error) {
+	op, payload, err := readMSC2Frame(conn)
+	if err != nil || op != opOutcome {
+		return true, fmt.Errorf("outcome = op %d err %v", op, err)
+	}
+	switch scenario {
+	case "outcome-disconnect":
+		return true, nil
+	case "outcome-rejected":
+		return true, writeMSC2Result(conn, opOutcome, decisionDeny, 0, http.StatusServiceUnavailable, "")
+	case "outcome-conflict":
+		return true, writeMSC2Result(conn, opOutcome, decisionDeny, 0, http.StatusConflict, "")
+	}
+	if scenario == "safe-log-only" && (len(payload) != 3 || payload[0] != actualLogOnly) {
+		return true, fmt.Errorf("safe outcome = %v", payload)
+	}
+	return false, writeMSC2Result(conn, opOutcome, decisionAllow, 0, 0, "")
+}
+
+func acknowledgeResponseFinish(conn net.Conn, scenario string) error {
+	if err := expectEmptyOp(conn, opFinish); err != nil {
+		return err
+	}
+	switch scenario {
+	case "finish-disconnect":
+		return nil
+	case "finish-rejected":
+		return writeMSC2Result(conn, opFinish, decisionDeny, 0, http.StatusConflict, "")
+	default:
+		return writeMSC2Result(conn, opFinish, decisionAllow, 0, 0, "")
 	}
 }
 

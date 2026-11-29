@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "764ff1c7a425327c1bfdbf6ea55194d7a7ce5539a4f9770ce46d038788f74013",
+  "inventory_sha256": "e60a19f43a408893f067150172a28508ceb1738d89e56db6bc65de9f1e91f752",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8646,
+  "on_demand_definition_count": 8649,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2359,7 +2359,7 @@
         "TestCompanionStrictFlagAcceptedOnlyForBodyReply"
       ],
       "source": "connectors/traefik/composite_middleware/middleware_test.go",
-      "source_sha256": "4a25164f62ffe25152579cd841031c4c7a262a82c4627b382cba96757ff26b88"
+      "source_sha256": "de889c977b335619b0f0f86446910b7b580baf5b77c6e41f42a0f1108577493f"
     },
     {
       "contains_selected_definitions": [],
@@ -2539,7 +2539,7 @@
         "TestUnrelatedDownstreamPanicEscapes"
       ],
       "source": "connectors/traefik/native_middleware/middleware_test.go",
-      "source_sha256": "af40c693125aa1599b32b8daeca67ae49fa4751fc95b2f1fdd8ee5a1245b2aa7"
+      "source_sha256": "265b0602d8011f5a204a79e5529fd7d40cd8148534e54a6bf5bbd6a050d4eeb9"
     },
     {
       "contains_selected_definitions": [],
@@ -11962,10 +11962,13 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_modes_preserve_default_and_reject_unsupported_strict",
-        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_native_audit_rejects_wrong_transaction_or_rule"
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_native_audit_rejects_wrong_transaction_or_rule",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_p4_case_preserves_barrier_and_same_connection_followup",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_case_failure_releases_upstream_and_closes_connection",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_keepalive_failure_retains_completed_case_receipt"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py",
-      "source_sha256": "e837f8af1c3d41b14e55de35f50a666458a1d982878996bbedf361d85b78c73a"
+      "source_sha256": "3863287078af101176038ae74835930d5831705f6b412b529c174d794ccd6a46"
     },
     {
       "contains_selected_definitions": [],
@@ -12005,7 +12008,7 @@
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_phase2_requires_native_method_uri_and_actual_entity"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py",
-      "source_sha256": "10cc296fab0a81f70a735d9297f94ad9a2e460acfa92aefc588e7de4bcae0f26"
+      "source_sha256": "fb84622111956de63a8dd573aaf04795887adfffdec1bc600d8cfc69cbd020f4"
     },
     {
       "contains_selected_definitions": [],
