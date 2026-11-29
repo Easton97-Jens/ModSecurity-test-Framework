@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "87d29956aea89eac886e4f0b694a8edb1c7d5fb16ce4e2183bbdb9073c29e35e",
+  "inventory_sha256": "981139f77737139b4f1a0ec4dec92ce73a396d144e96650736052f469d19d14e",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8618,
+  "on_demand_definition_count": 8620,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14170,6 +14170,8 @@
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_corrupted_independent_witnesses_are_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_detached_h2_completion_uses_its_original_stream_connection",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_recorded_h2_reset_attribution_survives_detached_completion",
+        "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_current_libcurl_stream_error_requires_observed_received_reset",
+        "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_current_libcurl_reset_frame_rejects_missing_or_conflicting_attribution",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_detached_h2_completion_requires_one_current_matching_opening",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_hash_source_and_external_identity_binding",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_h2c_rejects_invented_tls_alpn",
@@ -14185,7 +14187,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_unknown_case_and_cross_run_never_pass"
       ],
       "source": "framework/tests/no_crs/test_protocol_acceptance_contract.py",
-      "source_sha256": "d42038286457139c8982c66fb7c03b3846ef0d457923ce46e53fff41dbffd88d"
+      "source_sha256": "c9847474026f60cf1379688ab1f0b99ab8a9a8060f551abcd3b8e6203a58d337"
     },
     {
       "contains_selected_definitions": [],

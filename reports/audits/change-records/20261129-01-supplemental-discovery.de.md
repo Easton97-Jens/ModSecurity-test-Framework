@@ -32,6 +32,8 @@ Fixture-Quellen über die Connector-Quellzuordnung auflösen. Im Klassen-Setup k
 
 Der Broker-Vertrag prüft die exakte Delegation und liest eine inerte, SHA-256-gebundene Kopie des letzten historischen Workflows an der gepinnten Parent-Revision. Der Vertrag zum Request-Body-Modus none verfolgt den vorhandenen Engine-Helfer bis zur nativen P2-Finalisierung und prüft die nachgelagerte Abschlussmarkierung.
 
+Der erweiterte NGINX-TLS-H2-Collector erfasst das empfangene RST_STREAM-Frame für den tatsächlichen Transferstream und seine Verbindung. Ein libcurl-Hinweis zum Streamende belegt einen Serverreset nur zusammen mit diesem empfangenen Frame und übereinstimmendem Fehlercode, Verbindungsidentität und Lebensdauer. Die Prüfungen des Nachbar- und Folgestreams gelten weiter.
+
 ## Geänderte Dateien und Tests
 
 Geändert sind die HAProxy-C-Fixtures und ihre Python-Tests, die Supplemental-Freigabeliste und der NGINX-Exact-Head-Workflow-Test. Die nativen Werkzeuge haben die Quellbindung und das Archiv aktualisiert.
@@ -52,6 +54,8 @@ Die bisherigen freien Funktions-IDs entsprechen den klassenqualifizierten Leaves
 | Erster Connector-CLI-Lauf für beide Ubuntu-Auditselektoren | 2 | Die NGINX-Assertion bestand. Die alte Broker-Assertion scheiterte an der Delegation. |
 | Connector-CLI mit dem vorhandenen Broker-On-demand-Selektor | 0 | Delegation und Ubuntu-Runner des gepinnten Workflows bestanden. |
 | Supplemental-Python-CLI des Frameworks | 0 | Alle 57 entdeckten und gestarteten Leaves bestanden. |
+| Erweiterte NGINX-TLS-H2-Abnahme auf der isolierten Kombination | 0 | Alle zwölf Fälle bestanden. Die Basis hatte acht bestandene Fälle und vier fehlgeschlagene Reset-Nachweise. |
+| Supplemental-Vertragssuite für Protokollbelege | 0 | 20 Methoden und 138 beobachtete Subtests bestanden, einschließlich fehlender oder widersprüchlicher Reset-Frames. |
 
 ## Sicherheitsauswirkung
 

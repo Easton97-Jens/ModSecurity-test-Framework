@@ -32,6 +32,8 @@ Resolve fixture sources through the connector source map. Compile in class setup
 
 The broker contract now checks the exact delegation and inspects an inert, SHA-256-bound copy of the terminal historical workflow at the pinned Parent revision. The request-body-none contract follows the existing engine helper through native P2 finalization and checks that the finished flag follows that call.
 
+The extended NGINX TLS-H2 collector now records the received RST_STREAM trace for the actual transfer stream and connection. A libcurl stream-close diagnostic qualifies a server reset only with this independent received frame and matching error code, connection identity and lifetime. The controlled peer and follow-up checks still apply.
+
 ## Changed files and tests
 
 The HAProxy C fixtures and Python tests, the supplemental allowlist, and the NGINX exact-head workflow test changed. The native inventory binding refresh and archive generator recorded the resulting source changes.
@@ -52,6 +54,8 @@ The former free-function IDs map to the class-qualified leaves in the same modul
 | Initial Connector CLI run for both Ubuntu audit selectors | 2 | The NGINX assertion passed and the old broker assertion failed on the delegated layout. |
 | Connector CLI with the existing broker on-demand selector | 0 | The delegated workflow and terminal Ubuntu runner assertion passed. |
 | Framework Supplemental Python CLI | 0 | 57 leaves discovered and started, all passed. |
+| Extended NGINX TLS-H2 acceptance on the isolated candidate | 0 | 12 of 12 cases passed. The baseline had eight passes and four reset witness failures. |
+| Supplemental protocol receipt contract suite | 0 | 20 methods and 138 observed subtests passed, including missing or conflicting reset frame cases. |
 
 ## Security impact
 
