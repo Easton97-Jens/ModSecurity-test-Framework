@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "6bf3207f1772cd3f1b3bfd06a3e98924c7c60a9c89907b41c67b85d37ca5c7e8",
+  "inventory_sha256": "fe25f750141d218116630bb60909ca388f653a038fb0531e2385657e199a8529",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8759,
+  "on_demand_definition_count": 8760,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14301,6 +14301,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_only_runtime_metadata",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_survives_phase4_metadata_projection",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_survives_canonical_case_normalization",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_is_valid_at_all_canonical_evidence_boundaries",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_full_lifecycle_metadata_without_payload",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_bounded_protocol_provenance",
@@ -14354,7 +14355,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "f63ce020ea375747ef91912b0ac648905c7134e3e3910f9c6da1d5e0b0f89869"
+      "source_sha256": "41be436bfb2d8fc26cb5bef38d7c8822da107b3def0f053b22f74fd6d84477ef"
     },
     {
       "contains_selected_definitions": [
