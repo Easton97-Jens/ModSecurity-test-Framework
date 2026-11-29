@@ -56,6 +56,11 @@ case "$mode" in
         sync_expectation=first_byte
         sync=0
         ;;
+    limit-at|limit-under)
+        case_file=$CASE_ROOT/$mode.yaml
+        sync_expectation=first_byte
+        sync=0
+        ;;
     custom-mime-deny)
         case_file=$CASE_ROOT/custom-mime-deny.yaml
         sync_expectation=custom_mime_deny
@@ -65,7 +70,7 @@ case "$mode" in
         ;;
     engine-limit)
         case_file=$CASE_ROOT/engine-limit-process-partial.yaml
-        sync_expectation=engine_append_failure
+        sync_expectation=engine_process_partial
         sync=1
         ;;
     fragmented-buckets)

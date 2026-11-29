@@ -205,6 +205,7 @@ NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "apache": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
         "phase4_deny_after_commit_log_only": "phase4_deny_after_commit_log_only_safe",
+        "phase4_deny_after_commit_abort": "phase4_deny_after_commit_abort_strict",
     },
     "nginx": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
@@ -1407,6 +1408,35 @@ def native_runner_core_case_alias(
             "visible_http_status": 200,
             "transport_result": "log_only",
         }
+    elif case_id == "phase4_deny_after_commit_abort":
+        required = {
+            "connector": "apache",
+            "event": "phase4_intervention",
+            "phase": 4,
+            "rule_id": 1100301,
+            "requested_action": "deny",
+            "actual_action": "abort_connection",
+            "message_id": "MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200",
+            "late_intervention": True,
+            "late_intervention_mode": "strict",
+            "headers_sent": True,
+            "body_started": True,
+            "response_committed": True,
+            "eos_seen": True,
+            "connection_aborted": True,
+            "http_status": 403,
+            "original_http_status": 200,
+            "visible_http_status": 200,
+            "transport_result": "connection_aborted",
+        }
+        # One native target decision must carry the whole contract. A second
+        # intervention cannot be ignored in favour of a matching first row.
+        decisions = [sanitized_event(record) for record in records
+                     if record.get("event") == "phase4_intervention"]
+        if len(decisions) != 1 or not decisions[0].get("transaction_id"):
+            return None
+        return target if all(decisions[0].get(field) == value
+                             for field, value in required.items()) else None
     else:
         return None
     # Native Apache/NGINX writers publish Common's closed phase names and
@@ -1895,6 +1925,60 @@ def case_row_observations(
         runtime_records,
         allowed_source_root,
     )
+    if case_id in {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}:
+        from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, sentinel_witness, verify, verify_ingress
+        if connector != "apache" or allowed_source_root is None or audit_path is None:
+            raise ValueError("Apache off proof requires explicit source authority")
+        proof_path = audit_path.parent / "apache-off-proof.json"
+        proof = json.loads(proof_path.read_bytes())
+        verify_ingress(proof, audit_path=audit_path, case_id=case_id,
+                       run_id=str(row.get("run_id")), authority=allowed_source_root,
+                       source_revision=row.get("source_revision"))
+        negative = (sentinel_witness(proof, authority=allowed_source_root,
+                                     source_revision=row.get("source_revision"))
+                    if case_id.endswith("_sentinel") else None)
+        proof = {key: (dict(proof[key]) if key in {"files", "hashes"} else proof[key])
+                 for key in RAW_PROOF_FIELDS}
+        # Preserve reviewed metadata before generic source scrubbing. Raw audit
+        # and event logs remain subject to the normal redaction path.
+        import hashlib
+        proof["authority_root"] = str(allowed_source_root)
+        proof["projection_version"] = 1
+        proof["projection_producer"] = "apache_off_collector_v1"
+        proof["original_hashes"] = {name: proof["hashes"][name]
+                                    for name in ("audit", "phase4") if name in proof["files"]}
+        audit_projection = {
+            "evidence_type": "redacted_apache_off_audit",
+            "case_id": case_id, "run_id": proof["run_id"], "uri": proof["uri"],
+            "rule_id": "1100399" if case_id.endswith("_sentinel") else "1100301",
+            "source_sha256": proof["original_hashes"]["audit"],
+        }
+        projections = {"audit": audit_projection}
+        if negative is not None:
+            proof["original_hashes"]["phase4"] = negative["source_sha256"]
+            audit_projection["transaction_id"] = negative["transaction_id"]
+            projections["phase4"] = negative
+        if case_id.endswith("_deny"):
+            source = [json.loads(line) for line in Path(proof["files"]["phase4"]).read_bytes().splitlines() if line.strip()]
+            event = next(e for e in source if e.get("uri") == proof["uri"] and str(e.get("rule_id")) == "1100301")
+            sanitized = sanitized_event(event)
+            if sanitized.get("transaction_id") != event.get("transaction_id"):
+                raise ValueError("Apache off transaction ID changed during redaction")
+            fields = ("uri", "rule_id", "transaction_id", "requested_action", "actual_action",
+                      "late_intervention_mode", "response_committed", "eos_seen", "reason")
+            projections["phase4"] = {field: event.get(field) for field in fields}
+            projections["phase4"]["transaction_id"] = sanitized["transaction_id"]
+            projections["phase4"]["source_sha256"] = proof["original_hashes"]["phase4"]
+        for name, projection in projections.items():
+            path = audit_path.parent / ("apache-off-" + name + "-projection.json")
+            serialized = json.dumps(projection, sort_keys=True) + "\n"
+            write_runtime_artifact_text_atomic(allowed_source_root, path, serialized, "Apache off metadata projection")
+            proof["files"][name] = str(path)
+            proof["hashes"][name] = hashlib.sha256(serialized.encode()).hexdigest()
+        verify(proof, case_id=case_id, run_id=str(row.get("run_id")),
+               authority=allowed_source_root, allow_collector_projection=True,
+               source_revision=row.get("source_revision"))
+        observation["apache_off_proof"] = proof
     aliases = case_alias_observations(
         connector, case_id, canonical_records, expectations, observation
     )

@@ -579,6 +579,62 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             )
         )
 
+    def _apache_strict_alias_event(self) -> dict:
+        return {
+            "connector": "apache", "transaction_id": "strict-target",
+            "event": "phase4_intervention", "phase": "response_body", "rule_id": "1100301",
+            "requested_action": "deny", "actual_action": "abort_connection",
+            "message_id": "MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200", "late_intervention": True,
+            "late_intervention_mode": "strict", "headers_sent": True,
+            "body_started": True, "response_committed": True, "eos_seen": True,
+            "connection_aborted": True, "http_status": 403,
+            "original_http_status": 200, "visible_http_status": 200,
+            "transport_result": "connection_aborted",
+        }
+
+    def test_apache_strict_alias_requires_one_complete_native_decision(self) -> None:
+        event = self._apache_strict_alias_event()
+        alias = lambda rows: collector.native_runner_core_case_alias(
+            "apache", "phase4_deny_after_commit_abort", rows)
+        self.assertEqual(alias([event]), "phase4_deny_after_commit_abort_strict")
+        self.assertIsNone(alias([]))
+        for field in event:
+            with self.subTest(missing=field):
+                self.assertIsNone(alias([{key: value for key, value in event.items() if key != field}]))
+        mutations = {
+            "connector": "nginx", "event": "transaction_complete", "phase": "response_headers",
+            "rule_id": "1100201", "transaction_id": "", "requested_action": "allow",
+            "actual_action": "log_only", "message_id": "MSCONN_EVENT_PHASE4_LATE_INTERVENTION",
+            "late_intervention": False, "late_intervention_mode": "off",
+            "headers_sent": False, "body_started": False, "response_committed": False,
+            "eos_seen": False, "connection_aborted": False, "http_status": 500,
+            "original_http_status": 403, "visible_http_status": 403,
+            "transport_result": "http_status",
+        }
+        for field, value in mutations.items():
+            with self.subTest(changed=field):
+                self.assertIsNone(alias([dict(event, **{field: value})]))
+        self.assertIsNone(alias([event, dict(event, actual_action="log_only")]))
+        self.assertIsNone(alias([event, dict(event)]))
+        self.assertIsNone(collector.native_runner_core_case_alias(
+            "nginx", "phase4_deny_after_commit_abort", [event]))
+
+    def test_apache_strict_alias_preserves_observation_and_pass_gate(self) -> None:
+        event = self._apache_strict_alias_event()
+        observation = {"case_id": "phase4_deny_after_commit_abort", "status": "PASS",
+                       "transaction_ids": ["strict-target"], "actual_status": 200}
+        expectations = {"phase4_deny_after_commit_abort_strict": (None, "1100301", 4)}
+        aliases = collector.case_alias_observations(
+            "apache", observation["case_id"], [event], expectations, observation)
+        self.assertEqual(len(aliases), 1)
+        self.assertEqual(aliases[0]["case_id"], "phase4_deny_after_commit_abort_strict")
+        self.assertEqual(aliases[0]["transaction_ids"], ["strict-target"])
+        self.assertEqual(observation["case_id"], "phase4_deny_after_commit_abort")
+        for status in ("FAIL", "NOT_EXECUTED"):
+            self.assertEqual(collector.case_alias_observations(
+                "apache", observation["case_id"], [event], expectations,
+                dict(observation, status=status)), [])
+
     def test_native_runner_aliases_normalize_native_string_phase_and_rule_ids(self) -> None:
         apache_phase3_event = {
             "phase": "response_headers",

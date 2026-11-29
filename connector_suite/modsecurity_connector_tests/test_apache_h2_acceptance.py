@@ -30,15 +30,18 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
                  "conn_id": -1 if name == "target" else 0, "http_version": 3,
                  "curl_code": 0, "status": 200, "monotonic_ns": end * 10**9},
             ])
+        rows.append({"name": "peer", "event": "debug_observation", "alpn": "h2",
+                     "monotonic_ns": 10**9 + 2})
         return paths, rows
 
     def test_client_keeps_detached_completion_and_uses_observed_stream_connection(self):
         paths, rows = self.client_fixture()
         original = copy.deepcopy(rows)
-        completed = RUNNER.client_completions(rows, paths)
+        completed, reset = RUNNER.client_completions(rows, paths, "streaming")
         self.assertEqual(completed["target"]["conn_id"], -1)
         self.assertEqual(completed["target"]["stream_id"], 3)
         self.assertEqual(rows, original)
+        self.assertIsNone(reset)
 
     def test_client_rejects_missing_or_foreign_detached_stream_observations(self):
         for mutation in ("missing", "duplicate", "foreign_stream", "negative_connection",
@@ -74,7 +77,7 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
                 else:
                     completed["peer"]["status"] = 403
                 with self.assertRaises(ValueError):
-                    RUNNER.client_completions(rows, paths)
+                    RUNNER.client_completions(rows, paths, "streaming")
 
     def fixture(self, output):
         paths = {name: f"/apache-h2/unit/{name}" for name in ("target", "peer", "followup")}
@@ -183,6 +186,32 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "digest"):
                 RUNNER.validate_bundle(output, "apache_h2_allow", {})
 
+    def test_detached_completion_uses_the_connection_observed_when_the_stream_opened(self):
+        paths = {name: f"/apache-h2/unit/{name}" for name in ("target", "peer", "followup")}
+        rows = []
+        for name, start, end, stream in (
+            ("target", 20, 60, 3), ("peer", 10, 80, 1), ("followup", 90, 120, 5),
+        ):
+            rows.extend((
+                {"event": "request_started", "name": name, "path": paths[name], "monotonic_ns": start},
+                {"event": "debug_observation", "name": name, "stream_id": stream, "conn_id": 0,
+                 "monotonic_ns": start + 1, "observation": f"[HTTP/2] [{stream}] OPENED stream"},
+                {"event": "completed", "name": name, "stream_id": stream, "http_version": 3,
+                 "conn_id": -1 if name == "target" else 0, "status": 200, "curl_code": 0,
+                 "monotonic_ns": end},
+            ))
+        rows.append({"event": "debug_observation", "name": "peer", "alpn": "h2", "monotonic_ns": 11})
+        rows.sort(key=lambda row: row["monotonic_ns"])
+
+        completed, reset = RUNNER.client_completions(rows, paths, "streaming")
+        self.assertEqual(completed["target"]["conn_id"], -1)
+        self.assertIsNone(reset)
+
+        peer_opening = next(row for row in rows if row.get("stream_id") == 1 and row["event"] == "debug_observation")
+        peer_opening["conn_id"] = 1
+        with self.assertRaisesRegex(ValueError, "connection observation mismatch"):
+            RUNNER.client_completions(rows, paths, "streaming")
+
     def test_native_peer_cleanup_cannot_precede_observed_reset(self):
         with tempfile.TemporaryDirectory(prefix="apache-h2-barrier-") as directory:
             output = Path(directory)
@@ -226,6 +255,40 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
                 (output / "upstream.json").write_text(json.dumps({"native_cleanup_gate": dict(baseline, **{field: wrong})}))
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     RUNNER.validate_live_cleanup_gate(output, paths, rows)
+
+    def test_same_final_peer_data_frame_can_supply_first_byte_and_completion(self):
+        with tempfile.TemporaryDirectory(prefix="apache-h2-final-frame-") as directory:
+            output = Path(directory)
+            paths, _completed, _values = self.fixture(output)
+            baseline = {"released": True, "forced": False, "error": None, "target_stream": 3,
+                        "target_cleanup_ns": 1003, "peer_released_ns": 1010}
+            frame = {"name": "peer", "direction": "received", "type": 0, "flags": 1,
+                     "stream_id": 1, "size": 26, "entity_bytes": 26, "monotonic_ns": 1020}
+            rows = [dict(frame, event="first_data", bytes=26), dict(frame, event="completed"),
+                    {"name": "followup", "event": "request_started", "monotonic_ns": 1040}]
+            (output / "upstream.json").write_text(json.dumps({"native_cleanup_gate": baseline}))
+            RUNNER.validate_live_cleanup_gate(output, paths, rows)
+            for field, wrong in (("direction", "sent"), ("type", 1), ("flags", 0),
+                                 ("stream_id", 5), ("size", 25), ("entity_bytes", 25),
+                                 ("monotonic_ns", 1019)):
+                corrupted = copy.deepcopy(rows)
+                corrupted[1][field] = wrong
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    RUNNER.validate_live_cleanup_gate(output, paths, corrupted)
+            # Equal timestamps alone do not establish one real received frame.
+            synthetic = [{key: value for key, value in row.items() if key not in frame or key in
+                          {"name", "monotonic_ns"}} for row in rows]
+            with self.assertRaises(ValueError):
+                RUNNER.validate_live_cleanup_gate(output, paths, synthetic)
+            for release in (1003, 1020):
+                (output / "upstream.json").write_text(json.dumps({"native_cleanup_gate":
+                    dict(baseline, peer_released_ns=release)}))
+                with self.subTest(release=release), self.assertRaises(ValueError):
+                    RUNNER.validate_live_cleanup_gate(output, paths, rows)
+            (output / "upstream.json").write_text(json.dumps({"native_cleanup_gate": baseline}))
+            rows[2]["monotonic_ns"] = 1020
+            with self.assertRaises(ValueError):
+                RUNNER.validate_live_cleanup_gate(output, paths, rows)
 
 
 if __name__ == "__main__":

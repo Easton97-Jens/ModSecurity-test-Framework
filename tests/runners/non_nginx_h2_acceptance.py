@@ -23,6 +23,7 @@ ADAPTERS = {
     "traefik_forwardauth_h2": ("traefik-forwardauth", "connector_suite/adapters/composite_harness/companion_h2_acceptance.py"),
     "traefik_native_h2": ("traefik-native-uds", "connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py"),
 }
+ADAPTER_SCENARIOS = {"apache_h2": SCENARIOS + ("phase4_off",)}
 ADAPTER_ARGUMENTS = {
     "envoy_ext_authz_h2": ("--adapter", "envoy_ext_authz_h2"),
     "traefik_forwardauth_h2": ("--adapter", "traefik_forwardauth_h2"),
@@ -34,7 +35,7 @@ CASES = {
         "adapter_arguments": list(ADAPTER_ARGUMENTS.get(prefix, ())),
     }
     for prefix, (profile, adapter) in ADAPTERS.items()
-    for scenario in SCENARIOS
+    for scenario in ADAPTER_SCENARIOS.get(prefix, SCENARIOS)
 }
 
 

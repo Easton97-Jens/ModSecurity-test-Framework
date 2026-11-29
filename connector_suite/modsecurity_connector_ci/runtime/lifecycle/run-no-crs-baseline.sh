@@ -733,6 +733,12 @@ prepare_nginx_native_authority
 
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 set +e
+if [ "$connector" = apache ]; then
+    # Batch Off/Safe/Strict cases use the same paused-upstream contract as the
+    # separate first-byte child. Bind controls to this canonical raw run.
+    SYNCHRONIZED_UPSTREAM_CONTROL_ROOT=$CONNECTOR_RUN_ROOT
+    export SYNCHRONIZED_UPSTREAM_CONTROL_ROOT
+fi
 env \
 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \

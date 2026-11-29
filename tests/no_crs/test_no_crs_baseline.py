@@ -637,7 +637,7 @@ class NoCrsBaselineTest(unittest.TestCase):
         # The protocol matrix adds 33 explicit H2/H2C/H3 execution
         # dimensions and transport hardening adds 29 causal lifecycle cases
         # while retaining the 104 baseline cases.
-        self.assertEqual(len(no_crs.catalog_cases(catalog)), 166)
+        self.assertEqual(len(no_crs.catalog_cases(catalog)), 168)
         by_id = {case["case_id"]: case for case in no_crs.catalog_cases(catalog)}
         self.assertTrue(
             {
@@ -743,6 +743,8 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertEqual(
             {case["case_id"] for case in runner_cases},
             {
+                "apache_phase4_off_sentinel",
+                "apache_phase4_off_deny",
                 "allow_without_marker",
                 "deny_header_marker_403",
                 "deny_with_alternative_status",

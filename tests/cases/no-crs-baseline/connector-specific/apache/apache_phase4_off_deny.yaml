@@ -1,0 +1,27 @@
+name: apache_phase4_off_deny
+title: Apache off mode deny companion
+category: apache-phase4-response
+portable: false
+connector: apache
+status: pending
+phase: 4
+no_crs_baseline: true
+rules: |
+  SecRuleEngine On
+  SecResponseBodyAccess On
+  SecResponseBodyMimeType text/plain
+  SecAuditEngine On
+  SecAuditLog "@@AUDIT_LOG@@"
+apache:
+  phase4_mode: "off"
+request:
+  method: GET
+  path: /apache-phase4/off-deny
+response:
+  body: first-byte-prefixno-crs-response-body-marker
+  content_type: text/plain
+expect:
+  status: 200
+  transport: connection_aborted
+  intervention: deny
+  rule_id: 1100301

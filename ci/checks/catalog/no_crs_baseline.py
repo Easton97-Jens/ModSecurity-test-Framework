@@ -333,6 +333,8 @@ BODY_SENTINELS = (
     "no-crs-response-body-marker",
 )
 PHASE4_EXPECTED_RESULTS = {
+    "apache_off_sentinel",
+    "apache_off_deny",
     "rule_observed",
     "deny_before_commit",
     "late_intervention_log_only",
@@ -1373,6 +1375,15 @@ def _validate_catalog_transport_hardening(
 def _validate_catalog_case_declarations(
     case: Mapping[str, Any], prefix: str, errors: list[str],
 ) -> None:
+    connectors = case.get("connectors")
+    valid_connector_names = (
+        isinstance(connectors, list) and bool(connectors)
+        and all(isinstance(name, str) and name in CONNECTORS for name in connectors)
+    )
+    if "connectors" in case and (
+        not valid_connector_names or len(set(connectors)) != len(connectors)
+    ):
+        errors.append(f"{prefix}: connectors must be a nonempty unique known connector list")
     if case.get("connector_applicability") != "capability_driven":
         errors.append(f"{prefix}: connector_applicability must be capability_driven")
     if case.get("unsupported_behavior") != "UNSUPPORTED":
@@ -1935,17 +1946,26 @@ def select_catalog_case(
         required_protocol and downstream_protocol != "any"
         and downstream_protocol != required_protocol
     )
+    connector_mismatch = "connectors" in case and connector not in case["connectors"]
+    if connector_mismatch:
+        selected_status = "NOT_APPLICABLE"
+        selected_reason = f"requires connector {case['connectors']}"
+    elif protocol_mismatch:
+        selected_status = "NOT_APPLICABLE"
+        selected_reason = (
+            f"requires downstream {required_protocol}; selected {downstream_protocol}"
+        )
+    else:
+        selected_status = selection_status_for_states(states)
+        selected_reason = selection_reason(states, capabilities)
     selection = {
         "case_id": case["case_id"],
         "group": case.get("group", ""),
         "phase": case["phase"],
         "required_capabilities": required,
         "required_capability_states": states,
-        "selection_status": "NOT_APPLICABLE" if protocol_mismatch else selection_status_for_states(states),
-        "selection_reason": (
-            f"requires downstream {required_protocol}; selected {downstream_protocol}"
-            if protocol_mismatch else selection_reason(states, capabilities)
-        ),
+        "selection_status": selected_status,
+        "selection_reason": selected_reason,
         "runner_case": case.get("runner_case"),
     }
     invocation = config_invocation_for_case(case, connector or "")
@@ -4140,6 +4160,24 @@ def phase4_pass_errors(
     errors.extend(pair_errors)
     if expected_result not in PHASE4_EXPECTED_RESULTS:
         return errors
+    if expected_result in {"apache_off_sentinel", "apache_off_deny"}:
+        from modsecurity_connector_ci.lib.apache_off_proof import verify
+        try:
+            if record.get("connector") != "apache" or record.get("live_executed") is not True:
+                raise ValueError("Apache off proof requires live Apache")
+            verify(record.get("apache_off_proof", {}), case_id=str(record.get("case_id")),
+                   run_id=str(record.get("run_id")), allow_collector_projection=True,
+                   source_revision=record.get("source_revision"))
+            if expected_result == "apache_off_sentinel":
+                proof = record["apache_off_proof"]
+                witness = json.loads(Path(proof["files"]["phase4"]).read_bytes())
+                for event in (*events, *((matching_event,) if matching_event is not None else ())):
+                    if (event.get("uri") == proof["uri"]
+                            or event.get("transaction_id") == witness["transaction_id"]):
+                        raise ValueError("Apache off sentinel has a contradictory final target event")
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            errors.append(f"Apache off proof invalid: {exc}")
+        return errors
     expected_rule_id = optional_int(record.get("expected_rule_id"))
     if record.get("live_executed") is not True:
         errors.append("live_executed must be true")
@@ -5438,6 +5476,8 @@ def normalize_case_record(
         status,
         details,
     )
+    if "apache_off_proof" in raw:
+        record["apache_off_proof"] = raw["apache_off_proof"]
     if "configtest_receipt" in raw:
         record["configtest_receipt"] = raw["configtest_receipt"]
     if status == "PASS":

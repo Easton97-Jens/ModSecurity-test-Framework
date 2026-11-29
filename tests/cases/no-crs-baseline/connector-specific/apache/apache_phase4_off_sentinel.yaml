@@ -1,0 +1,28 @@
+name: apache_phase4_off_sentinel
+title: Apache off mode sentinel companion
+category: apache-phase4-response
+portable: false
+connector: apache
+status: pending
+phase: 4
+no_crs_baseline: true
+rules: |
+  SecRuleEngine On
+  SecResponseBodyAccess On
+  SecResponseBodyMimeType text/plain
+  SecAuditEngine On
+  SecAuditLog "@@AUDIT_LOG@@"
+  SecRuleRemoveById 1100301
+apache:
+  phase4_mode: "off"
+request:
+  method: GET
+  path: /apache-phase4/off-sentinel
+response:
+  body: first-byte-prefixno-crs-phase4-exec-sentinel
+  content_type: text/plain
+expect:
+  status: 200
+  transport: http_status
+  intervention: none
+  rule_id: 1100399

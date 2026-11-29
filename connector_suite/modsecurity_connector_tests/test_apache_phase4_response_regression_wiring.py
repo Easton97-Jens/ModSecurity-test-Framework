@@ -3,6 +3,10 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 from pathlib import Path
+import json
+import os
+import sys
+import tempfile
 import subprocess
 import unittest
 
@@ -23,12 +27,127 @@ APACHE_CONFIGURATION_REFERENCE_DE = source_path('examples/apache/configuration-r
 
 
 class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
+    def test_selected_phase4_aliases_execute_native_fixtures_once(self) -> None:
+        source = HARNESS.read_text()
+        functions = source[source.index("append_smoke_case() {"):source.index("write_case_result() {")]
+        cases = (
+            ("phase4_deny_after_commit_log_only_safe phase4_deny_after_commit_log_only_minimal", "apache_phase4_deny_after_commit_log_only apache_phase4_off_sentinel apache_phase4_off_deny"),
+            ("phase4_deny_after_commit_abort_strict", "apache_phase4_deny_after_commit_abort apache_phase4_off_sentinel apache_phase4_off_deny"),
+            ("unrelated_case", ""),
+        )
+        for selected, expected in cases:
+            script = functions + '\nSMOKE_CASES=; RUN_ONE_CASE=0; NO_CRS_BASELINE=1; NO_CRS_SELECTED_CASE_IDS="$1"; append_selected_phase4_fixtures; printf "%s" "$SMOKE_CASES"'
+            result = subprocess.run(["sh", "-c", script, "selection-test", selected], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, expected)
+
+    def test_catalog_path_does_not_duplicate_off_fixture(self) -> None:
+        source = HARNESS.read_text()
+        functions = source[source.index("append_smoke_case() {"):source.index("write_case_result() {")]
+        initial = "connector-specific/apache/apache_phase4_off_sentinel.yaml connector-specific/apache/apache_phase4_off_deny.yaml"
+        script = functions + '\nRUN_ONE_CASE=0; NO_CRS_BASELINE=1; SMOKE_CASES="$1"; NO_CRS_SELECTED_CASE_IDS=phase4_deny_after_commit_log_only_safe; append_selected_phase4_fixtures; printf "%s" "$SMOKE_CASES"'
+        result = subprocess.run(["sh", "-c", script, "selection-test", initial], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, initial + " apache_phase4_deny_after_commit_log_only")
+
+    def test_off_oracle_rejects_missing_prefix_successful_deny_and_changed_body(self) -> None:
+        source = HARNESS.read_text()
+        start = source.index("        late_safe|late_strict|off_sentinel|off_deny)\n")
+        branch = source[start:source.index("        bypass)\n", start)]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            body = root / "body"
+            (root / "phase4.log").write_text(json.dumps({"reason": "native_phase4_mode_off", "uri": "/target", "rule_id": "1100301", "transaction_id": "test-tx", "requested_action": "deny", "actual_action": "deny", "late_intervention_mode": "off", "response_committed": True, "eos_seen": True}) + "\n")
+            (root / "__modsec_smoke_ready").write_text("ready")
+            (root / "off-followup-body.txt").write_text("ready")
+            for mode, payload, rc, prefix, expected in (
+                ("off_sentinel", "first-byte-prefixno-crs-phase4-exec-sentinel", "0", "1", 0),
+                ("off_sentinel", "first-byte-prefix", "0", "1", 1),
+                ("off_sentinel", "first-byte-prefixno-crs-phase4-exec-sentinel", "0", "0", 1),
+                ("off_deny", "first-byte-prefix", "18", "1", 0),
+                ("off_deny", "first-byte-prefix", "0", "1", 1),
+                ("off_deny", "first-byte-prefixno-crs-response-body-marker", "18", "1", 1),
+                ("off_deny", "wrong-byte-prefix", "18", "1", 1),
+            ):
+                body.write_text(payload)
+                env = dict(os.environ, MSCONNECTOR_PHASE4_SYNC_EXPECTATION=mode,
+                           RESPONSE_BODY=str(body), LOG_DIR=str(root),
+                           APACHE_PHASE4_LOG_FILE=str(root / "phase4.log"),
+                           client_rc=rc, observed_first_byte=prefix, http_status="200",
+                           PHASE4_FIRST_BYTE_PREFIX="first-byte-prefix",
+                           PHASE4_RESPONSE_BODY_MARKER="no-crs-response-body-marker", PHASE4_EXEC_SENTINEL_MARKER="no-crs-phase4-exec-sentinel",
+                           CURL_BIN="test_curl", CURL_HTTP_STATUS_FORMAT="%{http_code}", PORT="1",
+                           PYTHON_BIN=sys.executable, DOCROOT=str(root), REQUEST_PATH="/target")
+                script = 'fail() { exit 1; }; require_audit_rule() { :; }; persist_synchronized_case_proof() { :; }; test_curl() { printf 200; }; case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in\n' + branch + '\nesac'
+                result = subprocess.run(["sh", "-c", script], env=env, capture_output=True)
+                self.assertEqual(result.returncode, expected, (mode, payload, rc, prefix, result.stderr))
+
+    def test_late_mode_oracle_rejects_action_mode_and_followup_corruption(self) -> None:
+        source = HARNESS.read_text()
+        start = source.index("        late_safe|late_strict|off_sentinel|off_deny)\n")
+        branch = source[start:source.index("        bypass)\n", start)]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "__modsec_smoke_ready").write_text("ready")
+            for mode in ("late_safe", "late_strict"):
+                safe = mode == "late_safe"
+                row = {"reason": "response_committed_safe" if safe else "response_committed_strict",
+                       "uri": "/target", "rule_id": "1100301", "transaction_id": "test-tx",
+                       "requested_action": "deny", "actual_action": "log_only" if safe else "abort_connection",
+                       "late_intervention_mode": "safe" if safe else "strict",
+                       "response_committed": True, "eos_seen": True}
+                for mutation in (None, "actual_action", "late_intervention_mode", "uri", "followup"):
+                    event = dict(row)
+                    if mutation in event:
+                        event[mutation] = "incorrect"
+                    (root / "phase4.log").write_text(json.dumps(event) + "\n")
+                    (root / "off-followup-body.txt").write_text("corrupt" if mutation == "followup" else "ready")
+                    (root / "body").write_text("first-byte-prefix" + ("no-crs-response-body-marker" if safe else ""))
+                    env = dict(os.environ, MSCONNECTOR_PHASE4_SYNC_EXPECTATION=mode,
+                               RESPONSE_BODY=str(root / "body"), LOG_DIR=str(root),
+                               APACHE_PHASE4_LOG_FILE=str(root / "phase4.log"),
+                               client_rc="0" if safe else "18", observed_first_byte="1", http_status="200",
+                               PHASE4_FIRST_BYTE_PREFIX="first-byte-prefix", PHASE4_RESPONSE_BODY_MARKER="no-crs-response-body-marker", PHASE4_EXEC_SENTINEL_MARKER="no-crs-phase4-exec-sentinel",
+                               CURL_BIN="test_curl", CURL_HTTP_STATUS_FORMAT="%{http_code}", PORT="1",
+                               PYTHON_BIN=sys.executable, DOCROOT=str(root), REQUEST_PATH="/target")
+                    script = 'fail() { exit 1; }; require_audit_rule() { :; }; persist_synchronized_case_proof() { :; }; test_curl() { printf 200; }; case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in\n' + branch + '\nesac'
+                    result = subprocess.run(["sh", "-c", script], env=env, capture_output=True)
+                    self.assertEqual(result.returncode, 0 if mutation is None else 1, (mode, mutation, result.stderr))
+
+    def test_audit_rule_requires_exact_token_and_same_request_block(self) -> None:
+        source = HARNESS.read_text()
+        helper = source[source.index("require_audit_rule() {"):source.index("\nnot_executable() {")]
+        with tempfile.TemporaryDirectory() as temporary:
+            audit = Path(temporary) / "audit.log"
+            for content, expected in (
+                ('---abc---A--\nGET /target HTTP/1.1\n[id "1100301"]\n', 0),
+                ('---abc---A--\nGET /other HTTP/1.1\n[id "1100301"]\n', 1),
+                ('---abc---A--\nGET /target HTTP/1.1\n[id "21100301"]\n', 1),
+                ('---abc---A--\nGET /target HTTP/1.1\n---def---A--\nGET /other HTTP/1.1\n[id "1100301"]\n', 1),
+            ):
+                audit.write_text(content)
+                env = dict(os.environ, AUDIT_LOG_FILE=str(audit), PYTHON_BIN=sys.executable, REQUEST_PATH="/target")
+                result = subprocess.run(["sh", "-c", 'fail() { exit 1; }; ' + helper + '\nrequire_audit_rule 1100301 missing'], env=env, capture_output=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+
+    def test_off_fixture_metadata_keeps_mode_as_a_string(self) -> None:
+        from modsecurity_test_framework.runners.runner_core import load_case
+        root = test_root() / "tests/cases/no-crs-baseline/connector-specific/apache"
+        for kind, rule in (("sentinel", 1100399), ("deny", 1100301)):
+            case = load_case(root / f"apache_phase4_off_{kind}.yaml")
+            self.assertEqual(case["apache"]["phase4_mode"], "off")
+            self.assertEqual(case["expect"]["rule_id"], rule)
+            self.assertTrue(case["no_crs_baseline"])
+            if kind == "sentinel":
+                self.assertNotIn("id:1100399,", case["rules"])
+                self.assertEqual(case["response"]["body"], "first-byte-prefixno-crs-phase4-exec-sentinel")
+
     def test_harness_has_explicit_secure_and_vulnerable_barrier_expectations(self) -> None:
         source = HARNESS.read_text(encoding="utf-8")
         self.assertIn("MSCONNECTOR_PHASE4_SYNC_EXPECTATION", source)
         self.assertIn("bypass|precommit_deny|custom_mime_deny|allow|log_only|client_abort|engine_append_failure", source)
         self.assertIn("pre-commit deny released original response bytes before EOS", source)
-        self.assertIn("custom-MIME pre-commit deny released original response bytes before EOS", source)
+        self.assertIn("custom-MIME safe response did not expose its prefix before EOS", source)
         self.assertIn("engine ProcessPartial failure", source)
         self.assertIn("bypass reproduction did not take the Safe log_only fallback", source)
         self.assertNotIn("APACHE_PHASE4_BODY_LIMIT", source)
@@ -46,7 +165,7 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertEqual(harness.count("first-byte-prefix"), 3)
         self.assertNotIn("grep -F 'first-byte-prefix'", harness)
         self.assertNotIn("grep -F $PHASE4_FIRST_BYTE_PREFIX", harness)
-        self.assertEqual(harness.count('grep -F "$PHASE4_FIRST_BYTE_PREFIX"'), 4)
+        self.assertEqual(harness.count('grep -F "$PHASE4_FIRST_BYTE_PREFIX"'), 3)
         self.assertEqual(
             harness.count(
                 "readonly PHASE4_RESPONSE_BODY_MARKER="
@@ -62,10 +181,10 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertNotIn(f"grep -F '{PHASE4_RESPONSE_BODY_MARKER}'", harness)
         self.assertGreaterEqual(
             harness.count('grep -F "$PHASE4_RESPONSE_BODY_MARKER"'),
-            8,
+            7,
         )
         self.assertIn("pre-commit deny leaked original response bytes", harness)
-        self.assertIn("custom-MIME pre-commit deny leaked original response bytes", harness)
+        self.assertIn("custom-MIME safe response body was lost, reordered, or emitted more than once", harness)
         self.assertIn(
             "engine ProcessPartial failure released an uninspected original response byte",
             harness,
@@ -109,9 +228,12 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         runner = RUNNER.read_text(encoding="utf-8")
         self.assertIn("APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT", source)
         self.assertIn("APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT", runner)
-        self.assertIn('if [ "$APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" = "1" ]; then', source)
-        self.assertIn('set -- "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve', source)
-        self.assertIn('--control-root "$SYNCHRONIZED_DIR"', source)
+        self.assertIn('[ -z "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" ]', source)
+        self.assertIn('[ "$APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" = "1" ]; then', source)
+        self.assertIn('SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="$SYNCHRONIZED_DIR"', source)
+        self.assertIn('fail "SYNCHRONIZED_UPSTREAM_CONTROL_ROOT is required', source)
+        self.assertIn('"$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve', source)
+        self.assertIn('--control-root "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT"', source)
         self.assertIn("synchronized_upstream_control_root=1", runner)
         for argument in (
             "--ready-file",
@@ -202,6 +324,68 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertIn("APACHE_PHASE4_ROGUE_TEST", source)
         self.assertNotIn("modules/ModSecurity-test-Framework/tests/cases", source)
 
+    def test_custom_mime_safe_oracle_requires_complete_bytes_and_one_late_decision(self) -> None:
+        source = HARNESS.read_text(encoding="utf-8")
+        start = source.index("        custom_mime_deny)\n", source.index('    http_status=$(cat'))
+        end = source.index("        engine_append_failure)\n", start)
+        script = (
+            "set -eu\n"
+            "fail() { exit 1; }\n"
+            "assert_single_h1_status() { test \"$1\" = 200; }\n"
+            "require_audit_rule() { test \"$1\" = 2190404; }\n"
+            "case custom_mime_deny in\n" + source[start:end] + "esac\n"
+        )
+        decision = {
+            "uri": "/apache-phase4/custom-mime-deny", "transaction_id": "mime-current-transaction",
+            "rule_id": "2190404", "requested_action": "deny", "actual_action": "log_only",
+            "reason": "response_committed_safe", "response_committed": True, "eos_seen": True,
+        }
+        with tempfile.TemporaryDirectory(prefix="apache-custom-mime-oracle-") as directory:
+            root = Path(directory)
+            headers, body, events = (root / name for name in ("headers", "body", "events"))
+            headers.write_bytes(b"HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apache-phase4+json\r\n\r\n")
+            expected_body = b"first-byte-prefixno-crs-response-body-marker"
+            environment = dict(
+                os.environ, observed_first_byte="1", client_rc="0", http_status="200",
+                RESPONSE_HEADERS=str(headers), RESPONSE_BODY=str(body), APACHE_PHASE4_LOG_FILE=str(events),
+                PHASE4_FIRST_BYTE_PREFIX="first-byte-prefix", REQUEST_PATH="/apache-phase4/custom-mime-deny",
+                PHASE4_RESPONSE_BODY_MARKER=PHASE4_RESPONSE_BODY_MARKER, PYTHON_BIN=sys.executable,
+            )
+            for mutation in (
+                "valid", "no prefix", "truncated", "duplicated", "foreign URI", "missing transaction",
+                "empty transaction", "blank transaction", "foreign rule", "deny action", "precommit", "no EOS",
+            ):
+                with self.subTest(mutation=mutation):
+                    row = dict(decision)
+                    captured = expected_body
+                    selected = dict(environment)
+                    if mutation == "no prefix":
+                        selected["observed_first_byte"] = "0"
+                    elif mutation == "truncated":
+                        captured = expected_body[:-1]
+                    elif mutation == "duplicated":
+                        captured += expected_body
+                    elif mutation == "foreign URI":
+                        row["uri"] = "/apache-phase4/foreign"
+                    elif mutation == "missing transaction":
+                        row.pop("transaction_id")
+                    elif mutation == "empty transaction":
+                        row["transaction_id"] = ""
+                    elif mutation == "blank transaction":
+                        row["transaction_id"] = "   "
+                    elif mutation == "foreign rule":
+                        row["rule_id"] = "2190401"
+                    elif mutation == "deny action":
+                        row["actual_action"] = "deny"
+                    elif mutation == "precommit":
+                        row["response_committed"] = False
+                    elif mutation == "no EOS":
+                        row["eos_seen"] = False
+                    body.write_bytes(captured)
+                    events.write_text(json.dumps(row) + "\n", encoding="utf-8")
+                    result = subprocess.run(["sh", "-c", script], env=selected, capture_output=True)
+                    self.assertEqual(result.returncode == 0, mutation == "valid")
+
     def test_regression_cases_cover_deny_allow_log_only_empty_and_limit(self) -> None:
         expected = {
             "precommit-deny.yaml": ("2190401", "deny,status:403", "SecAuditLog"),
@@ -240,7 +424,9 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertIn("A progressive downstream failure may already have exposed a body", filters)
         self.assertIn("apache_phase4_release_response_brigade(msr, f, bb_in, 0)", filters)
         self.assertIn("terminal_brigade,\n        1)", filters)
-        self.assertIn("SIZE_MAX - msr->response_body_bytes_seen", filters)
+        self.assertIn("msr->response_body_bytes_inspected > msr->response_body_bytes_seen", filters)
+        self.assertIn("msr->response_body_bytes_seen = msconnector_transaction_counter_add(", filters)
+        self.assertIn("!msc_apache_contract_record_body(msr, 1, len)", filters)
         self.assertIn("response_brigade_bucket_count = 0U;", utils)
         self.assertIn("APACHE_PHASE4_FRAGMENTED_BUCKETS_TEST", HARNESS.read_text(encoding="utf-8"))
         self.assertIn("APACHE_PHASE4_FRAGMENTED_BUCKET_BOUNDARY_TEST", HARNESS.read_text(encoding="utf-8"))

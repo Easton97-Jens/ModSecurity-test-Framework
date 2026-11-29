@@ -11,6 +11,11 @@ rules: |
   SecResponseBodyLimit 8
   SecResponseBodyLimitAction Reject
   SecResponseBodyMimeType text/plain
+  SecResponseBodyMimeType text/html
+  SecDebugLog "@@AUDIT_LOG_DIR@@/engine-debug.log"
+  SecDebugLogLevel 9
+  SecAuditEngine On
+  SecAuditLog "@@AUDIT_LOG@@"
 request:
   method: GET
   path: /apache-phase4/limit-reject
@@ -18,8 +23,8 @@ response:
   body: body-exceeds-eight-byte-phase4-limit
   content_type: text/plain
 expect:
-  status: 500
+  status: 403
   transport: http_status
-  # libModSecurity Reject produces the native response limit intervention;
-  # the host retains its established pre-commit failure handling.
+  # The static index.html response is text/html; select that actual MIME.
+  # Native Reject is an uncommitted response-body-limit intervention.
   intervention: block

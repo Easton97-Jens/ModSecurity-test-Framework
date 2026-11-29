@@ -26,8 +26,10 @@ LIFECYCLE = FRAMEWORK / "connector_suite/modsecurity_connector_ci/runtime/lifecy
 DRIVER = load_source(LIFECYCLE / "run-protocol-acceptance.py")
 HOST = DRIVER.HOST
 PROVISIONER = load_source(FRAMEWORK / "connector_suite/modsecurity_connector_ci/provisioning/components/prepare-runtime-components.py")
-CASES = {"apache_h2_" + ("phase4_" + name if name in {"safe", "strict"} else name): name for name in (
-    "allow", "phase1", "phase2", "phase3", "safe", "strict", "client_cancel", "upstream_reset")}
+CASES = {"apache_h2_" + ("phase4_" + name if name in {"off", "safe", "strict"} else name): name for name in (
+    "allow", "phase1", "phase2", "phase3", "off", "safe", "strict", "client_cancel", "upstream_reset")}
+RESET_SCENARIOS = {"strict", "upstream_reset"}
+WIRE_SCENARIOS = RESET_SCENARIOS | {"off", "safe"}
 MAX_CAPTURE = 8 * 1024 * 1024
 CLEANUP_LOG = 'native-cleanup.jsonl'
 WORKER_CLEANUP_LOG = 'worker/native-cleanup.jsonl'
@@ -38,6 +40,8 @@ UPSTREAM_PROOF = 'upstream.json'
 CLEANUP_PROOF = 'cleanup.json'
 TLS_CERTIFICATE = 'tls.crt'
 HTTPD_CONFIG = 'httpd.conf'
+EFFECTIVE_RULES = 'rules.conf'
+MIME_CLEAR_DIRECTIVE = 'modsecurity_rules "SecResponseBodyMimeTypesClear"'
 HTTPD_BINARY = 'bin/httpd'
 
 
@@ -136,6 +140,17 @@ class Upstream(DRIVER.Upstream):
         if row.get("name") == "target" and type(row.get("stream_id")) is int:
             with self.lock:
                 self.target_stream = row["stream_id"]
+        if row.get("event") == "server_reset":
+            with self.lock:
+                peer = self.proof["paths"].get(self.paths["peer"])
+                self.proof["peer_held_until_reset_observed"] = bool(
+                    peer and not peer["response_finished"] and not self.peer_release.is_set())
+                self.proof["reset_observation"] = {
+                    "peer_response_finished": peer["response_finished"] if peer else None,
+                    "client_event_monotonic_ns": row["monotonic_ns"],
+                }
+            self.peer_release.set()
+            return
         super().observe(row)
 
 
@@ -166,7 +181,10 @@ def allow_peer_after_cleanup(backend, target, paths):
 
 
 def rules(scenario):
-    text = "SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
+    text = ("SecRuleEngine On\n"
+            "SecRequestBodyAccess On\n"
+            "SecResponseBodyAccess On\n"
+            "SecResponseBodyMimeType text/plain\n")
     for phase in range(1, 5):
         text += f'SecAction "id:{1199100 + phase},phase:{phase},pass,log,msg:\'Apache H2 phase marker\'"\n'
     if scenario == "phase1":
@@ -175,6 +193,11 @@ def rules(scenario):
         text += 'SecRule ARGS:acceptance "@streq deny" "id:1199202,phase:2,deny,status:403,log,msg:\'Apache H2 P2 deny\'"\n'
     text += 'SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq block" "id:1199203,phase:3,deny,status:403,log,msg:\'Apache H2 P3 deny\'"\n'
     text += 'SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" "id:1199204,phase:4,deny,status:403,log,msg:\'Apache H2 P4 deny\'"\n'
+    if scenario == "off":
+        text += (
+            'SecRule RESPONSE_BODY "@streq acceptance-prefix-complete" '
+            '"id:1100399,phase:4,pass,log,t:none,msg:\'Apache H2 P4 response-body sentinel\'"\n'
+        )
     return text
 
 
@@ -197,8 +220,8 @@ def configuration(runtime, prefix, module, observer, port, upstream, scenario):
               'SSLSessionCache none', f'SSLCertificateFile "{runtime}/tls.crt"',
               f'SSLCertificateKeyFile "{runtime}/tls.key"',
               'ProxyRequests Off', f'ProxyPass "/" "http://127.0.0.1:{upstream}/" connectiontimeout=2 timeout=12 flushpackets=on',
-              'modsecurity on', f'modsecurity_rules_file "{runtime}/rules.conf"',
-              f'modsecurity_phase4_mode {"strict" if scenario == "strict" else "safe"}',
+              'modsecurity on', MIME_CLEAR_DIRECTIVE, f'modsecurity_rules_file "{runtime}/{EFFECTIVE_RULES}"',
+              f'modsecurity_phase4_mode {scenario if scenario in {"off", "strict"} else "safe"}',
               f'modsecurity_phase4_log "{runtime}/worker/native-events.jsonl"',
               'modsecurity_transaction_id_expr "%{REQUEST_URI}"',
               'LogFormat "{\\\"uri\\\":\\\"%U\\\",\\\"status\\\":%>s,\\\"protocol\\\":\\\"%H\\\",\\\"stream_id\\\":\\\"%{H2_STREAM_ID}e\\\",\\\"stream_tag\\\":\\\"%{H2_STREAM_TAG}e\\\"}" acceptance',
@@ -266,22 +289,15 @@ def admitted_library_dirs(args, record):
     return sorted(selected | {(args.httpd_prefix / "lib").resolve()}), library
 
 
-def client_completions(rows, paths):
-    result, connections = {}, set()
-    for name in ("target", "peer", "followup"):
-        events = [row for row in rows if row.get("name") == name]
-        _start, _end, completion, connection = DRIVER.CONTRACT._client_lifetime(
-            rows, events, paths[name], "h2")
-        result[name] = completion
-        connections.add(connection)
-    require(len(connections) == 1, "client physical connection changed")
-    streams = [row.get("stream_id") for row in result.values()]
-    require(all(type(stream) is int and stream > 0 for stream in streams) and len(set(streams)) == 3,
-            "missing/duplicate actual client stream identity")
+def client_completions(rows, paths, scenario):
+    completed, streams, _connections, reset = DRIVER.CONTRACT._client(rows, paths, "h2", scenario)
+    require(len(set(streams.values())) == 3 and all(
+        type(completed[name].get("stream_id")) is int and completed[name]["stream_id"] == stream and stream > 0
+        for name, stream in streams.items()
+    ), "missing/duplicate actual client stream identity")
     for name in ("peer", "followup"):
-        require(result[name].get("curl_code") == 0 and result[name].get("status") == 200,
-                "allowed peer or same-connection follow-up failed")
-    return result
+        require(completed[name].get("status") == 200, "allowed peer or same-connection follow-up failed")
+    return completed, reset
 
 
 def native_stream_binding(path, completion, access, cleanup):
@@ -315,6 +331,12 @@ def native_intervention(native, target, scenario):
                     for item in matched), "native intervention action mismatch")
 
 
+def native_response_rule(error_log, path, rule_id):
+    markers = [line for line in error_log.splitlines() if f'[id "{rule_id}"]' in line and
+               f'[uri "{path}"]' in line and f'[unique_id "{path}"]' in line]
+    require(len(markers) == 1, "native response phase marker missing/duplicate")
+
+
 def native_allowed_phases(native, paths, error_log):
     for name in ("peer", "followup"):
         observed_rules = {str(item.get("rule_id")) for item in native if item.get("transaction_id") == paths[name]}
@@ -323,10 +345,7 @@ def native_allowed_phases(native, paths, error_log):
         # Apache's callback intentionally emits rule_match JSON only for P1/P2.
         # P3/P4 phase markers are bound to the actual native engine log instead.
         for phase in (3, 4):
-            markers = [line for line in error_log.splitlines() if
-                       f'[id "{1199100 + phase}"]' in line and
-                       f'[uri "{paths[name]}"]' in line and f'[unique_id "{paths[name]}"]' in line]
-            require(len(markers) == 1, "allowed native response phase marker missing/duplicate")
+            native_response_rule(error_log, paths[name], 1199100 + phase)
 
 
 def validate_native(output, paths, completed, scenario):
@@ -340,7 +359,11 @@ def validate_native(output, paths, completed, scenario):
     require(all(item.get("connector") == "apache" and item.get("integration_mode") == "native-httpd-module"
                 and item.get("uri") == item.get("transaction_id") for item in native), "foreign native profile/request")
     native_intervention(native, paths["target"], scenario)
-    native_allowed_phases(native, paths, HOST.bounded_capture(output / ERROR_LOG).decode("utf-8"))
+    error_log = HOST.bounded_capture(output / ERROR_LOG).decode("utf-8")
+    native_allowed_phases(native, paths, error_log)
+    if scenario == "off":
+        for path in paths.values():
+            native_response_rule(error_log, path, 1100399)
     return {"server_connection_id": next(iter(server_connections)), "native_cleanup_count": len(cleanup)}
 
 
@@ -368,8 +391,18 @@ def validate_live_cleanup_gate(output, paths, rows):
             gate.get("target_cleanup_ns") == target["monotonic_ns"], "live cleanup witness mismatch")
     ordered = [target["monotonic_ns"], gate.get("peer_released_ns"), peer_data.get("monotonic_ns"),
                peer_done.get("monotonic_ns"), followup.get("monotonic_ns")]
+    # One received DATA+END_STREAM frame can supply both first entity bytes and
+    # completion. The wire reader projects that single frame into two events.
+    same_final_frame = (peer_data.get("direction") == "received" and peer_data.get("type") == 0 and
+                        type(peer_data.get("flags")) is int and peer_data["flags"] & 1 and
+                        type(peer_data.get("stream_id")) is int and peer_data["stream_id"] > 0 and
+                        type(peer_data.get("entity_bytes")) is int and peer_data["entity_bytes"] > 0 and
+                        all(peer_data.get(key) == peer_done.get(key) for key in
+                            ("direction", "type", "flags", "size", "stream_id", "entity_bytes")))
     require(all(type(value) is int and value > 0 for value in ordered) and
-            all(left < right for left, right in zip(ordered, ordered[1:])),
+            ordered[0] < ordered[1] < ordered[2] and
+            (ordered[2] < ordered[3] or (ordered[2] == ordered[3] and same_final_frame)) and
+            ordered[3] < ordered[4],
             "native target cleanup was not observed before peer completion and follow-up")
 
 
@@ -379,23 +412,42 @@ def validate_bundle(output, case_id, paths):
     require(receipt.get("case_id") == case_id, "foreign bundle case identity")
     for name, expected in receipt.get("sha256", {}).items():
         require(Path(name).name == name and digest(output / name) == expected, "bundle digest mismatch")
-    require({"client.jsonl", EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF, ERROR_LOG}
-            <= set(receipt.get("sha256", {})), "required bundle digest missing")
-    rows = read_jsonl(output / "client.jsonl")
-    completed = client_completions(rows, paths)
-    generic_scenario = {"allow": "streaming", "phase1": "multiplex", "phase2": "multiplex"}.get(scenario, scenario.replace("_", "-"))
-    _completed, _streams, _connections, reset = DRIVER.CONTRACT._client(rows, paths, "h2", generic_scenario)
+    client_artifact = "wire.json" if scenario in WIRE_SCENARIOS else "client.jsonl"
+    require({client_artifact, EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF,
+             ERROR_LOG, HTTPD_CONFIG, EFFECTIVE_RULES} <= set(receipt.get("sha256", {})), "required bundle digest missing")
+    require(HOST.bounded_capture(output / EFFECTIVE_RULES) == rules(scenario).encode(),
+            "effective Apache rule set differs from selected scenario")
+    configuration_lines = HOST.bounded_capture(output / HTTPD_CONFIG).decode().splitlines()
+    rule_loads = [line for line in configuration_lines if line.startswith(("modsecurity_rules ", "modsecurity_rules_file "))]
+    require(len(rule_loads) == 2 and rule_loads[0] == MIME_CLEAR_DIRECTIVE and
+            rule_loads[1].startswith("modsecurity_rules_file "), "ordered Apache engine MIME loads missing")
+    generic_scenario = {"allow": "streaming", "off": "streaming", "phase1": "multiplex", "phase2": "multiplex"}.get(
+        scenario, scenario.replace("_", "-"))
+    if scenario in WIRE_SCENARIOS:
+        wire = load_source(Path(__file__).with_name("apache_h2_wire.py"))
+        completed, reset, rows = wire.validate_wire(output, paths, scenario)
+    else:
+        rows = read_jsonl(output / client_artifact)
+        completed, reset = client_completions(rows, paths, generic_scenario)
     DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)
     target = completed["target"]
     if scenario in {"phase1", "phase2", "phase3"}:
         require(target.get("curl_code") == 0 and target.get("status") == 403, "phase deny did not produce 403")
-    elif scenario in {"strict", "upstream_reset"}:
-        require(target.get("curl_code") != 0 and target.get("debug_failure"), "server stream reset not observed")
+    elif scenario in RESET_SCENARIOS:
+        require(reset is not None and target.get("status") == 200,
+                "server stream reset following target response not observed")
+    elif scenario in WIRE_SCENARIOS:
+        require(reset is None and target.get("status") == 200, "P4 target response did not end normally")
     elif scenario == "client_cancel":
         require(any(row.get("event") == "cancelled" and row.get("name") == "target" for row in rows), "client cancellation missing")
     else:
         require(target.get("curl_code") == 0 and target.get("status") == 200, "allowed/safe stream did not complete")
     proof = validate_native(output, paths, completed, scenario)
+    if scenario in WIRE_SCENARIOS:
+        proof["tls_alpn"] = "h2"
+        proof["client_streams"] = completed
+        if reset is not None:
+            proof["server_reset_code"] = reset["reset_code"]
     validate_cleanup_barrier(output, paths, scenario, rows, reset)
     validate_live_cleanup_gate(output, paths, rows)
     cleanup = json.loads((output / CLEANUP_PROOF).read_text())
@@ -422,8 +474,7 @@ def stop_host(process, handles, roles, port):
 
 
 def protocol_command(args, runtime, client, port, scenario, paths):
-    client_scenario = {"strict": "server-reset", "upstream_reset": "server-reset",
-                       "phase1": "multiplex", "phase2": "multiplex",
+    client_scenario = {"phase1": "multiplex", "phase2": "multiplex",
                        "allow": "streaming", "client_cancel": "client-cancel"}.get(scenario, scenario)
     command = [str(client), "--protocol", "h2", "--base-url", f"https://127.0.0.1:{port}",
                "--ca", str(runtime / TLS_CERTIFICATE), "--scenario", client_scenario]
@@ -447,7 +498,9 @@ def run_host_requests(args, runtime, backend, client, state):
     scenario = CASES[args.case_id]
     observer, port, paths, environment = (state[name] for name in ("observer", "port", "paths", "environment"))
     with DRIVER.MODERN.tls_material(runtime):
-        (runtime / "rules.conf").write_text(rules(scenario))
+        effective_rules = rules(scenario)
+        (runtime / EFFECTIVE_RULES).write_text(effective_rules)
+        (args.output / EFFECTIVE_RULES).write_text(effective_rules)
         config = configuration(runtime, args.httpd_prefix, args.module, observer, port, backend.server_port, scenario)
         (runtime / HTTPD_CONFIG).write_text(config)
         (args.output / HTTPD_CONFIG).write_text(config)
@@ -459,8 +512,12 @@ def run_host_requests(args, runtime, backend, client, state):
         with (args.output / "startup.stdout").open("xb") as stdout, (args.output / "startup.stderr").open("xb") as stderr:
             state["process"] = subprocess.Popen([*argv, "-DFOREGROUND"], env=environment, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, pass_fds=(state["observer_fd"],))
             state["roles"] = HOST.observe_roles(state["process"], args.run_id, port, args.output, state["handles"])
-            command = protocol_command(args, runtime, client, port, scenario, paths)
-            DRIVER.execute_client(command, args.output, backend)
+            if scenario in WIRE_SCENARIOS:
+                wire = load_source(Path(__file__).with_name("apache_h2_wire.py"))
+                wire.run_wire(port, runtime / TLS_CERTIFICATE, args.output, backend, paths, scenario)
+            else:
+                command = protocol_command(args, runtime, client, port, scenario, paths)
+                DRIVER.execute_client(command, args.output, backend)
             await_native_cleanup(runtime)
 
 
@@ -502,9 +559,12 @@ def execute(args):
                     FRAMEWORK / "tests/runners/protocol_acceptance_client.py",
                     FRAMEWORK / "tests/runners/protocol_acceptance_contract.py",
                     LIFECYCLE / "run-protocol-acceptance.py")
+    use_wire = CASES[args.case_id] in WIRE_SCENARIOS
+    if use_wire:
+        source_paths += (Path(__file__).with_name("apache_h2_wire.py"), FRAMEWORK / "tests/runners/native_h2_probe.py")
     source_hashes = {str(path.relative_to(FRAMEWORK)): digest(path) for path in source_paths}
     preflight(args.output)
-    client = build_client(args.curl_prefix, args.client_build_root)
+    client = None if use_wire else build_client(args.curl_prefix, args.client_build_root)
     observer = compile_observer(args.httpd_prefix, args.output)
     runtime = HOST.BASE.AUTHORIZED_STORAGE_ROOT / ("apache-h2-owned-" + secrets.token_hex(16))
     require(not runtime.exists(), "runtime directory must be fresh")
@@ -557,8 +617,11 @@ def execute(args):
                "framework_sha": args.framework_sha, "mrts_sha": args.mrts_sha,
                "source_hash": record["source_hash"], "artifacts": {
                    "httpd": digest(args.httpd_prefix / HTTPD_BINARY), "module": digest(args.module),
-                   "observer": digest(observer), "client": digest(client), "libmodsecurity": digest(modsecurity_library)},
+                   "observer": digest(observer), "libmodsecurity": digest(modsecurity_library)},
+               "client_probe": "tls_wire" if use_wire else "libcurl",
                "source_sha256": source_hashes, "selected_source_state": record["selected_source_state"]}
+    if client is not None:
+        receipt["artifacts"]["client"] = digest(client)
     receipt["sha256"] = {path.name: digest(path) for path in args.output.iterdir() if path.is_file()}
     write_json(args.output / "receipt.json", receipt)
     require(all(digest(FRAMEWORK / path) == expected for path, expected in source_hashes.items()), "executing runner/client sources changed during host run")
