@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | 20261129-04-traefik-mrc1-common-api-harness |
 | Date (UTC) | 2026-11-29 |
-| Base revision | `314dc0099cb1bffc550a7aff320b9e2a96d88a8b` |
+| Base revision | `8ab5c458d85ed8747b23c9dff3c37b544a538d29` |
 
 ## Motivation and problem statement
 
@@ -16,7 +16,7 @@ The external Parent Common authorization entry point now initializes runtime/int
 
 ## Affected components and security boundaries
 
-Only the reusable Framework MRC1 admission fixture and this record pair change. The external Parent input is `c0b10f2c8a62a4f87fb7ca4e337648ca25bfe6b0`, incorporating Parent master `708fe91b9f2ae0a46ad7a21a8909432602a46025`. Parent product sources and gitlink are not modified by this Framework change. MRTS remains read-only.
+Only the reusable Framework MRC1 admission fixture, its generated archive binding, and this record pair change. The external Parent input is `c0b10f2c8a62a4f87fb7ca4e337648ca25bfe6b0`, incorporating Parent master `708fe91b9f2ae0a46ad7a21a8909432602a46025`. Parent product sources and gitlink are not modified by this Framework change. MRTS remains read-only.
 
 ## Acceptance criteria
 
