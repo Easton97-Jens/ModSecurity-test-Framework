@@ -68,4 +68,4 @@ The harness is bound to the current external Parent API. Future API changes requ
 
 ## Final diff and review status
 
-The test diff and paired record were published in Framework PR #211. The missing generated archive binding is being refreshed locally; delivery, hosted checks for the new head and any Framework master integration remain separate pending root-agent work. Parent gitlink disposition is update_required through its separately authorized change.
+The test diff and paired record were published in Framework PR #211. The missing generated archive binding was refreshed and checked locally; the current PR head requires new hosted checks and any Framework master integration remains separate pending work. Parent gitlink disposition is update_required through its separately authorized change.
