@@ -220,6 +220,13 @@ class NginxConfigtestDriverTest(unittest.TestCase):
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
         record = json.loads((self.root / "attempt/source-result.json").read_text())["cases"][0]
+        canonical = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        canonical.validated_configtest_bundle(record, self.root, canonical=False)
+        schema = canonical.load_json(test_root() / canonical.NO_CRS_SCHEMA_DIRECTORY /
+                                     "configtest-receipt.schema.json")
+        self.assertEqual(canonical.json_schema_errors(record["configtest_receipt"], schema), [])
+        self.assertEqual(canonical.configtest_native_invocation_errors(
+            record, record["configtest_receipt"]), [])
         receipt = record["configtest_receipt"]
         self.assertEqual(receipt["observed_exit_code"], 1)
         self.assertEqual(receipt["error_class"], "invalid_boolean")
