@@ -1113,7 +1113,7 @@ def validate_catalog(catalog: Mapping[str, Any]) -> list[str]:
     phase4_contracts = {
         "phase4_rule_observed": (
             "rule_observed",
-            {"response_body_buffered", "phase4", "phase4_rule_evaluation", "event_jsonl"},
+            {"phase4", "phase4_rule_evaluation", "event_jsonl"},
             {"event", "message_id", "rule_id", "phase"},
             None,
         ),
