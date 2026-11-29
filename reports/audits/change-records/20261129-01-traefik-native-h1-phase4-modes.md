@@ -9,7 +9,7 @@
 | Change ID | `20261129-01-traefik-native-h1-phase4-modes` |
 | UTC date | 2026-11-29 |
 | Framework base revision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
-| Issue or pull request | Local Chat 07 work, no delivery requested |
+| Issue or pull request | [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200) |
 
 
 Delivery preparation uses Framework master `e69e60b36fd754f64388b8c631f6492853a19dbe`. The host receipts cited here were produced from the earlier development base `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` with the recorded local changes. Their original source/revision binding is preserved; they are historical diagnostic evidence and do not qualify a new clean delivery commit. The current delivery checkout repeats focused local contract, inventory and documentation checks.
@@ -64,7 +64,7 @@ The paired record documents the opt-in variable and evidence limits. Real-host d
 
 ## Checks not run
 
-Repository-wide lint, current-head CI, canonical completion, H2, CRS, engine limit/MIME variants, and P4 precommit are outside this focused patch. The configured Framework venv was absent. The parent agent selected the existing pinned Framework interpreter at the coordinator-selected external Framework interpreter for focused checks.
+The original focused H1 run did not include repository-wide lint, canonical completion, H2, CRS, engine limit/MIME variants or P4 precommit. Delivery preparation passed 39 focused Python contracts plus inventory, archive and documentation checks using the existing external Framework interpreter. Hosted CI and Sonar Quality Gate started after publication and were still pending at the last readback; they must be refreshed for the follow-up commit. Local Sonar remained suspended by the user's explicit instruction.
 
 ## Limitations and residual risk
 
@@ -72,4 +72,4 @@ The rules wrapper hashes its base file and wrapper, not the transitive include c
 
 ## Final diff and review status
 
-This is an uncommitted patch in an isolated Framework clone. No push, PR, merge, Parent gitlink change, or MRTS change has occurred. The coordinator integrated this patch into the isolated Framework checkout. Canonical evidence reconciliation remains required.
+The first delivery commit `f95e68970e82166e765bb6b395ba3472570379f7` was pushed on `codex/chat07-traefik-phase4-20261129` and opened as [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200). GitHub readback at that SHA showed the PR open, Draft and mergeable. The delivery checkout was committed and clean before this record-only follow-up; the earlier development worktrees and cited host receipts retain their original dirty-source identity. Focused local contract, inventory, archive and documentation checks passed. Hosted CI and Sonar Quality Gate were still pending and must be read again for the follow-up commit. No merge, Parent gitlink update or MRTS change occurred. Canonical current-head runtime qualification remains open.

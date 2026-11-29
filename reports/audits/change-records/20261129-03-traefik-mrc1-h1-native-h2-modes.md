@@ -9,7 +9,7 @@
 | Change ID | 20261129-03-traefik-mrc1-h1-native-h2-modes |
 | UTC date | 2026-11-29 |
 | Framework base revision | e69e60b36fd754f64388b8c631f6492853a19dbe |
-| Issue or pull request | Local Chat 07 integration |
+| Issue or pull request | [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200) |
 
 
 Delivery preparation uses Framework master `e69e60b36fd754f64388b8c631f6492853a19dbe`. The host receipts cited here were produced from the earlier development base `3ee3ac86a76e4b732a366bd3c72ca3e9213f0216` with the recorded local changes. Their original source/revision binding is preserved; they are historical diagnostic evidence and do not qualify a new clean delivery commit. The current delivery checkout repeats focused local contract, inventory and documentation checks.
@@ -76,7 +76,7 @@ MRC1 Off and Safe receipts are diagnostic host evidence with process, socket and
 
 ## Checks not run
 
-Current-head CI and local Sonar were not run. The canonical Native launcher was attempted but did not reach host start within 600 seconds: `canonical-native-resume/result.json` records exit 124 and manifest NOT_EXECUTED. Both source worktrees contain uncommitted changes. Canonical Native full-lifecycle and MRC1 completion-chain acceptance remain open.
+Hosted CI and Sonar Quality Gate started after publication of the first delivery commit and were still pending at the last readback; their results must be refreshed for the follow-up commit. Local Sonar was not run under the user's explicit suspension. The canonical Native launcher was attempted but did not reach host start within 600 seconds: `canonical-native-resume/result.json` records exit 124 and manifest NOT_EXECUTED. Both development source worktrees contained uncommitted changes at that run. Canonical Native full-lifecycle and MRC1 completion-chain acceptance remain open.
 
 ## Limitations and residual risk
 
@@ -84,4 +84,4 @@ The streaming ReverseProxy commits headers before libmodsecurity evaluates P4 at
 
 ## Final diff and review status
 
-Uncommitted changes in the isolated Framework checkout. No commit, push, publication, merge or Parent gitlink update. Generator and documentation check outcomes are recorded by the integration worker.
+The first delivery commit `f95e68970e82166e765bb6b395ba3472570379f7` was pushed on `codex/chat07-traefik-phase4-20261129` and opened as [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200). GitHub readback at that SHA showed the PR open, Draft and mergeable. The delivery checkout was committed and clean before this record-only follow-up; the earlier development worktrees and cited host receipts retain their original dirty-source identity. Focused local contract, inventory, archive and documentation checks passed. Hosted CI and Sonar Quality Gate were still pending and must be read again for the follow-up commit. No merge, Parent gitlink update or MRTS change occurred. Canonical current-head runtime qualification remains open.
