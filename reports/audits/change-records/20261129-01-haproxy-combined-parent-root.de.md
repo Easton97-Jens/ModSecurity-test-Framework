@@ -41,7 +41,7 @@ Zusätzlich geändert: `connector_native_tests/connectors/haproxy/src/haproxy_sp
 
 ## Befehle und Ergebnisse
 
-Der fokussierte Befehl verwendet den Framework-eigenen Interpreter `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python`, explizites `CONNECTOR_ROOT`, `CONNECTOR_REVISION`, `FRAMEWORK_ROOT`, `FRAMEWORK_REVISION`, `TEST_ROOT`, `CONNECTOR_TEST_PROFILE=parent`, Framework plus `connector_suite` in `PYTHONPATH`, `ON_DEMAND_TESTS=1` und externes `TMPDIR`.
+Der fokussierte Befehl verwendet den Framework-eigenen Interpreter `${PYTHON}`, explizites `CONNECTOR_ROOT`, `CONNECTOR_REVISION`, `FRAMEWORK_ROOT`, `FRAMEWORK_REVISION`, `TEST_ROOT`, `CONNECTOR_TEST_PROFILE=parent`, Framework plus `connector_suite` in `PYTHONPATH`, `ON_DEMAND_TESTS=1` und externes `TMPDIR`.
 
 | Befehl | Exitcode | Kurzergebnis | Beleg |
 | --- | --- | --- | --- |
@@ -50,14 +50,14 @@ Der fokussierte Befehl verwendet den Framework-eigenen Interpreter `/var/tmp/cod
 
 | Befehl | Exitcode | Kurzergebnis | Beleg |
 | --- | --- | --- | --- |
-| `rtk bypass env ... make -C connectors/haproxy self-test-spoa-runtime PYTHON=/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python PYTHON_ENV_AUTO=0 ON_DEMAND_TESTS=1 SECURITY_TOOLS_AUTO=0` | 0 | Nativer SPOP-Protokollselbsttest bestanden | `chat05-continue-20261129.jjjNJL/spop-native/output/haproxy-spop-runtime-0ckxvh4o/result.json` |
+| `rtk bypass env ... make -C connectors/haproxy self-test-spoa-runtime PYTHON=${PYTHON} PYTHON_ENV_AUTO=0 ON_DEMAND_TESTS=1 SECURITY_TOOLS_AUTO=0` | 0 | Nativer SPOP-Protokollselbsttest bestanden | `chat05-continue-20261129.jjjNJL/spop-native/output/haproxy-spop-runtime-0ckxvh4o/result.json` |
 | `rtk bypass env ... python -B connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --apply` | 0 | Genau zwei Quelldigests aktualisiert; Selektion unverändert | Strukturierter Vorher-/Nachhervergleich |
 | `rtk bypass sh -n connector_suite/adapters/haproxy/harness/combined_spop_htx/run_combined_spop_htx.sh` | 0 | Shellsyntax gültig | Task-Terminalausgabe |
 | `rtk bypass git diff --check` | 0 | Keine Whitespacefehler | Task-Terminalausgabe |
 | `rtk bypass env ... python -B ci/checks/documentation/check-change-records.py` | 0 | Record-Vertrag bestanden | Task-Terminalausgabe |
 | `rtk bypass env ... python -B ci/checks/documentation/check-variable-documentation.py` | 0 | Bilingualer Check bestanden | Task-Terminalausgabe |
 | `rtk bypass env ... python -B ci/checks/documentation/check-doc-links.py` | 0 | Linkprüfung bestanden | Task-Terminalausgabe |
-| `rtk bypass env ... make check-active-inventory PYTHON=/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python PYTHON_ENV_AUTO=0 SECURITY_TOOLS_AUTO=0` | 0 | Inventar und Archiv geprüft; 80 Selektoren/100 Fälle | `chat05-continue-20261129.jjjNJL/combined-inventory/check.log` |
+| `rtk bypass env ... make check-active-inventory PYTHON=${PYTHON} PYTHON_ENV_AUTO=0 SECURITY_TOOLS_AUTO=0` | 0 | Inventar und Archiv geprüft; 80 Selektoren/100 Fälle | `chat05-continue-20261129.jjjNJL/combined-inventory/check.log` |
 
 ## Sicherheitsauswirkung
 
