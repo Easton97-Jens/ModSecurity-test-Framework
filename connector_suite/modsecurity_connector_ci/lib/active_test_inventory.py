@@ -892,6 +892,21 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
     return summary
 
 
+def _discover_python_case(target: str) -> tuple[unittest.TestSuite | None, list[str]]:
+    loader = unittest.TestLoader()
+    try:
+        suite = loader.loadTestsFromName(target)
+        discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
+    except Exception:
+        traceback.print_exc()
+        return None, []
+    if discovered_ids == [target]:
+        return suite, discovered_ids
+    for diagnostic in loader.errors:
+        print(diagnostic, file=sys.stderr)
+    return None, discovered_ids
+
+
 def python_child(target: str) -> int:
     """Run one exact Python selector and report its observed result."""
     summary = {"discovered_ids": [], "started_ids": [], "method_started": False,
@@ -930,18 +945,8 @@ def python_child(target: str) -> int:
                 self.subcase_ids.append(subtest.params["inventory_case_id"])
             super().addSubTest(test, subtest, error)
 
-    loader = unittest.TestLoader()
-    try:
-        suite = loader.loadTestsFromName(target)
-        discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
-    except Exception:
-        traceback.print_exc()
-        print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
-        return 1
-    summary["discovered_ids"] = discovered_ids
-    if discovered_ids != [target]:
-        for diagnostic in loader.errors:
-            print(diagnostic, file=sys.stderr)
+    suite, summary["discovered_ids"] = _discover_python_case(target)
+    if suite is None:
         print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
         return 1
     case = next(_suite_cases(suite))
