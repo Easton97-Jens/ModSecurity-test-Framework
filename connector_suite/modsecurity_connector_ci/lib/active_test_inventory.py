@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from typing import Any
 import unittest
 
@@ -891,6 +892,21 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
     return summary
 
 
+def _discover_python_case(target: str) -> tuple[unittest.TestSuite | None, list[str]]:
+    loader = unittest.TestLoader()
+    try:
+        suite = loader.loadTestsFromName(target)
+        discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
+    except Exception:
+        traceback.print_exc()
+        return None, []
+    if discovered_ids == [target]:
+        return suite, discovered_ids
+    for diagnostic in loader.errors:
+        print(diagnostic, file=sys.stderr)
+    return None, discovered_ids
+
+
 def python_child(target: str) -> int:
     """Run one exact Python selector and report its observed result."""
     summary = {"discovered_ids": [], "started_ids": [], "method_started": False,
@@ -929,13 +945,8 @@ def python_child(target: str) -> int:
                 self.subcase_ids.append(subtest.params["inventory_case_id"])
             super().addSubTest(test, subtest, error)
 
-    loader = unittest.TestLoader()
-    suite = loader.loadTestsFromName(target)
-    discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
-    summary["discovered_ids"] = discovered_ids
-    if discovered_ids != [target]:
-        for diagnostic in loader.errors:
-            print(diagnostic, file=sys.stderr)
+    suite, summary["discovered_ids"] = _discover_python_case(target)
+    if suite is None:
         print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
         return 1
     case = next(_suite_cases(suite))
@@ -1140,11 +1151,34 @@ def _validate_python_subcases(execution: dict[str, Any], result: dict[str, Any])
             raise InventoryError("observed Python subcase identities differ from the expanded inventory")
 
 
-def _go_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
+def _go_events(text: str) -> list[dict[str, Any]]:
     try:
-        events = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
+        return [json.loads(line) for line in text.splitlines() if line.startswith("{")]
     except ValueError as exc:
         raise InventoryError("invalid Go child result record") from exc
+
+
+def _go_setup_failure(text: str) -> dict[str, Any]:
+    events = _go_events(text)
+    if any("Test" in event for event in events):
+        return {}
+    failed_imports = set()
+    for event in events:
+        if event.get("Action") == "build-fail":
+            path = event.get("ImportPath")
+        elif event.get("Action") == "fail":
+            path = event.get("FailedBuild")
+        else:
+            continue
+        if isinstance(path, str) and path:
+            failed_imports.add(path)
+    if not failed_imports:
+        return {}
+    return {"leaf_tests": [], "skips": 0, "setup_failed_import_paths": sorted(failed_imports)}
+
+
+def _go_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
+    events = _go_events(text)
     starts = [(event.get("Package"), event["Test"]) for event in events
               if event.get("Action") == "run" and "Test" in event]
     names = set(starts)
@@ -1312,6 +1346,10 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
             if observed["skips"]:
                 status = "blocked"
             elif not observed["method_started"]:
+                status = "setup_failed"
+        elif kind == "go" and returncode not in (0, 77):
+            observed = _go_setup_failure(text)
+            if observed:
                 status = "setup_failed"
         if returncode:
             raise InventoryError(f"active execution {execution['id']} failed with exit {returncode}")
@@ -1535,8 +1573,9 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             summary = selection_summary(inventory, selected)
         else:
             output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
+            strict_skips = arguments.strict_skips or not arguments.on_demand
             summary = execute_selected(inventory, selected, output_root,
-                                       arguments.race, arguments.strict_skips, on_demand=arguments.on_demand,
+                                       arguments.race, strict_skips, on_demand=arguments.on_demand,
                                        keep_going=arguments.keep_going)
         print(json.dumps(summary, indent=2))
         return 0
