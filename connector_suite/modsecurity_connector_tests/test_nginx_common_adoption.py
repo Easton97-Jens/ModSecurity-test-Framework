@@ -179,6 +179,13 @@ DIRECT_COLLECTION_DECLARATIONS = (
 )
 LOCATION_COLLECTION_DECLARATIONS = (
     "    const ngx_table_elt_t *header;\n"
+    "    ngx_str_t key;\n"
+    "    ngx_str_t value;\n"
+    "    ngx_uint_t i;\n"
+)
+# The first reviewed #423 form declared both copies in one statement.
+LOCATION_COLLECTION_DECLARATIONS_COMBINED = (
+    "    const ngx_table_elt_t *header;\n"
     "    ngx_str_t key, value;\n"
     "    ngx_uint_t i;\n"
 )
@@ -232,7 +239,8 @@ LOCATION_HELPER = (
     "    const ngx_http_core_srv_conf_t *cscf;\n"
     "    ngx_connection_t *c;\n"
     "    ngx_str_t host;\n"
-    "    ngx_uint_t port, https;\n"
+    "    ngx_uint_t port;\n"
+    "    ngx_uint_t https;\n"
     "    u_char *p;\n"
     "    u_char addr[NGX_SOCKADDR_STRLEN];\n"
     "\n"
@@ -332,10 +340,14 @@ def use_location_collection(repository: Path) -> None:
 def use_direct_collection(repository: Path) -> None:
     """Give the fixture the pre-#423 collection that submits headers as is."""
     path = repository / HEADER_FILTER_SOURCE
-    if LOCATION_HELPER_SIGNATURE not in path.read_text(encoding="utf-8"):
+    source = path.read_text(encoding="utf-8")
+    if LOCATION_HELPER_SIGNATURE not in source:
         return
+    declarations = (LOCATION_COLLECTION_DECLARATIONS
+                    if LOCATION_COLLECTION_DECLARATIONS in source
+                    else LOCATION_COLLECTION_DECLARATIONS_COMBINED)
     replace_in_function(path, COLLECTION_SIGNATURE,
-                        LOCATION_COLLECTION_DECLARATIONS,
+                        declarations,
                         DIRECT_COLLECTION_DECLARATIONS)
     replace_in_function(path, COLLECTION_SIGNATURE,
                         LOCATION_COLLECTION_LOOP_BODY,
@@ -3175,6 +3187,43 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(f"PASS: {COLLECTION_TRAVERSAL_MESSAGE}", lines)
                 self.assertIn(f"PASS: {COLLECTION_WRAPPER_SURFACE_MESSAGE}", lines)
+
+    def test_location_collection_declaration_forms(self) -> None:
+        def use_declarations(repository: Path, wanted: str) -> None:
+            use_location_collection(repository)
+            path = repository / HEADER_FILTER_SOURCE
+            source = path.read_text(encoding="utf-8")
+            if wanted in source:
+                return
+            current = (LOCATION_COLLECTION_DECLARATIONS
+                       if LOCATION_COLLECTION_DECLARATIONS in source
+                       else LOCATION_COLLECTION_DECLARATIONS_COMBINED)
+            replace_in_function(path, COLLECTION_SIGNATURE, current, wanted)
+
+        for name, declarations in (
+            ("one declaration per identifier", LOCATION_COLLECTION_DECLARATIONS),
+            ("combined declaration", LOCATION_COLLECTION_DECLARATIONS_COMBINED),
+        ):
+            with self.subTest(declarations=name):
+                result = self._run_checker(
+                    lambda repository, wanted=declarations: use_declarations(
+                        repository, wanted))
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"PASS: {COLLECTION_TRAVERSAL_MESSAGE}",
+                              result.stdout.splitlines())
+
+        extra_copy = (
+            "    const ngx_table_elt_t *header;\n"
+            "    ngx_str_t key;\n"
+            "    ngx_str_t value;\n"
+            "    ngx_str_t extra;\n"
+            "    ngx_uint_t i;\n"
+        )
+        self._assert_rejected(
+            lambda repository: use_declarations(repository, extra_copy),
+            COLLECTION_TRAVERSAL_MESSAGE,
+        )
 
     def test_location_mirroring_collection_rejects_unsafe_variants(self) -> None:
         cases = (
