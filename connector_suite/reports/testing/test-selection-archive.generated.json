@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8f2238299d65449323c2055bf1e6ffcc01188ba6846397d01d68551f099e1029",
+  "inventory_sha256": "6bf3207f1772cd3f1b3bfd06a3e98924c7c60a9c89907b41c67b85d37ca5c7e8",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8757,
+  "on_demand_definition_count": 8759,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14300,6 +14300,8 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_selection_keeps_not_implemented_distinct_from_host_unsupported",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_only_runtime_metadata",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_survives_phase4_metadata_projection",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_is_valid_at_all_canonical_evidence_boundaries",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_full_lifecycle_metadata_without_payload",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_bounded_protocol_provenance",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_pre_commit_deny_requires_uncommitted_headers",
@@ -14352,7 +14354,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "6387618ff1d63c947ecdb278be0765d2810c5876c31213c96d7d545cb9d97a0c"
+      "source_sha256": "f63ce020ea375747ef91912b0ac648905c7134e3e3910f9c6da1d5e0b0f89869"
     },
     {
       "contains_selected_definitions": [
