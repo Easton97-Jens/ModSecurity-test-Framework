@@ -44,7 +44,10 @@ static int msconnector_traefik_provenance_complete(void) { return 1; }
 static int traefik_confirm_response_companion(void) { return 1; }
 static int msconnector_runtime_create(const char *name, const char *config,
  msconnector_runtime **runtime, char *error, size_t size) {
- (void)name; (void)error; (void)size;
+ (void)name;
+ if (strcmp(config,"invalid") == 0) {
+  snprintf(error,size,"invalid config\r\nforged log\033[31m"); return 0;
+ }
  instance.strict = strcmp(config,"strict") == 0; *runtime=&instance; return 1;
 }
 static int msconnector_runtime_set_transaction_profile(msconnector_runtime *r,
@@ -81,7 +84,12 @@ static void msconnector_traefik_provenance_stop(void) {}
 __SERVICE__
 __PREFLIGHT__
 __ROUTE__
-int main(void) {
+int main(int argc, char **argv) {
+ if (argc > 1 && strcmp(argv[1],"--invalid-config") == 0) {
+  char *args[]={"test","--serve","--config","invalid",NULL};
+  assert(route_main(4,args)==1); assert(listeners==0); assert(profiles==0);
+  return 0;
+ }
  const char *modes[]={"off","safe","strict"};
  for(int m=0;m<3;++m) for(int serve=0;serve<2;++serve) {
   char *args[]={"test",serve?"--serve":"--check-config","--config",(char *)modes[m],NULL};
@@ -115,6 +123,12 @@ int main(void) {
                 env = dict(os.environ, MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET=provenance)
                 result = subprocess.run([str(binary)], env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
+            env = dict(os.environ, MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET=str(
+                directory / "provenance.sock"))
+            rejected = subprocess.run([str(binary), "--invalid-config"], env=env,
+                                      capture_output=True)
+            self.assertEqual(rejected.returncode, 0, rejected.stderr)
+            self.assertEqual(rejected.stderr, b"traefik config/start failed\n")
 
 
 if os.environ.get("ON_DEMAND_TESTS") != "1":

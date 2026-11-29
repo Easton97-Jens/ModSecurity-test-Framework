@@ -2637,7 +2637,7 @@
         "connector_suite.adapters.traefik.tests.test_mrc1_strict_admission.MRC1StrictAdmission.test_route_and_config_check_apply_profile"
       ],
       "source": "framework/connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py",
-      "source_sha256": "308977f53159fe1ae5ac98be60137e2232126fae2ed099187498e77ba7b1d337"
+      "source_sha256": "1c61b34227fdb62a33dff7d18765fb645c4e5e41cb365be8a04ba7f7d08b6cd9"
     },
     {
       "contains_selected_definitions": [],

@@ -39,6 +39,7 @@ Add the opt-in MRC1 diagnostic without promoting its receipt to canonical qualif
 
 - connector_suite/adapters/traefik/scripts/runtime_smoke.py
 - connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py
+- connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py
 - connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py
 - connector_suite/adapters/traefik/harness/native-h2-rules.conf
 - connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py
@@ -52,13 +53,14 @@ Add the opt-in MRC1 diagnostic without promoting its receipt to canonical qualif
 | MRC1 opt-in real Traefik H1 diagnostic, Off | 0 | Eight P1-P4 cases and controls pass; coordinator receipt |
 | MRC1 opt-in real Traefik H1 diagnostic, Safe | 0 | Eight P1-P4 cases and controls pass; coordinator receipt |
 | Focused MRC1 diagnostic Python tests | 0 | Two tests pass; coordinator receipt |
+| Compiled MRC1 admission and config-error diagnostic regression | 0 | Twelve existing mode/startup/provenance combinations plus a CR/LF/ESC error-buffer case pass with C17 -Wall -Wextra -Werror; before-fix stderr assertion failed as expected |
 | Native H2 contract Python tests | 0 | 32 tests pass after failure-path audit cleanup; coordinator receipt |
 | Native H2 real Traefik host, Off | 0 | Two cases pass including native P4 allow sentinel; matching plugin/service modes and cleanup |
 | Native H2 real Traefik host, Safe | 0 | Eight selected scenarios pass including native P4 allow sentinel; matching plugin/service modes and cleanup |
 | Native H2 real Traefik host, Strict | 0 | Two cases pass including native P4 allow sentinel; late target reset code 2, healthy peer/followup and cleanup |
 | MSC2 TLS-H2 after no-write completion fix | 0 | Eight actual host cases pass; 182 stable source hashes and cleanup confirmed |
 | Canonical Native launcher retry | 124 | 600-second timeout before host start; manifest NOT_EXECUTED |
-| update-inventory-bindings.py --apply | 0 | Earlier integration refreshed runtime_smoke.py; final integration refreshed only the changed composite middleware_test.go digest slot |
+| update-inventory-bindings.py --apply | 0 | Earlier integration refreshed runtime_smoke.py and composite middleware_test.go; the config-error regression refresh found no existing digest slot drift and preserved the default selection |
 | update-test-archive.py | 0 | Specialist definitions regenerated through the generator |
 | update-inventory-bindings.py --check | 0 | Existing bindings verified |
 | update-test-archive.py --check | 0 | Archive matches inventory and retained definitions |
@@ -68,6 +70,8 @@ Add the opt-in MRC1 diagnostic without promoting its receipt to canonical qualif
 
 ## Security impact
 
+The compiled admission contract now makes runtime creation fail with synthetic CR/LF/ESC bytes under serve plus active provenance. It asserts route rejection before listeners or profile setup and exactly one fixed stderr line, `traefik config/start failed`, followed by LF. The Parent diagnostic fix is an external product dependency; this extracted-production C contract is not a real-host qualification.
+
 Synthetic markers, private local runtime paths, native transaction correlation, cleanup and evidence validation are retained. No automatic default case selection or connector capability promotion is added. Local Sonar checks are suspended by the user's explicit instruction.
 
 ## Documentation and runtime evidence
@@ -76,12 +80,14 @@ MRC1 Off and Safe receipts are diagnostic host evidence with process, socket and
 
 ## Checks not run
 
-Hosted CI and Sonar Quality Gate started after publication of the first delivery commit and were still pending at the last readback; their results must be refreshed for the follow-up commit. Local Sonar was not run under the user's explicit suspension. The canonical Native launcher was attempted but did not reach host start within 600 seconds: `canonical-native-resume/result.json` records exit 124 and manifest NOT_EXECUTED. Both development source worktrees contained uncommitted changes at that run. Canonical Native full-lifecycle and MRC1 completion-chain acceptance remain open.
+Framework head `14fc2e02448647ab7737dc18126d6ae0c49bb0ba` had all nine hosted workflows successful and Quality Gate OK before this follow-up. Its 18 open new code smells and incomplete sanitized analysis diagnostics remain disclosed in the PR. Separately, the Parent native Traefik ForwardAuth target gate failed on external Parent head `111e99100fd3af89d31bc20cd8a2a2db2d3e61e6` for `csecurity:S5145`: raw config-error text reached the new preflight stderr sink. The focused compiled test reproduced the control-byte output before the Parent fix and passed after its fixed diagnostic. Receipt `s5145-remediation/result.json` binds the dirty Parent/Framework source bytes used for that regression. New Framework and Parent follow-up heads require fresh hosted checks; no resolved target gate or current clean-pair qualification is claimed. Local Sonar was not run under the user's explicit suspension. The canonical Native launcher was attempted but did not reach host start within 600 seconds: `canonical-native-resume/result.json` records exit 124 and manifest NOT_EXECUTED. Both development source worktrees contained uncommitted changes at that run. Canonical Native full-lifecycle and MRC1 completion-chain acceptance remain open.
 
 ## Limitations and residual risk
+
+The later Parent preflight parser and diagnostic changes mean the retained Native H2 source closure differs in `connectors/traefik/src/traefik_forwardauth_service_main.c`; prior MRC1 and Native H2 host receipts remain historical. The compiled diagnostic regression does not replace those hosts.
 
 The streaming ReverseProxy commits headers before libmodsecurity evaluates P4 at EOS. A real P4 body denial before commit is not proved by this route; the synthetic Writer control covers its seam only. Canonical MRC1 completion-chain qualification and technical host failure cases remain open. These Framework changes do not deliver a new Parent gitlink or prove all transport profiles.
 
 ## Final diff and review status
 
-The first delivery commit `f95e68970e82166e765bb6b395ba3472570379f7` was pushed on `codex/chat07-traefik-phase4-20261129` and opened as [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200). GitHub readback at that SHA showed the PR open, Draft and mergeable. The delivery checkout was committed and clean before this record-only follow-up; the earlier development worktrees and cited host receipts retain their original dirty-source identity. Focused local contract, inventory, archive and documentation checks passed. Hosted CI and Sonar Quality Gate were still pending and must be read again for the follow-up commit. No merge, Parent gitlink update or MRTS change occurred. Canonical current-head runtime qualification remains open.
+The first delivery commit `f95e68970e82166e765bb6b395ba3472570379f7` was pushed on `codex/chat07-traefik-phase4-20261129` and opened as [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200). GitHub readback at that SHA showed the PR open, Draft and mergeable. The delivery checkout was committed and clean before the admission-test/archive/record follow-up; the earlier development worktrees and cited host receipts retain their original dirty-source identity. Focused local contract, inventory, archive and documentation checks passed. The previous Framework head passed its hosted workflows and Quality Gate with the disclosed limitations; the admission-test/archive/record follow-up needs new current-head checks, as does the external Parent diagnostic fix. No merge, Parent gitlink update or MRTS change occurred. Canonical current-head runtime qualification remains open.

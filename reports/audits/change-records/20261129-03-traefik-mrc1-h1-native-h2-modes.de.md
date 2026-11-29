@@ -39,6 +39,7 @@ Optionale MRC1-Diagnostik ergänzen, ohne ihr Receipt als kanonische Qualifikati
 
 - connector_suite/adapters/traefik/scripts/runtime_smoke.py
 - connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py
+- connector_suite/adapters/traefik/tests/test_mrc1_strict_admission.py
 - connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py
 - connector_suite/adapters/traefik/harness/native-h2-rules.conf
 - connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py
@@ -52,13 +53,14 @@ Optionale MRC1-Diagnostik ergänzen, ohne ihr Receipt als kanonische Qualifikati
 | Optionale MRC1-Diagnostik mit echtem Traefik H1, Off | 0 | Acht P1-P4-Fälle und Kontrollen bestanden; Coordinator-Beleg |
 | Optionale MRC1-Diagnostik mit echtem Traefik H1, Safe | 0 | Acht P1-P4-Fälle und Kontrollen bestanden; Coordinator-Beleg |
 | Fokussierte MRC1-Diagnostik-Pythontests | 0 | Zwei Tests bestanden; Coordinator-Beleg |
+| Kompilierte MRC1-Admission und Konfigurationsfehler-Diagnoseregression | 0 | Zwölf vorhandene Modus-/Start-/Provenance-Kombinationen plus CR/LF/ESC-Fehlerpufferfall bestehen mit C17 -Wall -Wextra -Werror; die stderr-Assertion scheiterte vor dem Fix erwartungsgemäß |
 | Native H2-Vertragstests in Python | 0 | 32 Tests nach Audit-Cleanup für Fehlerpfade bestanden; Coordinator-Beleg |
 | Nativer H2-Hostlauf mit echtem Traefik, Off | 0 | Zwei Fälle einschließlich nativem P4-Allow-Sentinel bestanden; passende Plugin-/Dienstmodi und Cleanup |
 | Nativer H2-Hostlauf mit echtem Traefik, Safe | 0 | Acht ausgewählte Szenarien einschließlich nativem P4-Allow-Sentinel bestanden; passende Plugin-/Dienstmodi und Cleanup |
 | Nativer H2-Hostlauf mit echtem Traefik, Strict | 0 | Zwei Fälle einschließlich nativem P4-Allow-Sentinel bestanden; später Zielreset Code 2, gesunder Peer/Folgestream und Cleanup |
 | MSC2 TLS-H2 nach No-write-Abschlusskorrektur | 0 | Acht echte Hostfälle bestanden; 182 stabile Quellhashes und Cleanup bestätigt |
 | Kanonischer Native-Launcher-Wiederanlauf | 124 | 600-Sekunden-Zeitlimit vor Hoststart; Manifest NOT_EXECUTED |
-| update-inventory-bindings.py --apply | 0 | Frühere Integration erneuerte runtime_smoke.py; finale Integration erneuerte nur den geänderten Composite-middleware_test.go-Digestslot |
+| update-inventory-bindings.py --apply | 0 | Frühere Integration erneuerte runtime_smoke.py und composite middleware_test.go; die Aktualisierung für die Konfigurationsfehlerregression fand keinen veralteten vorhandenen Digestslot und erhielt die Standardauswahl |
 | update-test-archive.py | 0 | Spezialdefinitionen über den Generator erneuert |
 | update-inventory-bindings.py --check | 0 | Bestehende Bindings bestätigt |
 | update-test-archive.py --check | 0 | Archiv entspricht Inventar und erhaltenen Definitionen |
@@ -68,6 +70,8 @@ Optionale MRC1-Diagnostik ergänzen, ohne ihr Receipt als kanonische Qualifikati
 
 ## Sicherheitsauswirkung
 
+Der kompilierte Admissionvertrag lässt die Runtime-Erzeugung nun mit synthetischen CR/LF/ESC-Bytes bei Serve und aktiver Provenance scheitern. Er prüft die Routenabweisung vor Listenern oder Profilsetup und genau eine feste stderr-Zeile `traefik config/start failed` mit anschließendem LF. Die Parent-Diagnosekorrektur ist eine externe Produktabhängigkeit; dieser aus Produktionsquellen extrahierte C-Vertrag ist keine echte Hostqualifikation.
+
 Synthetische Marker, private lokale Laufpfade, native Transaktionskorrelation, Cleanup und Evidenzprüfung bleiben erhalten. Keine automatische Standardfallauswahl oder Connector-Hochstufung ergänzt. Lokale Sonar-Prüfungen sind durch ausdrückliche Nutzeranweisung ausgesetzt.
 
 ## Dokumentation und Runtime-Evidenz
@@ -76,12 +80,14 @@ MRC1-Off-/Safe-Receipts sind diagnostische Hostbelege mit Prozess-, Socket- und 
 
 ## Nicht ausgeführte Prüfungen
 
-Gehostetes CI und Sonar Quality Gate starteten nach Veröffentlichung des ersten Liefercommits und standen beim letzten Readback noch aus; ihre Ergebnisse müssen für den Folgecommit erneut gelesen werden. Lokales Sonar wurde nach ausdrücklicher Nutzeranweisung nicht ausgeführt. Der kanonische Native-Launcher wurde versucht, erreichte jedoch innerhalb von 600 Sekunden keinen Hoststart: `canonical-native-resume/result.json` meldet Exit 124 und Manifest NOT_EXECUTED. Beide Entwicklungsarbeitsbäume enthielten bei diesem Lauf Änderungen ohne Commit. Kanonische Native-Full-Lifecycle- und MRC1-Abschlusskettenabnahme bleiben offen.
+Framework-Head `14fc2e02448647ab7737dc18126d6ae0c49bb0ba` hatte vor diesem Folgepatch neun erfolgreiche gehostete Workflows und Quality Gate OK. Seine 18 offenen neuen Code-Smells und unvollständigen bereinigten Analysediagnosen bleiben im PR ausgewiesen. Separat scheiterte das native Traefik-ForwardAuth-Target-Gate des Parents auf externem Parent-Head `111e99100fd3af89d31bc20cd8a2a2db2d3e61e6` an `csecurity:S5145`: Roher Konfigurationsfehlertext erreichte die neue Preflight-stderr-Ausgabe. Der fokussierte kompilierte Test reproduzierte die Steuerzeichenausgabe vor der Parent-Korrektur und bestand nach deren fester Diagnose. Der Beleg `s5145-remediation/result.json` bindet die für diese Regression verwendeten Dirty-Quellbytes von Parent und Framework. Neue Framework- und Parent-Folgeheads benötigen frische gehostete Prüfungen; ein behobenes Target-Gate oder eine aktuelle Qualifikation des sauberen Paars werden nicht behauptet. Lokales Sonar wurde nach ausdrücklicher Nutzeranweisung nicht ausgeführt. Der kanonische Native-Launcher wurde versucht, erreichte jedoch innerhalb von 600 Sekunden keinen Hoststart: `canonical-native-resume/result.json` meldet Exit 124 und Manifest NOT_EXECUTED. Beide Entwicklungsarbeitsbäume enthielten bei diesem Lauf Änderungen ohne Commit. Kanonische Native-Full-Lifecycle- und MRC1-Abschlusskettenabnahme bleiben offen.
 
 ## Einschränkungen und Restrisiko
+
+Wegen der späteren Parent-Preflight-Parser- und Diagnoseänderungen weicht die erhaltene Native-H2-Quellclosure in `connectors/traefik/src/traefik_forwardauth_service_main.c` ab; frühere MRC1- und Native-H2-Hostreceipts bleiben historisch. Die kompilierte Diagnoseregression ersetzt diese Hosts nicht.
 
 Der Streaming-ReverseProxy legt die Header vor der P4-Auswertung von libmodsecurity am EOS fest. Ein echter P4-Body-Deny vor Commit ist auf dieser Route nicht belegt; die synthetische Writer-Kontrolle prüft nur ihre Seam. Kanonische MRC1-Abschlusskettenqualifikation und technische Hostfehlerfälle bleiben offen. Diese Framework-Änderungen liefern weder einen neuen Parent-Gitlink noch alle Transportprofile.
 
 ## Finaler Diff- und Review-Status
 
-Der erste Liefercommit `f95e68970e82166e765bb6b395ba3472570379f7` wurde auf `codex/chat07-traefik-phase4-20261129` gepusht und als [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200) geöffnet. Der GitHub-Readback für diesen SHA zeigte den PR offen, als Draft und mergeable. Der Liefercheckout war vor dieser reinen Record-Fortschreibung committet und sauber; die früheren Entwicklungsarbeitsbäume und genannten Host-Receipts behalten ihre ursprüngliche Dirty-Source-Identität. Fokussierte lokale Vertrags-, Inventar-, Archiv- und Dokumentationsprüfungen bestanden. Gehostetes CI und Sonar Quality Gate standen noch aus und müssen für den Folgecommit erneut gelesen werden. Kein Merge, Parent-Gitlinkwechsel oder MRTS-Eingriff erfolgte. Die kanonische Runtime-Qualifikation des aktuellen Heads bleibt offen.
+Der erste Liefercommit `f95e68970e82166e765bb6b395ba3472570379f7` wurde auf `codex/chat07-traefik-phase4-20261129` gepusht und als [Framework Draft PR #200](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/200) geöffnet. Der GitHub-Readback für diesen SHA zeigte den PR offen, als Draft und mergeable. Der Liefercheckout war vor dem Admissiontest-/Archiv-/Record-Folgepatch committet und sauber; die früheren Entwicklungsarbeitsbäume und genannten Host-Receipts behalten ihre ursprüngliche Dirty-Source-Identität. Fokussierte lokale Vertrags-, Inventar-, Archiv- und Dokumentationsprüfungen bestanden. Der vorige Framework-Head bestand seine gehosteten Workflows und das Quality Gate mit den ausgewiesenen Grenzen; der Admissiontest-/Archiv-/Record-Folgepatch benötigt neue aktuelle Head-Prüfungen, ebenso die externe Parent-Diagnosekorrektur. Kein Merge, Parent-Gitlinkwechsel oder MRTS-Eingriff erfolgte. Die kanonische Runtime-Qualifikation des aktuellen Heads bleibt offen.
