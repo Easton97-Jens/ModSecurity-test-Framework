@@ -91,6 +91,14 @@ class InventoryError(ValueError):
     """The complete active selection cannot be admitted safely."""
 
 
+class ExecutionFailure(InventoryError):
+    """A failed child attempt with a result suitable for the run summary."""
+
+    def __init__(self, message: str, result: dict[str, Any]):
+        super().__init__(message)
+        self.result = result
+
+
 @dataclass(frozen=True)
 class Inventory:
     root: Path
@@ -874,8 +882,6 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
 
 def python_child(target: str) -> int:
     """Run one exact Python selector and report its observed result."""
-    import unittest
-
     if os.environ.get("ACTIVE_TEST_OFFLINE_I12") == "1":
         # Resolve trusted provenance before installing the reviewed child's
         # process/network guard. Later fixture imports use that pinned context.
@@ -887,14 +893,45 @@ def python_child(target: str) -> int:
     class Result(unittest.TextTestResult):
         subcases = 0
 
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.started_ids = []
+
+        def startTest(self, test):
+            self.started_ids.append(test.id())
+            super().startTest(test)
+
         def addSubTest(self, test, subtest, error):
             self.subcases += 1
             super().addSubTest(test, subtest, error)
 
-    suite = unittest.defaultTestLoader.loadTestsFromName(target)
-    result = unittest.TextTestRunner(verbosity=2, resultclass=Result).run(suite)
-    summary = {"tests_run": result.testsRun, "subcases": result.subcases,
-               "skips": len(result.skipped), "expected_failures": len(result.expectedFailures)}
+    loader = unittest.TestLoader()
+    suite = loader.loadTestsFromName(target)
+    discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
+    summary = {"discovered_ids": discovered_ids, "started_ids": [], "method_started": False,
+               "tests_run": 0, "subcases": 0, "skips": 0, "expected_failures": 0}
+    if discovered_ids != [target]:
+        for diagnostic in loader.errors:
+            print(diagnostic, file=sys.stderr)
+        print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
+        return 1
+    case = next(_suite_cases(suite))
+    call_method = case._callTestMethod
+
+    def run_method(method):
+        summary["method_started"] = True
+        return call_method(method)
+
+    # unittest starts counting before setUp. Keep method entry separate so
+    # an error in setUp, setUpClass or setUpModule cannot attest execution.
+    case._callTestMethod = run_method
+    try:
+        result = unittest.TextTestRunner(verbosity=2, resultclass=Result).run(suite)
+    finally:
+        case._callTestMethod = call_method
+    summary.update(started_ids=result.started_ids, tests_run=result.testsRun,
+                   subcases=result.subcases, skips=len(result.skipped),
+                   expected_failures=len(result.expectedFailures))
     print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
     return 0 if result.wasSuccessful() and result.testsRun == 1 and not result.expectedFailures else 1
 
@@ -995,28 +1032,57 @@ def create_module_go_overlay(root: Path, module: str, output_root: Path, *, on_d
     return destination
 
 
-def _python_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
+def _python_record(text: str) -> dict[str, Any]:
     records = [line.partition("=")[2] for line in text.splitlines()
                if line.startswith("ACTIVE_TEST_RESULT=")]
     if len(records) != 1:
         raise InventoryError("Python child must emit exactly one result record")
-    result = json.loads(records[0])
+    try:
+        result = json.loads(records[0])
+    except ValueError as exc:
+        raise InventoryError("invalid Python child result record") from exc
+    if (not isinstance(result, dict) or
+            any(type(result.get(key)) is not int or result[key] < 0
+                for key in ("tests_run", "subcases", "skips", "expected_failures")) or
+            any(not isinstance(result.get(key), list) or
+                any(not isinstance(value, str) for value in result[key])
+                for key in ("discovered_ids", "started_ids")) or
+            type(result.get("method_started")) is not bool):
+        raise InventoryError("invalid Python child result record")
+    return result
+
+
+def _validate_python_result(execution: dict[str, Any], result: dict[str, Any], strict_skips: bool) -> None:
+    target = execution["selector"]["target"]
+    if result["discovered_ids"] != [target] or result["started_ids"] != [target] or result["tests_run"] != 1:
+        raise InventoryError("observed Python test identity differs from the selected target")
+    if result["skips"] and strict_skips:
+        raise InventoryError("selected Python execution skipped a required case")
+    if result["expected_failures"]:
+        raise InventoryError("selected Python execution reported an expected failure")
+    if not result["method_started"] and not result["skips"]:
+        raise InventoryError("selected Python test method did not start")
     expected = execution.get("expected_subtests", len(execution["cases"]))
     if (("expected_subtests" in execution or result["subcases"]) and
             result["subcases"] != expected):
         raise InventoryError("observed Python subcases differ from the expanded inventory")
-    if strict_skips and result["skips"]:
-        raise InventoryError("selected Python execution skipped a required case")
-    return result
 
 
 def _go_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
-    events = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
-    names = {(event.get("Package"), event["Test"]) for event in events
-             if event.get("Action") == "run" and "Test" in event}
+    try:
+        events = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
+    except ValueError as exc:
+        raise InventoryError("invalid Go child result record") from exc
+    starts = [(event.get("Package"), event["Test"]) for event in events
+              if event.get("Action") == "run" and "Test" in event]
+    names = set(starts)
     leaves = {(package, name) for package, name in names if not any(
         other_package == package and other_name.startswith(name + "/")
         for other_package, other_name in names)}
+    terminal = [(event.get("Package"), event["Test"]) for event in events
+                if event.get("Action") in {"pass", "fail", "skip"} and "Test" in event]
+    if len(starts) != len(names) or len(terminal) != len(names) or set(terminal) != names:
+        raise InventoryError("Go child test identity is duplicated, unknown, or lacks a terminal result")
     skipped = sum(event.get("Action") == "skip" and "Test" in event for event in events)
     target = execution["selector"]["test"]
     if (len(leaves) != len(execution["cases"]) or
@@ -1027,15 +1093,6 @@ def _go_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict
         raise InventoryError("selected Go execution skipped a required case")
     return {"leaf_tests": [{"package": package, "test": name} for package, name in sorted(leaves)],
             "skips": skipped}
-
-
-def _observed_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
-    kind = execution["selector"]["kind"]
-    if kind == "python":
-        return _python_result(execution, text, strict_skips)
-    if kind == "go":
-        return _go_result(execution, text, strict_skips)
-    return {"native_expansion": "reviewed-source-bound", "cases": len(execution["cases"])}
 
 
 def _validate_output_ancestry(output_root: Path) -> None:
@@ -1159,24 +1216,49 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
                            TMPDIR=str(fixture), RUNNER_TEMP=str(fixture))
     if offline:
         environment["ACTIVE_TEST_OFFLINE_I12"] = "1"
+    kind = execution["selector"]["kind"]
+    receipt = {"execution_id": execution["id"], "case_ids": [case["id"] for case in execution["cases"]],
+               "log": log.name, "go_race": race and kind == "go"}
     with log.open("x", encoding="utf-8") as stream:
-        returncode = _run_child(command, working_directory, environment, stream,
-                                timeout=execution_timeout(execution))
+        try:
+            returncode = _run_child(command, working_directory, environment, stream,
+                                    timeout=execution_timeout(execution))
+        except subprocess.TimeoutExpired as exc:
+            if getattr(exc, "__notes__", ()):
+                raise
+            reason = "child timed out"
+            raise ExecutionFailure(reason, dict(receipt, status="timed_out", observed={},
+                                                exit_code=None, reason=reason)) from exc
     text = log.read_text(encoding="utf-8", errors="replace")
     print(text, end="", flush=True)
-    if returncode:
-        raise InventoryError(f"active execution {execution['id']} failed with exit {returncode}")
     _recheck_bindings(inventory)
-    observed = _observed_result(execution, text, strict_skips)
-    status = "blocked" if observed.get("skips") else "passed"
-    return {"execution_id": execution["id"], "case_ids": [case["id"] for case in execution["cases"]],
-            "status": status, "observed": observed, "log": log.name,
-            "go_race": race and execution["selector"]["kind"] == "go"}
+    observed = {}
+    status = "blocked" if returncode == 77 else "failed"
+    try:
+        if kind == "python":
+            observed = _python_record(text)
+            if observed["skips"]:
+                status = "blocked"
+            elif not observed["method_started"]:
+                status = "setup_failed"
+        if returncode:
+            raise InventoryError(f"active execution {execution['id']} failed with exit {returncode}")
+        if kind == "python":
+            _validate_python_result(execution, observed, strict_skips)
+        elif kind == "go":
+            observed = _go_result(execution, text, strict_skips)
+        else:
+            observed = {"native_expansion": "reviewed-source-bound", "cases": len(execution["cases"])}
+        status = "blocked" if observed.get("skips") else "passed"
+    except InventoryError as exc:
+        raise ExecutionFailure(str(exc), dict(receipt, status=status, observed=observed,
+                                              exit_code=returncode, reason=str(exc))) from exc
+    return dict(receipt, status=status, observed=observed, exit_code=returncode)
 
 
 def execute_selected(inventory: Inventory, selected: tuple[dict[str, Any], ...], output_root: Path,
                      race: bool = False, strict_skips: bool = False, *,
-                     on_demand: bool = False) -> dict[str, Any]:
+                     on_demand: bool = False, keep_going: bool = False) -> dict[str, Any]:
     # Re-admit even API callers before creating output or starting a child.
     admitted = select_executions(inventory, execution_ids=tuple(item["id"] for item in selected),
                                  on_demand=on_demand)
@@ -1189,11 +1271,22 @@ def execute_selected(inventory: Inventory, selected: tuple[dict[str, Any], ...],
     summary["output_directory"] = str(output)
     summary["results"] = []
     destination = output / "summary.json"
+    failures = 0
     try:
         for execution in selected:
-            summary["results"].append(run_execution(inventory, execution, output, race, strict_skips))
+            try:
+                summary["results"].append(run_execution(inventory, execution, output, race, strict_skips))
+            except ExecutionFailure as exc:
+                summary["results"].append(exc.result)
+                failures += 1
+                if not keep_going:
+                    raise
     finally:
+        observed_ids = {item["execution_id"] for item in summary["results"]}
+        summary["unrecorded_execution_ids"] = [item["id"] for item in selected if item["id"] not in observed_ids]
         destination.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    if failures:
+        raise InventoryError(f"{failures} selected executions did not pass; results in {destination}")
     return summary
 
 
@@ -1339,6 +1432,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--race", action="store_true")
     parser.add_argument("--strict-skips", action="store_true")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="retain results for remaining selectors after a test failure")
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--emit-go-overlay", choices=sorted(GO_MODULES),
                         help="write a complete module overlay for an explicit specialist caller; never execute tests")
@@ -1349,7 +1444,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         selected_root = root if root is not None else ConnectorContext.from_environment().connector
         if arguments.emit_go_overlay:
             if any((arguments.group, arguments.case, arguments.execution, arguments.module,
-                    arguments.inventory, arguments.check, arguments.race, arguments.strict_skips)):
+                    arguments.inventory, arguments.check, arguments.race, arguments.strict_skips,
+                    arguments.keep_going)):
                 raise InventoryError("Go overlay preparation cannot be combined with test-selection options")
             output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
             print(create_module_go_overlay(selected_root, arguments.emit_go_overlay, output_root,
@@ -1368,7 +1464,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         else:
             output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
             summary = execute_selected(inventory, selected, output_root,
-                                       arguments.race, arguments.strict_skips, on_demand=arguments.on_demand)
+                                       arguments.race, arguments.strict_skips, on_demand=arguments.on_demand,
+                                       keep_going=arguments.keep_going)
         print(json.dumps(summary, indent=2))
         return 0
     except (InventoryError, ContextError, OSError, subprocess.SubprocessError) as exc:

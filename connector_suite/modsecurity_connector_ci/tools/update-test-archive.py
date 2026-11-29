@@ -30,6 +30,8 @@ def python_definitions(path: Path, name: str, python_targets: set[str]):
     module = name.removesuffix(".py").replace("/", ".")
     definitions, selected = [], []
     for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            definitions.append(f"{module}.{node.name}")
         if not isinstance(node, ast.ClassDef):
             continue
         for method in node.body:

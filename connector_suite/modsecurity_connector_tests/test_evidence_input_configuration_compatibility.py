@@ -36,7 +36,7 @@ class EvidenceInputConfigurationCompatibilityTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.enterContext(mock.patch.object(MISMATCH, "INPUTS", MISMATCH.INPUTS))
         self.enterContext(mock.patch.object(CACHE, "INPUTS", CACHE.INPUTS))
-        self.enterContext(mock.patch("report_path_safety.SAFE_ROOTS", set()))
+        self.enterContext(mock.patch("modsecurity_connector_ci.lib.report_path_safety.SAFE_ROOTS", set()))
 
     def configure_external_commands(self, external_receipt=True, receipt_link=None):
         connector, build, verified, external = (self.root / name for name in
@@ -112,7 +112,8 @@ class EvidenceInputConfigurationCompatibilityTests(unittest.TestCase):
         commands = []
         def postprocess_in_process(command):
             commands.append(list(command))
-            with mock.patch.object(sys, "argv", command[1:]):
+            self.assertEqual(command[:2], [sys.executable, "-P"])
+            with mock.patch.object(sys, "argv", command[2:]):
                 self.assertEqual(CACHE.main(), 0)
         with (mock.patch.dict(os.environ, {"SUPPRESS_FULL_RUN_EVIDENCE_SIDE_EFFECTS": "1"}, clear=True),
               mock.patch.object(COMPONENTS, "build_metadata", return_value=metadata),

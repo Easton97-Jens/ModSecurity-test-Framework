@@ -17,7 +17,7 @@ CAPTURE = "ci/runtime/lifecycle/i12/capture_sources.py"
 
 
 def load(name, relative):
-    module = load_source(ROOT / relative)
+    module = load_source(source_path(relative, root=ROOT))
     return module
 
 
@@ -42,7 +42,7 @@ class ExportAdmissionTests(unittest.TestCase):
             "tools/current-script.py": (source_path('ci/tools/new-change-record.py', root=ROOT)).read_bytes(),
         }
         self.source_before = {p: hashlib.sha256(p.read_bytes()).hexdigest()
-                              for p in (ROOT / BUILD, ROOT / CAPTURE, source_path('common/src/status.c', root=ROOT),
+                              for p in (source_path(BUILD, root=ROOT), source_path(CAPTURE, root=ROOT), source_path('common/src/status.c', root=ROOT),
                                         source_path('ci/tools/new-change-record.py', root=ROOT))}
         self.addCleanup(self.assert_source_unchanged)
         self.inventory_mode = None
@@ -100,7 +100,7 @@ class ExportAdmissionTests(unittest.TestCase):
 
     def test_exact_export_seals_real_sha_lineage_and_private_snapshot(self):
         result = self.export()
-        self.assertEqual(Path(self.build.__file__), ROOT / BUILD)
+        self.assertEqual(Path(self.build.__file__), source_path(BUILD, root=ROOT))
         self.assertEqual(result["source_revision"], self.revision)
         self.assertEqual(result["source_git_tree"], self.tree)
         self.assertEqual(result["snapshot_file_count"], 2)
