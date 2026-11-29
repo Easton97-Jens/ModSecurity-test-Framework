@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "b863a15a3f8130113ff068c8dca2faf563824a886a89a3394ab8733e3f489aa2",
+  "inventory_sha256": "fe320e16975ba117f07badf329843aa932fc8760be5d0a9e01539a70e238465b",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8747,
+  "on_demand_definition_count": 8750,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4354,11 +4354,14 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_measured_deny_rejects_body_completion_and_transport_corruption",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_full_entity_reset_and_collector_projection_keep_measurement",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_failed_off_case_without_proof_remains_canonical_failure",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_binds_native_transaction_to_window_before_and_after_projection",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_rejects_missing_ambiguous_or_repeated_audit_transactions",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_keeps_independent_audit_id_and_requires_row_window_identity",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_sentinel_and_deny_require_original_artifacts",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_redacted_audit_projection_remains_bound_after_source_scrub"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_off_proof.py",
-      "source_sha256": "dbc12ec03ee8ac630656fa5bf525cb421487294b53235896588315d5c6331ac2"
+      "source_sha256": "27cb2952052f7584ed3c961f28c0961e7698913a8206b3145409dc684647dc4f"
     },
     {
       "contains_selected_definitions": [],
@@ -4555,7 +4558,7 @@
         "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_finalize_rejects_changed_paused_receipt_identity_and_external_file"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_sync_proof.py",
-      "source_sha256": "e53c50bba7c054d3d723f571c89f88c5530edc3ab44fd74462fd876ba36fcfef"
+      "source_sha256": "c7a50525dfcdca4419ea3a1241985ebd1f3c282b29a00f63656ad452150ed12e"
     },
     {
       "contains_selected_definitions": [],
