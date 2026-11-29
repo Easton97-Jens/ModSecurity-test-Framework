@@ -31,7 +31,7 @@ PROFILES = {
     "envoy_ext_authz_h2": "envoy-ext-authz",
     "traefik_forwardauth_h2": "traefik-forwardauth",
 }
-CASES = (*native.CASES, native.STRICT_CASE)
+CASES = (*native.CASES, native.STRICT_CASE, *native.EXTRA_CASES)
 RULES = {
     "phase1": "1100001",
     "phase2": "1100101",
@@ -103,7 +103,7 @@ def exercise(port, cert, root, fixture, case, adapter):
             3,
             f"/{case}/target",
             f"{adapter}-{case}-target",
-            b"no-crs-request-body-marker" if case == "phase2" else b"",
+            b"no-crs-request-body-marker" if case == "phase2" else (native.P2_ALLOW_BODY if case == "phase2_allow" else b""),
             case == "phase1",
         )
         wait_event(
@@ -317,7 +317,7 @@ def validate_wire_request(adapter, case, role, request):
         and request.get("transaction_id") == f"{adapter}-{case}-{role}",
         "wire identity mismatch",
     )
-    body_size = 26 if role == "target" and case == "phase2" else 0
+    body_size = 26 if role == "target" and case in ("phase2", "phase2_allow") else 0
     native.require(
         request.get("method") == ("POST" if body_size else "GET")
         and request.get("body_bytes") == body_size,
@@ -515,6 +515,9 @@ def validate_terminal(case, wire, records, mapping):
             wire.get("terminal", {}).get("3", {}).get("flags", 0) & 1,
             "target END_STREAM missing",
         )
+    if case == "phase4_off":
+        native.require(not any(row.get("phase") in ("host_action", "host_action_request") for row in target),
+                       "Off sentinel requested a late host action")
     if case == "phase4_safe":
         native.require(
             any(
@@ -530,7 +533,7 @@ def validate_terminal(case, wire, records, mapping):
 
 
 def validate_target_eos(case, selected):
-    if case not in ("allow", "phase4_safe", "phase4_strict"):
+    if case not in ("allow", "phase2_allow", "phase4_safe", "phase4_off", "phase4_strict"):
         return
     eos = [row for row in selected if row.get("event") == "upstream_eos"]
     native.require(
@@ -590,6 +593,10 @@ def validate_upstream(adapter, case, upstream, wire):
             request_count == expected_count, "upstream request mapping/count mismatch"
         )
         if role == "target":
+            if case == "phase2_allow":
+                requests = [row for row in selected if row.get("event") == "upstream_request"]
+                native.require(len(requests) == 1 and requests[0].get("request_body_bytes") == len(native.P2_ALLOW_BODY),
+                               "legitimate P2 entity missing at upstream")
             validate_target_eos(case, selected)
         if role != "target":
             native.require(
@@ -612,6 +619,8 @@ def validate_upstream(adapter, case, upstream, wire):
 
 def validate_case(adapter, case, wire, records, mapping, access, common, upstream):
     joins = validate_requests(adapter, case, wire, records, mapping, access)
+    if adapter == "envoy_ext_authz_h2":
+        native.validate_body_digests(case, wire)
     validate_rule(case, common, records, mapping)
     validate_terminal(case, wire, records, mapping)
     validate_upstream(adapter, case, upstream, wire)
@@ -911,6 +920,8 @@ def parse_arguments():
     parser.add_argument("--require-clean", action="store_true")
     parser.add_argument("--completion-writer-fault", action="store_true")
     args = parser.parse_args()
+    native.require(args.adapter == "envoy_ext_authz_h2" or args.case not in native.EXTRA_CASES,
+                   "additional scenarios require the Envoy route")
     validate_executable(args.host)
     validate_executable(args.service)
     return args
@@ -1071,8 +1082,10 @@ def main():
         listen, auth, admin = native.free_port(), native.free_port(), native.free_port()
         state.ports.extend((listen, auth, admin))
         runtime = root / "common.conf"
+        rules = args.framework_root / ("tests/rules/envoy-h2-off.conf" if args.case == "phase4_off" else "tests/rules/no-crs-baseline.conf")
+        phase4_mode = "strict" if args.case == "phase4_strict" else ("off" if args.case == "phase4_off" else "safe")
         runtime.write_text(
-            f"enabled=on\nrules_file={args.framework_root}/tests/rules/no-crs-baseline.conf\ntransaction_id_header=x-acceptance-id\nrequest_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode={'strict' if args.case == 'phase4_strict' else 'safe'}\ndefault_block_status=403\ndefault_error_status=500\nuse_error_log=off\nevent_path={root}/common.jsonl\n"
+            f"enabled=on\nrules_file={rules}\ntransaction_id_header=x-acceptance-id\nrequest_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode={phase4_mode}\ndefault_block_status=403\ndefault_error_status=500\nuse_error_log=off\nevent_path={root}/common.jsonl\n"
         )
         is_envoy = args.adapter.startswith("envoy")
         command = (
@@ -1093,8 +1106,8 @@ def main():
         ]
         if not is_envoy:
             service.extend(("--uds", str(root / SOCKET_NAME)))
-        if args.case == "phase4_strict":
-            service.extend(("--late-action-policy", "strict"))
+        if args.case in ("phase4_strict", "phase4_off"):
+            service.extend(("--late-action-policy", phase4_mode))
         with (root / "service.log").open("wb") as log:
             child = subprocess.Popen(
                 service,
@@ -1126,6 +1139,8 @@ def main():
             else []
         )
         upstream = native.read_records(root / "upstream.jsonl")
+        if args.case == "phase4_off":
+            native.validate_passive_sentinel(root, mapping["target"], args.case)
         report["results"] = [
             validate_case(
                 args.adapter,
@@ -1149,7 +1164,8 @@ def main():
         }
         report["artifact_hashes"] = {
             str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (args.host, args.service)
+            for path in (args.host, args.service, runtime, rules, Path(__file__).resolve(),
+                         args.framework_root / "tests/runners/native_h2_probe.py")
         }
         admit_build(args, report)
         report["status"] = "VALIDATED"

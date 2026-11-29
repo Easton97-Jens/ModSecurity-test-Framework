@@ -31,10 +31,11 @@ CASES = {
     prefix + "_" + scenario: {
         "profile": profile, "adapter": adapter, "scenario": scenario, "protocol": "h2",
         "selection": "opt_in",
-        "adapter_arguments": list(ADAPTER_ARGUMENTS.get(prefix, ())),
+        "adapter_arguments": list(ADAPTER_ARGUMENTS.get(prefix, ()))
+        + (["--late-action-policy", "off"] if prefix == "envoy_h2" and scenario == "phase4_off" else []),
     }
     for prefix, (profile, adapter) in ADAPTERS.items()
-    for scenario in SCENARIOS
+    for scenario in (*SCENARIOS, *(("phase2_allow", "phase4_off") if prefix in ("envoy_h2", "envoy_ext_authz_h2") else ()))
 }
 
 
