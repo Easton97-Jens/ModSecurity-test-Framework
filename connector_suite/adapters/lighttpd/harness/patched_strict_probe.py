@@ -25,6 +25,8 @@ ENTITY_SIZE = len(PREFIX) + len(TAIL)
 FOLLOWUP = b"bounded-followup-ok\n"
 HEADER_LIMIT = 65536
 TRANSACTION_HEADER = "x-msconnector-host-transaction-id"
+TRANSACTION_ID_PATTERN = re.compile(r"lighttpd-[1-9]\d*-[1-9]\d*", re.ASCII)
+PAUSED_FILE = "paused.json"
 
 
 def publish(root: Path, name: str, value: dict) -> None:
@@ -62,7 +64,7 @@ def read_headers(connection: socket.socket, deadline: float) -> tuple[int, dict[
 
 def transaction_id(headers: dict[str, str]) -> str:
     value = headers.get(TRANSACTION_HEADER, "")
-    if not re.fullmatch(r"lighttpd-[1-9][0-9]*-[1-9][0-9]*", value):
+    if not TRANSACTION_ID_PATTERN.fullmatch(value):
         raise ValueError("Strict response lacks a host-generated transaction ID")
     return value
 
@@ -96,7 +98,7 @@ def serve(root: Path, timeout: float) -> None:
                 b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
                 + str(ENTITY_SIZE).encode("ascii") + b"\r\nConnection: close\r\n\r\n" + PREFIX
             )
-            publish(root, "paused.json", {"prefix_sent": True, "prefix_bytes": len(PREFIX)})
+            publish(root, PAUSED_FILE, {"prefix_sent": True, "prefix_bytes": len(PREFIX)})
             while not (root / "release").exists():
                 time.sleep(min(0.01, remaining(deadline)))
             if read_runtime_input_text(root, safe_input_path(root, root / "release", "release"), "release") != "prefix-observed\n":
@@ -122,6 +124,40 @@ def serve(root: Path, timeout: float) -> None:
         })
 
 
+def read_prefix(connection: socket.socket, deadline: float) -> bytearray:
+    body = bytearray()
+    while len(body) < len(PREFIX):
+        connection.settimeout(remaining(deadline))
+        chunk = connection.recv(len(PREFIX) - len(body))
+        if not chunk:
+            raise ValueError("Strict client ended before the synchronized prefix")
+        body.extend(chunk)
+    if bytes(body) != PREFIX:
+        raise ValueError("Strict client received an unexpected prefix")
+    return body
+
+
+def acknowledge_prefix(root: Path, deadline: float) -> None:
+    while not (root / PAUSED_FILE).exists():
+        time.sleep(min(0.01, remaining(deadline)))
+    paused = json.loads(read_runtime_input_text(root, root / PAUSED_FILE, "paused"))
+    if paused != {"prefix_sent": True, "prefix_bytes": len(PREFIX)}:
+        raise ValueError("Strict upstream pause does not match the client prefix")
+    write_text_atomic(root, root / "release", "prefix-observed\n", "Strict prefix acknowledgement")
+
+
+def read_body_to_eof(connection: socket.socket, deadline: float,
+                     body: bytearray, limit: int, error: str) -> None:
+    while True:
+        connection.settimeout(remaining(deadline))
+        chunk = connection.recv(2048)
+        if not chunk:
+            return
+        body.extend(chunk)
+        if len(body) > limit:
+            raise ValueError(error)
+
+
 def probe(root: Path, port: int, timeout: float) -> dict:
     deadline = time.monotonic() + timeout
     with socket.create_connection(("127.0.0.1", port), timeout=remaining(deadline)) as connection:
@@ -130,29 +166,10 @@ def probe(root: Path, port: int, timeout: float) -> dict:
         if status != 200 or headers.get("content-length") != str(ENTITY_SIZE) or "transfer-encoding" in headers:
             raise ValueError("Strict client requires the fixture's declared identity entity")
         identity = transaction_id(headers)
-        body = bytearray()
-        while len(body) < len(PREFIX):
-            connection.settimeout(remaining(deadline))
-            chunk = connection.recv(len(PREFIX) - len(body))
-            if not chunk:
-                raise ValueError("Strict client ended before the synchronized prefix")
-            body.extend(chunk)
-        if bytes(body) != PREFIX:
-            raise ValueError("Strict client received an unexpected prefix")
-        while not (root / "paused.json").exists():
-            time.sleep(min(0.01, remaining(deadline)))
-        paused = json.loads(read_runtime_input_text(root, root / "paused.json", "paused"))
-        if paused != {"prefix_sent": True, "prefix_bytes": len(PREFIX)}:
-            raise ValueError("Strict upstream pause does not match the client prefix")
-        write_text_atomic(root, root / "release", "prefix-observed\n", "Strict prefix acknowledgement")
-        while True:
-            connection.settimeout(remaining(deadline))
-            chunk = connection.recv(2048)
-            if not chunk:
-                break
-            body.extend(chunk)
-            if len(body) > ENTITY_SIZE:
-                raise ValueError("Strict client received more than the declared entity")
+        body = read_prefix(connection, deadline)
+        acknowledge_prefix(root, deadline)
+        read_body_to_eof(connection, deadline, body, ENTITY_SIZE,
+                         "Strict client received more than the declared entity")
     # EOF and byte counts are observations, including a full entity on failure.
     # The result writer decides whether they satisfy the Strict contract.
     with socket.create_connection(("127.0.0.1", port), timeout=remaining(deadline)) as followup:
@@ -160,14 +177,8 @@ def probe(root: Path, port: int, timeout: float) -> dict:
         follow_status, follow_headers, _ = read_headers(followup, deadline)
         follow_identity = transaction_id(follow_headers)
         follow_body = bytearray()
-        while True:
-            followup.settimeout(remaining(deadline))
-            chunk = followup.recv(2048)
-            if not chunk:
-                break
-            follow_body.extend(chunk)
-            if len(follow_body) > 1024:
-                raise ValueError("Strict followup exceeded its bounded fixture")
+        read_body_to_eof(followup, deadline, follow_body, 1024,
+                         "Strict followup exceeded its bounded fixture")
         if (
             follow_status != 200 or bytes(follow_body) != FOLLOWUP
             or follow_identity == identity

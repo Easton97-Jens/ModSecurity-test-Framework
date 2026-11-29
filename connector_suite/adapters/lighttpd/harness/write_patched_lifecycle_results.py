@@ -13,7 +13,6 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import argparse
 import hashlib
 import json
-import re
 from pathlib import Path
 import sys
 from typing import Any, Iterable
@@ -132,6 +131,17 @@ def one_safe_phase4_event(events: Iterable[dict[str, Any]], label: str) -> dict[
     return event
 
 
+def strict_transaction_identities(client: dict[str, Any]) -> tuple[str, str]:
+    from adapters.lighttpd.harness.patched_strict_probe import TRANSACTION_ID_PATTERN
+
+    identity = client.get("transaction_id")
+    followup = client.get("followup_transaction_id")
+    if any(not isinstance(value, str) or not TRANSACTION_ID_PATTERN.fullmatch(value)
+           for value in (identity, followup)) or followup == identity:
+        raise ValueError("Strict client requires distinct target and followup identities")
+    return identity, followup
+
+
 def validate_strict_observation(
     events: Iterable[dict[str, Any]], client: dict[str, Any], backend: dict[str, Any]
 ) -> dict[str, Any]:
@@ -164,15 +174,9 @@ def validate_strict_observation(
             for key, wanted in expected.items()
         ):
             raise ValueError(f"Strict {label} lacks the synchronized incomplete-EOF contract")
-    identity = client.get("transaction_id")
-    if not isinstance(identity, str) or not re.fullmatch(r"lighttpd-[1-9][0-9]*-[1-9][0-9]*", identity) or (
-        not isinstance(client.get("followup_transaction_id"), str)
-        or not re.fullmatch(r"lighttpd-[1-9][0-9]*-[1-9][0-9]*", client["followup_transaction_id"])
-        or client["followup_transaction_id"] == identity
-    ):
-        raise ValueError("Strict client requires distinct target and followup identities")
+    identity, followup_identity = strict_transaction_identities(client)
     events = list(events)
-    related_identities = {identity, client["followup_transaction_id"]}
+    related_identities = {identity, followup_identity}
     for record in events:
         if record.get("transaction_id") not in related_identities:
             continue
@@ -644,7 +648,7 @@ def main() -> int:
     )
 
     if strict is not None:
-        event, client, client_path = strict
+        event, _, client_path = strict
         for case_id in P4_STRICT_CASE_IDS:
             if case_id in selected:
                 rows.append({

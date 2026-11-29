@@ -98,8 +98,9 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
             exact = function_definition(selected, helper)
             self.assertIn(exact, extracted)
             self.assertLess(extracted.index(exact), extracted.index(reader))
+            without_helper = selected.replace(exact, "")
             with self.assertRaises(AssertionError):
-                MATERIALIZER["lighttpd_parts"](sidecar=selected.replace(exact, ""))
+                MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
         else:
             self.assertNotIn(helper, extracted)
 

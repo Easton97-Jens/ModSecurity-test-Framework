@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8db44a30efc1ac37d722966639a5c6c303e8569c2f3013e9397914ec1dba8165",
+  "inventory_sha256": "a84e246628f83c59d737f743de91f1304ab996e070cb8e1f259281674a4ac114",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1147,7 +1147,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_native.c",
       "source": "tests/fixtures/lighttpd_i10_native.c",
-      "source_sha256": "b5accae573ce7849bdcc5f05871aedfa9d1e88960580f4d31d4ca17acd104127"
+      "source_sha256": "20d586c164620774d17e72207444fb9f77049921019b131ca07020f3298a9cc8"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c",
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8657,
+  "on_demand_definition_count": 8658,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1986,6 +1986,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
       "on_demand_definitions": [
+        "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_transaction_id_digits_remain_ascii_only",
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_correlated_abort_and_incomplete_eof_are_required",
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_later_target_or_followup_fault_cannot_be_dropped_by_projection",
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_selected_strict_case_requires_all_evidence_inputs",
@@ -1997,7 +1998,7 @@
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_writer_publishes_only_the_selected_correlated_strict_row"
       ],
       "source": "framework/connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
-      "source_sha256": "ed8bae1929641d0fedf234930198a562361e31523f74386e545ac5510feb9a13"
+      "source_sha256": "fd438e91527e62c1dd347ad31906f58f741046a59cf486c44bad583674d4afb7"
     },
     {
       "contains_selected_definitions": [],
@@ -7333,7 +7334,7 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "667dfb02bf12df684be25382737f9a862e68dfdab0d6a5b76d9616c64eded55f"
+      "source_sha256": "60a1654b6ae3cb046a7e4320ddaf47313988f377ef748e0d489e8820105f77d6"
     },
     {
       "contains_selected_definitions": [],

@@ -252,7 +252,7 @@ msconnector_runtime_phase4_mode(const msconnector_runtime *r) {
   return r->mode;
 }
 static int abort_calls;
-static int http_chunk_msconnector_abort_response(request_st *r) {
+static int http_chunk_msconnector_abort_response(const request_st *r) {
   assert(r->write_queue.bytes_out > 0);
   ++abort_calls;
   return fault == 15 ? 0 : 1;
@@ -498,13 +498,19 @@ typedef struct {
   int acks;
 } fixture_verification_snapshot;
 
+static int fixture_expects_native_abort_failure(
+    const fixture_verification_snapshot *snapshot, const plugin_data *p) {
+  return snapshot->commit && snapshot->operation != 14 &&
+         (snapshot->operation == 12 ||
+          p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
+         (fault == 15 || fault == 11);
+}
+
 static void fixture_verify_native_response(
     const fixture_verification_snapshot *snapshot, const request_st *r,
     const plugin_data *p, const handler_ctx *ctx) {
   assert(native_calls == 1);
-  if (snapshot->commit && snapshot->operation != 14 &&
-      (snapshot->operation == 12 || p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
-      (fault == 15 || fault == 11)) {
+  if (fixture_expects_native_abort_failure(snapshot, p)) {
     assert(snapshot->result == PLUGIN_BODY_HOOK_ERROR && ctx->technical_failed);
     assert(abort_calls == 1 && status_calls == 0 && r->http_status == 200);
     assert(ack_calls == (fault == 11));

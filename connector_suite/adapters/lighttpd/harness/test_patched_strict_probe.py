@@ -60,6 +60,23 @@ def receive_request(connection):
 
 
 class StrictProbeTests(unittest.TestCase):
+    def test_transaction_id_digits_remain_ascii_only(self):
+        _, client, _ = fixtures()
+        ascii_id = "lighttpd-123-456"
+        self.assertEqual(probe.transaction_id({probe.TRANSACTION_HEADER: ascii_id}), ascii_id)
+        self.assertEqual(writer.strict_transaction_identities(client),
+                         (client["transaction_id"], client["followup_transaction_id"]))
+        for identity in ("lighttpd-1١-2", "lighttpd-1-2٢", "lighttpd-1１-2",
+                         "lighttpd-١-2", "lighttpd-1-٢"):
+            with self.subTest(identity=identity):
+                headers = {probe.TRANSACTION_HEADER: identity}
+                with self.assertRaises(ValueError):
+                    probe.transaction_id(headers)
+                for field in ("transaction_id", "followup_transaction_id"):
+                    invalid = dict(client, **{field: identity})
+                    with self.assertRaises(ValueError):
+                        writer.strict_transaction_identities(invalid)
+
     def test_correlated_abort_and_incomplete_eof_are_required(self):
         event, client, backend = fixtures()
         self.assertEqual(writer.validate_strict_observation([event], client, backend), event)
