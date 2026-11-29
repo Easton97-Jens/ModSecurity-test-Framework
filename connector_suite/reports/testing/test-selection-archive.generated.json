@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "32f4e1514af2b1676e01f4e056f3d3738e16f6b2035f3cb0341c7ef24b041629",
+  "inventory_sha256": "4a7cf2bc2738b7f67ae302d08579ef12ffc60a8ccc7b2e7b788073627620d531",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8648,
+  "on_demand_definition_count": 8651,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2154,6 +2154,7 @@
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedCoreBootstrapTest.test_successful_autogen_without_executable_configure_blocks",
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedCoreBootstrapTest.test_non_executable_autogen_with_unsupported_interpreter_blocks",
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedCoreBootstrapTest.test_repeat_build_reuses_configure_without_second_autogen",
+        "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_common_adoption_requires_matched_abort_and_unpromoted_capabilities",
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_series_provenance_contract_and_reader_are_consistent",
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_patch_uses_a_file_scope_compile_time_size_check",
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_abort_slot_diff_is_valid_c_and_fail_closed_before_authorizer_success",
@@ -2190,7 +2191,7 @@
         "connector_suite.adapters.lighttpd.tests.test_patched_host_contract.PatchedHostContractTest.test_result_writer_projects_only_bounded_eos_metadata_from_one_safe_event"
       ],
       "source": "connectors/lighttpd/tests/test_patched_host_contract.py",
-      "source_sha256": "10312a900aeadc87ee2684b70aa8a860183a69f8fe3e57dd2eadf1ae19af4105"
+      "source_sha256": "34bc778da66ee042f2c0db39b3ac1c969db4aba46982f2685eb4655199b9b67e"
     },
     {
       "contains_selected_definitions": [],
@@ -7317,6 +7318,8 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_lighttpd_i10_adapter_errors.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_preserves_exact_optional_helper",
+        "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_immutable_analysis_sidecar_extraction_without_optional_helper",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_sidecar_socket_errors_and_exchange_result",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_owned_socket_shutdown_is_once_for_success_and_failure",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_off_safe_errors_and_reentry",
@@ -7330,7 +7333,7 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "ec6e2eb77069dc313d25b9acd9c8a8ec319b65be2bff8ce91949e1343dd24cf2"
+      "source_sha256": "667dfb02bf12df684be25382737f9a862e68dfdab0d6a5b76d9616c64eded55f"
     },
     {
       "contains_selected_definitions": [],

@@ -8,8 +8,8 @@
 | --- | --- |
 | Change ID | 20261129-03-lighttpd-patched-strict-lifecycle |
 | UTC date | 2026-11-29 |
-| Framework base revision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
-| Issue or pull request | None; local candidate |
+| Framework base revision | `ed2de63098effb27933506a043cc7c55b7620568` |
+| Issue or pull request | Pre-publication review on `codex/lighttpd-h1-framing-strict-20261129` |
 
 ## Motivation and problem statement
 
@@ -59,7 +59,7 @@ This EN/DE pair and the short added section in `connector_suite/adapters/lighttp
 
 ## Checks not run
 
-Current normal-context gate probe `rtk bypass unshare --user --map-root-user --mount --pid --fork /usr/bin/true` exited 1 with Operation not permitted. Canonical full-lifecycle host execution remains unavailable in that namespace environment. Full CI/current-head Quality Gate has not run. Record structure, bilingual documentation and links passed in the Make invocation documented above.
+Initial normal-context gate probe `rtk bypass unshare --user --map-root-user --mount --pid --fork /usr/bin/true` exited 1 with Operation not permitted. Canonical full-lifecycle host execution remains unavailable in that namespace environment. Full CI/current-head Quality Gate has not run. Record structure, bilingual documentation and links passed in the Make invocation documented above.
 
 ## Limitations and residual risk
 
@@ -67,11 +67,15 @@ H1 selection only; H2/H3 remain unavailable. implemented_not_asserted is not ver
 
 ## Final diff and review status
 
-Local uncommitted Framework candidate; record pair reviewed for factual parity and whitespace; structure/bilingual/link checks passed. Final overall runner review remains with the coordinating task. No commit, push, PR or merge. Parent gitlink and MRTS unchanged. No raw payloads, credentials or sensitive logs recorded.
+Pre-publication review snapshot: the candidate is locally committed and rebased onto trusted Framework master `ed2de63098effb27933506a043cc7c55b7620568`; the integration follow-up is locally validated. The coordinator reviewed the source, pin and validation changes. Publication, current PR checks and merge have not been established by this record. Record parity, structure, bilingual documentation, links and whitespace passed. Parent gitlink and MRTS are unchanged. No raw payloads, credentials or sensitive logs are recorded.
 
 
 **Current delivery candidate.**
 
-The user selected delivery of candidate corrections while canonical acceptance remains open. Framework base is `e69e60b36fd754f64388b8c631f6492853a19dbe`. The Framework capability validator requires exactly `implemented_not_asserted` for the 14 implemented H1/P4 candidate capabilities; its regression rejects `verified` and `not_implemented`. Inventory source bindings and the specialist archive were refreshed through the native generator; active selection and offline exceptions are unchanged. Focused probe/host/profile/collector tests: 96 total, 91 passed, five skips (two namespace and three gitlink/trusted-tree prerequisites). Log `framework-patched.log`. Complete documentation checks and shell syntax passed. Canonical Stock attestation, the canonical patched host run and genuine engine API failure evidence remain open.
+The user selected delivery of candidate corrections while canonical acceptance remains open. The initial delivery validation used Framework base `e69e60b36fd754f64388b8c631f6492853a19dbe`; the post-bootstrap stage below supersedes that base. The Framework capability validator requires exactly `implemented_not_asserted` for the 14 implemented H1/P4 candidate capabilities; its regression rejects `verified` and `not_implemented`. Inventory source bindings and the specialist archive were refreshed through the native generator; active selection and offline exceptions are unchanged. Focused probe/host/profile/collector tests: 96 total, 91 passed, five skips (two namespace and three gitlink/trusted-tree prerequisites). Log `framework-patched.log`. Complete documentation checks and shell syntax passed. Canonical Stock attestation, the canonical patched host run and genuine engine API failure evidence remain open.
 
 Capability contract suite including the H1 candidate regression: 19/19 passed (`framework-capabilities.log`).
+
+After the separate trusted bootstrap PR, the unpublished candidate was transferred onto Framework master `ed2de63098effb27933506a043cc7c55b7620568`. Hosted analysis uses immutable Parent `ad4b6b62073a647a1d9497525224836b8f06affa`; the token-bearing workflow references only the already merged private action at `ed2de63098effb27933506a043cc7c55b7620568`. Source contract, native pin synchronizer and generated lock remain exactly bound. The Common adoption check requires the matched H1 abort export and recorded host action; `late_intervention_abort` and `abort_connection` remain exactly `implemented_not_asserted`. Negative tests reject missing module/core APIs and capability promotion. Workflow/security contracts: 43/43; offline action diagnostics: 44/44; native action pins and permissions passed. No local Sonar preparation or analysis ran.
+
+Latest probe/host/profile/collector validation against stable Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94`: 97 total, 92 passed, five unchanged namespace/trusted-tree skips. The additional Common adoption regression passes, including negative API and promotion mutations.

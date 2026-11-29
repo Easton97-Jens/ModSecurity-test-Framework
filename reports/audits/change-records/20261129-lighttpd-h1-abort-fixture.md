@@ -6,7 +6,7 @@
 
 | Change ID | 20261129-lighttpd-h1-abort-fixture |
 
-Framework; local uncommitted candidate based on e69e60b3.
+Framework delivery branch `codex/lighttpd-h1-framing-strict-20261129`, rebased onto `ed2de63098effb27933506a043cc7c55b7620568`.
 
 ## Motivation and problem statement
 
@@ -56,10 +56,14 @@ Canonical Strict runner extension remains separately owned. No connector capabil
 
 ## Final diff and review status
 
-Final fixture/recipe/test diff reviewed; local changes only, with no commit, push, PR or merge. Parent gitlink unchanged; MRTS unchanged.
+Pre-publication review snapshot: the fixture/recipe/test candidate is locally committed and rebased onto trusted Framework master `ed2de63098effb27933506a043cc7c55b7620568`; the integration follow-up is locally validated. Publication, current PR checks and merge are not established by this record. Parent gitlink and MRTS are unchanged.
 
 
 
 The current delivery candidate also extracts `sidecar_recv_some_or_eof` and sets `has_content_length=1` in CL-based I10 Sidecar fixtures. This preserves the intended one-byte CL exchange while the newly supported close-delimited path has separate component coverage; productive definitions are still extracted unchanged.
 
-Current validation on the new base: I10 11/11 passed in 36.087 seconds (`framework-i10.log`); extracted productive functions remain compiled as C17 with `-Wall -Wextra -Werror`.
+Historical validation before the rebase: I10 11/11 passed in 36.087 seconds (`framework-i10.log`); extracted productive functions remain compiled as C17 with `-Wall -Wextra -Werror`.
+
+The extracted reader also supports the additive productive `sidecar_receive_response_chunk` helper: it is included before the reader only when its exact definition exists. The fixed hosted input without this helper remains extracted unchanged; a call or prototype without the definition is rejected. The focused regression checks immutable Parent `ad4b6b62073a647a1d9497525224836b8f06affa` and the selected refactored productive source.
+
+Latest I10 validation: 13/13 passed in 56.114 seconds. The selected Product source is always checked; only the separate historical hosted-input comparison may skip when its Git object is absent in a shallow checkout. Both source revisions were available and checked locally.

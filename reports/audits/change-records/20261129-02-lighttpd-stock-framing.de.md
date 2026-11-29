@@ -8,8 +8,8 @@
 | --- | --- |
 | Change-ID | 20261129-02-lighttpd-stock-framing |
 | UTC-Datum | 2026-11-29 |
-| Framework-Basisrevision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
-| Issue oder Pull Request | Keine; lokaler Kandidat |
+| Framework-Basisrevision | `ed2de63098effb27933506a043cc7c55b7620568` |
+| Issue oder Pull Request | Review vor Veröffentlichung auf `codex/lighttpd-h1-framing-strict-20261129` |
 
 ## Motivation und Problemstellung
 
@@ -67,6 +67,8 @@ Chunked, H2 und Connection-Reuse liegen außerhalb dieser Änderung. Sauberes Cl
 
 ## Finaler Diff- und Review-Status
 
-Lokaler uncommitted Framework-Kandidat. Recordpaar auf Faktenparität und Whitespace geprüft; Struktur-/Sprachpaar-/Linkchecks bestanden. Kein Commit, Push, PR oder Merge; Parent-Gitlink und MRTS unverändert. Records enthalten keine rohen Payloads, Zugangsdaten oder sensiblen Logs.
+Reviewstand vor Veröffentlichung: Der Kandidat besitzt einen lokalen Commit auf dem vertrauenswürdigen Framework-Master `ed2de63098effb27933506a043cc7c55b7620568`; die Integrationsfolgekorrektur ist lokal validiert. Veröffentlichung, aktuelle PR-Prüfungen und Merge sind durch diesen Record nicht belegt. Faktenparität, Struktur, Sprachpaare, Links und Whitespace bestanden. Parent-Gitlink und MRTS sind unverändert. Keine rohen Payloads, Zugangsdaten oder sensiblen Logs sind aufgenommen.
 
-Aktuelle Prüfung auf Framework-Basis `e69e60b3` und dem neuen Parent-Kandidaten: 71 Tests, 70 bestanden, ein Service-UID-Namespace-Skip in 94,113 Sekunden (`framework-stock.log`). Die reale C-Loopback-Suite wurde mit vorhandenen SDK-Headern und -Bibliotheken ausgeführt.
+Historische Prüfung vor dem Rebase auf Framework-Basis `e69e60b3` und dem neuen Parent-Kandidaten: 71 Tests, 70 bestanden, ein Service-UID-Namespace-Skip in 94,113 Sekunden (`framework-stock.log`). Die reale C-Loopback-Suite wurde mit vorhandenen SDK-Headern und -Bibliotheken ausgeführt.
+
+Beim erneuten Gesamtlauf änderte ein koordinierter Parent-Commit den HEAD während des Tests. Fünf Unterprozess-Provenienzprüfungen lehnten daraufhin die veraltete `CONNECTOR_REVISION` ab; diese fünf Prüfungen bestanden nach Wiederholung am stabilen Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94` (5/5; `framework-stock-race.log`). Die übrigen 65 Prüfungen bestanden bereits, ein Service-UID-Namespace-Fall blieb Skip. Der unterbrochene Gesamtlauf wird nicht als einheitlicher PASS dargestellt.

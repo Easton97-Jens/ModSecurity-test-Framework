@@ -8,8 +8,8 @@
 | --- | --- |
 | Change-ID | 20261129-03-lighttpd-patched-strict-lifecycle |
 | UTC-Datum | 2026-11-29 |
-| Framework-Basisrevision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
-| Issue oder Pull Request | Keine; lokaler Kandidat |
+| Framework-Basisrevision | `ed2de63098effb27933506a043cc7c55b7620568` |
+| Issue oder Pull Request | Review vor Veröffentlichung auf `codex/lighttpd-h1-framing-strict-20261129` |
 
 ## Motivation und Problemstellung
 
@@ -59,7 +59,7 @@ Dieses EN/DE-Paar und der kurze neue Abschnitt in `connector_suite/adapters/ligh
 
 ## Nicht ausgeführte Prüfungen
 
-Aktuelle Gateprobe im normalen Kontext `rtk bypass unshare --user --map-root-user --mount --pid --fork /usr/bin/true`: Exit 1 mit Operation not permitted. Kanonische Full-Lifecycle-Hostausführung bleibt in dieser Namespace-Umgebung aus. Vollständige CI/Current-Head-Quality-Gate liefen nicht. Recordstruktur, Sprachpaare und Links bestanden im oben dokumentierten Make-Aufruf.
+Anfängliche Gateprobe im normalen Kontext `rtk bypass unshare --user --map-root-user --mount --pid --fork /usr/bin/true`: Exit 1 mit Operation not permitted. Kanonische Full-Lifecycle-Hostausführung bleibt in dieser Namespace-Umgebung aus. Vollständige CI/Current-Head-Quality-Gate liefen nicht. Recordstruktur, Sprachpaare und Links bestanden im oben dokumentierten Make-Aufruf.
 
 ## Einschränkungen und Restrisiko
 
@@ -67,11 +67,15 @@ Nur H1-Auswahl; H2/H3 bleiben nicht verfügbar. implemented_not_asserted ist nic
 
 ## Finaler Diff- und Review-Status
 
-Lokaler uncommitted Framework-Kandidat; Recordpaar auf Faktenparität und Whitespace geprüft; Struktur-/Sprachpaar-/Linkchecks bestanden. Abschließender Gesamt-Runnerreview bleibt beim übergeordneten Auftrag. Kein Commit, Push, PR oder Merge. Parent-Gitlink und MRTS unverändert. Keine rohen Payloads, Zugangsdaten oder sensiblen Logs aufgenommen.
+Reviewstand vor Veröffentlichung: Der Kandidat ist lokal committet und auf den vertrauenswürdigen Framework-Master `ed2de63098effb27933506a043cc7c55b7620568` übertragen; die Integrationsfolgekorrektur ist lokal validiert. Der Koordinator prüfte Quell-, Pin- und Validierungsänderungen. Veröffentlichung, aktuelle PR-Prüfungen und Merge sind durch diesen Record nicht belegt. Faktenparität, Struktur, Sprachpaare, Links und Whitespace bestanden. Parent-Gitlink und MRTS sind unverändert. Keine rohen Payloads, Zugangsdaten oder sensiblen Logs sind aufgenommen.
 
 
 **Aktueller Delivery-Kandidat.**
 
-Der Nutzer hat die Lieferung der Kandidatenkorrekturen bei weiterhin offener kanonischer Abnahme ausgewählt. Basis ist Framework `e69e60b36fd754f64388b8c631f6492853a19dbe`. Der Framework-Capability-Validator verlangt für die 14 implementierten H1/P4-Kandidatenfähigkeiten exakt `implemented_not_asserted`; der Regressionstest verwirft `verified` und `not_implemented`. Inventar-Quellbindungen und das Spezialistenarchiv wurden mit dem nativen Generator aktualisiert; aktive Fallauswahl und Offline-Ausnahmen bleiben identisch. Fokussierte Probe-/Host-/Profil-/Collector-Tests: 96 insgesamt, 91 bestanden, fünf Skips (zwei Namespace-, drei Gitlink-/Trusted-Tree-Voraussetzungen). Log `framework-patched.log`. Vollständige Dokumentationsprüfung und Shellsyntax bestanden. Die kanonische Stock-Attestierung, der kanonische patched Hostlauf und ein echter Engine-API-Fehlerbeleg bleiben offen.
+Der Nutzer hat die Lieferung der Kandidatenkorrekturen bei weiterhin offener kanonischer Abnahme ausgewählt. Die erste Delivery-Validierung verwendete Framework-Basis `e69e60b36fd754f64388b8c631f6492853a19dbe`; der unten dokumentierte Stand nach Bootstrap ersetzt diese Basis. Der Framework-Capability-Validator verlangt für die 14 implementierten H1/P4-Kandidatenfähigkeiten exakt `implemented_not_asserted`; der Regressionstest verwirft `verified` und `not_implemented`. Inventar-Quellbindungen und das Spezialistenarchiv wurden mit dem nativen Generator aktualisiert; aktive Fallauswahl und Offline-Ausnahmen bleiben identisch. Fokussierte Probe-/Host-/Profil-/Collector-Tests: 96 insgesamt, 91 bestanden, fünf Skips (zwei Namespace-, drei Gitlink-/Trusted-Tree-Voraussetzungen). Log `framework-patched.log`. Vollständige Dokumentationsprüfung und Shellsyntax bestanden. Die kanonische Stock-Attestierung, der kanonische patched Hostlauf und ein echter Engine-API-Fehlerbeleg bleiben offen.
 
 Capability-Vertragssuite einschließlich H1-Kandidaten-Regressionsfall: 19/19 bestanden (`framework-capabilities.log`).
+
+Nach dem getrennten vertrauenswürdigen Bootstrap-PR wurde der unveröffentlichte Kandidat auf Framework-Master `ed2de63098effb27933506a043cc7c55b7620568` übertragen. Der Hosted-Analyse-Eingang ist unveränderlich Parent `ad4b6b62073a647a1d9497525224836b8f06affa`; der Token-tragende Workflow verwendet ausschließlich die bereits gemergte private Action aus `ed2de63098effb27933506a043cc7c55b7620568`. Quellvertrag, nativer Pin-Synchronisierer und generiertes Lock bleiben exakt gebunden. Die Common-Adoption-Prüfung verlangt den abgestimmten H1-Abortexport und eine protokollierte Hostaktion; `late_intervention_abort` und `abort_connection` bleiben exakt `implemented_not_asserted`. Negative Tests verwerfen fehlende Module/Core-APIs und eine Capability-Promotion. Workflow-/Sicherheitsverträge: 43/43; Offline-Action-Diagnostik: 44/44; native Action-Pins und Permissions bestanden. Keine lokale Sonar-Vorbereitung oder Analyse ausgeführt.
+
+Letzte Probe-/Host-/Profil-/Collector-Prüfung gegen den stabilen Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94`: 97 insgesamt, 92 bestanden, fünf unveränderte Namespace-/Trusted-Tree-Skips. Der zusätzliche Common-Adoption-Regressionsfall besteht einschließlich negativer API- und Promotion-Mutationen.

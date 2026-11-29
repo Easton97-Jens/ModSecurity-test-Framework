@@ -8,8 +8,8 @@
 | --- | --- |
 | Change ID | 20261129-02-lighttpd-stock-framing |
 | UTC date | 2026-11-29 |
-| Framework base revision | `e69e60b36fd754f64388b8c631f6492853a19dbe` |
-| Issue or pull request | None; local candidate |
+| Framework base revision | `ed2de63098effb27933506a043cc7c55b7620568` |
+| Issue or pull request | Pre-publication review on `codex/lighttpd-h1-framing-strict-20261129` |
 
 ## Motivation and problem statement
 
@@ -67,6 +67,8 @@ Chunked, H2 and connection reuse remain outside this change. Clean close-delimit
 
 ## Final diff and review status
 
-Local uncommitted Framework candidate. Record pair reviewed for factual parity and whitespace; structure/bilingual/link checks passed. No commit, push, PR or merge; Parent gitlink unchanged and MRTS unchanged. Records contain no raw payloads, credentials or sensitive logs.
+Pre-publication review snapshot: the candidate has a local commit rebased onto trusted Framework master `ed2de63098effb27933506a043cc7c55b7620568`; the integration follow-up is locally validated. Publication, current PR checks and merge have not been established by this record. Record parity, structure, bilingual documentation, links and whitespace passed. Parent gitlink and MRTS are unchanged. No raw payloads, credentials or sensitive logs are recorded.
 
-Current validation on Framework base `e69e60b3` and the fresh Parent candidate: 71 tests, 70 passed, one service-UID namespace skip in 94.113 seconds (`framework-stock.log`). The real C loopback suite ran with existing SDK headers and libraries.
+Historical validation before the rebase, on Framework base `e69e60b3` and the fresh Parent candidate: 71 tests, 70 passed, one service-UID namespace skip in 94.113 seconds (`framework-stock.log`). The real C loopback suite ran with existing SDK headers and libraries.
+
+During the repeated full run, a coordinated Parent commit advanced HEAD while tests were running. Five subprocess provenance checks then rejected the stale `CONNECTOR_REVISION`; those five passed when repeated against stable Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94` (5/5; `framework-stock-race.log`). The other 65 checks had passed, and one service-UID namespace case remained skipped. The interrupted full run is not represented as a single PASS.

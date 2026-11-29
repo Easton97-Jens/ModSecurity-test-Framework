@@ -324,6 +324,31 @@ class PatchedCoreBootstrapTest(unittest.TestCase):
 
 
 class PatchedHostContractTest(unittest.TestCase):
+    def test_common_adoption_requires_matched_abort_and_unpromoted_capabilities(self) -> None:
+        checker = load_tool("ci/checks/connectors/all/check-remaining-connectors-common-adoption.py")
+        module = (CONNECTOR / "module/mod_msconnector.c").read_text()
+        patch = PATCH.read_text()
+        capabilities = json.loads((CONNECTOR / "capabilities.json").read_text())
+        errors = []
+        checker.lighttpd_strict_contract_checks(module, patch, capabilities, errors)
+        self.assertEqual(errors, [])
+        for missing in ("mod_msconnector_abort_committed_response", "MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION"):
+            with self.subTest(missing=missing):
+                errors = []
+                checker.lighttpd_strict_contract_checks(module.replace(missing, "missing"), patch, capabilities, errors)
+                self.assertTrue(errors)
+        errors = []
+        checker.lighttpd_strict_contract_checks(module, patch.replace("http_chunk_msconnector_abort_response", "missing"), capabilities, errors)
+        self.assertTrue(errors)
+        for capability in ("late_intervention_abort", "abort_connection"):
+            for state in ("verified", "not_implemented"):
+                with self.subTest(capability=capability, state=state):
+                    changed = json.loads(json.dumps(capabilities))
+                    changed["capabilities"][capability]["state"] = state
+                    errors = []
+                    checker.lighttpd_strict_contract_checks(module, patch, changed, errors)
+                    self.assertTrue(errors)
+
     def test_series_provenance_contract_and_reader_are_consistent(self) -> None:
         values = contract_values()
         self.assertRegex(LIGHTTPD_SERIES, r"^[0-9]+\.[0-9]+$")

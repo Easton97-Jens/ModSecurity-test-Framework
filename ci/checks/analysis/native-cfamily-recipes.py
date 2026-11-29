@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+import re
 import runpy
 
 
@@ -256,8 +257,20 @@ def lighttpd_parts(
             )
         ]
         result["native-lighttpd-sidecar-types.inc"] = types
+        names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
+        # The immutable analysis fixture predates this additive refactor.
+        # Include the exact productive helper only where its definition exists;
+        # a call/prototype without its definition must still fail closed.
+        optional = "sidecar_receive_response_chunk"
+        try:
+            definition(sidecar, optional)
+        except AssertionError:
+            if re.search(r"\b" + optional + r"\s*\(", sidecar):
+                raise
+        else:
+            names.insert(names.index("sidecar_read_response_body"), optional)
         result["native-lighttpd-sidecar-definitions.inc"] = "\n".join(
-            definition(sidecar, name) for name in LIGHTTPD_SIDECAR_FUNCTIONS
+            definition(sidecar, name) for name in names
         )
     return result
 

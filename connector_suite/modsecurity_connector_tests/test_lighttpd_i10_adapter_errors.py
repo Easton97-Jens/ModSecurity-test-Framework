@@ -87,6 +87,36 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
             if result.returncode: raise AssertionError(result.stderr)
             cls.binaries[variant] = binary
 
+    def test_selected_sidecar_extraction_preserves_exact_optional_helper(self):
+        selected = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT).read_text()
+        parts = MATERIALIZER["lighttpd_parts"](sidecar=selected)
+        extracted = parts["native-lighttpd-sidecar-definitions.inc"]
+        reader = function_definition(selected, "sidecar_read_response_body")
+        self.assertIn(reader, extracted)
+        helper = "sidecar_receive_response_chunk"
+        if helper in selected:
+            exact = function_definition(selected, helper)
+            self.assertIn(exact, extracted)
+            self.assertLess(extracted.index(exact), extracted.index(reader))
+            with self.assertRaises(AssertionError):
+                MATERIALIZER["lighttpd_parts"](sidecar=selected.replace(exact, ""))
+        else:
+            self.assertNotIn(helper, extracted)
+
+    def test_immutable_analysis_sidecar_extraction_without_optional_helper(self):
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "show",
+             "ad4b6b62073a647a1d9497525224836b8f06affa:connectors/lighttpd/stock_sidecar/stock_sidecar.c"],
+            capture_output=True, text=True,
+        )
+        if result.returncode:
+            self.skipTest("immutable analysis fixture is unavailable in this shallow Product checkout")
+        pinned = result.stdout
+        parts = MATERIALIZER["lighttpd_parts"](sidecar=pinned)
+        extracted = parts["native-lighttpd-sidecar-definitions.inc"]
+        self.assertIn(function_definition(pinned, "sidecar_read_response_body"), extracted)
+        self.assertNotIn("sidecar_receive_response_chunk", extracted)
+
     def test_sidecar_socket_errors_and_exchange_result(self):
         self.build_sidecar()
         for mode in range(3):
