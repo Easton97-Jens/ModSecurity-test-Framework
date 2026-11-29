@@ -277,7 +277,7 @@ class ApacheOffProofTests(unittest.TestCase):
             proof["authority_root"] = str(virtual)
             with patch.object(Path, "is_dir", lambda p: p == virtual), \
                     patch.object(Path, "resolve", lambda p: p), \
-                    patch.object(Path, "is_symlink", lambda p: False), \
+                    patch.object(Path, "is_symlink", return_value=False), \
                     patch.object(Path, "read_bytes", lambda p: raw[str(p)]), \
                     patch.object(Path, "stat", lambda p: SimpleNamespace(st_mtime_ns=stamps[str(p)])):
                 verify_ingress(proof, audit_path=virtual / "audit", case_id=proof["case_id"],

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest import mock
 
 PATH = Path(__file__).resolve().parents[1] / "adapters/apache/harness/apache_engine_limit_proof.py"
 SPEC = importlib.util.spec_from_file_location("apache_engine_limit_proof", PATH)
@@ -79,6 +82,186 @@ class ApacheEngineLimitProofTests(unittest.TestCase):
                                             (b"first-byte-prefix", paused.replace(b"false", b"true"), 1, 2)):
             with self.assertRaises(ValueError):
                 PROOF.verify_timing(prefix, state, first, release)
+
+    def test_reject_requires_boolean_native_state_and_object_records(self):
+        args = self.arguments("reject")
+        for field, old, new in (("event", b'"response_committed": false', b'"response_committed": 0'),
+                                ("event", b'"eos_seen": true', b'"eos_seen": 1'),
+                                ("event", b'"http_status": 403', b'"http_status": "403"')):
+            with self.subTest(field=field, new=new), self.assertRaises(ValueError):
+                PROOF.verify("reject", **dict(args, events=args["events"].replace(old, new)))
+        with self.assertRaises(ValueError):
+            PROOF.verify("reject", **dict(args, events=b'[]'))
+
+    def test_native_debug_counts_remain_ascii_decimal(self):
+        args = self.arguments("at")
+        for old, new in (("[9]", "[٩]"), ("8 bytes", "٨ bytes")):
+            with self.subTest(new=new), self.assertRaises(ValueError):
+                PROOF.verify("at", **dict(args, debug=args["debug"].decode().replace(old, new).encode()))
+
+    def test_writer_creates_private_proof_inside_case_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            logs = root / "logs"
+            logs.mkdir()
+            output = logs / "engine-limit-proof.json"
+            result = PROOF.verify("at", **self.arguments("at"))
+            PROOF.write_proof(root, output, result)
+            self.assertEqual(json.loads(output.read_text()), result)
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                PROOF.write_proof(root, output, {"replaced": True})
+            self.assertEqual(json.loads(output.read_text()), result)
+
+    def test_writer_rejects_escape_relative_and_unexpected_filename(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            root = parent / "case"
+            root.mkdir()
+            for output in (parent / "engine-limit-proof.json", Path("engine-limit-proof.json"),
+                           root / ".." / "engine-limit-proof.json", root / "other.json"):
+                with self.subTest(output=output), self.assertRaises(ValueError):
+                    PROOF.write_proof(root, output, {"status": "PASS"})
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_writer_rejects_output_and_parent_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            root = parent / "case"
+            root.mkdir()
+            outside = parent / "outside"
+            outside.mkdir()
+            sentinel = outside / "sentinel"
+            sentinel.write_bytes(b"unchanged")
+            output = root / "engine-limit-proof.json"
+            output.symlink_to(sentinel)
+            with self.assertRaises(ValueError):
+                PROOF.write_proof(root, output, {"status": "PASS"})
+            output.unlink()
+            link = root / "logs"
+            link.symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                PROOF.write_proof(root, link / "engine-limit-proof.json", {"status": "PASS"})
+            self.assertEqual(sentinel.read_bytes(), b"unchanged")
+            self.assertFalse((outside / "engine-limit-proof.json").exists())
+
+    def test_writer_rejects_parent_replaced_after_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            root = parent / "case"
+            root.mkdir()
+            logs = root / "logs"
+            logs.mkdir()
+            outside = parent / "outside"
+            outside.mkdir()
+            original = PROOF.case_path
+
+            def replace_directory(case_root, output):
+                admitted = original(case_root, output)
+                logs.rename(root / "original-logs")
+                logs.symlink_to(outside, target_is_directory=True)
+                return admitted
+
+            with mock.patch.object(PROOF, "case_path", side_effect=replace_directory), self.assertRaises(OSError):
+                PROOF.write_proof(root, logs / "engine-limit-proof.json", {"status": "PASS"})
+            self.assertEqual(list(outside.iterdir()), [])
+            self.assertEqual(list((root / "original-logs").iterdir()), [])
+
+    def test_writer_rejects_root_ancestor_replaced_after_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            cases = parent / "cases"
+            root = cases / "case"
+            root.mkdir(parents=True)
+            outside = parent / "outside"
+            (outside / "case").mkdir(parents=True)
+            original = PROOF.case_path
+
+            def replace_ancestor(case_root, output):
+                admitted = original(case_root, output)
+                cases.rename(parent / "original-cases")
+                cases.symlink_to(outside, target_is_directory=True)
+                return admitted
+
+            with mock.patch.object(PROOF, "case_path", side_effect=replace_ancestor), self.assertRaises(OSError):
+                PROOF.write_proof(root, root / "engine-limit-proof.json", {"status": "PASS"})
+            self.assertEqual(list((outside / "case").iterdir()), [])
+            self.assertEqual(list((parent / "original-cases" / "case").iterdir()), [])
+
+    def cli_arguments(self, root, output):
+        args = self.arguments("at")
+        argv = [str(PATH), "--mode", "at", "--uri", args["uri"], "--root", str(root),
+                "--client-exit", "0", "--status", "200"]
+        for name in ("rules", "debug", "headers", "body", "events"):
+            path = root / name
+            path.write_bytes(args[name])
+            argv.extend(("--" + name, str(path)))
+        return argv + ["--output", str(output)]
+
+    def test_cli_accepts_portable_temp_anchor_and_rejects_noncanonical_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            external = Path(directory).resolve()
+            anchor = external
+            root = anchor / "case"
+            root.mkdir(parents=True)
+            output = root / "engine-limit-proof.json"
+            argv = self.cli_arguments(root, output)
+            env = {PROOF.AUTHORITY_ENV: str(root), "VERIFIED_RUN_ROOT": str(anchor)}
+            with mock.patch.dict(PROOF.os.environ, env, clear=True):
+                with mock.patch("sys.argv", argv):
+                    PROOF.main()
+                self.assertEqual(json.loads(output.read_text())["status_result"], "PASS")
+                output.unlink()
+                argv[argv.index("--root") + 1] = str(root / ".." / root.name)
+                with mock.patch("sys.argv", argv), mock.patch("sys.stderr", new=io.StringIO()), self.assertRaises(SystemExit) as exit_context:
+                    PROOF.main()
+                self.assertEqual(exit_context.exception.code, 1)
+                self.assertFalse(output.exists())
+
+    def test_cli_rejects_missing_broad_and_forged_authorities_before_io(self):
+        with tempfile.TemporaryDirectory() as directory:
+            external = Path(directory).resolve()
+            anchor = external / "project"
+            root = anchor / "case"
+            root.mkdir(parents=True)
+            output = root / "engine-limit-proof.json"
+            argv = self.cli_arguments(root, output)
+            cases = (
+                ({"VERIFIED_RUN_ROOT": str(anchor)}, str(root), str(output)),
+                ({PROOF.AUTHORITY_ENV: str(root)}, str(root), str(output)),
+                ({PROOF.AUTHORITY_ENV: str(root), "VERIFIED_RUN_ROOT": str(anchor)}, "/", "/etc/engine-limit-proof.json"),
+                ({PROOF.AUTHORITY_ENV: "/", "VERIFIED_RUN_ROOT": str(anchor)}, "/", "/etc/engine-limit-proof.json"),
+                ({PROOF.AUTHORITY_ENV: "/etc", "VERIFIED_RUN_ROOT": "/"}, "/etc", "/etc/engine-limit-proof.json"),
+                ({PROOF.AUTHORITY_ENV: str(root), "VERIFIED_RUN_ROOT": "/"}, str(root), str(output)),
+                ({PROOF.AUTHORITY_ENV: str(anchor), "VERIFIED_RUN_ROOT": str(anchor)}, str(anchor), str(output)),
+            )
+            for env, selected, target in cases:
+                command = list(argv)
+                command[command.index("--root") + 1] = selected
+                command[command.index("--output") + 1] = target
+                with self.subTest(env=env, selected=selected):
+                    with mock.patch.dict(PROOF.os.environ, env, clear=True), mock.patch("sys.argv", command):
+                        with mock.patch("sys.stderr", new=io.StringIO()), mock.patch.object(PROOF.os, "open") as sink:
+                            with self.assertRaises(SystemExit) as exit_context:
+                                PROOF.main()
+                        self.assertEqual(exit_context.exception.code, 1)
+                        sink.assert_not_called()
+            self.assertFalse(output.exists())
+
+    def test_cli_rejects_etc_output_with_valid_launcher_root_and_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            external = Path(directory).resolve()
+            anchor = external / "project"
+            root = anchor / "case"
+            root.mkdir(parents=True)
+            argv = self.cli_arguments(root, Path("/etc/engine-limit-proof.json"))
+            env = {PROOF.AUTHORITY_ENV: str(root), "VERIFIED_RUN_ROOT": str(anchor)}
+            with mock.patch.dict(PROOF.os.environ, env, clear=True):
+                with mock.patch("sys.argv", argv), mock.patch("sys.stderr", new=io.StringIO()):
+                    with mock.patch.object(PROOF.os, "open") as sink, self.assertRaises(SystemExit) as exit_context:
+                        PROOF.main()
+                    self.assertEqual(exit_context.exception.code, 1)
+                    sink.assert_not_called()
 
 
 if __name__ == "__main__":

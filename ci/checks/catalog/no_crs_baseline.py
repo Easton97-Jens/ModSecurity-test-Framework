@@ -4138,6 +4138,37 @@ PHASE4_PASS_VALIDATORS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]
 }
 
 
+def apache_off_sentinel_final_event_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]],
+) -> None:
+    proof = record["apache_off_proof"]
+    witness = json.loads(Path(proof["files"]["phase4"]).read_bytes())
+    final_events = (*events, *((matching_event,) if matching_event is not None else ()))
+    for event in final_events:
+        if (event.get("uri") == proof["uri"]
+                or event.get("transaction_id") == witness["transaction_id"]):
+            raise ValueError("Apache off sentinel has a contradictory final target event")
+
+
+def apache_off_pass_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]], expected_result: str,
+) -> list[str]:
+    from modsecurity_connector_ci.lib.apache_off_proof import verify
+    try:
+        if record.get("connector") != "apache" or record.get("live_executed") is not True:
+            raise ValueError("Apache off proof requires live Apache")
+        verify(record.get("apache_off_proof", {}), case_id=str(record.get("case_id")),
+               run_id=str(record.get("run_id")), allow_collector_projection=True,
+               source_revision=record.get("source_revision"))
+        if expected_result == "apache_off_sentinel":
+            apache_off_sentinel_final_event_errors(record, matching_event, events)
+    except (ValueError, OSError, TypeError, KeyError) as exc:
+        return [f"Apache off proof invalid: {exc}"]
+    return []
+
+
 def phase4_pass_errors(
     record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
     runtime_evidence_errors: Sequence[str] = (),
@@ -4161,22 +4192,7 @@ def phase4_pass_errors(
     if expected_result not in PHASE4_EXPECTED_RESULTS:
         return errors
     if expected_result in {"apache_off_sentinel", "apache_off_deny"}:
-        from modsecurity_connector_ci.lib.apache_off_proof import verify
-        try:
-            if record.get("connector") != "apache" or record.get("live_executed") is not True:
-                raise ValueError("Apache off proof requires live Apache")
-            verify(record.get("apache_off_proof", {}), case_id=str(record.get("case_id")),
-                   run_id=str(record.get("run_id")), allow_collector_projection=True,
-                   source_revision=record.get("source_revision"))
-            if expected_result == "apache_off_sentinel":
-                proof = record["apache_off_proof"]
-                witness = json.loads(Path(proof["files"]["phase4"]).read_bytes())
-                for event in (*events, *((matching_event,) if matching_event is not None else ())):
-                    if (event.get("uri") == proof["uri"]
-                            or event.get("transaction_id") == witness["transaction_id"]):
-                        raise ValueError("Apache off sentinel has a contradictory final target event")
-        except (ValueError, OSError, TypeError, KeyError) as exc:
-            errors.append(f"Apache off proof invalid: {exc}")
+        errors.extend(apache_off_pass_errors(record, matching_event, events, expected_result))
         return errors
     expected_rule_id = optional_int(record.get("expected_rule_id"))
     if record.get("live_executed") is not True:
@@ -5391,6 +5407,12 @@ def _matching_case_event(
     return matching_event
 
 
+def copy_optional_case_receipts(raw: Mapping[str, Any], record: dict[str, Any]) -> None:
+    for field in ("apache_off_proof", "configtest_receipt"):
+        if field in raw:
+            record[field] = raw[field]
+
+
 def normalize_case_record(
     raw: Mapping[str, Any],
     connector: str,
@@ -5476,10 +5498,7 @@ def normalize_case_record(
         status,
         details,
     )
-    if "apache_off_proof" in raw:
-        record["apache_off_proof"] = raw["apache_off_proof"]
-    if "configtest_receipt" in raw:
-        record["configtest_receipt"] = raw["configtest_receipt"]
+    copy_optional_case_receipts(raw, record)
     if status == "PASS":
         validation_errors = list(provenance_errors)
         validation_errors.extend(normalized_case_pass_errors(

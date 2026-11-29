@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | `20261129-04-apache-phase4-host-evidence` |
 | UTC-Datum | 2026-11-29 |
-| Framework-Ausgangsrevision der Lieferung | `5dd49e2443fb9bac4bac8e4654eec3eaa325107d` |
+| Framework-Ausgangsrevision der Lieferung | `ccc827686c20f4a7d7097edb148326e47b715129` |
 | Ausgangsrevision der isolierten Diagnose | `aaf9eee82a78381c1b17ac7fd54705d059934e86` |
 
 ## Motivation und Problemstellung
@@ -73,7 +73,7 @@ Das lokale Fallledger erfasst Artefaktzulassung, Buildidentitäten, nativen Host
 
 ## Nicht ausgeführte Prüfungen
 
-Gehostete CI und Sonar-Qualitätsanalyse gehören zur Lieferprüfung. Lokale Sonar-Prüfungen sind für diesen Auftrag auf ausdrückliche Benutzeranweisung ausgesetzt.
+Gehostete CI und SonarQube Cloud liefen noch nicht auf dem kombinierten Integrationsstand. SonarQube Cloud analysierte den ersten PR-#209-Head `89337234513c7fadf64deec27ba2db1e006ef235` am 29.11.2026 und meldete 22 neue Issues (eine Vulnerability, 21 Code Smells) mit fehlgeschlagenem Quality Gate. Gehostetes Scaffold-Lint fand zudem einen veralteten generierten Framework-Vertragskatalog. Die lokale Integration enthält nun den regenerierten Katalog, korrigierte API-Zählerassertions und gezielte Quellkorrekturen. Der kombinierte Commit wurde noch nicht gepusht; Cloud- und CI-Ergebnisse für den aktuellen Head stehen aus. Lokale Sonar-Prüfungen bleiben auf ausdrückliche Benutzeranweisung ausgesetzt.
 
 ## Einschränkungen und Restrisiko
 
@@ -81,7 +81,7 @@ Hostnachweise gelten für die erfasste Laufzeit, ihre aktiven Regeln und die ver
 
 ## Finaler Diff- und Review-Status
 
-Die Änderungen liegen lokal im Lieferbranch des Auftrags auf Basis von Framework-master `5dd49e2443fb9bac4bac8e4654eec3eaa325107d`. Die erfassten nativen Hostdiagnosen verwendeten den getrennten isolierten Kandidaten auf Basis von `aaf9eee82a78381c1b17ac7fd54705d059934e86`; ihre Ergebnisse gelten für diese dokumentierte Quellkombination. Die abschließende Hostvalidierung auf einem sauberen Liefercommit steht noch aus.
+Die Änderungen liegen lokal im Lieferbranch des Auftrags auf Basis von Framework-master `ccc827686c20f4a7d7097edb148326e47b715129`. Die erfassten nativen Hostdiagnosen verwendeten den getrennten isolierten Kandidaten auf Basis von `aaf9eee82a78381c1b17ac7fd54705d059934e86`; ihre Ergebnisse gelten für diese dokumentierte Quellkombination. Die abschließende Hostvalidierung auf einem sauberen Liefercommit steht noch aus.
 
 Die Apache-H1-Auswahl bildet aktuelle Safe/Minimal- und Strict-Katalogaliase auf bestehende native Fixtures ab. Sie ergänzt zwei getrennte Opt-in-Off-Fälle: einen nicht disruptiven Body-Sentinel (1100399) ohne die kanonische Deny-Regel und einen späten nativen Deny (1100301). Beide messen ein Präfix vor EOS und prüfen eine erlaubte Folgeanfrage am selben laufenden Host. Der Deny verlangt einen fehlgeschlagenen Clienttransfer mit ausschließlich dem sichtbaren Präfix, der Sentinel den vollständigen Body. Die Annahme durch den kanonischen Collector bleibt ein Prüfschritt des Hostlaufs. Empty-Body-Deny ist ein separater möglicher Precommit-Kontrollfall; die progressive nichtleere Fixture beweist keinen Precommit-Deny.
 

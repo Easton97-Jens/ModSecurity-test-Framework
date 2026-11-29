@@ -350,6 +350,7 @@ run_all_cases() {
             apache_phase4_deny_after_commit_abort) case_sync=1; case_expectation=late_strict ;;
             apache_phase4_off_sentinel) case_sync=1; case_expectation=off_sentinel ;;
             apache_phase4_off_deny) case_sync=1; case_expectation=off_deny ;;
+            *) : ;;
         esac
         set +e
         MSCONNECTOR_FULL_LIFECYCLE_SYNC="$case_sync" \
@@ -996,12 +997,14 @@ verify_engine_limit_case() {
         set -- "$@" --prefix "$LOG_DIR/engine-limit-prefix.bin" \
             --paused "$SYNCHRONIZED_PAUSED_FILE" --release "$SYNCHRONIZED_RELEASE_FILE"
     fi
-    "$PYTHON_BIN" "$FRAMEWORK_ROOT/connector_suite/adapters/apache/harness/apache_engine_limit_proof.py" "$@" || \
+    MSCONNECTOR_LIMIT_PROOF_AUTHORITY_ROOT="$APACHE_CASE_OUTPUT_ROOT" \
+        "$PYTHON_BIN" "$FRAMEWORK_ROOT/connector_suite/adapters/apache/harness/apache_engine_limit_proof.py" "$@" || \
         fail "native engine-limit evidence did not validate"
 }
 
 record_case_request_window() {
-    "$PYTHON_BIN" "$CASE_CLI" request-window --phase "$1" \
+    request_window_phase=$1
+    "$PYTHON_BIN" "$CASE_CLI" request-window --phase "$request_window_phase" \
         --case "$TEST_CASE" --event-log "$LOG_DIR/phase4.log" \
         --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
         --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION"
@@ -1066,6 +1069,7 @@ send_synchronized_first_byte_request() {
                 --release "$SYNCHRONIZED_RELEASE_FILE" --body "$RESPONSE_BODY" \
                 --expected-prefix "$PHASE4_FIRST_BYTE_PREFIX" || fail "could not bind client prefix before EOS"
             ;;
+        *) : ;;
     esac
     if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = engine_process_partial ]; then
         [ "$observed_first_byte" -eq 1 ] || fail "ProcessPartial did not stream its prefix before EOS"
@@ -1334,7 +1338,10 @@ PY
     esac
     printf '%s\n' "$http_status" > "$LOG_DIR/observed-status.txt"
     sync_transport=$OBSERVED_TRANSPORT_HTTP_STATUS
-    case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in off_deny|late_strict) sync_transport=connection_aborted ;; esac
+    case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
+        off_deny|late_strict) sync_transport=connection_aborted ;;
+        *) : ;;
+    esac
     printf '%s\n' "$sync_transport" > "$LOG_DIR/observed-transport-result.txt"
     return 0
 }
@@ -3091,6 +3098,7 @@ case "$CASE_NAME" in
     apache_phase4_response_limit_reject) client_rc=$curl_rc; verify_engine_limit_case reject ;;
     apache_phase4_response_limit_at) client_rc=$curl_rc; verify_engine_limit_case at ;;
     apache_phase4_response_limit_under) client_rc=$curl_rc; verify_engine_limit_case under ;;
+    *) : ;;
 esac
 
 if "$PYTHON_BIN" "$CASE_CLI" assert-status \

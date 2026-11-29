@@ -1856,6 +1856,80 @@ def case_alias_observations(
     return [alias]
 
 
+def protocol_case_row_observations(row, connector, expectations, allowed_source_root):
+    from tests.runners import nginx_protocol as protocol
+    root = Path(row['protocol_bundle'])
+    if (connector != 'nginx' or row.get('case_id') not in expectations
+            or allowed_source_root is None or not root.is_absolute()
+            or not root.is_relative_to(allowed_source_root)):
+        raise ValueError('protocol bundle requires selected NGINX case and explicit source authority')
+    proof = protocol.validate_bundle(root, case_id=row['case_id'], run_id=row['run_id'])
+    if protocol.digest(proof['raws']['receipt.json']) != row.get('protocol_receipt_sha256'):
+        raise ValueError('protocol source receipt digest mismatch')
+    return [dict(row)], [sanitized_event(event) for event in proof['native_events']]
+
+
+def apache_off_deny_projection(proof):
+    source = [json.loads(line) for line in Path(proof["files"]["phase4"]).read_bytes().splitlines() if line.strip()]
+    event = next(e for e in source if e.get("uri") == proof["uri"] and str(e.get("rule_id")) == "1100301")
+    sanitized = sanitized_event(event)
+    if sanitized.get("transaction_id") != event.get("transaction_id"):
+        raise ValueError("Apache off transaction ID changed during redaction")
+    fields = ("uri", "rule_id", "transaction_id", "requested_action", "actual_action",
+              "late_intervention_mode", "response_committed", "eos_seen", "reason")
+    projection = {field: event.get(field) for field in fields}
+    projection["transaction_id"] = sanitized["transaction_id"]
+    projection["source_sha256"] = proof["original_hashes"]["phase4"]
+    return projection
+
+
+def collected_apache_off_proof(row, connector, case_id, allowed_source_root, audit_path):
+    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, sentinel_witness, verify, verify_ingress
+    if connector != "apache" or allowed_source_root is None or audit_path is None:
+        raise ValueError("Apache off proof requires explicit source authority")
+    proof_path = audit_path.parent / "apache-off-proof.json"
+    proof = json.loads(proof_path.read_bytes())
+    verify_ingress(proof, audit_path=audit_path, case_id=case_id,
+                   run_id=str(row.get("run_id")), authority=allowed_source_root,
+                   source_revision=row.get("source_revision"))
+    negative = (sentinel_witness(proof, authority=allowed_source_root,
+                                 source_revision=row.get("source_revision"))
+                if case_id.endswith("_sentinel") else None)
+    proof = {key: (dict(proof[key]) if key in {"files", "hashes"} else proof[key])
+             for key in RAW_PROOF_FIELDS}
+    # Preserve reviewed metadata before generic source scrubbing. Raw audit
+    # and event logs remain subject to the normal redaction path.
+    import hashlib
+    proof["authority_root"] = str(allowed_source_root)
+    proof["projection_version"] = 1
+    proof["projection_producer"] = "apache_off_collector_v1"
+    proof["original_hashes"] = {name: proof["hashes"][name]
+                                for name in ("audit", "phase4") if name in proof["files"]}
+    audit_projection = {
+        "evidence_type": "redacted_apache_off_audit",
+        "case_id": case_id, "run_id": proof["run_id"], "uri": proof["uri"],
+        "rule_id": "1100399" if case_id.endswith("_sentinel") else "1100301",
+        "source_sha256": proof["original_hashes"]["audit"],
+    }
+    projections = {"audit": audit_projection}
+    if negative is not None:
+        proof["original_hashes"]["phase4"] = negative["source_sha256"]
+        audit_projection["transaction_id"] = negative["transaction_id"]
+        projections["phase4"] = negative
+    if case_id.endswith("_deny"):
+        projections["phase4"] = apache_off_deny_projection(proof)
+    for name, projection in projections.items():
+        path = audit_path.parent / ("apache-off-" + name + "-projection.json")
+        serialized = json.dumps(projection, sort_keys=True) + "\n"
+        write_runtime_artifact_text_atomic(allowed_source_root, path, serialized, "Apache off metadata projection")
+        proof["files"][name] = str(path)
+        proof["hashes"][name] = hashlib.sha256(serialized.encode()).hexdigest()
+    verify(proof, case_id=case_id, run_id=str(row.get("run_id")),
+           authority=allowed_source_root, allow_collector_projection=True,
+           source_revision=row.get("source_revision"))
+    return proof
+
+
 def case_row_observations(
     row: dict[str, Any],
     connector: str,
@@ -1866,16 +1940,7 @@ def case_row_observations(
     allowed_native_operation_root: Path | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if 'protocol_bundle' in row:
-        from tests.runners import nginx_protocol as protocol
-        root = Path(row['protocol_bundle'])
-        if (connector != 'nginx' or row.get('case_id') not in expectations
-                or allowed_source_root is None or not root.is_absolute()
-                or not root.is_relative_to(allowed_source_root)):
-            raise ValueError('protocol bundle requires selected NGINX case and explicit source authority')
-        proof = protocol.validate_bundle(root, case_id=row['case_id'], run_id=row['run_id'])
-        if protocol.digest(proof['raws']['receipt.json']) != row.get('protocol_receipt_sha256'):
-            raise ValueError('protocol source receipt digest mismatch')
-        return [dict(row)], [sanitized_event(event) for event in proof['native_events']]
+        return protocol_case_row_observations(row, connector, expectations, allowed_source_root)
     if row.get("evidence_identity") == "request_bound":
         validate_request_observation(row)
     if 'native_operation_receipt' in row:
@@ -1926,59 +1991,9 @@ def case_row_observations(
         allowed_source_root,
     )
     if case_id in {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}:
-        from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, sentinel_witness, verify, verify_ingress
-        if connector != "apache" or allowed_source_root is None or audit_path is None:
-            raise ValueError("Apache off proof requires explicit source authority")
-        proof_path = audit_path.parent / "apache-off-proof.json"
-        proof = json.loads(proof_path.read_bytes())
-        verify_ingress(proof, audit_path=audit_path, case_id=case_id,
-                       run_id=str(row.get("run_id")), authority=allowed_source_root,
-                       source_revision=row.get("source_revision"))
-        negative = (sentinel_witness(proof, authority=allowed_source_root,
-                                     source_revision=row.get("source_revision"))
-                    if case_id.endswith("_sentinel") else None)
-        proof = {key: (dict(proof[key]) if key in {"files", "hashes"} else proof[key])
-                 for key in RAW_PROOF_FIELDS}
-        # Preserve reviewed metadata before generic source scrubbing. Raw audit
-        # and event logs remain subject to the normal redaction path.
-        import hashlib
-        proof["authority_root"] = str(allowed_source_root)
-        proof["projection_version"] = 1
-        proof["projection_producer"] = "apache_off_collector_v1"
-        proof["original_hashes"] = {name: proof["hashes"][name]
-                                    for name in ("audit", "phase4") if name in proof["files"]}
-        audit_projection = {
-            "evidence_type": "redacted_apache_off_audit",
-            "case_id": case_id, "run_id": proof["run_id"], "uri": proof["uri"],
-            "rule_id": "1100399" if case_id.endswith("_sentinel") else "1100301",
-            "source_sha256": proof["original_hashes"]["audit"],
-        }
-        projections = {"audit": audit_projection}
-        if negative is not None:
-            proof["original_hashes"]["phase4"] = negative["source_sha256"]
-            audit_projection["transaction_id"] = negative["transaction_id"]
-            projections["phase4"] = negative
-        if case_id.endswith("_deny"):
-            source = [json.loads(line) for line in Path(proof["files"]["phase4"]).read_bytes().splitlines() if line.strip()]
-            event = next(e for e in source if e.get("uri") == proof["uri"] and str(e.get("rule_id")) == "1100301")
-            sanitized = sanitized_event(event)
-            if sanitized.get("transaction_id") != event.get("transaction_id"):
-                raise ValueError("Apache off transaction ID changed during redaction")
-            fields = ("uri", "rule_id", "transaction_id", "requested_action", "actual_action",
-                      "late_intervention_mode", "response_committed", "eos_seen", "reason")
-            projections["phase4"] = {field: event.get(field) for field in fields}
-            projections["phase4"]["transaction_id"] = sanitized["transaction_id"]
-            projections["phase4"]["source_sha256"] = proof["original_hashes"]["phase4"]
-        for name, projection in projections.items():
-            path = audit_path.parent / ("apache-off-" + name + "-projection.json")
-            serialized = json.dumps(projection, sort_keys=True) + "\n"
-            write_runtime_artifact_text_atomic(allowed_source_root, path, serialized, "Apache off metadata projection")
-            proof["files"][name] = str(path)
-            proof["hashes"][name] = hashlib.sha256(serialized.encode()).hexdigest()
-        verify(proof, case_id=case_id, run_id=str(row.get("run_id")),
-               authority=allowed_source_root, allow_collector_projection=True,
-               source_revision=row.get("source_revision"))
-        observation["apache_off_proof"] = proof
+        observation["apache_off_proof"] = collected_apache_off_proof(
+            row, connector, case_id, allowed_source_root, audit_path,
+        )
     aliases = case_alias_observations(
         connector, case_id, canonical_records, expectations, observation
     )

@@ -43,6 +43,7 @@ HTTPD_CONFIG = 'httpd.conf'
 EFFECTIVE_RULES = 'rules.conf'
 MIME_CLEAR_DIRECTIVE = 'modsecurity_rules "SecResponseBodyMimeTypesClear"'
 HTTPD_BINARY = 'bin/httpd'
+WIRE_READER = 'apache_h2_wire.py'
 
 
 
@@ -406,6 +407,21 @@ def validate_live_cleanup_gate(output, paths, rows):
             "native target cleanup was not observed before peer completion and follow-up")
 
 
+def validate_target_outcome(completed, reset, rows, scenario):
+    target = completed["target"]
+    if scenario in {"phase1", "phase2", "phase3"}:
+        require(target.get("curl_code") == 0 and target.get("status") == 403, "phase deny did not produce 403")
+    elif scenario in RESET_SCENARIOS:
+        require(reset is not None and target.get("status") == 200,
+                "server stream reset following target response not observed")
+    elif scenario in WIRE_SCENARIOS:
+        require(reset is None and target.get("status") == 200, "P4 target response did not end normally")
+    elif scenario == "client_cancel":
+        require(any(row.get("event") == "cancelled" and row.get("name") == "target" for row in rows), "client cancellation missing")
+    else:
+        require(target.get("curl_code") == 0 and target.get("status") == 200, "allowed/safe stream did not complete")
+
+
 def validate_bundle(output, case_id, paths):
     scenario = CASES[case_id]
     receipt = json.loads((output / "receipt.json").read_text())
@@ -424,24 +440,13 @@ def validate_bundle(output, case_id, paths):
     generic_scenario = {"allow": "streaming", "off": "streaming", "phase1": "multiplex", "phase2": "multiplex"}.get(
         scenario, scenario.replace("_", "-"))
     if scenario in WIRE_SCENARIOS:
-        wire = load_source(Path(__file__).with_name("apache_h2_wire.py"))
+        wire = load_source(Path(__file__).with_name(WIRE_READER))
         completed, reset, rows = wire.validate_wire(output, paths, scenario)
     else:
         rows = read_jsonl(output / client_artifact)
         completed, reset = client_completions(rows, paths, generic_scenario)
     DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)
-    target = completed["target"]
-    if scenario in {"phase1", "phase2", "phase3"}:
-        require(target.get("curl_code") == 0 and target.get("status") == 403, "phase deny did not produce 403")
-    elif scenario in RESET_SCENARIOS:
-        require(reset is not None and target.get("status") == 200,
-                "server stream reset following target response not observed")
-    elif scenario in WIRE_SCENARIOS:
-        require(reset is None and target.get("status") == 200, "P4 target response did not end normally")
-    elif scenario == "client_cancel":
-        require(any(row.get("event") == "cancelled" and row.get("name") == "target" for row in rows), "client cancellation missing")
-    else:
-        require(target.get("curl_code") == 0 and target.get("status") == 200, "allowed/safe stream did not complete")
+    validate_target_outcome(completed, reset, rows, scenario)
     proof = validate_native(output, paths, completed, scenario)
     if scenario in WIRE_SCENARIOS:
         proof["tls_alpn"] = "h2"
@@ -513,7 +518,7 @@ def run_host_requests(args, runtime, backend, client, state):
             state["process"] = subprocess.Popen([*argv, "-DFOREGROUND"], env=environment, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, pass_fds=(state["observer_fd"],))
             state["roles"] = HOST.observe_roles(state["process"], args.run_id, port, args.output, state["handles"])
             if scenario in WIRE_SCENARIOS:
-                wire = load_source(Path(__file__).with_name("apache_h2_wire.py"))
+                wire = load_source(Path(__file__).with_name(WIRE_READER))
                 wire.run_wire(port, runtime / TLS_CERTIFICATE, args.output, backend, paths, scenario)
             else:
                 command = protocol_command(args, runtime, client, port, scenario, paths)
@@ -561,7 +566,7 @@ def execute(args):
                     LIFECYCLE / "run-protocol-acceptance.py")
     use_wire = CASES[args.case_id] in WIRE_SCENARIOS
     if use_wire:
-        source_paths += (Path(__file__).with_name("apache_h2_wire.py"), FRAMEWORK / "tests/runners/native_h2_probe.py")
+        source_paths += (Path(__file__).with_name(WIRE_READER), FRAMEWORK / "tests/runners/native_h2_probe.py")
     source_hashes = {str(path.relative_to(FRAMEWORK)): digest(path) for path in source_paths}
     preflight(args.output)
     client = None if use_wire else build_client(args.curl_prefix, args.client_build_root)

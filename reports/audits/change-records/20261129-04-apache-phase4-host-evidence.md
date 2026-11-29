@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | `20261129-04-apache-phase4-host-evidence` |
 | UTC date | 2026-11-29 |
-| Framework delivery base revision | `5dd49e2443fb9bac4bac8e4654eec3eaa325107d` |
+| Framework delivery base revision | `ccc827686c20f4a7d7097edb148326e47b715129` |
 | Isolated diagnostic base revision | `aaf9eee82a78381c1b17ac7fd54705d059934e86` |
 
 ## Motivation and problem statement
@@ -73,7 +73,7 @@ The local run ledger records artifact admission, build identities, native host e
 
 ## Checks not run
 
-Hosted CI and Sonar quality analysis belong to delivery verification. Local Sonar checks are suspended for this task by explicit user instruction.
+Hosted CI and SonarQube Cloud have not yet run on the combined integration head. SonarQube Cloud analyzed the initial PR #209 head `89337234513c7fadf64deec27ba2db1e006ef235` on 2026-11-29 and reported 22 new issues (one vulnerability, 21 code smells) with a failed Quality Gate. Hosted scaffold lint also found a stale generated framework contract catalog. The local integration now includes the regenerated catalog, corrected API count assertions and focused source remediations. The combined commit has not yet been pushed; current-head Cloud and hosted CI results remain pending. Local Sonar checks remain suspended by explicit user instruction.
 
 ## Limitations and residual risk
 
@@ -81,7 +81,7 @@ Host proof applies to its recorded runtime, active rules and revision combinatio
 
 ## Final diff and review status
 
-The changes are local to the task delivery branch based on Framework master `5dd49e2443fb9bac4bac8e4654eec3eaa325107d`. The recorded native host diagnostics used the separate isolated candidate based on `aaf9eee82a78381c1b17ac7fd54705d059934e86`; their results apply to that recorded source combination. Final host validation on a clean delivery commit remains pending.
+The changes are local to the task delivery branch based on Framework master `ccc827686c20f4a7d7097edb148326e47b715129`. The recorded native host diagnostics used the separate isolated candidate based on `aaf9eee82a78381c1b17ac7fd54705d059934e86`; their results apply to that recorded source combination. Final host validation on a clean delivery commit remains pending.
 
 The Apache H1 selection maps current safe/minimal and strict catalogue aliases to existing native fixtures. It also appends two distinct opt-in off companions: a non-disruptive body sentinel (1100399) with the canonical deny removed and a late native deny (1100301). Both measure a prefix before EOS and probe an allowed follow-up on the same running host. The deny requires a failed client transfer containing only the visible prefix; the sentinel requires the complete body. Acceptance by the canonical collector remains a host-run validation gate. Empty-body deny is a separate possible precommit control; the progressive nonempty fixture is not a precommit proof.
 

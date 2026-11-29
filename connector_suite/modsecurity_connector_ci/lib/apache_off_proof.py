@@ -10,6 +10,7 @@ PREFIX = b"first-byte-prefix"
 BODY = PREFIX + b"no-crs-phase4-exec-sentinel"
 # tests.runners.runner_core.READY_BODY, written by the native materializer.
 READY_BODY = b"ready\n"
+TRANSACTION_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}"
 CASE_IDS = {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
 RAW_PROOF_FIELDS = frozenset({
     "schema_version", "case_id", "run_id", "uri", "mode", "authority_root",
@@ -49,7 +50,7 @@ def sentinel_witness(proof: dict, *, authority: Path, source_revision: str | Non
     if len(transactions) != 1:
         raise ValueError("Apache off sentinel audit transaction is ambiguous")
     transaction = transactions.pop()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}", transaction):
+    if not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
         raise ValueError("Apache off sentinel audit transaction is invalid")
     window_path = audit_path.parent / "request-window.json"
     window, window_raw = _sentinel_window(proof, window_path, authority, source_revision)
@@ -70,14 +71,14 @@ def sentinel_witness(proof: dict, *, authority: Path, source_revision: str | Non
         if not isinstance(event, dict):
             raise ValueError("Apache off sentinel native event must be an object")
         tx, uri = event.get("transaction_id"), event.get("uri")
-        if (not isinstance(tx, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}", tx)
+        if (not isinstance(tx, str) or not re.fullmatch(TRANSACTION_ID_PATTERN, tx)
                 or not isinstance(uri, str) or len(uri) > 8192):
             raise ValueError("Apache off sentinel native event identity is invalid")
-        bindings.append(dict(uri_sha256=digest(uri.encode()), transaction_sha256=digest(tx.encode())))
-    witness = dict(evidence_type="apache_off_sentinel_negative_v1", uri=proof["uri"],
-                   transaction_id=transaction, source_sha256=digest(raw),
-                   request_window=str(window_path), request_window_sha256=digest(window_raw),
-                   event_bindings=bindings)
+        bindings.append({"uri_sha256": digest(uri.encode()), "transaction_sha256": digest(tx.encode())})
+    witness = {"evidence_type": "apache_off_sentinel_negative_v1", "uri": proof["uri"],
+               "transaction_id": transaction, "source_sha256": digest(raw),
+               "request_window": str(window_path), "request_window_sha256": digest(window_raw),
+               "event_bindings": bindings}
     _verify_sentinel_witness(proof, witness, authority, source_revision)
     return witness
 
@@ -97,7 +98,7 @@ def _sentinel_window(proof: dict, path: Path, authority: Path,
         raise ValueError("Apache off sentinel window belongs to another source revision")
     case = Path(__file__).resolve().parents[3] / "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_sentinel.yaml"
     _validate_request_window(window, path, authority,
-                            dict(case_id=proof["case_id"], run_id=proof["run_id"], source_revision=source),
+                            {"case_id": proof["case_id"], "run_id": proof["run_id"], "source_revision": source},
                             case, completed=True)
     log = Path(window["event_log"])
     if (log != path.parent / "phase4.log" or any(p.is_symlink() for p in (log, *log.parents))
@@ -114,7 +115,7 @@ def _verify_sentinel_witness(proof: dict, witness: dict, authority: Path,
             or witness.get("evidence_type") != "apache_off_sentinel_negative_v1"
             or witness.get("uri") != proof["uri"]
             or not isinstance(witness.get("transaction_id"), str)
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}", witness["transaction_id"])):
+            or not re.fullmatch(TRANSACTION_ID_PATTERN, witness["transaction_id"])):
         raise ValueError("Apache off sentinel negative witness identity differs")
     _, window_raw = _sentinel_window(proof, Path(witness["request_window"]), authority, source_revision)
     if digest(window_raw) != witness["request_window_sha256"]:
@@ -133,12 +134,23 @@ def _verify_sentinel_witness(proof: dict, witness: dict, authority: Path,
             raise ValueError("Apache off sentinel has a native target intervention")
 
 
-def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = None,
-           allow_collector_projection: bool = False, source_revision: str | None = None) -> None:
+def _verify_identity(proof: dict, case_id: str, run_id: str,
+                     allow_collector_projection: bool) -> None:
     if not isinstance(proof, dict) or set(proof) - RAW_PROOF_FIELDS - PROJECTION_FIELDS:
         raise ValueError("Apache off proof contains unapproved fields")
     if not RAW_PROOF_FIELDS <= proof.keys():
         raise ValueError("Apache off proof fields missing")
+    _verify_projection(proof, allow_collector_projection)
+    if (proof.get("schema_version") != 1 or proof.get("case_id") != case_id
+            or proof.get("run_id") != run_id or proof.get("mode") != "off"
+            or case_id not in CASE_IDS):
+        raise ValueError("Apache off proof identity mismatch")
+    expected_uri = "/apache-phase4/off-" + ("sentinel" if case_id.endswith("_sentinel") else "deny")
+    if proof.get("uri") != expected_uri:
+        raise ValueError("Apache off target URI mismatch")
+
+
+def _verify_projection(proof: dict, allow_collector_projection: bool) -> None:
     projection_fields = PROJECTION_FIELDS
     if not allow_collector_projection and projection_fields.intersection(proof):
         raise ValueError("raw Apache off ingress cannot supply collector projections")
@@ -151,13 +163,10 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
             or not isinstance(proof["original_hashes"], dict)
             or set(proof["original_hashes"]) - {"audit", "phase4"}):
         raise ValueError("Apache off projection contains unapproved fields")
-    if (proof.get("schema_version") != 1 or proof.get("case_id") != case_id
-            or proof.get("run_id") != run_id or proof.get("mode") != "off"
-            or case_id not in CASE_IDS):
-        raise ValueError("Apache off proof identity mismatch")
-    expected_uri = "/apache-phase4/off-" + ("sentinel" if case_id.endswith("_sentinel") else "deny")
-    if proof.get("uri") != expected_uri:
-        raise ValueError("Apache off target URI mismatch")
+
+
+def _authority_root(proof: dict, authority: Path | None,
+                    allow_collector_projection: bool) -> Path:
     if authority is None:
         if not allow_collector_projection or proof.get("projection_version") != 1:
             raise ValueError("raw Apache off proof requires explicit source authority")
@@ -169,6 +178,22 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
     if any(path.is_symlink() for path in (root, *root.parents)):
         raise ValueError("Apache off proof authority has a symlink ancestor")
     root = root.resolve()
+    return root
+
+
+def _artifact_path(value: str, root: Path) -> Path:
+    path = Path(value)
+    if not path.is_absolute() or not path.is_relative_to(root) or not path.resolve().is_relative_to(root):
+        raise ValueError("Apache off artifact escaped authority")
+    for ancestor in (path, *path.parents):
+        if ancestor.is_symlink():
+            raise ValueError("Apache off artifact symlink")
+        if ancestor == root:
+            break
+    return path
+
+
+def _read_artifacts(proof: dict, case_id: str, root: Path) -> tuple[dict, dict]:
     required = {"prefix_snapshot", "paused", "paused_receipt", "release", "body",
                 "status", "client_exit", "followup_body", "followup_status", "audit"}
     if case_id.endswith("_deny"):
@@ -181,18 +206,15 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
         raise ValueError("Apache off proof files missing")
     paths, data = {}, {}
     for name, value in files.items():
-        p = Path(value)
-        if not p.is_absolute() or not p.is_relative_to(root) or not p.resolve().is_relative_to(root):
-            raise ValueError("Apache off artifact escaped authority")
-        for ancestor in (p, *p.parents):
-            if ancestor.is_symlink():
-                raise ValueError("Apache off artifact symlink")
-            if ancestor == root:
-                break
-        raw = p.read_bytes()
+        path = _artifact_path(value, root)
+        raw = path.read_bytes()
         if digest(raw) != hashes.get(name):
             raise ValueError("Apache off artifact digest mismatch")
-        paths[name], data[name] = p, raw
+        paths[name], data[name] = path, raw
+    return paths, data
+
+
+def _verify_pause(proof: dict, paths: dict, data: dict) -> None:
     paused = json.loads(data["paused"])
     receipt = json.loads(data["paused_receipt"])
     if (paused.get("upstream_paused") is not True or paused.get("upstream_eos_sent") is not False
@@ -205,16 +227,20 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
             or paths["paused_receipt"].stat().st_mtime_ns >= paths["release"].stat().st_mtime_ns
             or paths["prefix_snapshot"].stat().st_mtime_ns >= paths["release"].stat().st_mtime_ns):
         raise ValueError("Apache off first byte did not precede release")
+
+
+def _verify_client(proof: dict, data: dict, sentinel: bool) -> None:
     if data["status"].strip() != b"200" or data["followup_status"].strip() != b"200":
         raise ValueError("Apache off client status differs")
     if (data["followup_body"] != READY_BODY
             or proof.get("expected_followup_sha256") != digest(READY_BODY)):
         raise ValueError("Apache off followup entity differs")
-    sentinel = case_id.endswith("_sentinel")
     if (data["body"] != (BODY if sentinel else PREFIX)
             or (int(data["client_exit"].strip()) == 0) != sentinel):
         raise ValueError("Apache off client bytes or completion differ")
-    rule = "1100399" if sentinel else "1100301"
+
+
+def _verify_audit(proof: dict, data: dict, case_id: str, run_id: str, rule: str) -> dict | str:
     if proof.get("projection_version") == 1:
         audit = json.loads(data["audit"])
         if (audit.get("evidence_type") != "redacted_apache_off_audit"
@@ -229,36 +255,63 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
         if not any(f'[id "{rule}"]' in block and request_line.search(block)
                    for block in blocks):
             raise ValueError("Apache off audit target/rule missing")
+    return audit
+
+
+def _verify_sentinel(proof: dict, data: dict, audit: dict | str, root: Path,
+                     source_revision: str | None) -> None:
+    if proof.get("projection_version") == 1:
+        if "phase4" not in data:
+            raise ValueError("Apache off sentinel negative witness missing")
+        witness = json.loads(data["phase4"])
+        _verify_sentinel_witness(proof, witness, root, source_revision)
+        if (witness["source_sha256"] != proof["original_hashes"].get("phase4")
+                or witness["transaction_id"] != audit.get("transaction_id")):
+            raise ValueError("Apache off sentinel negative source binding differs")
+    else:
+        sentinel_witness(proof, authority=root, source_revision=source_revision)
+
+
+def _verify_event_identities(events: list, proof: dict) -> None:
+    for event in events:
+        tx = event.get("transaction_id")
+        if not isinstance(tx, str) or not re.fullmatch(TRANSACTION_ID_PATTERN, tx):
+            raise ValueError("Apache off transaction ID must be bounded metadata")
+    if proof.get("projection_version") == 1 and not all(
+            e.get("source_sha256") == proof.get("original_hashes", {}).get("phase4")
+            for e in events):
+        raise ValueError("Apache off redacted event source binding differs")
+
+
+def _verify_deny(proof: dict, data: dict, rule: str) -> None:
+    events = [json.loads(line) for line in data["phase4"].splitlines() if line.strip()]
+    _verify_event_identities(events, proof)
+    target_events = [e for e in events if e.get("uri") == proof["uri"]]
+    if len(target_events) != 1:
+        raise ValueError("Apache off requires exactly one native target decision")
+    event = target_events[0]
+    if sum(e.get("transaction_id") == event["transaction_id"] for e in events) != 1:
+        raise ValueError("Apache off target transaction has multiple native decisions")
+    if not (str(event.get("rule_id")) == rule
+            and event.get("requested_action") == "deny"
+            and event.get("actual_action") == "deny" and event.get("late_intervention_mode") == "off"
+            and event.get("response_committed") is True and event.get("eos_seen") is True
+            and event.get("reason") == "native_phase4_mode_off"):
+        raise ValueError("Apache off native late deny missing")
+
+
+def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = None,
+           allow_collector_projection: bool = False, source_revision: str | None = None) -> None:
+    """Validate original artifacts and the mode-specific native decision contract."""
+    _verify_identity(proof, case_id, run_id, allow_collector_projection)
+    root = _authority_root(proof, authority, allow_collector_projection)
+    paths, data = _read_artifacts(proof, case_id, root)
+    _verify_pause(proof, paths, data)
+    sentinel = case_id.endswith("_sentinel")
+    _verify_client(proof, data, sentinel)
+    rule = "1100399" if sentinel else "1100301"
+    audit = _verify_audit(proof, data, case_id, run_id, rule)
     if sentinel:
-        if proof.get("projection_version") == 1:
-            if "phase4" not in data:
-                raise ValueError("Apache off sentinel negative witness missing")
-            witness = json.loads(data["phase4"])
-            _verify_sentinel_witness(proof, witness, root, source_revision)
-            if (witness["source_sha256"] != proof["original_hashes"].get("phase4")
-                    or witness["transaction_id"] != audit.get("transaction_id")):
-                raise ValueError("Apache off sentinel negative source binding differs")
-        else:
-            sentinel_witness(proof, authority=root, source_revision=source_revision)
-    if not sentinel:
-        events = [json.loads(line) for line in data["phase4"].splitlines() if line.strip()]
-        for event in events:
-            tx = event.get("transaction_id")
-            if not isinstance(tx, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}", tx):
-                raise ValueError("Apache off transaction ID must be bounded metadata")
-        if proof.get("projection_version") == 1 and not all(
-                e.get("source_sha256") == proof.get("original_hashes", {}).get("phase4")
-                for e in events):
-            raise ValueError("Apache off redacted event source binding differs")
-        target_events = [e for e in events if e.get("uri") == proof["uri"]]
-        if len(target_events) != 1:
-            raise ValueError("Apache off requires exactly one native target decision")
-        event = target_events[0]
-        if sum(e.get("transaction_id") == event["transaction_id"] for e in events) != 1:
-            raise ValueError("Apache off target transaction has multiple native decisions")
-        if not (str(event.get("rule_id")) == rule
-                and event.get("requested_action") == "deny"
-                and event.get("actual_action") == "deny" and event.get("late_intervention_mode") == "off"
-                and event.get("response_committed") is True and event.get("eos_seen") is True
-                and event.get("reason") == "native_phase4_mode_off"):
-            raise ValueError("Apache off native late deny missing")
+        _verify_sentinel(proof, data, audit, root, source_revision)
+    else:
+        _verify_deny(proof, data, rule)

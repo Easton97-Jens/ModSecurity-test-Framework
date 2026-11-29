@@ -146,6 +146,85 @@
       "catalogs": [
         "no-crs-baseline"
       ],
+      "display_name": "Apache H1 off deny",
+      "expectation": {
+        "action": "deny",
+        "http_status": 200,
+        "kind": "intervention",
+        "rule_ids": [
+          1100301
+        ]
+      },
+      "framework_test_id": "no-crs-baseline:apache_phase4_off_deny",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "phase4",
+        "phase4_rule_evaluation",
+        "response_body_incremental_ingest"
+      ],
+      "scenario_category": "full-lifecycle-apache-off",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
+        "no-crs-baseline"
+      ],
+      "display_name": "Apache H1 off sentinel",
+      "expectation": {
+        "conditions": [
+          {
+            "http_status": 200,
+            "kind": "http_status"
+          },
+          {
+            "kind": "rule_match",
+            "rule_ids": [
+              1100399
+            ]
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "no-crs-baseline:apache_phase4_off_sentinel",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "phase4",
+        "phase4_rule_evaluation",
+        "response_body_incremental_ingest"
+      ],
+      "scenario_category": "full-lifecycle-apache-off",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
+        "no-crs-baseline"
+      ],
       "display_name": "Reject nonzero body size with null data at the adapter boundary",
       "expectation": {
         "http_status": 500,
@@ -11349,6 +11428,86 @@
         {
           "kind": "yaml_case",
           "path": "tests/cases/negative-pass-through/v3_request_headers_names_pass_no_match.yaml"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": "apache",
+        "declared_status": "pending",
+        "portable": false,
+        "requires_crs": null
+      },
+      "area": null,
+      "catalogs": [
+        "framework-yaml"
+      ],
+      "display_name": "Apache off mode deny companion",
+      "expectation": {
+        "conditions": [
+          {
+            "action": "deny",
+            "http_status": 200,
+            "kind": "intervention",
+            "rule_ids": [
+              1100301
+            ]
+          },
+          {
+            "kind": "transport",
+            "state": "connection_aborted"
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "yaml:tests:cases:no-crs-baseline:connector-specific:apache:apache_phase4_off_deny",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [],
+      "scenario_category": "apache-phase4-response",
+      "sources": [
+        {
+          "kind": "yaml_case",
+          "path": "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_deny.yaml"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": "apache",
+        "declared_status": "pending",
+        "portable": false,
+        "requires_crs": null
+      },
+      "area": null,
+      "catalogs": [
+        "framework-yaml"
+      ],
+      "display_name": "Apache off mode sentinel companion",
+      "expectation": {
+        "conditions": [
+          {
+            "http_status": 200,
+            "kind": "http_status"
+          },
+          {
+            "kind": "rule_match",
+            "rule_ids": [
+              1100399
+            ]
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "yaml:tests:cases:no-crs-baseline:connector-specific:apache:apache_phase4_off_sentinel",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [],
+      "scenario_category": "apache-phase4-response",
+      "sources": [
+        {
+          "kind": "yaml_case",
+          "path": "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_sentinel.yaml"
         }
       ]
     },
