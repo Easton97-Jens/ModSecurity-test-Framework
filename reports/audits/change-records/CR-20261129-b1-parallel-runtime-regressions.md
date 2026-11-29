@@ -31,6 +31,8 @@ Keeping the probe only in external task evidence would leave no maintained regre
 
 Add an on-demand Python test with a C fixture that includes the selected Common runtime and links real libModSecurity. The fixture pauses one native callback, then requires an independent transaction to finish before release. It also runs 96 concurrent blocked transactions and exercises live-pointer response-companion lease ownership. Python checks event link continuity after the threads finish. Existing extraction helpers select the event mutex or legacy operation lock from actual source and preserve assertions and negative controls. Envoy tests use a test-local gate interface when available and the legacy engine mutex otherwise; the new overlap test skips only the older bridge.
 
+The closed native compile inventory also includes the new C probe. Its capture command defines `RUNTIME_SOURCE` from the admitted Parent checkout, retaining exact source-set equality, a real object for each source and the existing warning contract. An offline command-routing test verifies this selected include and the Framework source operand.
+
 The new B1 overlap and lease expectations require the Parent B1 runtime and must be reviewed with its companion PR. Existing Framework tests remain compatible with the current Parent baseline. The Parent Framework pin remains unchanged; merging either PR does not imply integration of the other.
 
 ## Changed files and tests
@@ -39,6 +41,7 @@ The new B1 overlap and lease expectations require the Parent B1 runtime and must
 - Updated `test_runtime_event_sink_failures.py`, `test_runtime_response_observation_policy.py`, `test_runtime_rule_delivery_failure.py`, `test_runtime_trusted_provenance.py` and `test_i09_common_routes.py` in the same directory.
 - Updated `connector_suite/adapters/envoy/ext_proc/internal/processor/common_runtime_engine_test.go`.
 - Generated `connector_suite/config/testing/active-cases.json` bindings and `connector_suite/reports/testing/test-selection-archive.generated.json` through the native generators.
+- Updated `ci/checks/analysis/native-cfamily-recipes.py`, `prepare-sonar-cfamily.py` and `tests/security_regression/test_sonar_analysis_contract.py` for the new native unit.
 - This English/German Change Record pair.
 
 ## Commands and results
@@ -56,6 +59,8 @@ Focused tests used explicit `TEST_ROOT`, `CONNECTOR_ROOT`, `CONNECTOR_REVISION`,
 | Inventory binding and archive generator `--check` after regeneration | 0 | Both passed; default selection retained 100 cases / 80 executions | Framework task worktree |
 | `make check-documentation` | 0 | Links, bilingual variable docs, repository paths and Change Records passed | Framework task worktree |
 | `git diff --check` on the test slices | 0 | No whitespace errors | Framework task worktree |
+
+Follow-up native-capture validation passed all 10 `NativeAnalysisBoundaryTests` and compiled the actual probe against the selected Parent B1 source with C17 and `-Wall -Wextra -Werror`. The complete offline contract module ran 21 tests: 14 passed and seven YAML tests could not execute because the task environment lacks PyYAML. No local Sonar scanner or preparation workflow was run. The remote CI capture and Cloud gate must be observed at the follow-up head.
 
 The test-slice owners observed these results and reported them during the coordinated task. Six inventory maintenance tests also passed after regeneration.
 

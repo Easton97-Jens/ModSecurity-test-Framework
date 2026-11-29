@@ -31,6 +31,8 @@ Ein ausschließlich externer Probe als Aufgabenevidence hinterließe keine gepfl
 
 Ein Python-Test auf Abruf mit C-Fixture bindet die ausgewählte Common-Laufzeit ein und verknüpft echte libModSecurity. Das Fixture pausiert einen nativen Callback und verlangt, dass eine unabhängige Transaktion vor dessen Freigabe abschließt. Es führt außerdem 96 parallele blockierte Transaktionen aus und prüft Response-Companion-Lease-Besitz mit einem aktiven nativen Zeiger. Python prüft nach Abschluss der Threads die Kontinuität der Ereignisverknüpfungen. Bestehende Extraktionshelfer wählen anhand der tatsächlichen Quelle den Ereignis-Mutex oder die bisherige Operationssperre; Assertions und Negativkontrollen bleiben erhalten. Envoy-Tests nutzen bei Verfügbarkeit eine testlokale Transaktionssperren-Schnittstelle, sonst den bisherigen Engine-Mutex. Nur der neue Überlappungstest wird für die ältere Bridge übersprungen.
 
+Das geschlossene native Compile-Inventar enthält außerdem den neuen C-Probe. Sein Erfassungsbefehl definiert `RUNTIME_SOURCE` aus dem zugelassenen Parent-Checkout. Die exakte Gleichheit der Quellmenge, ein echtes Objekt je Quelle und der bestehende Warnungsvertrag bleiben erhalten. Ein Offline-Test der Befehlsweitergabe prüft diese ausgewählte Einbindung und den Framework-Quelloperanden.
+
 Die neuen B1-Überlappungs- und Lease-Erwartungen benötigen die Parent-B1-Laufzeit und müssen mit ihrem begleitenden PR geprüft werden. Bestehende Framework-Tests bleiben mit der bisherigen Parent-Basis kompatibel. Der Parent-Framework-Pin bleibt unverändert; der Merge eines PRs integriert den anderen nicht automatisch.
 
 ## Geänderte Dateien und Tests
@@ -39,6 +41,7 @@ Die neuen B1-Überlappungs- und Lease-Erwartungen benötigen die Parent-B1-Laufz
 - Angepasst: `test_runtime_event_sink_failures.py`, `test_runtime_response_observation_policy.py`, `test_runtime_rule_delivery_failure.py`, `test_runtime_trusted_provenance.py` und `test_i09_common_routes.py` im selben Verzeichnis.
 - Angepasst: `connector_suite/adapters/envoy/ext_proc/internal/processor/common_runtime_engine_test.go`.
 - Durch native Generatoren aktualisierte Bindungen in `connector_suite/config/testing/active-cases.json` und `connector_suite/reports/testing/test-selection-archive.generated.json`.
+- Angepasst: `ci/checks/analysis/native-cfamily-recipes.py`, `prepare-sonar-cfamily.py` und `tests/security_regression/test_sonar_analysis_contract.py` für die neue native Einheit.
 - Dieses englisch-deutsche Change-Record-Paar.
 
 ## Befehle und Ergebnisse
@@ -56,6 +59,8 @@ Die fokussierten Tests verwendeten explizite Werte für `TEST_ROOT`, `CONNECTOR_
 | Inventarbindungen und Archivgenerator `--check` nach Neuerzeugung | 0 | Beide bestanden; Standardauswahl weiterhin 100 Fälle / 80 Ausführungen | Framework-Aufgabenworktree |
 | `make check-documentation` | 0 | Links, zweisprachige Variablendokumentation, Repository-Pfade und Change Records bestanden | Framework-Aufgabenworktree |
 | `git diff --check` für die Teständerungen | 0 | Keine Whitespace-Fehler | Framework-Aufgabenworktree |
+
+Die nachfolgende Prüfung der nativen Compile-Erfassung bestand alle 10 `NativeAnalysisBoundaryTests` und kompilierte den tatsächlichen Probe gegen die ausgewählte Parent-B1-Quelle mit C17 und `-Wall -Wextra -Werror`. Das vollständige Offline-Vertragsmodul führte 21 Tests aus: 14 bestanden; sieben YAML-Tests konnten wegen fehlendem PyYAML in der Aufgaben-Testumgebung nicht ausgeführt werden. Ein lokaler Sonar-Scanner oder Vorbereitungslauf wurde nicht ausgeführt. Die entfernte CI-Erfassung und das Cloud-Gate müssen am nachfolgenden Head beobachtet werden.
 
 Die Verantwortlichen der Teständerungen haben diese Ergebnisse beobachtet und während der koordinierten Aufgabe berichtet. Sechs Inventar-Wartungstests bestanden ebenfalls nach der Neuerzeugung.
 
