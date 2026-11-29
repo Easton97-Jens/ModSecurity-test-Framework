@@ -64,7 +64,7 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
                                      'Target value: "first-by" (Variable: RESPONSE_BODY)', 'Rule returned 0.']
                     if scenario == "limit_reject":
                         messages += ["Response body limit is marked to reject"]
-                        events = [{"transaction_id": "/target", "event": "body_limit", "body_limit_outcome": "reject",
+                        events = [{"transaction_id": "/target", "event": "body_limit", "phase": "response_body", "rule_id": "", "body_limit_outcome": "reject",
                                    "response_committed": True, "actual_action": "abort_connection", "requested_action": "deny", "http_status": 403}]
                     debug = "".join(f"[native-id] [/target] [9] {line}\n" for line in messages)
                     (output / "engine-debug.log").write_text(debug)
@@ -75,6 +75,40 @@ class ApacheH2AcceptanceTests(unittest.TestCase):
                     (output / "engine-debug.log").write_text(debug.replace("[/target]", "[/foreign]"))
                     with self.assertRaises(ValueError):
                         RUNNER.validate_engine_limit(output, paths, scenario)
+
+    def test_native_limit_rejects_wrong_phase_rule_and_target_contradictions(self):
+        limit = {"transaction_id": "/target", "event": "body_limit", "phase": "response_body", "rule_id": "",
+                 "body_limit_outcome": "reject", "response_committed": True, "actual_action": "abort_connection",
+                 "requested_action": "deny", "http_status": 403}
+        marker = {"event": "rule_match", "rule_id": "1199101", "phase": "request_headers",
+                  "requested_action": "allow", "actual_action": "allow"}
+        RUNNER.validate_limit_native_events([marker, limit], [limit])
+        for key, wrong in (("phase", 2), ("phase", "request_body"), ("phase", "response_headers"),
+                           ("phase", None), ("rule_id", "1199204"), ("rule_id", None), ("rule_id", 0)):
+            with self.subTest(key=key, wrong=wrong), self.assertRaises(ValueError):
+                changed = dict(limit, **{key: wrong})
+                RUNNER.validate_limit_native_events([changed], [changed])
+        for changed in (dict(marker, rule_id="1199204"), dict(marker, phase="response_body"),
+                        dict(marker, actual_action="log_only"), dict(marker, requested_action="deny"),
+                        dict(marker, event="phase4_intervention"), dict(marker, event="connector_error"),
+                        {"event": "rule_match", "rule_id": "1199204", "phase": "response_body",
+                         "requested_action": "deny", "actual_action": "log_only"}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                RUNNER.validate_limit_native_events([marker, limit, changed], [limit])
+        with tempfile.TemporaryDirectory(prefix="apache-limit-conflict-") as root:
+            output = Path(root)
+            messages = ["Appending response body: 7 bytes. Limit set to: 8", "Starting phase RESPONSE_BODY.",
+                        "Response body limit is marked to reject"]
+            (output / "engine-debug.log").write_text("".join(f"[native-id] [/target] [9] {line}\n" for line in messages))
+            def verify(events):
+                (output / "native-events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in events))
+                RUNNER.validate_engine_limit(output, {"target": "/target"}, "limit_reject")
+            verify([limit])
+            for changed in (dict(limit, phase=2), dict(limit, rule_id="1199204")):
+                with self.subTest(changed=changed), self.assertRaises(ValueError):
+                    verify([changed])
+            with self.assertRaises(ValueError):
+                verify([limit, dict(limit, actual_action="log_only")])
 
     def test_curl_denies_keep_original_completion_requirement(self):
         completed = {"target": {"status": 403, "transport_end": "end_stream", "curl_code": 18}}

@@ -503,11 +503,26 @@ def validate_request_entity(output, paths, rows, scenario):
             and target.get("request_eos") is True, "legitimate upstream POST entity/EOS differs")
 
 
+def validate_limit_native_events(events, limits):
+    marker_phases = {"1199101": "request_headers", "1199102": "request_body"}
+    for event in events:
+        if event in limits:
+            require(event.get("phase") == "response_body" and event.get("rule_id") == "",
+                    "native limit must be P4 without a rule match")
+            continue
+        require(event.get("event") == "rule_match"
+                and event.get("phase") == marker_phases.get(str(event.get("rule_id")))
+                and str(event.get("rule_id")) in marker_phases
+                and event.get("requested_action") == event.get("actual_action") == "allow",
+                "contradictory native target event in limit fixture")
+
+
 def validate_engine_limit(output, paths, scenario):
     verifier = load_source(Path(__file__).with_name("apache_engine_limit_proof.py"))
     lines, appends = verifier.engine_messages(HOST.bounded_capture(output / "engine-debug.log"), paths["target"])
     events = [row for row in read_jsonl(output / EVENTS_LOG) if row.get("transaction_id") == paths["target"]]
     limits = [row for row in events if row.get("event") == "body_limit"]
+    validate_limit_native_events(events, limits)
     interventions = [row for row in events if row.get("requested_action") == "deny"]
     if scenario == "limit_reject":
         require(any("limit is marked to reject" in line for line in lines), "native Reject cause missing")
