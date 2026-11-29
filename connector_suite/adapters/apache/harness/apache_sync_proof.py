@@ -115,6 +115,9 @@ def finalize(args: argparse.Namespace) -> None:
         raise ValueError("late deny requires an original client observation")
     if observation.is_file():
         payload["client_observation"] = late_client_observation(log, files, root)
+    if args.mode == "off" and args.case_id.endswith("_deny"):
+        from modsecurity_connector_ci.lib.apache_off_proof import deny_witness
+        payload["native_request_witness"] = deny_witness(payload, authority=root)
     write_json(log / "apache-off-proof.json", payload)
 
 

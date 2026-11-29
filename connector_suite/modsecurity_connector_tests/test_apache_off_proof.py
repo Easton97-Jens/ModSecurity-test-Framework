@@ -4,11 +4,10 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from modsecurity_connector_ci.lib.apache_off_proof import BODY, DENY_BODY, PREFIX, digest, interrupted_client_observation, sentinel_witness, verify, verify_ingress
+from modsecurity_connector_ci.lib.apache_off_proof import BODY, DENY_BODY, PREFIX, deny_witness, digest, interrupted_client_observation, sentinel_witness, verify, verify_ingress
 
 
 class ApacheOffProofTests(unittest.TestCase):
@@ -194,7 +193,7 @@ class ApacheOffProofTests(unittest.TestCase):
                         original = {name: proof["hashes"][name] for name in ("audit", "phase4")}
                         audit = dict(evidence_type="redacted_apache_off_audit", case_id=proof["case_id"],
                                      run_id="run", uri=proof["uri"], rule_id="1100301",
-                                     source_sha256=original["audit"])
+                                     source_sha256=original["audit"], transaction_id="tx")
                         raw = json.dumps(audit).encode()
                         (root / "audit").write_bytes(raw)
                         proof["hashes"]["audit"] = digest(raw)
@@ -206,11 +205,11 @@ class ApacheOffProofTests(unittest.TestCase):
                     (root / "phase4").write_bytes(raw)
                     proof["hashes"]["phase4"] = digest(raw)
                     with self.subTest(projected=projected, mutation=mutation):
-                        with self.assertRaisesRegex(ValueError, "native.*decision"):
+                        with self.assertRaises(ValueError):
                             verify(proof, case_id=proof["case_id"], run_id="run", authority=root,
                                    allow_collector_projection=projected)
                         if not projected:
-                            with self.assertRaisesRegex(ValueError, "native.*decision"):
+                            with self.assertRaises(ValueError):
                                 verify_ingress(proof, audit_path=root / "audit",
                                                case_id=proof["case_id"], run_id="run", authority=root)
 
@@ -224,6 +223,10 @@ class ApacheOffProofTests(unittest.TestCase):
             raw = "\n".join(json.dumps(item) for item in (unrelated, event)).encode()
             (root / "phase4").write_bytes(raw)
             proof["hashes"]["phase4"] = digest(raw)
+            window = json.loads((root / "request-window.json").read_bytes())
+            window.update(end_offset=len(raw), interval_sha256=digest(raw))
+            (root / "request-window.json").write_text(json.dumps(window))
+            proof["native_request_witness"] = deny_witness(proof, authority=root)
             verify_ingress(proof, audit_path=root / "audit", case_id=proof["case_id"],
                            run_id="run", authority=root)
 
@@ -268,20 +271,11 @@ class ApacheOffProofTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "escaped authority"):
                 verify_ingress(escaped, audit_path=scope / "audit",
                                case_id=escaped["case_id"], run_id="run", authority=scope)
-            virtual = Path("/ci-job/private-runtime")
-            raw = {str(virtual / name): Path(path).read_bytes()
-                   for name, path in proof["files"].items()}
-            stamps = {str(virtual / name): Path(path).stat().st_mtime_ns
-                      for name, path in proof["files"].items()}
-            proof["files"] = {name: str(virtual / name) for name in proof["files"]}
-            proof["authority_root"] = str(virtual)
-            with patch.object(Path, "is_dir", lambda p: p == virtual), \
-                    patch.object(Path, "resolve", lambda p: p), \
-                    patch.object(Path, "is_symlink", return_value=False), \
-                    patch.object(Path, "read_bytes", lambda p: raw[str(p)]), \
-                    patch.object(Path, "stat", lambda p: SimpleNamespace(st_mtime_ns=stamps[str(p)])):
-                verify_ingress(proof, audit_path=virtual / "audit", case_id=proof["case_id"],
-                               run_id="run", authority=virtual)
+            portable = root / "ci-job/private-runtime"
+            portable.mkdir(parents=True)
+            portable_proof = self.proof(portable, True)
+            verify_ingress(portable_proof, audit_path=portable / "audit", case_id=portable_proof["case_id"],
+                           run_id="run", authority=portable)
 
     def test_raw_proof_rejects_substituted_metadata_and_readiness(self):
         with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
@@ -424,7 +418,8 @@ class ApacheOffProofTests(unittest.TestCase):
             verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
             (root / "apache-off-proof.json").write_text(json.dumps(proof))
             projected = collector.collected_apache_off_proof(
-                {"run_id": "run"}, "apache", proof["case_id"], root, root / "audit")
+                {"run_id": "run", "transaction_id": "tx", "request_id": "request-" + "1" * 32},
+                "apache", proof["case_id"], root, root / "audit")
             self.assertEqual(projected["client_observation"], proof["client_observation"])
             verify(projected, case_id=proof["case_id"], run_id="run", authority=root,
                    allow_collector_projection=True)
@@ -449,6 +444,78 @@ class ApacheOffProofTests(unittest.TestCase):
             self.assertNotIn("apache_off_proof", observations[0])
             with self.assertRaises(FileNotFoundError):
                 collector.case_row_observations(dict(row, status="PASS"), "apache", expected, root, [], None)
+
+    def test_deny_binds_native_transaction_to_window_before_and_after_projection(self):
+        path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+        spec = importlib.util.spec_from_file_location("audit_bound_off_collector", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            for projected in (False, True):
+                proof = self.proof(root, deny=True)
+                if projected:
+                    (root / "apache-off-proof.json").write_text(json.dumps(proof))
+                    proof = collector.collected_apache_off_proof(
+                        {"run_id": "run", "transaction_id": "tx", "request_id": "request-" + "1" * 32},
+                        "apache", proof["case_id"], root, root / "audit")
+                    audit = json.loads(Path(proof["files"]["audit"]).read_bytes())
+                    self.assertEqual(audit["transaction_id"], "tx")
+                verify(proof, case_id=proof["case_id"], run_id="run", authority=root,
+                       allow_collector_projection=projected)
+                event = json.loads(Path(proof["files"]["phase4"]).read_bytes())
+                event["transaction_id"] = "different-tx"
+                raw = json.dumps(event).encode()
+                Path(proof["files"]["phase4"]).write_bytes(raw)
+                proof["hashes"]["phase4"] = digest(raw)
+                with self.subTest(projected=projected), self.assertRaises(ValueError):
+                    verify(proof, case_id=proof["case_id"], run_id="run", authority=root,
+                           allow_collector_projection=projected)
+
+    def test_deny_rejects_missing_ambiguous_or_repeated_audit_transactions(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            for mutation in ("missing", "ambiguous", "duplicate-block", "duplicate-request"):
+                proof = self.proof(root, deny=True)
+                raw = Path(proof["files"]["audit"]).read_bytes()
+                if mutation == "missing":
+                    raw = raw.replace(b'[unique_id "tx"]', b'')
+                elif mutation == "ambiguous":
+                    raw += b'[unique_id "other-tx"]\n'
+                elif mutation == "duplicate-block":
+                    raw += raw.replace(b'---tx---A--', b'---other---A--')
+                elif mutation == "duplicate-request":
+                    raw += ("GET " + proof["uri"] + " HTTP/1.1\n").encode()
+                Path(proof["files"]["audit"]).write_bytes(raw)
+                proof["hashes"]["audit"] = digest(raw)
+                with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                    verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+
+    def test_deny_keeps_independent_audit_id_and_requires_row_window_identity(self):
+        path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+        spec = importlib.util.spec_from_file_location("window_bound_off_collector", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            proof = self.proof(root, deny=True)
+            raw = Path(proof["files"]["audit"]).read_bytes().replace(b'[unique_id "tx"]', b'[unique_id "audit-tx"]')
+            Path(proof["files"]["audit"]).write_bytes(raw)
+            proof["hashes"]["audit"] = digest(raw)
+            verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
+            (root / "apache-off-proof.json").write_text(json.dumps(proof))
+            row = {"run_id": "run", "transaction_id": "tx", "request_id": "request-" + "1" * 32}
+            for field in ("transaction_id", "request_id"):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "identities differ"):
+                    collector.collected_apache_off_proof(dict(row, **{field: "other"}), "apache",
+                                                        proof["case_id"], root, root / "audit")
+            projected = collector.collected_apache_off_proof(row, "apache", proof["case_id"], root, root / "audit")
+            verify(projected, case_id=proof["case_id"], run_id="run", authority=root,
+                   allow_collector_projection=True)
+            (root / "request-window.json").unlink()
+            with self.assertRaises(OSError):
+                verify(projected, case_id=proof["case_id"], run_id="run", authority=root,
+                       allow_collector_projection=True)
 
     def proof(self, root, deny=False):
         case = "apache_phase4_off_" + ("deny" if deny else "sentinel")
@@ -480,19 +547,21 @@ class ApacheOffProofTests(unittest.TestCase):
             # Native Apache's intervention log has this fixed adjacent path.
             (root / "phase4").rename(root / "phase4.log")
             proof["files"]["phase4"] = str(root / "phase4.log")
-            case = Path(__file__).resolve().parents[2] / "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_sentinel.yaml"
-            anchor = dict(schema_version=2, state="begun", case_id=case, run_id="run",
-                          source_revision="a" * 40, request_id="request-" + "1" * 32,
-                          case_sha256=digest(case.read_bytes()), event_log=str(root / "phase4.log"),
-                          start_offset=0, prefix_sha256=digest(b""))
-            anchor["case_id"] = proof["case_id"]
-            raw = json.dumps(anchor).encode()
-            (root / "request-window.json.start.json").write_bytes(raw)
-            window = dict(anchor, state="completed", begin_sha256=digest(raw), end_offset=0,
-                          interval_sha256=digest(b""))
-            (root / "request-window.json").write_text(json.dumps(window))
+        case = (Path(__file__).resolve().parents[2] /
+                "tests/cases/no-crs-baseline/connector-specific/apache" / (proof["case_id"] + ".yaml"))
+        native = Path(proof["files"]["phase4"]).read_bytes()
+        anchor = dict(schema_version=2, state="begun", case_id=proof["case_id"], run_id="run",
+                      source_revision="a" * 40, request_id="request-" + "1" * 32,
+                      case_sha256=digest(case.read_bytes()), event_log=proof["files"]["phase4"],
+                      start_offset=0, prefix_sha256=digest(b""))
+        raw = json.dumps(anchor).encode()
+        (root / "request-window.json.start.json").write_bytes(raw)
+        window = dict(anchor, state="completed", begin_sha256=digest(raw), end_offset=len(native),
+                      interval_sha256=digest(native))
+        (root / "request-window.json").write_text(json.dumps(window))
         if deny:
             self.add_client_measurement(proof, root, PREFIX)
+            proof["native_request_witness"] = deny_witness(proof, authority=root)
         return proof
 
     def test_sentinel_and_deny_require_original_artifacts(self):

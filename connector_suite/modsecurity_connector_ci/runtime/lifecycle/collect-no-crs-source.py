@@ -1885,7 +1885,7 @@ def apache_off_deny_projection(proof):
 
 
 def collected_apache_off_proof(row, connector, case_id, allowed_source_root, audit_path):
-    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, CLIENT_OBSERVATION_FIELDS, sentinel_witness, verify, verify_ingress
+    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, CLIENT_OBSERVATION_FIELDS, audit_transaction_id, sentinel_witness, verify, verify_captured_request_identity, verify_ingress
     if connector != "apache" or allowed_source_root is None or audit_path is None:
         raise ValueError("Apache off proof requires explicit source authority")
     proof_path = audit_path.parent / "apache-off-proof.json"
@@ -1893,10 +1893,11 @@ def collected_apache_off_proof(row, connector, case_id, allowed_source_root, aud
     verify_ingress(proof, audit_path=audit_path, case_id=case_id,
                    run_id=str(row.get("run_id")), authority=allowed_source_root,
                    source_revision=row.get("source_revision"))
+    verify_captured_request_identity(proof, row)
     negative = (sentinel_witness(proof, authority=allowed_source_root,
                                  source_revision=row.get("source_revision"))
                 if case_id.endswith("_sentinel") else None)
-    proof = {key: (dict(proof[key]) if key in {"files", "hashes", "client_observation"} else proof[key])
+    proof = {key: (dict(proof[key]) if key in {"files", "hashes", "client_observation", "native_request_witness"} else proof[key])
              for key in RAW_PROOF_FIELDS | (CLIENT_OBSERVATION_FIELDS & proof.keys())}
     # Preserve reviewed metadata before generic source scrubbing. Raw audit
     # and event logs remain subject to the normal redaction path.
@@ -1912,6 +1913,8 @@ def collected_apache_off_proof(row, connector, case_id, allowed_source_root, aud
         "rule_id": "1100399" if case_id.endswith("_sentinel") else "1100301",
         "source_sha256": proof["original_hashes"]["audit"],
     }
+    audit_projection["transaction_id"] = audit_transaction_id(
+        audit_path.read_bytes(), proof["uri"], audit_projection["rule_id"])
     projections = {"audit": audit_projection}
     if negative is not None:
         proof["original_hashes"]["phase4"] = negative["source_sha256"]

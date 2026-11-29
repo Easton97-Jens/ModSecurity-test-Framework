@@ -45,6 +45,20 @@ class ApacheSyncProofTest(unittest.TestCase):
         (root / "late-client-observation.json").write_text(json.dumps(interrupted_client_observation(DENY_BODY, 18)))
         (root / "response-headers.txt").write_bytes(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
         (root / "first-byte-client.err").write_text("curl: (18) transfer closed with outstanding read data remaining")
+        event = {"uri": args.uri, "transaction_id": "native-tx", "method": "GET"}
+        native = json.dumps(event).encode()
+        (root / "phase4").write_bytes(native)
+        case = HELPER.parents[4] / "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_deny.yaml"
+        anchor = {"schema_version": 2, "state": "begun", "case_id": args.case_id,
+                  "run_id": args.run_id, "source_revision": "a" * 40,
+                  "request_id": "request-" + "1" * 32, "case_sha256": hashlib.sha256(case.read_bytes()).hexdigest(),
+                  "event_log": str(root / "phase4"), "start_offset": 0,
+                  "prefix_sha256": hashlib.sha256(b"").hexdigest()}
+        raw = json.dumps(anchor).encode()
+        (root / "request-window.json.start.json").write_bytes(raw)
+        window = dict(anchor, state="completed", begin_sha256=hashlib.sha256(raw).hexdigest(),
+                      end_offset=len(native), interval_sha256=hashlib.sha256(native).hexdigest())
+        (root / "request-window.json").write_text(json.dumps(window))
 
     def test_receipt_precedes_release_and_final_proof_hashes_originals(self):
         with tempfile.TemporaryDirectory() as temp:

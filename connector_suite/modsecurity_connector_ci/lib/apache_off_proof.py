@@ -18,7 +18,7 @@ RAW_PROOF_FIELDS = frozenset({
     "files", "hashes", "expected_followup_sha256",
 })
 PROJECTION_FIELDS = frozenset({"projection_version", "projection_producer", "original_hashes"})
-CLIENT_OBSERVATION_FIELDS = frozenset({"client_observation"})
+CLIENT_OBSERVATION_FIELDS = frozenset({"client_observation", "native_request_witness"})
 ARTIFACT_NAMES = frozenset({
     "prefix_snapshot", "paused", "paused_receipt", "release", "body", "status",
     "client_exit", "followup_body", "followup_status", "followup_headers", "audit", "phase4",
@@ -99,12 +99,15 @@ def _sentinel_window(proof: dict, path: Path, authority: Path,
         raise ValueError("Apache off sentinel request source revision is invalid")
     if source_revision is not None and source != source_revision:
         raise ValueError("Apache off sentinel window belongs to another source revision")
-    case = Path(__file__).resolve().parents[3] / "tests/cases/no-crs-baseline/connector-specific/apache/apache_phase4_off_sentinel.yaml"
+    case = (Path(__file__).resolve().parents[3] /
+            "tests/cases/no-crs-baseline/connector-specific/apache" / (proof["case_id"] + ".yaml"))
     _validate_request_window(window, path, authority,
                             {"case_id": proof["case_id"], "run_id": proof["run_id"], "source_revision": source},
                             case, completed=True)
     log = Path(window["event_log"])
-    if (log != path.parent / "phase4.log" or any(p.is_symlink() for p in (log, *log.parents))
+    if proof["case_id"].endswith("_sentinel") and log != path.parent / "phase4.log":
+        raise ValueError("Apache off sentinel request log escaped its authority")
+    if (log.parent != path.parent or any(p.is_symlink() for p in (log, *log.parents))
             or not log.resolve().is_relative_to(authority.resolve())):
         raise ValueError("Apache off sentinel request log escaped its authority")
     return window, raw
@@ -273,13 +276,31 @@ def _verify_client(proof: dict, data: dict, sentinel: bool) -> None:
             or proof.get("expected_followup_sha256") != digest(READY_BODY)):
         raise ValueError("Apache off followup entity differs")
     client_exit = int(data["client_exit"].strip())
-    if sentinel and (data["body"] != BODY or client_exit != 0 or "client_observation" in proof):
+    if sentinel and (data["body"] != BODY or client_exit != 0 or CLIENT_OBSERVATION_FIELDS.intersection(proof)):
         raise ValueError("Apache off client bytes or completion differ")
     if not sentinel:
         _verify_interrupted_client(proof, data, client_exit)
 
 
-def _verify_audit(proof: dict, data: dict, case_id: str, run_id: str, rule: str) -> dict | str:
+def audit_transaction_id(raw: bytes, uri: str, rule: str) -> str:
+    """Resolve one audited target request and its bounded native transaction ID."""
+    audit = raw.decode("utf-8", "replace")
+    request_line = re.compile(r"(?m)^GET " + re.escape(uri) + r" HTTP/1\.[01]\r?$")
+    blocks = [block for block in re.split(r"(?m)^---[^\n]*---A--\s*$", audit)
+              if request_line.search(block)]
+    if (len(blocks) != 1 or len(request_line.findall(blocks[0])) != 1
+            or f'[id "{rule}"]' not in blocks[0]):
+        raise ValueError("Apache off audit requires exactly one target request/rule")
+    transactions = set(re.findall(r'\[unique_id "([^"\r\n]{1,256})"\]', blocks[0]))
+    if len(transactions) != 1:
+        raise ValueError("Apache off audit transaction is missing or ambiguous")
+    transaction = transactions.pop()
+    if not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
+        raise ValueError("Apache off audit transaction is invalid")
+    return transaction
+
+
+def _verify_audit(proof: dict, data: dict, case_id: str, run_id: str, rule: str) -> dict:
     if proof.get("projection_version") == 1:
         audit = json.loads(data["audit"])
         if (audit.get("evidence_type") != "redacted_apache_off_audit"
@@ -288,16 +309,14 @@ def _verify_audit(proof: dict, data: dict, case_id: str, run_id: str, rule: str)
                 or audit.get("case_id") != case_id or audit.get("run_id") != run_id):
             raise ValueError("Apache off redacted audit binding differs")
     else:
-        audit = data["audit"].decode("utf-8", "replace")
-        blocks = re.split(r"(?m)^---[^\n]*---A--\s*$", audit)
-        request_line = re.compile(r"(?m)^GET " + re.escape(proof["uri"]) + r" HTTP/1\.[01]\r?$")
-        if not any(f'[id "{rule}"]' in block and request_line.search(block)
-                   for block in blocks):
-            raise ValueError("Apache off audit target/rule missing")
+        audit = {"transaction_id": audit_transaction_id(data["audit"], proof["uri"], rule)}
+    transaction = audit.get("transaction_id")
+    if not isinstance(transaction, str) or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
+        raise ValueError("Apache off audit transaction is invalid")
     return audit
 
 
-def _verify_sentinel(proof: dict, data: dict, audit: dict | str, root: Path,
+def _verify_sentinel(proof: dict, data: dict, audit: dict, root: Path,
                      source_revision: str | None) -> None:
     if proof.get("projection_version") == 1:
         if "phase4" not in data:
@@ -322,13 +341,77 @@ def _verify_event_identities(events: list, proof: dict) -> None:
         raise ValueError("Apache off redacted event source binding differs")
 
 
-def _verify_deny(proof: dict, data: dict, rule: str) -> None:
+def deny_witness(proof: dict, *, authority: Path, source_revision: str | None = None) -> dict:
+    """Freeze the native transaction from the completed, anchored target interval."""
+    from tests.runners.case_cli import _request_artifact, _request_window_data
+
+    path = Path(proof["files"]["audit"]).parent / "request-window.json"
+    window, window_raw = _sentinel_window(proof, path, authority, source_revision)
+    log = Path(window["event_log"])
+    if proof["files"].get("phase4") != str(log):
+        raise ValueError("Apache off deny substituted the request event log")
+    raw = _request_artifact(log, authority, 16 * 1024 * 1024)
+    interval = _request_window_data(raw, log, window)
+    events = [json.loads(line) for line in interval.splitlines() if line.strip()]
+    if not all(isinstance(event, dict) for event in events):
+        raise ValueError("Apache off deny interval events must be objects")
+    targets = [event for event in events if event.get("uri") == proof["uri"]]
+    if len(targets) != 1:
+        raise ValueError("Apache off deny interval requires one native target decision")
+    transaction = targets[0].get("transaction_id")
+    if not isinstance(transaction, str) or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
+        raise ValueError("Apache off deny interval transaction is invalid")
+    return {"evidence_type": "apache_off_deny_request_v1", "uri": proof["uri"],
+            "transaction_id": transaction, "source_sha256": digest(raw),
+            "request_id": window["request_id"],
+            "request_window": str(path), "request_window_sha256": digest(window_raw)}
+
+
+def verify_captured_request_identity(proof: dict, row: dict) -> None:
+    """Keep the raw row's independently captured native identity bound at ingress."""
+    if not proof["case_id"].endswith("_deny"):
+        return
+    witness = proof["native_request_witness"]
+    if (row.get("transaction_id") != witness["transaction_id"]
+            or row.get("request_id") != witness["request_id"]):
+        raise ValueError("Apache off deny raw row and witnessed request identities differ")
+
+
+def _verify_deny_witness(proof: dict, root: Path,
+                         source_revision: str | None) -> str:
+    witness = proof.get("native_request_witness")
+    fields = {"evidence_type", "uri", "transaction_id", "source_sha256",
+              "request_window", "request_window_sha256", "request_id"}
+    if not isinstance(witness, dict) or set(witness) != fields:
+        raise ValueError("Apache off deny native request witness is missing or invalid")
+    if witness["request_window"] != str(Path(proof["files"]["audit"]).parent / "request-window.json"):
+        raise ValueError("Apache off deny witness substituted the request window")
+    if proof.get("projection_version") != 1:
+        if witness != deny_witness(proof, authority=root, source_revision=source_revision):
+            raise ValueError("Apache off deny native request witness differs")
+    else:
+        window, raw = _sentinel_window(proof, Path(witness["request_window"]), root, source_revision)
+        if (witness["evidence_type"] != "apache_off_deny_request_v1"
+                or witness["uri"] != proof["uri"]
+                or witness["request_window_sha256"] != digest(raw)
+                or witness["request_id"] != window["request_id"]
+                or witness["source_sha256"] != proof.get("original_hashes", {}).get("phase4")):
+            raise ValueError("Apache off deny projected request witness differs")
+    transaction = witness["transaction_id"]
+    if not isinstance(transaction, str) or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction):
+        raise ValueError("Apache off deny witnessed transaction is invalid")
+    return transaction
+
+
+def _verify_deny(proof: dict, data: dict, rule: str, transaction: str) -> None:
     events = [json.loads(line) for line in data["phase4"].splitlines() if line.strip()]
     _verify_event_identities(events, proof)
     target_events = [e for e in events if e.get("uri") == proof["uri"]]
     if len(target_events) != 1:
         raise ValueError("Apache off requires exactly one native target decision")
     event = target_events[0]
+    if event["transaction_id"] != transaction:
+        raise ValueError("Apache off native and witnessed transactions differ")
     if sum(e.get("transaction_id") == event["transaction_id"] for e in events) != 1:
         raise ValueError("Apache off target transaction has multiple native decisions")
     if not (str(event.get("rule_id")) == rule
@@ -353,4 +436,5 @@ def verify(proof: dict, *, case_id: str, run_id: str, authority: Path | None = N
     if sentinel:
         _verify_sentinel(proof, data, audit, root, source_revision)
     else:
-        _verify_deny(proof, data, rule)
+        transaction = _verify_deny_witness(proof, root, source_revision)
+        _verify_deny(proof, data, rule, transaction)
