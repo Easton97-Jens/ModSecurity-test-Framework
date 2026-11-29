@@ -10,6 +10,18 @@ from modsecurity_test_framework.connector_context import connector_root, load_so
 runner = load_source(source_path("connectors/traefik/scripts/runtime_smoke.py", root=connector_root()))
 
 class MRC1DiagnosticTests(unittest.TestCase):
+    def test_sentinel_overlay_uses_existing_base_without_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "rules.conf"
+            rules.write_text('SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" '
+                             '"id:1100399,phase:4,pass,log,t:none,msg:base-witness"\n')
+            self.assertEqual(runner.sentinel_audit_overlay(rules),
+                             'SecRuleUpdateActionById 1100399 "log,auditlog"\n')
+            rules.write_text('SecRuleEngine On\n')
+            self.assertIn('id:1100399,phase:4,pass,log,auditlog', runner.sentinel_audit_overlay(rules))
+            rules.write_text('SecAction "id:1100399,phase:1,pass"\n')
+            self.assertRaisesRegex(RuntimeError, "incompatible base rule", runner.sentinel_audit_overlay, rules)
+
     def test_modes_preserve_default_and_reject_unsupported_strict(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(runner.diagnostic_mode())

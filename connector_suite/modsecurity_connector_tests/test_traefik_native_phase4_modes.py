@@ -15,6 +15,55 @@ runner = load_source(source_path("connectors/traefik/scripts/runtime_native_smok
 
 
 class TraefikNativePhase4ModesTest(unittest.TestCase):
+    def test_sentinel_overlay_reuses_compatible_base_rule_with_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "base.conf"
+            rules.write_text(
+                '# Existing base witness\n'
+                'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" \\\n'
+                '    "id:1100399,phase:4,pass,log,t:none,msg:base-witness"\n')
+            overlay = runner.sentinel_audit_overlay(rules)
+            self.assertEqual(overlay, 'SecRuleUpdateActionById 1100399 "log,auditlog"\n')
+            self.assertNotIn("SecRule RESPONSE_BODY", overlay)
+
+    def test_sentinel_overlay_accepts_quoted_commas_and_escapes(self) -> None:
+        messages = ("base, witness", r"base\'s, witness", r"base\\, witness")
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "quoted.conf"
+            for message in messages:
+                with self.subTest(message=message):
+                    rules.write_text(
+                        'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" '
+                        f'"id:1100399,phase:4,pass,log,t:none,msg:\'{message}\'"\n')
+                    self.assertEqual(runner.sentinel_audit_overlay(rules),
+                                     'SecRuleUpdateActionById 1100399 "log,auditlog"\n')
+
+    def test_sentinel_overlay_adds_rule_when_base_has_no_id(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "base.conf"
+            rules.write_text('# id:1100399 in a comment is not a rule\nSecRuleEngine On\n')
+            overlay = runner.sentinel_audit_overlay(rules)
+            self.assertEqual(overlay.count("id:1100399"), 1)
+            self.assertIn("phase:4,pass,log,auditlog", overlay)
+
+    def test_sentinel_overlay_rejects_incompatible_or_duplicate_ids(self) -> None:
+        cases = (
+            'SecRule REQUEST_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,pass,log"',
+            'SecRule RESPONSE_BODY "@contains different-marker" "id:1100399,phase:4,pass,log"',
+            'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,deny,log"',
+            'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:3,pass,log"',
+            'SecAction "id:1100399,phase:4,pass"',
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "base.conf"
+            for text in cases:
+                with self.subTest(rule=text):
+                    rules.write_text(text + "\n")
+                    self.assertRaisesRegex(RuntimeError, "incompatible base rule", runner.sentinel_audit_overlay, rules)
+            rule = 'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,pass,log"\n'
+            rules.write_text(rule + rule)
+            self.assertRaisesRegex(RuntimeError, "incompatible base rule", runner.sentinel_audit_overlay, rules)
+
     def test_explicit_mode_binds_both_service_and_plugin(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

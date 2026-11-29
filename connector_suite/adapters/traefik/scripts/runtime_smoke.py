@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
 
 import argparse
 import contextlib
@@ -1066,7 +1067,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     audit = logs / "native-audit.log"
     rules = configs / "diagnostic-rules.conf"
     rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
-                     'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,pass,log,auditlog,msg:phase4-sentinel"\n')
+                     + sentinel_audit_overlay(base_rules))
     text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
     text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
     service_config.write_text(text)
@@ -1103,7 +1104,12 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         verify_diagnostic_evidence(audit, events, mode)
         payload.update(status="PASS", cases=results, native_rule_match_verified=True,
                        parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
-                       source_hashes={"runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},
+                       source_hashes={
+                           "runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                           "phase4_sentinel_rules": hashlib.sha256(
+                               (test_root() / "modsecurity_test_framework/phase4_sentinel_rules.py").read_bytes()
+                           ).hexdigest(),
+                       },
                        artifact_hashes={"connector": hashlib.sha256(connector.path.read_bytes()).hexdigest(), "traefik": hashlib.sha256(host.path.read_bytes()).hexdigest()},
                        rules_sha256=hashlib.sha256(rules.read_bytes()).hexdigest(), base_rules_sha256=hashlib.sha256(base_rules.read_bytes()).hexdigest())
     except Exception as exc:

@@ -11,6 +11,7 @@ host status/event artifacts but never changes checked-in capability state.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
 
 import contextlib
 import http.client
@@ -656,6 +657,32 @@ class UpstreamState:
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
+def write_upstream_response_chunks(
+    handler: http.server.BaseHTTPRequestHandler,
+    state: UpstreamState,
+    chunks: tuple[bytes, bytes],
+    barrier_requested: bool,
+) -> None:
+    try:
+        handler.wfile.write(chunks[0])
+        handler.wfile.flush()
+        if barrier_requested:
+            with state.lock:
+                state.barrier_first_chunk_size = len(chunks[0])
+                state.barrier_response_bytes = sum(len(chunk) for chunk in chunks)
+                state.barrier_eos_sent = False
+            state.barrier_reached.set()
+            if not state.barrier_release.wait(timeout=20):
+                return
+        handler.wfile.write(chunks[1])
+        handler.wfile.flush()
+        if barrier_requested:
+            with state.lock:
+                state.barrier_eos_sent = True
+    except (BrokenPipeError, ConnectionResetError):
+        return
+
+
 def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHandler]:
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -675,26 +702,6 @@ def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHa
                     break
                 seen += len(chunk)
             return seen
-
-        def write_response_chunks(self, chunks: tuple[bytes, bytes], barrier_requested: bool) -> None:
-            try:
-                self.wfile.write(chunks[0])
-                self.wfile.flush()
-                if barrier_requested:
-                    with state.lock:
-                        state.barrier_first_chunk_size = len(chunks[0])
-                        state.barrier_response_bytes = sum(len(chunk) for chunk in chunks)
-                        state.barrier_eos_sent = False
-                    state.barrier_reached.set()
-                    if not state.barrier_release.wait(timeout=20):
-                        return
-                self.wfile.write(chunks[1])
-                self.wfile.flush()
-                if barrier_requested:
-                    with state.lock:
-                        state.barrier_eos_sent = True
-            except (BrokenPipeError, ConnectionResetError):
-                return
 
         def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
             seen = self.read_request_body_bytes()
@@ -730,7 +737,7 @@ def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHa
             else:
                 self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
             self.end_headers()
-            self.write_response_chunks(chunks, barrier_requested)
+            write_upstream_response_chunks(self, state, chunks, barrier_requested)
 
         def do_GET(self) -> None:  # noqa: N802 - HTTP server callback name
             with state.lock:
@@ -1767,8 +1774,7 @@ def start_native_runtime_setup(
                 "SecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
                 "SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\n"
                 f"SecAuditLog {json.dumps(str(artifacts.logs_dir / 'phase4-audit.log'))}\n"
-                'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" '
-                '"id:1100399,phase:4,pass,log,auditlog,msg:phase4-body-sentinel"\n',
+                + sentinel_audit_overlay(inputs.rules_file),
                 encoding="utf-8",
             )
             shutil.copyfile(rules_file, artifacts.logs_dir / PHASE4_PROBE_RULES_FILENAME)
@@ -2377,6 +2383,9 @@ def run_explicit_phase4_probe(
             "runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "native_middleware": hashlib.sha256((PLUGIN_SOURCE / "middleware.go").read_bytes()).hexdigest(),
             "native_uds_client": hashlib.sha256((PLUGIN_SOURCE / "engine_uds.go").read_bytes()).hexdigest(),
+            "phase4_sentinel_rules": hashlib.sha256(
+                (test_root() / "modsecurity_test_framework/phase4_sentinel_rules.py").read_bytes()
+            ).hexdigest(),
         },
         "artifact_hashes": {
             "traefik": hashlib.sha256(inputs.binary.read_bytes()).hexdigest(),

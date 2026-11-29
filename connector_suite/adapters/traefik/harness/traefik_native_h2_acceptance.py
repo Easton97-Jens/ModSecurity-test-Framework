@@ -612,6 +612,7 @@ def source_identity(parent):
         Path(__file__).with_name("native-h2-rules.conf"),
         FRAMEWORK / "tests/runners/native_h2_probe.py",
         FRAMEWORK / "connector_suite/adapters/traefik/scripts/runtime_native_smoke.py",
+        FRAMEWORK / "modsecurity_test_framework/phase4_sentinel_rules.py",
         FRAMEWORK / "connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py",
         FRAMEWORK
         / "connector_suite/adapters/composite_harness/companion_h2_acceptance.py",
