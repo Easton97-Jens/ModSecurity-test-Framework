@@ -12,6 +12,10 @@ STREAMS = {"peer": 1, "target": 3, "followup": 5}
 PREFIX = b"acceptance-prefix-"
 COMPLETE = PREFIX + b"complete"
 STRICT_BODY = PREFIX + b"no-crs-response-body-marker"
+LIMIT_BODY = b"first-byte-prefixno-crs-response-body-marker"
+LIMIT_SCENARIOS = {"limit_reject", "limit_partial", "limit_at", "limit_under"}
+RESET_SCENARIOS = {"strict", "upstream_reset", "limit_reject"}
+WIRE_SCENARIOS = {"off", "safe", "phase1_header"} | RESET_SCENARIOS | LIMIT_SCENARIOS
 
 
 class ApacheWireClient(WireClient):
@@ -25,6 +29,7 @@ class ApacheWireClient(WireClient):
 
     def request(self, stream, path, transaction, **kwargs):
         super().request(stream, path, transaction, **kwargs)
+        self.sent[-1]["headers"] = [list(pair) for pair in kwargs.get("headers", ())]
         name = next(name for name, value in STREAMS.items() if value == stream)
         self.backend.observe(dict(self.sent[-1], event="request_started", name=name))
 
@@ -71,7 +76,7 @@ class ApacheWireClient(WireClient):
 
 def run_wire(port, ca, output, backend, paths, scenario):
     """Observe a target reset, native cleanup and healthy streams on one socket."""
-    require(scenario in {"off", "safe", "strict", "upstream_reset"}, "Apache wire scenario required")
+    require(scenario in WIRE_SCENARIOS, "Apache wire scenario required")
     client = ApacheWireClient(port, ca, Path(output) / "wire.json", backend, paths)
     try:
         client.request(1, paths["peer"], paths["peer"])
@@ -81,9 +86,10 @@ def run_wire(port, ca, output, backend, paths, scenario):
                 return paths["peer"] in backend.proof["paths"]
 
         client.wait(peer_arrived)
-        client.request(3, paths["target"], paths["target"])
+        client.request(3, paths["target"], paths["target"],
+                       headers=(("x-modsec-p1", "deny"),) if scenario == "phase1_header" else ())
         client.wait(lambda: 3 in client.terminal)
-        if scenario in {"strict", "upstream_reset"}:
+        if scenario in RESET_SCENARIOS:
             require(client.terminal[3]["type"] == 3 and client.terminal[3].get("reset_code", 0) > 0,
                     "target did not receive RST_STREAM")
         client.wait(lambda: 1 in client.terminal)
@@ -99,7 +105,7 @@ def read_wire(output, scenario):
     require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 8 * 1024 * 1024,
             "missing or unsafe Apache wire evidence")
     wire = json.loads(path.read_text())
-    require(scenario in {"off", "safe", "strict", "upstream_reset"}, "Apache wire scenario required")
+    require(scenario in WIRE_SCENARIOS, "Apache wire scenario required")
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True and
             wire.get("tls_version") == "TLSv1.3" and wire.get("connection_count") == 1,
             "verified single TLS H2 connection required")
@@ -184,19 +190,25 @@ def completed_stream(wire, frames, terminal, name, scenario, reset_scenario):
     count = wire.get("body_bytes", {}).get(str(stream), 0)
     require(type(count) is int and count == sum(frame.get("entity_bytes", 0) for frame in frames
             if frame["stream_id"] == stream and frame["type"] == 0), "wire body count mismatch")
-    expected = COMPLETE
+    expected = b"0123456" if scenario in LIMIT_SCENARIOS else COMPLETE
     if name == "target":
-        expected = {"safe": STRICT_BODY, "strict": STRICT_BODY, "upstream_reset": PREFIX}.get(scenario, COMPLETE)
-    if name == "target" and reset_scenario:
-        require(len(PREFIX) <= count <= len(expected), "wire response prefix missing")
+        expected = {"safe": STRICT_BODY, "strict": STRICT_BODY, "upstream_reset": PREFIX,
+                    "limit_partial": LIMIT_BODY, "limit_reject": LIMIT_BODY,
+                    "limit_at": b"01234567", "limit_under": b"0123456"}.get(scenario, COMPLETE)
+    denied = name == "target" and scenario == "phase1_header"
+    if denied:
+        require(count <= 65536, "oversized native deny response")
+    elif name == "target" and reset_scenario:
+        require((7 if scenario == "limit_reject" else len(PREFIX)) <= count <=
+                (7 if scenario == "limit_reject" else len(expected)), "wire response prefix missing")
     else:
         require(count == len(expected), "complete wire response entity missing")
-    require(wire.get("body_sha256", {}).get(str(stream)) == hashlib.sha256(expected[:count]).hexdigest(),
+    require(denied or wire.get("body_sha256", {}).get(str(stream)) == hashlib.sha256(expected[:count]).hexdigest(),
             "wire response entity digest mismatch")
     status = wire.get("status", {}).get(str(stream))
     status_frames = [frame for frame in frames if frame["stream_id"] == stream and "status" in frame]
     require(len(status_frames) == 1 and status_frames[0]["type"] in (1, 9)
-            and status_frames[0]["flags"] & 4 and status_frames[0]["status"] == status == 200,
+            and status_frames[0]["flags"] & 4 and status_frames[0]["status"] == status == (403 if denied else 200),
             "wire response status lacks its received header observation")
     return dict(final, stream_id=stream, status=status, bytes=count,
                 body_sha256=wire["body_sha256"][str(stream)],
@@ -206,9 +218,12 @@ def completed_stream(wire, frames, terminal, name, scenario, reset_scenario):
 def validate_wire(output, paths, scenario):
     """Reopen received-frame evidence and return terminal and barrier records."""
     wire, requests, frames = read_wire(output, scenario)
+    if scenario == "phase1_header":
+        require(all(request.get("headers") == ([["x-modsec-p1", "deny"]] if request["stream_id"] == 3 else [])
+                    for request in requests), "P1 target header and legitimate controls differ")
     rows = request_rows(requests, paths)
     terminal = received_frame_rows(frames, requests, rows)
-    reset_scenario = scenario in {"strict", "upstream_reset"}
+    reset_scenario = scenario in RESET_SCENARIOS
     validate_terminal_order(wire, requests, terminal, reset_scenario)
     completed = {name: completed_stream(wire, frames, terminal, name, scenario, reset_scenario)
                  for name in STREAMS}

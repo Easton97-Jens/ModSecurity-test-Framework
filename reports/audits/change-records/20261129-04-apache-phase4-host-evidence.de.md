@@ -129,3 +129,27 @@ Der Off-Sentinel-Beleg verlangt nun das kanonische abgeschlossene Request-Window
 Die Lieferbasis wurde anschließend nach dem integrierten PR #203 auf Framework-master 5dd49e2 aktualisiert. Dessen NGINX-Änderungen zur Runtime-Evidenz bleiben erhalten; übernommen wird nur das Apache-Taskdelta. Das aktive Inventar und das Spezialarchiv wurden aus dem vereinigten Quellstand neu erzeugt und geprüft. Die vollständige lokale Validierung auf dieser aktuellen Lieferbasis bestand alle 15 Schritte: 183 fokussierte Tests mit drei bestehenden, wegen fehlender vertrauenswürdiger Framework-Wurzel übersprungenen Prüfungen, 486 geprüfte Sprachpaare, Katalog, Change Records, Links, Shellsyntax und Diffprüfung. Die abschließende Apache-H1-/H2-Hostvalidierung auf dem sauberen Liefercommit steht noch aus.
 
 Der lokale Lieferbranch enthält außerdem Framework-master `2eb250a3ec35d80df5380ff9aea09701864ff535`. Dessen Envoy-H2-Registererweiterung erhält die neun Apache-H2-Fälle neben je zehn Fällen für beide Envoy-Profile; der gemeinsame Reset-Validator-Refaktor bewahrt den Vertrag für empfangene Frames und positiven Resetcode. Für die kombinierte Quelle stehen frische CI-, Cloud- und Hostprüfungen auf dem aktuellen Head aus.
+
+
+Apache registriert außerdem `phase4_off`, `phase1_header`, `phase2_allow`,
+`limit_reject`, `limit_partial`, `limit_at` und `limit_under` (15 Fälle).
+Der ursprüngliche URI-Fall `phase1` bleibt von der Headerregel `1100001` getrennt.
+Der legitime POST nutzt denselben Regelsatz wie P2-Deny und bindet die vollständige
+Upstream-Requestentity durch Bytezahl, SHA-256 und Requestabschluss. Die P1/P3-
+Nachbar- und Folgekontrollen nutzen dieselbe Konfiguration und weisen disruptive
+Regelmatches ab. Native Limitfälle wählen `SecResponseBodyLimit 8` mit explizitem
+Reject oder ProcessPartial, erhalten native Engine-Debugprovenienz und messen
+Clientbytes und Streamabschluss. Reject nach einem freigegebenen Sieben-Byte-Präfix
+verlangt einen positiven Zielreset; Partial-Weiterleitung verlangt die vollständige
+synthetische Entity mit exakt acht Engine-Inspektionsbytes. At-/Under-Kontrollen
+leiten acht/sieben Bytes weiter. Alle Fälle erhalten den gesunden Nachbar- und
+Folgestream auf der ursprünglichen TLS-Verbindung sowie unabhängiges natives Cleanup.
+
+Diese neuen Fälle benötigen eine frische Hostqualifikation. Der progressive
+Apache-Pfad hat keine unterstützte Fixture, die Originalausgabe bis zum P4-EOS
+zurückhält; ein Precommit-P4-Deny bleibt deshalb unqualifiziert. Ein echter API-Fault
+ist eine eigene offene H2-Pflicht: `apache-i12/acceptance/fault_boundary.c` und
+`build_observed_module.py` bieten dafür ein instrumentiertes Testmodul mit eigenen
+Quell-/Build-/Capture-Receipts. Dieses Modul darf das native Component-Record-Modul
+dieses Adapters nicht ersetzen. Upstreamreset, native Limitablehnung und Regel-Deny
+behalten getrennte Ursachen.

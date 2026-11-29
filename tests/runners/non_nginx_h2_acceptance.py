@@ -24,7 +24,7 @@ ADAPTERS = {
     "traefik_native_h2": ("traefik-native-uds", "connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py"),
 }
 ADAPTER_SCENARIOS = {
-    "apache_h2": SCENARIOS + ("phase4_off",),
+    "apache_h2": SCENARIOS + ("phase4_off", "phase1_header", "phase2_allow", "limit_reject", "limit_partial", "limit_at", "limit_under"),
     "envoy_h2": SCENARIOS + ("phase2_allow", "phase4_off"),
     "envoy_ext_authz_h2": SCENARIOS + ("phase2_allow", "phase4_off"),
 }

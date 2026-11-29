@@ -16,14 +16,16 @@ WIRE = load_source(test_root() / "connector_suite/adapters/apache/harness/apache
 class ApacheH2WireTests(unittest.TestCase):
     def fixture(self, scenario="strict"):
         paths = {name: f"/apache-h2/unit/{name}" for name in ("target", "peer", "followup")}
-        target_body = WIRE.STRICT_BODY if scenario in {"strict", "safe"} else WIRE.PREFIX if scenario == "upstream_reset" else WIRE.COMPLETE
-        bodies = {1: WIRE.COMPLETE, 3: target_body, 5: WIRE.COMPLETE}
-        reset = scenario in {"strict", "upstream_reset"}
+        target_body = (WIRE.LIMIT_BODY[:7] if scenario == "limit_reject" else WIRE.LIMIT_BODY if scenario == "limit_partial"
+                       else b"01234567" if scenario == "limit_at" else b"0123456" if scenario == "limit_under" else WIRE.STRICT_BODY) if scenario in WIRE.LIMIT_SCENARIOS else WIRE.STRICT_BODY if scenario in {"strict", "safe"} else WIRE.PREFIX if scenario == "upstream_reset" else WIRE.COMPLETE
+        allowed_body = b"0123456" if scenario in WIRE.LIMIT_SCENARIOS else WIRE.COMPLETE
+        bodies = {1: allowed_body, 3: target_body, 5: allowed_body}
+        reset = scenario in WIRE.RESET_SCENARIOS
         frames = [
             {"stream_id": 3, "monotonic_ns": 30, "type": 0, "flags": 0, "size": len(target_body), "entity_bytes": len(target_body)},
             {"stream_id": 3, "monotonic_ns": 40, "type": 3 if reset else 0, "flags": 0 if reset else 1, "size": 4 if reset else 0},
-            {"stream_id": 1, "monotonic_ns": 50, "type": 0, "flags": 1, "size": len(WIRE.COMPLETE), "entity_bytes": len(WIRE.COMPLETE)},
-            {"stream_id": 5, "monotonic_ns": 70, "type": 0, "flags": 1, "size": len(WIRE.COMPLETE), "entity_bytes": len(WIRE.COMPLETE)},
+            {"stream_id": 1, "monotonic_ns": 50, "type": 0, "flags": 1, "size": len(allowed_body), "entity_bytes": len(allowed_body)},
+            {"stream_id": 5, "monotonic_ns": 70, "type": 0, "flags": 1, "size": len(allowed_body), "entity_bytes": len(allowed_body)},
         ]
         if reset:
             frames[1]["reset_code"] = 2
@@ -52,6 +54,34 @@ class ApacheH2WireTests(unittest.TestCase):
         (directory / "wire.json").write_text(json.dumps(wire))
         return WIRE.validate_wire(directory, paths, scenario)
 
+    def test_limit_wire_counts_and_transports_are_closed(self):
+        for scenario in sorted(WIRE.LIMIT_SCENARIOS):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix="apache-wire-limit-") as root:
+                paths, wire = self.fixture(scenario)
+                completed, reset, _ = self.validate(Path(root), paths, wire, scenario)
+                self.assertEqual(completed["peer"]["bytes"], 7)
+                self.assertEqual(reset is not None, scenario == "limit_reject")
+                changed = copy.deepcopy(wire)
+                changed["body_sha256"]["3"] = "0" * 64
+                with self.assertRaises(ValueError):
+                    self.validate(Path(root), paths, changed, scenario)
+
+    def test_header_deny_requires_original_target_header_and_healthy_controls(self):
+        with tempfile.TemporaryDirectory(prefix="apache-wire-header-") as root:
+            paths, wire = self.fixture("off")
+            for request in wire["requests"]:
+                request["headers"] = [["x-modsec-p1", "deny"]] if request["stream_id"] == 3 else []
+            wire["status"]["3"] = 403
+            next(row for row in wire["frames"] if row["stream_id"] == 3 and "status" in row)["status"] = 403
+            completed, reset, _ = self.validate(Path(root), paths, wire, "phase1_header")
+            self.assertEqual(completed["target"]["status"], 403)
+            self.assertIsNone(reset)
+            for target in (0, 1):
+                changed = copy.deepcopy(wire)
+                changed["requests"][target]["headers"] = [] if target else [["x-modsec-p1", "deny"]]
+                with self.assertRaisesRegex(ValueError, "header"):
+                    self.validate(Path(root), paths, changed, "phase1_header")
+
     def test_all_selected_modes_preserve_terminal_bytes_and_digest(self):
         for scenario in ("strict", "upstream_reset", "safe", "off"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(prefix="apache-wire-") as root:
@@ -59,7 +89,7 @@ class ApacheH2WireTests(unittest.TestCase):
                 completed, reset, rows = self.validate(Path(root), paths, wire, scenario)
                 self.assertEqual(completed["peer"]["transport_end"], "end_stream")
                 self.assertEqual(completed["followup"]["bytes"], len(WIRE.COMPLETE))
-                self.assertEqual(reset is not None, scenario in {"strict", "upstream_reset"})
+                self.assertEqual(reset is not None, scenario in WIRE.RESET_SCENARIOS)
                 self.assertEqual(sum(row["event"] == "request_started" for row in rows), 3)
 
     def test_unbound_or_incomplete_wire_evidence_is_rejected(self):

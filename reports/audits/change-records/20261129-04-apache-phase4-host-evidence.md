@@ -129,3 +129,27 @@ The Off-Sentinel proof now requires the canonical completed request window and i
 The delivery base was subsequently refreshed to Framework master 5dd49e2 after merged PR #203. Its NGINX runtime-evidence changes are preserved; only the Apache task delta is carried forward. The active inventory and specialist archive were regenerated from the combined source and checked. Complete local validation on this current delivery base passed all 15 steps: 183 focused tests with three existing trusted-root skips, 486 checked language pairs, catalog, records, links, shell syntax and diff checks. Final Apache H1/H2 host validation on the clean delivery commit remains pending.
 
 The local delivery branch also incorporates Framework master `2eb250a3ec35d80df5380ff9aea09701864ff535`. Its Envoy H2 registry additions retain the nine Apache H2 cases alongside ten cases for each Envoy profile; its shared reset-validation refactor preserves the received-frame and positive-reset-code contract. The combined source still requires fresh current-head CI, Cloud and host validation.
+
+
+Apache also registers `phase4_off`, `phase1_header`, `phase2_allow`,
+`limit_reject`, `limit_partial`, `limit_at` and `limit_under` (15 cases).
+The original URI-based `phase1` remains separate from header rule `1100001`.
+The legitimate POST uses the same rule set as P2 deny and binds the complete
+upstream request entity by byte count, SHA-256 and request completion. P1/P3
+peer and follow-up controls use the same configuration and reject disruptive
+rule matches. Native limit cases select `SecResponseBodyLimit 8` with explicit
+Reject or ProcessPartial, retain native engine debug provenance, and measure
+client bytes and stream completion. Reject after a seven-byte committed prefix
+requires a positive target reset; partial forwarding requires the complete
+synthetic entity with exactly eight engine-inspected bytes. At/under controls
+forward eight/seven bytes. All cases preserve the healthy peer and follow-up
+on the original TLS connection and independent native cleanup.
+
+These new cases require fresh host qualification. The progressive Apache path
+has no supported fixture that withholds original output until P4 EOS, so a
+precommit P4 deny remains unqualified. A real API fault is a separate outstanding
+H2 obligation: the existing `apache-i12/acceptance/fault_boundary.c` and
+`build_observed_module.py` provide an instrumented test-module path with its own
+source/build/capture receipts. Such a module cannot be substituted for the
+native component-record module used by this adapter. Upstream reset, native
+limit rejection and a rule deny retain distinct causes.

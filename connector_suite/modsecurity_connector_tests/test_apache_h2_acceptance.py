@@ -15,6 +15,77 @@ RUNNER = load_source(test_root() / "connector_suite/adapters/apache/harness/apac
 
 
 class ApacheH2AcceptanceTests(unittest.TestCase):
+    def test_distinct_header_and_uri_rules_and_allowed_post(self):
+        self.assertIn('REQUEST_URI', RUNNER.rules("phase1"))
+        self.assertNotIn('REQUEST_HEADERS:X-Modsec-P1', RUNNER.rules("phase1"))
+        self.assertIn('REQUEST_HEADERS:X-Modsec-P1', RUNNER.rules("phase1_header"))
+        self.assertIn('id:1100001,phase:1,deny,status:403', RUNNER.rules("phase1_header"))
+        self.assertEqual(RUNNER.rules("phase2"), RUNNER.rules("phase2_allow"))
+        with tempfile.TemporaryDirectory(prefix="apache-post-") as root:
+            output = Path(root)
+            paths = {"target": "/target"}
+            row = {"arrivals": 1, "method": "POST", "request_bytes": len(RUNNER.ALLOW_REQUEST_BODY),
+                   "request_sha256": RUNNER.hashlib.sha256(RUNNER.ALLOW_REQUEST_BODY).hexdigest(),
+                   "request_eos": True}
+            start = {"event": "request_started", "name": "target", "method": "POST",
+                     "upload_bytes": len(RUNNER.ALLOW_REQUEST_BODY)}
+            def validate(value, request):
+                (output / "upstream.json").write_text(json.dumps({"paths": {"/target": value}}))
+                RUNNER.validate_request_entity(output, paths, [request], "phase2_allow")
+            validate(row, start)
+            for key, wrong in (("arrivals", 2), ("method", "GET"), ("request_bytes", 0),
+                               ("request_sha256", "0" * 64), ("request_eos", False)):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    validate(dict(row, **{key: wrong}), start)
+            for key, wrong in (("method", "GET"), ("upload_bytes", 0)):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    validate(row, dict(start, **{key: wrong}))
+
+    def test_allowed_controls_reject_disruptive_rules(self):
+        with tempfile.TemporaryDirectory(prefix="apache-controls-") as root:
+            output = Path(root)
+            paths, completed, values = self.fixture(output)
+            values["native-events.jsonl"].append(dict(values["native-events.jsonl"][0], rule_id="1100001"))
+            self.write(output, values)
+            with self.assertRaisesRegex(ValueError, "allowed stream matched"):
+                RUNNER.validate_native(output, paths, completed, "phase1")
+
+    def test_limit_rules_and_native_engine_provenance(self):
+        with tempfile.TemporaryDirectory(prefix="apache-limit-") as root:
+            output = Path(root)
+            paths = {"target": "/target"}
+            for scenario in sorted(RUNNER.LIMIT_SCENARIOS):
+                with self.subTest(scenario=scenario):
+                    count = 7 if scenario == "limit_under" else 8
+                    messages = [f"Appending response body: {count} bytes. Limit set to: 8", "Starting phase RESPONSE_BODY."]
+                    events = []
+                    if scenario == "limit_partial":
+                        messages += ["Response body limit is marked to process partial", '(Rule: 2190405) Executing operator "Contains" with param "no-crs-response-body-marker" against RESPONSE_BODY.',
+                                     'Target value: "first-by" (Variable: RESPONSE_BODY)', 'Rule returned 0.']
+                    if scenario == "limit_reject":
+                        messages += ["Response body limit is marked to reject"]
+                        events = [{"transaction_id": "/target", "event": "body_limit", "body_limit_outcome": "reject",
+                                   "response_committed": True, "actual_action": "abort_connection", "requested_action": "deny", "http_status": 403}]
+                    debug = "".join(f"[native-id] [/target] [9] {line}\n" for line in messages)
+                    (output / "engine-debug.log").write_text(debug)
+                    (output / "native-events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in events))
+                    proof = RUNNER.validate_engine_limit(output, paths, scenario)
+                    self.assertEqual(proof["limit_bytes"], 8)
+                    self.assertIn("SecResponseBodyLimit 8", RUNNER.rules(scenario))
+                    (output / "engine-debug.log").write_text(debug.replace("[/target]", "[/foreign]"))
+                    with self.assertRaises(ValueError):
+                        RUNNER.validate_engine_limit(output, paths, scenario)
+
+    def test_curl_denies_keep_original_completion_requirement(self):
+        completed = {"target": {"status": 403, "transport_end": "end_stream", "curl_code": 18}}
+        for scenario in ("phase1", "phase2", "phase3"):
+            with self.subTest(scenario=scenario), self.assertRaises(ValueError):
+                RUNNER.validate_target_outcome(completed, None, [], scenario)
+        RUNNER.validate_target_outcome(completed, None, [], "phase1_header")
+        completed["target"]["transport_end"] = "reset"
+        with self.assertRaises(ValueError):
+            RUNNER.validate_target_outcome(completed, None, [], "phase1_header")
+
     def client_fixture(self):
         paths = {name: f"/apache-h2/client/{name}" for name in ("target", "peer", "followup")}
         rows = []
