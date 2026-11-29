@@ -12764,7 +12764,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolInventoryTest.test_incomplete_go_tool_group_is_reported"
       ],
       "source": "framework/tests/ci_security/test_common_canonical_pins.py",
-      "source_sha256": "b6c89e5db204d3bac8f249daace0d7bb78c9394b3da8cce6e42d11fe88da5c70"
+      "source_sha256": "a25ed3e29e0472a653d03b631e49470d49eeb47a4c77668b0cf8cd030948797d"
     },
     {
       "contains_selected_definitions": [],

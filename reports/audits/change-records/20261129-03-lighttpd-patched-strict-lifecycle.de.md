@@ -81,3 +81,5 @@ Nach dem getrennten vertrauenswürdigen Bootstrap-PR wurde der unveröffentlicht
 Letzte Probe-/Host-/Profil-/Collector-Prüfung gegen den stabilen Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94`: 97 insgesamt, 92 bestanden, fünf unveränderte Namespace-/Trusted-Tree-Skips. Der zusätzliche Common-Adoption-Regressionsfall besteht einschließlich negativer API- und Promotion-Mutationen.
 
 PR #205: Die beiden Hosted-CI-Lintfehler am ersten Head hatten dieselbe Ursache: Der Negativtest zur kanonischen Action-Provenienz ersetzte eine veraltete SHA und änderte die Quelle dadurch nicht. Die Mutation verwendet nun die exakt geprüfte `COMMIT`-Konstante und verlangt vorab deren Vorkommen im Quelltext. Die Ablehnung beschädigter Provenienz bleibt erhalten; kein Workflow-Gate wird abgeschwächt.
+
+Die anschließende Hosted-Archivprüfung erkannte den geänderten Quelldigest dieses Negativtests. Das Spezialistenarchiv wurde über den nativen Generator aktualisiert; exakt ein Quelldigest änderte sich, aktive Fallauswahl und Testdefinitionen blieben unverändert.

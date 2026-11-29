@@ -81,3 +81,5 @@ After the separate trusted bootstrap PR, the unpublished candidate was transferr
 Latest probe/host/profile/collector validation against stable Parent `75a1e550c3b19f3960f46c26e3705a4b8d14dc94`: 97 total, 92 passed, five unchanged namespace/trusted-tree skips. The additional Common adoption regression passes, including negative API and promotion mutations.
 
 PR #205: both hosted CI lint failures at the first head shared one cause: the canonical action-provenance negative test replaced an obsolete SHA and therefore did not change the source. The mutation now uses the exact reviewed `COMMIT` constant and first requires its presence in the source. Corrupted provenance remains rejected; no workflow gate is weakened.
+
+The subsequent hosted archive check detected the changed source digest of this negative test. The specialist archive was refreshed through the native generator; exactly one source digest changed, with active selection and test definitions unchanged.
