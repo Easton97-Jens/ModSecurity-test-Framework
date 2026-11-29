@@ -5162,6 +5162,19 @@ def configtest_bundle_captures(record: Mapping[str, Any], bundle: Path) -> dict[
     return captures
 
 
+def validate_configtest_process_binding(
+    native: object, expected_argv: list[str], label: str,
+) -> None:
+    """Verify optional native process arguments and lexical working directory."""
+    if not isinstance(native, Mapping):
+        return
+    if native.get("invoked") is True and native.get("argv") != expected_argv:
+        raise ContractError(f"{label} invocation does not bind the retained configuration")
+    cwd = native.get("cwd")
+    if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
+        raise ContractError(f"{label} invocation cwd is not a lexical absolute path")
+
+
 def validate_configtest_bundle_template(
     record: Mapping[str, Any], bundle: Path, captures: Mapping[str, bytes], *, canonical: bool,
 ) -> None:
@@ -5174,14 +5187,9 @@ def validate_configtest_bundle_template(
         raise ContractError("configuration template does not bind its retained module")
     receipt = record.get("configtest_receipt")
     native = receipt.get("native_parser_invocation") if isinstance(receipt, Mapping) else None
-    if isinstance(native, Mapping):
-        expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
-                         str(origin / "nginx.conf"), "-p", str(origin) + "/"]
-        if native.get("invoked") is True and native.get("argv") != expected_argv:
-            raise ContractError("native parser invocation does not bind the retained configuration")
-        cwd = native.get("cwd")
-        if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
-            raise ContractError("native parser invocation cwd is not a lexical absolute path")
+    expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
+                     str(origin / NGINX_CONFIG_FILE_NAME), "-p", str(origin) + "/"]
+    validate_configtest_process_binding(native, expected_argv, "native parser")
     invocation = NGINX_CONFIGTEST_CONTRACTS[str(record.get("case_id"))]
     if record.get("case_id") == "valid_rules_file":
         validate_valid_rules_bundle_template(record, origin, captures, config, invocation)
