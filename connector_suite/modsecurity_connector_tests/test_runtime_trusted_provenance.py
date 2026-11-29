@@ -14,9 +14,10 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
 from modsecurity_connector_tests.test_i09_common_routes import SOURCES
-from modsecurity_connector_tests.test_runtime_event_sink_failures import FUNCTIONS, INCLUDES
+from modsecurity_connector_tests.test_runtime_event_sink_failures import (
+    FUNCTIONS, INCLUDES, runtime_fixture_definitions, runtime_fixture_lock_macros,
+)
 
 ROOT = connector_root()
 EXTRA = (
@@ -103,7 +104,7 @@ int main(int argc, char **argv) {
     runtime.config.phase4_mode = MSCONNECTOR_PHASE4_MODE_SAFE;
     strcpy(runtime.connector_name, "traefik");
     strcpy(runtime.integration_mode, "forwardAuth");
-    atomic_flag_clear(&runtime.operation_lock);
+    if (fixture_runtime_lock_init(&runtime) != 0) return 3;
     runtime.event_file = open_memstream(&events, &events_size);
     if (runtime.event_file == NULL) return 3;
     if (strcmp(argv[1], "bad-token") == 0) provenance.run_id = "bad value";
@@ -145,6 +146,7 @@ int main(int argc, char **argv) {
     fflush(runtime.event_file);
     fputs(events, stdout);
     fclose(runtime.event_file); free(events);
+    fixture_runtime_lock_destroy(&runtime);
     return 0;
 }
 '''
@@ -158,9 +160,10 @@ class RuntimeTrustedProvenanceTests(unittest.TestCase):
         directory = Path(temporary.name)
         source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
         types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
-        definitions = [function_definition(source, name) for name in FUNCTIONS + EXTRA]
+        definitions = runtime_fixture_definitions(source, FUNCTIONS + EXTRA)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
-        text = INCLUDES + types + declarations + SEAMS + "\n".join(definitions) + MAIN
+        text = (INCLUDES + types + runtime_fixture_lock_macros(source) + declarations +
+                SEAMS + "\n".join(definitions) + MAIN)
         cls.binaries = {}
         for variant in ("current", "missing-copy"):
             candidate = text
