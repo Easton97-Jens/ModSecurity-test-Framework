@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "474fa2d0da9285465afbfa751d922ad230b5aa56585e3e34027522e8b71ae042",
+  "inventory_sha256": "957d13077f3d16b5a4e3f8fa39d52edd5a7486db4aac43179a8e86170a2937ca",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8711,
+  "on_demand_definition_count": 8718,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3511,6 +3511,19 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_first_byte_binding.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_first_byte_binding.ApacheFirstByteRequestBindingTests.test_completed_request_reaches_collector_with_original_host_counters",
+        "modsecurity_connector_tests.test_apache_first_byte_binding.ApacheFirstByteRequestBindingTests.test_missing_or_incomplete_request_window_is_rejected",
+        "modsecurity_connector_tests.test_apache_first_byte_binding.ApacheFirstByteRequestBindingTests.test_foreign_run_revision_or_case_receipt_is_rejected",
+        "modsecurity_connector_tests.test_apache_first_byte_binding.ApacheFirstByteRequestBindingTests.test_missing_multiple_or_foreign_request_transactions_are_rejected",
+        "modsecurity_connector_tests.test_apache_first_byte_binding.ApacheFirstByteRequestBindingTests.test_actual_client_status_and_rule_must_match"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_first_byte_binding.py",
+      "source_sha256": "f9d62007ce240d8295031d3375d96b502bd94a59fbc07f16d72cdd616596f578"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_client_keeps_detached_completion_and_uses_observed_stream_connection",
@@ -4498,7 +4511,7 @@
         "modsecurity_connector_tests.test_apache_synchronized_control_root.ApacheSynchronizedControlRootTests.test_approved_root_reaches_both_upstream_operations"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_synchronized_control_root.py",
-      "source_sha256": "5d69d0bf1cc41713e41e82b5da46c52d132ce59975fd2fc13b1b05c6dcc88dc0"
+      "source_sha256": "3d68eb08149ac23b29c6d2994120505785167f440f75950b8dc1e5065b149e11"
     },
     {
       "contains_selected_definitions": [],
@@ -7800,6 +7813,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_first_byte_shell_environment.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_recording_apache_boundary_preserves_environment_paths_and_exit",
+        "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_successful_apache_passes_its_observed_request_to_the_source_writer",
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_recording_nginx_boundary_retains_safe_mode_and_fresh_projection",
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_missing_harness_and_upstream_remain_blocked",
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_unknown_connector_remains_rejected",
@@ -7808,7 +7822,7 @@
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_lifecycle_scripts_have_no_warning_level_diagnostics"
       ],
       "source": "tests/test_native_first_byte_shell_environment.py",
-      "source_sha256": "8c9e4af636412afa8ef2caa112ee7e2b5e2a010a2dabbdaaba8e6b5db1290208"
+      "source_sha256": "f8f11f9c11dc22fdbacaf129c949cbd9da993bd5adaccdaa24840edec735a1d1"
     },
     {
       "contains_selected_definitions": [],
@@ -8531,7 +8545,7 @@
         "modsecurity_connector_tests.test_nginx_first_byte_binding.FirstByteBindingTests.test_harness_captures_metadata_and_evidence_before_release"
       ],
       "source": "tests/test_nginx_first_byte_binding.py",
-      "source_sha256": "60424b3ac2e544bfb4652652675cd870a2a93d6a63b5a56fc5493c48de685f77"
+      "source_sha256": "dba217a273ff9bb4b4fadbbf4337300507add1dc76abc83fa726f1987956c374"
     },
     {
       "contains_selected_definitions": [],
@@ -14226,6 +14240,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_selection_is_capability_driven",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_full_lifecycle_cases_stay_not_executed_without_the_new_host_capability",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_selection_keeps_not_implemented_distinct_from_host_unsupported",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_incremental_phase4_rule_observation_keeps_buffering_and_enforcement_separate",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_only_runtime_metadata",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_full_lifecycle_metadata_without_payload",
@@ -14280,7 +14295,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "e3db80a1a16ab9e1775b12b5be4795b2ee64d659fbb21bf5989436e9bf50c8c6"
+      "source_sha256": "00036601570deba467d6e2bb18d722c691109ef86bd09d29e57501c516d712a8"
     },
     {
       "contains_selected_definitions": [

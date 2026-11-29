@@ -848,6 +848,8 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
                 native_first_byte_rc=0
                 env \
                 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
+                CONNECTOR_REVISION="$CONNECTOR_REVISION" \
+                NO_CRS_RUN_ID="$NO_CRS_RUN_ID" \
                 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
                 VERIFIED_RUN_ROOT="$CANONICAL_VERIFIED_RUN_ROOT" \
                 BUILD_ROOT="$STAGE_BUILD_ROOT" \
