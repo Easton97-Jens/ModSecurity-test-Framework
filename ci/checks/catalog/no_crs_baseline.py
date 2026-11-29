@@ -1701,8 +1701,58 @@ def validate_selection_profile(
         )
 
 
-def selected_catalog_cases(catalog: Mapping[str, Any], evidence_stage: str) -> list[dict[str, Any]]:
+DEFAULT_SELECTION_PROFILE = "full_catalog"
+APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
+SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE)
+APACHE_H1_CASE_IDS = frozenset({
+    "apache_phase4_off_sentinel", "apache_phase4_off_deny",
+    "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
+    "transaction_id_present", "transaction_id_generated_or_fallback",
+    "deny_request_body_marker_403", "multiple_headers", "duplicate_header_names",
+    "empty_header_value", "case_insensitive_header_name", "log_only", "redirect_if_supported",
+    "phase3_deny_before_commit", "phase3_redirect_before_commit",
+    "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
+    "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
+    "phase4_deny_after_commit_abort_strict", "phase4_rule_observed",
+    "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering",
+})
+
+
+def selection_profile(payload: Mapping[str, Any]) -> str:
+    profile = str(payload.get("selection_profile", DEFAULT_SELECTION_PROFILE))
+    if profile not in SELECTION_PROFILES:
+        raise ContractError(f"invalid selection profile: {profile!r}")
+    return profile
+
+
+def validate_named_selection(
+    profile: str, connector: str, evidence_stage: str,
+    artifact_profile: str, downstream_protocol: str,
+) -> None:
+    selection_profile({"selection_profile": profile})
+    if profile == APACHE_H1_SELECTION_PROFILE and (
+        connector != "apache" or evidence_stage != "no_crs_baseline"
+        or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE
+        or downstream_protocol != "http1"
+    ):
+        raise ContractError("apache_h1_v1 requires Apache full_lifecycle/no_crs_baseline over http1")
+
+
+def validate_selection_host_profile(profile: str, host_profile: str) -> None:
+    if profile == APACHE_H1_SELECTION_PROFILE and host_profile != "native-httpd-module":
+        raise ContractError("apache_h1_v1 requires the native-httpd-module host profile")
+
+
+def selected_catalog_cases(
+    catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
+) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        selected = [case for case in cases if case["case_id"] in APACHE_H1_CASE_IDS]
+        if (len(selected) != len(APACHE_H1_CASE_IDS)
+                or {case["case_id"] for case in selected} != APACHE_H1_CASE_IDS):
+            raise ContractError("catalog is missing an apache_h1_v1 obligation")
+        return selected
     if evidence_stage == "minimal_runtime_smoke":
         return [case for case in cases if case["case_id"] in MINIMAL_RUNTIME_CASE_IDS]
     return cases
@@ -1987,11 +2037,15 @@ def select_cases(
     evidence_stage: str = "no_crs_baseline",
     artifact_profile: str = DEFAULT_ARTIFACT_PROFILE,
     downstream_protocol: str = "any",
+    selection_profile_name: str = DEFAULT_SELECTION_PROFILE,
 ) -> dict[str, Any]:
     if downstream_protocol not in DOWNSTREAM_PROTOCOLS:
         raise ContractError(f"invalid downstream protocol: {downstream_protocol!r}")
     artifact_profile = normalize_artifact_profile(artifact_profile)
     validate_selection_profile(catalog, evidence_stage, artifact_profile)
+    validate_named_selection(
+        selection_profile_name, connector, evidence_stage, artifact_profile, downstream_protocol,
+    )
     if (
         connector == "nginx"
         and artifact_profile == FULL_LIFECYCLE_ARTIFACT_PROFILE
@@ -2009,7 +2063,7 @@ def select_cases(
         errors.extend(json_schema_errors(catalog, schema, root_schema=schema, location="catalog"))
         if errors:
             raise ContractError("; ".join(errors))
-    cases = selected_catalog_cases(catalog, evidence_stage)
+    cases = selected_catalog_cases(catalog, evidence_stage, selection_profile_name)
     selections = [
         select_catalog_case(case, capabilities, downstream_protocol, connector) for case in cases
     ]
@@ -2031,6 +2085,7 @@ def select_cases(
         "evidence_stage": evidence_stage,
         "artifact_profile": artifact_profile,
         "downstream_protocol": downstream_protocol,
+        "selection_profile": selection_profile_name,
         "capability_manifest": str(manifest.get("source_path") or ""),
         "generated_at": utc_now(),
         "counts": {name: counts.get(name, 0) for name in SELECTION_STATUSES},
@@ -2049,6 +2104,7 @@ def plan_semantics(plan: Mapping[str, Any]) -> dict[str, Any]:
             plan.get("artifact_profile") or DEFAULT_ARTIFACT_PROFILE
         ),
         "downstream_protocol": str(plan.get("downstream_protocol") or "any"),
+        "selection_profile": selection_profile(plan),
         "counts": plan.get("counts"),
         "cases": plan.get("cases"),
     }
@@ -2077,7 +2133,7 @@ def validate_plan_against_capabilities(
 ) -> None:
     expected = select_cases(
         connector, manifest, catalog, evidence_stage, artifact_profile,
-        downstream_protocol,
+        downstream_protocol, selection_profile(plan),
     )
     if not plans_have_matching_semantics(plan, expected):
         raise ContractError(
@@ -2189,10 +2245,14 @@ def init_plan(
     host_profile: str,
 ) -> dict[str, Any]:
     downstream_protocol = str(getattr(args, "downstream_protocol", "any"))
+    profile = str(getattr(args, "selection_profile", DEFAULT_SELECTION_PROFILE))
+    validate_selection_host_profile(profile, host_profile)
     if args.plan:
         plan = load_json(args.plan)
         if not isinstance(plan, dict) or plan.get("connector") != args.connector:
             raise ContractError("plan is invalid or belongs to another connector")
+        if selection_profile(plan) != profile:
+            raise ContractError("plan and requested selection profiles differ")
         validate_plan_against_capabilities(
             plan, args.connector, capabilities, catalog, args.evidence_stage,
             artifact_profile, downstream_protocol,
@@ -2200,11 +2260,12 @@ def init_plan(
     else:
         plan = select_cases(
             args.connector, capabilities, catalog, args.evidence_stage,
-            artifact_profile, downstream_protocol,
+            artifact_profile, downstream_protocol, profile,
         )
     # A legacy external plan may predate artifact profiles. It is valid only
     # as an input to init; every persisted canonical artifact is explicit.
     plan["artifact_profile"] = artifact_profile
+    plan["selection_profile"] = profile
     plan["host_profile"] = host_profile
     return plan
 
@@ -2270,6 +2331,7 @@ def init_run(args: argparse.Namespace) -> int:
         "python_version": platform.python_version(),
         "evidence_stage": args.evidence_stage,
         "artifact_profile": artifact_profile,
+        "selection_profile": selection_profile(plan),
         "ruleset": "no-crs-baseline",
         "rules_sha256": sha256_file(RULES_PATH),
         "catalog_sha256": sha256_file(CATALOG_PATH),
@@ -2289,6 +2351,7 @@ def init_run(args: argparse.Namespace) -> int:
         "run_id": args.run_id,
         "evidence_stage": args.evidence_stage,
         "artifact_profile": artifact_profile,
+        "selection_profile": selection_profile(plan),
         "ruleset": "no-crs-baseline",
         "status": "NOT_EXECUTED",
         "started_at": utc_now(),
@@ -7459,6 +7522,9 @@ def validate_finalize_profiles(
         raise ContractError("manifest and inventory artifact profiles differ")
     if canonical_host_profile(inventory, RUN_INVENTORY_FILE_PATH) != host_profile:
         raise ContractError("manifest and inventory host profiles differ")
+    if len({selection_profile(document) for document in (manifest, plan, inventory)}) != 1:
+        raise ContractError("manifest, plan and inventory selection profiles differ")
+    validate_selection_host_profile(selection_profile(plan), host_profile)
     return artifact_profile, host_profile
 
 
@@ -8557,6 +8623,7 @@ def build_finalize_result(
         "libmodsecurity_version": summary.libmodsecurity_version,
         "evidence_stage": context.evidence_stage,
         "artifact_profile": context.artifact_profile,
+        "selection_profile": selection_profile(context.plan),
         "ruleset": "no-crs-baseline",
         "status": summary.status,
         "exit_code": int(args.stage_rc),
@@ -9832,6 +9899,13 @@ def status_profile_errors(documents: Mapping[str, Mapping[str, Any]]) -> list[st
     host_profiles = status_document_profiles(documents, canonical_host_profile, errors)
     if host_profiles and len(set(host_profiles.values())) != 1:
         errors.append("plan, result, manifest, and inventory host profiles differ")
+    try:
+        if len({selection_profile(document) for document in documents.values()}) != 1:
+            errors.append("plan, result, manifest, and inventory selection profiles differ")
+        for label, document in documents.items():
+            validate_selection_host_profile(selection_profile(document), host_profiles.get(label, ""))
+    except ContractError as exc:
+        errors.append(str(exc))
     return errors
 
 
@@ -10693,6 +10767,7 @@ def select_command(args: argparse.Namespace) -> int:
     plan = select_cases(
         args.connector, manifest, load_catalog(), args.evidence_stage,
         args.artifact_profile, args.downstream_protocol,
+        args.selection_profile,
     )
     write_json(args.output, plan)
     print(args.output)
@@ -10720,6 +10795,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="actual downstream host protocol for this selected run",
     )
     select_parser.add_argument("--output", required=True)
+    select_parser.add_argument("--selection-profile", choices=SELECTION_PROFILES, default=DEFAULT_SELECTION_PROFILE)
     select_parser.set_defaults(func=select_command)
 
     init_parser = subparsers.add_parser("init", help="initialize a canonical run without PASS evidence")
@@ -10736,6 +10812,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="must match the capability-selection plan downstream protocol",
     )
     init_parser.add_argument("--plan")
+    init_parser.add_argument("--selection-profile", choices=SELECTION_PROFILES, default=DEFAULT_SELECTION_PROFILE)
     init_parser.add_argument("--run-dir", required=True)
     init_parser.add_argument("--run-id", required=True)
     init_parser.add_argument("--connector-root")

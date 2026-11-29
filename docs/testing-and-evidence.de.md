@@ -186,6 +186,19 @@ Die kanonische No-CRS-Implementierung ist
 `finalize`, `validate` und `summarize` halten Auswahl, kanonische Artefakte
 und Validierung getrennt.
 
+Das native Ziel `full-lifecycle-apache` wählt das versionierte Profil
+`apache_h1_v1` mit explizitem Downstream `http1`. Seine 24 Pflichten umfassen die
+bestehenden H1-Hostfälle, P1–P4-Kernaliase, Off-/Safe-/Strict-Entscheidungen und die
+synchronisierten First-Byte-/No-Full-Buffering-Belege. Das Profil wird in Plan,
+Manifest, Inventar und Ergebnis gespeichert. `select` und `init` akzeptieren
+`--selection-profile apache_h1_v1` nur für Apache `full_lifecycle` über HTTP/1;
+Initialisierung und Abschlussprüfung berechnen die feste Auswahl neu und weisen
+fehlende Pflichten oder eine geänderte Identität zurück. Ein ausgewählter Fall
+ohne gültigen Laufzeitbeleg bleibt `NOT_EXECUTED`; die Auswahl vergibt keine
+Fähigkeiten oder Protokollabdeckung. Generische Auswahl behält `full_catalog`,
+einschließlich Katalogfällen, die der gewählte Hosteinstieg möglicherweise nicht
+ausführt. Die H2-Abnahme verwendet ihr eigenes Register.
+
 Für NGINX `full_lifecycle` benötigen `select` und das dazugehörige `init`
 ein explizites Downstream-Protokoll (`http1`, `h2`, `h2c` oder `h3`). Ein Fall,
 der ein anderes Protokoll verlangt, ist für diesen Lauf `NOT_APPLICABLE`;
