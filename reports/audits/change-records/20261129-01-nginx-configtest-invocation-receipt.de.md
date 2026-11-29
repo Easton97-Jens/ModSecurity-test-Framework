@@ -38,6 +38,8 @@ Die Änderung umfasst Collector, kanonische Receipt-Validierung und gezielte Con
 
 Die fokussierte Configtest-Suite bestand 54 Tests, darunter Receipt-Normalisierung und den Weg vom Treiber zum Bundle. Die Inventarbindungs- und Archivprüfungen bestanden nach der Regeneration von zwei Quelldigests.
 
+Die SonarCloud-Folgeänderung teilt die genaue Argument- und Arbeitsverzeichnisprüfung in einen gemeinsamen Validator aus. Alle 83 betroffenen Configtest- und Startup-Regressionen bestanden danach.
+
 ## Sicherheitsauswirkung
 
 Das verschachtelte Objekt enthält begrenzte Aufrufmetadaten. Collector und kanonischer Validator behalten ihre Feld- und Aufnahmeprüfungen bei.
