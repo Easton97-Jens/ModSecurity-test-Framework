@@ -178,6 +178,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
             client = WireClient.__new__(WireClient)
             client.socket = TLSWrapper(); client.decoder = StatusDecoder(); client.output = output
             client.records = []; client.bytes = {}; client.terminal = {}; client.sent = []; client.status = {}
+            client.body_hashes = {}
             try:
                 error = ADAPTER.close_wire(client, None)
                 self.assertIn("wire evidence writer failed", error)

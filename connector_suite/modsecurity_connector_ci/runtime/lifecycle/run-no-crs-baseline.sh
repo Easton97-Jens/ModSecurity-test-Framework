@@ -454,6 +454,12 @@ CANONICAL_HOST_LOG=$CONNECTOR_LOG_ROOT/host.canonical.log
 FIRST_BYTE_EVIDENCE=$CONNECTOR_RUN_ROOT/first-byte-evidence.json
 FIRST_BYTE_EVIDENCE_SOURCE=${FIRST_BYTE_EVIDENCE_SOURCE:-}
 STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$FIRST_BYTE_EVIDENCE
+if [ "$connector" = haproxy ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
+    # The HTX host owns only its runtime subtree. Publish there first; the
+    # canonical source checks below admit and copy the completed observation.
+    STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$STAGE_RUNTIME_ROOT/first-byte-evidence.json
+    FIRST_BYTE_EVIDENCE_SOURCE=$STAGE_FIRST_BYTE_EVIDENCE_OUTPUT
+fi
 if [ "$connector" = lighttpd ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     # The Lighttpd harness owns only its dedicated smoke root and correctly
     # rejects a parent-run output.  Keep its host-produced source inside that
