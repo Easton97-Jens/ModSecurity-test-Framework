@@ -37,7 +37,7 @@ typedef struct { int check_config; const char *config_path;
 static msconnector_transaction_profile registry = {1};
 static msconnector_http_authorization_profile traefik_forwardauth_profile = {"traefik", "forwardAuth", NULL};
 static int traefik_response_companion;
-static int listeners, destroys, profiles;
+static int listeners, destroys, profiles, integrations;
 static msconnector_runtime instance;
 static int msconnector_traefik_provenance_claim(void) { return 1; }
 static int msconnector_traefik_provenance_complete(void) { return 1; }
@@ -46,10 +46,14 @@ static int msconnector_runtime_create(const char *name, const char *config,
  msconnector_runtime **runtime, char *error, size_t size) {
  (void)name;
  if (strcmp(config,"invalid") == 0) {
-  snprintf(error,size,"invalid config\r\nforged log\033[31m"); return 0;
+  if (error != NULL && size > 0U)
+   snprintf(error,size,"invalid config\r\nforged log\033[31m");
+  return 0;
  }
  instance.strict = strcmp(config,"strict") == 0; *runtime=&instance; return 1;
 }
+static int msconnector_runtime_set_event_integration_mode(msconnector_runtime *r,
+ const char *mode) { assert(r == &instance); assert(strcmp(mode,"forwardAuth") == 0); ++integrations; return 1; }
 static int msconnector_runtime_set_transaction_profile(msconnector_runtime *r,
  const msconnector_transaction_profile *p) { ++profiles; return p && (!r->strict || p->strict_post_commit_action); }
 static void msconnector_runtime_destroy(msconnector_runtime **r) { ++destroys; *r=NULL; }
@@ -66,11 +70,10 @@ static int parse_cli(int argc,char **argv,authorization_cli *cli) {
  return cli->config_path != NULL;
 }
 static void print_usage(const char *name) { (void)name; }
-static int serve_authorization(const authorization_cli *cli,const msconnector_http_authorization_profile *p) {
- msconnector_runtime *r=NULL; char error[512];
- assert(msconnector_runtime_create(p->connector_name,cli->config_path,&r,error,sizeof(error)));
- int admitted=msconnector_runtime_set_transaction_profile(r,p->transaction_profile);
- msconnector_runtime_destroy(&r); if(admitted) ++listeners; return !admitted;
+static int serve_authorization(const authorization_cli *cli,const msconnector_http_authorization_profile *p,
+ msconnector_runtime *r) {
+ (void)cli; assert(p->transaction_profile != NULL); assert(r == &instance);
+ assert(integrations == 1); ++listeners; msconnector_runtime_destroy(&r); return 0;
 }
 int msconnector_http_authorization_service_main_with_trusted_binding(int,char **,
  const msconnector_http_authorization_profile *,const msconnector_http_authorization_trusted_binding *);
@@ -93,10 +96,12 @@ int main(int argc, char **argv) {
  const char *modes[]={"off","safe","strict"};
  for(int m=0;m<3;++m) for(int serve=0;serve<2;++serve) {
   char *args[]={"test",serve?"--serve":"--check-config","--config",(char *)modes[m],NULL};
-  listeners=destroys=profiles=0;
+  listeners=destroys=profiles=integrations=0;
   int result=route_main(4,args);
   assert((result==0)==(m!=2)); assert(registry.strict_post_commit_action==1);
   assert(profiles>0 && destroys>0);
+  assert(integrations <= 1);
+  if(m!=2) assert(integrations == 1);
   if(m==2 || !serve) assert(listeners==0);
   else assert(listeners>0);
  }
