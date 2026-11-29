@@ -56,4 +56,4 @@ Das native Pre-EOS-Append-Event aus dem NGINX-Pfad fehlt in diesem Apache-Pfad.
 
 ## Finaler Diff- und Review-Status
 
-Isolierter Framework-Folgecommit für PR #197.
+Eigener Framework-Pull-Request auf Basis der gemeinsamen Lifecycle-Arbeit aus PR #197.

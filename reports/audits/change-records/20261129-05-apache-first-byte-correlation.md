@@ -56,4 +56,4 @@ The Apache path does not expose the NGINX-style native pre-EOS append event.
 
 ## Final diff and review status
 
-Isolated Framework follow-up for PR #197.
+Separate Framework pull request based on the shared lifecycle work in PR #197.
