@@ -104,11 +104,19 @@ phase4_log=$log_root/phase4.log
     echo "FAIL: native first-byte run completed without barrier evidence" >&2
     exit 1
 }
-"$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-first-byte-source-results.py" \
+set -- \
     --connector "$connector" \
     --phase4-log "$phase4_log" \
     --first-byte-evidence "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" \
     --output "$results_output"
+if [ "$connector" = apache ]; then
+    set -- "$@" \
+        --request-window "$log_root/request-window.json" \
+        --client-status-file "$log_root/first-byte-status.txt" \
+        --run-id "${NO_CRS_RUN_ID:?NO_CRS_RUN_ID is required}" \
+        --source-revision "${CONNECTOR_REVISION:?CONNECTOR_REVISION is required}"
+fi
+"$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-first-byte-source-results.py" "$@"
 printf 'native_first_byte_connector=%s\n' "$connector"
 printf 'native_first_byte_phase4_log=%s\n' "$phase4_log"
 printf 'native_first_byte_evidence=%s\n' "$FULL_LIFECYCLE_EVIDENCE_OUTPUT"

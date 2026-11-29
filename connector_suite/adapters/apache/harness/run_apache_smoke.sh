@@ -959,6 +959,13 @@ send_synchronized_first_byte_request() {
     fi
     request_url_path=$(quote_request_path "$REQUEST_PATH")
     : > "$RESPONSE_BODY"
+    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = first_byte ]; then
+        "$PYTHON_BIN" "$CASE_CLI" request-window --phase begin \
+            --case "$TEST_CASE" --event-log "$APACHE_PHASE4_LOG_FILE" \
+            --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
+            --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || \
+            fail "could not begin the synchronized request observation"
+    fi
     "$CURL_BIN" -sS --http1.1 --no-buffer -D "$RESPONSE_HEADERS" -X GET -o "$RESPONSE_BODY" -w "$CURL_HTTP_STATUS_FORMAT" \
         "http://127.0.0.1:$PORT$request_url_path" >"$LOG_DIR/first-byte-status.txt" \
         2>"$LOG_DIR/first-byte-client.err" &
@@ -1018,6 +1025,13 @@ send_synchronized_first_byte_request() {
         client_rc=$?
         set -e
         upstream_rc=0
+    fi
+    if [ "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" = first_byte ]; then
+        "$PYTHON_BIN" "$CASE_CLI" request-window --phase end \
+            --case "$TEST_CASE" --event-log "$APACHE_PHASE4_LOG_FILE" \
+            --receipt "$LOG_DIR/request-window.json" --output-root "$APACHE_CASE_OUTPUT_ROOT" \
+            --run-id "$RESULT_RUN_ID" --source-revision "$CONNECTOR_REVISION" || \
+            fail "could not complete the synchronized request observation"
     fi
     [ "$upstream_paused" -eq 1 ] || \
         fail "synchronized upstream did not publish its paused-before-EOS barrier"

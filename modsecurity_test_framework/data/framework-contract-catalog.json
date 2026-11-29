@@ -6521,7 +6521,6 @@
       "phase": 4,
       "profile": "no-crs-baseline",
       "required_capabilities": [
-        "response_body_buffered",
         "phase4",
         "phase4_rule_evaluation",
         "event_jsonl"

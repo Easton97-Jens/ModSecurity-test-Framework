@@ -120,8 +120,9 @@ class FirstByteBindingTests(unittest.TestCase):
             verify_binding(self.binding, self.log, self.snapshot, self.root)
 
     def test_harness_captures_metadata_and_evidence_before_release(self):
-        source = (connector_root() /
-                  "connectors/nginx/harness/run_nginx_smoke.sh").read_text()
+        source = source_path(
+            "connectors/nginx/harness/run_nginx_smoke.sh", root=connector_root(),
+        ).read_text()
         block = source.split("send_synchronized_first_byte_request() {", 1)[1].split(
             "stop_stale_runtime_pid()", 1)[0]
         self.assertLess(block.index('write-first-byte-host-metadata.py'),
