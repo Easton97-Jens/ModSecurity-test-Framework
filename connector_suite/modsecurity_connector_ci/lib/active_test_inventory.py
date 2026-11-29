@@ -29,6 +29,17 @@ from modsecurity_test_framework.connector_context import (
 
 
 HARD_CASE_LIMIT = 100
+PYTHON_STAGING_TARGET = (
+    "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest."
+    "test_python_patch_updater_separates_trusted_stages_and_writer_scope"
+)
+PYTHON_STAGING_AWK_SHA256 = "5138495217aca091cb7c6af66c98d01c487374add706feb5190c232a192a5c17"
+PYTHON_STAGING_CASES = {
+    "exact two primary files": "offline.maintenance-integrity.python-staging.case",
+    "retired archive companion": "offline.maintenance-integrity.python-staging.retired-companion",
+    "executable primary": "offline.maintenance-integrity.python-staging.executable-primary",
+    "missing primary": "offline.maintenance-integrity.python-staging.missing-primary",
+}
 INVENTORY_PATH = Path("config/testing/active-cases.json")
 MAX_INPUT_BYTES = 2 * 1024 * 1024
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
@@ -882,13 +893,20 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
 
 def python_child(target: str) -> int:
     """Run one exact Python selector and report its observed result."""
+    summary = {"discovered_ids": [], "started_ids": [], "method_started": False,
+               "tests_run": 0, "subcases": 0, "skips": 0, "expected_failures": 0}
     if os.environ.get("ACTIVE_TEST_OFFLINE_I12") == "1":
         # Resolve trusted provenance before installing the reviewed child's
         # process/network guard. Later fixture imports use that pinned context.
         if os.environ.get("CONNECTOR_ROOT"):
             connector_root()
             test_root()
-        _guard_offline_test_effects()
+        try:
+            _guard_offline_test_effects(target)
+        except InventoryError as error:
+            print(str(error), file=sys.stderr)
+            print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
+            return 1
 
     class Result(unittest.TextTestResult):
         subcases = 0
@@ -896,6 +914,7 @@ def python_child(target: str) -> int:
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.started_ids = []
+            self.subcase_ids = []
 
         def startTest(self, test):
             self.started_ids.append(test.id())
@@ -903,13 +922,17 @@ def python_child(target: str) -> int:
 
         def addSubTest(self, test, subtest, error):
             self.subcases += 1
+            if target == PYTHON_STAGING_TARGET:
+                label = subtest.params.get("python_primary_scope")
+                self.subcase_ids.append(PYTHON_STAGING_CASES.get(label, "unknown"))
+            elif "inventory_case_id" in subtest.params:
+                self.subcase_ids.append(subtest.params["inventory_case_id"])
             super().addSubTest(test, subtest, error)
 
     loader = unittest.TestLoader()
     suite = loader.loadTestsFromName(target)
     discovered_ids = [case.id() for case in _suite_cases(suite)] if not loader.errors else []
-    summary = {"discovered_ids": discovered_ids, "started_ids": [], "method_started": False,
-               "tests_run": 0, "subcases": 0, "skips": 0, "expected_failures": 0}
+    summary["discovered_ids"] = discovered_ids
     if discovered_ids != [target]:
         for diagnostic in loader.errors:
             print(diagnostic, file=sys.stderr)
@@ -932,11 +955,33 @@ def python_child(target: str) -> int:
     summary.update(started_ids=result.started_ids, tests_run=result.testsRun,
                    subcases=result.subcases, skips=len(result.skipped),
                    expected_failures=len(result.expectedFailures))
+    if target == PYTHON_STAGING_TARGET or result.subcase_ids:
+        summary["subcase_ids"] = result.subcase_ids
     print("ACTIVE_TEST_RESULT=" + json.dumps(summary, sort_keys=True))
     return 0 if result.wasSuccessful() and result.testsRun == 1 and not result.expectedFailures else 1
 
 
-def _guard_offline_test_effects() -> None:
+def _trusted_maintenance_awk() -> str:
+    try:
+        executable = Path("/usr/bin/awk").resolve(strict=True)
+        metadata = executable.stat()
+    except OSError as error:
+        raise InventoryError("publisher staging requires executable /usr/bin/awk") from error
+    if (str(executable.parent) != "/usr/bin" or
+            not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0 or
+            metadata.st_mode & 0o022 or not os.access(executable, os.X_OK)):
+        raise InventoryError("publisher staging requires a trusted executable /usr/bin/awk")
+    return str(executable)
+
+
+def maintenance_staging_awk_command(program: str) -> list[str]:
+    """Bind the publisher's reviewed read-only AWK program to the system tool."""
+    if hashlib.sha256(program.encode()).hexdigest() != PYTHON_STAGING_AWK_SHA256:
+        raise InventoryError("publisher staging AWK program differs from the reviewed fixture")
+    return [_trusted_maintenance_awk(), program]
+
+
+def _guard_offline_test_effects(target: str | None = None) -> None:
     """Reject process and host-network effects in the reviewed offline child."""
     denied = frozenset({
         "subprocess.Popen", "os.system", "os.exec", "os.posix_spawn",
@@ -945,7 +990,21 @@ def _guard_offline_test_effects() -> None:
         "socket.gethostbyname", "socket.gethostbyaddr", "socket.sendto",
     })
 
-    def check(event: str, _arguments: tuple) -> None:
+    staging_awk = (_trusted_maintenance_awk()
+                   if target == PYTHON_STAGING_TARGET else None)
+    starts = 0
+
+    def check(event: str, arguments: tuple) -> None:
+        nonlocal starts
+        if event == "subprocess.Popen" and staging_awk is not None:
+            executable, argv, cwd, environment = arguments
+            if (executable == staging_awk and isinstance(argv, (list, tuple)) and
+                    len(argv) == 2 and argv[0] == staging_awk and isinstance(argv[1], str) and
+                    hashlib.sha256(argv[1].encode()).hexdigest() == PYTHON_STAGING_AWK_SHA256 and
+                    cwd == "/" and environment == {"LC_ALL": "C"} and
+                    starts < len(PYTHON_STAGING_CASES)):
+                starts += 1
+                return
         if event in denied:
             raise InventoryError("offline I12 unit cases prohibit this external effect: " + event)
 
@@ -1062,10 +1121,23 @@ def _validate_python_result(execution: dict[str, Any], result: dict[str, Any], s
         raise InventoryError("selected Python execution reported an expected failure")
     if not result["method_started"] and not result["skips"]:
         raise InventoryError("selected Python test method did not start")
+    _validate_python_subcases(execution, result)
+
+
+def _validate_python_subcases(execution: dict[str, Any], result: dict[str, Any]) -> None:
+    target = execution["selector"]["target"]
     expected = execution.get("expected_subtests", len(execution["cases"]))
     if (("expected_subtests" in execution or result["subcases"]) and
             result["subcases"] != expected):
         raise InventoryError("observed Python subcases differ from the expanded inventory")
+    if target == PYTHON_STAGING_TARGET:
+        expected_ids = [case["id"] for case in execution["cases"]]
+        if result.get("subcase_ids") != expected_ids or expected_ids != list(PYTHON_STAGING_CASES.values()):
+            raise InventoryError("publisher staging subcase identities differ from the expanded inventory")
+    elif "subcase_ids" in result or target.startswith(
+            "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests."):
+        if result.get("subcase_ids") != [case["id"] for case in execution["cases"]]:
+            raise InventoryError("observed Python subcase identities differ from the expanded inventory")
 
 
 def _go_result(execution: dict[str, Any], text: str, strict_skips: bool) -> dict[str, Any]:
