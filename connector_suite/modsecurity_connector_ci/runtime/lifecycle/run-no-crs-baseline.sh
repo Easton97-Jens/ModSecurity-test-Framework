@@ -4,7 +4,6 @@ set -eu
 
 connector=${1:?connector is required}
 evidence_stage=${2:-no_crs_baseline}
-SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 PYTHON=${PYTHON:-python3}
