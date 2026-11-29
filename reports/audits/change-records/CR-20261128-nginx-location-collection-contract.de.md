@@ -135,7 +135,7 @@ Abhängigkeit, keine Framework-Evidenz.
 
 - Kein Framework-Runtime- oder Matrix-Lauf: Die Änderung betrifft nur einen
   statischen Source-Vertrag und seine Tests.
-- Sonar- und CI-Ergebnisse liegen für diesen Branch noch nicht vor.
+- Pull-Request-CI und SonarCloud-Quality-Gate werden am PR-Head bewertet und im Pull Request festgehalten, nicht in diesem Record.
 
 ## Einschränkungen und Restrisiko
 

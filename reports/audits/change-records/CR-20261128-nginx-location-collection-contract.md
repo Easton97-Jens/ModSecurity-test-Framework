@@ -128,7 +128,7 @@ dependency, not Framework evidence.
 
 - No Framework runtime or matrix run: the change affects only a static
   source contract and its tests.
-- Sonar and CI results are not yet available for this branch.
+- Pull-request CI and the SonarCloud Quality Gate are evaluated on the PR head and recorded in the pull request, not in this record.
 
 ## Limitations and residual risk
 
