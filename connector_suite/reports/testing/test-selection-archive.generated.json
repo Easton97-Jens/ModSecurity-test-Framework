@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "164862fcae1d0e2c07716de142c039c214472d775b5f91cd5943c10935ebb68e",
+  "inventory_sha256": "577c135aed0555760983cc1047d97f82a70fc88fe645b41f12a1b37a9e453322",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8663,
+  "on_demand_definition_count": 8665,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3308,6 +3308,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_core_cap_rejects_101_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_offline_selector_restrictions_remain_binding",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_schema4_and5_preserve_complete_execution_graph",
+        "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_traefik_sentinel_dependency_drift_rejects_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_invalid_indexed_references_reject_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_invalid_indexed_pool_rejects_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_indexed_core_overflow_rejects_before_child",
@@ -3336,7 +3337,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.InventoryCanonicalOwnerTests.test_alternate_inventory_cannot_inherit_selected_checkout_owner"
       ],
       "source": "tests/test_active_test_inventory.py",
-      "source_sha256": "b8c70997a8af96e54617f5ecb4b2e4b409418f83f9e6398723066921001d3904"
+      "source_sha256": "53172b445e379d65cc20682bdf07054f48fdc2fa830de0474332997987275b30"
     },
     {
       "contains_selected_definitions": [],
@@ -12081,6 +12082,7 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_reuses_compatible_base_rule_with_audit",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_accepts_quoted_commas_and_escapes",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_preserves_bare_quotes_in_unrelated_operators",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_adds_rule_when_base_has_no_id",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_rejects_incompatible_or_duplicate_ids",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_explicit_mode_binds_both_service_and_plugin",
@@ -12090,7 +12092,7 @@
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_requires_incomplete_chunked_entity_and_recovers"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
-      "source_sha256": "7d16911b0942bc45c1ecd497f7bc8255289782a415e1b672d5b3d34b854e5c69"
+      "source_sha256": "6e2caf01d81b0cc37eb38677497f43fc95cb5170ce5b92f49bbb4ff14886132e"
     },
     {
       "contains_selected_definitions": [],

@@ -38,6 +38,21 @@ class TraefikNativePhase4ModesTest(unittest.TestCase):
                     self.assertEqual(runner.sentinel_audit_overlay(rules),
                                      'SecRuleUpdateActionById 1100399 "log,auditlog"\n')
 
+    def test_sentinel_overlay_preserves_bare_quotes_in_unrelated_operators(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            rules = Path(temporary) / "bare-quotes.conf"
+            for operator in ("foo'bar", 'foo"bar'):
+                with self.subTest(operator=operator):
+                    rules.write_text(
+                        f'SecRule ARGS {operator} "id:1000009,phase:1,pass"\n'
+                        'SecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" '
+                        '"id:1100399,phase:4,pass,log,t:none,msg:base-witness"\n')
+                    self.assertEqual(runner.sentinel_audit_overlay(rules),
+                                     'SecRuleUpdateActionById 1100399 "log,auditlog"\n')
+                    rules.write_text(f'SecRule ARGS {operator} "id:1100399,phase:1,pass"\n')
+                    self.assertRaisesRegex(RuntimeError, "incompatible base rule",
+                                           runner.sentinel_audit_overlay, rules)
+
     def test_sentinel_overlay_adds_rule_when_base_has_no_id(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             rules = Path(temporary) / "base.conf"

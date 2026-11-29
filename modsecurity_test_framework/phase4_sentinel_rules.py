@@ -11,11 +11,21 @@ SENTINEL_MARKER = "no-crs-phase4-exec-sentinel"
 SENTINEL_ACTIONS = "id:1100399,phase:4,pass,log,auditlog,msg:phase4-body-sentinel"
 _ID_ACTION = re.compile(r"(?:^|,)\s*id\s*:\s*1100399\s*(?:,|$)")
 _ALLOWED_ACTIONS = {"id", "phase", "pass", "log", "auditlog", "msg", "t"}
+_OUTER_TOKEN = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S+''')
 
 
 def _logical_statements(text: str):
     for line in re.sub(r"\\\r?\n", " ", text).splitlines():
-        tokens = shlex.split(line, comments=True)
+        tokens = []
+        for match in _OUTER_TOKEN.finditer(line):
+            token = match.group()
+            if token.startswith("#"):
+                break
+            # ModSecurity treats quotes inside a bare argument as literal regex
+            # characters; shell splitting the whole directive rejects such rules.
+            if token.startswith(("\"", "'")) and token[-1:] == token[:1]:
+                token = shlex.split(token, comments=False)[0]
+            tokens.append(token)
         if tokens:
             yield tokens
 
