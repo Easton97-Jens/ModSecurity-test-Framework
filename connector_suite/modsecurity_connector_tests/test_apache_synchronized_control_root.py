@@ -92,6 +92,12 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 "print('200')\n"
             )
             curl.chmod(0o700)
+            case_cli = root / "case-cli.py"
+            case_cli.write_text(
+                "import pathlib, sys\n"
+                "receipt = pathlib.Path(sys.argv[sys.argv.index('--receipt') + 1])\n"
+                "with receipt.open('a') as stream: stream.write(sys.argv[sys.argv.index('--phase') + 1] + '\\n')\n"
+            )
             phase4_log = logs / "phase4.log"
             phase4_log.write_text("synthetic phase4 metadata\n")
             environment = dict(
@@ -102,11 +108,15 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="0",
                 MSCONNECTOR_FULL_LIFECYCLE_SYNC="1",
                 MSCONNECTOR_PHASE4_SYNC_EXPECTATION="first_byte",
+                PHASE4_RESPONSE_BODY_MARKER="no-crs-response-body-marker",
                 FULL_LIFECYCLE_EVIDENCE_OUTPUT=str(root / "result.json"),
                 RESPONSE_BODY=str(logs / "body.txt"), RESPONSE_HEADERS=str(logs / "headers.txt"),
                 APACHE_PHASE4_LOG_FILE=str(phase4_log), CURL_BIN=str(curl),
                 CURL_HTTP_STATUS_FORMAT="%{http_code}", PORT="12345",
                 REQUEST_PATH="/control", OBSERVED_TRANSPORT_HTTP_STATUS="http_status",
+                CASE_CLI=str(case_cli), TEST_CASE=str(root / "case.yaml"),
+                APACHE_CASE_OUTPUT_ROOT=str(root), RESULT_RUN_ID="control-run",
+                CONNECTOR_REVISION="a" * 40,
             )
             script = (
                 "set -eu\n"
@@ -128,6 +138,7 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 args = json.loads((root / (mode + "-argv.json")).read_text())
                 self.assertEqual(args[args.index("--control-root") + 1], str(root))
             self.assertTrue((root / "result.json").exists())
+            self.assertEqual((logs / "request-window.json").read_text(), "begin\nend\n")
 
 
 # Parent discovery admits only cases in the active inventory.

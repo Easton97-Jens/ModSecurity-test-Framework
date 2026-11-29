@@ -1474,6 +1474,49 @@ class NoCrsBaselineTest(unittest.TestCase):
         by_id = {item["case_id"]: item for item in plan["cases"]}
         self.assertEqual(by_id["phase4_rule_observed"]["selection_status"], "UNSUPPORTED")
 
+    def test_incremental_phase4_rule_observation_keeps_buffering_and_enforcement_separate(self) -> None:
+        capabilities = manifest("apache", executable={
+            "phase4", "phase4_rule_evaluation", "event_jsonl",
+            "phase4_pre_commit_deny", "deny", "late_intervention_status_metadata",
+        })
+        capabilities["capabilities"]["response_body_buffered"] = {
+            "state": "not_implemented",
+            "reason": "incremental host does not buffer the complete response",
+        }
+        catalog = no_crs.load_catalog()
+        self.assertEqual(no_crs.validate_catalog(catalog), [])
+        plan = no_crs.select_cases("apache", capabilities, catalog)
+        selected = {case["case_id"]: case for case in plan["cases"]}
+        observation = selected["phase4_rule_observed"]
+        self.assertEqual(observation["selection_status"], "SELECTED")
+        self.assertEqual(
+            set(observation["required_capabilities"]),
+            {"phase4", "phase4_rule_evaluation", "event_jsonl"},
+        )
+        self.assertEqual(
+            selected["phase4_deny_before_commit"]["selection_status"], "NOT_EXECUTED"
+        )
+        self.assertIn(
+            "response_body_buffered",
+            selected["phase4_deny_before_commit"]["required_capabilities"],
+        )
+        record = self.normalize_phase4(
+            "phase4_rule_observed",
+            self.phase4_event(),
+            raw={"actual_status": 200},
+        )
+        self.assertEqual(record["status"], "PASS")
+        self.assertEqual(
+            no_crs.pass_case_capability_errors([record], capabilities["capabilities"]), []
+        )
+        self.assertFalse(
+            no_crs.response_body_enforcement_verified({"phase4_rule_observed"})
+        )
+        blocked_record = dict(record, required_capabilities=["response_body_buffered"])
+        self.assertTrue(
+            no_crs.pass_case_capability_errors([blocked_record], capabilities["capabilities"])
+        )
+
     def test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200(self) -> None:
         record = self.normalize_phase4(
             "phase4_rule_observed",

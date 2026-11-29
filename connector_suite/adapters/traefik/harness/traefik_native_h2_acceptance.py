@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 import argparse
+from contextlib import contextmanager
 import hashlib
 import importlib.util
 import json
@@ -22,6 +23,9 @@ from connector_suite.adapters.composite_harness.companion_h2_acceptance import (
 )
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import (
     Fixture,
+    Handler,
+    MAX_LOG,
+    read_text,
     private_runtime_root,
     read_records,
     require,
@@ -30,18 +34,93 @@ from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import (
 
 FRAMEWORK = Path(__file__).resolve().parents[4]
 OBSERVER_SOURCE = "native_h2_observer.c"
+SENTINEL = b"no-crs-phase4-exec-sentinel"
+AUDIT_NAME = "native-phase4-audit.log"
+UNSUPPORTED_MODE = "unsupported native H2 P4 mode"
 
 CASES = (
     "allow",
     "phase1",
     "phase2",
     "phase3",
+    "phase4_allow",
     "phase4_safe",
     "phase4_strict",
     "client_cancel",
     "upstream_reset",
 )
-HELD = ("phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
+HELD = ("phase4_allow", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
+
+
+
+class NativeHandler(Handler):
+    """Keep the shared fixture unchanged; only this response carries a sentinel."""
+
+    def do_GET(self):
+        if self.path != "/phase4_allow/target":
+            return super().do_GET()
+        fixture = self.server
+        transaction = self.headers.get("x-acceptance-id", "")
+        require(int(self.headers.get("content-length", "0")) == 0,
+                "sentinel fixture requires an empty request body")
+        fixture.record("upstream_request", transaction, request_body_bytes=0)
+        self.send_response(200)
+        self.send_header("content-type", "text/plain")
+        self.send_header("transfer-encoding", "chunked")
+        self.end_headers()
+        try:
+            self.wfile.write(b"6\r\nfirst\n\r\n")
+            self.wfile.flush()
+            fixture.target_paused.set()
+            fixture.record("upstream_paused", transaction, eos_sent=False)
+            require(fixture.target_release.wait(10), "sentinel release deadline exceeded")
+            self.wfile.write(f"{len(SENTINEL):X}\r\n".encode() + SENTINEL + b"\r\n0\r\n\r\n")
+            self.wfile.flush()
+            fixture.record("upstream_eos", transaction, eos_sent=True)
+        except (BrokenPipeError, ConnectionResetError):
+            fixture.record("upstream_disconnected", transaction)
+
+    do_POST = do_GET
+
+
+def validate_sentinel(audit_path, transaction):
+    """Audit part H proves a native non-disruptive rule on this transaction."""
+    require(audit_path.is_file(), "native P4 sentinel audit missing")
+    matches = [
+        line for line in read_text(audit_path).splitlines()
+        if '[id "1100399"]' in line and f'[unique_id "{transaction}"]' in line
+    ]
+    require(len(matches) == 1, "native P4 sentinel rule/transaction match missing/duplicated")
+    return {"rule_id": "1100399", "transaction_id": transaction,
+            "audit_sha256": digest(audit_path), "match_count": len(matches),
+            "derived_from": "native_libmodsecurity_audit_part_h",
+            "contains_match_value": False}
+
+
+def remove_raw_audit(root, *, missing_ok=False):
+    audit_path = root / AUDIT_NAME
+    present = audit_path.exists() or audit_path.is_symlink()
+    require(present or missing_ok, "native audit vanished before privacy cleanup")
+    if present:
+        audit_path.unlink()
+    require(not audit_path.exists() and not audit_path.is_symlink(),
+            "native raw audit privacy cleanup failed")
+    return {"raw_audit_removed": present, "raw_audit_retained": False,
+            "reason": "native audit H can contain synthetic body match values"}
+
+
+@contextmanager
+def raw_audit_lifetime(root):
+    """Keep audit available for validation, then remove it on every exit path.
+
+    The runtime's writer-stopping finally must run inside this lifetime so a
+    writer cannot recreate the raw audit after privacy cleanup.
+    """
+    cleanup = {}
+    try:
+        yield cleanup
+    finally:
+        cleanup.update(remove_raw_audit(root, missing_ok=True))
 
 
 def load_smoke():
@@ -276,6 +355,7 @@ def validate_barriers(case, wire):
         )
     expected_bytes = {
         "allow": 10,
+        "phase4_allow": 6 + len(SENTINEL),
         "phase4_safe": 33,
         "phase4_strict": 33,
         "client_cancel": 6,
@@ -309,7 +389,34 @@ def validate_barriers(case, wire):
         )
 
 
-def validate_phase4(case, events, selected):
+def validate_phase4(case, events, selected, mode):
+    if case not in ("phase4_safe", "phase4_strict"):
+        return
+    decisions = [
+        row for row in events
+        if row.get("transaction_id") == f"traefik-native-h2-{case}-target"
+        and row.get("event") == "engine_decision"
+    ]
+    require(len(decisions) == 1, "native P4 engine decision missing/duplicated")
+    interventions = [
+        row for row in events
+        if row.get("transaction_id") == f"traefik-native-h2-{case}-target"
+        and row.get("event") == "phase4_intervention"
+    ]
+    if mode in ("off", "safe"):
+        require(
+            len(interventions) == 1
+            and interventions[0].get("late_intervention_mode") == mode
+            and interventions[0].get("actual_action") == "log_only"
+            and interventions[0].get("rule_id") == "1100301",
+            "native P4 mode/late log-only acknowledgement missing",
+        )
+    else:
+        require(
+            decisions[0].get("late_intervention_mode") in (None, "strict")
+            and not interventions,
+            "Strict engine mode/host action mismatch",
+        )
     if case == "phase4_strict":
         require(
             selected["target"].get("response_committed") is True,
@@ -403,7 +510,7 @@ def validate_native_upstream(case, upstream, wire):
             "native upstream request mapping/cardinality mismatch",
         )
         if role == "target":
-            validate_target_eos(case, selected)
+            validate_target_eos("allow" if case == "phase4_allow" else case, selected)
             if case == "upstream_reset":
                 require(
                     sum(
@@ -440,7 +547,7 @@ def validate_completed_upstream_role(role, selected, barrier):
         )
 
 
-def validate(case, wire, events, upstream, access):
+def validate(case, wire, events, upstream, access, mode="strict", audit_path=None):
     require(case in CASES, "unknown case")
     require(
         wire.get("alpn") == "h2"
@@ -452,7 +559,7 @@ def validate(case, wire, events, upstream, access):
     validate_terminals(case, wire)
     validate_decision(case, events)
     validate_barriers(case, wire)
-    validate_phase4(case, events, selected)
+    validate_phase4(case, events, selected, mode)
     case_upstream = [
         row
         for row in upstream
@@ -460,8 +567,18 @@ def validate(case, wire, events, upstream, access):
     ]
     validate_native_upstream(case, case_upstream, wire)
     native_access = validate_access(case, wire, access)
+    sentinel = None
+    if case == "phase4_allow":
+        require(audit_path is not None, "native P4 sentinel audit path missing")
+        sentinel = validate_sentinel(audit_path, f"traefik-native-h2-{case}-target")
+        require(not any(row.get("transaction_id") == sentinel["transaction_id"]
+                        and row.get("event") in ("engine_decision", "phase4_intervention")
+                        for row in events), "P4 allow sentinel became disruptive")
     return {
-        "case_id": f"traefik_native_h2_{case}",
+        "case_id": f"traefik_native_h2_{'phase4_off' if mode == 'off' and case == 'phase4_safe' else case}",
+        "phase4_mode": mode,
+        "fixture_case": case,
+        "native_sentinel": sentinel,
         "status": "PASS",
         "transactions": selected,
         "native_access": native_access,
@@ -495,12 +612,35 @@ def source_identity(parent):
         Path(__file__).with_name("native-h2-rules.conf"),
         FRAMEWORK / "tests/runners/native_h2_probe.py",
         FRAMEWORK / "connector_suite/adapters/traefik/scripts/runtime_native_smoke.py",
+        FRAMEWORK / "modsecurity_test_framework/phase4_sentinel_rules.py",
         FRAMEWORK / "connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py",
         FRAMEWORK
         / "connector_suite/adapters/composite_harness/companion_h2_acceptance.py",
     ):
         paths["framework:" + str(path.relative_to(FRAMEWORK))] = digest(path)
     return paths
+
+
+def bind_dynamic_mode(config, mode):
+    require(mode in ("off", "safe", "strict"), UNSUPPORTED_MODE)
+    lines = config.splitlines(keepends=True)
+    matches = [
+        index for index, line in enumerate(lines)
+        if line.lstrip().startswith("phase4Mode:")
+    ]
+    require(len(matches) == 1, "native H2 plugin P4 mode binding missing/ambiguous")
+    indent = lines[matches[0]][:len(lines[matches[0]]) - len(lines[matches[0]].lstrip())]
+    lines[matches[0]] = f"{indent}phase4Mode: {mode}\n"
+    return "".join(lines)
+
+
+def bind_engine_mode(config, mode):
+    require(mode in ("off", "safe", "strict"), UNSUPPORTED_MODE)
+    lines = config.splitlines(keepends=True)
+    matches = [index for index, line in enumerate(lines) if line.startswith("phase4_mode=")]
+    require(len(matches) == 1, "native H2 engine P4 mode binding missing/ambiguous")
+    lines[matches[0]] = f"phase4_mode={mode}\n"
+    return "".join(lines)
 
 
 def configure_tls(args, artifacts):
@@ -539,10 +679,7 @@ def configure_tls(args, artifacts):
     dynamic = artifacts.dynamic_config.read_text().replace(
         "      service: upstream", "      service: upstream\n      tls: {}"
     )
-    dynamic = dynamic.replace(
-        "          engineMode: uds",
-        "          engineMode: uds\n          phase4Mode: " + args.mode,
-    ).replace(
+    dynamic = bind_dynamic_mode(dynamic, args.mode).replace(
         "transactionIDHeader: X-Request-Id", "transactionIDHeader: X-Acceptance-Id"
     )
     dynamic += (
@@ -553,12 +690,33 @@ def configure_tls(args, artifacts):
         + "\n"
     )
     artifacts.dynamic_config.write_text(dynamic)
+    audit_path = args.root / AUDIT_NAME
+    with audit_path.open("x"):
+        # Create an empty audit exclusively; the native writer populates it later.
+        pass
+    audit_path.chmod(0o600)
+    effective_rules = args.root / "native-h2-effective-rules.conf"
+    effective_rules.write_text(
+        f"Include {json.dumps(str(Path(__file__).with_name('native-h2-rules.conf')))}\n"
+        "SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\n"
+        f"SecAuditLog {json.dumps(str(args.root / AUDIT_NAME))}\n"
+    )
+    effective_rules.chmod(0o600)
+    config = artifacts.engine_config.read_text()
+    lines = config.splitlines(keepends=True)
+    bindings = [i for i, line in enumerate(lines) if line.startswith("rules_file=")]
+    require(len(bindings) == 1, "native H2 rules binding missing/ambiguous")
+    lines[bindings[0]] = f"rules_file={effective_rules}\n"
+    artifacts.engine_config.write_text("".join(lines))
     # The real service always emits native decisions; the plugin policy owns
     # the distinction between Safe acknowledgement and Strict host abort.
     artifacts.engine_config.write_text(
-        artifacts.engine_config.read_text().replace(
-            "transaction_id_header=x-request-id",
-            "transaction_id_header=x-acceptance-id",
+        bind_engine_mode(
+            artifacts.engine_config.read_text().replace(
+                "transaction_id_header=x-request-id",
+                "transaction_id_header=x-acceptance-id",
+            ),
+            args.mode,
         )
     )
     return ca
@@ -675,7 +833,7 @@ def require_healthy_writers(terminal):
     )
 
 
-def collect_results(cases, root, event_path):
+def collect_results(cases, root, event_path, mode):
     access, events, upstream = (
         records(root / "access.jsonl"),
         records(event_path),
@@ -702,13 +860,16 @@ def collect_results(cases, root, event_path):
     results = []
     for case in cases:
         wire = json.loads((root / f"wire-{case}.json").read_text())
-        results.append(validate(case, wire, events, upstream, access))
+        results.append(validate(case, wire, events, upstream, access, mode, root / AUDIT_NAME))
     return results
 
 
 def selected_cases(mode):
     if mode == "strict":
-        return ("phase4_strict",)
+        return ("phase4_allow", "phase4_strict")
+    if mode == "off":
+        return ("phase4_allow", "phase4_safe")
+    require(mode == "safe", UNSUPPORTED_MODE)
     return tuple(case for case in CASES if case != "phase4_strict")
 
 
@@ -733,7 +894,7 @@ def main():
     parser.add_argument("--fault-event-writer", action="store_true")
     parser.add_argument("--expect-parent")
     parser.add_argument("--expect-framework")
-    parser.add_argument("--mode", choices=("safe", "strict"), required=True)
+    parser.add_argument("--mode", choices=("off", "safe", "strict"), required=True)
     args = parser.parse_args()
     smoke = load_smoke()
     os.environ["MSCONNECTOR_RULES_FILE"] = str(
@@ -793,104 +954,107 @@ def main():
     processes = smoke.NativeProcesses()
     results = []
     built_artifacts = None
-    try:
-        setup = smoke.start_native_runtime_setup(inputs, artifacts)
-        preflight = subprocess.run(
-            [
-                sys.executable,
-                "-P",
-                "-m",
-                "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-                "--execution-context-only",
-                "--connector",
-                "traefik",
-                "--profile",
-                "traefik-native-h2",
-                "--runtime-root",
-                str(args.root),
-                "--output-dir",
-                str(args.root / "preflight"),
-                "--uds-path",
-                str(setup.engine_socket),
-                "--uds-root",
-                str(args.socket_parent),
-            ],
-            check=False,
-        )
-        require(preflight.returncode == 0, "actual launcher context preflight failed")
-        setup.upstream.shutdown()
-        setup.upstream.server_close()
-        fixture = Fixture(
-            ("127.0.0.1", setup.upstream_port), args.root / "upstream.jsonl"
-        )
-        thread = threading.Thread(target=fixture.serve_forever, daemon=True)
-        thread.start()
-        ca = configure_tls(args, artifacts)
-        with smoke.running_traefik_host(
-            inputs,
-            artifacts,
-            setup,
-            processes,
-            engine_description="native H2 engine",
-            host_description="native TLS/H2 Yaegi host",
-        ):
-            built_artifacts = artifact_identity(args, observer)
-            await_tls(setup.traefik_port, ca)
-            for case in selected_cases(args.mode):
-                results.append(
-                    exercise(
-                        setup.traefik_port,
-                        ca,
-                        args.root,
-                        fixture,
-                        case,
-                        artifacts.event_path,
+    with raw_audit_lifetime(args.root) as audit_cleanup:
+        try:
+            setup = smoke.start_native_runtime_setup(inputs, artifacts)
+            preflight = subprocess.run(
+                [
+                    sys.executable,
+                    "-P",
+                    "-m",
+                    "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
+                    "--execution-context-only",
+                    "--connector",
+                    "traefik",
+                    "--profile",
+                    "traefik-native-h2",
+                    "--runtime-root",
+                    str(args.root),
+                    "--output-dir",
+                    str(args.root / "preflight"),
+                    "--uds-path",
+                    str(setup.engine_socket),
+                    "--uds-root",
+                    str(args.socket_parent),
+                ],
+                check=False,
+            )
+            require(preflight.returncode == 0, "actual launcher context preflight failed")
+            setup.upstream.shutdown()
+            setup.upstream.server_close()
+            fixture = Fixture(
+                ("127.0.0.1", setup.upstream_port), args.root / "upstream.jsonl"
+            )
+            fixture.RequestHandlerClass = NativeHandler
+            thread = threading.Thread(target=fixture.serve_forever, daemon=True)
+            thread.start()
+            ca = configure_tls(args, artifacts)
+            with smoke.running_traefik_host(
+                inputs,
+                artifacts,
+                setup,
+                processes,
+                engine_description="native H2 engine",
+                host_description="native TLS/H2 Yaegi host",
+            ):
+                built_artifacts = artifact_identity(args, observer)
+                await_tls(setup.traefik_port, ca)
+                for case in selected_cases(args.mode):
+                    results.append(
+                        exercise(
+                            setup.traefik_port,
+                            ca,
+                            args.root,
+                            fixture,
+                            case,
+                            artifacts.event_path,
+                        )
                     )
-                )
-    finally:
-        terminal = {
-            "traefik": stop_checked_process(processes.traefik),
-            "engine": stop_checked_process(processes.engine),
-        }
-        stopped = [value["stopped"] for value in terminal.values()]
-        if fixture is not None:
-            fixture.peer_release.set()
-            fixture.target_release.set()
-            fixture.shutdown()
-            fixture.server_close()
-            thread.join(3)
-        socket_clean = smoke.remove_private_engine_socket_dir(
-            setup.engine_socket_dir if setup else None, inputs.engine_socket_parent
-        )
-        fixture_clean = fixture is None or (
-            not thread.is_alive() and not fixture.handlers
-        )
-        write_json(
-            args.root / "cleanup.json",
-            {
-                "processes": stopped,
-                "socket": socket_clean,
-                "fixture": fixture_clean,
-                "terminal_states": terminal,
-            },
+        finally:
+            terminal = {
+                "traefik": stop_checked_process(processes.traefik),
+                "engine": stop_checked_process(processes.engine),
+            }
+            stopped = [value["stopped"] for value in terminal.values()]
+            if fixture is not None:
+                fixture.peer_release.set()
+                fixture.target_release.set()
+                fixture.shutdown()
+                fixture.server_close()
+                thread.join(3)
+            socket_clean = smoke.remove_private_engine_socket_dir(
+                setup.engine_socket_dir if setup else None, inputs.engine_socket_parent
+            )
+            fixture_clean = fixture is None or (
+                not thread.is_alive() and not fixture.handlers
+            )
+            write_json(
+                args.root / "cleanup.json",
+                {
+                    "processes": stopped,
+                    "socket": socket_clean,
+                    "fixture": fixture_clean,
+                    "terminal_states": terminal,
+                },
+            )
+            require(
+                all(stopped) and socket_clean and fixture_clean,
+                "task-owned process/socket/fixture cleanup failed",
+            )
+        require_healthy_writers(terminal)
+        final_artifacts = artifact_identity(args, observer)
+        require(
+            built_artifacts == final_artifacts,
+            "native built artifact changed during run/cleanup",
         )
         require(
-            all(stopped) and socket_clean and fixture_clean,
-            "task-owned process/socket/fixture cleanup failed",
+            before == source_identity(smoke.REPO_ROOT),
+            "source/build input changed during run/cleanup",
         )
-    require_healthy_writers(terminal)
-    final_artifacts = artifact_identity(args, observer)
-    require(
-        built_artifacts == final_artifacts,
-        "native built artifact changed during run/cleanup",
-    )
-    require(
-        before == source_identity(smoke.REPO_ROOT),
-        "source/build input changed during run/cleanup",
-    )
-    verify_source_heads(identities)
-    validated = collect_results(results, args.root, artifacts.event_path)
+        verify_source_heads(identities)
+        validated = collect_results(results, args.root, artifacts.event_path, args.mode)
     result_payload = {
+        "native_audit_cleanup": audit_cleanup,
         "status": "PASS",
         "mode": args.mode,
         "cases": validated,
