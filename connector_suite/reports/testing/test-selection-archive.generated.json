@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f62c2b378fbc52c400e994ae9f8de6889413a903a6479a140264ac28883725ce",
+  "inventory_sha256": "64041d121cb8c4cdfc5d29c8f19a5e9f0284c39e032ff1d400a314cb2c17bab2",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -7728,7 +7728,7 @@
         "modsecurity_connector_tests.test_native_first_byte_shell_environment.FirstByteShellEnvironmentTests.test_lifecycle_scripts_have_no_warning_level_diagnostics"
       ],
       "source": "tests/test_native_first_byte_shell_environment.py",
-      "source_sha256": "7253ac6f606362ad04af444f8e1f2c0359f05fc4cd5f4f7f859c352eab31dc4b"
+      "source_sha256": "8c9e4af636412afa8ef2caa112ee7e2b5e2a010a2dabbdaaba8e6b5db1290208"
     },
     {
       "contains_selected_definitions": [],
