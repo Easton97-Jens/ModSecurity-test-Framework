@@ -6,6 +6,7 @@ are retained; native host access records independently establish HTTP status.
 from __future__ import annotations
 import ctypes
 import ctypes.util
+import hashlib
 import json
 from pathlib import Path
 import socket
@@ -142,6 +143,7 @@ class WireClient:
         self.header_stream = 0
         self.decoder = StatusDecoder()
         self.bytes: dict[int, int] = {}
+        self.body_hashes: dict[int, object] = {}
         self.terminal: dict[int, dict] = {}
         self.output = output
         self.socket.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + frame(4, 0, 0))
@@ -190,6 +192,10 @@ class WireClient:
     def _data(self, flags, stream, size, payload):
         padding = payload[0] + 1 if flags & 8 else 0
         require(padding <= len(payload), "invalid DATA padding")
+        if not hasattr(self, "body_hashes"):
+            self.body_hashes = {}
+        digest = self.body_hashes.setdefault(stream, hashlib.sha256())
+        digest.update(payload[1:len(payload) - padding + 1] if flags & 8 else payload)
         self.bytes[stream] = self.bytes.get(stream, 0) + size - padding
         if size:
             self.socket.sendall(frame(8, 0, 0, struct.pack("!I", size)))
@@ -248,5 +254,6 @@ class WireClient:
         self.socket.close()
         self.decoder.close()
         write_json(self.output, {"alpn": "h2", "tls_verified": True, "frames": self.records,
-                                 "body_bytes": self.bytes, "terminal": self.terminal,
+                                 "body_bytes": self.bytes, "body_sha256": {str(stream): digest.hexdigest() for stream, digest in self.body_hashes.items()},
+                                 "terminal": self.terminal,
                                  "requests": self.sent, "tls_version": tls_version, "status": self.status})

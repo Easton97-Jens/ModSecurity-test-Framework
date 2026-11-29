@@ -43,6 +43,24 @@ Nachweise zu Request-/Response-Bodies, CRS, Produktionshärtung,
 Sicherheitsverifizierung und vollständiger Matrixabdeckung werden von diesem
 Harness nicht bereitgestellt.
 
+## Separate Full-Lifecycle- und Stock-Sidecar-Runner
+
+`run_patched_full_lifecycle.sh` ist der separate Runner für den gepatchten
+H1-Body-Lifecycle. Er prüft Safe-P4 und einen synchronisierten Strict-Fall nach
+Commit mit Clientpräfix vor Upstreamende, unvollständiger deklarierter Entity,
+sauberem EOF, korreliertem Hostabbruch und vollständiger gewöhnlicher
+GET-Folgeanfrage. Das vertrauenswürdige No-CRS-Namespace-Gate muss die Ausführung
+zulassen; fehlende Namespace-Unterstützung kann keinen kanonischen PASS
+erzeugen. Der oben beschriebene Phase-1-Runtime-Smoke behält seinen engen Umfang.
+
+`run_stock_sidecar_real_backend.py` besitzt den offiziellen Stock-Sidecar-Katalog
+gegen unverändertes Stock-lighttpd. Er enthält Safe- und Strict-P4, korrelierte
+Runtime-Receipts/-Ereignisse und gesunde Folgeanfrage. Stock-Strict bei EOS kann
+die bereits weitergeleitete deklarierte Entity nicht zurücknehmen. Die
+Zulassung verlangt unabhängige Betreiber-Artefaktattestierung und
+Hostherkunftsprüfungen. Komponententests und separate begrenzte Hostdiagnosen
+ersetzen diese Gates nicht und qualifizieren die kanonischen Routen nicht.
+
 ## HTTP/1.1-Pre-Upstream-Phase-2-Gate-Runner
 
 `run_phase2_pre_upstream_gate.py` ist ein separater Repository-eigener Runner

@@ -363,6 +363,32 @@ class ConnectorCapabilitiesTest(unittest.TestCase):
                     "unsupported_by_host_model",
                 )
 
+    def test_lighttpd_h1_candidate_states_cannot_claim_canonical_promotion(self) -> None:
+        capabilities = (
+            "response_body_streaming", "phase4", "phase4_rule_evaluation",
+            "phase4_pre_commit_deny", "late_intervention",
+            "late_intervention_log_only", "late_intervention_abort",
+            "late_intervention_status_metadata", "abort_connection",
+            "response_body_incremental_ingest", "phase4_end_of_stream_evaluation",
+            "response_body_limits", "no_full_response_buffering",
+            "first_byte_before_response_end",
+        )
+        self.assertEqual(
+            connector_capabilities.validate_manifest("lighttpd", self.manifests["lighttpd"]),
+            [],
+        )
+        for capability in capabilities:
+            for state in ("verified", "not_implemented"):
+                with self.subTest(capability=capability, state=state):
+                    manifest = copy.deepcopy(self.manifests["lighttpd"])
+                    manifest["capabilities"][capability]["state"] = state
+                    errors = connector_capabilities.validate_manifest("lighttpd", manifest)
+                    self.assertIn(
+                        f"lighttpd: host-model invariant requires {capability}="
+                        f"implemented_not_asserted, got {state}",
+                        errors,
+                    )
+
     def test_host_model_state_requirements_are_deeply_immutable(self) -> None:
         requirements = connector_capabilities._HOST_MODEL_REQUIRED_STATES
         envoy_requirements = requirements["envoy"]

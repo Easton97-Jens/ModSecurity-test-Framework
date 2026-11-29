@@ -3,14 +3,15 @@
 
 Every PASS remains bound to a raw Common event emitted by the real patched
 host.  The helper never invents a rule, transaction ID, phase, body counter,
-or first-byte result.  It also verifies the two HTTP/1.1 entity transfer
-fixtures before publishing the P4 safe result used by the canonical runner.
+or first-byte result. It verifies the HTTP/1.1 entity transfer fixtures
+and, when supplied, the correlated Strict incomplete-EOF and recovery evidence.
 """
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -44,6 +45,7 @@ P4_SAFE_CASE_IDS = (
     "phase4_event_contains_original_status",
     "phase4_event_contains_late_intervention_action",
 )
+P4_STRICT_CASE_IDS = ("phase4_deny_after_commit_abort", "phase4_deny_after_commit_abort_strict")
 P4_BARRIER_CASE_IDS = (
     "phase4_first_byte_before_response_end",
     "phase4_no_full_response_buffering",
@@ -68,6 +70,7 @@ P4_SEMANTIC_FIELDS = (
 )
 NON_OBJECT_ERROR = "{path}:{line_number} is not an object"
 ENTITY_FIXTURE_RESULT_LABEL = "entity fixture result"
+StrictObservation = tuple[dict[str, Any], dict[str, Any], Path]
 
 
 def has_transaction_id(event: dict[str, Any]) -> bool:
@@ -128,6 +131,139 @@ def one_safe_phase4_event(events: Iterable[dict[str, Any]], label: str) -> dict[
     return event
 
 
+def strict_transaction_identities(client: dict[str, Any]) -> tuple[str, str]:
+    from adapters.lighttpd.harness.patched_strict_probe import TRANSACTION_ID_PATTERN
+
+    identity = client.get("transaction_id")
+    followup = client.get("followup_transaction_id")
+    if any(not isinstance(value, str) or not TRANSACTION_ID_PATTERN.fullmatch(value)
+           for value in (identity, followup)) or followup == identity:
+        raise ValueError("Strict client requires distinct target and followup identities")
+    return identity, followup
+
+
+def require_strict_fixture_fields(
+    label: str, value: Any, expected: dict[str, Any]
+) -> None:
+    if not isinstance(value, dict) or any(
+        type(value.get(key)) is not type(wanted) or value.get(key) != wanted
+        for key, wanted in expected.items()
+    ):
+        raise ValueError(f"Strict {label} lacks the synchronized incomplete-EOF contract")
+
+
+def validate_strict_observation(
+    events: Iterable[dict[str, Any]], client: dict[str, Any], backend: dict[str, Any]
+) -> dict[str, Any]:
+    """Require raw host action, causal prefix, incomplete EOF and recovery."""
+    from adapters.lighttpd.harness.patched_strict_probe import ENTITY_SIZE, FOLLOWUP, PREFIX
+
+    expected_client = {
+        "schema_version": 1, "evidence_type": "lighttpd_patched_strict_client",
+        "visible_http_status": 200, "declared_body_bytes": ENTITY_SIZE,
+        "observed_body_bytes": len(PREFIX), "prefix_observed_before_release": True,
+        "eof_observed": True, "followup_status": 200,
+        "followup_eof_observed": True, "followup_body_bytes": len(FOLLOWUP),
+        "followup_declared_body_bytes": len(FOLLOWUP),
+        "followup_body_sha256": hashlib.sha256(FOLLOWUP).hexdigest(),
+        "body_payload_persisted": False,
+    }
+    expected_backend = {
+        "prefix_bytes": len(PREFIX), "entity_bytes": ENTITY_SIZE,
+        "prefix_sent": True, "release_observed": True, "tail_sent": True,
+        "followup_served": True, "followup_requests": 1,
+        "followup_entity_bytes": len(FOLLOWUP),
+        "followup_body_sha256": hashlib.sha256(FOLLOWUP).hexdigest(),
+        "body_payload_persisted": False,
+    }
+    for label, value, expected in (
+        ("client", client, expected_client), ("backend", backend, expected_backend)
+    ):
+        require_strict_fixture_fields(label, value, expected)
+    identity, followup_identity = strict_transaction_identities(client)
+    events = list(events)
+    related_identities = {identity, followup_identity}
+    for record in events:
+        if record.get("transaction_id") not in related_identities:
+            continue
+        if record.get("status") == "error" or record.get("transport_result") in {
+            "engine_error", "host_error", "timeout", "short_write", "upstream_reset",
+            "client_cancelled", "client_disconnected", "upstream_disconnected",
+            "write_would_block",
+        } or any(record.get(field) is True for field in (
+            "cancelled", "client_disconnected", "upstream_disconnected"
+        )):
+            raise ValueError("Strict target or followup has an observed technical failure")
+    matches = [event for event in events if
+        event.get("connector") == "lighttpd"
+        and event.get("integration_mode") == "patched-native-lighttpd"
+        and event.get("transaction_id") == identity
+        and str(event.get("rule_id") or "") == "1100301"
+        and phase_is_four(event.get("phase"))
+        and event.get("http_status") == 403
+        and event.get("original_http_status") == 200
+        and event.get("visible_http_status") == 200
+        and event.get("requested_action") == "deny"
+        and event.get("actual_action") == "abort_connection"
+        and event.get("late_intervention_mode") == "strict"
+        and all(event.get(field) is True for field in (
+            "late_intervention", "headers_sent", "body_started",
+            "response_committed", "connection_aborted"))
+        and event.get("transport_result") == "connection_aborted"
+    ]
+    if len(matches) != 1:
+        raise ValueError("Strict requires exactly one correlated patched P4 abort host action")
+    event = matches[0]
+    if any(type(event.get(field)) is not int or event[field] != ENTITY_SIZE
+           for field in ("body_bytes_seen", "body_bytes_inspected")):
+        raise ValueError("Strict host action must inspect the complete declared fixture entity")
+    return event
+
+
+def prepare_strict_inputs(
+    args: argparse.Namespace, root: Path, run_id: str
+) -> StrictObservation | None:
+    values = (args.phase4_strict_events, args.phase4_strict_observation,
+              args.phase4_strict_backend, args.phase4_strict_projected_events_output)
+    if not any(value is not None for value in values):
+        if requested_cases(args.selected_case_ids).intersection(P4_STRICT_CASE_IDS):
+            raise ValueError("selected Strict cases require Strict runtime evidence")
+        return None
+    if not all(value is not None for value in values):
+        raise ValueError("Strict evidence arguments must be supplied together")
+    event_path, client_path, backend_path = (
+        safe_input_path(root, value, label) for value, label in zip(values[:3],
+            ("Strict events", "Strict client observation", "Strict backend observation"))
+    )
+    client = json.loads(read_runtime_input_text(root, client_path, "Strict client observation"))
+    backend = json.loads(read_runtime_input_text(root, backend_path, "Strict backend observation"))
+    event = validate_strict_observation(load_events(event_path, non_object_error=NON_OBJECT_ERROR), client, backend)
+    projected = write_strict_projection(
+        root, args.phase4_strict_projected_events_output, event, run_id=run_id
+    )
+    return projected, client, client_path
+
+
+def write_strict_projection(
+    root: Path, path: Path, event: dict[str, Any], *, run_id: str
+) -> dict[str, Any]:
+    """Bind the observed Strict action to this run without adding EOS facts.
+
+    Strict can abort while appending an entity fragment before the EOS hook.
+    A client EOF caused by that abort does not establish engine EOS evaluation.
+    Preserve the raw eos_seen value and omit absent lifecycle facts.
+    """
+    if "run_id" in event and event["run_id"] != run_id:
+        raise ValueError("raw Strict Common event run_id conflicts with the selected run")
+    projection = dict(event)
+    for field in ("sequence", "previous_event_hash", "event_hash"):
+        projection.pop(field, None)
+    projection["run_id"] = run_id
+    write_text_atomic(root, path, json.dumps(projection, sort_keys=True) + "\n",
+                      "Strict host action projection output")
+    return projection
+
+
 def event_fields(event: dict[str, Any]) -> dict[str, Any]:
     return {field: event.get(field) for field in P4_SEMANTIC_FIELDS}
 
@@ -135,7 +271,7 @@ def event_fields(event: dict[str, Any]) -> dict[str, Any]:
 def write_eos_projection(
     root: Path, path: Path, event: dict[str, Any], *, run_id: str
 ) -> dict[str, Any]:
-    """Publish the one safe host action with its causal EOS facts.
+    """Publish the one validated host action with its causal EOS facts.
 
     The raw Common event is emitted by ``finish_response_body``.  On the
     patched Lighttpd path that function is reached only from the entity hook
@@ -288,6 +424,7 @@ def write_summary(
     safe_event: dict[str, Any],
     content_length_bytes: int,
     chunked_bytes: int,
+    strict: StrictObservation | None = None,
 ) -> None:
     payload = {
         "schema_version": 1,
@@ -312,6 +449,18 @@ def write_summary(
         "http1_chunked_entity_bytes": chunked_bytes,
         "body_payload_persisted": False,
     }
+    if strict is not None:
+        event, client, _ = strict
+        payload.update({
+            "phase4_strict_status": client["visible_http_status"],
+            "phase4_strict_actual_action": event["actual_action"],
+            "phase4_strict_transport_result": event["transport_result"],
+            "phase4_strict_connection_aborted": event["connection_aborted"],
+            "phase4_strict_declared_body_bytes": client["declared_body_bytes"],
+            "phase4_strict_observed_body_bytes": client["observed_body_bytes"],
+            "phase4_strict_eof_observed": client["eof_observed"],
+            "phase4_strict_followup_status": client["followup_status"],
+        })
     write_text_atomic(
         root,
         path,
@@ -477,6 +626,10 @@ def main() -> int:
     parser.add_argument("--phase4-projected-events-output", required=True, type=Path)
     parser.add_argument("--phase4-safe-status", required=True, type=int)
     parser.add_argument("--phase4-first-byte-evidence", required=True, type=Path)
+    parser.add_argument("--phase4-strict-events", type=Path)
+    parser.add_argument("--phase4-strict-observation", type=Path)
+    parser.add_argument("--phase4-strict-backend", type=Path)
+    parser.add_argument("--phase4-strict-projected-events-output", type=Path)
     parser.add_argument("--content-length-events", required=True, type=Path)
     parser.add_argument("--chunked-events", required=True, type=Path)
     parser.add_argument("--entity-fixture-result", type=Path)
@@ -492,6 +645,7 @@ def main() -> int:
         parser.error(str(error))
     output_root = verified_runtime_output_root(args.runtime_output_root)
 
+    strict = prepare_strict_inputs(args, output_root, run_id)
     events, selected, content_length_bytes, chunked_bytes, safe_event, events_path, first_byte_evidence_path = _prepare_inputs(
         args, output_root, run_id
     )
@@ -499,6 +653,20 @@ def main() -> int:
         args, events, selected, safe_event, events_path, first_byte_evidence_path
     )
 
+    if strict is not None:
+        event, _, client_path = strict
+        for case_id in P4_STRICT_CASE_IDS:
+            if case_id in selected:
+                rows.append({
+                    "case_id": case_id, "status": "PASS", "actual_status": 200,
+                    "live_executed": True, "observed_rule_ids": [1100301],
+                    "transaction_ids": [event["transaction_id"]],
+                    "decision_log_path": str(args.phase4_strict_projected_events_output),
+                    "client_observation_path": str(client_path),
+                    "observed_transport_result": "connection_aborted",
+                    "reason": "correlated Strict host abort, incomplete client EOF and healthy followup",
+                    **{field: event[field] for field in P4_SEMANTIC_FIELDS if field in event},
+                })
     write_text_atomic(
         output_root,
         args.output,
@@ -511,6 +679,7 @@ def main() -> int:
         safe_event,
         content_length_bytes,
         chunked_bytes,
+        strict,
     )
     return 0
 

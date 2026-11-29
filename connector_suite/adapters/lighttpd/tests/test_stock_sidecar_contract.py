@@ -373,7 +373,8 @@ class StockSidecarSourceContractTest(unittest.TestCase):
                     "-ffunction-sections", "-fdata-sections", "-pthread",
                     "-I.", "-Icommon/include", "-Icommon/runtime",
                     "-Iconnectors/lighttpd/stock_sidecar", f"-I{include_directory}",
-                    str(harness), "-Wl,--gc-sections", "-o", str(binary),
+                    str(harness), str(source_path("common/src/headers.c", root=ROOT)),
+                    "-Wl,--gc-sections", "-o", str(binary),
                     *(["-lcrypto"] if link_crypto else []),
                 ],
                 cwd=ROOT,
@@ -2460,6 +2461,234 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             )
             self.assertEqual(_status(sidecar.exchange(duplicate_length)), 400)
             self.assertEqual(upstream.record_count(), 0)
+
+    def test_signed_or_overflowing_content_length_is_rejected_before_forwarding(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        invalid = (b"+5", b"-0", b"-1", b"18446744073709551616")
+        options = dict(engine_request_limit=1048576, engine_request_limit_action="Reject",
+                       engine_response_limit=1048576, engine_response_limit_action="Reject")
+        with self._fixture("", lambda _request: normal, **options) as (sidecar, upstream, _events, _config):
+            for value in invalid:
+                with self.subTest(direction="request", content_length=value):
+                    request = (b"POST /invalid-length HTTP/1.1\r\nHost: example.test\r\n"
+                               b"Content-Length: " + value + b"\r\nConnection: close\r\n\r\n12345")
+                    self.assertEqual(_status(sidecar.exchange(request)), 400)
+                    self.assertEqual(upstream.record_count(), 0)
+        for value in invalid:
+            with self.subTest(direction="response", content_length=value):
+                response = (b"HTTP/1.1 200 OK\r\nContent-Length: " + value
+                            + b"\r\nConnection: close\r\n\r\n12345")
+                with self._fixture("", lambda _request: response, **options) as (sidecar, upstream, _events, _config):
+                    received = sidecar.exchange(self._request())
+                    self.assertEqual(_status(received), 502)
+                    self.assertNotIn(b"12345", received)
+                    self.assertEqual(upstream.record_count(), 1)
+
+    def test_decimal_content_length_accepts_http_optional_whitespace(self) -> None:
+        body = b"12345"
+        response = b"HTTP/1.1 200 OK\r\nContent-Length:\t 5 \t\r\nConnection: close\r\n\r\n" + body
+        options = dict(engine_request_limit=1048576, engine_request_limit_action="Reject",
+                       engine_response_limit=1048576, engine_response_limit_action="Reject")
+        with self._fixture("", lambda _request: response, **options) as (sidecar, upstream, _events, _config):
+            request = (b"POST /ows-length HTTP/1.1\r\nHost: example.test\r\n"
+                       b"Content-Length:\t 5 \t\r\nConnection: close\r\n\r\n" + body)
+            received = sidecar.exchange(request)
+            self.assertEqual(_status(received), 200)
+            self.assertEqual(received.split(b"\r\n\r\n", 1)[1], body)
+            self.assertEqual(upstream.record_count(), 1)
+            self.assertEqual(upstream.records[0].split(b"\r\n\r\n", 1)[1], body)
+
+    def test_chunked_backend_response_remains_rejected(self) -> None:
+        response = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+                    b"Connection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
+        with self._fixture("", lambda _request: response,
+            engine_request_limit=1048576, engine_request_limit_action="Reject",
+            engine_response_limit=1048576, engine_response_limit_action="Reject",
+        ) as (sidecar, upstream, _events, _config):
+            received = sidecar.exchange(self._request())
+            self.assertEqual(_status(received), 502)
+            self.assertNotIn(b"hello", received)
+            self.assertEqual(upstream.record_count(), 1)
+
+    def test_close_delimited_response_finishes_p4_and_allows_followup(self) -> None:
+        body = b"close-delimited-p4-marker-" + b"x" * 3000
+        response = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n" + body
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK"
+        rule = ('SecRule RESPONSE_BODY "@contains close-delimited-p4-marker" '
+                '"id:9801198,phase:4,deny,status:429,log,t:none"')
+        options = dict(engine_request_limit=1048576, engine_request_limit_action="Reject",
+                       engine_response_limit=1048576, engine_response_limit_action="Reject")
+        for mode, action in (("safe", "log_only"), ("strict", "abort_connection")):
+            with self.subTest(mode=mode), self._fixture(
+                rule, lambda request: normal if b" /followup " in request else response,
+                phase4_mode=mode, **options,
+            ) as (sidecar, upstream, events, _config):
+                received = sidecar.exchange(self._request("/close-delimited"))
+                self.assertEqual(_status(received), 200)
+                self.assertEqual(received.split(b"\r\n\r\n", 1)[1], body)
+                self.assertNotIn(b"Content-Length:", received.split(b"\r\n\r\n", 1)[0])
+                text = self._wait_for_event(events, f'"actual_action":"{action}"')
+                records = [json.loads(line) for line in text.splitlines() if line]
+                actions = [row for row in records if row.get("actual_action") == action
+                           and str(row.get("rule_id")) == "9801198"]
+                self.assertEqual(len(actions), 1)
+                self.assertEqual(actions[0]["uri"], "/close-delimited")
+                self.assertEqual(actions[0]["late_intervention_mode"], mode)
+                self.assertEqual(actions[0]["body_bytes_seen"], len(body))
+                followup = sidecar.exchange(self._request("/followup"))
+                self.assertEqual(_status(followup), 200)
+                self.assertTrue(followup.endswith(b"OK"))
+                self.assertIsNone(sidecar.process.poll())
+                self.assertEqual(upstream.record_count(), 2)
+
+    def test_empty_close_delimited_response_reaches_p4(self) -> None:
+        response = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n"
+        rule = 'SecAction "id:9801199,phase:4,deny,status:429,log"'
+        with self._fixture(rule, lambda _request: response, phase4_mode="safe",
+            engine_request_limit=1048576, engine_request_limit_action="Reject",
+            engine_response_limit=1048576, engine_response_limit_action="Reject",
+        ) as (sidecar, upstream, events, _config):
+            received = sidecar.exchange(self._request("/empty-close"))
+            self.assertEqual(_status(received), 200)
+            self.assertEqual(received.split(b"\r\n\r\n", 1)[1], b"")
+            text = self._wait_for_event(events, '"actual_action":"log_only"')
+            actions = [json.loads(line) for line in text.splitlines() if line]
+            actions = [row for row in actions if row.get("actual_action") == "log_only"
+                       and str(row.get("rule_id")) == "9801199"]
+            self.assertEqual(len(actions), 1)
+            self.assertEqual(actions[0]["body_bytes_seen"], 0)
+            self.assertEqual(upstream.record_count(), 1)
+
+    def test_close_delimited_timeout_does_not_fabricate_p4_eos(self) -> None:
+        release = threading.Event()
+
+        def stalled_backend(handler) -> None:
+            handler.request.settimeout(1.0)
+            request = bytearray()
+            while b"\r\n\r\n" not in request:
+                piece = handler.request.recv(4096)
+                if not piece:
+                    return
+                request.extend(piece)
+            handler.server.record(bytes(request))
+            handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                                    b"Connection: close\r\n\r\nstalled-prefix")
+            release.wait(2.0)
+
+        with mock.patch.object(_RecordingUpstreamHandler, "handle", stalled_backend):
+            with self._fixture('SecAction "id:9801200,phase:4,deny,status:429,log"',
+                lambda _request: b"", timeout_ms=150, phase4_mode="safe",
+                engine_request_limit=1048576, engine_request_limit_action="Reject",
+                engine_response_limit=1048576, engine_response_limit_action="Reject",
+            ) as (sidecar, upstream, events, _config):
+                try:
+                    received = sidecar.exchange(self._request("/stalled-close"))
+                    self.assertEqual(_status(received), 200)
+                    self.assertTrue(received.endswith(b"stalled-prefix"))
+                    text = self._wait_for_event(events, "engine_timeout")
+                    self.assertNotIn('"rule_id":"9801200"', text)
+                    self.assertNotIn('"actual_action":"log_only"', text)
+                    self.assertEqual(upstream.record_count(), 1)
+                    self.assertIsNone(sidecar.process.poll())
+                finally:
+                    release.set()
+
+    def test_readable_close_delimited_stream_obeys_absolute_deadline(self) -> None:
+        release = threading.Event()
+
+        def streaming_backend(handler) -> None:
+            handler.request.settimeout(0.2)
+            request = bytearray()
+            while b"\r\n\r\n" not in request:
+                piece = handler.request.recv(4096)
+                if not piece:
+                    return
+                request.extend(piece)
+            handler.server.record(bytes(request))
+            try:
+                handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                                        b"Connection: close\r\n\r\n")
+                # Keep data readable until the client stops. Both wall time and
+                # payload size are capped even if the connector deadline regresses.
+                end = time.monotonic() + 1.5
+                for _ in range(4096):
+                    if release.is_set() or time.monotonic() >= end:
+                        break
+                    handler.request.sendall(b"x" * 2048)
+                release.wait(2.0)
+            except OSError:
+                return
+
+        with mock.patch.object(_RecordingUpstreamHandler, "handle", streaming_backend):
+            with self._fixture('SecAction "id:9801201,phase:4,deny,status:429,log"',
+                lambda _request: b"", timeout_ms=150, phase4_mode="safe",
+                engine_request_limit=1048576, engine_request_limit_action="Reject",
+                engine_response_limit=16777216, engine_response_limit_action="Reject",
+            ) as (sidecar, upstream, events, _config):
+                try:
+                    started = time.monotonic()
+                    received = sidecar.exchange(self._request("/readable-close"))
+                    self.assertLess(time.monotonic() - started, 1.0)
+                    self.assertEqual(_status(received), 200)
+                    self.assertTrue(received.split(b"\r\n\r\n", 1)[1])
+                    text = self._wait_for_event(events, "engine_timeout")
+                    self.assertNotIn('"rule_id":"9801201"', text)
+                    self.assertNotIn('"actual_action":"log_only"', text)
+                    self.assertEqual(upstream.record_count(), 1)
+                    self.assertIsNone(sidecar.process.poll())
+                finally:
+                    release.set()
+
+    def test_close_delimited_backend_reset_does_not_fabricate_p4_eos(self) -> None:
+        release = threading.Event()
+
+        def reset_backend(handler) -> None:
+            handler.request.settimeout(1.0)
+            request = bytearray()
+            while b"\r\n\r\n" not in request:
+                piece = handler.request.recv(4096)
+                if not piece:
+                    return
+                request.extend(piece)
+            handler.server.record(bytes(request))
+            handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                                    b"Connection: close\r\n\r\nreset-prefix")
+            # Wait until the prefix reached the client, then close abortively.
+            # This prevents the RST from discarding the initial response headers.
+            if release.wait(2.0):
+                handler.request.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                          struct.pack("ii", 1, 0))
+                handler.request.close()
+
+        with mock.patch.object(_RecordingUpstreamHandler, "handle", reset_backend):
+            with self._fixture('SecAction "id:9801202,phase:4,deny,status:429,log"',
+                lambda _request: b"", phase4_mode="safe",
+                engine_request_limit=1048576, engine_request_limit_action="Reject",
+                engine_response_limit=1048576, engine_response_limit_action="Reject",
+            ) as (sidecar, upstream, events, _config):
+                try:
+                    with sidecar.connect() as client:
+                        client.sendall(self._request("/reset-close"))
+                        received = bytearray()
+                        while b"reset-prefix" not in received:
+                            part = client.recv(4096)
+                            self.assertTrue(part)
+                            received.extend(part)
+                        release.set()
+                        while True:
+                            part = client.recv(4096)
+                            if not part:
+                                break
+                            received.extend(part)
+                    self.assertEqual(_status(bytes(received)), 200)
+                    self.assertTrue(received.endswith(b"reset-prefix"))
+                    text = self._wait_for_event(events, '"event":"upstream_disconnect"')
+                    self.assertNotIn('"rule_id":"9801202"', text)
+                    self.assertNotIn('"actual_action":"log_only"', text)
+                    self.assertEqual(upstream.record_count(), 1)
+                    self.assertIsNone(sidecar.process.poll())
+                finally:
+                    release.set()
 
     def test_head_and_status_without_body_do_not_read_or_forward_a_body(self) -> None:
         head_response = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n"

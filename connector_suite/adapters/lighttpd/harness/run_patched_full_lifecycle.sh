@@ -27,6 +27,8 @@ NO_CRS_FIXTURE_IO=$SCRIPT_DIR/no_crs_fixture_descriptor_io.py
 FIXTURE_RUNTIME_ROOT=${LIGHTTPD_NO_CRS_FIXTURE_ROOT:-}
 FIRST_BYTE_METADATA=$SCRIPT_DIR/write_patched_first_byte_metadata.py
 RESULT_WRITER=$SCRIPT_DIR/write_patched_lifecycle_results.py
+STRICT_PROBE=$SCRIPT_DIR/patched_strict_probe.py
+STRICT_PROJECTED_EVENTS=$SMOKE_DIR/phase4-strict-events.jsonl
 RESULTS_PATH=$SMOKE_DIR/results.jsonl
 SUMMARY_PATH=$SMOKE_DIR/runtime-summary.txt
 EVENT_PATH=$SMOKE_DIR/events.jsonl
@@ -560,6 +562,7 @@ esac
 [ -f "$NO_CRS_FIXTURE_IO" ] || blocked "descriptor-bound HTTP/1.1 fixture helper is missing"
 [ -f "$FIRST_BYTE_METADATA" ] || blocked "Lighttpd first-byte metadata helper is missing"
 [ -f "$RESULT_WRITER" ] || blocked "Lighttpd result writer is missing"
+[ -f "$STRICT_PROBE" ] || blocked "Lighttpd Strict observation helper is missing"
 command -v curl >/dev/null 2>&1 || blocked "curl is required"
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || blocked "python3 is required"
 verify_runtime_output_paths || blocked "Lighttpd runtime output paths are unsafe"
@@ -1433,6 +1436,70 @@ fi
 BARRIER_PID=
 BARRIER_RELEASE_FILE=
 
+# Preserve the Safe host evidence before launching the separate Strict runtime.
+# This second launch stays inside the same admitted native namespace/context.
+stop_child "$SERVER_PID" "$SERVER_PID_TOKEN" "Safe Lighttpd" || \
+    fail "Safe host did not stop before Strict runtime"
+SERVER_PID=
+SERVER_PID_TOKEN=
+STRICT_DIR=$(mktemp -d "$SMOKE_DIR/phase4-strict.XXXXXXXX") || \
+    fail "could not create the private Strict observation directory"
+"$PYTHON_BIN" "$STRICT_PROBE" serve --runtime-output-root "$STRICT_DIR" \
+    >"$STRICT_DIR/upstream.stdout" 2>"$STRICT_DIR/upstream.stderr" &
+BARRIER_PID=$!
+BARRIER_PID_TOKEN=$(owned_child_start_token "$BARRIER_PID") || \
+    fail "Strict upstream is not a verifiable owned process"
+wait_for_file "$STRICT_DIR/ready.json" "Strict upstream" "$BARRIER_PID"
+STRICT_PORT=$(ready_port "$STRICT_DIR/ready.json") || fail "Strict upstream has no valid port"
+STRICT_CONFIG=$( \
+    LIGHTTPD_PATCHED_ROOT="$PATCHED_ROOT" \
+    LIGHTTPD_PATCHED_SMOKE_DIR="$STRICT_DIR" \
+    LIGHTTPD_SMOKE_PORT="$SMOKE_PORT" \
+    LIGHTTPD_PATCHED_REQUEST_BODY_MODE=streaming \
+    LIGHTTPD_PATCHED_RESPONSE_BODY_MODE=streaming \
+    LIGHTTPD_EXPOSE_HOST_TRANSACTION_ID=1 \
+    LIGHTTPD_PROXY_BARRIER_PORT="$STRICT_PORT" \
+    LIGHTTPD_PROXY_FIXTURE_PORT="$STRICT_PORT" \
+    MSCONNECTOR_RULES_FILE="$RULES_FILE" \
+    sh "$SCRIPT_DIR/prepare_patched_lifecycle_smoke.sh"
+) || fail "could not prepare the Strict host configuration"
+printf 'phase4_mode=strict\n' >> "$STRICT_DIR/msconnector-runtime.conf"
+if ! "$CORE_BIN" -m "$MODULE_DIR" -tt -f "$STRICT_CONFIG" \
+    >"$STRICT_DIR/config-check.stdout" 2>"$STRICT_DIR/config-check.stderr"; then
+    fail "Strict host config-load failed"
+fi
+"$CORE_BIN" -D -m "$MODULE_DIR" -f "$STRICT_CONFIG" \
+    >"$STRICT_DIR/host.stdout" 2>"$STRICT_DIR/host.stderr" &
+SERVER_PID=$!
+SERVER_PID_TOKEN=$(owned_child_start_token "$SERVER_PID") || \
+    fail "Strict Lighttpd is not a verifiable owned process"
+"$PYTHON_BIN" - "$SMOKE_PORT" <<'STRICT_READY'
+import socket
+import sys
+import time
+
+deadline = time.monotonic() + 5
+while True:
+    try:
+        with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=0.2):
+            break
+    except OSError:
+        if time.monotonic() >= deadline:
+            raise
+        time.sleep(0.05)
+STRICT_READY
+"$PYTHON_BIN" "$STRICT_PROBE" probe --runtime-output-root "$STRICT_DIR" \
+    --port "$SMOKE_PORT" || fail "Strict client observation failed"
+if ! wait "$BARRIER_PID"; then
+    fail "Strict synchronized upstream failed"
+fi
+BARRIER_PID=
+BARRIER_PID_TOKEN=
+kill -0 "$SERVER_PID" 2>/dev/null || fail "Strict host died after target and followup"
+if grep -Eq 'msconnector (request-body|response-body) finalization failed|host-action event was not recorded' "$STRICT_DIR/lighttpd-error.log"; then
+    fail "Strict host runtime lifecycle error"
+fi
+
 [ -s "$EVENT_PATH" ] || fail "no Common event was emitted"
 "$PYTHON_BIN" "$RESULT_WRITER" \
     --events "$EVENT_PATH" \
@@ -1447,6 +1514,10 @@ BARRIER_RELEASE_FILE=
     --phase4-safe-events "$P4_BARRIER_EVENTS" \
     --phase4-projected-events-output "$P4_PROJECTED_EVENTS" \
     --phase4-safe-status "$phase4_safe_status" \
+    --phase4-strict-events "$STRICT_DIR/events.jsonl" \
+    --phase4-strict-observation "$STRICT_DIR/client.json" \
+    --phase4-strict-backend "$STRICT_DIR/backend.json" \
+    --phase4-strict-projected-events-output "$STRICT_PROJECTED_EVENTS" \
     --phase4-first-byte-evidence "$FIRST_BYTE_EVIDENCE" \
     --content-length-events "$P4_CONTENT_LENGTH_EVENTS" \
     --chunked-events "$P4_CHUNKED_EVENTS" \
@@ -1498,6 +1569,14 @@ for key in (
     "phase4_host_action_events",
     "http1_content_length_entity_bytes",
     "http1_chunked_entity_bytes",
+    "phase4_strict_status",
+    "phase4_strict_actual_action",
+    "phase4_strict_transport_result",
+    "phase4_strict_connection_aborted",
+    "phase4_strict_declared_body_bytes",
+    "phase4_strict_observed_body_bytes",
+    "phase4_strict_eof_observed",
+    "phase4_strict_followup_status",
 ):
     item = value[key]
     if isinstance(item, bool):
@@ -1506,6 +1585,8 @@ for key in (
 PY
     printf 'first_byte_evidence=%s\n' "$FIRST_BYTE_EVIDENCE"
     printf 'phase4_barrier_events=%s\n' "$P4_PROJECTED_EVENTS"
+    printf 'phase4_strict_events=%s\n' "$STRICT_PROJECTED_EVENTS"
+    printf 'phase4_strict_client_observation=%s\n' "$STRICT_DIR/client.json"
     printf 'content_length_events=%s\n' "$P4_CONTENT_LENGTH_EVENTS"
     printf 'chunked_events=%s\n' "$P4_CHUNKED_EVENTS"
     printf 'events=%s\n' "$EVENT_PATH"

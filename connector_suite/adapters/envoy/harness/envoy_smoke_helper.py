@@ -222,6 +222,7 @@ def checked_loopback_host(value: str) -> str:
 
 class UpstreamHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    fixture_profile = "vectors"
     client_cancel_delay_seconds = 5.0
     phase4_barrier_dir: Path | None = None
     phase4_barrier_timeout_seconds = 10.0
@@ -277,9 +278,9 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
         if self.path == "/phase3-block":
             response_headers.append(("X-Modsec-Upstream", "block"))
         elif self.path == "/vector/p3":
-            response_headers.append(("X-Msconnector-Vector", "msconnector-p3-only"))
+            response_headers.append(("X-Modsec-Upstream", "block") if self.fixture_profile == "baseline" else ("X-Msconnector-Vector", "msconnector-p3-only"))
         elif self.path == P3_REDIRECT_PATH:
-            response_headers.append(("X-Msconnector-Vector", "msconnector-p3-redirect"))
+            response_headers.append(("X-Modsec-Upstream", "redirect") if self.fixture_profile == "baseline" else ("X-Msconnector-Vector", "msconnector-p3-redirect"))
         body = self._standard_body()
         self.send_response(200)
         self.send_header("content-type", TEXT_PLAIN_CONTENT_TYPE)
@@ -312,7 +313,8 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
         assert self.runtime_root is not None
         paths = phase4_barrier_paths(self.runtime_root, self.phase4_barrier_dir)
         first_chunk = b"envoy-first-byte-prefix\n"
-        later_chunk = b"p4-safe-response-msconnector-p4-safe"
+        later_chunk = (b"no-crs-response-body-marker" if self.fixture_profile == "baseline"
+                       else b"p4-safe-response-msconnector-p4-safe")
         self.send_response(200)
         self.send_header("content-type", TEXT_PLAIN_CONTENT_TYPE)
         self.send_header("transfer-encoding", "chunked")
@@ -400,6 +402,7 @@ def serve_upstream(
     tls_private_key: str,
     phase4_barrier_dir: str | None = None,
     phase4_barrier_timeout: float = 10.0,
+    fixture_profile: str = "vectors",
 ) -> int:
     if client_cancel_delay <= 0 or client_cancel_delay > 30:
         raise ValueError("client cancel delay must be greater than zero and at most 30 seconds")
@@ -417,7 +420,12 @@ def serve_upstream(
         if any(path.exists() for path in paths.values()):
             raise ValueError("phase-4 barrier paths must be fresh")
 
+    selected_fixture_profile = fixture_profile
+    if selected_fixture_profile not in {"baseline", "vectors"}:
+        raise ValueError("unknown Envoy fixture profile")
+
     class DelayedUpstreamHandler(UpstreamHandler):
+        fixture_profile = selected_fixture_profile
         client_cancel_delay_seconds = client_cancel_delay
         phase4_barrier_dir = barrier_directory
         phase4_barrier_timeout_seconds = phase4_barrier_timeout
@@ -989,13 +997,13 @@ def phase4_first_byte(
     }
 
 
-def _is_phase4_safe_event(record: dict[str, Any], transaction_id: str) -> bool:
+def _is_phase4_safe_event(record: dict[str, Any], transaction_id: str, rule_id_expected: str = "1104002") -> bool:
     rule_id = record.get("rule_id")
     phase = record.get("phase")
     identity_matches = (
         record.get("event") != "phase4_first_byte_barrier"
         and not isinstance(rule_id, bool)
-        and str(rule_id) == "1104002"
+        and str(rule_id) == rule_id_expected
         and record.get("connector") == "envoy"
         and record.get("integration_mode") == "ext_proc"
         and record.get("transaction_id") == transaction_id
@@ -1015,8 +1023,8 @@ def _is_phase4_safe_event(record: dict[str, Any], transaction_id: str) -> bool:
     return identity_matches and state_matches
 
 
-def _phase4_safe_event(records: list[dict[str, Any]], *, transaction_id: str) -> dict[str, Any]:
-    candidates = [record for record in records if _is_phase4_safe_event(record, transaction_id)]
+def _phase4_safe_event(records: list[dict[str, Any]], *, transaction_id: str, rule_id_expected: str = "1104002") -> dict[str, Any]:
+    candidates = [record for record in records if _is_phase4_safe_event(record, transaction_id, rule_id_expected)]
     if len(candidates) != 1:
         raise ValueError(
             "expected exactly one Common P4 safe log-only event for the barrier transaction"
@@ -1257,6 +1265,7 @@ def write_phase4_first_byte_evidence(
     transaction_id: str,
     evidence_output: str | None = None,
     run_id: str | None = None,
+    fixture_profile: str = "vectors",
 ) -> dict[str, object]:
     """Bind the controlled first-byte observation to the real Common P4 event."""
     root = verified_runtime_root(runtime_root)
@@ -1266,7 +1275,11 @@ def write_phase4_first_byte_evidence(
         root,
         runtime_artifact(root, observation_path, "phase-4 first-byte observation"),
     )
-    source = _phase4_safe_event(_load_jsonl(root, event_path), transaction_id=transaction)
+    if fixture_profile not in {"baseline", "vectors"}:
+        raise ValueError("unknown Envoy fixture profile")
+    expected_rule = "1100301" if fixture_profile == "baseline" else "1104002"
+    expected_status = 403 if fixture_profile == "baseline" else 451
+    source = _phase4_safe_event(_load_jsonl(root, event_path), transaction_id=transaction, rule_id_expected=expected_rule)
     body_seen = _nonnegative_int(source.get("body_bytes_seen"), field="body_bytes_seen")
     body_inspected = _nonnegative_int(
         source.get("body_bytes_inspected"), field="body_bytes_inspected"
@@ -1283,7 +1296,7 @@ def write_phase4_first_byte_evidence(
     visible_http_status = _http_status(
         source.get("visible_http_status"), field="visible_http_status"
     )
-    if source_http_status != 451 or original_http_status != 200 or visible_http_status != 200:
+    if source_http_status != expected_status or original_http_status != 200 or visible_http_status != 200:
         raise ValueError("Common P4 safe event has unexpected status metadata")
     normalized_run_id = (
         _bounded_token(run_id, field="run_id", maximum=256) if run_id else None
@@ -1314,7 +1327,7 @@ def write_phase4_first_byte_evidence(
         "event": "phase4_first_byte_barrier",
         "message_id": "MSCONN_EVENT_P4_FIRST_BYTE_BARRIER",
         "transaction_id": transaction,
-        "rule_id": "1104002",
+        "rule_id": expected_rule,
         "phase": 4,
         "status": "observed",
         "http_status": source_http_status,
@@ -1378,6 +1391,7 @@ def parse_args() -> argparse.Namespace:
     serve.add_argument("--client-cancel-delay", default=5.0, type=float)
     serve.add_argument("--phase4-barrier-dir")
     serve.add_argument("--phase4-barrier-timeout", default=10.0, type=float)
+    serve.add_argument("--fixture-profile", choices=("vectors", "baseline"), default="vectors")
     request = subparsers.add_parser("probe")
     request.add_argument("--runtime-root", required=True)
     request.add_argument("--tls-certificate", required=True)
@@ -1413,6 +1427,7 @@ def parse_args() -> argparse.Namespace:
     finalize.add_argument("--transaction-id", required=True)
     finalize.add_argument("--evidence-output")
     finalize.add_argument("--run-id")
+    finalize.add_argument("--fixture-profile", choices=("vectors", "baseline"), default="vectors")
     allow_event = subparsers.add_parser("write-allow-event")
     allow_event.add_argument("--runtime-root", required=True)
     allow_event.add_argument("--event-log", required=True)
@@ -1452,6 +1467,7 @@ def _serve_upstream_command(args: argparse.Namespace) -> int:
         args.tls_private_key,
         args.phase4_barrier_dir,
         args.phase4_barrier_timeout,
+        args.fixture_profile,
     )
 
 
@@ -1508,6 +1524,7 @@ def _phase4_evidence_command(args: argparse.Namespace) -> int:
         transaction_id=args.transaction_id,
         evidence_output=args.evidence_output,
         run_id=args.run_id,
+        fixture_profile=args.fixture_profile,
     )
     print(json.dumps(result, sort_keys=True))
     return 0
