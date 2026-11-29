@@ -32,6 +32,7 @@ from modsecurity_test_framework.runners.runner_core import (
     is_runtime_materializable,
     phase4_log_metadata,
     load_case,
+    runtime_case_id,
     write_body_file,
     write_headers_file,
     write_response_fixture,
@@ -589,7 +590,7 @@ def _case_info_result_identity(
             info["transaction_ids"] = [info["transaction_id"]]
             info["evidence_identity"] = "bound"
     else:
-        info["case_id"] = str(case["name"])
+        info["case_id"] = runtime_case_id(case, args.case)
         info["evidence_identity"] = "unbound"
         info["runtime_verified"] = False
         info["promotion_allowed"] = False
@@ -602,7 +603,7 @@ def case_info(args: argparse.Namespace) -> int:
     )
     info = build_case_info(case, args.case, args.connector, args.status, actual_status)
     identity = {field: getattr(args, field, "") for field in RESULT_BINDING_FIELDS}
-    identity["case_id"] = identity["case_id"] or str(case["name"])
+    identity["case_id"] = identity["case_id"] or runtime_case_id(case, args.case)
     capture_log = getattr(args, "capture_request_log", None)
     capture_window = getattr(args, "capture_request_window", None)
     window, window_bytes = _case_info_request_window(args, identity, capture_window)
@@ -633,13 +634,15 @@ def case_info(args: argparse.Namespace) -> int:
 def emit_child_result(args: argparse.Namespace) -> int:
     """Forward one intact child row only when it belongs to the invocation."""
     case_path = Path(args.case)
-    case_id = str(load_case(case_path)["name"])
+    case = load_case(case_path)
+    case_id = runtime_case_id(case, case_path)
     root = Path(args.output_root)
     row = json.loads(_request_artifact(Path(args.result), root, 1024 * 1024))
     if not isinstance(row, dict):
         raise ValueError(f"{case_id}: child result must be a JSON object")
     if (
-        any(row.get(field) != case_id for field in ("case_id", "name", "case"))
+        row.get("case_id") != case_id
+        or any(row.get(field) != case["name"] for field in ("name", "case"))
         or row.get("path") != args.case
         or row.get("executed_connector") != args.connector
     ):
@@ -748,7 +751,7 @@ def request_window(args: argparse.Namespace) -> int:
     """Bracket one actual client call without retaining its request payload."""
     root = _required_output_root(args, "request-window")
     case = load_case(args.case)
-    context = validate_result_context({"run_id": args.run_id, "case_id": case["name"],
+    context = validate_result_context({"run_id": args.run_id, "case_id": runtime_case_id(case, args.case),
                                        "source_revision": args.source_revision})
     log = Path(args.event_log)
     if (not log.is_absolute() or ".." in log.parts
