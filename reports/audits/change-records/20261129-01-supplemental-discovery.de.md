@@ -47,7 +47,7 @@ Die bisherigen freien Funktions-IDs entsprechen den klassenqualifizierten Leaves
 | Connector-CLI mit `--keep-going --strict-skips` | 0 | Zehn ausgewählte Standard- und acht ausgewählte On-demand-Ausführungen bestanden |
 | Supplemental-Python-CLI mit dem SPOP-Modul | 0 | Fünf Leaves erreichten die Methode und bestanden, darunter zwölf einzeln beobachtete native Szenarien |
 | Supplemental-Python-CLI mit dem SPOP-Binding-Modul | 0 | Alle 26 Leaves bestanden, einschließlich zweier einzeln beobachteter ASan/UBSan-Lifetime-Szenarien |
-| Connector-CLI für beide Ubuntu-Auditselektoren | 1 | Die NGINX-Workflow-Assertion bestand. Die Broker-Runner-Assertion scheiterte an der aktuellen Delegation. |
+| Connector-CLI für beide Ubuntu-Auditselektoren | 2 | Die NGINX-Workflow-Assertion bestand. Die Broker-Runner-Assertion scheiterte an der aktuellen Delegation. |
 
 ## Sicherheitsauswirkung
 

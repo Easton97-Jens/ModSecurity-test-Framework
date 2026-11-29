@@ -47,7 +47,7 @@ The former free-function IDs map to the class-qualified leaves in the same modul
 | Connector CLI with `--keep-going --strict-skips` | 0 | Ten selected standard and eight selected on-demand executions passed |
 | Supplemental Python CLI with the SPOP module | 0 | Five leaves reached and passed, including twelve individually observed native scenarios |
 | Supplemental Python CLI with the SPOP binding module | 0 | All 26 leaves passed, including two individually observed ASan/UBSan lifetime scenarios |
-| Connector CLI for both Ubuntu audit selectors | 1 | The NGINX workflow assertion passed. The broker runner assertion failed on the current delegation layout. |
+| Connector CLI for both Ubuntu audit selectors | 2 | The NGINX workflow assertion passed. The broker runner assertion failed on the current delegation layout. |
 
 ## Security impact
 
