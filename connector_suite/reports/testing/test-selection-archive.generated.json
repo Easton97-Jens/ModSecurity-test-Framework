@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "938ddcbb61a4209b71c7f551700bee17f990b72fe8a3c5c81d1e3486050a0818",
+  "inventory_sha256": "030809d7464d685d160af0723d78ac92145cb3f2e3d69ff8f00e5ac62b613026",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8625,
+  "on_demand_definition_count": 8626,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -9686,11 +9686,12 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_stage_outer_expansions_child_environment_exit_and_parent_scope",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_first_byte_outer_expansions_child_environment_exit_and_parent_scope",
+        "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_haproxy_first_byte_stage_output_is_admitted_and_copied",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_post_snapshot_live_cache_reassertion_without_unused_export",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_baseline_has_no_shellcheck_warnings"
       ],
       "source": "tests/test_no_crs_baseline_shell_environment.py",
-      "source_sha256": "47db581a169c4208c0a34792e160ec5d99b0c952fad4479e4834f7d19220bc30"
+      "source_sha256": "54ae377ac08ff5a6fc914312500a4b7e852a5eb980e009b16a5a4084277820c1"
     },
     {
       "contains_selected_definitions": [],
