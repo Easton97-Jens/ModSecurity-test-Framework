@@ -6,9 +6,10 @@
   "additionalProperties": false,
   "required": ["schema_version", "case_id", "connector", "operation", "run_id", "integration_mode", "parent_sha", "framework_sha", "mrts_sha", "binary_sha256", "module_sha256", "config_path_identity", "directive", "value", "expected_outcome", "expected_exit_code", "observed_exit_code", "observed_outcome", "error_class", "diagnostic_fragments", "stdout_sha256", "stderr_sha256", "process_started", "listener_created", "timestamp"],
   "allOf": [
+    {"if": {"required": ["native_startup_invocation"]}, "then": {"required": ["native_parser_invocation"]}},
     {"if": {"properties": {"case_id": {"const": "valid_rules_file"}}},
-     "then": {"not": {"required": ["native_parser_invocation"]}, "required": ["request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent", "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256", "roles_sha256", "cleanup_sha256"], "properties": {"operation": {"const": "startup"}, "expected_outcome": {"const": "config_accepted"}, "expected_exit_code": {"const": 0}, "process_started": {"const": true}, "listener_created": {"const": true}}},
-     "else": {"properties": {"operation": {"const": "configtest"}, "expected_outcome": {"const": "config_rejected"}, "expected_exit_code": {"const": 1}, "process_started": {"const": false}, "listener_created": {"const": false}}, "not": {"anyOf": [{"required": ["request_probe"]}, {"required": ["cleanup_verified"]}, {"required": ["listen_port"]}, {"required": ["docroot_projection_parent"]}, {"required": ["docroot_projection_root"]}, {"required": ["rules_sha256"]}, {"required": ["events_sha256"]}, {"required": ["request_sha256"]}, {"required": ["roles_sha256"]}, {"required": ["cleanup_sha256"]}]}}},
+     "then": {"allOf": [{"if": {"anyOf": [{"required": ["native_parser_invocation"]}, {"required": ["native_startup_invocation"]}]}, "then": {"required": ["native_parser_invocation", "native_startup_invocation"]}}], "required": ["request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent", "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256", "roles_sha256", "cleanup_sha256"], "properties": {"operation": {"const": "startup"}, "expected_outcome": {"const": "config_accepted"}, "expected_exit_code": {"const": 0}, "process_started": {"const": true}, "listener_created": {"const": true}}},
+     "else": {"properties": {"operation": {"const": "configtest"}, "expected_outcome": {"const": "config_rejected"}, "expected_exit_code": {"const": 1}, "process_started": {"const": false}, "listener_created": {"const": false}}, "not": {"anyOf": [{"required": ["native_startup_invocation"]}, {"required": ["request_probe"]}, {"required": ["cleanup_verified"]}, {"required": ["listen_port"]}, {"required": ["docroot_projection_parent"]}, {"required": ["docroot_projection_root"]}, {"required": ["rules_sha256"]}, {"required": ["events_sha256"]}, {"required": ["request_sha256"]}, {"required": ["roles_sha256"]}, {"required": ["cleanup_sha256"]}]}}},
     {"if": {"properties": {"case_id": {"const": "missing_rules_file"}}},
      "then": {"required": ["fixture_leaf", "fixture_state"], "properties": {"fixture_leaf": {"const": "missing-rules.conf"}, "fixture_state": {"const": "absent"}}}},
     {"if": {"properties": {"case_id": {"const": "unsafe_event_path"}}},
@@ -23,6 +24,24 @@
      "then": {"not": {"required": ["fixture_sha256"]}}}
   ],
   "properties": {
+    "native_startup_invocation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "invoked", "argv", "cwd", "pid", "returncode", "exit_code", "signal", "capture_failure", "stdout_sha256", "stderr_sha256", "readiness_observed"],
+      "properties": {
+        "schema_version": {"$ref": "#/properties/native_parser_invocation/properties/schema_version"},
+        "invoked": {"$ref": "#/properties/native_parser_invocation/properties/invoked"},
+        "argv": {"anyOf": [{"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "string", "minLength": 1, "maxLength": 4096}}, {"type": "null"}]},
+        "cwd": {"$ref": "#/properties/native_parser_invocation/properties/cwd"},
+        "pid": {"$ref": "#/properties/native_parser_invocation/properties/pid"},
+        "returncode": {"$ref": "#/properties/native_parser_invocation/properties/returncode"},
+        "exit_code": {"$ref": "#/properties/native_parser_invocation/properties/exit_code"},
+        "signal": {"$ref": "#/properties/native_parser_invocation/properties/signal"},
+        "capture_failure": {"$ref": "#/properties/native_parser_invocation/properties/capture_failure"},
+        "stdout_sha256": {"$ref": "#/properties/native_parser_invocation/properties/stdout_sha256"},
+        "stderr_sha256": {"$ref": "#/properties/native_parser_invocation/properties/stderr_sha256"},
+        "readiness_observed": {"type": ["boolean", "null"]}
+      }
+    },
     "native_parser_invocation": {
       "type": "object",
       "additionalProperties": false,

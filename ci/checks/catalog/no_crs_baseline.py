@@ -4503,7 +4503,8 @@ def configtest_native_invocation_errors(
     if not isinstance(native, Mapping):
         return ["native parser invocation must be an object"]
     errors: list[str] = []
-    if receipt.get("operation") != "configtest":
+    if (receipt.get("operation") != "configtest"
+            and not (record.get("case_id") == "valid_rules_file" and receipt.get("operation") == "startup")):
         errors.append("native parser invocation requires a configuration-only receipt")
     if record.get("status") == "PASS":
         if (native.get("invoked") is not True or type(native.get("pid")) is not int
@@ -4516,6 +4517,16 @@ def configtest_native_invocation_errors(
         for field in ("stdout_sha256", "stderr_sha256"):
             if native.get(field) != receipt.get(field):
                 errors.append(f"native parser invocation {field} differs from retained capture")
+    startup = receipt.get("native_startup_invocation")
+    if startup is not None and record.get("status") == "PASS":
+        if (not isinstance(startup, Mapping) or startup.get("invoked") is not True
+                or type(startup.get("pid")) is not int or startup.get("pid", 0) <= 0
+                or not isinstance(startup.get("cwd"), str)
+                or type(startup.get("returncode")) is not int or startup.get("returncode") != 0
+                or type(startup.get("exit_code")) is not int or startup.get("exit_code") != 0
+                or startup.get("signal") is not None or startup.get("capture_failure") is not None
+                or startup.get("readiness_observed") is not True):
+            errors.append("native startup invocation does not bind the successful process observation")
     return errors
 
 
@@ -4914,11 +4925,19 @@ VALID_RULES_ARTIFACTS = {
     "roles.json": ("roles_sha256", 4096),
     "cleanup.json": ("cleanup_sha256", 4096),
 }
+VALID_RULES_STARTUP_CAPTURES = {
+    "startup.stdout": ("stdout_sha256", 65536),
+    "startup.stderr": ("stderr_sha256", 65536),
+}
 
 
 def configtest_artifacts_for_record(record: Mapping[str, Any]) -> dict[str, tuple[str, int]]:
     if record.get("case_id") == "valid_rules_file":
-        return {**CONFIGTEST_ARTIFACTS, **VALID_RULES_ARTIFACTS}
+        artifacts = {**CONFIGTEST_ARTIFACTS, **VALID_RULES_ARTIFACTS}
+        receipt = record.get("configtest_receipt")
+        if isinstance(receipt, Mapping) and "native_startup_invocation" in receipt:
+            artifacts.update(VALID_RULES_STARTUP_CAPTURES)
+        return artifacts
     fixture = CONFIGTEST_PATH_FIXTURES.get(str(record.get("case_id")))
     if fixture is not None and fixture[1] == "regular":
         return {**CONFIGTEST_ARTIFACTS, fixture[0]: ("fixture_sha256", 512)}
@@ -4971,6 +4990,9 @@ def validate_valid_rules_probe(record: Mapping[str, Any], captures: Mapping[str,
             or any(type(roles.get(key)) is not int or roles[key] <= 0 for key in ("master_pid", "worker_pid"))
             or roles["master_pid"] == roles["worker_pid"]):
         raise ContractError("valid rules raw roles must observe distinct root master/nobody worker")
+    startup = receipt.get("native_startup_invocation")
+    if isinstance(startup, Mapping) and startup.get("pid") != roles["master_pid"]:
+        raise ContractError("native startup invocation does not bind the observed master process")
     cleanup = valid_rules_json_capture(captures, "cleanup.json")
     if (cleanup != {"run_id": record.get("run_id"), "master_pid": roles["master_pid"],
                    "worker_pid": roles["worker_pid"], "master_running": False,
@@ -5111,6 +5133,7 @@ def configtest_file_observation(path: Path, limit: int) -> tuple[str, bytes]:
                 raise ContractError(f"configuration artifact exceeds bound: {path.name}")
             digest.update(chunk)
             if path.name in {NGINX_CONFIG_FILE_NAME, STDOUT_LOG_FILE_NAME, STDERR_LOG_FILE_NAME, *VALID_RULES_ARTIFACTS,
+                             *VALID_RULES_STARTUP_CAPTURES,
                              "invalid-content-type-scope.txt", "wildcard-content-type-scope.txt"}:
                 capture.extend(chunk)
         return digest.hexdigest(), bytes(capture)
@@ -5154,11 +5177,14 @@ def configtest_bundle_captures(record: Mapping[str, Any], bundle: Path) -> dict[
     for name, (field, limit) in configtest_artifacts_for_record(record).items():
         digest, data = configtest_file_observation(bundle / name, limit)
         expected = ("sha256:" if name == NGINX_CONFIG_FILE_NAME else "") + digest
-        if receipt.get(field) != expected:
+        capture_receipt = receipt.get("native_startup_invocation", {}) if name in VALID_RULES_STARTUP_CAPTURES else receipt
+        if not isinstance(capture_receipt, Mapping) or capture_receipt.get(field) != expected:
             raise ContractError(f"configuration artifact digest mismatch: {name}")
         captures[name] = data
     if len(captures[STDOUT_LOG_FILE_NAME]) + len(captures[STDERR_LOG_FILE_NAME]) > 65536:
         raise ContractError("configuration captures exceed combined bound")
+    if sum(len(captures.get(name, b"")) for name in VALID_RULES_STARTUP_CAPTURES) > 65536:
+        raise ContractError("startup captures exceed combined bound")
     return captures
 
 
@@ -5184,6 +5210,15 @@ def validate_configtest_bundle_template(
             raise ContractError("native parser invocation cwd is not a lexical absolute path")
     invocation = NGINX_CONFIGTEST_CONTRACTS[str(record.get("case_id"))]
     if record.get("case_id") == "valid_rules_file":
+        startup = receipt.get("native_startup_invocation")
+        if isinstance(startup, Mapping):
+            expected_startup_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-c",
+                                     str(origin / "nginx.conf"), "-p", str(origin) + "/"]
+            if startup.get("invoked") is True and startup.get("argv") != expected_startup_argv:
+                raise ContractError("native startup invocation does not bind the retained configuration")
+            cwd = startup.get("cwd")
+            if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
+                raise ContractError("native startup invocation cwd is not a lexical absolute path")
         validate_valid_rules_bundle_template(record, origin, captures, config, invocation)
         return
     value = invocation["value"]

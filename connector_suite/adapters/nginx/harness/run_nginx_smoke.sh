@@ -1219,7 +1219,7 @@ run_all_cases() {
     results_jsonl="$RESULTS_DIR/nginx-results.jsonl"
     connector_summary="$RESULTS_DIR/connector-summary.txt"
     : > "$summary_file"
-    : > "$results_jsonl"
+    ( umask 077; : > "$results_jsonl" )
 
     if [ "$MSCONNECTOR_SMOKE_STAGE" = "$MSCONNECTOR_SMOKE_STAGE_BOUNDED_SOAK" ]; then
         write_bounded_soak_category_selection
