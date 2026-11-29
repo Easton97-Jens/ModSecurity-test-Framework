@@ -97,26 +97,77 @@ static int assert_marker_reaches_mapper(const char *key) {
     return 0;
 }
 
-int main(void) {
+enum target_scenario_kind {
+    TARGET_LOSSLESS,
+    TARGET_MAPPER,
+    TARGET_OVER_LIMIT,
+    TARGET_EMBEDDED_NUL
+};
+
+struct target_scenario {
+    const char *id;
+    enum target_scenario_kind kind;
+    const char *key;
+    size_t length;
+};
+
+static const struct target_scenario target_scenarios[] = {
+    {"path_lossless_1023", TARGET_LOSSLESS, "path", 1023},
+    {"path_lossless_1024", TARGET_LOSSLESS, "path", 1024},
+    {"path_lossless_max", TARGET_LOSSLESS, "path", MSCONNECTOR_MAX_PATH_LENGTH},
+    {"uri_lossless_1023", TARGET_LOSSLESS, "uri", 1023},
+    {"uri_lossless_1024", TARGET_LOSSLESS, "uri", 1024},
+    {"uri_lossless_max", TARGET_LOSSLESS, "uri", MSCONNECTOR_MAX_PATH_LENGTH},
+    {"path_mapper_marker", TARGET_MAPPER, "path", 0},
+    {"uri_mapper_marker", TARGET_MAPPER, "uri", 0},
+    {"path_over_limit", TARGET_OVER_LIMIT, "path", 0},
+    {"uri_over_limit", TARGET_OVER_LIMIT, "uri", 0},
+    {"path_embedded_nul", TARGET_EMBEDDED_NUL, "path", 0},
+    {"uri_embedded_nul", TARGET_EMBEDDED_NUL, "uri", 0}
+};
+
+static int run_target_scenario(const struct target_scenario *scenario) {
     unsigned char over_limit[MSCONNECTOR_MAX_PATH_LENGTH + 1U];
     unsigned char embedded_nul[MSCONNECTOR_MAX_PATH_LENGTH];
 
-    memset(over_limit, 'y', sizeof(over_limit));
-    memset(embedded_nul, 'x', sizeof(embedded_nul));
-    embedded_nul[1024] = '\0';
-    if (assert_lossless("path", 1023) != 0 ||
-            assert_lossless("path", 1024) != 0 ||
-            assert_lossless("path", MSCONNECTOR_MAX_PATH_LENGTH) != 0 ||
-            assert_lossless("uri", 1023) != 0 ||
-            assert_lossless("uri", 1024) != 0 ||
-            assert_lossless("uri", MSCONNECTOR_MAX_PATH_LENGTH) != 0 ||
-            assert_marker_reaches_mapper("path") != 0 ||
-            assert_marker_reaches_mapper("uri") != 0 ||
-            assert_rejected("path", over_limit, sizeof(over_limit)) != 0 ||
-            assert_rejected("uri", over_limit, sizeof(over_limit)) != 0 ||
-            assert_rejected("path", embedded_nul, sizeof(embedded_nul)) != 0 ||
-            assert_rejected("uri", embedded_nul, sizeof(embedded_nul)) != 0) {
-        return 1;
+    switch (scenario->kind) {
+        case TARGET_LOSSLESS:
+            return assert_lossless(scenario->key, scenario->length);
+        case TARGET_MAPPER:
+            return assert_marker_reaches_mapper(scenario->key);
+        case TARGET_OVER_LIMIT:
+            memset(over_limit, 'y', sizeof(over_limit));
+            return assert_rejected(scenario->key, over_limit, sizeof(over_limit));
+        case TARGET_EMBEDDED_NUL:
+            memset(embedded_nul, 'x', sizeof(embedded_nul));
+            embedded_nul[1024] = '\0';
+            return assert_rejected(scenario->key, embedded_nul, sizeof(embedded_nul));
+    }
+    return -1;
+}
+
+int main(int argc, char **argv) {
+    size_t count = sizeof(target_scenarios) / sizeof(target_scenarios[0]);
+
+    if (argc > 2) {
+        return 2;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const struct target_scenario *scenario = &target_scenarios[i];
+        if (argc == 2 && strcmp(argv[1], "--list") == 0) {
+            puts(scenario->id);
+        } else if (argc == 1 || strcmp(argv[1], scenario->id) == 0) {
+            if (run_target_scenario(scenario) != 0) {
+                return 1;
+            }
+            if (argc == 2) {
+                puts(scenario->id);
+                return 0;
+            }
+        }
+    }
+    if (argc == 2 && strcmp(argv[1], "--list") != 0) {
+        return 2;
     }
     return 0;
 }

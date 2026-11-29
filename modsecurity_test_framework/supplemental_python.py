@@ -20,6 +20,7 @@ from typing import Any
 
 
 SUPPLEMENTAL_CONNECTOR_SOURCES = frozenset({
+    "connector_suite/modsecurity_connector_tests/test_haproxy_spop_request_target.py",
     "connector_suite/modsecurity_connector_tests/test_haproxy_transaction_contract_binding.py",
     "connector_suite/modsecurity_connector_tests/test_request_body_none_phase2.py",
 })

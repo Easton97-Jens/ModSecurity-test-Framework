@@ -173,8 +173,11 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
             [case["id"] for case in hosted[0]["cases"]],
             ["runtime.nginx.phase4-callback.on", "runtime.nginx.phase4-callback.off"],
         )
+        source_paths = [binding["path"] for binding in inventory["source_bindings"]]
+        source_paths.extend(inventory["connector_source_paths"])
+        hosted_sources = [source_paths[index] for index in hosted[0]["sources"]]
         self.assertEqual(
-            set(hosted[0]["sources"]),
+            set(hosted_sources),
             {
                 "ci/lib/active_test_inventory.py",
                 "ci/runtime/lifecycle/write-nginx-functional-a-evidence.py",
@@ -195,12 +198,14 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
                 "modules/ModSecurity-test-Framework/connector_native_tests/invoke.py",
                 "modules/ModSecurity-test-Framework/connector_native_tests/run.py",
                 "modules/ModSecurity-test-Framework/connector_suite/connector.mk",
+                "modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/common/execution_context.py",
+                "modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/runtime/common/hostruntime_preflight.py",
                 "modules/ModSecurity-test-Framework/modsecurity_test_framework/connector.py",
                 "modules/ModSecurity-test-Framework/modsecurity_test_framework/connector_context.py",
                 "modules/ModSecurity-test-Framework/modsecurity_test_framework/workflow_sources.py",
             },
         )
-        for source in hosted[0]["sources"]:
+        for source in hosted_sources:
             self.assertTrue(source_path(source, root=ROOT).is_relative_to(test_root()))
         self.assertEqual(
             source_path(hosted[0]["selector"]["script"], root=ROOT).read_text(),
