@@ -65,4 +65,4 @@ Der Harness bindet die aktuelle externe Parent-API. Künftige API-Änderungen er
 
 ## Finaler Diff- und Review-Status
 
-Fokussierter Testdiff und Record-Paar sind für einen lokalen Framework-Commit vorbereitet. Lieferung, gehostete Prüfungen des aktuellen Heads, unabhängiger Review und eine Framework-master-Integration bleiben separate ausstehende Arbeit des Root-Agenten. Parent-Gitlink-Status ist update_required über seine separat autorisierte Änderung.
+Fokussierter Testdiff und Record-Paar sind lokal auf dem Taskbranch committet; bei diesem Stand gibt es keinen Push oder PR. Lieferung, gehostete Prüfungen des aktuellen Heads, unabhängiger Review und eine Framework-master-Integration bleiben separate ausstehende Arbeit des Root-Agenten. Parent-Gitlink-Status ist update_required über seine separat autorisierte Änderung.

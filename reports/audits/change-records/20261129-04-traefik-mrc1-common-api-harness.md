@@ -65,4 +65,4 @@ The harness is bound to the current external Parent API. Future API changes requ
 
 ## Final diff and review status
 
-The focused test diff and paired record are prepared for one local Framework commit. Delivery, current-head hosted checks, independent review and any Framework master integration remain separate pending root-agent work. Parent gitlink disposition is update_required through its separately authorized change.
+The focused test diff and paired record are committed locally on the task branch; no push or PR exists at this snapshot. Delivery, current-head hosted checks, independent review and any Framework master integration remain separate pending root-agent work. Parent gitlink disposition is update_required through its separately authorized change.
