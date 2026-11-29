@@ -5,7 +5,6 @@
 set -eu
 
 connector=${1:?connector is required}
-SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 PYTHON=${PYTHON:-python3}
@@ -81,6 +80,7 @@ NO_CRS_RULES_FILE="$NO_CRS_RULES_FILE" \
     RESULTS_DIR="$RESULTS_DIR" \
     RUNTIME_ROOT="$runtime_root" \
     RUNTIME_BASE="$HOST_RUNTIME_ROOT" \
+    APACHE_CASE_OUTPUT_ROOT="$HOST_RUNTIME_ROOT" \
     LOG_DIR="$log_root" \
     PORT="$port" \
     NGINX_HARNESS_PARENT="$HOST_RUNTIME_ROOT" \

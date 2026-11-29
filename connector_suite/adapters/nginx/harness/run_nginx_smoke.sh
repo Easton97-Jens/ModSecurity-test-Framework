@@ -1219,7 +1219,20 @@ run_all_cases() {
     results_jsonl="$RESULTS_DIR/nginx-results.jsonl"
     connector_summary="$RESULTS_DIR/connector-summary.txt"
     : > "$summary_file"
-    : > "$results_jsonl"
+    "$PYTHON_BIN" - "$results_jsonl" <<'PY'
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+destination = Path(sys.argv[1])
+descriptor, temporary = tempfile.mkstemp(prefix=".nginx-results.", dir=destination.parent)
+try:
+    os.close(descriptor)
+    os.replace(temporary, destination)
+finally:
+    Path(temporary).unlink(missing_ok=True)
+PY
 
     if [ "$MSCONNECTOR_SMOKE_STAGE" = "$MSCONNECTOR_SMOKE_STAGE_BOUNDED_SOAK" ]; then
         write_bounded_soak_category_selection
@@ -1298,9 +1311,9 @@ run_all_cases() {
         case_id=$("$PYTHON_BIN" -c '
 import sys
 
-from modsecurity_test_framework.runners.runner_core import load_case
+from modsecurity_test_framework.runners.runner_core import load_case, runtime_case_id
 
-print(load_case(sys.argv[1])["name"])
+print(runtime_case_id(load_case(sys.argv[1]), sys.argv[1]))
 ' "$case_path") || fail "cannot resolve selected case ID: $case_path"
         set -- "$@" --expected-case "$case_id"
     done <<EOF

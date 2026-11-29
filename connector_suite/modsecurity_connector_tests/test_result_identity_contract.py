@@ -32,6 +32,57 @@ BINDING = {
 
 
 class ResultIdentityContractTests(unittest.TestCase):
+    def test_native_redirect_uses_catalog_id_through_request_and_result(self) -> None:
+        case = test_root() / "tests/cases/no-crs-baseline/full-lifecycle/phase3_redirect_before_commit.yaml"
+        loaded = runner_core.load_case(case)
+        self.assertEqual(loaded["name"], "phase3_redirect_before_commit_fixture")
+        canonical_id = "phase3_redirect_before_commit"
+        self.assertEqual(runner_core.runtime_case_id(loaded, case), canonical_id)
+        for connector in ("apache", "nginx"):
+            with self.subTest(connector=connector), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                log, window, result = root / "events.jsonl", root / "window.json", root / "result.json"
+                log.write_text("")
+                bracket = ["request-window", "--case", str(case), "--event-log", str(log),
+                           "--receipt", str(window), "--output-root", str(root),
+                           "--run-id", BINDING["run_id"], "--source-revision", BINDING["source_revision"]]
+                self.assertEqual(case_cli.main([*bracket, "--phase", "begin"]), 0)
+                self.assertEqual(json.loads(window.read_text())["case_id"], canonical_id)
+                event = {"method": loaded["request"]["method"], "uri": loaded["request"]["path"],
+                         "transaction_id": "redirect-transaction", "case_id": canonical_id}
+                log.write_text(json.dumps(event) + "\n")
+                self.assertEqual(case_cli.main([*bracket, "--phase", "end"]), 0)
+                command = ["case-info", "--case", str(case), "--connector", connector,
+                           "--status", "pass", "--actual-status", "302",
+                           "--capture-request-log", str(log), "--capture-request-window", str(window),
+                           "--output", str(result), "--output-root", str(root),
+                           "--run-id", BINDING["run_id"], "--source-revision", BINDING["source_revision"]]
+                self.assertEqual(case_cli.main(command), 0)
+                row = json.loads(result.read_text())
+                self.assertEqual(row["case_id"], canonical_id)
+                self.assertEqual(row["name"], loaded["name"])
+                self.assertEqual(row["transaction_ids"], ["redirect-transaction"])
+                self.assertEqual(row["evidence_identity"], "bound")
+                summary = msconnector_models.connector_summary(connector=connector, entries=[row])
+                self.assertEqual(set(summary["cases"]), {canonical_id})
+                row["case"] = loaded["name"]
+                result.write_text(json.dumps(row))
+                child = ["emit-child-result", "--case", str(case), "--connector", connector,
+                         "--result", str(result), "--output-root", str(root), "--status", "pass",
+                         "--run-id", BINDING["run_id"], "--source-revision", BINDING["source_revision"]]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(case_cli.main(child), 0)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertNotEqual(case_cli.main([*command, "--case-id", loaded["name"]]), 0)
+
+    def test_uncatalogued_copy_retains_its_declared_case_name(self) -> None:
+        source = test_root() / "tests/cases/no-crs-baseline/full-lifecycle/phase3_redirect_before_commit.yaml"
+        with tempfile.TemporaryDirectory() as temporary:
+            copied = Path(temporary) / source.name
+            copied.write_bytes(source.read_bytes())
+            loaded = runner_core.load_case(copied)
+            self.assertEqual(runner_core.runtime_case_id(loaded, copied), loaded["name"])
+
     def test_haproxy_result_binds_only_its_completed_request_interval(self) -> None:
         framework = test_root()
         harness = framework / "connector_suite/adapters/haproxy/harness/run_haproxy_smoke.sh"
@@ -61,7 +112,8 @@ class ResultIdentityContractTests(unittest.TestCase):
                 self.assertEqual(case_cli.main([*command, "--phase", "end"]), 0)
                 env = {**os.environ, "PYTHON_BIN": sys.executable, "FRAMEWORK_ROOT": str(framework),
                        "CASE_CLI": str(framework / "tests/runners/case_cli.py"), "LOG_DIR": str(root),
-                       "CASE_REQUEST_WINDOW": str(window), "CASE_RESULT_RUN_ID": BINDING["run_id"],
+                       "CASE_REQUEST_WINDOW": str(window), "CASE_REQUEST_COMPLETE": "1",
+                       "CASE_RESULT_RUN_ID": BINDING["run_id"],
                        "CONNECTOR_REVISION": BINDING["source_revision"], "TEST_CASE": str(case),
                        "PYTHONPATH": str(framework)}
                 completed = subprocess.run(["sh", "-c", helpers + '\nwrite_case_result "$TEST_CASE" pass 200 "$LOG_DIR/result.json"'],
