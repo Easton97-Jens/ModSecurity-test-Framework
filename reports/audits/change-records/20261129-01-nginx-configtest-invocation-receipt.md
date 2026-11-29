@@ -38,6 +38,8 @@ The changes cover source collection, canonical receipt validation and focused co
 
 The focused configtest suite passed 54 tests, including receipt normalization and the driver-to-bundle path. The inventory binding and archive checks passed after regenerating two source digests.
 
+The SonarCloud follow-up extracts the exact argument and working-directory checks into a shared validator. All 83 affected configtest and startup regressions passed after the refactor.
+
 ## Security impact
 
 The nested record carries bounded invocation metadata. The collector and canonical validator preserve their closed-field and capture checks.
