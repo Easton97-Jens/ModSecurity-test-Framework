@@ -5,6 +5,9 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -207,6 +210,44 @@ class DispatcherTests(unittest.TestCase):
             result.chmod(0o644)
             with self.assertRaises(ValueError):
                 d.append_results(result, ["new_case"], lambda _: self.fail("must not invoke"))
+
+    def test_harness_initializes_private_result_stream_under_shared_umask(self):
+        harness = source_path("connectors/nginx/harness/run_nginx_smoke.sh", root=ROOT).read_text()
+        batch = harness.split("run_all_cases() {", 1)[1]
+        initialization = batch[batch.index('    mkdir -p "$LOG_DIR" "$RESULTS_DIR"'):]
+        initialization = initialization.split('\n    if [ "$MSCONNECTOR_SMOKE_STAGE"', 1)[0]
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+            root = Path(temporary)
+            results = root / "results"
+            results.mkdir()
+            target = results / "nginx-results.jsonl"
+            for existing in ("absent", "public", "symlink", "hardlink"):
+                with self.subTest(existing=existing):
+                    target.unlink(missing_ok=True)
+                    unrelated = root / "unrelated.jsonl"
+                    unrelated.write_text("retained unrelated data\n")
+                    if existing == "public":
+                        target.write_text('{"case_id":"previous"}\n')
+                        target.chmod(0o644)
+                    elif existing == "symlink":
+                        target.symlink_to(unrelated)
+                    elif existing == "hardlink":
+                        os.link(unrelated, target)
+                    environment = dict(os.environ, LOG_DIR=str(root / "logs"), RESULTS_DIR=str(results),
+                                       PYTHON_BIN=sys.executable)
+                    completed = subprocess.run(
+                        ["sh", "-ec", "umask 022\n" + initialization + '\n: > "$RESULTS_DIR/after-init"'],
+                        env=environment, capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+                    self.assertFalse(target.is_symlink())
+                    self.assertEqual(target.stat().st_nlink, 1)
+                    self.assertEqual(target.read_bytes(), b"")
+                    self.assertEqual(unrelated.read_text(), "retained unrelated data\n")
+                    self.assertEqual(stat.S_IMODE((results / "after-init").stat().st_mode), 0o644)
+                    self.assertEqual(self.driver.append_results(target, ["single_request_cleanup"], lambda case:
+                        {"case_id": case, "status": "NOT_EXECUTED", "driver_exit_code": 4}), 1)
 
     def test_source_hash_whitelist_and_symlink_denial(self):
         s = self.source

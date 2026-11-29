@@ -153,27 +153,6 @@ class NginxProjectionInvocationsTest(unittest.TestCase):
         self.assertFalse(self.seed.exists())
         return paths
 
-    def test_result_stream_is_owner_only_without_changing_caller_umask(self) -> None:
-        source = HARNESS.read_text(encoding="utf-8")
-        batch = source[source.index("run_all_cases() {"):]
-        start = batch.index('    mkdir -p "$LOG_DIR" "$RESULTS_DIR"')
-        end = batch.index('    if [ "$MSCONNECTOR_SMOKE_STAGE"', start)
-        initialization = batch[start:end]
-        for caller_umask in ("000", "022", "077"):
-            with self.subTest(umask=caller_umask):
-                results = self.build / ("results-" + caller_umask)
-                environment = self.environment | {"RESULTS_DIR": str(results)}
-                completed = subprocess.run(
-                    ["sh", "-eu", "-c", "umask " + caller_umask + "\n" + initialization + "\numask\n"],
-                    env=environment, capture_output=True, text=True, check=False,
-                )
-                self.assertEqual(completed.returncode, 0, completed.stderr)
-                self.assertEqual((results / "nginx-results.jsonl").stat().st_mode & 0o777, 0o600)
-                self.assertEqual(int(completed.stdout.strip(), 8), int(caller_umask, 8))
-                expected_summary_mode = 0o666 & ~int(caller_umask, 8)
-                self.assertEqual((results / "nginx-summary.txt").stat().st_mode & 0o777,
-                                 expected_summary_mode)
-
     def test_two_batches_use_distinct_fresh_direct_children_and_reuse_stays_rejected(self) -> None:
         for _ in range(2):
             result = self.run_batch()

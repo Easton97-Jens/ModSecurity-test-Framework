@@ -1219,7 +1219,20 @@ run_all_cases() {
     results_jsonl="$RESULTS_DIR/nginx-results.jsonl"
     connector_summary="$RESULTS_DIR/connector-summary.txt"
     : > "$summary_file"
-    ( umask 077; : > "$results_jsonl" )
+    "$PYTHON_BIN" - "$results_jsonl" <<'PY'
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+destination = Path(sys.argv[1])
+descriptor, temporary = tempfile.mkstemp(prefix=".nginx-results.", dir=destination.parent)
+try:
+    os.close(descriptor)
+    os.replace(temporary, destination)
+finally:
+    Path(temporary).unlink(missing_ok=True)
+PY
 
     if [ "$MSCONNECTOR_SMOKE_STAGE" = "$MSCONNECTOR_SMOKE_STAGE_BOUNDED_SOAK" ]; then
         write_bounded_soak_category_selection

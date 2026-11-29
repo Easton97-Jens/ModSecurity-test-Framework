@@ -37,6 +37,9 @@ HISTORICAL_CALLER_PATH = Path(__file__).parent / "fixtures/nginx_root_broker/cal
 HISTORICAL_CALLER_SHA256 = "d34b01b67d9f88552353186a3c78605b6d99d827541479207efe174bc994b341"
 HISTORICAL_BROKER_SHA = "8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
 HISTORICAL_FRAMEWORK_SHA = "99a7985c1be92a2297b1b59208f64df6768f2cbf"
+# Exact inert protected workflow bytes at HISTORICAL_BROKER_SHA.
+HISTORICAL_BROKER_PATH = Path(__file__).parent / "fixtures/nginx_root_broker/broker-8ae707d7.yml.fixture"
+HISTORICAL_BROKER_SHA256 = "da26d8bcabbde714dd4d19f52a0847fcdb1f19973fb33b099fc2163bed3d52f4"
 
 
 def digest(path: Path) -> str:
@@ -1395,7 +1398,30 @@ class TrustedNginxRootBrokerTest(unittest.TestCase):
                         )
 
     def test_broker_workflow_uses_ubuntu26_runner(self) -> None:
-        workflow = (source_path('.github/workflows/nginx-root-broker.yml', root=ROOT)).read_text(encoding="utf-8")
+        from modsecurity_test_framework.workflow_sources import expand_workflow_source
+
+        caller = source_path(
+            ".github/workflows/nginx-root-broker.yml", root=ROOT
+        ).read_text(encoding="utf-8")
+        lock = json.loads(source_path(
+            "ci/tooling/project-versions.lock.json", root=ROOT
+        ).read_text(encoding="utf-8"))
+        # Inspect the current delegation contract with its declared immutable pin.
+        # Runtime admission separately requires the selected checkout to match it.
+        delegated = expand_workflow_source(
+            caller,
+            framework_root=test_root(),
+            framework_revision=lock["framework_sha"],
+            workflow_name="nginx-root-broker.yml",
+        )
+        self.assertIn(
+            "    uses: Easton97-Jens/ModSecurity-conector/.github/workflows/nginx-root-broker.yml@"
+            + HISTORICAL_BROKER_SHA + "\n",
+            delegated,
+        )
+        workflow_bytes = HISTORICAL_BROKER_PATH.read_bytes()
+        self.assertEqual(hashlib.sha256(workflow_bytes).hexdigest(), HISTORICAL_BROKER_SHA256)
+        workflow = workflow_bytes.decode("utf-8")
         self.assertEqual(workflow.count("    runs-on: ubuntu-26.04\n"), 1)
         self.assertNotIn("runs-on: ubuntu-latest", workflow)
 

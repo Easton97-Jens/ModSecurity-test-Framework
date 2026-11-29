@@ -8,21 +8,20 @@
 | --- | --- |
 | Change ID | 20261129-04-nginx-h1-native-evidence |
 | UTC date | 2026-11-29 |
-| Framework base revision | `2573191c9b9ad3db1a0bef98bea2f53d9bfe80a3` |
+| Framework base revision | `e25df0d9b7f22a310ffb097b9ccdaf4a931158d6` |
 | Issue or pull request | Follow-up to [Framework PR #197](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/197) |
 
 ## Motivation and problem statement
 
-The NGINX H1 host run reached HTTP, configtest and First-Byte checks. Native operation dispatch rejected the results stream because the smoke harness had created it with mode `0644`. The launcher also had to make the new host-work ancestor traversable. The successful `valid_rules_file` producer recorded both native processes, which its canonical receipt contract did not yet support.
+The NGINX H1 host run reached HTTP, configtest and First-Byte checks. PR #197 fixes the private result stream. The launcher also had to make the new host-work ancestor traversable. The successful `valid_rules_file` producer recorded both native processes, which its canonical receipt contract did not yet support.
 
 ## Affected components and security boundaries
 
-This change covers the NGINX smoke harness, No-CRS lifecycle entry point, collector, startup receipt schema and canonical bundle validator. Worker traversal, private result streams and retained process evidence are distinct boundaries.
+This change covers the No-CRS lifecycle entry point, collector, startup receipt schema and canonical bundle validator. Worker traversal, private result streams and retained process evidence are distinct boundaries.
 
 ## Acceptance criteria
 
 - The fresh H1 host-work directory is traversable without being listable by the worker.
-- The fresh JSONL stream is private under different caller umasks.
 - The successful compound startup receipt binds both native invocations to the retained config, captures and master PID. Historical startup receipts without both optional objects remain valid.
 
 ## Alternatives considered
@@ -31,21 +30,21 @@ Preparing directories ad hoc at launch made the outcome depend on caller setup. 
 
 ## Implementation decision
 
-Create the owned host-work parent with `0711` and create the fresh result stream with a scoped `077` umask. Retain a paired parser and startup receipt for `valid_rules_file`, including bounded startup captures. The canonical reader checks process metadata, the exact argv and the observed master identity. PR #197 supplies the producer-side P3 identity binding.
+Create the owned host-work parent with `0711`. PR #197 creates the private result stream atomically. Retain a paired parser and startup receipt for `valid_rules_file`, including bounded startup captures. The canonical reader checks process metadata, the exact argv and the observed master identity. PR #197 supplies the producer-side P3 identity binding.
 
 ## Changed files and tests
 
-The runner and collector changes include regressions for the raw-run path boundary, result file creation and the compound configtest receipt. The active inventory refresh changes four source digests. The test selection remains identical. The regenerated specialist archive passes its native check.
+The runner and collector changes include regressions for the raw-run path boundary and the compound configtest receipt. The active inventory refresh changes three source digests. The test selection remains identical. The regenerated specialist archive passes its native check.
 
 ## Commands and results
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| Focused `unittest` selection | 0 | 71 tests passed | n12-receipt-h1 follow-up |
+| Focused `unittest` selection | 0 | 83 tests passed | n12-receipt-h1 follow-up |
 | `make test-makefile-contract check-no-crs-catalog` | 0 | Makefile contract and 166 catalog cases passed | n12-receipt-h1 follow-up |
 | `make test-contract-api` | 0 | Catalog and 30 API tests passed | n12-receipt-h1 follow-up |
 | `make check-documentation` | 0 | Links, bilingual docs, references and Change Records passed | n12-receipt-h1 follow-up |
-| Inventory binding and specialist archive checks | 0 | Four digests refreshed, selection unchanged | n12-receipt-h1 follow-up |
+| Inventory binding and specialist archive checks | 0 | Three digests refreshed, selection unchanged | n12-receipt-h1 follow-up |
 
 ## Security impact
 

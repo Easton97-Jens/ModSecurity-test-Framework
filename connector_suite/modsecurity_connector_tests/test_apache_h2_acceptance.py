@@ -15,6 +15,67 @@ RUNNER = load_source(test_root() / "connector_suite/adapters/apache/harness/apac
 
 
 class ApacheH2AcceptanceTests(unittest.TestCase):
+    def client_fixture(self):
+        paths = {name: f"/apache-h2/client/{name}" for name in ("target", "peer", "followup")}
+        rows = []
+        for name, stream in (("peer", 1), ("target", 3), ("followup", 5)):
+            start, end = (10, 12) if name == "followup" else (1, 7)
+            rows.extend([
+                {"name": name, "event": "request_started", "path": paths[name],
+                 "monotonic_ns": start * 10**9},
+                {"name": name, "event": "debug_observation", "stream_id": stream,
+                 "conn_id": 0, "monotonic_ns": start * 10**9 + 1,
+                 "observation": f"[HTTP/2] [{stream}] OPENED stream for https://127.0.0.1:443" + paths[name]},
+                {"name": name, "event": "completed", "stream_id": stream,
+                 "conn_id": -1 if name == "target" else 0, "http_version": 3,
+                 "curl_code": 0, "status": 200, "monotonic_ns": end * 10**9},
+            ])
+        return paths, rows
+
+    def test_client_keeps_detached_completion_and_uses_observed_stream_connection(self):
+        paths, rows = self.client_fixture()
+        original = copy.deepcopy(rows)
+        completed = RUNNER.client_completions(rows, paths)
+        self.assertEqual(completed["target"]["conn_id"], -1)
+        self.assertEqual(completed["target"]["stream_id"], 3)
+        self.assertEqual(rows, original)
+
+    def test_client_rejects_missing_or_foreign_detached_stream_observations(self):
+        for mutation in ("missing", "duplicate", "foreign_stream", "negative_connection",
+                         "late", "before_start", "completion_stream", "peer_connection",
+                         "followup_connection", "h1", "duplicate_completion", "peer_status"):
+            with self.subTest(mutation=mutation):
+                paths, rows = self.client_fixture()
+                opening = next(row for row in rows if row["name"] == "target"
+                               and row["event"] == "debug_observation")
+                completed = {row["name"]: row for row in rows if row["event"] == "completed"}
+                if mutation == "missing":
+                    rows.remove(opening)
+                elif mutation == "duplicate":
+                    rows.insert(rows.index(opening), dict(opening))
+                elif mutation == "foreign_stream":
+                    opening["stream_id"] = 7
+                elif mutation == "negative_connection":
+                    opening["conn_id"] = -1
+                elif mutation == "late":
+                    opening["monotonic_ns"] = completed["target"]["monotonic_ns"]
+                elif mutation == "before_start":
+                    opening["monotonic_ns"] = 1
+                elif mutation == "completion_stream":
+                    completed["target"]["stream_id"] = 7
+                elif mutation == "peer_connection":
+                    completed["peer"]["conn_id"] = 1
+                elif mutation == "followup_connection":
+                    completed["followup"]["conn_id"] = 1
+                elif mutation == "h1":
+                    completed["target"]["http_version"] = 2
+                elif mutation == "duplicate_completion":
+                    rows.append(dict(completed["target"]))
+                else:
+                    completed["peer"]["status"] = 403
+                with self.assertRaises(ValueError):
+                    RUNNER.client_completions(rows, paths)
+
     def fixture(self, output):
         paths = {name: f"/apache-h2/unit/{name}" for name in ("target", "peer", "followup")}
         completed = {name: {"stream_id": stream} for name, stream in (("target", 3), ("peer", 1), ("followup", 5))}
