@@ -260,26 +260,11 @@ acht konfigurationsbezogenen Pflichtrecords haben in diesem Teil keine
 implementierte Konfigurationsrealisierung und werden weder zu PASS umgewandelt
 noch aus der Required-Coverage ausgeschlossen.
 
-Die lokale Retained-Build-Diagnose `nginx-configtest-retained-jaYdBrvH`
-führte das echte NGINX-Binary/-Modul sowie den echten Collector/kanonischen
-Finalizer aus. Der positive Case `invalid_boolean` erhielt kanonisches PASS;
-eine Wrong-Module-Kontrolle blieb FAIL, obwohl beide NGINX-Aufrufe Exit `1`
-hatten. Beide kanonischen Bundles wurden korrekt erneut gehasht, ohne Fehler
-im verwalteten Layout. Es gab null Events und keine HTTP-, Daemonstart- oder
-Listener-Behauptung. Source- und kanonische Aggregate blieben jeweils FAIL,
-weil Required-Requests nicht ausgeführt wurden. Dies ist Retained-Build-
-Diagnoseevidence, kein neuer Exact-Head-Full-Lifecycle-Nachweis.
-Siehe den [Konfigurations-Evidence-Change-Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md).
-
-Die anschließende lokale Diagnose `nginx-config-size-retained-6si2byjk` führte
-den echten Producer, Collector und kanonischen Finalizer für `invalid_size`
-aus: Die erwartete Size-Ablehnung erhielt individuelles PASS; die
-Wrong-Module-Kontrolle blieb FAIL, obwohl beide Invocations Exit `1` hatten.
-Beide aufbewahrten Bundles aus fünf Dateien bestanden alle acht kanonischen
-Validatoren. Beide Aggregate blieben FAIL, ohne Starts, Requests oder Events.
-Diese Precommit-Diagnose mit verändertem Source-Worktree nutzt aufbewahrte
-gecachte C-Artefakte, keinen neuen Exact-Head-Build oder Full E2E.
-Siehe den [Size-Vertrag-Change-Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
+Historische Retained-Build-Diagnosen für `invalid_boolean` und `invalid_size`
+stehen im [Konfigurations-Evidence-Change-Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md)
+und im [Size-Vertrag-Change-Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
+Ihre einzelnen Case-Ergebnisse behalten den aufgezeichneten Diagnoseumfang und
+die fehlgeschlagenen Aggregate.
 
 Der Evidence-Pfad zeichnet nur geprüfte, normalisierte Metadaten auf. Er lehnt
 unbegrenzte Request- oder Response-Payload-Felder ab und leitet keinen PASS aus
