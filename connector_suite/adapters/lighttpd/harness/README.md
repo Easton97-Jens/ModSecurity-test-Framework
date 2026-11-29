@@ -42,6 +42,24 @@ response-body, Phase-4, or capability-promotion evidence.
 Request/response body evidence, CRS, production hardening, security
 verification, and full-matrix evidence are not provided by this harness.
 
+## Separate full-lifecycle and Stock Sidecar runners
+
+`run_patched_full_lifecycle.sh` is the separate patched H1 body-lifecycle
+runner. It checks Safe P4 and a synchronized Strict postcommit case with a
+client prefix before upstream completion, incomplete declared entity, clean
+EOF, correlated host abort and a complete ordinary GET follow-up. The trusted
+No-CRS namespace gate must admit execution; missing namespace support cannot
+produce a canonical PASS. The Phase-1 runtime smoke above retains its narrow
+scope.
+
+`run_stock_sidecar_real_backend.py` owns the official Stock Sidecar catalog
+against unchanged Stock lighttpd. It includes Safe and Strict P4, correlated
+runtime receipts/events and healthy follow-up. Stock Strict at EOS cannot
+retract its already forwarded declared entity. Admission requires independent
+operator artifact attestation and host-provenance checks. Component tests and
+separate bounded host diagnostics do not replace these gates or qualify the
+canonical routes.
+
 ## HTTP/1.1 pre-upstream Phase-2 gate runner
 
 `run_phase2_pre_upstream_gate.py` is a separate repository-owned runner for

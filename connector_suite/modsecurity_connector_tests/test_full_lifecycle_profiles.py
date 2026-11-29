@@ -121,6 +121,7 @@ class FullLifecycleProfilesTest(unittest.TestCase):
             "deny", "response_body_buffered", "response_body_incremental_ingest",
             "phase4", "phase4_rule_evaluation", "phase4_end_of_stream_evaluation",
             "late_intervention_log_only", "first_byte_before_response_end",
+            "late_intervention_abort",
         ):
             with self.subTest(capability=capability):
                 self.assertEqual(result["capabilities"][capability]["state"], "implemented_not_asserted")
@@ -132,10 +133,31 @@ class FullLifecycleProfilesTest(unittest.TestCase):
             )["capabilities"]
             for capability in ("late_intervention_abort", "http2_downstream",
                                "http2_tls_alpn", "http2_multiplexing", "http2_stream_reset"):
-                expected = "implemented_not_asserted" if connector in {"haproxy", "envoy"} else "not_implemented"
+                expected = (
+                    "implemented_not_asserted"
+                    if connector in {"haproxy", "envoy"}
+                    or (connector == "lighttpd" and capability == "late_intervention_abort")
+                    else "not_implemented"
+                )
                 self.assertEqual(result[capability]["state"], expected, (connector, capability))
             for capability in ("http3_downstream", "http2_cleartext_h2c"):
                 self.assertEqual(result[capability]["state"], "not_implemented")
+
+    def test_patched_lighttpd_strict_catalog_case_is_selectable_without_promotion(self) -> None:
+        catalog = json.loads(
+            (test_root() / "tests/cases/no-crs-baseline/catalog.json").read_text(encoding="utf-8")
+        )
+        strict_case = next(
+            case for case in catalog["cases"]
+            if case["case_id"] == "phase4_deny_after_commit_abort_strict"
+        )
+        capabilities = profiles.effective_manifest(
+            self.capability_manifest("lighttpd"), "patched-native"
+        )["capabilities"]
+        for capability in strict_case["required_capabilities"]:
+            with self.subTest(capability=capability):
+                self.assertEqual(capabilities[capability]["state"], "implemented_not_asserted")
+        self.assertEqual(capabilities["http2_stream_reset"]["state"], "not_implemented")
 
     def test_wrong_connector_profile_is_rejected_and_write_is_atomic(self) -> None:
         payload = self.capability_manifest("envoy")
