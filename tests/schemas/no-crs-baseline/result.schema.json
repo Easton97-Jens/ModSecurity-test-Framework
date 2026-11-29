@@ -147,7 +147,7 @@
         "response_committed": {"type": ["boolean", "null"]},
         "connection_aborted": {"type": ["boolean", "null"]},
         "transport_result": {"type": ["string", "null"], "enum": ["completed", "log_only", "connection_aborted", "stream_reset", "client_cancelled", "client_disconnected", "upstream_reset", "upstream_disconnected", "timeout", "short_write", "write_would_block", "engine_error", "host_error", "http_status", "not_observable", null]},
-        "late_intervention_mode": {"type": ["string", "null"], "enum": ["minimal", "safe", "strict", null]},
+        "late_intervention_mode": {"type": ["string", "null"], "enum": ["off", "minimal", "safe", "strict", null]},
         "content_type_scope": {"type": ["string", "null"], "enum": ["in_scope", "out_of_scope", "missing", null]},
         "body_limit_outcome": {"type": ["string", "null"], "enum": ["at_limit", "over_limit", "process_partial", "reject", null]},
         "marker_split_across_chunks": {"type": ["boolean", "null"]},

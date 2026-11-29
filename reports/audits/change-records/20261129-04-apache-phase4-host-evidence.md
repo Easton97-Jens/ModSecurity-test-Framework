@@ -153,3 +153,8 @@ H2 obligation: the existing `apache-i12/acceptance/fault_boundary.c` and
 source/build/capture receipts. Such a module cannot be substituted for the
 native component-record module used by this adapter. Upstream reset, native
 limit rejection and a rule deny retain distinct causes.
+
+The canonical no-CRS event, case-result and aggregate P4 schemas now retain
+explicit `off` alongside historical `minimal`, `safe` and `strict`. The case
+CLI preserves this mode from native metadata. Unknown modes remain rejected;
+the schema change does not qualify a host intervention or infer an action.

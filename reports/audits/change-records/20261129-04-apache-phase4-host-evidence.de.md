@@ -153,3 +153,9 @@ ist eine eigene offene H2-Pflicht: `apache-i12/acceptance/fault_boundary.c` und
 Quell-/Build-/Capture-Receipts. Dieses Modul darf das native Component-Record-Modul
 dieses Adapters nicht ersetzen. Upstreamreset, native Limitablehnung und Regel-Deny
 behalten getrennte Ursachen.
+
+Die kanonischen No-CRS-Schemas für Events, Fallresultate und aggregierte
+P4-Resultate erhalten nun explizites `off` neben historischem `minimal`, `safe`
+und `strict`. Die Case-CLI erhält diesen Modus aus nativen Metadaten. Unbekannte
+Modi bleiben abgewiesen; die Schemaänderung qualifiziert keine Hostintervention
+und leitet keine Aktion ab.
