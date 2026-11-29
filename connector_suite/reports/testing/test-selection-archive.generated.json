@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "6681998a8eab7fddb542439c5290171b0d08e1c42cb81419982141f2d50f6d88",
+  "inventory_sha256": "b863a15a3f8130113ff068c8dca2faf563824a886a89a3394ab8733e3f489aa2",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8735,
+  "on_demand_definition_count": 8747,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4350,11 +4350,15 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_explicit_authority_is_portable_and_rejects_symlink_roots",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_raw_proof_rejects_substituted_metadata_and_readiness",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_connector_selection_is_closed_and_off_proof_is_mandatory",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_deny_measures_every_allowed_entity_prefix_without_claiming_truncation",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_measured_deny_rejects_body_completion_and_transport_corruption",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_full_entity_reset_and_collector_projection_keep_measurement",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_failed_off_case_without_proof_remains_canonical_failure",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_sentinel_and_deny_require_original_artifacts",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_redacted_audit_projection_remains_bound_after_source_scrub"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_off_proof.py",
-      "source_sha256": "c85928b54c4440461980cd359d7d6e4fd6e8b5559e0cbc2b84620935f697175e"
+      "source_sha256": "dbc12ec03ee8ac630656fa5bf525cb421487294b53235896588315d5c6331ac2"
     },
     {
       "contains_selected_definitions": [],
@@ -4408,7 +4412,7 @@
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_error_document_redirect_boundary_is_single_hop_and_preoutput_fail_closed"
       ],
       "source": "tests/test_apache_phase4_response_regression_wiring.py",
-      "source_sha256": "c15e87b58bb02f8a27166ad75c774fc0bf1b87fdaaf0fbbb9487c1489cdb8bb6"
+      "source_sha256": "a6ced40bea3b8e88a817a8ad678e4cb82299d0e661b40550a3a629b3b86b4d5c"
     },
     {
       "contains_selected_definitions": [],
@@ -4547,10 +4551,11 @@
         "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_sync_cli_selects_the_canonical_sentinel_payload",
         "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_receipt_precedes_release_and_final_proof_hashes_originals",
         "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_capture_rejects_release_eos_and_wrong_prefix",
+        "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_finalize_binds_full_entity_and_incomplete_transport_measurement",
         "modsecurity_connector_tests.test_apache_sync_proof.ApacheSyncProofTest.test_finalize_rejects_changed_paused_receipt_identity_and_external_file"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_sync_proof.py",
-      "source_sha256": "600f70870d2c3772f2d5706c0865e6d3c2f9e19987721bc071a076320adee5ab"
+      "source_sha256": "e53c50bba7c054d3d723f571c89f88c5530edc3ab44fd74462fd876ba36fcfef"
     },
     {
       "contains_selected_definitions": [],
@@ -11338,11 +11343,14 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_six_connector_core_completion.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_six_connector_core_completion.SixConnectorCoreCompletionTest.test_named_apache_core_requires_strict_instead_of_buffered_rule_observed",
+        "modsecurity_connector_tests.test_six_connector_core_completion.SixConnectorCoreCompletionTest.test_named_core_rejects_changed_identity_protocol_or_nonpass_result",
+        "modsecurity_connector_tests.test_six_connector_core_completion.SixConnectorCoreCompletionTest.test_strict_core_requires_real_committed_abort_at_eos",
         "modsecurity_connector_tests.test_six_connector_core_completion.SixConnectorCoreCompletionTest.test_safe_event_requires_real_post_commit_log_only_semantics",
         "modsecurity_connector_tests.test_six_connector_core_completion.SixConnectorCoreCompletionTest.test_barrier_event_requires_upstream_pause_and_no_buffer_when_requested"
       ],
       "source": "tests/test_six_connector_core_completion.py",
-      "source_sha256": "5dbec36fff4ab2ed8556f8c538a5d470481c43122f345b27d3b2408498576529"
+      "source_sha256": "ae3858d918e7a8547166b758936855be57ab7f0acfa40d3831af31a5a70689c7"
     },
     {
       "contains_selected_definitions": [
@@ -13548,6 +13556,10 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_fixed_profile_preserves_host_cases_and_requires_first_byte",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_generic_default_retains_full_catalog",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_real_native_apache_capabilities_select_every_profile_obligation",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_successful_buffered_diagnostics_do_not_promote_named_profile",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_failed_or_blocked_diagnostics_and_source_failures_remain",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_named_summary_flags_require_valid_progressive_aliases",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_profile_rejects_wrong_protocol_stage_artifacts_or_connector",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_missing_obligation_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_fresh_selection_rejects_dropped_case_or_changed_identity",
@@ -13558,7 +13570,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_native_apache_entrypoint_binds_profile_in_select_and_init"
       ],
       "source": "framework/tests/no_crs/test_apache_h1_selection.py",
-      "source_sha256": "7e58327d86fbb151ed906ac3b07b455db5a81c49fffd8d273b31d0764d4738b7"
+      "source_sha256": "11b233674a143d74d12b595bd79fb33528f4dec72202ee55481cfabb32a968a4"
     },
     {
       "contains_selected_definitions": [],
