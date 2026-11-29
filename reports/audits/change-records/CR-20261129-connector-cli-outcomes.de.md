@@ -32,7 +32,7 @@ Für die Standardauswahl der CLI gilt die strenge Skip-Prüfung. Explizite On-de
 
 ## Geänderte Dateien und Tests
 
-Der Inventar-Runner setzt die strenge Prüfung am CLI-Einstieg. Eine Regression prüft vier benannte Szenarien mit einem deterministischen Skip-Beleg am Kindprozess-Einstieg. Sie ist als On-demand-Ausführung `offline.inventory.standard-cli-required-skip` auswählbar. Die ergänzenden Ergebnistests prüfen acht Go-Fixtures, darunter Buildfehler, Testfehler und ungültige Ausgabe. Die Standardauswahl bleibt bei 100 expandierten Fällen.
+Der Inventar-Runner setzt die strenge Prüfung am CLI-Einstieg. Eine Regression prüft vier benannte Szenarien mit einem deterministischen Skip-Beleg am Kindprozess-Einstieg. Sie ist als On-demand-Ausführung `offline.inventory.standard-cli-required-skip` auswählbar. Die ergänzenden Ergebnistests prüfen acht Go-Fixtures, darunter Buildfehler, Testfehler und ungültige Ausgabe. Die vorhandene Lighttpd-Fixture zur Chunked-Dekodierung nutzt den exakten Eintrag der Framework-Quellzuordnung und lädt ihr erzeugtes Modul aus dem privaten Testverzeichnis. Die bisherigen Framing-Assertions werden weiter ausgeführt. Die Standardauswahl bleibt bei 100 expandierten Fällen.
 
 ## Befehle und Ergebnisse
 
@@ -40,6 +40,7 @@ Der Inventar-Runner setzt die strenge Prüfung am CLI-Einstieg. Eine Regression 
 | --- | --- | --- |
 | Connector-CLI mit `--on-demand --strict-skips --execution offline.inventory.standard-cli-required-skip` | 0 | Eine gestartete Methode und alle vier erwarteten Subcase-IDs beobachtet, keine übersprungenen Subcases |
 | Ergänzendes Ergebnistestmodul | 0 | Fünf Methoden bestanden, darunter acht Go-Szenarien für Exitstatus und Ergebnisbeleg |
+| Explizite Lighttpd-Selektoren für Decoder und Grenzen des Quellpfads | 0 | Drei Methoden gestartet und bestanden ohne Skips |
 | Aktualisierung der Inventarbindung und Archivgenerierung mit anschließenden `--check`-Läufen | 0 | Bestehende Bindungen aktualisiert, das Spezialarchiv stimmt mit seinen Quellen überein |
 
 ## Sicherheitsauswirkung

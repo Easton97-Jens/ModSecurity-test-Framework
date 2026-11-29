@@ -41,6 +41,7 @@ FULL_LIFECYCLE_PREFIX = 'full-lifecycle/'
 LAUNCHER_FILE = 'launch.py'
 MAIN_ARGUMENTS = "if label=='main':argv+="
 NEIGHBOR_CALL = "    client('neighbor','GET'"
+PATCHED_RESPONSE_SOURCE = 'ci/runtime/lifecycle/i12/lighttpd/patched_qualification.py'
 POST_ARGUMENTS = "if method=='POST':argv+="
 POST_ARGUMENTS_LINE = "\n    if method=='POST':argv+="
 PRIVATE_RULES_MODE = 'rules.chmod(0o600)'
@@ -100,7 +101,8 @@ def _read_root(path, *, image=False):
         roots += (Path('/usr/lib/x86_64-linux-gnu'),)
     if ('..' in path.parts
             or any(part in {'.git', '.codex', '.aws', '.ssh', '.gnupg'} for part in path.parts)
-            or not any(path != root and path.is_relative_to(root) for root in roots)):
+            or (not any(path != root and path.is_relative_to(root) for root in roots)
+                and path != source_path(PATCHED_RESPONSE_SOURCE, root=REPO))):
         raise ValueError('input outside declared capture/source/library roots')
     if path.is_relative_to(EXTERNAL):
         storage_root(EXTERNAL)
@@ -140,7 +142,7 @@ def replace_once(text, old, new):
 
 def response_helper_text():
     """Losslessly reuse the existing lighttpd capture's pure HTTP decoder."""
-    source = regular(REPO / 'ci/runtime/lifecycle/i12/lighttpd/patched_qualification.py').read_text()
+    source = read_text(source_path(PATCHED_RESPONSE_SOURCE, root=REPO))
     nodes = ast.parse(source).body
     pieces = []
     for name in ('digest', 'decode_chunked_entity', 'response_decode'):

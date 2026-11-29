@@ -32,7 +32,7 @@ Enable strict skip validation for standard CLI selections. On-demand callers can
 
 ## Changed files and tests
 
-The inventory engine applies strict skip handling at the CLI boundary. One guarded regression covers four named scenarios with a deterministic skipped child receipt. It is available as the on-demand execution `offline.inventory.standard-cli-required-skip`. Supplemental execution-result tests also check eight Go fixtures, including build failures, test failures and malformed output. The standard selection stays at 100 expanded cases.
+The inventory engine applies strict skip handling at the CLI boundary. One guarded regression covers four named scenarios with a deterministic skipped child receipt. It is available as the on-demand execution `offline.inventory.standard-cli-required-skip`. Supplemental execution-result tests also check eight Go fixtures, including build failures, test failures and malformed output. The existing Lighttpd chunked decoder fixture uses its exact Framework source-map entry and loads its generated module from the private test directory. The same framing assertions still run. The standard selection stays at 100 expanded cases.
 
 ## Commands and results
 
@@ -40,6 +40,7 @@ The inventory engine applies strict skip handling at the CLI boundary. One guard
 | --- | --- | --- |
 | Connector CLI with `--on-demand --strict-skips --execution offline.inventory.standard-cli-required-skip` | 0 | One method started and all four expected subcase IDs were observed, with zero skipped subcases |
 | Supplemental execution-result module | 0 | Five methods passed, including eight Go exit and receipt scenarios |
+| Explicit Lighttpd decoder and outside-root selectors | 0 | Three methods started and passed with zero skips |
 | Inventory binding refresh and archive generation with their subsequent `--check` runs | 0 | Existing bindings were refreshed and the specialist archive matched its sources |
 
 ## Security impact
