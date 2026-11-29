@@ -34,6 +34,8 @@ Der Broker-Vertrag prüft die exakte Delegation und liest eine inerte, SHA-256-g
 
 Der erweiterte NGINX-TLS-H2-Collector erfasst das empfangene RST_STREAM-Frame für den tatsächlichen Transferstream und seine Verbindung. Ein libcurl-Hinweis zum Streamende belegt einen Serverreset nur zusammen mit diesem empfangenen Frame und übereinstimmendem Fehlercode, Verbindungsidentität und Lebensdauer. Die Prüfungen des Nachbar- und Folgestreams gelten weiter.
 
+Der Apache-H2-Collector bindet einen abgelösten libcurl-Abschluss über die ursprüngliche Öffnung desselben Streams. Er nutzt die gemeinsame Lebensdauerprüfung für alle drei Anfragen und erhält den rohen Abschlussdatensatz. Apache-Session, Cleanup und Response bleiben Bestandteil der Abnahme.
+
 ## Geänderte Dateien und Tests
 
 Geändert sind die HAProxy-C-Fixtures und ihre Python-Tests, die Supplemental-Freigabeliste und der NGINX-Exact-Head-Workflow-Test. Die nativen Werkzeuge haben die Quellbindung und das Archiv aktualisiert.
@@ -56,6 +58,7 @@ Die bisherigen freien Funktions-IDs entsprechen den klassenqualifizierten Leaves
 | Supplemental-Python-CLI des Frameworks | 0 | Alle 57 entdeckten und gestarteten Leaves bestanden. |
 | Erweiterte NGINX-TLS-H2-Abnahme auf der isolierten Kombination | 0 | Alle zwölf Fälle bestanden. Die Basis hatte acht bestandene Fälle und vier fehlgeschlagene Reset-Nachweise. |
 | Supplemental-Vertragssuite für Protokollbelege | 0 | 20 Methoden und 138 beobachtete Subtests bestanden, einschließlich fehlender oder widersprüchlicher Reset-Frames. |
+| Apache-H2-Collector-Vertragssuite | 0 | 11 Methoden bestanden, darunter 12 Änderungen am Verbindungsnachweis oder an der Peer-Antwort. |
 
 ## Sicherheitsauswirkung
 

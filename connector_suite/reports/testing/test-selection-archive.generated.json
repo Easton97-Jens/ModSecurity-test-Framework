@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8621,
+  "on_demand_definition_count": 8623,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3446,6 +3446,8 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_client_keeps_detached_completion_and_uses_observed_stream_connection",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_client_rejects_missing_or_foreign_detached_stream_observations",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_reader_accepts_complete_independent_native_binding",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_reader_rejects_missing_duplicate_wrong_stream_and_foreign_cleanup",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_reader_rejects_native_h1_fallback_rule_and_connection_misbinding",
@@ -3457,7 +3459,7 @@
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_late_forced_or_foreign_cleanup_cannot_qualify_live_peer"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
-      "source_sha256": "32bd161bde0464ae3bddc151bbe3382181cbd76d33065f67d3f2015ddcda3de2"
+      "source_sha256": "7d8dc2d9367ef10ae10ea79f9376b516e6629b6f66760fd6facd3387a8e73ef3"
     },
     {
       "contains_selected_definitions": [],
