@@ -33,6 +33,8 @@ Add an on-demand Python test with a C fixture that includes the selected Common 
 
 The closed native compile inventory also includes the new C probe. Its capture command defines `RUNTIME_SOURCE` from the admitted Parent checkout, retaining exact source-set equality, a real object for each source and the existing warning contract. An offline command-routing test verifies this selected include and the Framework source operand.
 
+The probe checks each native phase result and its updated disruptive decision in a separate guarded step. A dedicated helper compares each generated ID with every earlier ID, retaining the same uniqueness coverage with bounded nesting. Shared state and thread handles use individual declarations.
+
 The new B1 overlap and lease expectations require the Parent B1 runtime and must be reviewed with its companion PR. Existing Framework tests remain compatible with the current Parent baseline. The Parent Framework pin remains unchanged; merging either PR does not imply integration of the other.
 
 ## Changed files and tests
@@ -61,6 +63,8 @@ Focused tests used explicit `TEST_ROOT`, `CONNECTOR_ROOT`, `CONNECTOR_REVISION`,
 | `git diff --check` on the test slices | 0 | No whitespace errors | Framework task worktree |
 
 Follow-up native-capture validation passed all 10 `NativeAnalysisBoundaryTests` and compiled the actual probe against the selected Parent B1 source with C17 and `-Wall -Wextra -Werror`. The complete offline contract module ran 21 tests: 14 passed and seven YAML tests could not execute because the task environment lacks PyYAML. No local Sonar scanner or preparation workflow was run. The remote CI capture and Cloud gate must be observed at the follow-up head.
+
+After the probe control-flow cleanup, the on-demand native test passed again in 6.554 seconds against the selected Parent B1 candidate. Its real C17 build used `-Wall -Wextra -Werror`; overlap, all concurrent IDs, event links and active-lease retention followed by expiry remained checked. A fresh remote analysis is required to confirm the Cloud findings are resolved.
 
 The test-slice owners observed these results and reported them during the coordinated task. Six inventory maintenance tests also passed after regeneration.
 

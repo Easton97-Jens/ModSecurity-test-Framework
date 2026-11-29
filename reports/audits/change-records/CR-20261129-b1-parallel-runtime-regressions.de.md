@@ -33,6 +33,8 @@ Ein Python-Test auf Abruf mit C-Fixture bindet die ausgewählte Common-Laufzeit 
 
 Das geschlossene native Compile-Inventar enthält außerdem den neuen C-Probe. Sein Erfassungsbefehl definiert `RUNTIME_SOURCE` aus dem zugelassenen Parent-Checkout. Die exakte Gleichheit der Quellmenge, ein echtes Objekt je Quelle und der bestehende Warnungsvertrag bleiben erhalten. Ein Offline-Test der Befehlsweitergabe prüft diese ausgewählte Einbindung und den Framework-Quelloperanden.
 
+Der Probe prüft das Ergebnis jeder nativen Phase und deren aktualisierte disruptive Entscheidung in einem eigenen bedingten Schritt. Ein eigener Helfer vergleicht jede erzeugte ID mit allen vorherigen IDs und erhält dieselbe Eindeutigkeitsabdeckung bei begrenzter Verschachtelung. Gemeinsamer Zustand und Thread-Handles verwenden einzelne Deklarationen.
+
 Die neuen B1-Überlappungs- und Lease-Erwartungen benötigen die Parent-B1-Laufzeit und müssen mit ihrem begleitenden PR geprüft werden. Bestehende Framework-Tests bleiben mit der bisherigen Parent-Basis kompatibel. Der Parent-Framework-Pin bleibt unverändert; der Merge eines PRs integriert den anderen nicht automatisch.
 
 ## Geänderte Dateien und Tests
@@ -61,6 +63,8 @@ Die fokussierten Tests verwendeten explizite Werte für `TEST_ROOT`, `CONNECTOR_
 | `git diff --check` für die Teständerungen | 0 | Keine Whitespace-Fehler | Framework-Aufgabenworktree |
 
 Die nachfolgende Prüfung der nativen Compile-Erfassung bestand alle 10 `NativeAnalysisBoundaryTests` und kompilierte den tatsächlichen Probe gegen die ausgewählte Parent-B1-Quelle mit C17 und `-Wall -Wextra -Werror`. Das vollständige Offline-Vertragsmodul führte 21 Tests aus: 14 bestanden; sieben YAML-Tests konnten wegen fehlendem PyYAML in der Aufgaben-Testumgebung nicht ausgeführt werden. Ein lokaler Sonar-Scanner oder Vorbereitungslauf wurde nicht ausgeführt. Die entfernte CI-Erfassung und das Cloud-Gate müssen am nachfolgenden Head beobachtet werden.
+
+Nach der Kontrollflussbereinigung des Probes bestand der native Test auf Abruf erneut in 6,554 Sekunden gegen den ausgewählten Parent-B1-Kandidaten. Sein tatsächlicher C17-Build verwendete `-Wall -Wextra -Werror`; Überlappung, alle parallelen IDs, Ereignisverknüpfungen und Erhalt der aktiven Lease mit anschließender Freigabe blieben geprüft. Eine neue entfernte Analyse muss die Auflösung der Cloud-Befunde bestätigen.
 
 Die Verantwortlichen der Teständerungen haben diese Ergebnisse beobachtet und während der koordinierten Aufgabe berichtet. Sechs Inventar-Wartungstests bestanden ebenfalls nach der Neuerzeugung.
 

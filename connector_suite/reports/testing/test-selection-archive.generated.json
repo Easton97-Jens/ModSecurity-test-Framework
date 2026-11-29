@@ -1307,7 +1307,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
       "source": "framework/connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
-      "source_sha256": "0dfc7a760b162887faafb14b5e17232426df835e3a45a2d4891f90d70021ba07"
+      "source_sha256": "91cfc973f68907601036fdb95915ce738aefc411fce778cfd2d3190b787f6fa1"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",

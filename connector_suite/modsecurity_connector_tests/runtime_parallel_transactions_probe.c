@@ -10,7 +10,11 @@
 static msconnector_runtime *shared;
 static pthread_mutex_t gate = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
-static int entered, released, fast_done, slow_ok, fast_ok;
+static int entered;
+static int released;
+static int fast_done;
+static int slow_ok;
+static int fast_ok;
 static int (*original_connection)(void *, void *, const msconnector_request *,
     msconnector_decision *, msconnector_error *);
 
@@ -58,11 +62,15 @@ static int lifecycle(const char *uri, int blocked, char *id) {
     if (ok && !blocked) {
         msconnector_response response = {.status=200,.http_version="HTTP/1.1"};
         ok = msconnector_runtime_transaction_finish_request_body(tx, &decision, &error) &&
-            !decision.disruptive &&
-            msconnector_runtime_transaction_process_response_headers(tx, &response, &decision, &error) &&
-            !decision.disruptive &&
-            msconnector_runtime_transaction_finish_response_body(tx, &decision, &error) &&
             !decision.disruptive;
+        if (ok) {
+            ok = msconnector_runtime_transaction_process_response_headers(tx, &response, &decision, &error) &&
+                !decision.disruptive;
+        }
+        if (ok) {
+            ok = msconnector_runtime_transaction_finish_response_body(tx, &decision, &error) &&
+                !decision.disruptive;
+        }
     }
     if (ok) ok = msconnector_runtime_transaction_finish(tx, &error);
     if (!ok) fprintf(stderr, "lifecycle %s: %s\n", uri, error.message);
@@ -83,7 +91,8 @@ static void *fast(void *unused) {
 }
 
 static int overlap(void) {
-    pthread_t a, b;
+    pthread_t a;
+    pthread_t b;
     struct timespec until = deadline();
     checked(pthread_create(&a, NULL, slow, NULL));
     checked(pthread_mutex_lock(&gate));
@@ -124,6 +133,16 @@ static void *many(void *argument) {
     return NULL;
 }
 
+static int id_is_unique(const worker_result *results, unsigned worker, unsigned index) {
+    for (unsigned k = 0; k <= worker; ++k) {
+        unsigned stop = k == worker ? index : PER_WORKER;
+        for (unsigned l = 0; l < stop; ++l) {
+            if (strcmp(results[worker].ids[index], results[k].ids[l]) == 0) return 0;
+        }
+    }
+    return 1;
+}
+
 static int concurrent_ids(void) {
     pthread_t threads[WORKERS];
     worker_result results[WORKERS] = {0};
@@ -133,12 +152,7 @@ static int concurrent_ids(void) {
         if (results[i].errors != 0) return 0;
         for (unsigned j = 0; j < PER_WORKER; ++j) {
             if (results[i].ids[j][0] == '\0') return 0;
-            for (unsigned k = 0; k <= i; ++k) {
-                unsigned stop = k == i ? j : PER_WORKER;
-                for (unsigned l = 0; l < stop; ++l) {
-                    if (strcmp(results[i].ids[j], results[k].ids[l]) == 0) return 0;
-                }
-            }
+            if (!id_is_unique(results, i, j)) return 0;
         }
     }
     return 1;
