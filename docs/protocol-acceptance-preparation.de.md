@@ -114,10 +114,18 @@ bleiben getrennte Nachweise.
 
 ## Separate Nicht-NGINX-H2-Registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **56** zusätzliche
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **60** zusätzliche
 Opt-in-IDs, getrennt von den 25 NGINX-IDs und den 100 Standardfällen.
 Jedes folgende Präfix hat acht Suffixe: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
+
+Die beiden Envoy-Präfixe stellen zusätzlich `phase2_allow` und `phase4_off` bereit.
+Der legitime POST muss bytegenau am zugelassenen Upstream ankommen. Der
+Off-Fall wählt den eigenen Regelsatz `envoy-h2-off.conf` und prüft die passive
+P4-Bodyregel `1100399` an der gehaltenen Zieltransaktion. Direktes ext_proc
+benötigt `--late-action-policy off`. Erfolgreiche Envoy-Entities besitzen
+unabhängige clientseitige SHA-256-Digests, einschließlich des 33-Byte-Strict-Bodys
+vor dem Streamreset.
 
 | Präfix | Ausgewähltes Profil | Ausführbarer Framework-Adapter |
 | --- | --- | --- |
@@ -132,7 +140,7 @@ Jedes folgende Präfix hat acht Suffixe: `allow`, `phase1`, `phase2`, `phase3`,
 Die ursprünglichen 32 IDs bleiben ausgewählt. Die drei getrennten Profilpfade
 ergänzen 24 IDs; ihre Registrierung belegt keinen erfolgreichen Hostlauf.
 Mit den 25 NGINX-IDs und acht bestehenden H2-/H3-Nachbarprüfungen umfasst die
-Vorbereitung 89 verlangte Hostausführungen und 85 unterschiedliche bloße Fall-IDs
+Vorbereitung 93 verlangte Hostausführungen und 89 unterschiedliche bloße Fall-IDs
 sowie drei getrennt gezählte Apache-H1-Regressionen. Vier NGINX-Namen stehen in
 beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen explizit
 benannt werden. Wiederholte Ausführungen sind keine zusätzlichen eindeutigen Fälle.

@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | `20261129-04-apache-phase4-host-evidence` |
 | UTC date | 2026-11-29 |
-| Framework delivery base revision | `ccc827686c20f4a7d7097edb148326e47b715129` |
+| Framework delivery base revision | `2eb250a3ec35d80df5380ff9aea09701864ff535` |
 | Isolated diagnostic base revision | `aaf9eee82a78381c1b17ac7fd54705d059934e86` |
 
 ## Motivation and problem statement
@@ -81,7 +81,7 @@ Host proof applies to its recorded runtime, active rules and revision combinatio
 
 ## Final diff and review status
 
-The changes are local to the task delivery branch based on Framework master `ccc827686c20f4a7d7097edb148326e47b715129`. The recorded native host diagnostics used the separate isolated candidate based on `aaf9eee82a78381c1b17ac7fd54705d059934e86`; their results apply to that recorded source combination. Final host validation on a clean delivery commit remains pending.
+The changes are local to the task delivery branch based on Framework master `2eb250a3ec35d80df5380ff9aea09701864ff535`. The recorded native host diagnostics used the separate isolated candidate based on `aaf9eee82a78381c1b17ac7fd54705d059934e86`; their results apply to that recorded source combination. Final host validation on a clean delivery commit remains pending.
 
 The Apache H1 selection maps current safe/minimal and strict catalogue aliases to existing native fixtures. It also appends two distinct opt-in off companions: a non-disruptive body sentinel (1100399) with the canonical deny removed and a late native deny (1100301). Both measure a prefix before EOS and probe an allowed follow-up on the same running host. The deny requires a failed client transfer containing only the visible prefix; the sentinel requires the complete body. Acceptance by the canonical collector remains a host-run validation gate. Empty-body deny is a separate possible precommit control; the progressive nonempty fixture is not a precommit proof.
 
@@ -122,3 +122,5 @@ The subsequent isolated H1-v3 diagnostic produced 18 raw case results. Safe and 
 The Off-Sentinel proof now requires the canonical completed request window and its source revision, begin anchor and log digests. A retained metadata witness proves the absence of target interventions after raw-log scrubbing, including events written after the request interval. Raw ingress, collector projection and finalization reject target-URI or audited-target-transaction interventions and changed windows, witnesses or revisions. A real canonical H1-v3 Sentinel proof and its projection pass this strengthened contract; the older direct Sentinel diagnostic without a request window remains historical evidence. The final 183-test run includes these mutation and collector regressions.
 
 The delivery base was subsequently refreshed to Framework master 5dd49e2 after merged PR #203. Its NGINX runtime-evidence changes are preserved; only the Apache task delta is carried forward. The active inventory and specialist archive were regenerated from the combined source and checked. Complete local validation on this current delivery base passed all 15 steps: 183 focused tests with three existing trusted-root skips, 486 checked language pairs, catalog, records, links, shell syntax and diff checks. Final Apache H1/H2 host validation on the clean delivery commit remains pending.
+
+The local delivery branch also incorporates Framework master `2eb250a3ec35d80df5380ff9aea09701864ff535`. Its Envoy H2 registry additions retain the nine Apache H2 cases alongside ten cases for each Envoy profile; its shared reset-validation refactor preserves the received-frame and positive-reset-code contract. The combined source still requires fresh current-head CI, Cloud and host validation.

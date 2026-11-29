@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | `20261129-04-apache-phase4-host-evidence` |
 | UTC-Datum | 2026-11-29 |
-| Framework-Ausgangsrevision der Lieferung | `ccc827686c20f4a7d7097edb148326e47b715129` |
+| Framework-Ausgangsrevision der Lieferung | `2eb250a3ec35d80df5380ff9aea09701864ff535` |
 | Ausgangsrevision der isolierten Diagnose | `aaf9eee82a78381c1b17ac7fd54705d059934e86` |
 
 ## Motivation und Problemstellung
@@ -81,7 +81,7 @@ Hostnachweise gelten für die erfasste Laufzeit, ihre aktiven Regeln und die ver
 
 ## Finaler Diff- und Review-Status
 
-Die Änderungen liegen lokal im Lieferbranch des Auftrags auf Basis von Framework-master `ccc827686c20f4a7d7097edb148326e47b715129`. Die erfassten nativen Hostdiagnosen verwendeten den getrennten isolierten Kandidaten auf Basis von `aaf9eee82a78381c1b17ac7fd54705d059934e86`; ihre Ergebnisse gelten für diese dokumentierte Quellkombination. Die abschließende Hostvalidierung auf einem sauberen Liefercommit steht noch aus.
+Die Änderungen liegen lokal im Lieferbranch des Auftrags auf Basis von Framework-master `2eb250a3ec35d80df5380ff9aea09701864ff535`. Die erfassten nativen Hostdiagnosen verwendeten den getrennten isolierten Kandidaten auf Basis von `aaf9eee82a78381c1b17ac7fd54705d059934e86`; ihre Ergebnisse gelten für diese dokumentierte Quellkombination. Die abschließende Hostvalidierung auf einem sauberen Liefercommit steht noch aus.
 
 Die Apache-H1-Auswahl bildet aktuelle Safe/Minimal- und Strict-Katalogaliase auf bestehende native Fixtures ab. Sie ergänzt zwei getrennte Opt-in-Off-Fälle: einen nicht disruptiven Body-Sentinel (1100399) ohne die kanonische Deny-Regel und einen späten nativen Deny (1100301). Beide messen ein Präfix vor EOS und prüfen eine erlaubte Folgeanfrage am selben laufenden Host. Der Deny verlangt einen fehlgeschlagenen Clienttransfer mit ausschließlich dem sichtbaren Präfix, der Sentinel den vollständigen Body. Die Annahme durch den kanonischen Collector bleibt ein Prüfschritt des Hostlaufs. Empty-Body-Deny ist ein separater möglicher Precommit-Kontrollfall; die progressive nichtleere Fixture beweist keinen Precommit-Deny.
 
@@ -122,3 +122,5 @@ Die anschließende isolierte H1-v3-Diagnose erzeugte 18 rohe Fallergebnisse. Saf
 Der Off-Sentinel-Beleg verlangt nun das kanonische abgeschlossene Request-Window mit Quellrevision, Beginnanker und Logdigests. Ein erhaltener Metadatenbeleg weist nach der Rohlogbereinigung das Fehlen von Zielinterventionen nach, einschließlich nach dem Anfrageintervall geschriebener Ereignisse. Roheingang, Collectorprojektion und Finalisierung weisen Interventionen für die Ziel-URI oder auditierte Zieltransaktion sowie geänderte Fenster, Belege oder Revisionen ab. Ein echter kanonischer H1-v3-Sentinel-Beleg und dessen Projektion bestehen diesen verschärften Vertrag; die ältere direkte Sentinel-Diagnose ohne Request-Window bleibt historische Evidenz. Der abschließende Lauf mit 183 Tests enthält diese Mutations- und Collectorregressionen.
 
 Die Lieferbasis wurde anschließend nach dem integrierten PR #203 auf Framework-master 5dd49e2 aktualisiert. Dessen NGINX-Änderungen zur Runtime-Evidenz bleiben erhalten; übernommen wird nur das Apache-Taskdelta. Das aktive Inventar und das Spezialarchiv wurden aus dem vereinigten Quellstand neu erzeugt und geprüft. Die vollständige lokale Validierung auf dieser aktuellen Lieferbasis bestand alle 15 Schritte: 183 fokussierte Tests mit drei bestehenden, wegen fehlender vertrauenswürdiger Framework-Wurzel übersprungenen Prüfungen, 486 geprüfte Sprachpaare, Katalog, Change Records, Links, Shellsyntax und Diffprüfung. Die abschließende Apache-H1-/H2-Hostvalidierung auf dem sauberen Liefercommit steht noch aus.
+
+Der lokale Lieferbranch enthält außerdem Framework-master `2eb250a3ec35d80df5380ff9aea09701864ff535`. Dessen Envoy-H2-Registererweiterung erhält die neun Apache-H2-Fälle neben je zehn Fällen für beide Envoy-Profile; der gemeinsame Reset-Validator-Refaktor bewahrt den Vertrag für empfangene Frames und positiven Resetcode. Für die kombinierte Quelle stehen frische CI-, Cloud- und Hostprüfungen auf dem aktuellen Head aus.
