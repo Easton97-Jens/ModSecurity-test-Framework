@@ -80,6 +80,7 @@ HOST_EVIDENCE_CASES: dict[str, HostEvidenceCase] = {
     "phase2_client_deny": (2, 1100101, 403, (0, 1), "enforced_reply", True),
     "phase2_bodyless_eos": (2, 0, 200, (1,), "observed_only", False),
     "phase3_403": (3, 1100201, 403, (1,), "enforced_reply", True),
+    "phase3_deny_before_commit": (3, 1100201, 403, (1,), "enforced_reply", True),
     "phase4_bodyless_eos": (4, 0, 200, (1,), "observed_only", False),
     "phase4_safe_barrier": (4, 1100301, 200, (1,), "safe_log_only", True),
 }
@@ -311,7 +312,7 @@ def upstream_profile(raw_path: str) -> tuple[str, str | None, bytes]:
     path = raw_path.split("?", 1)[0]
     if path == "/no-crs/request-body":
         return "phase2", None, UPSTREAM_OK_BODY
-    if path == "/no-crs/response-header":
+    if path in {"/no-crs/response-header", "/no-crs/full-lifecycle/response-header-deny"}:
         return "phase3", "block", UPSTREAM_OK_BODY
     if path == "/no-crs/response-body":
         return "phase4", None, UPSTREAM_PHASE4_BODY
@@ -892,6 +893,7 @@ def checked_host_evidence_case(
 def write_event(
     runtime_root: str, path: str, case: str, decision_log: str, phase: int, rule_id: int,
     observed_status: int, host_action: str, original_http_status: int | None = None,
+    print_transaction_id: bool = False,
 ) -> int:
     root = verified_runtime_root(runtime_root)
     expected = checked_host_evidence_case(case, phase, rule_id, observed_status, host_action)
@@ -900,7 +902,7 @@ def write_event(
     decision = decision_from_log(runtime_root, decision_log, phase, rule_id)
     if decision["action"] != "deny" or decision["status"] != observed_status:
         raise ValueError("host decision does not match the client-visible enforced reply")
-    expected_original_http_status = 200 if case == "phase3_403" else None
+    expected_original_http_status = 200 if case in {"phase3_403", "phase3_deny_before_commit"} else None
     if original_http_status != expected_original_http_status:
         raise ValueError("host event original upstream status does not match its closed case contract")
     record: dict[str, object] = {
@@ -932,6 +934,8 @@ def write_event(
     if original_http_status is not None:
         record["original_http_status"] = original_http_status
     append_jsonl(root, checked_path(root, path, "event output", must_exist=False), record)
+    if print_transaction_id:
+        print(decision["transaction_id"])
     return 0
 
 
@@ -1199,6 +1203,7 @@ def parse_args() -> argparse.Namespace:
     event.add_argument("--observed-status", required=True, type=int)
     event.add_argument("--host-action", required=True, choices=("enforced_reply",))
     event.add_argument("--original-http-status", type=int)
+    event.add_argument("--print-transaction-id", action="store_true")
     allow_event = subparsers.add_parser("write-allow-event")
     allow_event.add_argument("--path", required=True)
     allow_event.add_argument("--probe-path", required=True)
@@ -1287,6 +1292,7 @@ def command_handlers(args: argparse.Namespace) -> dict[str, Callable[[], int]]:
         "write-event": lambda: write_event(
             args.runtime_root, args.path, args.case, args.decision_log, args.phase,
             args.rule_id, args.observed_status, args.host_action, args.original_http_status,
+            args.print_transaction_id,
         ),
         "write-allow-event": lambda: write_allow_event(
             args.runtime_root, args.path, args.probe_path, args.upstream_log,
