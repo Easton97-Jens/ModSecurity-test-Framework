@@ -1,15 +1,9 @@
 """Regression contract for Phase 2 when request-body buffering is disabled."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import source_path
+from modsecurity_connector_tests.c_source_contract import function_definition
 
-from pathlib import Path
 
-
-SOURCE = (
-    connector_root()
-    / "common"
-    / "runtime"
-    / "msconnector_runtime.c"
-).read_text(encoding="utf-8")
+SOURCE = source_path("common/runtime/msconnector_runtime.c").read_text(encoding="utf-8")
 
 
 def test_body_mode_none_finishes_modsecurity_request_body_phase() -> None:
@@ -28,14 +22,18 @@ def test_body_mode_none_finishes_modsecurity_request_body_phase() -> None:
 
 
 def test_finish_request_body_does_not_skip_none_mode() -> None:
-    start = SOURCE.index("int msconnector_runtime_transaction_finish_request_body(")
-    end = SOURCE.index(
-        "int msconnector_runtime_transaction_process_response_headers(", start
+    finish_body = function_definition(
+        SOURCE, "msconnector_runtime_transaction_finish_request_body"
     )
-    finish_body = SOURCE[start:end]
+    finish_in_engine = function_definition(SOURCE, "finish_request_body_in_engine")
 
-    assert "msconnector_modsecurity_finish_request_body" in finish_body
-    assert "request_body_mode == MSCONNECTOR_BODY_MODE_NONE" not in finish_body
+    assert "!finish_request_body_in_engine(transaction, decision, error)" in finish_body
+    assert "msconnector_modsecurity_finish_request_body(" in finish_in_engine
+    for definition in (finish_body, finish_in_engine):
+        assert "MSCONNECTOR_BODY_MODE_NONE" not in definition
+    assert finish_body.index("finish_request_body_in_engine(") < finish_body.index(
+        "transaction->request_body.finished = 1;"
+    )
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
