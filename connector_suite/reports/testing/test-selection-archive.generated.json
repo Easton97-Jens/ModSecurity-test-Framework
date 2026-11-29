@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "3d2619fba685754d355741ed5d929f016b5b509e08f9cea602be8dc9d234b656",
+  "inventory_sha256": "50d5a607189d6bdaa11bdaa7e2084ad1163b7bd94c6d1295d1586ccc70237dc9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1305,6 +1305,11 @@
       "source_sha256": "2f0069783351743b9bcfe81e3a59cae797c80a777a04119a738f0f6d74f851ba"
     },
     {
+      "framework_path": "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
+      "source": "framework/connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
+      "source_sha256": "91cfc973f68907601036fdb95915ce738aefc411fce778cfd2d3190b787f6fa1"
+    },
+    {
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",
       "source": "tests/test_nginx_cleanup_observation.c",
       "source_sha256": "fe2532ecd7854ee69cb86a44870937c5434b73649a7b474273f17253da545522"
@@ -1355,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8632,
+  "on_demand_definition_count": 8636,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1749,13 +1754,15 @@
         "TestCommonRuntimeEngineEvaluatesIncrementalLifecycle",
         "TestCommonRuntimeEngineRejectsStrictPolicyBeforeStreamAdmission",
         "TestRequestHeadersForCommonRestoresOnlyValidatedAuthority",
-        "TestCommonRuntimeEngineSerializesParallelStreams",
+        "TestCommonRuntimeEngineEvaluatesParallelStreams",
+        "TestCommonRuntimeTransactionWaitDoesNotBlockIndependentStream",
         "TestCommonRuntimeEngineCloseHonorsShutdownContext",
         "TestCommonRuntimeEngineCloseRejectsCanceledContextBeforeDestroy",
         "TestCommonRuntimeEngineCloseBoundsBlockingDestructorAndPreventsReuse",
         "TestCommonRuntimeEngineCloseDestructorRunsExactlyOnce",
         "TestCommonRuntimeTransactionCleanupHonorsContext",
-        "TestCommonRuntimeEngineOperationsHonorMutexContext",
+        "TestCommonRuntimeEngineOpenHonorsMutexContext",
+        "TestCommonRuntimeTransactionOperationsHonorGateContext",
         "TestCommonRuntimeEngineUsesCanonicalEnvoyEventIdentity",
         "TestCommonRuntimeEngineClassifiesModSecurityBodyLimitWithoutRuleID",
         "TestCommonRuntimeEngineMapsP3RedirectLocation",
@@ -1768,7 +1775,7 @@
         "TestCommonRuntimeCloseIncompleteHealthySinkKeepsSequenceEvent"
       ],
       "source": "connectors/envoy/ext_proc/internal/processor/common_runtime_engine_test.go",
-      "source_sha256": "a314e337b64631653dfd72994598f90fe83efbb105eacf320565f5513ef13599"
+      "source_sha256": "b85e6edcc66245260962f7f6385eb7cfcbec03dce5019c0017cd2eab1f2a6a88"
     },
     {
       "contains_selected_definitions": [],
@@ -6748,7 +6755,7 @@
         "modsecurity_connector_tests.test_i09_common_routes.CommonRouteErrorTests.test_engine_callback_results_and_logging_reentry"
       ],
       "source": "tests/test_i09_common_routes.py",
-      "source_sha256": "4c83bf1cf083efe25fb9387f6f1e35c83b04e8df8f546b8db34d6118de334ba7"
+      "source_sha256": "d4c6be74de5cb87054b11113abda238cc04a6db264c5f78046ee3a3bfe916265"
     },
     {
       "contains_selected_definitions": [],
@@ -10918,7 +10925,7 @@
         "modsecurity_connector_tests.test_runtime_event_sink_failures.RuntimeEventSinkFailureTests.test_compiled_old_classification_control_reproduces_original_defect"
       ],
       "source": "tests/test_runtime_event_sink_failures.py",
-      "source_sha256": "c0c13a1be2a8d69931de30e9e19b2b69e1908a296d71a93edf8122a31122ceb4"
+      "source_sha256": "72def10d03d88ec917db1f1c6d88e321f4663a6b3ad3920d8f0d337120aec2f7"
     },
     {
       "contains_selected_definitions": [],
@@ -11014,6 +11021,15 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_runtime_parallel_transactions.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_runtime_parallel_transactions.RuntimeParallelTransactionTests.test_native_overlap_ids_event_chain_and_active_lease"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_runtime_parallel_transactions.py",
+      "source_sha256": "e93b84736e2cf87d612dbec8ae199b09cb47fd42d9d589e39df045c1f4ede4c8"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_runtime_path_policy.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_runtime_path_policy.RuntimePathPolicyTest.test_mutable_project_roots_cannot_authorize_system_runtime_paths",
@@ -11105,7 +11121,7 @@
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeNativeResponseLimitContextTests.test_genuine_eos_failure_cannot_replay_pending_reject_as_success"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_runtime_response_observation_policy.py",
-      "source_sha256": "13f0e58bbac6cf165754e0ace2255b8ccc5a3340bdb02bda04658daf2036f3a7"
+      "source_sha256": "2b707c232c91a56d740fa449c08902ee6f063865eeffcb74cafbf05c2549d04a"
     },
     {
       "contains_selected_definitions": [],
@@ -11118,7 +11134,7 @@
         "modsecurity_connector_tests.test_runtime_rule_delivery_failure.RuntimeRuleDeliveryFailureTests.test_accepted_host_action_guard_mutation_is_rejected"
       ],
       "source": "tests/test_runtime_rule_delivery_failure.py",
-      "source_sha256": "117f87e60151dd51f388caeeee1a505866bb4416a3d2742c80256244601909aa"
+      "source_sha256": "b749331e06ce04c2196f2533049f0ffb11eb48c3de8daf64e84776db79381538"
     },
     {
       "contains_selected_definitions": [],
@@ -11145,7 +11161,7 @@
         "modsecurity_connector_tests.test_runtime_trusted_provenance.RuntimeTrustedProvenanceTests.test_compiled_missing_copy_control_exposes_gap"
       ],
       "source": "tests/test_runtime_trusted_provenance.py",
-      "source_sha256": "ac9586b13cf97e033e28e2b6aeaf318c0fce0bbd4d704dc1bcf0eec15efee174"
+      "source_sha256": "2cfee7d956c63aeed0cccbad4679ff83952310f16c726da3e7fa747897f4b062"
     },
     {
       "contains_selected_definitions": [],
@@ -15301,6 +15317,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_preseeded_output_symlink_preserves_external_sentinel",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_failed_real_compile_cannot_leave_success_record",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_successful_real_compile_preserves_exact_argv",
+        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_parallel_runtime_probe_capture_selects_admitted_product_source",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_checkout_output_is_rejected_before_compile",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_absent_sdk_is_rejected_before_compile",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_fresh_private_source_parent_precedes_provisioning",
@@ -15308,7 +15325,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_symlinked_sdk_run_root_preserves_external_directory"
       ],
       "source": "framework/tests/security_regression/test_sonar_analysis_contract.py",
-      "source_sha256": "3649ec3de687848bee761b40c2b2b7f8d8d4449dcbc0d46d54de8d1ba0a38056"
+      "source_sha256": "5e14737fb62b34d6cde621217da334e3b9e6b373ae03dd30e7fb436afa8ea942"
     },
     {
       "contains_selected_definitions": [],

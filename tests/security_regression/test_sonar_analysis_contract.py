@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -458,10 +459,40 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
                 self.assertFalse(any(flag.startswith("-Wno-") for flag in flags))
             recipes = __import__("runpy").run_path(str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))
             self.assertEqual({ROOT / name for name in recipes["NATIVE_UNITS"]}, NATIVE.native_inventory(ROOT))
-            self.assertEqual(len(recipes["NATIVE_UNITS"]), 84)
+            self.assertEqual(len(recipes["NATIVE_UNITS"]), 85)
             self.assertIn("connector_suite/adapters/traefik/harness/native_h2_observer.c", recipes["NATIVE_UNITS"])
             self.assertIn("tests/runners/protocol_acceptance_client.c", recipes["NATIVE_UNITS"])
             self.assertIn("connector_suite/adapters/apache/harness/apache_h2_observer.c", recipes["NATIVE_UNITS"])
+
+    def test_parallel_runtime_probe_capture_selects_admitted_product_source(self):
+        relative = "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c"
+        self.assertIn(relative, __import__("runpy").run_path(
+            str(ROOT / "ci/checks/analysis/native-cfamily-recipes.py"))["NATIVE_UNITS"])
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            source = ROOT / relative
+            capture = SimpleNamespace(
+                root=ROOT, suite=ROOT / "connector_suite", product=base / "selected product",
+                compiler="cc", cxx="c++", includes=[], headers=base / "sdk",
+                environment={"LC_ALL": "C"}, initial={str(source): "source-digest"})
+
+            def compiler_witness(command, **kwargs):
+                fragment = Path(command[3])
+                arguments = command[5:]
+                Path(arguments[arguments.index("-o") + 1]).write_bytes(b"object witness")
+                fragment.write_text(json.dumps({
+                    "directory": str(ROOT), "file": str(source),
+                    "arguments": [command[4], *arguments]}))
+
+            with patch.object(NATIVE.subprocess, "run", side_effect=compiler_witness) as compiler:
+                record, receipt = NATIVE.compile_unit(capture, base, source)
+            compiler.assert_called_once()
+            runtime = capture.product / "common/runtime/msconnector_runtime.c"
+            self.assertIn(f'-DRUNTIME_SOURCE="{runtime}"', record["arguments"])
+            self.assertEqual(record["arguments"].count("-c"), 1)
+            self.assertEqual(record["arguments"][record["arguments"].index("-c") + 1], str(source))
+            self.assertEqual(receipt["source"], relative)
+            NATIVE.validated_records(ROOT, {source}, [record])
 
     def test_checkout_output_is_rejected_before_compile(self):
         with self.assertRaisesRegex(ValueError, "outside the checkout"):

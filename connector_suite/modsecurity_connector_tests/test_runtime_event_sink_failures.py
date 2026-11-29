@@ -22,7 +22,7 @@ ROOT = connector_root()
 RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
 FUNCTIONS = (
     "runtime_error", "replay_event_write_failure", "transaction_now_ms",
-    "contract_error", "runtime_operation_lock", "runtime_operation_unlock",
+    "contract_error", "runtime_event_lock", "runtime_event_unlock",
     "valid_host_action", "valid_host_transport_result", "bounded_c_string",
     "phase4_mode_name", "utc_calendar_time", "timestamp_now",
     "populate_event_body", "populate_event_response_state", "populate_event_host_action",
@@ -41,6 +41,7 @@ FUNCTIONS = (
 INCLUDES = r'''
 #define _GNU_SOURCE
 #include <errno.h>
+#include <pthread.h>
 #include <sched.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -100,7 +101,7 @@ static int prepare(msconnector_runtime *runtime,
     runtime->config.phase4_mode = MSCONNECTOR_PHASE4_MODE_SAFE;
     strcpy(runtime->connector_name, "common");
     strcpy(runtime->integration_mode, "compiled-runtime-sink");
-    atomic_flag_clear(&runtime->operation_lock);
+    if (fixture_runtime_lock_init(runtime) != 0) return 0;
     tx->runtime = runtime;
     strcpy(tx->metadata.transaction_id, "sink-regression");
     strcpy(tx->metadata.request_method, "GET");
@@ -208,9 +209,36 @@ int main(int argc, char **argv) {
     sink.failure = 0;
     clearerr(runtime.event_file);
     (void)fclose(runtime.event_file);
+    fixture_runtime_lock_destroy(&runtime);
     return 0;
 }
 '''
+
+
+def runtime_fixture_definitions(source: str, names) -> list[str]:
+    """Extract the synchronization helpers present in the selected Parent."""
+    legacy = "static int runtime_event_lock(" not in source
+    selected = list(names)
+    if legacy:
+        selected = [name.replace("runtime_event_", "runtime_operation_") for name in selected]
+    definitions = [function_definition(source, name) for name in selected]
+    if legacy and any("runtime_operation_lock(" in value for value in definitions):
+        for name in ("runtime_operation_lock", "runtime_operation_unlock"):
+            if name not in selected:
+                definitions.append(function_definition(source, name))
+    return definitions
+
+
+def runtime_fixture_lock_macros(source: str) -> str:
+    """Initialize the actual lock field without changing runtime behavior."""
+    if "static int runtime_event_lock(" in source:
+        return ("\n#define fixture_runtime_lock_init(runtime) "
+                "pthread_mutex_init(&(runtime)->event_lock, NULL)\n"
+                "#define fixture_runtime_lock_destroy(runtime) "
+                "((void)pthread_mutex_destroy(&(runtime)->event_lock))\n")
+    return ("\n#define fixture_runtime_lock_init(runtime) "
+            "(atomic_flag_clear(&(runtime)->operation_lock), 0)\n"
+            "#define fixture_runtime_lock_destroy(runtime) ((void)0)\n")
 
 
 class RuntimeEventSinkFailureTests(unittest.TestCase):
@@ -224,9 +252,10 @@ class RuntimeEventSinkFailureTests(unittest.TestCase):
         directory = Path(temporary.name)
         source = RUNTIME.read_text(encoding="utf-8")
         types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
-        definitions = [function_definition(source, name) for name in FUNCTIONS]
+        definitions = runtime_fixture_definitions(source, FUNCTIONS)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
-        fixture_text = INCLUDES + types + declarations + "\n" + "\n".join(definitions) + MAIN
+        fixture_text = (INCLUDES + types + runtime_fixture_lock_macros(source) + declarations +
+                        "\n" + "\n".join(definitions) + MAIN)
         sources = (
             "transaction_state.c", "decision.c", "decision_action.c", "intervention.c",
             "block_statuses.c", "http_status.c", "error.c", "status.c", "event.c",

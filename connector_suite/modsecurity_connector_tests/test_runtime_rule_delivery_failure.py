@@ -13,7 +13,9 @@ import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition
 from modsecurity_connector_tests.test_i09_common_routes import SOURCES
-from modsecurity_connector_tests.test_runtime_event_sink_failures import FUNCTIONS, INCLUDES
+from modsecurity_connector_tests.test_runtime_event_sink_failures import (
+    FUNCTIONS, INCLUDES, runtime_fixture_definitions, runtime_fixture_lock_macros,
+)
 
 ROOT = connector_root()
 RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
@@ -39,7 +41,7 @@ int main(int argc, char **argv) {
         off ? MSCONNECTOR_PHASE4_MODE_OFF : MSCONNECTOR_PHASE4_MODE_SAFE;
     strcpy(runtime.connector_name, "common");
     strcpy(runtime.integration_mode, "compiled-rule-delivery");
-    atomic_flag_clear(&runtime.operation_lock);
+    if (fixture_runtime_lock_init(&runtime) != 0) return 3;
     runtime.event_file = open_memstream(&events, &events_size);
     if (runtime.event_file == NULL) return 3;
     tx.runtime = &runtime;
@@ -104,6 +106,7 @@ int main(int argc, char **argv) {
         MSCONNECTOR_ERROR_IO, tx.contract.rule_id[0] == '\0', phase_retry,
         tx.contract.error_phase, before, events_size, prior, cleanup_calls);
     fclose(runtime.event_file);
+    fixture_runtime_lock_destroy(&runtime);
     free(events);
     return 0;
 }
@@ -122,9 +125,10 @@ class RuntimeRuleDeliveryFailureTests(unittest.TestCase):
         source = RUNTIME.read_text()
         types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
         names = list(FUNCTIONS) + ["handle_decision", "msconnector_runtime_transaction_fail"]
-        definitions = [function_definition(source, name) for name in names]
+        definitions = runtime_fixture_definitions(source, names)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
-        cls.text = INCLUDES + types + declarations + "\n".join(definitions) + MAIN
+        cls.text = (INCLUDES + types + runtime_fixture_lock_macros(source) + declarations +
+                    "\n".join(definitions) + MAIN)
         cls.binary = cls.compile("current", cls.text)
 
     @classmethod
