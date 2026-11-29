@@ -1292,6 +1292,16 @@ send_case_request() {
     if [ -n "${REQUEST_HEADERS_FILE:-}" ] && [ -s "$REQUEST_HEADERS_FILE" ]; then
         while IFS= read -r header_line || [ -n "$header_line" ]; do
             [ -n "$header_line" ] || continue
+            # curl uses Name: to suppress a field; Name; sends an empty field.
+            # The case file contains HTTP header lines, not curl directives.
+            case "$header_line" in
+                *:*)
+                    header_value=${header_line#*:}
+                    case "$header_value" in
+                        ''|' ') header_line="${header_line%%:*};" ;;
+                    esac
+                    ;;
+            esac
             set -- "$@" -H "$header_line"
         done < "$REQUEST_HEADERS_FILE"
     fi

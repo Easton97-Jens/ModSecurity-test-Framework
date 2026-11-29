@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "981139f77737139b4f1a0ec4dec92ce73a396d144e96650736052f469d19d14e",
+  "inventory_sha256": "938ddcbb61a4209b71c7f551700bee17f990b72fe8a3c5c81d1e3486050a0818",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -922,7 +922,7 @@
     {
       "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
       "source": "framework/connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
-      "source_sha256": "757c098ddaf9ed1536116b9cbf3a35b026198de4f9d14dc662943cdb1413e7b1"
+      "source_sha256": "3d30953caff4ab8444aa4983823d5b27f241dd37116ffcb6fef8829c385bd1a3"
     },
     {
       "framework_path": "connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
@@ -1355,7 +1355,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8623,
+  "on_demand_definition_count": 8625,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5681,6 +5681,8 @@
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.PreparedArtifactTests.test_partial_opt_in_fails_before_runtime_creation",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_normal_native_rule_decision_is_accepted",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_normal_host_or_spop_technical_error_cannot_publish_pass",
+        "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_connector_root_is_explicit_and_validated_before_runtime_creation",
+        "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_connector_root_is_canonicalized_before_dependency_checks",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_runner_is_shell_syntax_valid",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_current_sources_must_select_mrc1_v2_without_v1_fallback",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_requires_explicit_external_paths_and_distinct_loopback_ports",
@@ -5690,7 +5692,7 @@
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_backend_never_logs_body_payloads_and_fixture_rules_are_phase_specific"
       ],
       "source": "tests/test_haproxy_combined_spop_htx_harness_contract.py",
-      "source_sha256": "33f0ccbb1670fbd29f7ba85b9cd7d8db9a7854736c7fbe05a3042b3928f8b48b"
+      "source_sha256": "64cf28eb8bcf3c1cfb47cbb4bbd232aecc5ea66ccfd330459fb558fa3f13d856"
     },
     {
       "contains_selected_definitions": [],
