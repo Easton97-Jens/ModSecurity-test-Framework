@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "79cf349674e9a8e407e9be96473f419c5d079cca732ac2a30bc46df798eeed79",
+  "inventory_sha256": "fe1ac7e25e7a3d48b0e11f4d51dba69bdad7d086d6089ced0478eb5aeee08f6e",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1360,7 +1360,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8669,
+  "on_demand_definition_count": 8674,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3314,6 +3314,11 @@
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_core_cap_accepts_100_plus_offline",
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_core_cap_rejects_101_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.SharedSourceInventoryTests.test_shared_offline_selector_restrictions_remain_binding",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_allows_only_four_reviewed_awk_starts",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_rejects_other_programs_arguments_environment_and_network",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_result_requires_the_four_exact_subcase_ids",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_staging_guard_rejects_missing_or_unsafe_system_awk",
+        "modsecurity_connector_tests.test_active_test_inventory.MaintenanceStagingGuardTests.test_missing_staging_dependency_reports_unstarted_setup",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_schema4_and5_preserve_complete_execution_graph",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_traefik_sentinel_dependency_drift_rejects_before_child",
         "modsecurity_connector_tests.test_active_test_inventory.IndexedSourceInventoryTests.test_invalid_indexed_references_reject_before_child",
@@ -3344,7 +3349,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.InventoryCanonicalOwnerTests.test_alternate_inventory_cannot_inherit_selected_checkout_owner"
       ],
       "source": "tests/test_active_test_inventory.py",
-      "source_sha256": "53172b445e379d65cc20682bdf07054f48fdc2fa830de0474332997987275b30"
+      "source_sha256": "d1db092ccf09193749a426d350d2041149aaf9ad873b39d19295a30cdc529ad5"
     },
     {
       "contains_selected_definitions": [],
@@ -4693,7 +4698,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "ae7b71dde7bf7c6deae2582b64e59bef81613ace9a51e7f040b1e1d01dabc757"
+      "source_sha256": "17b0c45403d0bca1707da63399aa2c9b234ebb7be84f02779af57c55654df89a"
     },
     {
       "contains_selected_definitions": [],
