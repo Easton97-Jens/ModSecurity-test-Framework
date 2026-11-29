@@ -310,6 +310,16 @@ write_case_result() {
     "$@"
 }
 
+selected_case_id() {
+    "$PYTHON_BIN" -c '
+import sys
+
+from modsecurity_test_framework.runners.runner_core import load_case, runtime_case_id
+
+print(runtime_case_id(load_case(sys.argv[1]), sys.argv[1]))
+' "$1"
+}
+
 run_all_cases() {
     require_absolute_generated_path "$BUILD_ROOT" "BUILD_ROOT"
     require_absolute_generated_path "$LOG_DIR" "$APACHE_LOG_DIR_LABEL"
@@ -400,7 +410,8 @@ run_all_cases() {
 
     set --
     for case_path in $cases; do
-        set -- "$@" --expected-case "$(basename "$case_path" .yaml)"
+        case_id=$(selected_case_id "$case_path") || fail "cannot resolve selected case ID: $case_path"
+        set -- "$@" --expected-case "$case_id"
     done
     "$PYTHON_BIN" "$CASE_CLI" summarize-results "$@" \
         --connector apache \

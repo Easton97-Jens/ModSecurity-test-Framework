@@ -341,21 +341,30 @@ class ResultIdentityContractTests(unittest.TestCase):
         self.assertEqual(len(summary["attempts"]), 2)
         self.assertTrue(summary["attempts"][0]["live_executed"])
 
-    def test_selected_case_completeness_rejects_missing_output(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "results.jsonl"
-            source.write_text(json.dumps(self.entry()) + "\n", encoding="utf-8")
-            with contextlib.redirect_stderr(io.StringIO()):
-                result = case_cli.main([
-                    "summarize-results", "--connector", "nginx", "--input-jsonl", str(source),
-                    "--summary-json", str(root / "summary.json"),
-                    "--summary-text", str(root / "summary.txt"),
-                    "--expected-case", BINDING["case_id"], "--expected-case", "missing-case",
-                    "--run-id", BINDING["run_id"], "--source-revision", BINDING["source_revision"],
-                ])
-            self.assertNotEqual(result, 0)
-            self.assertFalse((root / "summary.json").exists())
+    def test_selected_case_completeness_rejects_missing_duplicate_or_unexpected_selection(self) -> None:
+        selections = (
+            [BINDING["case_id"], "missing-case"],
+            [BINDING["case_id"], BINDING["case_id"]],
+            ["unexpected-case"],
+        )
+        for selected in selections:
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as temporary:
+                self.check_rejected_selection(Path(temporary), selected)
+
+    def check_rejected_selection(self, root: Path, selected: list[str]) -> None:
+        source = root / "results.jsonl"
+        source.write_text(json.dumps(self.entry()) + "\n", encoding="utf-8")
+        expected_arguments = [argument for case_id in selected for argument in ("--expected-case", case_id)]
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = case_cli.main([
+                "summarize-results", "--connector", "nginx", "--input-jsonl", str(source),
+                "--summary-json", str(root / "summary.json"),
+                "--summary-text", str(root / "summary.txt"),
+                *expected_arguments,
+                "--run-id", BINDING["run_id"], "--source-revision", BINDING["source_revision"],
+            ])
+        self.assertNotEqual(result, 0)
+        self.assertFalse((root / "summary.json").exists())
 
     def test_request_transaction_cannot_be_reassigned_to_another_case(self) -> None:
         entries = [self.entry(), self.entry(case_id="different-case", name="different-case")]

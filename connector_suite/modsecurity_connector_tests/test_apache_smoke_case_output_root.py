@@ -19,6 +19,25 @@ LIFECYCLE = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT
 
 
 class ApacheSmokeCaseOutputRootTest(unittest.TestCase):
+    def test_selected_case_ids_use_runtime_metadata_for_phase4_fixture_aliases(self) -> None:
+        source = HARNESS.read_text(encoding="utf-8")
+        start = source.index("selected_case_id() {")
+        end = source.index("\n\nrun_all_cases() {", start)
+        runner = "set -e\n" + source[start:end] + '\nselected_case_id "$1"\n'
+        environment = dict(os.environ, PYTHON_BIN=sys.executable)
+        for suffix in ("log_only", "abort"):
+            case = test_root() / f"tests/cases/connector-specific/apache/apache_phase4_deny_after_commit_{suffix}.yaml"
+            with self.subTest(case=case.name):
+                result = subprocess.run(
+                    ["sh", "-c", runner, "selected-id-test", str(case)],
+                    env=environment, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), f"phase4_deny_after_commit_{suffix}")
+                self.assertNotEqual(result.stdout.strip(), case.stem)
+        self.assertIn('case_id=$(selected_case_id "$case_path") || fail', source)
+        self.assertIn('set -- "$@" --expected-case "$case_id"', source)
+
     def test_harness_passes_one_explicit_output_root_to_each_framework_case_writer(self) -> None:
         source = HARNESS.read_text(encoding="utf-8")
         self.assertIn('APACHE_CASE_OUTPUT_ROOT="${APACHE_CASE_OUTPUT_ROOT:-$BUILD_ROOT}"', source)
