@@ -1,18 +1,16 @@
 """Regression contracts for lossless and reject-before-transaction SPOP targets."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 from pathlib import Path
 import subprocess
+import tempfile
+import unittest
 
 
-SOURCE = (
-    connector_root()
-    / "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"
-).read_text(encoding="utf-8")
-HARNESS = (
-    connector_root()
-    / "tests/haproxy_spop_request_target_test.c"
-).read_text(encoding="utf-8")
+SOURCE_PATH = source_path("connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c")
+HARNESS_PATH = source_path("tests/haproxy_spop_request_target_test.c")
+SOURCE = SOURCE_PATH.read_text(encoding="utf-8")
+HARNESS = HARNESS_PATH.read_text(encoding="utf-8")
 
 
 def test_targets_use_canonical_storage_and_target_specific_validation() -> None:
@@ -45,18 +43,55 @@ def test_path_and_uri_route_through_target_parser_without_changing_generic_copy(
 
 def test_executable_harness_covers_1023_and_post_1023_mapper_marker() -> None:
     assert 'const unsigned char message[] = "check-request";' in HARNESS
-    assert 'assert_lossless("path", 1023)' in HARNESS
-    assert 'assert_lossless("uri", 1023)' in HARNESS
-    assert 'assert_marker_reaches_mapper("path")' in HARNESS
-    assert 'assert_marker_reaches_mapper("uri")' in HARNESS
+    assert '{"path_lossless_1023", TARGET_LOSSLESS, "path", 1023}' in HARNESS
+    assert '{"uri_lossless_1023", TARGET_LOSSLESS, "uri", 1023}' in HARNESS
+    assert '{"path_mapper_marker", TARGET_MAPPER, "path", 0}' in HARNESS
+    assert '{"uri_mapper_marker", TARGET_MAPPER, "uri", 0}' in HARNESS
+    assert "assert_lossless(scenario->key, scenario->length)" in HARNESS
+    assert "assert_marker_reaches_mapper(scenario->key)" in HARNESS
     assert "value[1023U] = 'Z';" in HARNESS
     assert "build_modsecurity_request_from_notify" in HARNESS
     assert "mapped.uri[1023U] != 'Z'" in HARNESS
     assert "memchr(value, '\\0', value_len)" in SOURCE
 
 
-def test_production_parser_harness_executes_lossless_and_reject_paths(tmp_path: Path) -> None:
-    binary = tmp_path / "haproxy-spop-request-target-test"
+NATIVE_SCENARIO_IDS = (
+    "path_lossless_1023", "path_lossless_1024", "path_lossless_max",
+    "uri_lossless_1023", "uri_lossless_1024", "uri_lossless_max",
+    "path_mapper_marker", "uri_mapper_marker",
+    "path_over_limit", "uri_over_limit",
+    "path_embedded_nul", "uri_embedded_nul",
+)
+
+
+class ProductionParserHarnessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory(prefix="haproxy-spop-request-target-")
+        cls.addClassCleanup(temporary.cleanup)
+        cls.binary = Path(temporary.name) / "haproxy-spop-request-target-test"
+        _compile_production_parser_harness(cls.binary)
+        discovered = subprocess.run(
+            [str(cls.binary), "--list"], check=True, text=True,
+            capture_output=True, timeout=30,
+        ).stdout.splitlines()
+        if discovered != list(NATIVE_SCENARIO_IDS):
+            raise AssertionError("native scenario registry differs from the declared selection")
+        unknown = subprocess.run([str(cls.binary), "unknown-scenario"], timeout=30)
+        if unknown.returncode != 2:
+            raise AssertionError("native harness must reject unknown scenario IDs")
+
+    def test_production_parser_harness_executes_lossless_and_reject_paths(self):
+        for case_id in NATIVE_SCENARIO_IDS:
+            with self.subTest(case_id=case_id):
+                observed = subprocess.run(
+                    [str(self.binary), case_id], check=True, text=True,
+                    capture_output=True, timeout=30,
+                )
+                self.assertEqual(observed.stdout.splitlines(), [case_id])
+
+
+def _compile_production_parser_harness(binary: Path) -> None:
     subprocess.run(
         [
             "cc",
@@ -67,17 +102,18 @@ def test_production_parser_harness_executes_lossless_and_reject_paths(tmp_path: 
             "-ffunction-sections",
             "-fdata-sections",
             "-Wl,--gc-sections",
-            "-Icommon/include",
-            "-Iconnectors/haproxy/include",
-            "tests/haproxy_spop_request_target_test.c",
-            "common/src/transaction_state.c",
+            "-I", str(connector_root()),
+            "-I", str(source_path("common/include")),
+            "-I", str(source_path("connectors/haproxy/src")),
+            str(HARNESS_PATH),
+            str(source_path("common/src/transaction_state.c")),
             "-o",
             str(binary),
             "-pthread",
         ],
         check=True,
+        timeout=60,
     )
-    subprocess.run([str(binary)], check=True)
 
 
 def test_parse_failure_precedes_both_notify_transaction_sinks() -> None:

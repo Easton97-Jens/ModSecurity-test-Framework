@@ -86,10 +86,31 @@ static void assert_delayed_owner_cannot_use_callback_storage(
     free(callback_storage);
 }
 
-int main(void) {
-    assert_delayed_owner_cannot_use_callback_storage(
-        HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_HEADERS);
-    assert_delayed_owner_cannot_use_callback_storage(
-        HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_EOS);
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--list") == 0) {
+        puts("response_headers");
+        puts("response_eos");
+        return 0;
+    }
+    if (argc == 1) {
+        assert_delayed_owner_cannot_use_callback_storage(
+            HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_HEADERS);
+        assert_delayed_owner_cannot_use_callback_storage(
+            HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_EOS);
+        return 0;
+    }
+    if (argc != 2) {
+        return 2;
+    }
+    if (strcmp(argv[1], "response_headers") == 0) {
+        assert_delayed_owner_cannot_use_callback_storage(
+            HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_HEADERS);
+    } else if (strcmp(argv[1], "response_eos") == 0) {
+        assert_delayed_owner_cannot_use_callback_storage(
+            HAPROXY_SPOP_RESPONSE_COMPANION_RESPONSE_EOS);
+    } else {
+        return 2;
+    }
+    puts(argv[1]);
     return 0;
 }

@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "90e1e4743a55237c64d507e981ea3c998ac9bddebaae74e4e4b0620d516c6413",
+  "inventory_sha256": "50c3f89573f19a84f7d67e274c5e139e20e4ab5e0d460b2434acdc7f6dc6e99e",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1232,7 +1232,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_spop_request_target_test.c",
       "source": "tests/haproxy_spop_request_target_test.c",
-      "source_sha256": "e3bd1ae145adb06d82ce617871a8d0e324fb1f0a14fe791a2df04c4e5327c18c"
+      "source_sha256": "fab3516f697cd29afd0ea6d756e21275554bbff1c9c66fb043a38d71b8d29828"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c",
@@ -1242,7 +1242,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c",
       "source": "tests/haproxy_spop_response_companion_lifetime_test.c",
-      "source_sha256": "c2108dbe06edf9a079db0c71bd8f7e95b9e57dc344aa5fd3560c5fdcbbf4eca7"
+      "source_sha256": "f90f91a3907402796faa6e60a222095ed565805691c12efa599afc38aea1aa0e"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/http_authorization_service_detached_worker_smoke.c",
@@ -6457,11 +6457,11 @@
         "modsecurity_connector_tests.test_haproxy_spop_request_target.test_targets_use_canonical_storage_and_target_specific_validation",
         "modsecurity_connector_tests.test_haproxy_spop_request_target.test_path_and_uri_route_through_target_parser_without_changing_generic_copy",
         "modsecurity_connector_tests.test_haproxy_spop_request_target.test_executable_harness_covers_1023_and_post_1023_mapper_marker",
-        "modsecurity_connector_tests.test_haproxy_spop_request_target.test_production_parser_harness_executes_lossless_and_reject_paths",
+        "modsecurity_connector_tests.test_haproxy_spop_request_target.ProductionParserHarnessTest.test_production_parser_harness_executes_lossless_and_reject_paths",
         "modsecurity_connector_tests.test_haproxy_spop_request_target.test_parse_failure_precedes_both_notify_transaction_sinks"
       ],
       "source": "tests/test_haproxy_spop_request_target.py",
-      "source_sha256": "d10119b8080e78ca5898071cfe20f6ba36c0eb500d58a3b47bb71095a38b2c6c"
+      "source_sha256": "f624d0024168c0b5413939eb170651b7d8c345078daa96f977794f353263fade"
     },
     {
       "contains_selected_definitions": [],
@@ -6565,13 +6565,13 @@
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_spop_expiry_and_terminal_cleanup_are_generation_bound",
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_spop_terminal_timeout_finalizers_have_exactly_once_cleanup_regressions",
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_spop_response_bridge_owns_decision_text_through_the_transport_callback",
-        "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_spop_delayed_owner_lifetime_harness_is_asan_ubsan_clean",
+        "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.DelayedOwnerLifetimeTest.test_spop_delayed_owner_lifetime_harness_is_asan_ubsan_clean",
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_spop_stop_failure_exits_without_releasing_worker_owned_state",
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_htx_early_response_uses_common_phase_error_path",
         "modsecurity_connector_tests.test_haproxy_transaction_contract_binding.test_binding_keeps_one_validated_transaction_id_for_common_and_native"
       ],
       "source": "tests/test_haproxy_transaction_contract_binding.py",
-      "source_sha256": "feac2c3577d5ab549d971b11b9f3ad4bc681324a937f0736a063ccea1513dd1f"
+      "source_sha256": "dea506b70053a4b3c0e0cc96d0de12eed2390c2e637ef1f0d02bebdac46fad19"
     },
     {
       "contains_selected_definitions": [],
@@ -8332,7 +8332,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_gate_contract.NginxExactHeadGateContractTest.test_existing_template_renders_directive"
       ],
       "source": "tests/test_nginx_exact_head_gate_contract.py",
-      "source_sha256": "67a594dbd8d4a3ddf6131c26d6277a8a2ee4e5f93355765571871c37bbe9a6d2"
+      "source_sha256": "441c8915e505f8a9e89662445ce3fafc28107653e011ada29b91c8d0e78d9d65"
     },
     {
       "contains_selected_definitions": [],
