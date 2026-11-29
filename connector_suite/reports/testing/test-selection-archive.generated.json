@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8fa2ccb4ffd95b0c296e7e8ccc26a91e5ec423011adfb9febe5d8a5a6495223c",
+  "inventory_sha256": "6681998a8eab7fddb542439c5290171b0d08e1c42cb81419982141f2d50f6d88",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8725,
+  "on_demand_definition_count": 8735,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13541,6 +13541,24 @@
       ],
       "source": "framework/tests/makefile_contract/test_makefile_local_scripts.py",
       "source_sha256": "20856f90dee80c5286f1ae4dc1f49544766eafe97a335764af700eddd9006871"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_apache_h1_selection.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_fixed_profile_preserves_host_cases_and_requires_first_byte",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_generic_default_retains_full_catalog",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_profile_rejects_wrong_protocol_stage_artifacts_or_connector",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_missing_obligation_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_fresh_selection_rejects_dropped_case_or_changed_identity",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_cross_document_profile_mismatch_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_init_requires_matching_explicit_profile",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_finalize_rejects_changed_manifest_or_inventory_profile",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_missing_first_byte_proof_remains_not_executed",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_native_apache_entrypoint_binds_profile_in_select_and_init"
+      ],
+      "source": "framework/tests/no_crs/test_apache_h1_selection.py",
+      "source_sha256": "7e58327d86fbb151ed906ac3b07b455db5a81c49fffd8d273b31d0764d4738b7"
     },
     {
       "contains_selected_definitions": [],
