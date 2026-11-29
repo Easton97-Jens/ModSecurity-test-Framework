@@ -142,6 +142,16 @@ def strict_transaction_identities(client: dict[str, Any]) -> tuple[str, str]:
     return identity, followup
 
 
+def require_strict_fixture_fields(
+    label: str, value: Any, expected: dict[str, Any]
+) -> None:
+    if not isinstance(value, dict) or any(
+        type(value.get(key)) is not type(wanted) or value.get(key) != wanted
+        for key, wanted in expected.items()
+    ):
+        raise ValueError(f"Strict {label} lacks the synchronized incomplete-EOF contract")
+
+
 def validate_strict_observation(
     events: Iterable[dict[str, Any]], client: dict[str, Any], backend: dict[str, Any]
 ) -> dict[str, Any]:
@@ -169,11 +179,7 @@ def validate_strict_observation(
     for label, value, expected in (
         ("client", client, expected_client), ("backend", backend, expected_backend)
     ):
-        if not isinstance(value, dict) or any(
-            type(value.get(key)) is not type(wanted) or value.get(key) != wanted
-            for key, wanted in expected.items()
-        ):
-            raise ValueError(f"Strict {label} lacks the synchronized incomplete-EOF contract")
+        require_strict_fixture_fields(label, value, expected)
     identity, followup_identity = strict_transaction_identities(client)
     events = list(events)
     related_identities = {identity, followup_identity}
