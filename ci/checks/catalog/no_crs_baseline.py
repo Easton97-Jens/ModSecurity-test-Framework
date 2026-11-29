@@ -5172,7 +5172,8 @@ def validate_configtest_bundle_template(
     origin = Path(match.group(1)).parent
     if str(origin) != str(lexical_absolute(origin)) or (not canonical and origin != bundle):
         raise ContractError("configuration template does not bind its retained module")
-    native = record["configtest_receipt"].get("native_parser_invocation")
+    receipt = record.get("configtest_receipt")
+    native = receipt.get("native_parser_invocation") if isinstance(receipt, Mapping) else None
     if isinstance(native, Mapping):
         expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
                          str(origin / "nginx.conf"), "-p", str(origin) + "/"]
