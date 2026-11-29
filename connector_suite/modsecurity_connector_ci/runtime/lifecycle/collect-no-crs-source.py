@@ -35,11 +35,12 @@ CONFIGTEST_RECEIPT_FIELDS = {
     "config_path_identity", "directive", "value", "expected_outcome", "expected_exit_code",
     "observed_exit_code", "observed_outcome", "error_class", "diagnostic_fragments",
     "stdout_sha256", "stderr_sha256", "process_started", "listener_created", "timestamp",
+    "native_parser_invocation",
 }
 VALID_RULES_RECEIPT_FIELDS = {
     "request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent",
     "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256",
-    "roles_sha256", "cleanup_sha256",
+    "roles_sha256", "cleanup_sha256", "native_startup_invocation",
 }
 VALID_RULES_RAW_FILES = (
     "no-crs-baseline.conf", "phase1-events.jsonl", "request-result.json", "roles.json", "cleanup.json",
@@ -59,6 +60,7 @@ def _configtest_source_identity_fields(row: dict[str, Any]) -> dict[str, Any]:
 
 def _configtest_source_artifacts(
     artifacts: Any, allowed_source_root: Path | None, case_id: str | None = None,
+    *, startup_invocation: bool = False,
 ) -> dict[str, str]:
     """Validate the closed bundle against its explicit source authority."""
     if not isinstance(artifacts, dict) or set(artifacts) != {"configtest_dir"}:
@@ -74,7 +76,10 @@ def _configtest_source_artifacts(
         runtime_artifact_path(allowed_source_root, bundle / name,
                               "configuration artifact", must_exist=True)
     if case_id == "valid_rules_file":
-        for name in VALID_RULES_RAW_FILES:
+        startup_files = VALID_RULES_RAW_FILES
+        if startup_invocation:
+            startup_files += ("startup.stdout", "startup.stderr")
+        for name in startup_files:
             runtime_artifact_path(allowed_source_root, bundle / name,
                                   "startup/probe artifact", must_exist=True)
     removed_api_fixtures = {
@@ -126,8 +131,8 @@ def configtest_source_fields(
         allowed_fields = allowed_fields | {"fixture_leaf", "fixture_state", "fixture_sha256"}
     if row.get("case_id") == "valid_rules_file":
         allowed_fields = allowed_fields | VALID_RULES_RECEIPT_FIELDS
-    else:
-        allowed_fields = allowed_fields | {"native_parser_invocation"}
+        if ("native_parser_invocation" in receipt) != ("native_startup_invocation" in receipt):
+            raise ValueError("valid rules receipt requires both native invocation objects")
     if set(receipt) - allowed_fields or len(json.dumps(receipt)) > 8192:
         raise ValueError("configuration receipt contains unbounded or undeclared fields")
     fields = {"configtest_receipt": receipt}
@@ -136,7 +141,10 @@ def configtest_source_fields(
     # this projection never creates a phase-0 event.
     fields.update(_startup_probe_source_fields(row, receipt))
     if "artifacts" in row:
-        fields["artifacts"] = _configtest_source_artifacts(row["artifacts"], allowed_source_root, row.get("case_id"))
+        fields["artifacts"] = _configtest_source_artifacts(
+            row["artifacts"], allowed_source_root, row.get("case_id"),
+            startup_invocation="native_startup_invocation" in receipt,
+        )
     return fields
 
 

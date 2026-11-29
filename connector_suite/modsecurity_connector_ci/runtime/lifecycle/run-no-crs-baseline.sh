@@ -597,6 +597,9 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     # use an exclusive leaf mkdir so an existing run is never reused/chmodded.
     mkdir -p "$(dirname "$RAW_DIR")"
     mkdir -m 0711 "$RAW_DIR"
+    # The authority helper otherwise creates this ancestor as 0700.
+    # The worker needs traversal here for its own private state and logs.
+    mkdir -m 0711 "$STAGE_BUILD_ROOT"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 else
     mkdir -p "$RAW_DIR" "$LOG_DIR" "$RESULTS_DIR"
