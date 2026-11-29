@@ -204,7 +204,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "50c3f89573f19a84f7d67e274c5e139e20e4ab5e0d460b2434acdc7f6dc6e99e",
+  "inventory_sha256": "87d29956aea89eac886e4f0b694a8edb1c7d5fb16ce4e2183bbdb9073c29e35e",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -9335,7 +9335,7 @@
         "modsecurity_connector_tests.test_nginx_root_broker.TrustedNginxRootBrokerTest.test_caller_workflow_real_git_object_rejections_are_fail_closed"
       ],
       "source": "tests/test_nginx_root_broker.py",
-      "source_sha256": "f25f2764bd378e3cdbea7273626de66c919fc83362f709d275d86c1d570402ad"
+      "source_sha256": "df9ad4504c747c6648467a893461a147d2a1ac65d7f2d912288f3d7bf0a7981a"
     },
     {
       "contains_selected_definitions": [],
@@ -10461,7 +10461,7 @@
         "modsecurity_connector_tests.test_request_body_none_phase2.test_finish_request_body_does_not_skip_none_mode"
       ],
       "source": "tests/test_request_body_none_phase2.py",
-      "source_sha256": "243cfe9d5ccccf381878ebe4b72b9a1a27630690504e68a0c4b3e4f4a6216721"
+      "source_sha256": "75bbf6517f821c624d4a94f177129864a0728644f8648d33603cae76d34afd77"
     },
     {
       "contains_selected_definitions": [],

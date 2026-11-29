@@ -30,6 +30,8 @@ The existing unittest runner can supply a private temporary directory and record
 
 Resolve fixture sources through the connector source map. Compile in class setup, check the native case registry, and select each native scenario by ID in its own subtest. Preserve the standalone harness entry point. Resolve the schema-5 source indexes in the workflow test and account for the two required host-preflight sources.
 
+The broker contract now checks the exact delegation and inspects an inert, SHA-256-bound copy of the terminal historical workflow at the pinned Parent revision. The request-body-none contract follows the existing engine helper through native P2 finalization and checks that the finished flag follows that call.
+
 ## Changed files and tests
 
 The HAProxy C fixtures and Python tests, the supplemental allowlist, and the NGINX exact-head workflow test changed. The native inventory binding refresh and archive generator recorded the resulting source changes.
@@ -47,7 +49,9 @@ The former free-function IDs map to the class-qualified leaves in the same modul
 | Connector CLI with `--keep-going --strict-skips` | 0 | Ten selected standard and eight selected on-demand executions passed |
 | Supplemental Python CLI with the SPOP module | 0 | Five leaves reached and passed, including twelve individually observed native scenarios |
 | Supplemental Python CLI with the SPOP binding module | 0 | All 26 leaves passed, including two individually observed ASan/UBSan lifetime scenarios |
-| Connector CLI for both Ubuntu audit selectors | 2 | The NGINX workflow assertion passed. The broker runner assertion failed on the current delegation layout. |
+| Initial Connector CLI run for both Ubuntu audit selectors | 2 | The NGINX assertion passed and the old broker assertion failed on the delegated layout. |
+| Connector CLI with the existing broker on-demand selector | 0 | The delegated workflow and terminal Ubuntu runner assertion passed. |
+| Framework Supplemental Python CLI | 0 | 57 leaves discovered and started, all passed. |
 
 ## Security impact
 
@@ -63,7 +67,7 @@ The full extended suite, historical I12 qualification and the complete host matr
 
 ## Limitations and residual risk
 
-The Ubuntu broker assertion still reads the caller as though it were the pinned implementation. It requires a separately reviewed fixture for the delegated source. The five HAProxy Python leaves represent four static contracts and twelve independent native cases. They are available by explicit supplemental selection.
+The five HAProxy Python leaves represent four static contracts and twelve independent native cases. They are available by explicit supplemental selection.
 
 ## Final diff and review status
 

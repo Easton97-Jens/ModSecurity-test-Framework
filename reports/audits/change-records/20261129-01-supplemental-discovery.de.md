@@ -30,6 +30,8 @@ Der vorhandene unittest-Runner kann ein privates temporäres Verzeichnis nutzen 
 
 Fixture-Quellen über die Connector-Quellzuordnung auflösen. Im Klassen-Setup kompilieren, das native Fallregister prüfen und jedes native Szenario als eigenen Subtest per ID auswählen. Der eigenständige Harness-Aufruf bleibt möglich. Der Workflow-Test löst Schema-5-Quellindizes auf und prüft die beiden erforderlichen Host-Preflight-Quellen.
 
+Der Broker-Vertrag prüft die exakte Delegation und liest eine inerte, SHA-256-gebundene Kopie des letzten historischen Workflows an der gepinnten Parent-Revision. Der Vertrag zum Request-Body-Modus none verfolgt den vorhandenen Engine-Helfer bis zur nativen P2-Finalisierung und prüft die nachgelagerte Abschlussmarkierung.
+
 ## Geänderte Dateien und Tests
 
 Geändert sind die HAProxy-C-Fixtures und ihre Python-Tests, die Supplemental-Freigabeliste und der NGINX-Exact-Head-Workflow-Test. Die nativen Werkzeuge haben die Quellbindung und das Archiv aktualisiert.
@@ -47,7 +49,9 @@ Die bisherigen freien Funktions-IDs entsprechen den klassenqualifizierten Leaves
 | Connector-CLI mit `--keep-going --strict-skips` | 0 | Zehn ausgewählte Standard- und acht ausgewählte On-demand-Ausführungen bestanden |
 | Supplemental-Python-CLI mit dem SPOP-Modul | 0 | Fünf Leaves erreichten die Methode und bestanden, darunter zwölf einzeln beobachtete native Szenarien |
 | Supplemental-Python-CLI mit dem SPOP-Binding-Modul | 0 | Alle 26 Leaves bestanden, einschließlich zweier einzeln beobachteter ASan/UBSan-Lifetime-Szenarien |
-| Connector-CLI für beide Ubuntu-Auditselektoren | 2 | Die NGINX-Workflow-Assertion bestand. Die Broker-Runner-Assertion scheiterte an der aktuellen Delegation. |
+| Erster Connector-CLI-Lauf für beide Ubuntu-Auditselektoren | 2 | Die NGINX-Assertion bestand. Die alte Broker-Assertion scheiterte an der Delegation. |
+| Connector-CLI mit dem vorhandenen Broker-On-demand-Selektor | 0 | Delegation und Ubuntu-Runner des gepinnten Workflows bestanden. |
+| Supplemental-Python-CLI des Frameworks | 0 | Alle 57 entdeckten und gestarteten Leaves bestanden. |
 
 ## Sicherheitsauswirkung
 
@@ -63,7 +67,7 @@ Der vollständige erweiterte Lauf, die historische I12-Qualifikation und die vol
 
 ## Einschränkungen und Restrisiko
 
-Die Ubuntu-Broker-Assertion liest den Aufrufer wie die gepinnte Implementierung. Die delegierte Quelle braucht eine separat geprüfte Fixture. Die fünf HAProxy-Python-Leaves stehen für vier statische Verträge und zwölf unabhängige native Fälle. Sie sind explizit im Supplemental-Runner auswählbar.
+Die fünf HAProxy-Python-Leaves stehen für vier statische Verträge und zwölf unabhängige native Fälle. Sie sind explizit im Supplemental-Runner auswählbar.
 
 ## Finaler Diff- und Review-Status
 
