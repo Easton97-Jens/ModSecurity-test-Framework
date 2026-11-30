@@ -261,25 +261,11 @@ and selection remain unchanged. The other eight configuration-related required
 records have no implemented configuration realization in this slice and are
 not converted to PASS or excluded from required coverage.
 
-A retained-build local diagnostic, `nginx-configtest-retained-jaYdBrvH`,
-executed the real NGINX binary/module and the actual collector/canonical
-finalizer. The positive `invalid_boolean` case became canonical PASS; a
-wrong-module control remained FAIL although both NGINX invocations exited `1`.
-Both canonical bundles rehashed correctly with zero managed-layout errors.
-There were zero events and no HTTP, daemon-start or listener claim. Both
-source and canonical aggregates remained FAIL because required requests were
-not executed. This is retained-build diagnostic evidence, not a new
-Exact-Head full-lifecycle proof.
-See the [configuration evidence Change Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.md).
-
-The subsequent local diagnostic `nginx-config-size-retained-6si2byjk` ran the
-real producer, collector and canonical finalizer for `invalid_size`: the
-expected size rejection produced individual PASS; the wrong-module control
-remained FAIL although both invocations exited `1`. Both retained five-file
-bundles passed all eight canonical validators. Both aggregates remained FAIL,
-with no startup, requests or events. This precommit source-dirty diagnostic
-uses retained cached C artifacts, not a new Exact-Head build or full E2E.
-See the [size contract Change Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.md).
+Historical retained-build diagnostics for `invalid_boolean` and `invalid_size`
+are recorded in the [configuration evidence Change Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.md)
+and the [size contract Change Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.md).
+Their individual case results retain the recorded diagnostic scope and aggregate
+failures.
 
 The evidence path records only reviewed, normalized metadata. It rejects
 unbounded request or response payload fields and does not derive a PASS from an
