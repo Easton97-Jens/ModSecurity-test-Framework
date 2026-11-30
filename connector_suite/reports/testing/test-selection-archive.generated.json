@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ad3d8ea7d582d742a61572f7727d537ef64646c952cd7096c9fd91e165f4e5b4",
+  "inventory_sha256": "94c4fff2a94e4749d70ff9cb1ee8bb5a2d83aaae3a824c9b2a1d7052fb8ee167",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
