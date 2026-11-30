@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "349c40171683c9b2a7e9b05f29c519cabadad4d5c7fe73de922c5aafcd3df1aa",
+  "inventory_sha256": "a9bba76d854e8c521871955271d86d87eedf4ab41d429e912b00b343c31c7d79",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8812,
+  "on_demand_definition_count": 8814,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5756,6 +5756,8 @@
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_german_generated_markdown_metadata_is_checked",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_english_generated_markdown_keeps_the_canonical_first_line_notice",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_registry_requires_the_german_generated_markdown_companion",
+        "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_archived_report_outputs_require_paired_regular_markers_and_absence",
+        "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_archive_governance_keeps_source_policy_and_strict_output_checks",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_orphan_german_generated_report_is_rejected",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_critical_manifest_parent_traversal_receipts_are_rejected",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_critical_manifest_present_input_hash_mismatch_is_rejected",
@@ -5780,7 +5782,7 @@
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_verified_command_file_is_private_and_rejects_a_final_symlink"
       ],
       "source": "tests/test_generated_report_evidence_integrity.py",
-      "source_sha256": "00e9c1fe2780f867fe05cd27c2f85697dbf9b007e737179d54bbf0326edccb2b"
+      "source_sha256": "9ccb3b54a2cf907fab720175dcac425c5066022af23948c82fc5c1ea03f14701"
     },
     {
       "contains_selected_definitions": [],

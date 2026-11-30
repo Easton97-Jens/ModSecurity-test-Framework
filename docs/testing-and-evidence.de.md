@@ -422,6 +422,21 @@ detaillierte [Fallmatrix](testing/generated/coverage/case-matrix.generated.de.md
 und [Runtime-Matrix](testing/generated/runtime/runtime-matrix.generated.de.md)
 bewahren die reproduzierbaren Details, die ältere manuelle Matrizen duplizierten.
 
+### Connector-Checkouts mit archivierten Berichten
+
+Ein Connector-Checkout kann seine Berichtshistorie in Git aufbewahren und
+die gepaarten Indizes `reports/testing/ARCHIVE.md` und
+`reports/testing/ARCHIVE.de.md` verwenden. Sind beide Indizes reguläre
+Dateien und fehlt `reports/testing/generated/`, laufen die Quell- und
+Pfadprüfungen. Die Checks der archivierten Ausgaben und des
+Capability-Katalogs werden übersprungen. Ein vorhandener Generated-Pfad
+aktiviert die normalen Prüfungen, auch bei einem leeren Ordner oder
+einem Symlink mit fehlendem Ziel.
+
+`make verified-report-evidence-gate` benötigt die Ausgaben und Receipts des
+ausgewählten Laufs. Explizite Berichts- und Matrix-Freshness-Befehle
+arbeiten mit neu erzeugten Ausgaben.
+
 ## Privacy und Sicherheit
 
 Tests, Normalizer und Report-Schreiber müssen Request- und Response-Payloads

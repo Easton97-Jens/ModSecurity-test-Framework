@@ -392,6 +392,19 @@ The current entry report is
 [runtime matrix](testing/generated/runtime/runtime-matrix.generated.md) retain
 the reproducible detail that older manual matrices duplicated.
 
+### Connector checkouts with archived reports
+
+A Connector checkout can keep its report history in Git and use the paired
+`reports/testing/ARCHIVE.md` and `reports/testing/ARCHIVE.de.md` indexes.
+When both indexes are regular files and `reports/testing/generated/` is
+absent, source and path governance run while the archived output and
+capability-catalog checks are skipped. An existing generated path, even an
+empty directory or a dangling symlink, selects the normal checks.
+
+`make verified-report-evidence-gate` still requires the output and receipts
+for the selected run. Explicit report generation and matrix freshness
+commands operate on newly generated outputs.
+
 ## Privacy and security
 
 Tests, normalizers, and report writers must keep request and response payloads
