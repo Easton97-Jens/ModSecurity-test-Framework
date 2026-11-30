@@ -73,6 +73,8 @@ neuen Tests; die Connector-Standardauswahl bleibt bei 100 Fällen.
 | `make check-documentation` | 0 | Links, zweisprachige Variablen, Repository-Pfade und gepaarte Change Records bestanden. | Lokale gezielte Prüfungen |
 | `update-inventory-bindings.py --check` | 0 | Vorhandene Quellbindungen ohne Änderung geprüft. | Connector-Inventar |
 | `update-test-archive.py` und `--check` | 0 | Definitionsarchiv neu erzeugt und geprüft; der Inventar-Hash bleibt unverändert. | Framework-Definitionsarchiv |
+| Festgelegtes Ruff 0.17.4 für Lint und Format | 0 | Beide geänderten CI-Security-Testdateien bestehen nach der Formatierung; ihre Python-ASTs bleiben gleich. | Lokal prüfsummenverifiziertes CI-Tool |
+| Festgelegtes Pyright 1.1.414 mit `pyrightconfig.json` | 0 | Keine Fehler oder Warnungen im gesamten konfigurierten CI-Security-Umfang. | Lokal prüfsummenverifiziertes CI-Tool |
 
 ## Sicherheitsauswirkung
 

@@ -71,6 +71,8 @@ the Connector standard selection remains 100 cases.
 | `make check-documentation` | 0 | Links, bilingual variables, repository paths and paired Change Records passed. | Local focused checks |
 | `update-inventory-bindings.py --check` | 0 | Existing source bindings verified without modification. | Connector inventory |
 | `update-test-archive.py` and `--check` | 0 | Definition archive regenerated and verified; the inventory digest is unchanged. | Framework definition archive |
+| Locked Ruff 0.17.4 lint and format checks | 0 | Both changed CI-security test files pass after formatting; their Python ASTs are unchanged. | Local checksum-verified CI tool |
+| Locked Pyright 1.1.414 with `pyrightconfig.json` | 0 | No errors or warnings in the complete configured CI-security scope. | Local checksum-verified CI tool |
 
 ## Security impact
 

@@ -18,7 +18,9 @@ AMENDED = ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connect
 NO_CRS_AMENDED = (
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
 )
-MATRIX_AMENDED = ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
+MATRIX_AMENDED = (
+    ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):

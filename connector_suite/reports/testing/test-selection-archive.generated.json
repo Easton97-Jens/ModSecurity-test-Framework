@@ -13078,7 +13078,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "9480253a2ca707ec3e53289d090777430cd1af0248ea03ac5e0296ac76003022"
+      "source_sha256": "897766ef8f8d705931390da1bf783ba128809c4e717992f2210db2904392496f"
     },
     {
       "contains_selected_definitions": [],
@@ -13185,7 +13185,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_quick_action_runs_matrix_isolation_before_unchanged_quick_checks"
       ],
       "source": "framework/tests/ci_security/test_isolated_test_matrix.py",
-      "source_sha256": "493a53b8bb2d3ad80608d0162318c396d609c73732b40e72975d705772dcd5a7"
+      "source_sha256": "0982bcdd846a2a6516962f11eb9fc0bac275dcd32b90e4cae3b63ca6acb1e4d4"
     },
     {
       "contains_selected_definitions": [],

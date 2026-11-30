@@ -12,9 +12,12 @@ import unittest
 
 FRAMEWORK = Path(__file__).resolve().parents[2]
 HELPER = FRAMEWORK / "ci/tools/check-connector-test-matrix.py"
-ACTION = FRAMEWORK / ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
+ACTION = (
+    FRAMEWORK
+    / ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
+)
 
-RENDERER = '''from pathlib import Path
+RENDERER = """from pathlib import Path
 import os
 import sys
 
@@ -47,7 +50,7 @@ for category, names in {
 (reports / "test-coverage-overview.md").write_text("generated overview\\n")
 if mode == "input-mutation":
     Path(os.environ["FIXTURE_ORIGINAL_FRAMEWORK"]).joinpath("TEST-COVERAGE-SUMMARY.md").write_text("changed\\n")
-'''
+"""
 
 
 class IsolatedTestMatrixTests(unittest.TestCase):
@@ -62,7 +65,9 @@ class IsolatedTestMatrixTests(unittest.TestCase):
         for root in (self.connector, self.framework):
             root.mkdir()
             self.git(root, "init", "--quiet")
-        self.framework.joinpath("TEST-COVERAGE-SUMMARY.md").write_text("original framework summary\n")
+        self.framework.joinpath("TEST-COVERAGE-SUMMARY.md").write_text(
+            "original framework summary\n"
+        )
         self.commit(self.framework)
         self.connector.joinpath("Makefile").write_text(
             "generate-test-matrix:\n\t$(PYTHON) render.py\n\n"
@@ -91,8 +96,15 @@ class IsolatedTestMatrixTests(unittest.TestCase):
     def commit(self, root: Path) -> str:
         self.git(root, "add", "--all")
         self.git(
-            root, "-c", "user.name=Matrix fixture", "-c", "user.email=matrix@example.invalid",
-            "commit", "--quiet", "-m", "Matrix fixture",
+            root,
+            "-c",
+            "user.name=Matrix fixture",
+            "-c",
+            "user.email=matrix@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Matrix fixture",
         )
         return self.git(root, "rev-parse", "HEAD")
 
@@ -100,17 +112,32 @@ class IsolatedTestMatrixTests(unittest.TestCase):
         self.connector.joinpath("fixture-mode").write_text(mode + "\n")
         self.revision = self.commit(self.connector)
 
-    def run_helper(self, *, revision: str | None = None, temporary_root: Path | None = None,
-                   environment: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    def run_helper(
+        self,
+        *,
+        revision: str | None = None,
+        temporary_root: Path | None = None,
+        environment: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
-                sys.executable, "-P", str(HELPER),
-                "--connector-root", str(self.connector),
-                "--connector-revision", revision or self.revision,
-                "--framework-root", str(self.framework),
-                "--temp-root", str(temporary_root or self.temporary_root),
+                sys.executable,
+                "-P",
+                str(HELPER),
+                "--connector-root",
+                str(self.connector),
+                "--connector-revision",
+                revision or self.revision,
+                "--framework-root",
+                str(self.framework),
+                "--temp-root",
+                str(temporary_root or self.temporary_root),
             ],
-            env={**os.environ, "FIXTURE_ORIGINAL_FRAMEWORK": str(self.framework), **(environment or {})},
+            env={
+                **os.environ,
+                "FIXTURE_ORIGINAL_FRAMEWORK": str(self.framework),
+                **(environment or {}),
+            },
             capture_output=True,
             text=True,
             check=False,
@@ -120,11 +147,21 @@ class IsolatedTestMatrixTests(unittest.TestCase):
         self.assertEqual("", self.git(self.connector, "status", "--porcelain"))
         self.assertEqual("", self.git(self.framework, "status", "--porcelain"))
         self.assertFalse((self.connector / "reports/testing/generated").exists())
-        self.assertEqual("original overview\n", self.connector.joinpath("reports/testing/test-coverage-overview.md").read_text())
-        self.assertEqual("original framework summary\n", self.framework.joinpath("TEST-COVERAGE-SUMMARY.md").read_text())
+        self.assertEqual(
+            "original overview\n",
+            self.connector.joinpath(
+                "reports/testing/test-coverage-overview.md"
+            ).read_text(),
+        )
+        self.assertEqual(
+            "original framework summary\n",
+            self.framework.joinpath("TEST-COVERAGE-SUMMARY.md").read_text(),
+        )
         self.assertEqual([], list(self.temporary_root.iterdir()))
 
-    def test_generates_and_checks_untracked_reports_without_changing_inputs(self) -> None:
+    def test_generates_and_checks_untracked_reports_without_changing_inputs(
+        self,
+    ) -> None:
         result = self.run_helper()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("fixture: generation 1", result.stdout)
@@ -176,7 +213,9 @@ class IsolatedTestMatrixTests(unittest.TestCase):
         self.assertNotEqual(0, result.returncode)
         self.assertIn("connector checkout has local changes", result.stderr)
         self.assertNotIn("fixture: generation", result.stdout)
-        self.assertEqual("uncommitted\n", self.connector.joinpath("fixture-mode").read_text())
+        self.assertEqual(
+            "uncommitted\n", self.connector.joinpath("fixture-mode").read_text()
+        )
         self.assertEqual([], list(self.temporary_root.iterdir()))
 
     def test_input_checkout_mutation_is_reported(self) -> None:
@@ -194,18 +233,26 @@ class IsolatedTestMatrixTests(unittest.TestCase):
         self.assert_originals_unchanged()
 
     def test_inherited_make_overrides_cannot_skip_generation(self) -> None:
-        result = self.run_helper(environment={
-            "MAKEFLAGS": "--just-print", "GNUMAKEFLAGS": "--touch",
-            "MAKEFILES": str(self.root / "does-not-exist.mk"), "MAKEOVERRIDES": "PYTHON=/bin/true",
-        })
+        result = self.run_helper(
+            environment={
+                "MAKEFLAGS": "--just-print",
+                "GNUMAKEFLAGS": "--touch",
+                "MAKEFILES": str(self.root / "does-not-exist.mk"),
+                "MAKEOVERRIDES": "PYTHON=/bin/true",
+            }
+        )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("fixture: generation 2", result.stdout)
         self.assert_originals_unchanged()
 
-    def test_quick_action_runs_matrix_isolation_before_unchanged_quick_checks(self) -> None:
+    def test_quick_action_runs_matrix_isolation_before_unchanged_quick_checks(
+        self,
+    ) -> None:
         text = ACTION.read_text()
         self.assertIn("check-connector-test-matrix.py", text)
-        self.assertLess(text.index("check-connector-test-matrix.py"), text.index("make quick-check"))
+        self.assertLess(
+            text.index("check-connector-test-matrix.py"), text.index("make quick-check")
+        )
         self.assertNotIn("make generate-test-matrix", text)
         self.assertNotIn("make check-test-matrix", text)
         self.assertIn("git diff --check", text)
