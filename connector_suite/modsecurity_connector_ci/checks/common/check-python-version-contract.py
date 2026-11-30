@@ -153,6 +153,7 @@ EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
         JobIdentity("test-apache.yml", "apache-autotools-bootstrap"),
         JobIdentity("test-apache.yml", "apache-structure"),
         JobIdentity("test-common.yml", "common-structure"),
+        JobIdentity("common-runtime-concurrency.yml", "runtime-concurrency"),
         JobIdentity("test-envoy.yml", "envoy-contract"),
         JobIdentity("test-full-smoke-sequential.yml", "manual-heavy-runtime-validation"),
         JobIdentity("test-haproxy.yml", "haproxy-structure"),
