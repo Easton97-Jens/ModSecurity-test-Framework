@@ -32,6 +32,9 @@ compare all generated matrix files including untracked output, and leave the
 original Connector and Framework checkouts unchanged. Continue quick checks in
 the original Connector checkout.
 
+The updated user acceptance also requires zero new issues, accepted issues and
+security hotspots in the current PR's SonarQube Cloud analysis.
+
 ## Alternatives considered
 
 An arbitrary output directory violates the generator's checkout-root contract.
@@ -50,6 +53,11 @@ the two invocations without normalizing or ignoring report content.
 The action then runs its existing
 quick check. The source amendment records the action's exact replacement digest
 while retaining the immutable migration lock and original digest.
+
+Cloud analysis of `bf94aa7a73a0e893eeedfd5fd937452aa9f73576` reported one
+maintainability issue because the Git argument `--ignore-submodules=all` appeared
+three times. The follow-up defines that argument once and reuses it at the same
+three call sites, preserving all Git command behavior and repository boundaries.
 
 ## Changed files and tests
 
@@ -94,7 +102,8 @@ Local checks use the available Python 3.12.14; the repository-pinned Python
 3.15.2 remains a hosted-CI check. The full action-pin unittest module cannot load
 locally because its unchanged canonical-version dependency uses newer Python
 exception syntax. Direct validation of all 24 action sources passed; hosted CI
-must run that complete module. Sonar is optional under the current user task.
+must run that complete module. The latest user request supersedes the initial
+Sonar exemption: current-head SonarQube Cloud readback must show zero findings.
 
 ## Limitations and residual risk
 

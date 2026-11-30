@@ -33,6 +33,7 @@ GIT_LOCATION_ENVIRONMENT = (
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 )
+GIT_IGNORE_SUBMODULES = "--ignore-submodules=all"
 
 
 def command_environment() -> dict[str, str]:
@@ -75,8 +76,8 @@ def report_snapshot(root: Path, paths: tuple[str, ...]) -> dict[str, str]:
 def input_snapshot(root: Path) -> tuple[bytes, bytes, bytes, dict[str, str]]:
     return (
         git(root, "rev-parse", "HEAD"),
-        git(root, "diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD", "--ignore-submodules=all"),
-        git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=all"),
+        git(root, "diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD", GIT_IGNORE_SUBMODULES),
+        git(root, "status", "--porcelain=v1", "--untracked-files=all", GIT_IGNORE_SUBMODULES),
         report_snapshot(root, INPUT_REPORT_PATHS),
     )
 
@@ -95,7 +96,7 @@ def check_matrix(connector: Path, revision: str, framework: Path, temporary_root
     if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", revision) or checkout_revision(connector) != revision:
         raise ValueError("connector revision does not match the selected checkout")
     framework_revision = checkout_revision(framework)
-    if git(connector, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=all"):
+    if git(connector, "status", "--porcelain=v1", "--untracked-files=all", GIT_IGNORE_SUBMODULES):
         raise ValueError("connector checkout has local changes; commit the intended matrix inputs first")
     if not temporary_root.is_dir() or any(temporary_root.is_relative_to(root) for root in (connector, framework)):
         raise ValueError("temp root must be outside both source checkouts and already exist")

@@ -33,6 +33,10 @@ alle erzeugten Matrixdateien einschließlich unversionierter Ausgaben vergleiche
 und die ursprünglichen Connector- und Framework-Checkouts unverändert lassen.
 Die Quick-Checks anschließend im ursprünglichen Connector-Checkout ausführen.
 
+Die aktualisierte Nutzeranforderung verlangt außerdem null neue Issues,
+akzeptierte Issues und Security Hotspots in der SonarQube-Cloud-Analyse des
+aktuellen PR-Commits.
+
 ## Untersuchte Alternativen
 
 Ein beliebiger Ausgabeordner verletzt den Checkout-Pfadvertrag des Generators.
@@ -52,6 +56,12 @@ normalisieren oder auszunehmen. Danach
 führt die Action ihren bestehenden Quick-Check aus. Die Quellergänzung bindet
 den exakten neuen Action-Hash und erhält den unveränderlichen Migrations-Lock
 sowie dessen ursprünglichen Hash.
+
+Die Cloud-Analyse von `bf94aa7a73a0e893eeedfd5fd937452aa9f73576` meldete einen
+Wartbarkeitshinweis, weil das Git-Argument `--ignore-submodules=all` dreimal als
+Zeichenkette vorkam. Die Nachbesserung definiert dieses Argument einmal und nutzt
+es an denselben drei Aufrufstellen. Das Verhalten der Git-Befehle und die
+Repository-Grenzen bleiben dadurch erhalten.
 
 ## Geänderte Dateien und Tests
 
@@ -97,7 +107,9 @@ festgelegte Python 3.15.2 bleibt Gegenstand der Hosted-CI. Das vollständige
 Action-Pin-Unittest-Modul lässt sich lokal nicht laden, weil seine unveränderte
 Abhängigkeit zur kanonischen Versionsprüfung neuere Python-Ausnahmesyntax nutzt.
 Die direkte Prüfung aller 24 Action-Quellen bestand; Hosted-CI muss das gesamte
-Modul ausführen. Sonar ist laut aktuellem Nutzerauftrag optional.
+Modul ausführen. Der neueste Nutzerauftrag ersetzt die ursprüngliche
+Sonar-Ausnahme: Der Cloud-Nachweis für den aktuellen Commit muss null Findings
+zeigen.
 
 ## Einschränkungen und Restrisiko
 
