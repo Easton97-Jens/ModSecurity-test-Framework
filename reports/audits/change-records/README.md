@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Isolate Connector matrix verification (2026-11-30)](20261130-02-isolate-connector-matrix-checks.md)
 - [Archive historical Change Records (2026-11-29)](20261129-01-archive-historical-change-records.md)
 - [No-CRS Sonar maintainability (2026-10-03)](20261003-02-no-crs-sonar-maintainability.md)
 - [NGINX size configtest contract (2026-10-03)](20261003-01-nginx-size-configtest.md)
