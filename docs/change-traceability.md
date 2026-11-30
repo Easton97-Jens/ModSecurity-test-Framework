@@ -20,6 +20,8 @@ pair named `YYYYMMDD-SEQ-short-name.md` and
 `YYYYMMDD-SEQ-short-name.de.md`, where the UTC date and sequence make the ID
 unique. Start from the paired template in that directory.
 
+The [Change Record index](../reports/audits/change-records/README.md#historical-records) links to earlier records at their pinned archive revision. Those pairs retain their original filenames and IDs.
+
 ## When a record is required
 
 Create a record for a non-trivial implementation, bug fix, security
