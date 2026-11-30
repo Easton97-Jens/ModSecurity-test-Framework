@@ -22,6 +22,7 @@ struct request {
   int active;
   int done;
   long stream_id;
+  struct request *siblings;
   char error[CURL_ERROR_SIZE];
   char failure[512];
 };
@@ -68,16 +69,41 @@ static size_t receive(char *data, size_t size, size_t count, void *userdata) {
   }
   return output_failed ? CURL_WRITEFUNC_ERROR : n;
 }
+static void received_reset(const struct request *r, const char *observation,
+                           long stream, unsigned int reset_code, curl_off_t conn) {
+  const struct request *observed = NULL;
+  for(size_t i = 0; i < 3; ++i) {
+    const struct request *candidate = &r->siblings[i];
+    curl_off_t candidate_conn = -1;
+    if(candidate->easy && candidate->stream_id == stream &&
+       curl_easy_getinfo(candidate->easy, CURLINFO_CONN_ID, &candidate_conn) == CURLE_OK &&
+       candidate_conn == conn) observed = candidate;
+  }
+  if(observed) {
+    begin("debug_observation", observed);
+    printf(",\"reset_stream_id\":%ld,\"reset_error_code\":%u,\"conn_id\":%" CURL_FORMAT_CURL_OFF_T,
+           stream, reset_code, conn);
+    printf(",\"reset_observation\":"); quoted(observation); finish();
+  }
+}
 static int debug_text(CURL *easy, curl_infotype type, const char *data, size_t size, void *userdata) {
   struct request *r = userdata;
   char line[512];
   const char *p;
   long stream;
+  unsigned int reset_code;
   curl_off_t conn = -1;
   (void)easy;
   if(type != CURLINFO_TEXT || size >= sizeof(line)) return 0;
   memcpy(line, data, size); line[size] = 0;
   while(size && (line[size-1] == '\n' || line[size-1] == '\r')) line[--size] = 0;
+  p = strstr(line, "[HTTP/2] [");
+  if(p && sscanf(p, "[HTTP/2] [%ld] <- FRAME[RST_STREAM, len=4, flags=0, error=%u]",
+                 &stream, &reset_code) == 2) {
+    if(curl_easy_getinfo(easy, CURLINFO_CONN_ID, &conn) != CURLE_OK || conn < 0)
+      return 0;
+    received_reset(r, p, stream, reset_code, conn);
+  }
   p = strstr(line, "] [");
   if(p && (strstr(line, "[HTTP/2]") || strstr(line, "[HTTP/3]")) &&
      strstr(line, "OPENED stream") && sscanf(p + 3, "%ld]", &stream) == 1) {
@@ -394,6 +420,9 @@ int main(int argc, char **argv) {
     free(session.req[0].body);
     return 1;
   }
+  if(curl_global_trace("http/2") != CURLE_OK)
+    return cleanup_session(&session, 1);
+  for(size_t i = 0; i < 3; ++i) session.req[i].siblings = session.req;
   session.multi = curl_multi_init();
   if(session.multi &&
      curl_multi_setopt(session.multi, CURLMOPT_PIPELINING, (long)CURLPIPE_MULTIPLEX) == CURLM_OK &&

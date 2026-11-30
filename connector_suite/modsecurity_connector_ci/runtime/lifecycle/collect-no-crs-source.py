@@ -35,11 +35,12 @@ CONFIGTEST_RECEIPT_FIELDS = {
     "config_path_identity", "directive", "value", "expected_outcome", "expected_exit_code",
     "observed_exit_code", "observed_outcome", "error_class", "diagnostic_fragments",
     "stdout_sha256", "stderr_sha256", "process_started", "listener_created", "timestamp",
+    "native_parser_invocation",
 }
 VALID_RULES_RECEIPT_FIELDS = {
     "request_probe", "cleanup_verified", "listen_port", "docroot_projection_parent",
     "docroot_projection_root", "rules_sha256", "events_sha256", "request_sha256",
-    "roles_sha256", "cleanup_sha256",
+    "roles_sha256", "cleanup_sha256", "native_startup_invocation",
 }
 VALID_RULES_RAW_FILES = (
     "no-crs-baseline.conf", "phase1-events.jsonl", "request-result.json", "roles.json", "cleanup.json",
@@ -59,6 +60,7 @@ def _configtest_source_identity_fields(row: dict[str, Any]) -> dict[str, Any]:
 
 def _configtest_source_artifacts(
     artifacts: Any, allowed_source_root: Path | None, case_id: str | None = None,
+    *, startup_invocation: bool = False,
 ) -> dict[str, str]:
     """Validate the closed bundle against its explicit source authority."""
     if not isinstance(artifacts, dict) or set(artifacts) != {"configtest_dir"}:
@@ -74,7 +76,10 @@ def _configtest_source_artifacts(
         runtime_artifact_path(allowed_source_root, bundle / name,
                               "configuration artifact", must_exist=True)
     if case_id == "valid_rules_file":
-        for name in VALID_RULES_RAW_FILES:
+        startup_files = VALID_RULES_RAW_FILES
+        if startup_invocation:
+            startup_files += ("startup.stdout", "startup.stderr")
+        for name in startup_files:
             runtime_artifact_path(allowed_source_root, bundle / name,
                                   "startup/probe artifact", must_exist=True)
     removed_api_fixtures = {
@@ -126,6 +131,8 @@ def configtest_source_fields(
         allowed_fields = allowed_fields | {"fixture_leaf", "fixture_state", "fixture_sha256"}
     if row.get("case_id") == "valid_rules_file":
         allowed_fields = allowed_fields | VALID_RULES_RECEIPT_FIELDS
+        if ("native_parser_invocation" in receipt) != ("native_startup_invocation" in receipt):
+            raise ValueError("valid rules receipt requires both native invocation objects")
     if set(receipt) - allowed_fields or len(json.dumps(receipt)) > 8192:
         raise ValueError("configuration receipt contains unbounded or undeclared fields")
     fields = {"configtest_receipt": receipt}
@@ -134,7 +141,10 @@ def configtest_source_fields(
     # this projection never creates a phase-0 event.
     fields.update(_startup_probe_source_fields(row, receipt))
     if "artifacts" in row:
-        fields["artifacts"] = _configtest_source_artifacts(row["artifacts"], allowed_source_root, row.get("case_id"))
+        fields["artifacts"] = _configtest_source_artifacts(
+            row["artifacts"], allowed_source_root, row.get("case_id"),
+            startup_invocation="native_startup_invocation" in receipt,
+        )
     return fields
 
 
@@ -177,6 +187,7 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("phase3_deny_client_status", "deny_response_header_marker_403", 1100201),
     ("p3_precommit_deny_status", "deny_response_header_marker_403", 1100201),
     ("phase3_redirect_status", "phase3_redirect_before_commit", 1100202),
+    ("phase3_deny_before_commit_status", "phase3_deny_before_commit", 1100201),
     ("phase4_rule_observed_status", "phase4_rule_observed", 1100301),
     ("phase4_safe_status", "phase4_deny_after_commit_log_only_safe", 1100301),
     ("p4_safe_log_only_status", "phase4_deny_after_commit_log_only_safe", 1100301),
@@ -195,6 +206,7 @@ NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "apache": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
         "phase4_deny_after_commit_log_only": "phase4_deny_after_commit_log_only_safe",
+        "phase4_deny_after_commit_abort": "phase4_deny_after_commit_abort_strict",
     },
     "nginx": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
@@ -1397,6 +1409,35 @@ def native_runner_core_case_alias(
             "visible_http_status": 200,
             "transport_result": "log_only",
         }
+    elif case_id == "phase4_deny_after_commit_abort":
+        required = {
+            "connector": "apache",
+            "event": "phase4_intervention",
+            "phase": 4,
+            "rule_id": 1100301,
+            "requested_action": "deny",
+            "actual_action": "abort_connection",
+            "message_id": "MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200",
+            "late_intervention": True,
+            "late_intervention_mode": "strict",
+            "headers_sent": True,
+            "body_started": True,
+            "response_committed": True,
+            "eos_seen": True,
+            "connection_aborted": True,
+            "http_status": 403,
+            "original_http_status": 200,
+            "visible_http_status": 200,
+            "transport_result": "connection_aborted",
+        }
+        # One native target decision must carry the whole contract. A second
+        # intervention cannot be ignored in favour of a matching first row.
+        decisions = [sanitized_event(record) for record in records
+                     if record.get("event") == "phase4_intervention"]
+        if len(decisions) != 1 or not decisions[0].get("transaction_id"):
+            return None
+        return target if all(decisions[0].get(field) == value
+                             for field, value in required.items()) else None
     else:
         return None
     # Native Apache/NGINX writers publish Common's closed phase names and
@@ -1646,6 +1687,7 @@ def case_passes(
     normal_outcome_case = case_id in {
         "phase3_deny_before_commit", "phase3_redirect_before_commit",
         "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
+        "phase4_deny_after_commit_abort_strict",
         "phase4_deny_after_commit_log_only_safe", "phase4_rule_observed",
         "phase4_no_full_response_buffering", "phase4_first_byte_before_response_end",
     }
@@ -1816,6 +1858,85 @@ def case_alias_observations(
     return [alias]
 
 
+def protocol_case_row_observations(row, connector, expectations, allowed_source_root):
+    from tests.runners import nginx_protocol as protocol
+    root = Path(row['protocol_bundle'])
+    if (connector != 'nginx' or row.get('case_id') not in expectations
+            or allowed_source_root is None or not root.is_absolute()
+            or not root.is_relative_to(allowed_source_root)):
+        raise ValueError('protocol bundle requires selected NGINX case and explicit source authority')
+    proof = protocol.validate_bundle(root, case_id=row['case_id'], run_id=row['run_id'])
+    if protocol.digest(proof['raws']['receipt.json']) != row.get('protocol_receipt_sha256'):
+        raise ValueError('protocol source receipt digest mismatch')
+    return [dict(row)], [sanitized_event(event) for event in proof['native_events']]
+
+
+def apache_off_deny_projection(proof):
+    source = [json.loads(line) for line in Path(proof["files"]["phase4"]).read_bytes().splitlines() if line.strip()]
+    event = next(e for e in source if e.get("uri") == proof["uri"] and str(e.get("rule_id")) == "1100301")
+    sanitized = sanitized_event(event)
+    if sanitized.get("transaction_id") != event.get("transaction_id"):
+        raise ValueError("Apache off transaction ID changed during redaction")
+    fields = ("uri", "rule_id", "transaction_id", "requested_action", "actual_action",
+              "late_intervention_mode", "response_committed", "eos_seen", "reason")
+    projection = {field: event.get(field) for field in fields}
+    projection["transaction_id"] = sanitized["transaction_id"]
+    projection["source_sha256"] = proof["original_hashes"]["phase4"]
+    return projection
+
+
+def collected_apache_off_proof(row, connector, case_id, allowed_source_root, audit_path):
+    from modsecurity_connector_ci.lib.apache_off_proof import RAW_PROOF_FIELDS, CLIENT_OBSERVATION_FIELDS, audit_transaction_id, sentinel_witness, verify, verify_captured_request_identity, verify_ingress
+    if connector != "apache" or allowed_source_root is None or audit_path is None:
+        raise ValueError("Apache off proof requires explicit source authority")
+    proof_path = audit_path.parent / "apache-off-proof.json"
+    proof = json.loads(proof_path.read_bytes())
+    verify_ingress(proof, audit_path=audit_path, case_id=case_id,
+                   run_id=str(row.get("run_id")), authority=allowed_source_root,
+                   source_revision=row.get("source_revision"))
+    verify_captured_request_identity(proof, row)
+    negative = (sentinel_witness(proof, authority=allowed_source_root,
+                                 source_revision=row.get("source_revision"))
+                if case_id.endswith("_sentinel") else None)
+    proof = {key: (dict(proof[key]) if key in {"files", "hashes", "client_observation", "native_request_witness"} else proof[key])
+             for key in RAW_PROOF_FIELDS | (CLIENT_OBSERVATION_FIELDS & proof.keys())}
+    # Preserve reviewed metadata before generic source scrubbing. Raw audit
+    # and event logs remain subject to the normal redaction path.
+    import hashlib
+    proof["authority_root"] = str(allowed_source_root)
+    proof["projection_version"] = 1
+    proof["projection_producer"] = "apache_off_collector_v1"
+    proof["original_hashes"] = {name: proof["hashes"][name]
+                                for name in ("audit", "phase4") if name in proof["files"]}
+    audit_projection = {
+        "evidence_type": "redacted_apache_off_audit",
+        "case_id": case_id, "run_id": proof["run_id"], "uri": proof["uri"],
+        "rule_id": "1100399" if case_id.endswith("_sentinel") else "1100301",
+        "source_sha256": proof["original_hashes"]["audit"],
+    }
+    audit_projection["transaction_id"] = audit_transaction_id(
+        audit_path.read_bytes(), proof["uri"], audit_projection["rule_id"])
+    projections = {"audit": audit_projection}
+    if negative is not None:
+        proof["original_hashes"]["phase4"] = negative["source_sha256"]
+        audit_projection["transaction_id"] = negative["transaction_id"]
+        projections["phase4"] = negative
+    if case_id.endswith("_deny"):
+        projections["phase4"] = apache_off_deny_projection(proof)
+    for name, projection in projections.items():
+        path = audit_path.parent / ("apache-off-" + name + "-projection.json")
+        serialized = json.dumps(projection, sort_keys=True) + "\n"
+        write_runtime_artifact_text_atomic(allowed_source_root, path, serialized, "Apache off metadata projection")
+        proof["files"][name] = str(path)
+        proof["hashes"][name] = hashlib.sha256(serialized.encode()).hexdigest()
+    for field in ("files", "hashes"):
+        proof[field]["client_entity_artifact"] = proof[field].pop("body")
+    verify(proof, case_id=case_id, run_id=str(row.get("run_id")),
+           authority=allowed_source_root, allow_collector_projection=True,
+           source_revision=row.get("source_revision"))
+    return proof
+
+
 def case_row_observations(
     row: dict[str, Any],
     connector: str,
@@ -1826,16 +1947,7 @@ def case_row_observations(
     allowed_native_operation_root: Path | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if 'protocol_bundle' in row:
-        from tests.runners import nginx_protocol as protocol
-        root = Path(row['protocol_bundle'])
-        if (connector != 'nginx' or row.get('case_id') not in expectations
-                or allowed_source_root is None or not root.is_absolute()
-                or not root.is_relative_to(allowed_source_root)):
-            raise ValueError('protocol bundle requires selected NGINX case and explicit source authority')
-        proof = protocol.validate_bundle(root, case_id=row['case_id'], run_id=row['run_id'])
-        if protocol.digest(proof['raws']['receipt.json']) != row.get('protocol_receipt_sha256'):
-            raise ValueError('protocol source receipt digest mismatch')
-        return [dict(row)], [sanitized_event(event) for event in proof['native_events']]
+        return protocol_case_row_observations(row, connector, expectations, allowed_source_root)
     if row.get("evidence_identity") == "request_bound":
         validate_request_observation(row)
     if 'native_operation_receipt' in row:
@@ -1885,6 +1997,12 @@ def case_row_observations(
         runtime_records,
         allowed_source_root,
     )
+    if (case_id in {"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
+            and status not in {"FAIL", "FAILED", "ERROR"}
+            and case_status_value(status) is None):
+        observation["apache_off_proof"] = collected_apache_off_proof(
+            row, connector, case_id, allowed_source_root, audit_path,
+        )
     aliases = case_alias_observations(
         connector, case_id, canonical_records, expectations, observation
     )
@@ -1986,6 +2104,22 @@ def native_rule_engine_observed(objects: list[dict[str, Any]]) -> bool:
     return False
 
 
+def bind_native_htx_phase3_summary_identity(
+    record: dict[str, Any], summary: dict[str, Any],
+) -> None:
+    """Bind the selected HTX P3 row to its own native host decision."""
+    if record["case_id"] != "phase3_deny_before_commit":
+        return
+    transaction_id = summary.get("phase3_deny_before_commit_transaction_id")
+    if (
+        summary.get("integration_mode") != "native-htx-filter"
+        or not isinstance(transaction_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
+    ):
+        raise ValueError("selected native HTX P3 summary requires its native transaction identity")
+    record["transaction_ids"] = [transaction_id]
+
+
 def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Project explicit native-host statuses into their catalog cases.
 
@@ -2018,6 +2152,7 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
             }
             if rule_id is not None:
                 record["observed_rule_ids"] = [rule_id]
+            bind_native_htx_phase3_summary_identity(record, value)
             records.append(record)
             seen_case_ids.add(case_id)
     return records

@@ -5,7 +5,6 @@
 set -eu
 
 connector=${1:?connector is required}
-SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 PYTHON=${PYTHON:-python3}
@@ -49,6 +48,13 @@ runtime_root=$HOST_RUNTIME_ROOT/first-byte-$connector
 log_root=$HOST_RUNTIME_ROOT/$connector-first-byte-logs
 results_output=$RESULTS_DIR/$connector-first-byte-results.jsonl
 synchronized_control_root=${SYNCHRONIZED_UPSTREAM_CONTROL_ROOT:-$HOST_RUNTIME_ROOT/..}
+apache_case_output_root=$HOST_RUNTIME_ROOT
+if [ "$connector" = apache ]; then
+    # Apache materializes runtime files and records case results through one
+    # output authority. The canonical build root is a sibling of the raw run;
+    # use the raw run containing both host-runtime/ and results/ instead.
+    apache_case_output_root=$(dirname "$HOST_RUNTIME_ROOT")
+fi
 if [ "$connector" = nginx ]; then
     # First-byte is an independent harness invocation, not another consumer
     # of a batch case's projection. Preserve authority and never pre-create it.
@@ -81,6 +87,7 @@ NO_CRS_RULES_FILE="$NO_CRS_RULES_FILE" \
     RESULTS_DIR="$RESULTS_DIR" \
     RUNTIME_ROOT="$runtime_root" \
     RUNTIME_BASE="$HOST_RUNTIME_ROOT" \
+    APACHE_CASE_OUTPUT_ROOT="$apache_case_output_root" \
     LOG_DIR="$log_root" \
     PORT="$port" \
     NGINX_HARNESS_PARENT="$HOST_RUNTIME_ROOT" \
@@ -104,11 +111,19 @@ phase4_log=$log_root/phase4.log
     echo "FAIL: native first-byte run completed without barrier evidence" >&2
     exit 1
 }
-"$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-first-byte-source-results.py" \
+set -- \
     --connector "$connector" \
     --phase4-log "$phase4_log" \
     --first-byte-evidence "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" \
     --output "$results_output"
+if [ "$connector" = apache ]; then
+    set -- "$@" \
+        --request-window "$log_root/request-window.json" \
+        --client-status-file "$log_root/first-byte-status.txt" \
+        --run-id "${NO_CRS_RUN_ID:?NO_CRS_RUN_ID is required}" \
+        --source-revision "${CONNECTOR_REVISION:?CONNECTOR_REVISION is required}"
+fi
+"$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-first-byte-source-results.py" "$@"
 printf 'native_first_byte_connector=%s\n' "$connector"
 printf 'native_first_byte_phase4_log=%s\n' "$phase4_log"
 printf 'native_first_byte_evidence=%s\n' "$FULL_LIFECYCLE_EVIDENCE_OUTPUT"

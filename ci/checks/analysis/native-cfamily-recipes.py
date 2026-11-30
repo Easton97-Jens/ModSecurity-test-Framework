@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+import re
 import runpy
 
 
@@ -83,6 +84,7 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/request_body_telemetry_test.c",
     "connector_suite/modsecurity_connector_tests/response_companion_client_test.c",
     "connector_suite/modsecurity_connector_tests/response_companion_transport_test.c",
+    "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c",
     "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
@@ -104,6 +106,9 @@ HOST_FUNCTIONS = (
     "event_eos",
     "prepare_event",
     "event_sink_failed",
+    "write_optional_late_event",
+    "is_optional_late_event",
+    "record_event_failure",
     "write_event",
     "companion_cancel_cause_from_error",
     "companion_cancel_and_close",
@@ -184,6 +189,7 @@ LIGHTTPD_NATIVE_FUNCTIONS = (
     "mod_msconnector_response_headers_committed",
     "mod_msconnector_response_body_committed",
     "mod_msconnector_finish_request_body",
+    "mod_msconnector_abort_committed_response",
     "mod_msconnector_finish_response_body",
     "mod_msconnector_handle_response_body",
     "mod_msconnector_handle_response_abort",
@@ -200,6 +206,7 @@ LIGHTTPD_SIDECAR_FUNCTIONS = (
     "sidecar_send_all",
     "sidecar_recv_some_with_flags",
     "sidecar_recv_some",
+    "sidecar_recv_some_or_eof",
     "sidecar_headers_release",
     "sidecar_write_error",
     "sidecar_record_failure_action",
@@ -254,8 +261,20 @@ def lighttpd_parts(
             )
         ]
         result["native-lighttpd-sidecar-types.inc"] = types
+        names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
+        # The immutable analysis fixture predates this additive refactor.
+        # Include the exact productive helper only where its definition exists;
+        # a call/prototype without its definition must still fail closed.
+        optional = "sidecar_receive_response_chunk"
+        try:
+            definition(sidecar, optional)
+        except AssertionError:
+            if re.search(r"\b" + optional + r"\s*\(", sidecar):
+                raise
+        else:
+            names.insert(names.index("sidecar_read_response_body"), optional)
         result["native-lighttpd-sidecar-definitions.inc"] = "\n".join(
-            definition(sidecar, name) for name in LIGHTTPD_SIDECAR_FUNCTIONS
+            definition(sidecar, name) for name in names
         )
     return result
 

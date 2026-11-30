@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import stat
 import socket
@@ -69,6 +70,51 @@ class ActiveTestInventoryTests(unittest.TestCase):
         self.assertIn("101 cases; hard limit is 100", error.getvalue())
         child.assert_not_called()
         self.assertFalse(sentinel.exists())
+
+    def test_standard_cli_rejects_required_skip_without_opt_in(self):
+        self.source.write_text(
+            "import unittest\nclass ControlTests(unittest.TestCase):\n"
+            "    @unittest.skip('required fixture unavailable')\n"
+            "    def test_pass(self):\n        self.fail('skipped body must not run')\n",
+            encoding="utf-8")
+        self.data["executions"][0]["sources"][0]["sha256"] = hashlib.sha256(self.source.read_bytes()).hexdigest()
+        self.inventory_path = self.root / active.INVENTORY_PATH
+        self.inventory_path.parent.mkdir(parents=True)
+        self.load()
+        target = self.data["executions"][0]["selector"]["target"]
+        observed = {"discovered_ids": [target], "started_ids": [target],
+                    "tests_run": 1, "method_started": False, "subcases": 0,
+                    "skips": 1, "expected_failures": 0}
+
+        def skipped_child(_command, _directory, _environment, stream, **_options):
+            stream.write("ACTIVE_TEST_RESULT=" + json.dumps(observed) + "\n")
+            return 0
+
+        selections = (
+            ("default", [], 2),
+            ("explicit-core", ["--execution", "fixture.control"], 2),
+            ("specialist", ["--on-demand", "--execution", "fixture.control"], 0),
+            ("strict-specialist", ["--on-demand", "--execution", "fixture.control", "--strict-skips"], 2),
+        )
+        for name, arguments, expected_exit in selections:
+            with self.subTest(inventory_case_id="offline.inventory.standard-cli-required-skip." + name):
+                output = self.output / name
+                output.mkdir()
+                with (patch.object(active, "_run_child", side_effect=skipped_child) as child,
+                      redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as error):
+                    status = active.main(["--output-root", str(output), *arguments], root=self.root)
+                child.assert_called_once()
+                self.assertEqual(status, expected_exit, error.getvalue())
+                summaries = list(output.glob("*/summary.json"))
+                self.assertEqual(len(summaries), 1)
+                summary = json.loads(summaries[0].read_text())
+                self.assertEqual(summary["unrecorded_execution_ids"], [])
+                result, = summary["results"]
+                self.assertEqual(result["execution_id"], "fixture.control")
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["observed"]["skips"], 1)
+                self.assertFalse(result["observed"]["method_started"])
+                self.assertEqual(result["exit_code"], 0)
 
     def test_duplicate_case_id_is_rejected(self):
         self.data["executions"][0]["cases"].append(copy.deepcopy(self.data["executions"][0]["cases"][0]))
@@ -474,6 +520,113 @@ class SharedSourceInventoryTests(unittest.TestCase):
         self.data["offline_unit_exceptions"][0]["groups"] = ["control"]
         self.rejected_before_child()
 
+class MaintenanceStagingGuardTests(unittest.TestCase):
+    def setUp(self):
+        from modsecurity_connector_tests.test_ci_security_workflows import CiSecurityWorkflowTest
+
+        workflow = CiSecurityWorkflowTest().jobs("update-python-version.yml")["publish-python-update"]
+        guard = re.search(
+            r"(?s)if ! git diff --cached --raw --no-abbrev --no-renames \| awk '(.*?)'; then",
+            workflow,
+        )
+        self.assertIsNotNone(guard)
+        self.command = active.maintenance_staging_awk_command(guard.group(1))
+
+    def audit_hook(self, target=active.PYTHON_STAGING_TARGET):
+        with patch.object(active.sys, "addaudithook") as install:
+            active._guard_offline_test_effects(target)
+        return install.call_args.args[0]
+
+    def test_staging_guard_allows_only_four_reviewed_awk_starts(self):
+        hook = self.audit_hook()
+        arguments = (self.command[0], self.command, "/", {"LC_ALL": "C"})
+        with self.subTest(inventory_case_id=
+                          "offline.inventory.staging-awk-four-starts.reviewed-argv-four-start-budget"):
+            for _ in range(4):
+                hook("subprocess.Popen", arguments)
+            with self.assertRaises(active.InventoryError):
+                hook("subprocess.Popen", arguments)
+
+    def test_staging_guard_rejects_other_programs_arguments_environment_and_network(self):
+        variants = (
+            ("other-executable", (sys.executable, [sys.executable, "-c", "pass"], "/", {"LC_ALL": "C"})),
+            ("other-program", (self.command[0], [self.command[0], "BEGIN {system(\"true\")}"], "/", {"LC_ALL": "C"})),
+            ("path-operand", (self.command[0], self.command + ["input-file"], "/", {"LC_ALL": "C"})),
+            ("other-working-directory", (self.command[0], self.command, None, {"LC_ALL": "C"})),
+            ("inherited-environment", (self.command[0], self.command, "/", None)),
+            ("extra-environment", (self.command[0], self.command, "/", {"LC_ALL": "C", "AWKPATH": "."})),
+        )
+        prefix = "offline.inventory.staging-awk-effects."
+        for label, arguments in variants:
+            hook = self.audit_hook()
+            with self.subTest(inventory_case_id=prefix + label), self.assertRaises(active.InventoryError):
+                hook("subprocess.Popen", arguments)
+        for label, event in (("network-connect", "socket.connect"), ("network-bind", "socket.bind"),
+                             ("shell-launch", "os.system"), ("posix-spawn", "os.posix_spawn")):
+            hook = self.audit_hook()
+            with self.subTest(inventory_case_id=prefix + label), self.assertRaises(active.InventoryError):
+                hook(event, ())
+        hook = self.audit_hook("other.module.Test.test_method")
+        with (self.subTest(inventory_case_id=prefix + "other-target"),
+              self.assertRaises(active.InventoryError)):
+            hook("subprocess.Popen", (self.command[0], self.command, "/", {"LC_ALL": "C"}))
+        with (self.subTest(inventory_case_id=prefix + "helper-program-drift"),
+              self.assertRaises(active.InventoryError)):
+            active.maintenance_staging_awk_command("BEGIN {exit 0}")
+
+    def test_staging_result_requires_the_four_exact_subcase_ids(self):
+        identifiers = list(active.PYTHON_STAGING_CASES.values())
+        execution = {"selector": {"target": active.PYTHON_STAGING_TARGET},
+                     "cases": [{"id": identifier} for identifier in identifiers],
+                     "expected_subtests": 4}
+        result = {"discovered_ids": [active.PYTHON_STAGING_TARGET],
+                  "started_ids": [active.PYTHON_STAGING_TARGET], "tests_run": 1,
+                  "method_started": True, "subcases": 4, "skips": 0,
+                  "expected_failures": 0, "subcase_ids": identifiers}
+        prefix = "offline.inventory.staging-awk-subcase-identity."
+        with self.subTest(inventory_case_id=prefix + "exact-identities"):
+            active._validate_python_result(execution, result, True)
+        for label, observed in (("missing-identities", None), ("empty-identities", []),
+                                ("missing-case", identifiers[:-1]), ("reversed-cases", identifiers[::-1]),
+                                ("duplicate-cases", [identifiers[0]] * 4)):
+            with self.subTest(inventory_case_id=prefix + label), self.assertRaises(active.InventoryError):
+                active._validate_python_result(execution, dict(result, subcase_ids=observed), True)
+
+    def test_staging_guard_rejects_missing_or_unsafe_system_awk(self):
+        metadata = Path(self.command[0]).stat()
+        unsafe = os.stat_result((metadata.st_mode | 0o022, metadata.st_ino, metadata.st_dev,
+                                 metadata.st_nlink, metadata.st_uid, metadata.st_gid,
+                                 metadata.st_size, metadata.st_atime, metadata.st_mtime,
+                                 metadata.st_ctime))
+        prefix = "offline.inventory.staging-awk-dependency."
+        with (self.subTest(inventory_case_id=prefix + "writable-tool"),
+              patch.object(active.Path, "stat", return_value=unsafe)):
+            with self.assertRaises(active.InventoryError):
+                self.audit_hook()
+        with (self.subTest(inventory_case_id=prefix + "nonexecutable-tool"),
+              patch.object(active.os, "access", return_value=False)):
+            with self.assertRaises(active.InventoryError):
+                self.audit_hook()
+        with (self.subTest(inventory_case_id=prefix + "missing-tool"),
+              patch.object(active.Path, "resolve", side_effect=FileNotFoundError)):
+            with self.assertRaisesRegex(active.InventoryError, "requires executable"):
+                self.audit_hook()
+
+    def test_missing_staging_dependency_reports_unstarted_setup(self):
+        output = io.StringIO()
+        with self.subTest(inventory_case_id=
+                          "offline.inventory.staging-awk-setup-status.unstarted-method-receipt"):
+            with (patch.dict(os.environ, {"ACTIVE_TEST_OFFLINE_I12": "1"}),
+                  patch.object(active, "_trusted_maintenance_awk",
+                               side_effect=active.InventoryError("missing trusted AWK")),
+                  redirect_stdout(output), redirect_stderr(io.StringIO())):
+                self.assertEqual(active.python_child(active.PYTHON_STAGING_TARGET), 1)
+            result = active._python_record(output.getvalue())
+            self.assertFalse(result["method_started"])
+            self.assertEqual(result["started_ids"], [])
+            self.assertEqual(result["tests_run"], 0)
+
+
 class IndexedSourceInventoryTests(unittest.TestCase):
     setUp = ActiveTestInventoryTests.setUp
     load = ActiveTestInventoryTests.load
@@ -519,6 +672,28 @@ class IndexedSourceInventoryTests(unittest.TestCase):
         self.assertEqual(indexed.executions[0]["sources"], {
             "tests/fixture_active.py": hashlib.sha256(self.source.read_bytes()).hexdigest(),
             "product.txt": hashlib.sha256((self.root / "product.txt").read_bytes()).hexdigest()})
+
+    def test_traefik_sentinel_dependency_drift_rejects_before_child(self):
+        inventory = active.load_inventory(connector_root())
+        helper = "modules/ModSecurity-test-Framework/modsecurity_test_framework/phase4_sentinel_rules.py"
+        consumers = {
+            "runtime.config.traefik", "runtime.no-crs.traefik", "runtime.crs.traefik",
+            "offline.traefik-config-offline.provenance-effective-chain-and-atomic-sett-e81c9a61",
+            "specialist.sec-traefik-native-001.host",
+        }
+        actual = {row["id"] for row in inventory.executions if helper in row["sources"]}
+        self.assertEqual(actual, consumers)
+        read_source = active.read_source
+
+        def changed_helper(root, relative):
+            content = read_source(root, relative)
+            return content + b"\n# unreviewed helper drift\n" if relative == helper else content
+
+        with (patch.object(active, "read_source", side_effect=changed_helper),
+              patch.object(active, "_run_child") as child):
+            with self.assertRaisesRegex(active.InventoryError, "digest mismatch before execution.*phase4_sentinel_rules"):
+                active.execute_selected(inventory, inventory.default_executions, self.output)
+        child.assert_not_called()
 
     def test_invalid_indexed_references_reject_before_child(self):
         self.indexed()

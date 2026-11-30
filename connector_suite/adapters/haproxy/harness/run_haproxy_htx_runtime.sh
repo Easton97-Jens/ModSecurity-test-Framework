@@ -2,8 +2,18 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-CONNECTOR_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
-REPO_ROOT=$(CDPATH='' cd -- "$CONNECTOR_DIR/../.." && pwd)
+
+missing_dependency() {
+    reason=$1
+    echo "haproxy_htx_runtime: BLOCKED - $reason" >&2
+    exit 77
+}
+
+REPO_ROOT=${CONNECTOR_ROOT:-}
+[ -n "$REPO_ROOT" ] || missing_dependency "CONNECTOR_ROOT is required explicitly"
+[ -d "$REPO_ROOT" ] || missing_dependency "Connector root is not an existing directory: $REPO_ROOT"
+REPO_ROOT=$(CDPATH='' cd -- "$REPO_ROOT" && pwd)
+CONNECTOR_DIR="$REPO_ROOT/connectors/haproxy"
 BUILD_ROOT=${BUILD_ROOT:-${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/ModSecurity-conector-build}
 HAPROXY_BIN=${HAPROXY_BIN:-$BUILD_ROOT/haproxy-htx-runtime-smoke/overlay-build/worktree/haproxy}
 RUNTIME_ROOT=${RUNTIME_ROOT:-$BUILD_ROOT/haproxy-htx-runtime-smoke}
@@ -14,7 +24,6 @@ PYTHON_BIN=${PYTHON:-python3}
 HELPER="$SCRIPT_DIR/haproxy_htx_smoke_helper.py"
 CONTRACT_PARSER="$CONNECTOR_DIR/htx-overlay/version_contract.py"
 CONTRACT_FILE="$CONNECTOR_DIR/htx-overlay/version-contract.json"
-HAPROXY_HTX_VERSION=$("$PYTHON_BIN" "$CONTRACT_PARSER" --contract "$CONTRACT_FILE" --field version)
 SUMMARY="$RUNTIME_ROOT/runtime-summary.txt"
 VERSION_FILE="$RUNTIME_ROOT/haproxy-version.txt"
 UPSTREAM_LOG="$RUNTIME_ROOT/upstream-requests.jsonl"
@@ -31,18 +40,16 @@ haproxy_pid=
 sync_upstream_pid=
 streaming_client_pid=
 
-missing_dependency() {
-    reason=$1
-    echo "haproxy_htx_runtime: BLOCKED - $reason" >&2
-    exit 77
-}
-
 if [ ! -d "$FRAMEWORK_ROOT" ]; then
     missing_dependency "Framework root is not an existing directory: $FRAMEWORK_ROOT"
 fi
 FRAMEWORK_ROOT=$(CDPATH='' cd -- "$FRAMEWORK_ROOT" && pwd)
 SYNCHRONIZED_UPSTREAM="$FRAMEWORK_ROOT/tests/runners/synchronized_upstream.py"
 CANONICAL_RULES_FILE=${HAPROXY_HTX_CANONICAL_RULES_FILE:-$FRAMEWORK_ROOT/tests/rules/no-crs-baseline.conf}
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || missing_dependency "Python interpreter is missing: $PYTHON_BIN"
+[ -f "$CONTRACT_PARSER" ] || missing_dependency "HTX version contract parser is missing under CONNECTOR_ROOT: $CONTRACT_PARSER"
+[ -f "$CONTRACT_FILE" ] || missing_dependency "HTX version contract is missing under CONNECTOR_ROOT: $CONTRACT_FILE"
+HAPROXY_HTX_VERSION=$("$PYTHON_BIN" "$CONTRACT_PARSER" --contract "$CONTRACT_FILE" --field version)
 
 helper() {
     helper_command=$1
@@ -131,7 +138,6 @@ generate_loopback_tls_certificate() {
 [ -f "$SYNCHRONIZED_UPSTREAM" ] || missing_dependency "synchronized upstream helper is missing under FRAMEWORK_ROOT: $SYNCHRONIZED_UPSTREAM"
 [ -f "$BUILD_PROVENANCE" ] || missing_dependency "HTX overlay provenance is missing: $BUILD_PROVENANCE"
 [ -f "$CANONICAL_RULES_FILE" ] || missing_dependency "canonical No-CRS rules are missing: $CANONICAL_RULES_FILE"
-command -v "$PYTHON_BIN" >/dev/null 2>&1 || missing_dependency "Python interpreter is missing: $PYTHON_BIN"
 
 case "$RUNTIME_ROOT" in
     /*) ;;
@@ -202,6 +208,7 @@ upstream_pid=$!
 phase2_upstream_request_count=not_observed
 phase2_request_dispatch_observed=not_observed
 phase2_host_action=enforced_reply
+selected_phase3_transaction_id=
 
 run_case() {
     case_name=$1
@@ -297,9 +304,15 @@ run_case() {
                 --header 'X-Request-Id: haproxy-htx-phase2-bodyless-eos' \
                 --tls-certificate "$TLS_CA_CERTIFICATE_PATH" --evidence-path "$probe_file")
             ;;
-        phase3_403)
-            status=$(helper probe --url "https://127.0.0.1:$listener_port/no-crs/response-header" \
-                --header 'X-Request-Id: haproxy-htx-phase3-403' --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
+        phase3_403|phase3_deny_before_commit)
+            phase3_path=/no-crs/response-header
+            phase3_request_id=haproxy-htx-phase3-403
+            if [ "$case_name" = phase3_deny_before_commit ]; then
+                phase3_path=/no-crs/full-lifecycle/response-header-deny
+                phase3_request_id=haproxy-htx-phase3-deny-before-commit
+            fi
+            status=$(helper probe --url "https://127.0.0.1:$listener_port$phase3_path" \
+                --header "X-Request-Id: $phase3_request_id" --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
                 --evidence-path "$probe_file")
             expected_log="modsecurity-htx: response-header intervention observed; transaction_id=[A-Za-z0-9._-]+ phase=3 status=403 rule_id=$rule_id action=deny"
             ;;
@@ -366,7 +379,12 @@ run_case() {
     fi
     case "$host_action" in
         enforced_reply)
-            if [ "$phase" -eq 3 ]; then
+            if [ "$case_name" = phase3_deny_before_commit ]; then
+                selected_phase3_transaction_id=$(helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
+                    --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
+                    --observed-status "$status" --host-action enforced_reply --original-http-status 200 \
+                    --print-transaction-id)
+            elif [ "$phase" -eq 3 ]; then
                 helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
                     --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
                     --observed-status "$status" --host-action enforced_reply --original-http-status 200
@@ -553,7 +571,15 @@ run_case phase1_403 1 1100001 403 ordinary 0 enforced_reply
 run_case phase1_429 1 1100002 429 ordinary 0 enforced_reply
 run_case phase2_client_deny 2 1100101 403 phase2 0-or-1 enforced_reply
 run_case phase2_bodyless_eos 2 0 200 phase2 1 observed_only
-run_case phase3_403 3 1100201 403 phase3 1 enforced_reply
+# Execute the selected catalog probe itself, rather than relabeling the old
+# compact probe.  Keep one P3 request per run: HAProxy stream IDs restart with
+# each case process, so two same-rule processes could have ambiguous IDs.
+case " ${NO_CRS_SELECTED_CASE_IDS:-} " in
+    *" phase3_deny_before_commit "*|*" phase3_original_and_visible_status "*)
+        run_case phase3_deny_before_commit 3 1100201 403 phase3 1 enforced_reply
+        ;;
+    *) run_case phase3_403 3 1100201 403 phase3 1 enforced_reply ;;
+esac
 run_case phase4_bodyless_eos 4 0 200 phase4 1 observed_only
 run_phase4_safe_barrier
 # Append the no-rule allow event after the Phase-4 evidence.  The canonical
@@ -594,6 +620,10 @@ fi
     printf 'phase1_deny_client_status=403\n'
     printf 'phase1_alternative_status_client_status=429\n'
     printf 'phase3_deny_client_status=403\n'
+    if [ -n "$selected_phase3_transaction_id" ]; then
+        printf 'phase3_deny_before_commit_status=403\n'
+        printf 'phase3_deny_before_commit_transaction_id=%s\n' "$selected_phase3_transaction_id"
+    fi
     printf 'phase2_deny_status=403\n'
     printf 'phase2_client_status=403\n'
     printf 'phase2_upstream_request_count=%s\n' "$phase2_upstream_request_count"

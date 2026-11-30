@@ -114,10 +114,42 @@ bleiben getrennte Nachweise.
 
 ## Separate Nicht-NGINX-H2-Registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **56** zusätzliche
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **67** zusätzliche
 Opt-in-IDs, getrennt von den 25 NGINX-IDs und den 100 Standardfällen.
 Jedes folgende Präfix hat acht Suffixe: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
+
+Die beiden Envoy-Präfixe stellen zusätzlich `phase2_allow` und `phase4_off` bereit.
+Der legitime POST muss bytegenau am zugelassenen Upstream ankommen. Der
+Off-Fall wählt den eigenen Regelsatz `envoy-h2-off.conf` und prüft die passive
+P4-Bodyregel `1100399` an der gehaltenen Zieltransaktion. Direktes ext_proc
+benötigt `--late-action-policy off`. Erfolgreiche Envoy-Entities besitzen
+unabhängige clientseitige SHA-256-Digests, einschließlich des 33-Byte-Strict-Bodys
+vor dem Streamreset.
+
+
+Apache registriert außerdem `phase4_off`, `phase1_header`, `phase2_allow`,
+`limit_reject`, `limit_partial`, `limit_at` und `limit_under` (15 Fälle).
+Der ursprüngliche URI-Fall `phase1` bleibt von der Headerregel `1100001` getrennt.
+Der legitime POST nutzt denselben Regelsatz wie P2-Deny und bindet die vollständige
+Upstream-Requestentity durch Bytezahl, SHA-256 und Requestabschluss. Die P1/P3-
+Nachbar- und Folgekontrollen nutzen dieselbe Konfiguration und weisen disruptive
+Regelmatches ab. Native Limitfälle wählen `SecResponseBodyLimit 8` mit explizitem
+Reject oder ProcessPartial, erhalten native Engine-Debugprovenienz und messen
+Clientbytes und Streamabschluss. Reject nach einem freigegebenen Sieben-Byte-Präfix
+verlangt einen positiven Zielreset; Partial-Weiterleitung verlangt die vollständige
+synthetische Entity mit exakt acht Engine-Inspektionsbytes. At-/Under-Kontrollen
+leiten acht/sieben Bytes weiter. Alle Fälle erhalten den gesunden Nachbar- und
+Folgestream auf der ursprünglichen TLS-Verbindung sowie unabhängiges natives Cleanup.
+
+Diese neuen Fälle benötigen eine frische Hostqualifikation. Der progressive
+Apache-Pfad hat keine unterstützte Fixture, die Originalausgabe bis zum P4-EOS
+zurückhält; ein Precommit-P4-Deny bleibt deshalb unqualifiziert. Ein echter API-Fault
+ist eine eigene offene H2-Pflicht: `apache-i12/acceptance/fault_boundary.c` und
+`build_observed_module.py` bieten dafür ein instrumentiertes Testmodul mit eigenen
+Quell-/Build-/Capture-Receipts. Dieses Modul darf das native Component-Record-Modul
+dieses Adapters nicht ersetzen. Upstreamreset, native Limitablehnung und Regel-Deny
+behalten getrennte Ursachen.
 
 | Präfix | Ausgewähltes Profil | Ausführbarer Framework-Adapter |
 | --- | --- | --- |
@@ -132,7 +164,7 @@ Jedes folgende Präfix hat acht Suffixe: `allow`, `phase1`, `phase2`, `phase3`,
 Die ursprünglichen 32 IDs bleiben ausgewählt. Die drei getrennten Profilpfade
 ergänzen 24 IDs; ihre Registrierung belegt keinen erfolgreichen Hostlauf.
 Mit den 25 NGINX-IDs und acht bestehenden H2-/H3-Nachbarprüfungen umfasst die
-Vorbereitung 89 verlangte Hostausführungen und 85 unterschiedliche bloße Fall-IDs
+Vorbereitung 93 verlangte Hostausführungen und 89 unterschiedliche bloße Fall-IDs
 sowie drei getrennt gezählte Apache-H1-Regressionen. Vier NGINX-Namen stehen in
 beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen explizit
 benannt werden. Wiederholte Ausführungen sind keine zusätzlichen eindeutigen Fälle.

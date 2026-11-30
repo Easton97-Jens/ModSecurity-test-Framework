@@ -47,6 +47,7 @@ HAPROXY_EVIDENCE_RECEIPT="${HAPROXY_EVIDENCE_RECEIPT:-0}"
 HAPROXY_EVIDENCE_RECEIPT_PROJECTOR="${HAPROXY_EVIDENCE_RECEIPT_PROJECTOR:-}"
 CASE_RESULT_RUN_ID="${NO_CRS_RUN_ID:-}"
 CASE_REQUEST_WINDOW=
+CASE_REQUEST_COMPLETE=0
 BACKEND_PID=
 AGENT_PID=
 HAPROXY_PID=
@@ -256,17 +257,18 @@ write_case_result() {
     if [ -n "$actual_status" ]; then
         set -- "$@" --actual-status "$actual_status"
     fi
-    if [ "$case_status" = pass ] && [ -n "$CASE_REQUEST_WINDOW" ]; then
+    if [ -n "${CASE_RESULT_RUN_ID:-}" ]; then
+        set -- "$@" --run-id "$CASE_RESULT_RUN_ID" --source-revision "${CONNECTOR_REVISION:-}"
+    fi
+    if [ "${CASE_REQUEST_COMPLETE:-0}" = 1 ]; then
         transaction_id=$(observed_case_transaction "$case_path") || return 1
-        set -- "$@" --run-id "$CASE_RESULT_RUN_ID" \
-            --source-revision "$CONNECTOR_REVISION" \
-            --request-id "$transaction_id" --transaction-id "$transaction_id"
+        set -- "$@" --request-id "$transaction_id" --transaction-id "$transaction_id"
     fi
     if ! "$@"; then
         return 1
     fi
     [ -f "$output" ] || return 1
-    enrich_case_result "$output"
+    enrich_case_result "$output" || return 1
     [ -f "$output" ] || return 1
 }
 
@@ -399,10 +401,7 @@ summary = connector.setdefault("summary", {})
 cases = connector.setdefault("cases", {})
 runtime_mode = "force-all" if os.environ.get("FORCE_ALL_CASES") == "1" else "default"
 
-attempted_statuses = ("pass", "fail", "blocked", "not_executable")
-attempted = sum(int(summary.get(status, 0) or 0) for status in attempted_statuses)
 connector["runtime_mode"] = runtime_mode
-connector["attempted"] = attempted
 connector["total_cases"] = len(cases)
 connector["evidence_root"] = str(results_dir)
 connector["jsonl_path"] = str(jsonl_path)
@@ -520,10 +519,14 @@ run_all_cases() {
     any_blocked=0
     any_pass=0
     index=0
-    for case_path in $cases; do
+    while IFS= read -r case_path; do
         case_name=$(basename "$case_path" .yaml)
         case_log_dir="$LOG_DIR/$case_name"
-        case_runtime="$RUNTIME_BASE/$case_name"
+        if ! mkdir "$case_log_dir" 2>/dev/null; then
+            case_log_dir=$(mktemp -d "$case_log_dir.attempt.XXXXXXXX") || \
+                fail "cannot allocate fresh HAProxy logs for $case_name"
+        fi
+        case_runtime="$RUNTIME_BASE/${case_log_dir##*/}"
         case_port=$((BASE_PORT + index))
         echo "haproxy_smoke: running case=$case_name port=$case_port"
         set +e
@@ -538,52 +541,44 @@ run_all_cases() {
             sh "$0"
         rc=$?
         set -e
-        case_status=pass
-        case_status_upper=PASS
-        if [ "$rc" -eq 77 ]; then
-            case_status=blocked
-            case_status_upper=BLOCKED
-            any_blocked=1
-        elif [ "$rc" -ne 0 ]; then
-            case_status=fail
-            case_status_upper=FAIL
-            any_fail=1
-        else
-            any_pass=1
-        fi
-        if [ -f "$case_log_dir/result.json" ]; then
-            existing_status=$("$PYTHON_BIN" - "$case_log_dir/result.json" <<'PY' || true
-import json
-import sys
-try:
-    print(json.load(open(sys.argv[1], encoding="utf-8")).get("status", ""))
-except Exception:
-    print("")
-PY
-)
-            if [ "$existing_status" = "not_executable" ]; then
-                case_status=not_executable
-                case_status_upper=NOT_EXECUTABLE
+        case "$rc" in
+            0) case_status=pass ;;
+            77) case_status=blocked ;;
+            *) case_status=fail ;;
+        esac
+        child_result="$case_log_dir/result.json"
+        if [ ! -e "$child_result" ] && [ ! -L "$child_result" ]; then
+            if [ "$case_status" = pass ] || [ -f "$case_log_dir/observed-status.txt" ]; then
+                fail "$case_name: missing child result (child exit $rc)"
             fi
+            # Setup failures can terminate before any request or result exists.
+            write_case_result "$case_path" "$case_status" "" "$child_result" || \
+                fail "$case_name: failed to record child setup exit $rc"
         fi
-        actual_status=""
-        if [ -f "$case_log_dir/observed-status.txt" ]; then
-            actual_status=$(cat "$case_log_dir/observed-status.txt")
-        fi
-        write_case_result "$case_path" "$case_status" "$actual_status" "$case_log_dir/result.json" || true
-        if [ -f "$case_log_dir/result.json" ]; then
-            cat "$case_log_dir/result.json" >> "$results_jsonl"
-        fi
+        child_row=$("$PYTHON_BIN" "$CASE_CLI" emit-child-result \
+            --case "$case_path" --connector haproxy --status "$case_status" \
+            --result "$child_result" --output-root "$case_log_dir" \
+            --run-id "$CASE_RESULT_RUN_ID" --source-revision "${CONNECTOR_REVISION:-}") || \
+            fail "$case_name: cannot collect child result (child exit $rc)"
+        case "${child_row%% *}" in
+            pass) case_status_upper=PASS; any_pass=1 ;;
+            blocked) case_status_upper=BLOCKED; any_blocked=1 ;;
+            fail) case_status_upper=FAIL; any_fail=1 ;;
+            not_executable) case_status_upper=NOT_EXECUTABLE ;;
+        esac
+        printf '%s\n' "${child_row#* }" >> "$results_jsonl"
         echo "$case_status_upper $case_name" | tee -a "$summary_file"
         index=$((index + 1))
-    done
+    done <<EOF
+$cases
+EOF
 
     if [ -f "$MODSECURITY_BINDING_DIR/paths.env" ]; then
         . "$MODSECURITY_BINDING_DIR/paths.env"
     fi
     "$PYTHON_BIN" "$CASE_CLI" summarize-results \
         --connector haproxy \
-        --input-jsonl "$results_jsonl" \
+        --input-jsonl "$results_jsonl" --reject-duplicate-attempts \
         --summary-json "$json_file" \
         --summary-text "$summary_file" \
         --import-status-file "$TEST_ROOT/connector_suite/config/testing/import-status.json" \
@@ -1297,6 +1292,18 @@ send_case_request() {
     if [ -n "${REQUEST_HEADERS_FILE:-}" ] && [ -s "$REQUEST_HEADERS_FILE" ]; then
         while IFS= read -r header_line || [ -n "$header_line" ]; do
             [ -n "$header_line" ] || continue
+            # curl uses Name: to suppress a field; Name; sends an empty field.
+            # The case file contains HTTP header lines, not curl directives.
+            case "$header_line" in
+                *:*)
+                    header_value=${header_line#*:}
+                    case "$header_value" in
+                        ''|' ') header_line="${header_line%%:*};" ;;
+                        *) : ;;
+                    esac
+                    ;;
+                *) : ;;
+            esac
             set -- "$@" -H "$header_line"
         done < "$REQUEST_HEADERS_FILE"
     fi
@@ -1475,6 +1482,7 @@ curl_rc=$?
 set -e
 if [ "$curl_rc" -eq 0 ] && [ -n "$CASE_REQUEST_WINDOW" ]; then
     case_request_window end || fail "failed to complete HAProxy request identity window"
+    CASE_REQUEST_COMPLETE=1
 fi
 printf '%s\n' "$http_status" > "$LOG_DIR/observed-status.txt"
 

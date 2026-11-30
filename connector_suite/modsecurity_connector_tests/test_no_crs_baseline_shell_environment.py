@@ -22,14 +22,15 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
 
     def command_block(self, marker, leaf):
         start = self.source.index(marker) + len(marker)
-        end_marker = 'sh "$CONNECTOR_ROOT/ci/runtime/lifecycle/' + leaf + '" "$connector"'
+        end_marker = 'sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/' + leaf + '" "$connector"'
         end = self.source.index(end_marker, start) + len(end_marker)
         if leaf == "run-connector-stage.sh":
             end += len(' "$evidence_stage"')
         return self.source[start:end].strip()
 
-    def check_child_boundary(self, block, leaf, expected_args):
-        lifecycle = self.root / "parent with spaces/ci/runtime/lifecycle"
+    def check_child_boundary(self, block, leaf, expected_args, connector="nginx"):
+        framework = self.root / "framework with spaces"
+        lifecycle = framework / "connector_suite/modsecurity_connector_ci/runtime/lifecycle"
         lifecycle.mkdir(parents=True)
         keys = re.findall(r"^\s*([A-Z_]+)=", block, flags=re.MULTILINE)
         self.assertTrue(keys)
@@ -44,12 +45,14 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         env = dict(os.environ)
         for name in re.findall(r"\$(?:\{)?([A-Za-z_][A-Za-z0-9_]*)", block):
             env[name] = "outer " + name
-        env.update(CONNECTOR_ROOT=str(lifecycle.parents[2]), PYTHON=os.sys.executable,
-                   UNIT_CAPTURE=str(self.root / "capture.json"), connector="nginx",
+        env.update(CONNECTOR_ROOT=str(self.root / "parent with spaces"),
+                   TEST_ROOT=str(framework), FRAMEWORK_ROOT=str(framework), PYTHON=os.sys.executable,
+                   UNIT_CAPTURE=str(self.root / "capture.json"), connector=connector,
                    evidence_stage="no_crs_baseline", SHARED_COMPONENT_CACHE="resolved cache",
                    VERIFIED_COMPONENT_CACHE="resolved cache",
                    STAGE_BUILD_ROOT="stage build", BUILD_ROOT="outer BUILD_ROOT",
-                   NO_CRS_RULES_FILE="outer rules")
+                   NO_CRS_RULES_FILE="outer rules", CONNECTOR_RUN_ROOT=str(self.root / "runs" / connector / "recording-run"),
+                   SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="inherited control authority")
         result = subprocess.run(["rtk", "proxy", "sh", "-c", block +
             '\nrc=$?\nprintf "%s|%s|%s\\n" "$rc" "$BUILD_ROOT" "$NO_CRS_RULES_FILE"'],
             env=env, capture_output=True, text=True, timeout=10)
@@ -65,6 +68,8 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
             self.assertEqual(actual["env"]["MSCONNECTOR_RULES_FILE"], "outer rules")
             self.assertEqual(actual["env"]["VERIFIED_COMPONENT_CACHE"], "resolved cache")
             self.assertEqual(actual["env"]["CONNECTOR_COMPONENT_CACHE"], "resolved cache")
+            expected_control = env["CONNECTOR_RUN_ROOT"] if connector == "apache" else env["SYNCHRONIZED_UPSTREAM_CONTROL_ROOT"]
+            self.assertEqual(actual["env"]["SYNCHRONIZED_UPSTREAM_CONTROL_ROOT"], expected_control)
         else:
             self.assertEqual(actual["env"]["SKIP_RUNTIME_COMPONENT_PREPARE"], "1")
         self.assertEqual(result.stdout.strip(), "23|outer BUILD_ROOT|outer rules")
@@ -76,6 +81,38 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
     def test_first_byte_outer_expansions_child_environment_exit_and_parent_scope(self):
         block = self.command_block("native_first_byte_rc=0\n", "run-native-first-byte.sh")
         self.check_child_boundary(block, "run-native-first-byte.sh", ["nginx"])
+
+    def test_apache_batch_controls_are_bound_to_the_canonical_raw_run(self):
+        block = self.command_block("set +e\n", "run-connector-stage.sh")
+        self.check_child_boundary(block, "run-connector-stage.sh", ["apache", "no_crs_baseline"], "apache")
+
+    def test_haproxy_first_byte_stage_output_is_admitted_and_copied(self):
+        start = self.source.index('FIRST_BYTE_EVIDENCE=$CONNECTOR_RUN_ROOT/')
+        selection = self.source[start:self.source.index('ENGINE_ARTIFACT_DIR=', start)]
+        start = self.source.index('    if [ -n "$FIRST_BYTE_EVIDENCE_SOURCE" ]; then')
+        copying = self.source[start:self.source.index('    elif [ ! -f "$FIRST_BYTE_EVIDENCE" ]; then', start)] + "\n    fi\n"
+        raw = self.root / "raw run"
+        runtime = raw / "host/runtime"
+        runtime.mkdir(parents=True)
+        payload = b'{"observation":"host-produced"}\n'
+        (runtime / "first-byte-evidence.json").write_bytes(payload)
+        env = dict(os.environ, connector="haproxy", NO_CRS_ARTIFACT_PROFILE="full_lifecycle",
+                   CONNECTOR_RUN_ROOT=str(raw), RAW_DIR=str(raw),
+                   STAGE_RUNTIME_ROOT=str(runtime))
+        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+                                env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((raw / "first-byte-evidence.json").read_bytes(), payload)
+        (raw / "first-byte-evidence.json").unlink()
+        (runtime / "first-byte-evidence.json").unlink()
+        foreign = self.root / "foreign.json"
+        foreign.write_bytes(payload)
+        (runtime / "first-byte-evidence.json").symlink_to(foreign)
+        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+                                env=env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be a symlink", result.stderr)
+        self.assertFalse((raw / "first-byte-evidence.json").exists())
 
     def test_post_snapshot_live_cache_reassertion_without_unused_export(self):
         start = self.source.index("CONNECTOR_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE", self.source.index("runtime_env=$RUNTIME_COMPONENT_ENV_SNAPSHOT"))

@@ -10,16 +10,6 @@ set -eu
 umask 077
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-CONNECTOR_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/../.." && pwd)
-REPO_ROOT=$(CDPATH='' cd -- "$CONNECTOR_DIR/../.." && pwd)
-BACKEND_FIXTURE="$SCRIPT_DIR/backend.py"
-P3_RULES="$SCRIPT_DIR/rules-p3-deny.conf"
-P4_RULES="$SCRIPT_DIR/rules-p4-safe.conf"
-MRC1_HEADER="$REPO_ROOT/common/runtime/response_companion_transport.h"
-MRC1_CLIENT="$REPO_ROOT/common/runtime/response_companion_client.c"
-HTX_FILTER="$REPO_ROOT/connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c"
-VERSION_CONTRACT="$REPO_ROOT/connectors/haproxy/htx-overlay/version-contract.json"
-VERSION_PARSER="$REPO_ROOT/connectors/haproxy/htx-overlay/version_contract.py"
 
 SERVICE_TIMEOUT_SECONDS=180
 BUILD_TIMEOUT_SECONDS=300
@@ -78,6 +68,22 @@ require_regular_file() {
     name=$2
     [ -f "$value" ] || blocked "$name is not a regular file: $value"
 }
+
+REPO_ROOT=${CONNECTOR_ROOT:-}
+require_value "$REPO_ROOT" CONNECTOR_ROOT
+require_absolute_path "$REPO_ROOT" CONNECTOR_ROOT
+require_safe_path_text "$REPO_ROOT" CONNECTOR_ROOT
+REPO_ROOT=$(canonical_existing_directory "$REPO_ROOT" CONNECTOR_ROOT)
+CONNECTOR_DIR="$REPO_ROOT/connectors/haproxy"
+[ -d "$CONNECTOR_DIR" ] || blocked "HAProxy connector directory is missing under CONNECTOR_ROOT: $CONNECTOR_DIR"
+BACKEND_FIXTURE="$SCRIPT_DIR/backend.py"
+P3_RULES="$SCRIPT_DIR/rules-p3-deny.conf"
+P4_RULES="$SCRIPT_DIR/rules-p4-safe.conf"
+MRC1_HEADER="$REPO_ROOT/common/runtime/response_companion_transport.h"
+MRC1_CLIENT="$REPO_ROOT/common/runtime/response_companion_client.c"
+HTX_FILTER="$REPO_ROOT/connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c"
+VERSION_CONTRACT="$REPO_ROOT/connectors/haproxy/htx-overlay/version-contract.json"
+VERSION_PARSER="$REPO_ROOT/connectors/haproxy/htx-overlay/version_contract.py"
 
 require_port() {
     value=$1

@@ -11,7 +11,7 @@ export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 # Sonar workflow retains its own Python, Go and Common native assessment.
 # Specialist commands require an explicit on-demand invocation; they are not a
 # second automatic catalogue. Static compilation/analysis gates stay independent.
-ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector --connector-root "$(CONNECTOR_ROOT)" --connector-revision "$(CONNECTOR_REVISION)" --test-root "$(TEST_ROOT)" --profile "$(CONNECTOR_TEST_PROFILE)" --output-root "$(CONNECTOR_TEST_OUTPUT_ROOT)"
+ACTIVE_TEST_RUNNER = $(PYTHON) -P -m modsecurity_test_framework.connector --connector-root "$(CONNECTOR_ROOT)" --connector-revision "$(CONNECTOR_REVISION)" --test-root "$(TEST_ROOT)" --profile "$(CONNECTOR_TEST_PROFILE)" --output-root "$(CONNECTOR_TEST_OUTPUT_ROOT)" --strict-skips
 ON_DEMAND_TESTS ?= 0
 export ON_DEMAND_TESTS
 
@@ -990,7 +990,7 @@ no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-base
 # evidence merely because they share a connector name.
 full-lifecycle-apache: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-httpd-module FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-apache sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh apache no_crs_baseline
+	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=apache_h1_v1 FULL_LIFECYCLE_HOST_PROFILE=native-httpd-module FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-apache sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh apache no_crs_baseline
 
 full-lifecycle-nginx: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
@@ -1688,7 +1688,7 @@ test-active:
 .PHONY: test-framework-integration-probe
 test-framework-integration-probe:
 	$(ACTIVE_TEST_RUNNER) --check
-	$(ACTIVE_TEST_RUNNER) --execution common.header-valid-length --strict-skips
+	$(ACTIVE_TEST_RUNNER) --execution common.header-valid-length
 
 check-common-helpers-c23:
 	@flag="$$(python3 ci/provisioning/toolchains/detect-c-standard.py --profile c23 --compiler "$(MSCONNECTOR_COMPILER_ID)")" || { rc="$$?"; if [ "$$rc" = "77" ]; then echo "SKIPPED: optional C23 check — compiler does not support c23 or c2x"; exit 0; fi; exit "$$rc"; }; \

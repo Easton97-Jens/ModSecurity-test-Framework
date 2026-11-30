@@ -334,6 +334,34 @@ REAL_BACKEND_CASES = (
         expected_transport_result="log_only",
         expected_backend_requests=1,
     ),
+    RealBackendCase(
+        name="p4_strict_abort",
+        request=http_request("GET", "/p4.txt"),
+        rules=(
+            'SecRule RESPONSE_BODY "@contains stock-p4-marker" '
+            '"id:9821005,phase:4,deny,status:403,log"',
+        ),
+        engine_request_limit=65536,
+        engine_request_limit_action="Reject",
+        engine_response_limit=65536,
+        engine_response_limit_action="Reject",
+        phase4_mode="strict",
+        # Stock forwards the declared entity before the EOS decision.  The
+        # observed abort cannot retract those already delivered bytes.
+        expected_status=200,
+        expected_body=b"stock-p4-marker",
+        expected_phase_sequence=("P1", "P2", "P3", "P4"),
+        expected_engine_decision="block",
+        expected_contract_action="deny",
+        expected_error_class="none",
+        expected_response_committed=True,
+        expected_engine_event="MSCONN_EVENT_ENGINE_DECISION",
+        expected_host_action_event="MSCONN_EVENT_PHASE4_LATE_INTERVENTION",
+        expected_rule_id="9821005",
+        expected_actual_action="abort_connection",
+        expected_transport_result="connection_aborted",
+        expected_backend_requests=1,
+    ),
 )
 
 
@@ -1179,6 +1207,9 @@ def _validate_event_action_metadata(engine_event: dict[str, object], event: dict
         if event.get("late_intervention") is not True or \
                 event.get("late_intervention_mode") != case.phase4_mode:
             raise RuntimeError("Stock lighttpd P4 event is missing late-intervention metadata")
+        if case.expected_actual_action == "abort_connection" and \
+                event.get("connection_aborted") is not True:
+            raise RuntimeError("Stock lighttpd Strict P4 event does not prove a connection abort")
     elif event.get("late_intervention") is not False:
         raise RuntimeError("Stock lighttpd pre-commit event is incorrectly marked late")
 
@@ -1554,12 +1585,12 @@ class CaseObservationError(RuntimeError):
 
 def follow_up_health(case: RealBackendCase, sidecar_port: int, case_root: Path,
                      backend_access_log: Path, baseline_backend_requests: int) -> str:
-    if case.name != "p4_safe_rate_limit":
+    if case.expected_phase_sequence[-1] != "P4" or case.expected_engine_event is None:
         return "not_run"
     status, body = exchange(sidecar_port, http_request("GET", _HEALTH_PATH),
                             case_root / "follow-up-client")
     if status != 200 or body != b"stock-backend-health":
-        raise RuntimeError("Stock lighttpd did not remain healthy after P4 Safe")
+        raise RuntimeError("Stock lighttpd did not remain healthy after P4 intervention")
     wait_for_backend_requests(
         backend_access_log, baseline_backend_requests + case.expected_backend_requests + 1
     )

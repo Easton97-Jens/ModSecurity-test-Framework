@@ -29,6 +29,7 @@ class RawRunCreationTests(unittest.TestCase):
         env = dict(os.environ, connector=connector, NO_CRS_ARTIFACT_PROFILE=profile,
                    CONNECTOR_ROOT=str(ROOT), RAW_DIR=str(raw or self.raw),
                    RUN_DIR=str(self.canonical), LOG_DIR=str(self.logs),
+                   STAGE_BUILD_ROOT=str((raw or self.raw) / "nginx-host-work"),
                    RESULTS_DIR=str((raw or self.raw) / "results"),
                    NO_CRS_PROTOCOL_CLIENT_ARTIFACT_DIR="")
         return subprocess.run(["sh", "-eu", "-c", "umask 077\n" + prefix + self.block],
@@ -40,6 +41,9 @@ class RawRunCreationTests(unittest.TestCase):
         self.assertEqual(self.raw.parent, self.raw_parent)
         self.assertEqual(stat.S_IMODE(self.raw.stat().st_mode), 0o711)
         self.assertEqual(self.raw.stat().st_uid, os.geteuid())
+        stage = self.raw / "nginx-host-work"
+        self.assertEqual(stat.S_IMODE(stage.stat().st_mode), 0o711)
+        self.assertEqual(stage.stat().st_uid, os.geteuid())
         self.assertEqual(stat.S_IMODE((self.raw / "results").stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(self.logs.stat().st_mode), 0o700)
         self.assertFalse(self.canonical.exists())
@@ -84,6 +88,7 @@ class RawRunCreationTests(unittest.TestCase):
                 result = self.run_boundary(connector, profile, raw)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(stat.S_IMODE(raw.stat().st_mode), 0o700)
+                self.assertFalse((raw / "nginx-host-work").exists())
 
     def test_symlink_child_and_ancestor_still_rejected(self):
         target = self.root / "target"

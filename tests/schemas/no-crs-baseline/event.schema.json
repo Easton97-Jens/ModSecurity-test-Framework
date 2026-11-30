@@ -177,7 +177,7 @@
     },
     "late_intervention_mode": {
       "type": "string",
-      "enum": ["minimal", "safe", "strict"]
+      "enum": ["off", "minimal", "safe", "strict"]
     },
     "content_type_scope": {
       "type": "string",

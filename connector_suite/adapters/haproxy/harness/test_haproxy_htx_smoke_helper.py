@@ -4,7 +4,9 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
+import contextlib
 import importlib.util
+import io
 from email.message import Message
 import json
 import os
@@ -88,6 +90,7 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
                 [str(RUNTIME_PATH)],
                 env={
                     **os.environ,
+                    "CONNECTOR_ROOT": str(connector_root()),
                     "FRAMEWORK_ROOT": str(root / "missing-framework"),
                     "HAPROXY_BIN": str(fake_haproxy),
                     "RUNTIME_ROOT": str(runtime_root),
@@ -99,6 +102,53 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
             )
             self.assertEqual(completed.returncode, 77)
             self.assertIn("Framework root is not an existing directory", completed.stderr)
+
+    def test_parent_version_contract_reaches_the_binary_dependency_guard(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [str(RUNTIME_PATH)],
+                env={
+                    **os.environ,
+                    "CONNECTOR_ROOT": str(connector_root()),
+                    "FRAMEWORK_ROOT": str(FRAMEWORK_ROOT_PATH),
+                    "PYTHON": sys.executable,
+                    "HAPROXY_BIN": str(root / "missing-haproxy"),
+                    "RUNTIME_ROOT": str(root / "runtime"),
+                    "BUILD_ROOT": str(root / "build"),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            self.assertEqual(completed.returncode, 77, completed.stderr)
+            self.assertIn("patched HAProxy binary is not executable", completed.stderr)
+            self.assertFalse((root / "runtime").exists())
+
+    def test_missing_parent_version_contract_is_a_harness_blocker(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [str(RUNTIME_PATH)],
+                env={
+                    **os.environ,
+                    "CONNECTOR_ROOT": str(root),
+                    "FRAMEWORK_ROOT": str(FRAMEWORK_ROOT_PATH),
+                    "PYTHON": sys.executable,
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            self.assertEqual(completed.returncode, 77, completed.stderr)
+            self.assertIn("HTX version contract parser is missing under CONNECTOR_ROOT", completed.stderr)
+            self.assertIn(str(root / "connectors/haproxy/htx-overlay/version_contract.py"), completed.stderr)
 
     def test_phase2_upstream_profile_is_isolated_from_ordinary_requests(self) -> None:
         self.assertEqual(
@@ -126,6 +176,66 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
         ):
             with self.subTest(key=key):
                 self.assertIn(key, runtime)
+
+    def test_selected_phase3_dispatch_executes_exactly_one_catalog_probe(self) -> None:
+        import subprocess
+
+        runtime = RUNTIME_PATH.read_text(encoding="utf-8")
+        dispatch = runtime.split('# Execute the selected catalog probe itself,', 1)[1]
+        dispatch = dispatch.split('run_case phase4_bodyless_eos', 1)[0]
+        dispatch = '# Execute the selected catalog probe itself,' + dispatch
+        for selected, expected in (
+            ("phase3_deny_before_commit", "phase3_deny_before_commit"),
+            ("phase3_original_and_visible_status", "phase3_deny_before_commit"),
+            ("phase3_deny_before_commit phase3_original_and_visible_status", "phase3_deny_before_commit"),
+            ("not_phase3_deny_before_commit", "phase3_403"),
+            ("", "phase3_403"),
+        ):
+            with self.subTest(selected=selected):
+                completed = subprocess.run(
+                    ["sh", "-eu", "-c", 'run_case() { printf "%s\\n" "$1"; }\n' + dispatch],
+                    env={**os.environ, "NO_CRS_SELECTED_CASE_IDS": selected},
+                    text=True, capture_output=True, check=False,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(completed.stdout.splitlines(), [expected])
+        self.assertEqual(
+            HELPER.upstream_profile("/no-crs/full-lifecycle/response-header-deny"),
+            ("phase3", "block", HELPER.UPSTREAM_OK_BODY),
+        )
+
+    def test_selected_phase3_event_reports_its_native_decision_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            decision = root / "haproxy.stderr.log"
+            events = root / "events.jsonl"
+            decision.write_text(
+                "modsecurity-htx: response-header intervention observed; "
+                "transaction_id=haproxy-htx-2 phase=3 status=403 "
+                "rule_id=1100201 action=deny\n", encoding="utf-8",
+            )
+            captured = io.StringIO()
+            with contextlib.redirect_stdout(captured):
+                self.assertEqual(HELPER.write_event(
+                    str(root), str(events), "phase3_deny_before_commit", str(decision),
+                    3, 1100201, 403, "enforced_reply", 200, True,
+                ), 0)
+            self.assertEqual(captured.getvalue(), "haproxy-htx-2\n")
+            event = json.loads(events.read_text(encoding="utf-8"))
+            self.assertEqual(event["case"], "phase3_deny_before_commit")
+            self.assertEqual(event["transaction_id"], "haproxy-htx-2")
+            self.assertEqual(event["original_http_status"], 200)
+            self.assertEqual(event["visible_http_status"], 403)
+            self.assertIs(event["headers_sent"], False)
+            self.assertIs(event["response_committed"], False)
+            for original_status in (None, 403):
+                with self.subTest(original_status=original_status):
+                    with self.assertRaisesRegex(ValueError, "original upstream status"):
+                        HELPER.write_event(
+                            str(root), str(events), "phase3_deny_before_commit", str(decision),
+                            3, 1100201, 403, "enforced_reply", original_status,
+                        )
+            self.assertEqual(len(events.read_text().splitlines()), 1)
 
     def test_bodyless_eos_controls_are_observation_only(self) -> None:
         runtime = RUNTIME_PATH.read_text(encoding="utf-8")

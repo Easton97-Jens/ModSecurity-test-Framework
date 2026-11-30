@@ -198,6 +198,39 @@ class HaproxyCombinedSpopHtxHarnessContractTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("unexpected physical connector/protocol error", result.stderr)
 
+    def test_connector_root_is_explicit_and_validated_before_runtime_creation(self) -> None:
+        env = os.environ.copy()
+        for key in tuple(env):
+            if key == "CONNECTOR_ROOT" or key.startswith("COMBINED_SPOP_HTX_"):
+                del env[key]
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = Path(directory) / "runtime"
+            env["COMBINED_SPOP_HTX_RUNTIME_ROOT"] = str(runtime)
+            for root, message in (
+                    (None, "CONNECTOR_ROOT must be explicitly set"),
+                    (str(Path(directory) / "missing"), "CONNECTOR_ROOT is not an existing directory"),
+                    (directory, "HAProxy connector directory is missing under CONNECTOR_ROOT")):
+                with self.subTest(root=root):
+                    selected = env.copy()
+                    if root is not None:
+                        selected["CONNECTOR_ROOT"] = root
+                    result = subprocess.run(["sh", str(RUNNER)], env=selected,
+                                            text=True, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 77, result.stderr)
+                    self.assertIn(message, result.stderr)
+                    self.assertFalse(runtime.exists())
+
+    def test_connector_root_is_canonicalized_before_dependency_checks(self) -> None:
+        env = os.environ.copy()
+        for key in tuple(env):
+            if key.startswith("COMBINED_SPOP_HTX_"):
+                del env[key]
+        env["CONNECTOR_ROOT"] = str(ROOT) + "/./"
+        result = subprocess.run(["sh", str(RUNNER)], env=env,
+                                text=True, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 77, result.stderr)
+        self.assertIn("COMBINED_SPOP_HTX_RUNTIME_ROOT must be explicitly set", result.stderr)
+
     def test_runner_is_shell_syntax_valid(self) -> None:
         result = subprocess.run(
             ["sh", "-n", str(RUNNER)], check=False, capture_output=True, text=True

@@ -4,7 +4,6 @@ set -eu
 
 connector=${1:?connector is required}
 evidence_stage=${2:-no_crs_baseline}
-SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 PYTHON=${PYTHON:-python3}
@@ -348,8 +347,17 @@ fi
 
 # Selection must describe the same downstream the NGINX harness will use.
 # Preserve its existing HTTP/1 default; an enhanced build profile alone does
-# not select H2/H3. Other connectors and generic plans retain "any".
+# not select H2/H3. The named Apache H1 profile binds HTTP/1 explicitly;
+# other connectors and generic plans retain "any".
 selection_downstream_protocol=any
+selection_profile=${NO_CRS_SELECTION_PROFILE:-full_catalog}
+if [ "$selection_profile" = apache_h1_v1 ]; then
+    if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != apache:full_lifecycle:no_crs_baseline ]; then
+        echo "FAIL: apache_h1_v1 requires Apache full-lifecycle H1" >&2
+        exit 1
+    fi
+    selection_downstream_protocol=http1
+fi
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}
     nginx_protocol_profile=${NGINX_PROTOCOL_PROFILE:-h1}
@@ -455,6 +463,12 @@ CANONICAL_HOST_LOG=$CONNECTOR_LOG_ROOT/host.canonical.log
 FIRST_BYTE_EVIDENCE=$CONNECTOR_RUN_ROOT/first-byte-evidence.json
 FIRST_BYTE_EVIDENCE_SOURCE=${FIRST_BYTE_EVIDENCE_SOURCE:-}
 STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$FIRST_BYTE_EVIDENCE
+if [ "$connector" = haproxy ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
+    # The HTX host owns only its runtime subtree. Publish there first; the
+    # canonical source checks below admit and copy the completed observation.
+    STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$STAGE_RUNTIME_ROOT/first-byte-evidence.json
+    FIRST_BYTE_EVIDENCE_SOURCE=$STAGE_FIRST_BYTE_EVIDENCE_OUTPUT
+fi
 if [ "$connector" = lighttpd ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     # The Lighttpd harness owns only its dedicated smoke root and correctly
     # rejects a parent-run output.  Keep its host-produced source inside that
@@ -598,6 +612,9 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     # use an exclusive leaf mkdir so an existing run is never reused/chmodded.
     mkdir -p "$(dirname "$RAW_DIR")"
     mkdir -m 0711 "$RAW_DIR"
+    # The authority helper otherwise creates this ancestor as 0700.
+    # The worker needs traversal here for its own private state and logs.
+    mkdir -m 0711 "$STAGE_BUILD_ROOT"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 else
     mkdir -p "$RAW_DIR" "$LOG_DIR" "$RESULTS_DIR"
@@ -639,6 +656,7 @@ export RUNTIME_COMPONENT_ENV_SNAPSHOT
     --evidence-stage "$evidence_stage" \
     --artifact-profile "$NO_CRS_ARTIFACT_PROFILE" \
     --downstream-protocol "$selection_downstream_protocol" \
+    --selection-profile "$selection_profile" \
     --output "$PLAN"
 if [ "${ON_DEMAND_TESTS:-0}" != 1 ]; then
     "$PYTHON" - "$CONNECTOR_ROOT" "$PLAN" "$connector" "$evidence_stage" <<'ACTIVE_PLAN'
@@ -722,6 +740,7 @@ fi
     --evidence-stage "$evidence_stage" \
     --artifact-profile "$NO_CRS_ARTIFACT_PROFILE" \
     --downstream-protocol "$selection_downstream_protocol" \
+    --selection-profile "$selection_profile" \
     --host-profile "${FULL_LIFECYCLE_HOST_PROFILE:-default}" \
     --executed-target "$executed_target" \
     --host-version not_provisioned \
@@ -731,6 +750,12 @@ prepare_nginx_native_authority
 
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 set +e
+if [ "$connector" = apache ]; then
+    # Batch Off/Safe/Strict cases use the same paused-upstream contract as the
+    # separate first-byte child. Bind controls to this canonical raw run.
+    SYNCHRONIZED_UPSTREAM_CONTROL_ROOT=$CONNECTOR_RUN_ROOT
+    export SYNCHRONIZED_UPSTREAM_CONTROL_ROOT
+fi
 env \
 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
@@ -846,6 +871,8 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
                 native_first_byte_rc=0
                 env \
                 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
+                CONNECTOR_REVISION="$CONNECTOR_REVISION" \
+                NO_CRS_RUN_ID="$NO_CRS_RUN_ID" \
                 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
                 VERIFIED_RUN_ROOT="$CANONICAL_VERIFIED_RUN_ROOT" \
                 BUILD_ROOT="$STAGE_BUILD_ROOT" \

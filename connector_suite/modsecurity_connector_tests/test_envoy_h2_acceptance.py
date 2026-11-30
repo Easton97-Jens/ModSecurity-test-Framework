@@ -1,6 +1,8 @@
 """Corruption controls for the opt-in real Envoy HTTP/2 evidence join."""
 from copy import deepcopy
+import hashlib
 import importlib.util
+from io import BytesIO
 from pathlib import Path
 import os
 import tempfile
@@ -14,6 +16,23 @@ SPEC.loader.exec_module(ADAPTER)
 
 
 class EnvoyH2AcceptanceTests(unittest.TestCase):
+    def test_upstream_reads_legitimate_streamed_and_buffered_entities(self):
+        body = ADAPTER.P2_ALLOW_BODY
+        for headers, encoded in (
+            ({"content-length": str(len(body))}, body),
+            ({"transfer-encoding": "chunked"}, b"A\r\n" + body[:10] + b"\r\n10\r\n" + body[10:] + b"\r\n0\r\n\r\n"),
+        ):
+            handler = object.__new__(ADAPTER.Handler)
+            handler.headers = headers
+            handler.rfile = BytesIO(encoded)
+            self.assertEqual(handler.read_request_body(), body)
+        for encoded in (b"401\r\n", b"2\r\na", b"0\r\nX: y\r\n\r\n"):
+            handler = object.__new__(ADAPTER.Handler)
+            handler.headers = {"transfer-encoding": "chunked"}
+            handler.rfile = BytesIO(encoded)
+            with self.assertRaises(ValueError):
+                handler.read_request_body()
+
     def fixture(self, case="phase2"):
         access, completion, requests = [], [], []
         denied = case in ("phase1", "phase2", "phase3")
@@ -22,7 +41,7 @@ class EnvoyH2AcceptanceTests(unittest.TestCase):
             status = 403 if role == "target" and denied else 200
             access.append({"transaction_id": transaction, "protocol": "HTTP/2", "connection_id": "7",
                            "stream_id": str(stream), "status": str(status)})
-            size = 26 if role == "target" and case == "phase2" else 0
+            size = 26 if role == "target" and case in ("phase2", "phase2_allow") else 0
             requests.append({"stream_id": stream, "transaction_id": transaction, "path": f"/{case}/{role}",
                              "method": "POST" if size else "GET", "body_bytes": size})
             completion.append({"transaction_id": transaction, "rule_evaluation": "libmodsecurity", "request_body_bytes": size,
@@ -30,13 +49,16 @@ class EnvoyH2AcceptanceTests(unittest.TestCase):
         body = 33 if case.startswith("phase4") else (6 if case in ("client_cancel", "upstream_reset") else (0 if denied else 10))
         wire = {"alpn": "h2", "tls_verified": True, "tls_version": "TLSv1.3", "requests": requests,
                 "body_bytes": {"1": 10, "3": body, "5": 10},
+                "body_sha256": {str(stream): hashlib.sha256(b"first\n" + (b"no-crs-response-body-marker" if stream == 3 and case.startswith("phase4") else b"end\n")).hexdigest() for stream in (1, 3, 5)},
                 "terminal": {str(stream): {"type": 0, "flags": 1} for stream in (1, 3, 5)},
                 "status": {"1": 200, "3": 403 if denied else 200, "5": 200},
                 "frames": [{"type": "native_completion_observed", "transaction_id": f"envoy-h2-{case}-target", "peer_held": True,
                             "target_eos_held": case == "client_cancel", "monotonic_ns": 30}]}
-        if case in ("phase4_safe", "phase4_strict", "client_cancel", "upstream_reset"):
+        if case in ("phase4_safe", "phase4_off", "phase4_strict", "client_cancel", "upstream_reset"):
             wire["frames"].extend(({"type": 0, "stream_id": 3, "size": 6, "monotonic_ns": 10},
                                    {"type": "first_byte_before_eos", "peer_held": True, "target_eos_held": True, "monotonic_ns": 20}))
+        if case == "phase4_off":
+            completion[1]["late_action"] = "none"
         if case == "phase4_safe":
             completion[1]["late_action"] = "log_only"
         if case == "phase4_strict":
@@ -161,6 +183,31 @@ class EnvoyH2AcceptanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ADAPTER.validate_case(*args)
 
+    def test_additional_envoy_cases_require_body_and_digest(self):
+        for case in ("phase2_allow", "phase4_off"):
+            args = self.fixture(case)
+            self.assertEqual(ADAPTER.validate_case(*args)["status"], "PASS")
+            args[1]["body_sha256"]["3"] = "0" * 64
+            with self.assertRaises(ValueError):
+                ADAPTER.validate_case(*args)
+        args = self.fixture("phase2_allow")
+        args[3][1]["request_body_bytes"] = 0
+        with self.assertRaises(ValueError):
+            ADAPTER.validate_case(*args)
+
+    def test_passive_sentinel_rejects_wrong_retained_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log = root / "service.log"
+            row = "Warning `RESPONSE_BODY' [id \"1100399\"] [unique_id \"target\"] [uri \"/phase4_off/target\"]\n"
+            log.write_text(row)
+            ADAPTER.validate_passive_sentinel(root, "target", "phase4_off")
+            with self.assertRaises(ValueError):
+                ADAPTER.validate_passive_sentinel(root, "foreign", "phase4_off")
+            log.write_text(row + row)
+            with self.assertRaises(ValueError):
+                ADAPTER.validate_passive_sentinel(root, "target", "phase4_off")
+
     def raw_probe(self, chunks):
         from tests.runners.native_h2_probe import StatusDecoder, WireClient
         class RecordedSocket:
@@ -181,6 +228,7 @@ class EnvoyH2AcceptanceTests(unittest.TestCase):
             for _ in range(3): client.poll()
             self.assertEqual(client.status, {1: 200})
             self.assertEqual(client.bytes, {1: 5})
+            self.assertEqual(client.body_hashes[1].hexdigest(), hashlib.sha256(b"probe").hexdigest())
             self.assertEqual(client.terminal[1]["type"], 0)
             self.assertEqual(client.terminal[1]["flags"], 1)
             self.assertEqual(client.socket.sent[0], ADAPTER.frame(4, 1, 0))

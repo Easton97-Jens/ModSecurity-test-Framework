@@ -176,6 +176,25 @@ def _client_lifetime(rows, events, path, protocol):
     require(type(start) is int and type(end) is int and 0 < start < end, "client monotonic lifetime required")
     require(ended[0].get("http_version") == (30 if protocol == "h3" else 3), "client protocol fallback")
     connection = ended[0].get("conn_id")
+    if protocol == "h2" and type(connection) is int and connection == -1:
+        # libcurl may detach a completed transfer from its still-live connection.
+        # Retain only an independently recorded opening of this exact stream.
+        openings = [row for row in events
+                    if row.get("event") == "debug_observation" and "stream_id" in row]
+        require(len(openings) == 1, "detached transfer requires one observed stream opening")
+        opening = openings[0]
+        stream = ended[0].get("stream_id")
+        require(type(stream) is int and stream >= 0 and opening.get("stream_id") == stream,
+                "detached transfer stream differs from its observed opening")
+        witness = opening.get("observation")
+        require(isinstance(witness, str) and re.search(
+                    r"\[HTTP/2\]\s*\[" + str(stream) + r"\] OPENED stream(?:\s|$)", witness),
+                "detached transfer lacks an original HTTP/2 stream-opening witness")
+        observed = opening.get("monotonic_ns")
+        require(type(observed) is int and start <= observed < end
+                and rows.index(begun[0]) < rows.index(opening) < rows.index(ended[0]),
+                "detached transfer opening is outside its request lifetime")
+        connection = opening.get("conn_id")
     require(type(connection) is int and connection >= 0, "actual libcurl connection identity required")
     return start, end, ended[0], connection
 
@@ -193,17 +212,58 @@ def _client_stream(events, start, end, connection):
     return stream, min(observed_times)
 
 
-def _client_reset(events, name, scenario, protocol, stream, completion):
+def _received_h2_reset(events, stream, connection, code, reset_source):
+    frames = [row for row in events if "reset_observation" in row]
+    require(len(frames) == 1, "one received HTTP/2 RST_STREAM frame required")
+    frame = frames[0]
+    expected = f"[HTTP/2] [{stream}] <- FRAME[RST_STREAM, len=4, flags=0, error={code}]"
+    require(frame.get("event") == "debug_observation"
+            and frame.get("reset_observation") == expected
+            and type(frame.get("reset_stream_id")) is int and frame["reset_stream_id"] == stream
+            and type(frame.get("reset_error_code")) is int and frame["reset_error_code"] == code
+            and type(frame.get("conn_id")) is int and frame["conn_id"] == connection,
+            "received HTTP/2 reset frame identity mismatch")
+    opening = next(row for row in events if row.get("event") == "debug_observation"
+                   and row.get("stream_id") == stream)
+    require(type(frame.get("monotonic_ns")) is int
+            and opening["monotonic_ns"] <= frame["monotonic_ns"] <= reset_source["monotonic_ns"]
+            and events.index(opening) < events.index(frame) < events.index(reset_source),
+            "received HTTP/2 reset frame must precede its stream error")
+
+
+def _client_reset_code(witness, name, scenario, protocol, stream, completion):
+    needs_frame = False
+    witness = witness if isinstance(witness, str) else ""
+    match = re.fullmatch(r"HTTP/([23]) stream (\d+) reset by server \(error (0x[0-9a-fA-F]+) [A-Z0-9_]+\)",
+                         witness)
+    modern = re.fullmatch(r"HTTP/2 stream (\d+) was not closed cleanly: [A-Z0-9_]+ \(err (\d+)\)", witness)
+    require(name == "target" and scenario in {"strict", "upstream-reset"}
+            and (match is not None or modern is not None),
+            "unexpected client failure or reset identity mismatch")
+    if match is not None:
+        require(int(match[1]) == (3 if protocol == "h3" else 2) and int(match[2]) == stream,
+                "server reset protocol or stream mismatch")
+        code = int(match[3], 16)
+    else:
+        require(protocol == "h2" and int(modern[1]) == stream and completion.get("curl_code") == 92,
+                "HTTP/2 stream error attribution mismatch")
+        code = int(modern[2])
+        needs_frame = True
+    require(0 < code <= 0xffffffff, "nonzero HTTP/2 or HTTP/3 reset code required")
+    return code, needs_frame
+
+
+def _client_reset(events, name, scenario, protocol, stream, completion, connection):
     failures = [row for row in events if row.get("debug_failure")]
     reset_witnesses = []
     reset_source = None
+    needs_frame = False
+    reset_codes = set()
     for row in failures:
-        match = re.fullmatch(r"HTTP/([23]) stream (\d+) reset by server \(error (0x[0-9a-fA-F]+) [A-Z0-9_]+\)",
-                             row["debug_failure"] if isinstance(row["debug_failure"], str) else "")
-        require(name == "target" and scenario in {"strict", "upstream-reset"} and match is not None
-                and int(match[1]) == (3 if protocol == "h3" else 2)
-                and int(match[2]) == stream and int(match[3], 16) > 0,
-                "unexpected client failure or reset identity mismatch")
+        code, frame_required = _client_reset_code(
+            row["debug_failure"], name, scenario, protocol, stream, completion)
+        needs_frame = needs_frame or frame_required
+        reset_codes.add(code)
         if row.get("event") == "debug_observation":
             reset_witnesses.append(row["debug_failure"])
             reset_source = row
@@ -211,6 +271,11 @@ def _client_reset(events, name, scenario, protocol, stream, completion):
         require(len(reset_witnesses) == 1 and completion.get("error") in reset_witnesses
                 and completion.get("debug_failure") in reset_witnesses,
                 "reset scenario requires original libcurl server-reset witness")
+        require(len(reset_codes) == 1, "conflicting client reset error codes")
+    frames = [row for row in events if "reset_observation" in row]
+    if needs_frame or frames:
+        require(protocol == "h2" and reset_source is not None, "unexpected received reset frame")
+        _received_h2_reset(events, stream, connection, next(iter(reset_codes)), reset_source)
     return reset_source
 
 
@@ -262,12 +327,16 @@ def _client(rows, paths, protocol, scenario):
         connections[name] = connection
         stream, opened[name] = _client_stream(events, start, end, connection)
         streams[name] = stream
-        observed_reset = _client_reset(events, name, scenario, protocol, stream, completion)
+        observed_reset = _client_reset(events, name, scenario, protocol, stream, completion, connection)
         if observed_reset is not None:
             reset_source = observed_reset
         alpn = [row["alpn"] for row in events if "alpn" in row]
         require(not alpn if protocol == "h2c" else not alpn or set(alpn) == {protocol}, "client ALPN mismatch")
         _client_cancellation(events, name, scenario, completion)
+    if protocol == "h2":
+        require(any(row.get("event") == "debug_observation" and row.get("alpn") == "h2"
+                    and row.get("name") in paths for row in rows),
+                "client TLS connection requires an observed ALPN h2 negotiation")
     _client_overlap(rows, paths, connections, streams, starts, ends, opened)
     if scenario in {"strict", "upstream-reset"}:
         _client_reset_overlap(rows, reset_source, opened, ends)

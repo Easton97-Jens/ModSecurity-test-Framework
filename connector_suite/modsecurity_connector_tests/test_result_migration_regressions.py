@@ -444,6 +444,7 @@ class ResultMigrationRegressions(unittest.TestCase):
                         "APACHE_CASE_OUTPUT_ROOT": str(root), "APACHE_LOG_DIR_LABEL": "LOG_DIR",
                         "APACHE_RESULTS_DIR_LABEL": "RESULTS_DIR", "BASE_PORT": "19000",
                         "MSCONNECTOR_SMOKE_STAGE": "minimal", "MSCONNECTOR_SMOKE_STAGE_BOUNDED_SOAK": "soak",
+                        "MSCONNECTOR_FULL_LIFECYCLE_SYNC": "0", "MSCONNECTOR_PHASE4_SYNC_EXPECTATION": "first_byte",
                         "NGINX_DOCROOT_PROJECTION": "0", "NGINX_DOCROOT_PROJECTION_ROOT": str(root / "projection"),
                         "PYTHON_BIN": sys.executable,
                         "OBSERVED_TRANSPORT_HTTP_STATUS": "http_status",

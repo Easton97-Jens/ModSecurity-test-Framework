@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 
-PATH = connector_root() / "connectors/haproxy/harness/i12_spop_wire.py"
+PATH = source_path("connectors/haproxy/harness/i12_spop_wire.py")
 WIRE = load_source(PATH)
 CASE_SPEC = importlib.util.spec_from_file_location("i12_spop_cases", PATH.with_name("i12_spop_cases.py"))
 CASES = importlib.util.module_from_spec(CASE_SPEC)

@@ -333,6 +333,8 @@ BODY_SENTINELS = (
     "no-crs-response-body-marker",
 )
 PHASE4_EXPECTED_RESULTS = {
+    "apache_off_sentinel",
+    "apache_off_deny",
     "rule_observed",
     "deny_before_commit",
     "late_intervention_log_only",
@@ -391,9 +393,11 @@ RESPONSE_BODY_ENFORCEMENT_CASE_IDS = frozenset(
 )
 
 
-def response_body_enforcement_verified(pass_ids: Iterable[str]) -> bool:
+def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | None = None) -> bool:
     """Require a disruptive Phase-4 outcome, not rule observation alone."""
 
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        return "phase4_deny_after_commit_abort_strict" in pass_ids
     return bool(RESPONSE_BODY_ENFORCEMENT_CASE_IDS.intersection(pass_ids))
 
 
@@ -565,7 +569,7 @@ CLEANUP_REASONS = {
     "client_cancel", "upstream_disconnect", "correlation_missing", "correlation_expired",
     "correlation_mismatch", "cleanup_incomplete",
 }
-LATE_INTERVENTION_MODES = {"minimal", "safe", "strict"}
+LATE_INTERVENTION_MODES = {"off", "minimal", "safe", "strict"}
 CONTENT_TYPE_SCOPES = {"in_scope", "out_of_scope", "missing"}
 BODY_LIMIT_OUTCOMES = {"at_limit", "over_limit", "process_partial", "reject"}
 # Keep this historical vocabulary stable.  It is deliberately not extended
@@ -1113,7 +1117,7 @@ def validate_catalog(catalog: Mapping[str, Any]) -> list[str]:
     phase4_contracts = {
         "phase4_rule_observed": (
             "rule_observed",
-            {"response_body_buffered", "phase4", "phase4_rule_evaluation", "event_jsonl"},
+            {"phase4", "phase4_rule_evaluation", "event_jsonl"},
             {"event", "message_id", "rule_id", "phase"},
             None,
         ),
@@ -1373,6 +1377,15 @@ def _validate_catalog_transport_hardening(
 def _validate_catalog_case_declarations(
     case: Mapping[str, Any], prefix: str, errors: list[str],
 ) -> None:
+    connectors = case.get("connectors")
+    valid_connector_names = (
+        isinstance(connectors, list) and bool(connectors)
+        and all(isinstance(name, str) and name in CONNECTORS for name in connectors)
+    )
+    if "connectors" in case and (
+        not valid_connector_names or len(set(connectors)) != len(connectors)
+    ):
+        errors.append(f"{prefix}: connectors must be a nonempty unique known connector list")
     if case.get("connector_applicability") != "capability_driven":
         errors.append(f"{prefix}: connector_applicability must be capability_driven")
     if case.get("unsupported_behavior") != "UNSUPPORTED":
@@ -1690,8 +1703,60 @@ def validate_selection_profile(
         )
 
 
-def selected_catalog_cases(catalog: Mapping[str, Any], evidence_stage: str) -> list[dict[str, Any]]:
+DEFAULT_SELECTION_PROFILE = "full_catalog"
+APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
+SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE)
+APACHE_H1_CASE_IDS = frozenset({
+    "apache_phase4_off_sentinel", "apache_phase4_off_deny",
+    "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
+    "transaction_id_present", "transaction_id_generated_or_fallback",
+    "deny_request_body_marker_403", "multiple_headers", "duplicate_header_names",
+    "empty_header_value", "case_insensitive_header_name", "log_only", "redirect_if_supported",
+    "phase3_deny_before_commit", "phase3_redirect_before_commit",
+    "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
+    "phase4_deny_after_commit_abort_strict",
+    "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering",
+})
+APACHE_H1_DIAGNOSTIC_CASE_IDS = frozenset({
+    "phase4_rule_observed", "phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort",
+})
+
+
+def selection_profile(payload: Mapping[str, Any]) -> str:
+    profile = str(payload.get("selection_profile", DEFAULT_SELECTION_PROFILE))
+    if profile not in SELECTION_PROFILES:
+        raise ContractError(f"invalid selection profile: {profile!r}")
+    return profile
+
+
+def validate_named_selection(
+    profile: str, connector: str, evidence_stage: str,
+    artifact_profile: str, downstream_protocol: str,
+) -> None:
+    selection_profile({"selection_profile": profile})
+    if profile == APACHE_H1_SELECTION_PROFILE and (
+        connector != "apache" or evidence_stage != "no_crs_baseline"
+        or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE
+        or downstream_protocol != "http1"
+    ):
+        raise ContractError("apache_h1_v1 requires Apache full_lifecycle/no_crs_baseline over http1")
+
+
+def validate_selection_host_profile(profile: str, host_profile: str) -> None:
+    if profile == APACHE_H1_SELECTION_PROFILE and host_profile != "native-httpd-module":
+        raise ContractError("apache_h1_v1 requires the native-httpd-module host profile")
+
+
+def selected_catalog_cases(
+    catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
+) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        selected = [case for case in cases if case["case_id"] in APACHE_H1_CASE_IDS]
+        if (len(selected) != len(APACHE_H1_CASE_IDS)
+                or {case["case_id"] for case in selected} != APACHE_H1_CASE_IDS):
+            raise ContractError("catalog is missing an apache_h1_v1 obligation")
+        return selected
     if evidence_stage == "minimal_runtime_smoke":
         return [case for case in cases if case["case_id"] in MINIMAL_RUNTIME_CASE_IDS]
     return cases
@@ -1935,17 +2000,26 @@ def select_catalog_case(
         required_protocol and downstream_protocol != "any"
         and downstream_protocol != required_protocol
     )
+    connector_mismatch = "connectors" in case and connector not in case["connectors"]
+    if connector_mismatch:
+        selected_status = "NOT_APPLICABLE"
+        selected_reason = f"requires connector {case['connectors']}"
+    elif protocol_mismatch:
+        selected_status = "NOT_APPLICABLE"
+        selected_reason = (
+            f"requires downstream {required_protocol}; selected {downstream_protocol}"
+        )
+    else:
+        selected_status = selection_status_for_states(states)
+        selected_reason = selection_reason(states, capabilities)
     selection = {
         "case_id": case["case_id"],
         "group": case.get("group", ""),
         "phase": case["phase"],
         "required_capabilities": required,
         "required_capability_states": states,
-        "selection_status": "NOT_APPLICABLE" if protocol_mismatch else selection_status_for_states(states),
-        "selection_reason": (
-            f"requires downstream {required_protocol}; selected {downstream_protocol}"
-            if protocol_mismatch else selection_reason(states, capabilities)
-        ),
+        "selection_status": selected_status,
+        "selection_reason": selected_reason,
         "runner_case": case.get("runner_case"),
     }
     invocation = config_invocation_for_case(case, connector or "")
@@ -1967,11 +2041,15 @@ def select_cases(
     evidence_stage: str = "no_crs_baseline",
     artifact_profile: str = DEFAULT_ARTIFACT_PROFILE,
     downstream_protocol: str = "any",
+    selection_profile_name: str = DEFAULT_SELECTION_PROFILE,
 ) -> dict[str, Any]:
     if downstream_protocol not in DOWNSTREAM_PROTOCOLS:
         raise ContractError(f"invalid downstream protocol: {downstream_protocol!r}")
     artifact_profile = normalize_artifact_profile(artifact_profile)
     validate_selection_profile(catalog, evidence_stage, artifact_profile)
+    validate_named_selection(
+        selection_profile_name, connector, evidence_stage, artifact_profile, downstream_protocol,
+    )
     if (
         connector == "nginx"
         and artifact_profile == FULL_LIFECYCLE_ARTIFACT_PROFILE
@@ -1989,7 +2067,7 @@ def select_cases(
         errors.extend(json_schema_errors(catalog, schema, root_schema=schema, location="catalog"))
         if errors:
             raise ContractError("; ".join(errors))
-    cases = selected_catalog_cases(catalog, evidence_stage)
+    cases = selected_catalog_cases(catalog, evidence_stage, selection_profile_name)
     selections = [
         select_catalog_case(case, capabilities, downstream_protocol, connector) for case in cases
     ]
@@ -2011,6 +2089,7 @@ def select_cases(
         "evidence_stage": evidence_stage,
         "artifact_profile": artifact_profile,
         "downstream_protocol": downstream_protocol,
+        "selection_profile": selection_profile_name,
         "capability_manifest": str(manifest.get("source_path") or ""),
         "generated_at": utc_now(),
         "counts": {name: counts.get(name, 0) for name in SELECTION_STATUSES},
@@ -2029,6 +2108,7 @@ def plan_semantics(plan: Mapping[str, Any]) -> dict[str, Any]:
             plan.get("artifact_profile") or DEFAULT_ARTIFACT_PROFILE
         ),
         "downstream_protocol": str(plan.get("downstream_protocol") or "any"),
+        "selection_profile": selection_profile(plan),
         "counts": plan.get("counts"),
         "cases": plan.get("cases"),
     }
@@ -2057,7 +2137,7 @@ def validate_plan_against_capabilities(
 ) -> None:
     expected = select_cases(
         connector, manifest, catalog, evidence_stage, artifact_profile,
-        downstream_protocol,
+        downstream_protocol, selection_profile(plan),
     )
     if not plans_have_matching_semantics(plan, expected):
         raise ContractError(
@@ -2169,10 +2249,14 @@ def init_plan(
     host_profile: str,
 ) -> dict[str, Any]:
     downstream_protocol = str(getattr(args, "downstream_protocol", "any"))
+    profile = str(getattr(args, "selection_profile", DEFAULT_SELECTION_PROFILE))
+    validate_selection_host_profile(profile, host_profile)
     if args.plan:
         plan = load_json(args.plan)
         if not isinstance(plan, dict) or plan.get("connector") != args.connector:
             raise ContractError("plan is invalid or belongs to another connector")
+        if selection_profile(plan) != profile:
+            raise ContractError("plan and requested selection profiles differ")
         validate_plan_against_capabilities(
             plan, args.connector, capabilities, catalog, args.evidence_stage,
             artifact_profile, downstream_protocol,
@@ -2180,11 +2264,12 @@ def init_plan(
     else:
         plan = select_cases(
             args.connector, capabilities, catalog, args.evidence_stage,
-            artifact_profile, downstream_protocol,
+            artifact_profile, downstream_protocol, profile,
         )
     # A legacy external plan may predate artifact profiles. It is valid only
     # as an input to init; every persisted canonical artifact is explicit.
     plan["artifact_profile"] = artifact_profile
+    plan["selection_profile"] = profile
     plan["host_profile"] = host_profile
     return plan
 
@@ -2250,6 +2335,7 @@ def init_run(args: argparse.Namespace) -> int:
         "python_version": platform.python_version(),
         "evidence_stage": args.evidence_stage,
         "artifact_profile": artifact_profile,
+        "selection_profile": selection_profile(plan),
         "ruleset": "no-crs-baseline",
         "rules_sha256": sha256_file(RULES_PATH),
         "catalog_sha256": sha256_file(CATALOG_PATH),
@@ -2269,6 +2355,7 @@ def init_run(args: argparse.Namespace) -> int:
         "run_id": args.run_id,
         "evidence_stage": args.evidence_stage,
         "artifact_profile": artifact_profile,
+        "selection_profile": selection_profile(plan),
         "ruleset": "no-crs-baseline",
         "status": "NOT_EXECUTED",
         "started_at": utc_now(),
@@ -4118,6 +4205,37 @@ PHASE4_PASS_VALIDATORS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]
 }
 
 
+def apache_off_sentinel_final_event_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]],
+) -> None:
+    proof = record["apache_off_proof"]
+    witness = json.loads(Path(proof["files"]["phase4"]).read_bytes())
+    final_events = (*events, *((matching_event,) if matching_event is not None else ()))
+    for event in final_events:
+        if (event.get("uri") == proof["uri"]
+                or event.get("transaction_id") == witness["transaction_id"]):
+            raise ValueError("Apache off sentinel has a contradictory final target event")
+
+
+def apache_off_pass_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]], expected_result: str,
+) -> list[str]:
+    from modsecurity_connector_ci.lib.apache_off_proof import verify
+    try:
+        if record.get("connector") != "apache" or record.get("live_executed") is not True:
+            raise ValueError("Apache off proof requires live Apache")
+        verify(record.get("apache_off_proof", {}), case_id=str(record.get("case_id")),
+               run_id=str(record.get("run_id")), allow_collector_projection=True,
+               source_revision=record.get("source_revision"))
+        if expected_result == "apache_off_sentinel":
+            apache_off_sentinel_final_event_errors(record, matching_event, events)
+    except (ValueError, OSError, TypeError, KeyError) as exc:
+        return [f"Apache off proof invalid: {exc}"]
+    return []
+
+
 def phase4_pass_errors(
     record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
     runtime_evidence_errors: Sequence[str] = (),
@@ -4139,6 +4257,9 @@ def phase4_pass_errors(
     )
     errors.extend(pair_errors)
     if expected_result not in PHASE4_EXPECTED_RESULTS:
+        return errors
+    if expected_result in {"apache_off_sentinel", "apache_off_deny"}:
+        errors.extend(apache_off_pass_errors(record, matching_event, events, expected_result))
         return errors
     expected_rule_id = optional_int(record.get("expected_rule_id"))
     if record.get("live_executed") is not True:
@@ -4489,7 +4610,61 @@ def configtest_receipt_errors(
     errors.extend(forbidden_payload_errors(receipt, "configuration receipt"))
     errors.extend(configtest_receipt_identity_errors(record, case, connector, integration_mode, receipt, invocation))
     errors.extend(configtest_receipt_observation_errors(record, receipt, invocation))
+    errors.extend(configtest_native_invocation_errors(record, receipt))
     return errors
+
+
+def configtest_native_invocation_errors(
+    record: Mapping[str, Any], receipt: Mapping[str, Any],
+) -> list[str]:
+    """Check retained process metadata against the receipt and captured bytes."""
+    if "native_parser_invocation" not in receipt:
+        return []
+    native = receipt["native_parser_invocation"]
+    if not isinstance(native, Mapping):
+        return ["native parser invocation must be an object"]
+    errors: list[str] = []
+    if (receipt.get("operation") != "configtest"
+            and not (record.get("case_id") == "valid_rules_file" and receipt.get("operation") == "startup")):
+        errors.append("native parser invocation requires a configuration-only receipt")
+    if record.get("status") != "PASS":
+        return errors
+    errors.extend(configtest_native_parser_observation_errors(native, receipt))
+    errors.extend(configtest_native_startup_observation_errors(receipt.get("native_startup_invocation")))
+    return errors
+
+
+def configtest_native_parser_observation_errors(
+    native: Mapping[str, Any], receipt: Mapping[str, Any],
+) -> list[str]:
+    """Bind a successful parser observation to its exit and capture digests."""
+    errors: list[str] = []
+    if (native.get("invoked") is not True or type(native.get("pid")) is not int
+            or native.get("pid", 0) <= 0
+            or not isinstance(native.get("cwd"), str)
+            or native.get("returncode") != receipt.get("observed_exit_code")
+            or native.get("exit_code") != receipt.get("observed_exit_code")
+            or native.get("signal") is not None or native.get("capture_failure") is not None):
+        errors.append("native parser invocation does not bind the successful process observation")
+    for field in ("stdout_sha256", "stderr_sha256"):
+        if native.get(field) != receipt.get(field):
+            errors.append(f"native parser invocation {field} differs from retained capture")
+    return errors
+
+
+def configtest_native_startup_observation_errors(startup: object) -> list[str]:
+    """Require successful process completion and observed startup readiness."""
+    if startup is None:
+        return []
+    if (not isinstance(startup, Mapping) or startup.get("invoked") is not True
+            or type(startup.get("pid")) is not int or startup.get("pid", 0) <= 0
+            or not isinstance(startup.get("cwd"), str)
+            or type(startup.get("returncode")) is not int or startup.get("returncode") != 0
+            or type(startup.get("exit_code")) is not int or startup.get("exit_code") != 0
+            or startup.get("signal") is not None or startup.get("capture_failure") is not None
+            or startup.get("readiness_observed") is not True):
+        return ["native startup invocation does not bind the successful process observation"]
+    return []
 
 
 def configtest_receipt_identity_errors(
@@ -4887,11 +5062,19 @@ VALID_RULES_ARTIFACTS = {
     "roles.json": ("roles_sha256", 4096),
     "cleanup.json": ("cleanup_sha256", 4096),
 }
+VALID_RULES_STARTUP_CAPTURES = {
+    "startup.stdout": ("stdout_sha256", 65536),
+    "startup.stderr": ("stderr_sha256", 65536),
+}
 
 
 def configtest_artifacts_for_record(record: Mapping[str, Any]) -> dict[str, tuple[str, int]]:
     if record.get("case_id") == "valid_rules_file":
-        return {**CONFIGTEST_ARTIFACTS, **VALID_RULES_ARTIFACTS}
+        artifacts = {**CONFIGTEST_ARTIFACTS, **VALID_RULES_ARTIFACTS}
+        receipt = record.get("configtest_receipt")
+        if isinstance(receipt, Mapping) and "native_startup_invocation" in receipt:
+            artifacts.update(VALID_RULES_STARTUP_CAPTURES)
+        return artifacts
     fixture = CONFIGTEST_PATH_FIXTURES.get(str(record.get("case_id")))
     if fixture is not None and fixture[1] == "regular":
         return {**CONFIGTEST_ARTIFACTS, fixture[0]: ("fixture_sha256", 512)}
@@ -4944,6 +5127,9 @@ def validate_valid_rules_probe(record: Mapping[str, Any], captures: Mapping[str,
             or any(type(roles.get(key)) is not int or roles[key] <= 0 for key in ("master_pid", "worker_pid"))
             or roles["master_pid"] == roles["worker_pid"]):
         raise ContractError("valid rules raw roles must observe distinct root master/nobody worker")
+    startup = receipt.get("native_startup_invocation")
+    if isinstance(startup, Mapping) and startup.get("pid") != roles["master_pid"]:
+        raise ContractError("native startup invocation does not bind the observed master process")
     cleanup = valid_rules_json_capture(captures, "cleanup.json")
     if (cleanup != {"run_id": record.get("run_id"), "master_pid": roles["master_pid"],
                    "worker_pid": roles["worker_pid"], "master_running": False,
@@ -5084,6 +5270,7 @@ def configtest_file_observation(path: Path, limit: int) -> tuple[str, bytes]:
                 raise ContractError(f"configuration artifact exceeds bound: {path.name}")
             digest.update(chunk)
             if path.name in {NGINX_CONFIG_FILE_NAME, STDOUT_LOG_FILE_NAME, STDERR_LOG_FILE_NAME, *VALID_RULES_ARTIFACTS,
+                             *VALID_RULES_STARTUP_CAPTURES,
                              "invalid-content-type-scope.txt", "wildcard-content-type-scope.txt"}:
                 capture.extend(chunk)
         return digest.hexdigest(), bytes(capture)
@@ -5127,12 +5314,28 @@ def configtest_bundle_captures(record: Mapping[str, Any], bundle: Path) -> dict[
     for name, (field, limit) in configtest_artifacts_for_record(record).items():
         digest, data = configtest_file_observation(bundle / name, limit)
         expected = ("sha256:" if name == NGINX_CONFIG_FILE_NAME else "") + digest
-        if receipt.get(field) != expected:
+        capture_receipt = receipt.get("native_startup_invocation", {}) if name in VALID_RULES_STARTUP_CAPTURES else receipt
+        if not isinstance(capture_receipt, Mapping) or capture_receipt.get(field) != expected:
             raise ContractError(f"configuration artifact digest mismatch: {name}")
         captures[name] = data
     if len(captures[STDOUT_LOG_FILE_NAME]) + len(captures[STDERR_LOG_FILE_NAME]) > 65536:
         raise ContractError("configuration captures exceed combined bound")
+    if sum(len(captures.get(name, b"")) for name in VALID_RULES_STARTUP_CAPTURES) > 65536:
+        raise ContractError("startup captures exceed combined bound")
     return captures
+
+
+def validate_configtest_process_binding(
+    native: object, expected_argv: list[str], label: str,
+) -> None:
+    """Verify optional native process arguments and lexical working directory."""
+    if not isinstance(native, Mapping):
+        return
+    if native.get("invoked") is True and native.get("argv") != expected_argv:
+        raise ContractError(f"{label} invocation does not bind the retained configuration")
+    cwd = native.get("cwd")
+    if cwd is not None and (not isinstance(cwd, str) or str(lexical_absolute(Path(cwd))) != cwd):
+        raise ContractError(f"{label} invocation cwd is not a lexical absolute path")
 
 
 def validate_configtest_bundle_template(
@@ -5145,8 +5348,17 @@ def validate_configtest_bundle_template(
     origin = Path(match.group(1)).parent
     if str(origin) != str(lexical_absolute(origin)) or (not canonical and origin != bundle):
         raise ContractError("configuration template does not bind its retained module")
+    receipt = record.get("configtest_receipt")
+    native = receipt.get("native_parser_invocation") if isinstance(receipt, Mapping) else None
+    expected_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-t", "-c",
+                     str(origin / NGINX_CONFIG_FILE_NAME), "-p", str(origin) + "/"]
+    validate_configtest_process_binding(native, expected_argv, "native parser")
     invocation = NGINX_CONFIGTEST_CONTRACTS[str(record.get("case_id"))]
     if record.get("case_id") == "valid_rules_file":
+        startup = receipt.get("native_startup_invocation")
+        expected_startup_argv = [str(origin / "nginx-binary"), "-e", "stderr", "-c",
+                                 str(origin / NGINX_CONFIG_FILE_NAME), "-p", str(origin) + "/"]
+        validate_configtest_process_binding(startup, expected_startup_argv, "native startup")
         validate_valid_rules_bundle_template(record, origin, captures, config, invocation)
         return
     value = invocation["value"]
@@ -5262,6 +5474,12 @@ def _matching_case_event(
     return matching_event
 
 
+def copy_optional_case_receipts(raw: Mapping[str, Any], record: dict[str, Any]) -> None:
+    for field in ("apache_off_proof", "configtest_receipt"):
+        if field in raw:
+            record[field] = raw[field]
+
+
 def normalize_case_record(
     raw: Mapping[str, Any],
     connector: str,
@@ -5347,8 +5565,7 @@ def normalize_case_record(
         status,
         details,
     )
-    if "configtest_receipt" in raw:
-        record["configtest_receipt"] = raw["configtest_receipt"]
+    copy_optional_case_receipts(raw, record)
     if status == "PASS":
         validation_errors = list(provenance_errors)
         validation_errors.extend(normalized_case_pass_errors(
@@ -7309,6 +7526,9 @@ def validate_finalize_profiles(
         raise ContractError("manifest and inventory artifact profiles differ")
     if canonical_host_profile(inventory, RUN_INVENTORY_FILE_PATH) != host_profile:
         raise ContractError("manifest and inventory host profiles differ")
+    if len({selection_profile(document) for document in (manifest, plan, inventory)}) != 1:
+        raise ContractError("manifest, plan and inventory selection profiles differ")
+    validate_selection_host_profile(selection_profile(plan), host_profile)
     return artifact_profile, host_profile
 
 
@@ -7647,7 +7867,28 @@ def normalize_finalize_records(
         expected_integration_mode=str(context.manifest.get("integration_mode") or ""),
     )
     prevent_synthetic_first_byte_promotion(records, first_byte_evidence)
+    records = selected_profile_records(context.plan, records)
     return records, deduplicated_case_records(records)
+
+
+def selected_profile_records(
+    plan: Mapping[str, Any], records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Keep failed diagnostics; successful legacy buffer claims stay in raw sources."""
+    if selection_profile(plan) != APACHE_H1_SELECTION_PROFILE:
+        return records
+    return [record for record in records if not (
+        record.get("case_id") in APACHE_H1_DIAGNOSTIC_CASE_IDS and record.get("status") == "PASS"
+    )]
+
+
+def late_intervention_verified(
+    pass_ids: set[str], verified_capabilities: Iterable[str], profile: str,
+) -> bool:
+    cases = {"phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort"}
+    if profile == APACHE_H1_SELECTION_PROFILE:
+        cases = {"phase4_deny_after_commit_log_only_safe", "phase4_deny_after_commit_abort_strict"}
+    return bool(cases.intersection(pass_ids) and "late_intervention" in verified_capabilities)
 
 
 def append_verified_native_protocol_events(
@@ -8407,6 +8648,7 @@ def build_finalize_result(
         "libmodsecurity_version": summary.libmodsecurity_version,
         "evidence_stage": context.evidence_stage,
         "artifact_profile": context.artifact_profile,
+        "selection_profile": selection_profile(context.plan),
         "ruleset": "no-crs-baseline",
         "status": summary.status,
         "exit_code": int(args.stage_rc),
@@ -8422,13 +8664,11 @@ def build_finalize_result(
         "request_headers_verified": {"allow_without_marker", "deny_header_marker_403"}.issubset(summary.pass_ids),
         "request_body_verified": "deny_request_body_marker_403" in summary.pass_ids,
         "response_headers_verified": "deny_response_header_marker_403" in summary.pass_ids,
-        "response_body_verified": response_body_enforcement_verified(summary.pass_ids),
-        "late_intervention_verified": bool(
-            {
-                "phase4_deny_after_commit_log_only",
-                "phase4_deny_after_commit_abort",
-            }.intersection(summary.pass_ids)
-            and "late_intervention" in summary.verified_capabilities
+        "response_body_verified": response_body_enforcement_verified(
+            summary.pass_ids, selection_profile(context.plan),
+        ),
+        "late_intervention_verified": late_intervention_verified(
+            summary.pass_ids, summary.verified_capabilities, selection_profile(context.plan),
         ),
         "phase4_case_results": [
             phase4_case_result_projection(record)
@@ -9682,6 +9922,13 @@ def status_profile_errors(documents: Mapping[str, Mapping[str, Any]]) -> list[st
     host_profiles = status_document_profiles(documents, canonical_host_profile, errors)
     if host_profiles and len(set(host_profiles.values())) != 1:
         errors.append("plan, result, manifest, and inventory host profiles differ")
+    try:
+        if len({selection_profile(document) for document in documents.values()}) != 1:
+            errors.append("plan, result, manifest, and inventory selection profiles differ")
+        for label, document in documents.items():
+            validate_selection_host_profile(selection_profile(document), host_profiles.get(label, ""))
+    except ContractError as exc:
+        errors.append(str(exc))
     return errors
 
 
@@ -9759,13 +10006,11 @@ def status_record_facts(
         }.issubset(pass_ids),
         "request_body_verified": "deny_request_body_marker_403" in pass_ids,
         "response_headers_verified": "deny_response_header_marker_403" in pass_ids,
-        "response_body_verified": response_body_enforcement_verified(pass_ids),
-        "late_intervention_verified": bool(
-            {
-                "phase4_deny_after_commit_log_only",
-                "phase4_deny_after_commit_abort",
-            }.intersection(pass_ids)
-            and "late_intervention" in verified_capabilities
+        "response_body_verified": response_body_enforcement_verified(
+            pass_ids, selection_profile(identity or {}),
+        ),
+        "late_intervention_verified": late_intervention_verified(
+            pass_ids, verified_capabilities, selection_profile(identity or {}),
         ),
         "phase4_case_results": [
             phase4_case_result_projection(record)
@@ -10543,6 +10788,7 @@ def select_command(args: argparse.Namespace) -> int:
     plan = select_cases(
         args.connector, manifest, load_catalog(), args.evidence_stage,
         args.artifact_profile, args.downstream_protocol,
+        args.selection_profile,
     )
     write_json(args.output, plan)
     print(args.output)
@@ -10570,6 +10816,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="actual downstream host protocol for this selected run",
     )
     select_parser.add_argument("--output", required=True)
+    select_parser.add_argument("--selection-profile", choices=SELECTION_PROFILES, default=DEFAULT_SELECTION_PROFILE)
     select_parser.set_defaults(func=select_command)
 
     init_parser = subparsers.add_parser("init", help="initialize a canonical run without PASS evidence")
@@ -10586,6 +10833,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="must match the capability-selection plan downstream protocol",
     )
     init_parser.add_argument("--plan")
+    init_parser.add_argument("--selection-profile", choices=SELECTION_PROFILES, default=DEFAULT_SELECTION_PROFILE)
     init_parser.add_argument("--run-dir", required=True)
     init_parser.add_argument("--run-id", required=True)
     init_parser.add_argument("--connector-root")

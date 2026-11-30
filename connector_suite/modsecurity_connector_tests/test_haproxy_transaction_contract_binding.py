@@ -1,10 +1,11 @@
 """Focused source contract checks for the HAProxy transaction adapter."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 
 import os
 import shutil
 import subprocess
 import tempfile
+import unittest
 from pathlib import Path
 from modsecurity_connector_tests.c_source_contract import function_definition
 
@@ -185,13 +186,7 @@ def test_spop_uses_direct_request_routes_and_owned_companion_response_routes() -
     assert "haproxy_modsecurity_transaction_claim_response_companion" in SOURCE
     assert "msconnector_transaction_contract_begin_companion_phase" in SOURCE
     assert "MSCONNECTOR_TRANSACTION_ERROR_CORRELATION_MISSING" in SOURCE
-    self_test = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_modsecurity_binding_self_test.c"
-    ).read_text(encoding="utf-8")
+    self_test = source_path("connectors/haproxy/src/haproxy_modsecurity_binding_self_test.c").read_text(encoding="utf-8")
     direct_start = self_test.index("static int run_direct_body_lifecycle(")
     direct_end = self_test.index("static int run_spop_body_lifecycle(", direct_start)
     direct_lifecycle = self_test[direct_start:direct_end]
@@ -266,11 +261,13 @@ def test_spop_request_id_parser_validates_length_delimited_bytes_before_copy() -
     assert "A\\0X" in parser
     assert "A" in parser
     assert "UUID" in parser
-    assert "run_spop_request_id_validation_self_test" in spop_source
-    dispatcher = spop_source[spop_source.index("static int run_spop_protocol_self_tests("):
-                             spop_source.index("typedef struct spop_self_test_context")]
+    native_self_tests = (
+        test_root() / "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc"
+    ).read_text(encoding="utf-8")
+    assert "run_spop_request_id_validation_self_test" in native_self_tests
+    dispatcher = function_definition(native_self_tests, "run_spop_protocol_self_tests")
     assert "run_spop_request_id_validation_self_test() != 0" in dispatcher
-    assert '"SPOP protocol self-test failed\\n"' in spop_source
+    assert '"SPOP protocol self-test failed\\n"' in native_self_tests
 
 
 def test_spop_response_body_chunks_do_not_finalize_without_transport_eos() -> None:
@@ -449,13 +446,7 @@ def test_spop_failed_release_propagates_native_consumption_before_error() -> Non
         / "src"
         / "haproxy_spop_diagnostic_runtime.c"
     ).read_text(encoding="utf-8")
-    dispatch_start = spop_source.index(
-        "static int spop_response_companion_owner_dispatch("
-    )
-    dispatch_end = spop_source.index(
-        "static void run_spop_owner_queue_self_test_task", dispatch_start
-    )
-    dispatch = spop_source[dispatch_start:dispatch_end]
+    dispatch = function_definition(spop_source, "spop_response_companion_owner_dispatch")
     assert "*transaction_consumed = 0;" in dispatch
     consumed = dispatch.index("*transaction_consumed = result.transaction_consumed;")
     failed = dispatch.index("if (!result.success)")
@@ -530,11 +521,7 @@ def test_spop_expiry_and_terminal_cleanup_are_generation_bound() -> None:
 
 def test_spop_terminal_timeout_finalizers_have_exactly_once_cleanup_regressions() -> None:
     """The direct backend test covers both finalizer/caller timeout orders."""
-    backend_test = (
-        connector_root()
-        / "tests"
-        / "haproxy_spop_response_companion_backend_test.c"
-    ).read_text(encoding="utf-8")
+    backend_test = source_path("tests/haproxy_spop_response_companion_backend_test.c").read_text(encoding="utf-8")
     assert "terminal_timed_out" in backend_test
     assert "terminal_timeout_finalizer_consumed" in backend_test
     assert "terminal owner timeout after finalizer" in backend_test
@@ -584,9 +571,7 @@ def test_spop_response_bridge_owns_decision_text_through_the_transport_callback(
     result_copy = spop_source[result_start:result_end]
     assert "&output->decision_storage" in result_copy
     assert "output->decision = context->decision;" not in result_copy
-    dispatch_start = spop_source.index("static int spop_response_companion_owner_dispatch(")
-    dispatch_end = spop_source.index("static void run_spop_owner_queue_self_test_task", dispatch_start)
-    dispatch = spop_source[dispatch_start:dispatch_end]
+    dispatch = function_definition(spop_source, "spop_response_companion_owner_dispatch")
     assert "copy_spop_bridge_decision(decision, command->decision_storage" in dispatch
     assert dispatch.index("spop_owner_queue_submit") < dispatch.index(
         "copy_spop_bridge_decision(decision, command->decision_storage"
@@ -595,16 +580,21 @@ def test_spop_response_bridge_owns_decision_text_through_the_transport_callback(
     assert "msconnector_response_companion_decision_storage *decision_storage;" in TRANSPORT_HEADER
 
 
-def test_spop_delayed_owner_lifetime_harness_is_asan_ubsan_clean() -> None:
-    """A delayed P3/P4 owner task cannot write callback storage after return."""
-    compiler = shutil.which("cc")
-    assert compiler is not None, "requires a C compiler with AddressSanitizer"
-    root = connector_root()
-    temporary_parent = os.environ.get("TMPDIR")
-    with tempfile.TemporaryDirectory(
-        prefix="haproxy-spop-owner-lifetime-", dir=temporary_parent
-    ) as temporary_directory:
-        binary = Path(temporary_directory) / "haproxy_spop_owner_lifetime"
+LIFETIME_SCENARIO_IDS = ("response_headers", "response_eos")
+
+
+class DelayedOwnerLifetimeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        compiler = shutil.which("cc")
+        if compiler is None:
+            raise AssertionError("requires a C compiler with AddressSanitizer")
+        root = connector_root()
+        temporary = tempfile.TemporaryDirectory(
+            prefix="haproxy-spop-owner-lifetime-", dir=os.environ.get("TMPDIR")
+        )
+        cls.addClassCleanup(temporary.cleanup)
+        cls.binary = Path(temporary.name) / "haproxy_spop_owner_lifetime"
         compiled = subprocess.run(
             [
                 compiler,
@@ -616,41 +606,55 @@ def test_spop_delayed_owner_lifetime_harness_is_asan_ubsan_clean() -> None:
                 "-fno-omit-frame-pointer",
                 "-ffunction-sections",
                 "-fdata-sections",
-                "-I.",
-                "-Icommon/include",
-                "-Icommon/runtime",
-                "-Iconnectors/haproxy/src",
-                "tests/haproxy_spop_response_companion_lifetime_test.c",
-                "common/src/decision.c",
-                "common/src/decision_action.c",
-                "common/src/error.c",
-                "common/src/intervention.c",
-                "common/src/block_statuses.c",
-                "common/src/http_status.c",
-                "common/src/memory.c",
+                "-I", str(root),
+                "-I", str(source_path("common/include")),
+                "-I", str(source_path("common/runtime")),
+                "-I", str(source_path("connectors/haproxy/src")),
+                str(source_path("tests/haproxy_spop_response_companion_lifetime_test.c")),
+                str(source_path("common/src/decision.c")),
+                str(source_path("common/src/decision_action.c")),
+                str(source_path("common/src/error.c")),
+                str(source_path("common/src/intervention.c")),
+                str(source_path("common/src/block_statuses.c")),
+                str(source_path("common/src/http_status.c")),
+                str(source_path("common/src/memory.c")),
                 "-Wl,--gc-sections",
                 "-pthread",
                 "-o",
-                str(binary),
+                str(cls.binary),
             ],
             cwd=root,
             text=True,
             capture_output=True,
             check=False,
+            timeout=60,
         )
         assert compiled.returncode == 0, compiled.stderr
-        environment = os.environ.copy()
-        environment["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
-        environment["UBSAN_OPTIONS"] = "halt_on_error=1"
-        executed = subprocess.run(
-            [str(binary)],
-            cwd=root,
-            env=environment,
-            text=True,
-            capture_output=True,
-            check=False,
+        cls.environment = os.environ.copy()
+        cls.environment["ASAN_OPTIONS"] = "detect_leaks=1:abort_on_error=1"
+        cls.environment["UBSAN_OPTIONS"] = "halt_on_error=1"
+        discovered = subprocess.run(
+            [str(cls.binary), "--list"], env=cls.environment,
+            check=True, text=True, capture_output=True, timeout=30,
+        ).stdout.splitlines()
+        if discovered != list(LIFETIME_SCENARIO_IDS):
+            raise AssertionError("native lifetime registry differs from the declared selection")
+        unknown = subprocess.run(
+            [str(cls.binary), "unknown-scenario"], env=cls.environment,
+            text=True, capture_output=True, timeout=30,
         )
-        assert executed.returncode == 0, executed.stderr
+        if unknown.returncode != 2:
+            raise AssertionError("native lifetime harness must reject unknown scenario IDs")
+
+    def test_spop_delayed_owner_lifetime_harness_is_asan_ubsan_clean(self):
+        for case_id in LIFETIME_SCENARIO_IDS:
+            with self.subTest(case_id=case_id):
+                executed = subprocess.run(
+                    [str(self.binary), case_id], env=self.environment,
+                    text=True, capture_output=True, timeout=30,
+                )
+                self.assertEqual(executed.returncode, 0, executed.stderr)
+                self.assertEqual(executed.stdout.splitlines(), [case_id])
 
 
 def test_spop_stop_failure_exits_without_releasing_worker_owned_state() -> None:
@@ -711,13 +715,7 @@ def test_binding_keeps_one_validated_transaction_id_for_common_and_native() -> N
     assert "create_request_transaction_with_id(engine->modsec," in begin
     assert "engine->rules, created->request_id)" in begin
 
-    self_test = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_modsecurity_binding_self_test.c"
-    ).read_text(encoding="utf-8")
+    self_test = source_path("connectors/haproxy/src/haproxy_modsecurity_binding_self_test.c").read_text(encoding="utf-8")
     assert "run_request_id_boundary_self_test" in self_test
     assert "maximum-length transaction id" in self_test
     assert "overlong transaction id" in self_test

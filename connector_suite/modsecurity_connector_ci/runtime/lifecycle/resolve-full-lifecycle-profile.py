@@ -119,7 +119,8 @@ PROFILE_METADATA: dict[str, dict[str, str]] = {
             f"The selected route is the patched lighttpd {LIGHTTPD_VERSION} core and matching "
             "module. Its Entity-Body hook receives decoded HTTP/1 response entity "
             "ranges before transfer framing and finalizes Phase 4 exactly once at "
-            "entity EOS."
+            "entity EOS. The H1 post-commit abort hook is selectable but remains "
+            "unpromoted until its canonical host and client evidence is validated."
         ),
     },
 }
@@ -229,6 +230,7 @@ IMPLEMENTED_NOT_ASSERTED: dict[str, tuple[str, ...]] = {
         "late_intervention",
         "late_intervention_log_only",
         "late_intervention_status_metadata",
+        "late_intervention_abort",
         "no_full_response_buffering",
         "first_byte_before_response_end",
         "response_headers",

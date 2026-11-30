@@ -824,6 +824,7 @@ def serve_with_control_files(
     host: str = "127.0.0.1",
     port: int = 0,
     timeout: float = 30.0,
+    body_marker: str = "no-crs-response-body-marker",
 ) -> None:
     """Run an upstream daemon controlled by ready/paused/release files.
 
@@ -846,7 +847,8 @@ def serve_with_control_files(
     )
     _require_fresh_control_files(paths)
     deadline = time.monotonic() + timeout
-    with SynchronizedStreamingUpstream(host=host, port=port, timeout=timeout) as upstream:
+    with SynchronizedStreamingUpstream(host=host, port=port, timeout=timeout,
+                                       later_chunk=body_marker.encode("utf-8")) as upstream:
         _write_control_json(
             paths.ready_file,
             _ready_control_payload(upstream.address),
@@ -966,6 +968,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--paused-file")
     parser.add_argument("--release-file")
     parser.add_argument("--server-evidence-file")
+    parser.add_argument("--body-marker", choices=("no-crs-response-body-marker", "no-crs-phase4-exec-sentinel"),
+                        default="no-crs-response-body-marker")
     parser.add_argument("--target-host", choices=(LOOPBACK_HOST,), default=LOOPBACK_HOST)
     parser.add_argument("--target-port", type=_parse_target_port)
     parser.add_argument("--request-path", default="/")
@@ -1031,6 +1035,7 @@ def _run_serve_mode(
         paused_file=args.paused_file,
         release_file=args.release_file,
         server_evidence_file=args.server_evidence_file,
+        body_marker=args.body_marker,
         host=args.listen_host,
         port=args.listen_port,
         timeout=args.timeout,

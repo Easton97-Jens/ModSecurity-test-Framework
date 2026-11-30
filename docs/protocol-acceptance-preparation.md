@@ -107,10 +107,41 @@ remain required. Preparation evidence and later full acceptance are separate.
 
 ## Separate non-NGINX H2 registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **56** additional
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **67** additional
 opt-in IDs, separately from the 25 NGINX IDs and the 100 standard cases.
 Each prefix below has eight suffixes: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
+
+The two Envoy prefixes additionally expose `phase2_allow` and `phase4_off`.
+The legitimate POST must arrive byte-for-byte at the approved upstream. The
+Off case selects its own `envoy-h2-off.conf` ruleset and verifies passive P4
+body rule `1100399` on the retained target. Use `--late-action-policy off`
+for direct ext_proc. Successful Envoy entities have independent SHA-256
+client digests, including the 33-byte Strict body before the stream reset.
+
+
+Apache also registers `phase4_off`, `phase1_header`, `phase2_allow`,
+`limit_reject`, `limit_partial`, `limit_at` and `limit_under` (15 cases).
+The original URI-based `phase1` remains separate from header rule `1100001`.
+The legitimate POST uses the same rule set as P2 deny and binds the complete
+upstream request entity by byte count, SHA-256 and request completion. P1/P3
+peer and follow-up controls use the same configuration and reject disruptive
+rule matches. Native limit cases select `SecResponseBodyLimit 8` with explicit
+Reject or ProcessPartial, retain native engine debug provenance, and measure
+client bytes and stream completion. Reject after a seven-byte committed prefix
+requires a positive target reset; partial forwarding requires the complete
+synthetic entity with exactly eight engine-inspected bytes. At/under controls
+forward eight/seven bytes. All cases preserve the healthy peer and follow-up
+on the original TLS connection and independent native cleanup.
+
+These new cases require fresh host qualification. The progressive Apache path
+has no supported fixture that withholds original output until P4 EOS, so a
+precommit P4 deny remains unqualified. A real API fault is a separate outstanding
+H2 obligation: the existing `apache-i12/acceptance/fault_boundary.c` and
+`build_observed_module.py` provide an instrumented test-module path with its own
+source/build/capture receipts. Such a module cannot be substituted for the
+native component-record module used by this adapter. Upstream reset, native
+limit rejection and a rule deny retain distinct causes.
 
 | Prefix | Selected profile | Executable Framework adapter |
 | --- | --- | --- |
@@ -125,7 +156,7 @@ Each prefix below has eight suffixes: `allow`, `phase1`, `phase2`, `phase3`,
 The original 32 IDs remain selected. The three separate profile paths add
 24 IDs; registration does not imply a successful host run. Together with the
 25 NGINX IDs and eight existing H2/H3 neighbour checks, the preparation scope
-contains 89 requested host executions and 85 distinct bare case IDs, plus three
+contains 93 requested host executions and 89 distinct bare case IDs, plus three
 separately counted Apache H1 regressions. Four NGINX names occur in both driver
 catalogs; their driver contracts and traffic variants must be stated explicitly.
 Repeated executions are not additional unique cases.

@@ -26,19 +26,28 @@ LIFECYCLE = FRAMEWORK / "connector_suite/modsecurity_connector_ci/runtime/lifecy
 DRIVER = load_source(LIFECYCLE / "run-protocol-acceptance.py")
 HOST = DRIVER.HOST
 PROVISIONER = load_source(FRAMEWORK / "connector_suite/modsecurity_connector_ci/provisioning/components/prepare-runtime-components.py")
-CASES = {"apache_h2_" + ("phase4_" + name if name in {"safe", "strict"} else name): name for name in (
-    "allow", "phase1", "phase2", "phase3", "safe", "strict", "client_cancel", "upstream_reset")}
+CASES = {"apache_h2_" + ("phase4_" + name if name in {"off", "safe", "strict"} else name): name for name in (
+    "allow", "phase1", "phase1_header", "phase2", "phase2_allow", "phase3", "off", "safe", "strict", "client_cancel", "upstream_reset",
+    "limit_reject", "limit_partial", "limit_at", "limit_under")}
+LIMIT_SCENARIOS = {"limit_reject", "limit_partial", "limit_at", "limit_under"}
+RESET_SCENARIOS = {"strict", "upstream_reset", "limit_reject"}
+WIRE_SCENARIOS = RESET_SCENARIOS | {"off", "safe", "phase1_header"} | LIMIT_SCENARIOS
+ALLOW_REQUEST_BODY = b"acceptance=allow"
 MAX_CAPTURE = 8 * 1024 * 1024
 CLEANUP_LOG = 'native-cleanup.jsonl'
 WORKER_CLEANUP_LOG = 'worker/native-cleanup.jsonl'
 EVENTS_LOG = 'native-events.jsonl'
 ACCESS_LOG = 'access.jsonl'
 ERROR_LOG = 'error.log'
+ENGINE_DEBUG_LOG = 'engine-debug.log'
 UPSTREAM_PROOF = 'upstream.json'
 CLEANUP_PROOF = 'cleanup.json'
 TLS_CERTIFICATE = 'tls.crt'
 HTTPD_CONFIG = 'httpd.conf'
+EFFECTIVE_RULES = 'rules.conf'
+MIME_CLEAR_DIRECTIVE = 'modsecurity_rules "SecResponseBodyMimeTypesClear"'
 HTTPD_BINARY = 'bin/httpd'
+WIRE_READER = 'apache_h2_wire.py'
 
 
 
@@ -107,8 +116,38 @@ class PostHandler(DRIVER.Handler):
     def do_POST(self):
         count = int(self.headers.get("Content-Length", "0"))
         require(0 <= count <= 1024 * 1024, "upstream request body bound")
-        require(len(self.rfile.read(count)) == count, "incomplete upstream request body")
-        self.do_GET()
+        body = self.rfile.read(count)
+        require(len(body) == count, "incomplete upstream request body")
+        self.request_entity = {"method": "POST", "request_bytes": len(body),
+                               "request_sha256": hashlib.sha256(body).hexdigest(), "request_eos": True}
+        DRIVER.Handler.do_GET(self)
+
+    def do_GET(self):
+        self.request_entity = {"method": "GET", "request_bytes": 0, "request_eos": True}
+        super().do_GET()
+
+    def write_response(self, name, row):
+        row.update(getattr(self, "request_entity", {"method": "GET", "request_bytes": 0, "request_eos": True}))
+        if self.server.apache_scenario not in LIMIT_SCENARIOS:
+            super().write_response(name, row)
+            return
+        first, tail = limit_parts(self.server.apache_scenario, name)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(first) + len(tail)))
+        self.send_header("X-Modsec-Upstream", "allow")
+        self.end_headers()
+        if name == "peer" and not self.server.peer_release.wait(10):
+            raise TimeoutError("limit peer barrier was not released")
+        self.wfile.write(first)
+        self.wfile.flush()
+        row["first_chunk_written_monotonic"] = time.monotonic()
+        if not self.release_target(name, row):
+            return
+        self.wfile.write(tail)
+        self.wfile.flush()
+        row["eos_sent"] = True
+        row["eos_monotonic"] = time.monotonic()
 
 
 class CleanupGate(threading.Event):
@@ -126,7 +165,9 @@ class CleanupGate(threading.Event):
 
 class Upstream(DRIVER.Upstream):
     def __init__(self, scenario, paths):
-        super().__init__(scenario.replace("_", "-"), paths)
+        generic = upstream_limit_scenario(scenario, scenario.replace("_", "-"))
+        super().__init__(generic, paths)
+        self.apache_scenario = scenario
         self.RequestHandlerClass = PostHandler
         self.peer_release = CleanupGate()
         self.target_stream = None
@@ -136,7 +177,26 @@ class Upstream(DRIVER.Upstream):
         if row.get("name") == "target" and type(row.get("stream_id")) is int:
             with self.lock:
                 self.target_stream = row["stream_id"]
+        if row.get("event") == "server_reset":
+            with self.lock:
+                peer = self.proof["paths"].get(self.paths["peer"])
+                self.proof["peer_held_until_reset_observed"] = bool(
+                    peer and not peer["response_finished"] and not self.peer_release.is_set())
+                self.proof["reset_observation"] = {
+                    "peer_response_finished": peer["response_finished"] if peer else None,
+                    "client_event_monotonic_ns": row["monotonic_ns"],
+                }
+            self.peer_release.set()
+            return
         super().observe(row)
+
+
+def upstream_limit_scenario(scenario, fallback):
+    if scenario == "limit_reject":
+        return "strict"
+    if scenario in LIMIT_SCENARIOS:
+        return "streaming"
+    return fallback
 
 
 def observe_cleanup_gate(backend, runtime, paths, stop):
@@ -165,16 +225,41 @@ def allow_peer_after_cleanup(backend, target, paths):
         backend.peer_release.allow()
 
 
+def limit_parts(scenario, name):
+    if name != "target" or scenario == "limit_under":
+        return b"0123456", b""
+    if scenario == "limit_at":
+        return b"01234567", b""
+    entity = b"first-byte-prefixno-crs-response-body-marker"
+    count = 7 if scenario == "limit_reject" else 17
+    return entity[:count], entity[count:]
+
+
 def rules(scenario):
-    text = "SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
+    text = ("SecRuleEngine On\n"
+            "SecRequestBodyAccess On\n"
+            "SecResponseBodyAccess On\n"
+            "SecResponseBodyMimeType text/plain\n")
     for phase in range(1, 5):
         text += f'SecAction "id:{1199100 + phase},phase:{phase},pass,log,msg:\'Apache H2 phase marker\'"\n'
     if scenario == "phase1":
         text += 'SecRule REQUEST_URI "@endsWith /target" "id:1199201,phase:1,deny,status:403,log,msg:\'Apache H2 P1 deny\'"\n'
-    if scenario == "phase2":
+    if scenario == "phase1_header":
+        text += 'SecRule REQUEST_HEADERS:X-Modsec-P1 "@streq deny" "id:1100001,phase:1,deny,status:403,log"\n'
+    if scenario in {"phase2", "phase2_allow"}:
         text += 'SecRule ARGS:acceptance "@streq deny" "id:1199202,phase:2,deny,status:403,log,msg:\'Apache H2 P2 deny\'"\n'
     text += 'SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq block" "id:1199203,phase:3,deny,status:403,log,msg:\'Apache H2 P3 deny\'"\n'
     text += 'SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" "id:1199204,phase:4,deny,status:403,log,msg:\'Apache H2 P4 deny\'"\n'
+    if scenario == "off":
+        text += (
+            'SecRule RESPONSE_BODY "@streq acceptance-prefix-complete" '
+            '"id:1100399,phase:4,pass,log,t:none,msg:\'Apache H2 P4 response-body sentinel\'"\n'
+        )
+    if scenario in LIMIT_SCENARIOS:
+        text += ("SecResponseBodyLimit 8\nSecResponseBodyLimitAction "
+                 + ("ProcessPartial" if scenario == "limit_partial" else "Reject")
+                 + "\nSecDebugLogLevel 9\n")
+        text += 'SecRule RESPONSE_BODY "@contains no-crs-response-body-marker" "id:2190405,phase:4,pass,log"\n'
     return text
 
 
@@ -197,12 +282,15 @@ def configuration(runtime, prefix, module, observer, port, upstream, scenario):
               'SSLSessionCache none', f'SSLCertificateFile "{runtime}/tls.crt"',
               f'SSLCertificateKeyFile "{runtime}/tls.key"',
               'ProxyRequests Off', f'ProxyPass "/" "http://127.0.0.1:{upstream}/" connectiontimeout=2 timeout=12 flushpackets=on',
-              'modsecurity on', f'modsecurity_rules_file "{runtime}/rules.conf"',
-              f'modsecurity_phase4_mode {"strict" if scenario == "strict" else "safe"}',
+              'modsecurity on', MIME_CLEAR_DIRECTIVE, f'modsecurity_rules_file "{runtime}/{EFFECTIVE_RULES}"',
+              f'modsecurity_phase4_mode {scenario if scenario in {"off", "strict"} else "safe"}',
               f'modsecurity_phase4_log "{runtime}/worker/native-events.jsonl"',
               'modsecurity_transaction_id_expr "%{REQUEST_URI}"',
               'LogFormat "{\\\"uri\\\":\\\"%U\\\",\\\"status\\\":%>s,\\\"protocol\\\":\\\"%H\\\",\\\"stream_id\\\":\\\"%{H2_STREAM_ID}e\\\",\\\"stream_tag\\\":\\\"%{H2_STREAM_TAG}e\\\"}" acceptance',
               f'CustomLog "{runtime}/access.jsonl" acceptance']
+    if scenario in LIMIT_SCENARIOS:
+        index = lines.index(MIME_CLEAR_DIRECTIVE)
+        lines.insert(index + 1, f'modsecurity_rules "SecDebugLog {runtime}/worker/{ENGINE_DEBUG_LOG}"')
     return "\n".join(lines) + "\n"
 
 
@@ -266,21 +354,15 @@ def admitted_library_dirs(args, record):
     return sorted(selected | {(args.httpd_prefix / "lib").resolve()}), library
 
 
-def client_completions(rows):
-    completed = {name: [row for row in rows if row.get("event") == "completed" and row.get("name") == name]
-                 for name in ("target", "peer", "followup")}
-    require(all(len(items) == 1 for items in completed.values()), "missing/duplicate client completion")
-    result = {name: values[0] for name, values in completed.items()}
-    require(all(row.get("http_version") == 3 for row in result.values()), "HTTP/2 client negotiation missing")
-    connections = {row.get("conn_id") for row in result.values()}
-    require(len(connections) == 1 and None not in connections, "client physical connection changed")
-    streams = [row.get("stream_id") for row in result.values()]
-    require(all(type(stream) is int and stream > 0 for stream in streams) and len(set(streams)) == 3,
-            "missing/duplicate actual client stream identity")
+def client_completions(rows, paths, scenario):
+    completed, streams, _connections, reset = DRIVER.CONTRACT._client(rows, paths, "h2", scenario)
+    require(len(set(streams.values())) == 3 and all(
+        type(completed[name].get("stream_id")) is int and completed[name]["stream_id"] == stream and stream > 0
+        for name, stream in streams.items()
+    ), "missing/duplicate actual client stream identity")
     for name in ("peer", "followup"):
-        require(result[name].get("curl_code") == 0 and result[name].get("status") == 200,
-                "allowed peer or same-connection follow-up failed")
-    return result
+        require(completed[name].get("status") == 200, "allowed peer or same-connection follow-up failed")
+    return completed, reset
 
 
 def native_stream_binding(path, completion, access, cleanup):
@@ -304,28 +386,38 @@ def native_stream_binding(path, completion, access, cleanup):
 
 
 def native_intervention(native, target, scenario):
-    blocked_phase = {"phase1": 1, "phase2": 2, "phase3": 3, "safe": 4, "strict": 4}.get(scenario)
+    blocked_phase = {"phase1_header": 1, "phase1": 1, "phase2": 2, "phase3": 3, "safe": 4, "strict": 4}.get(scenario)
     if blocked_phase:
         matched = [item for item in native if item.get("transaction_id") == target and
-                   str(item.get("rule_id")) == str(1199200 + blocked_phase)]
+                   str(item.get("rule_id")) == str(1100001 if scenario == "phase1_header" else 1199200 + blocked_phase)]
         require(matched, "native phase/rule/transaction binding missing")
         expected_action = {"safe": "log_only", "strict": "abort_connection"}.get(scenario, "deny")
         require(any(item.get("actual_action") == expected_action and item.get("requested_action") == "deny"
                     for item in matched), "native intervention action mismatch")
 
 
+def native_response_rule(error_log, path, rule_id):
+    markers = [line for line in error_log.splitlines() if f'[id "{rule_id}"]' in line and
+               f'[uri "{path}"]' in line and f'[unique_id "{path}"]' in line]
+    require(len(markers) == 1, "native response phase marker missing/duplicate")
+
+
 def native_allowed_phases(native, paths, error_log):
     for name in ("peer", "followup"):
         observed_rules = {str(item.get("rule_id")) for item in native if item.get("transaction_id") == paths[name]}
+        require(not ({"1100001", "1199201", "1199202", "1199203", "1199204"} & observed_rules),
+                "allowed stream matched a disruptive target rule")
         require({"1199101", "1199102"} <= observed_rules,
                 "allowed stream phase lifecycle markers incomplete")
+        require(not any(f'[id "{rule}"]' in line and f'[uri "{paths[name]}"]' in line
+                        and f'[unique_id "{paths[name]}"]' in line
+                        for line in error_log.splitlines()
+                        for rule in (1100001, 1199201, 1199202, 1199203, 1199204)),
+                "allowed response matched a disruptive target rule")
         # Apache's callback intentionally emits rule_match JSON only for P1/P2.
         # P3/P4 phase markers are bound to the actual native engine log instead.
         for phase in (3, 4):
-            markers = [line for line in error_log.splitlines() if
-                       f'[id "{1199100 + phase}"]' in line and
-                       f'[uri "{paths[name]}"]' in line and f'[unique_id "{paths[name]}"]' in line]
-            require(len(markers) == 1, "allowed native response phase marker missing/duplicate")
+            native_response_rule(error_log, paths[name], 1199100 + phase)
 
 
 def validate_native(output, paths, completed, scenario):
@@ -339,7 +431,13 @@ def validate_native(output, paths, completed, scenario):
     require(all(item.get("connector") == "apache" and item.get("integration_mode") == "native-httpd-module"
                 and item.get("uri") == item.get("transaction_id") for item in native), "foreign native profile/request")
     native_intervention(native, paths["target"], scenario)
-    native_allowed_phases(native, paths, HOST.bounded_capture(output / ERROR_LOG).decode("utf-8"))
+    error_log = HOST.bounded_capture(output / ERROR_LOG).decode("utf-8")
+    native_allowed_phases(native, paths, error_log)
+    if scenario in {"allow", "phase2_allow", "off"} | (LIMIT_SCENARIOS - {"limit_reject"}):
+        native_allowed_phases(native, {"peer": paths["target"], "followup": paths["followup"]}, error_log)
+    if scenario == "off":
+        for path in paths.values():
+            native_response_rule(error_log, path, 1100399)
     return {"server_connection_id": next(iter(server_connections)), "native_cleanup_count": len(cleanup)}
 
 
@@ -367,9 +465,112 @@ def validate_live_cleanup_gate(output, paths, rows):
             gate.get("target_cleanup_ns") == target["monotonic_ns"], "live cleanup witness mismatch")
     ordered = [target["monotonic_ns"], gate.get("peer_released_ns"), peer_data.get("monotonic_ns"),
                peer_done.get("monotonic_ns"), followup.get("monotonic_ns")]
+    # One received DATA+END_STREAM frame can supply both first entity bytes and
+    # completion. The wire reader projects that single frame into two events.
+    same_final_frame = (peer_data.get("direction") == "received" and peer_data.get("type") == 0 and
+                        type(peer_data.get("flags")) is int and peer_data["flags"] & 1 and
+                        type(peer_data.get("stream_id")) is int and peer_data["stream_id"] > 0 and
+                        type(peer_data.get("entity_bytes")) is int and peer_data["entity_bytes"] > 0 and
+                        all(peer_data.get(key) == peer_done.get(key) for key in
+                            ("direction", "type", "flags", "size", "stream_id", "entity_bytes")))
     require(all(type(value) is int and value > 0 for value in ordered) and
-            all(left < right for left, right in zip(ordered, ordered[1:])),
+            ordered[0] < ordered[1] < ordered[2] and
+            (ordered[2] < ordered[3] or (ordered[2] == ordered[3] and same_final_frame)) and
+            ordered[3] < ordered[4],
             "native target cleanup was not observed before peer completion and follow-up")
+
+
+def validate_target_outcome(completed, reset, rows, scenario):
+    target = completed["target"]
+    if scenario == "phase1_header":
+        require(target.get("transport_end") == "end_stream" and target.get("status") == 403,
+                "header deny did not produce a complete wire 403")
+    elif scenario in {"phase1", "phase2", "phase3"}:
+        require(target.get("curl_code") == 0 and target.get("status") == 403, "phase deny did not produce 403")
+    elif scenario in RESET_SCENARIOS:
+        require(reset is not None and target.get("status") == 200,
+                "server stream reset following target response not observed")
+    elif scenario in WIRE_SCENARIOS:
+        require(reset is None and target.get("status") == 200, "P4 target response did not end normally")
+    elif scenario == "client_cancel":
+        require(any(row.get("event") == "cancelled" and row.get("name") == "target" for row in rows), "client cancellation missing")
+    else:
+        require(target.get("curl_code") == 0 and target.get("status") == 200, "allowed/safe stream did not complete")
+
+
+def validate_request_entity(output, paths, rows, scenario):
+    if scenario != "phase2_allow":
+        return
+    starts = [row for row in rows if row.get("name") == "target" and row.get("event") == "request_started"]
+    require(len(starts) == 1 and starts[0].get("method") == "POST"
+            and starts[0].get("upload_bytes") == len(ALLOW_REQUEST_BODY), "legitimate target POST missing")
+    upstream = json.loads((output / UPSTREAM_PROOF).read_text())
+    target = upstream.get("paths", {}).get(paths["target"], {})
+    require(target.get("arrivals") == 1 and target.get("method") == "POST"
+            and target.get("request_bytes") == len(ALLOW_REQUEST_BODY)
+            and target.get("request_sha256") == hashlib.sha256(ALLOW_REQUEST_BODY).hexdigest()
+            and target.get("request_eos") is True, "legitimate upstream POST entity/EOS differs")
+
+
+def validate_limit_native_events(events, limits):
+    marker_phases = {"1199101": "request_headers", "1199102": "request_body"}
+    for event in events:
+        if event in limits:
+            require(event.get("phase") == "response_body" and event.get("rule_id") == "",
+                    "native limit must be P4 without a rule match")
+            continue
+        require(event.get("event") == "rule_match"
+                and event.get("phase") == marker_phases.get(str(event.get("rule_id")))
+                and str(event.get("rule_id")) in marker_phases
+                and event.get("requested_action") == event.get("actual_action") == "allow",
+                "contradictory native target event in limit fixture")
+
+
+def validate_engine_limit(output, paths, scenario):
+    verifier = load_source(Path(__file__).with_name("apache_engine_limit_proof.py"))
+    lines, appends = verifier.engine_messages(HOST.bounded_capture(output / ENGINE_DEBUG_LOG), paths["target"])
+    events = [row for row in read_jsonl(output / EVENTS_LOG) if row.get("transaction_id") == paths["target"]]
+    limits = [row for row in events if row.get("event") == "body_limit"]
+    validate_limit_native_events(events, limits)
+    interventions = [row for row in events if row.get("requested_action") == "deny"]
+    if scenario == "limit_reject":
+        require(any("limit is marked to reject" in line for line in lines), "native Reject cause missing")
+        require(len(limits) == 1 and interventions == limits, "unique native Reject event missing")
+        event = limits[0]
+        require(event.get("body_limit_outcome") == "reject" and event.get("response_committed") is True
+                and event.get("actual_action") == "abort_connection" and event.get("http_status") == 403,
+                "native committed Reject action differs")
+        inspected = None
+    else:
+        require(not limits and not interventions, "unexpected limit/control intervention")
+        if scenario == "limit_partial":
+            require(any("limit is marked to process partial" in line for line in lines), "native ProcessPartial missing")
+            start = '(Rule: 2190405) Executing operator "Contains" with param "no-crs-response-body-marker" against RESPONSE_BODY.'
+            require(lines.count(start) == 1, "partial tail rule was not evaluated exactly once")
+            index = lines.index(start)
+            require(lines[index + 1:index + 3] == ['Target value: "first-by" (Variable: RESPONSE_BODY)', 'Rule returned 0.'],
+                    "native ProcessPartial inspection prefix differs")
+            inspected = 8
+        else:
+            inspected = 8 if scenario == "limit_at" else 7
+            require(appends == [inspected] and not any("bigger than the maximum expected" in line for line in lines),
+                    "within-limit native append differs")
+    return {"limit_bytes": 8, "action": "ProcessPartial" if scenario == "limit_partial" else "Reject",
+            "engine_inspected_prefix_bytes": inspected, "native_transaction_count": 1}
+
+
+def validate_bundle_configuration(output, receipt, scenario):
+    require(HOST.bounded_capture(output / EFFECTIVE_RULES) == rules(scenario).encode(),
+            "effective Apache rule set differs from selected scenario")
+    configuration_lines = HOST.bounded_capture(output / HTTPD_CONFIG).decode().splitlines()
+    rule_loads = [line for line in configuration_lines if line.startswith(("modsecurity_rules ", "modsecurity_rules_file "))]
+    expected_loads = 3 if scenario in LIMIT_SCENARIOS else 2
+    require(len(rule_loads) == expected_loads and rule_loads[0] == MIME_CLEAR_DIRECTIVE and
+            rule_loads[-1].startswith("modsecurity_rules_file "), "ordered Apache engine MIME loads missing")
+    if scenario in LIMIT_SCENARIOS:
+        root = next(line for line in configuration_lines if line.startswith("ServerRoot "))[12:-1]
+        require(rule_loads[1] == f'modsecurity_rules "SecDebugLog {root}/worker/{ENGINE_DEBUG_LOG}"'
+                and ENGINE_DEBUG_LOG in receipt.get("sha256", {}), "native limit debug binding missing")
 
 
 def validate_bundle(output, case_id, paths):
@@ -378,23 +579,30 @@ def validate_bundle(output, case_id, paths):
     require(receipt.get("case_id") == case_id, "foreign bundle case identity")
     for name, expected in receipt.get("sha256", {}).items():
         require(Path(name).name == name and digest(output / name) == expected, "bundle digest mismatch")
-    require({"client.jsonl", EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF, ERROR_LOG}
-            <= set(receipt.get("sha256", {})), "required bundle digest missing")
-    rows = read_jsonl(output / "client.jsonl")
-    completed = client_completions(rows)
-    generic_scenario = {"allow": "streaming", "phase1": "multiplex", "phase2": "multiplex"}.get(scenario, scenario.replace("_", "-"))
-    _completed, _streams, _connections, reset = DRIVER.CONTRACT._client(rows, paths, "h2", generic_scenario)
-    DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)
-    target = completed["target"]
-    if scenario in {"phase1", "phase2", "phase3"}:
-        require(target.get("curl_code") == 0 and target.get("status") == 403, "phase deny did not produce 403")
-    elif scenario in {"strict", "upstream_reset"}:
-        require(target.get("curl_code") != 0 and target.get("debug_failure"), "server stream reset not observed")
-    elif scenario == "client_cancel":
-        require(any(row.get("event") == "cancelled" and row.get("name") == "target" for row in rows), "client cancellation missing")
+    client_artifact = "wire.json" if scenario in WIRE_SCENARIOS else "client.jsonl"
+    require({client_artifact, EVENTS_LOG, CLEANUP_LOG, CLEANUP_PROOF, ACCESS_LOG, UPSTREAM_PROOF,
+             ERROR_LOG, HTTPD_CONFIG, EFFECTIVE_RULES} <= set(receipt.get("sha256", {})), "required bundle digest missing")
+    validate_bundle_configuration(output, receipt, scenario)
+    generic_scenario = {"allow": "streaming", "off": "streaming", "phase1": "multiplex", "phase1_header": "multiplex", "phase2": "multiplex", "phase2_allow": "streaming"}.get(
+        scenario, scenario.replace("_", "-"))
+    if scenario in WIRE_SCENARIOS:
+        wire = load_source(Path(__file__).with_name(WIRE_READER))
+        completed, reset, rows = wire.validate_wire(output, paths, scenario)
     else:
-        require(target.get("curl_code") == 0 and target.get("status") == 200, "allowed/safe stream did not complete")
+        rows = read_jsonl(output / client_artifact)
+        completed, reset = client_completions(rows, paths, generic_scenario)
+    generic_scenario = upstream_limit_scenario(scenario, generic_scenario)
+    DRIVER.CONTRACT._upstream({UPSTREAM_PROOF: (output / UPSTREAM_PROOF).read_bytes()}, paths, generic_scenario, rows, reset)
+    validate_request_entity(output, paths, rows, scenario)
+    validate_target_outcome(completed, reset, rows, scenario)
     proof = validate_native(output, paths, completed, scenario)
+    if scenario in LIMIT_SCENARIOS:
+        proof["engine_limit"] = validate_engine_limit(output, paths, scenario)
+    if scenario in WIRE_SCENARIOS:
+        proof["tls_alpn"] = "h2"
+        proof["client_streams"] = completed
+        if reset is not None:
+            proof["server_reset_code"] = reset["reset_code"]
     validate_cleanup_barrier(output, paths, scenario, rows, reset)
     validate_live_cleanup_gate(output, paths, rows)
     cleanup = json.loads((output / CLEANUP_PROOF).read_text())
@@ -421,15 +629,15 @@ def stop_host(process, handles, roles, port):
 
 
 def protocol_command(args, runtime, client, port, scenario, paths):
-    client_scenario = {"strict": "server-reset", "upstream_reset": "server-reset",
-                       "phase1": "multiplex", "phase2": "multiplex",
-                       "allow": "streaming", "client_cancel": "client-cancel"}.get(scenario, scenario)
+    client_scenario = {"phase1": "multiplex", "phase2": "multiplex",
+                       "allow": "streaming", "phase2_allow": "streaming", "client_cancel": "client-cancel"}.get(scenario, scenario)
     command = [str(client), "--protocol", "h2", "--base-url", f"https://127.0.0.1:{port}",
                "--ca", str(runtime / TLS_CERTIFICATE), "--scenario", client_scenario]
     for name, path in paths.items():
         command.extend(("--" + name + "-path", path))
-    if scenario == "phase2":
-        (args.output / "request-body.fixture").write_bytes(b"acceptance=deny")
+    if scenario in {"phase2", "phase2_allow"}:
+        (args.output / "request-body.fixture").write_bytes(
+            ALLOW_REQUEST_BODY if scenario == "phase2_allow" else b"acceptance=deny")
         command += ["--method", "POST", "--body-file", str(args.output / "request-body.fixture")]
     return command
 
@@ -446,7 +654,9 @@ def run_host_requests(args, runtime, backend, client, state):
     scenario = CASES[args.case_id]
     observer, port, paths, environment = (state[name] for name in ("observer", "port", "paths", "environment"))
     with DRIVER.MODERN.tls_material(runtime):
-        (runtime / "rules.conf").write_text(rules(scenario))
+        effective_rules = rules(scenario)
+        (runtime / EFFECTIVE_RULES).write_text(effective_rules)
+        (args.output / EFFECTIVE_RULES).write_text(effective_rules)
         config = configuration(runtime, args.httpd_prefix, args.module, observer, port, backend.server_port, scenario)
         (runtime / HTTPD_CONFIG).write_text(config)
         (args.output / HTTPD_CONFIG).write_text(config)
@@ -458,8 +668,12 @@ def run_host_requests(args, runtime, backend, client, state):
         with (args.output / "startup.stdout").open("xb") as stdout, (args.output / "startup.stderr").open("xb") as stderr:
             state["process"] = subprocess.Popen([*argv, "-DFOREGROUND"], env=environment, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, pass_fds=(state["observer_fd"],))
             state["roles"] = HOST.observe_roles(state["process"], args.run_id, port, args.output, state["handles"])
-            command = protocol_command(args, runtime, client, port, scenario, paths)
-            DRIVER.execute_client(command, args.output, backend)
+            if scenario in WIRE_SCENARIOS:
+                wire = load_source(Path(__file__).with_name(WIRE_READER))
+                wire.run_wire(port, runtime / TLS_CERTIFICATE, args.output, backend, paths, scenario)
+            else:
+                command = protocol_command(args, runtime, client, port, scenario, paths)
+                DRIVER.execute_client(command, args.output, backend)
             await_native_cleanup(runtime)
 
 
@@ -478,7 +692,7 @@ def retire_resources(args, runtime, backend, thread, port, state):
     cleanup["verified"] = cleanup["verified"] and not thread.is_alive() and not state["monitor"].is_alive() and not HOST.listener_open(backend.server_port)
     for source, target in (("worker/native-events.jsonl", EVENTS_LOG),
                            (WORKER_CLEANUP_LOG, CLEANUP_LOG),
-                           (ACCESS_LOG, ACCESS_LOG), (ERROR_LOG, ERROR_LOG)):
+                           (ACCESS_LOG, ACCESS_LOG), (ERROR_LOG, ERROR_LOG), (f"worker/{ENGINE_DEBUG_LOG}", ENGINE_DEBUG_LOG)):
         if (runtime / source).is_file():
             (args.output / target).write_bytes(HOST.bounded_capture(runtime / source))
     shutil.rmtree(runtime)
@@ -501,9 +715,14 @@ def execute(args):
                     FRAMEWORK / "tests/runners/protocol_acceptance_client.py",
                     FRAMEWORK / "tests/runners/protocol_acceptance_contract.py",
                     LIFECYCLE / "run-protocol-acceptance.py")
+    use_wire = CASES[args.case_id] in WIRE_SCENARIOS
+    if CASES[args.case_id] in LIMIT_SCENARIOS:
+        source_paths += (Path(__file__).with_name("apache_engine_limit_proof.py"),)
+    if use_wire:
+        source_paths += (Path(__file__).with_name(WIRE_READER), FRAMEWORK / "tests/runners/native_h2_probe.py")
     source_hashes = {str(path.relative_to(FRAMEWORK)): digest(path) for path in source_paths}
     preflight(args.output)
-    client = build_client(args.curl_prefix, args.client_build_root)
+    client = None if use_wire else build_client(args.curl_prefix, args.client_build_root)
     observer = compile_observer(args.httpd_prefix, args.output)
     runtime = HOST.BASE.AUTHORIZED_STORAGE_ROOT / ("apache-h2-owned-" + secrets.token_hex(16))
     require(not runtime.exists(), "runtime directory must be fresh")
@@ -556,8 +775,11 @@ def execute(args):
                "framework_sha": args.framework_sha, "mrts_sha": args.mrts_sha,
                "source_hash": record["source_hash"], "artifacts": {
                    "httpd": digest(args.httpd_prefix / HTTPD_BINARY), "module": digest(args.module),
-                   "observer": digest(observer), "client": digest(client), "libmodsecurity": digest(modsecurity_library)},
+                   "observer": digest(observer), "libmodsecurity": digest(modsecurity_library)},
+               "client_probe": "tls_wire" if use_wire else "libcurl",
                "source_sha256": source_hashes, "selected_source_state": record["selected_source_state"]}
+    if client is not None:
+        receipt["artifacts"]["client"] = digest(client)
     receipt["sha256"] = {path.name: digest(path) for path in args.output.iterdir() if path.is_file()}
     write_json(args.output / "receipt.json", receipt)
     require(all(digest(FRAMEWORK / path) == expected for path, expected in source_hashes.items()), "executing runner/client sources changed during host run")

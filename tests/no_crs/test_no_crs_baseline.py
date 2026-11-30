@@ -637,7 +637,7 @@ class NoCrsBaselineTest(unittest.TestCase):
         # The protocol matrix adds 33 explicit H2/H2C/H3 execution
         # dimensions and transport hardening adds 29 causal lifecycle cases
         # while retaining the 104 baseline cases.
-        self.assertEqual(len(no_crs.catalog_cases(catalog)), 166)
+        self.assertEqual(len(no_crs.catalog_cases(catalog)), 168)
         by_id = {case["case_id"]: case for case in no_crs.catalog_cases(catalog)}
         self.assertTrue(
             {
@@ -743,6 +743,8 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertEqual(
             {case["case_id"] for case in runner_cases},
             {
+                "apache_phase4_off_sentinel",
+                "apache_phase4_off_deny",
                 "allow_without_marker",
                 "deny_header_marker_403",
                 "deny_with_alternative_status",
@@ -1472,6 +1474,49 @@ class NoCrsBaselineTest(unittest.TestCase):
         by_id = {item["case_id"]: item for item in plan["cases"]}
         self.assertEqual(by_id["phase4_rule_observed"]["selection_status"], "UNSUPPORTED")
 
+    def test_incremental_phase4_rule_observation_keeps_buffering_and_enforcement_separate(self) -> None:
+        capabilities = manifest("apache", executable={
+            "phase4", "phase4_rule_evaluation", "event_jsonl",
+            "phase4_pre_commit_deny", "deny", "late_intervention_status_metadata",
+        })
+        capabilities["capabilities"]["response_body_buffered"] = {
+            "state": "not_implemented",
+            "reason": "incremental host does not buffer the complete response",
+        }
+        catalog = no_crs.load_catalog()
+        self.assertEqual(no_crs.validate_catalog(catalog), [])
+        plan = no_crs.select_cases("apache", capabilities, catalog)
+        selected = {case["case_id"]: case for case in plan["cases"]}
+        observation = selected["phase4_rule_observed"]
+        self.assertEqual(observation["selection_status"], "SELECTED")
+        self.assertEqual(
+            set(observation["required_capabilities"]),
+            {"phase4", "phase4_rule_evaluation", "event_jsonl"},
+        )
+        self.assertEqual(
+            selected["phase4_deny_before_commit"]["selection_status"], "NOT_EXECUTED"
+        )
+        self.assertIn(
+            "response_body_buffered",
+            selected["phase4_deny_before_commit"]["required_capabilities"],
+        )
+        record = self.normalize_phase4(
+            "phase4_rule_observed",
+            self.phase4_event(),
+            raw={"actual_status": 200},
+        )
+        self.assertEqual(record["status"], "PASS")
+        self.assertEqual(
+            no_crs.pass_case_capability_errors([record], capabilities["capabilities"]), []
+        )
+        self.assertFalse(
+            no_crs.response_body_enforcement_verified({"phase4_rule_observed"})
+        )
+        blocked_record = dict(record, required_capabilities=["response_body_buffered"])
+        self.assertTrue(
+            no_crs.pass_case_capability_errors([blocked_record], capabilities["capabilities"])
+        )
+
     def test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200(self) -> None:
         record = self.normalize_phase4(
             "phase4_rule_observed",
@@ -1519,6 +1564,47 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertEqual(evidence["transport_result"], "connection_aborted")
         self.assertNotIn("response_committed", evidence)
         self.assertNotIn("response_body", evidence)
+
+    def test_explicit_off_mode_survives_phase4_metadata_projection(self) -> None:
+        for field in ("late_intervention_mode", "phase4_mode"):
+            with self.subTest(field=field):
+                self.assertEqual(phase4_runtime_evidence({field: "off"}),
+                                 {"late_intervention_mode": "off"})
+                self.assertNotIn("late_intervention_mode",
+                                 phase4_runtime_evidence({field: "invalid-mode"}))
+
+    def test_explicit_off_mode_survives_canonical_case_normalization(self) -> None:
+        for mode, expected in (("off", "off"), ("invalid-mode", None)):
+            with self.subTest(mode=mode):
+                self.assertEqual(no_crs.normalize_late_intervention_mode(mode), expected)
+                event = self.phase4_event(late_intervention_mode=mode)
+                record = self.normalize_phase4("phase4_rule_observed", event)
+                self.assertEqual(record["late_intervention_mode"], expected)
+
+    def test_explicit_off_mode_is_valid_at_all_canonical_evidence_boundaries(self) -> None:
+        schemas = ROOT / "tests/schemas/no-crs-baseline"
+        event_schema = no_crs.load_json(schemas / "event.schema.json")
+        case_schema = no_crs.load_json(schemas / "case-result.schema.json")
+        result_schema = no_crs.load_json(schemas / "result.schema.json")
+        mode_schemas = (
+            event_schema["properties"]["late_intervention_mode"],
+            case_schema["properties"]["late_intervention_mode"],
+            result_schema["$defs"]["phase4_case_result"]["properties"]["late_intervention_mode"],
+        )
+        for schema in mode_schemas:
+            for mode in ("off", "minimal", "safe", "strict"):
+                with self.subTest(schema=schema, mode=mode):
+                    self.assertEqual(no_crs.json_schema_errors(mode, schema), [])
+            self.assertTrue(no_crs.json_schema_errors("invalid-mode", schema))
+        event = {"connector": "apache", "transaction_id": "off-target", "phase": 4,
+                 "event": "phase4_intervention", "message_id": "MSCONN_EVENT_PHASE4_LATE_INTERVENTION",
+                 "rule_id": 1100301,
+                 "requested_action": "deny", "actual_action": "deny",
+                 "response_committed": True, "eos_seen": True,
+                 "late_intervention_mode": "off"}
+        self.assertEqual(no_crs.canonical_event_errors(event, connector="apache"), [])
+        event["late_intervention_mode"] = "invalid-mode"
+        self.assertTrue(no_crs.canonical_event_errors(event, connector="apache"))
 
     def test_phase4_log_extraction_projects_full_lifecycle_metadata_without_payload(self) -> None:
         evidence = phase4_runtime_evidence({

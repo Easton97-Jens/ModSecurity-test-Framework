@@ -185,7 +185,7 @@ func assertCommonDecision(t *testing.T, phase string, decision Decision, err err
 	}
 }
 
-func TestCommonRuntimeEngineSerializesParallelStreams(t *testing.T) {
+func TestCommonRuntimeEngineEvaluatesParallelStreams(t *testing.T) {
 	engine, _ := newCommonRuntimeEngineForTest(t, 1048576, "Reject", 1048576, "Reject")
 	const streamCount = 12
 	errors := make(chan error, streamCount)
@@ -216,6 +216,72 @@ func TestCommonRuntimeEngineSerializesParallelStreams(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestCommonRuntimeTransactionWaitDoesNotBlockIndependentStream(t *testing.T) {
+	if _, ok := any(&commonRuntimeTransaction{}).(commonRuntimeTestOperationGate); !ok {
+		t.Skip("Parent Common runtime bridge predates independent transaction operation gates")
+	}
+	engine, _ := newCommonRuntimeEngineForTest(t, 1048576, "Reject", 1048576, "Reject")
+	waiting, err := engine.Open(context.Background(), commonTestStreamMetadata("waiting-stream"))
+	if err != nil {
+		t.Fatalf("Open(waiting-stream) error = %v", err)
+	}
+	t.Cleanup(func() { waiting.Close(context.Background(), Summary{CloseReason: CloseResponseEOS}) })
+	transaction := waiting.(*commonRuntimeTransaction)
+	unlock := lockCommonRuntimeTestOperation(t, transaction)
+	locked := true
+	defer func() {
+		if locked {
+			unlock()
+		}
+	}()
+
+	started := make(chan struct{})
+	completed := make(chan error, 1)
+	go func() {
+		close(started)
+		decision, err := waiting.ProcessHeaders(context.Background(), DirectionRequest, nil, true)
+		if err == nil && decision.Action != ActionAllow {
+			err = fmt.Errorf("ProcessHeaders(waiting-stream) decision = %#v, want allow", decision)
+		}
+		completed <- err
+	}()
+	<-started
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	independent, err := engine.Open(ctx, commonTestStreamMetadata("independent-stream"))
+	if err != nil {
+		t.Fatalf("Open(independent-stream) while another stream waits error = %v", err)
+	}
+	defer independent.Close(context.Background(), Summary{CloseReason: CloseResponseEOS})
+	decision, err := independent.ProcessHeaders(ctx, DirectionRequest, nil, true)
+	assertCommonDecision(t, "independent request headers while another stream waits", decision, err, ActionAllow, 0)
+	decision, err = independent.ProcessHeaders(ctx, DirectionResponse, []Header{{Name: ":status", Value: []byte("200")}}, true)
+	assertCommonDecision(t, "independent response headers while another stream waits", decision, err, ActionAllow, 0)
+	independent.Close(ctx, Summary{CloseReason: CloseResponseEOS})
+	if err := independent.(*commonRuntimeTransaction).CleanupFailure(); err != nil {
+		t.Fatalf("Close(independent-stream) while another stream waits error = %v", err)
+	}
+	select {
+	case err := <-completed:
+		t.Fatalf("ProcessHeaders(waiting-stream) completed before its gate was released: %v", err)
+	default:
+	}
+
+	unlock()
+	locked = false
+	select {
+	case err := <-completed:
+		if err != nil {
+			t.Fatalf("ProcessHeaders(waiting-stream) after gate release error = %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("ProcessHeaders(waiting-stream) did not finish after gate release")
+	}
+	decision, err = waiting.ProcessHeaders(context.Background(), DirectionResponse, []Header{{Name: ":status", Value: []byte("200")}}, true)
+	assertCommonDecision(t, "waiting response headers after gate release", decision, err, ActionAllow, 0)
 }
 
 func TestCommonRuntimeEngineCloseHonorsShutdownContext(t *testing.T) {
@@ -319,13 +385,13 @@ func TestCommonRuntimeTransactionCleanupHonorsContext(t *testing.T) {
 	engine := &CommonRuntimeEngine{transactions: make(map[*commonRuntimeTransaction]struct{})}
 	transaction := &commonRuntimeTransaction{engine: engine}
 	engine.transactions[transaction] = struct{}{}
-	engine.mu.Lock()
+	unlock := lockCommonRuntimeTestOperation(t, transaction)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	started := time.Now()
 	transaction.Close(ctx, Summary{CloseReason: CloseContextCanceled})
 	elapsed := time.Since(started)
-	engine.mu.Unlock()
+	unlock()
 
 	if elapsed > 500*time.Millisecond {
 		t.Fatalf("transaction Close() blocked for %s", elapsed)
@@ -337,7 +403,7 @@ func TestCommonRuntimeTransactionCleanupHonorsContext(t *testing.T) {
 		t.Fatalf("CleanupFailure() = %v, want ErrCommonRuntimeTransactionCleanupTimeout", transaction.CleanupFailure())
 	}
 	if transaction.closed {
-		t.Fatal("transaction marked closed after bounded mutex cleanup failure")
+		t.Fatal("transaction marked closed after bounded transaction gate cleanup failure")
 	}
 	if !engine.closing.Load() {
 		t.Fatal("transaction cleanup timeout did not prevent further native runtime reuse")
@@ -347,23 +413,31 @@ func TestCommonRuntimeTransactionCleanupHonorsContext(t *testing.T) {
 	}
 }
 
-func TestCommonRuntimeEngineOperationsHonorMutexContext(t *testing.T) {
+func TestCommonRuntimeEngineOpenHonorsMutexContext(t *testing.T) {
 	engine := &CommonRuntimeEngine{transactions: make(map[*commonRuntimeTransaction]struct{})}
-	transaction := &commonRuntimeTransaction{engine: engine}
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	_, err := engine.Open(ctx, commonTestStreamMetadata("mutex-timeout"))
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Open() error = %v, want context deadline", err)
+	}
+	if got := len(engine.transactions); got != 0 {
+		t.Fatalf("transaction count = %d, want 0 after cancelled mutex wait", got)
+	}
+}
+
+func TestCommonRuntimeTransactionOperationsHonorGateContext(t *testing.T) {
+	engine := &CommonRuntimeEngine{transactions: make(map[*commonRuntimeTransaction]struct{})}
+	transaction := &commonRuntimeTransaction{engine: engine}
+	unlock := lockCommonRuntimeTestOperation(t, transaction)
+	defer unlock()
 
 	testCases := []struct {
 		name string
 		run  func(context.Context) error
 	}{
-		{
-			name: "open",
-			run: func(ctx context.Context) error {
-				_, err := engine.Open(ctx, commonTestStreamMetadata("mutex-timeout"))
-				return err
-			},
-		},
 		{
 			name: "process_headers",
 			run: func(ctx context.Context) error {
@@ -410,8 +484,28 @@ func TestCommonRuntimeEngineOperationsHonorMutexContext(t *testing.T) {
 	}
 
 	if got := len(engine.transactions); got != 0 {
-		t.Fatalf("transaction count = %d, want 0 after cancelled mutex waits", got)
+		t.Fatalf("transaction count = %d, want 0 after cancelled transaction gate waits", got)
 	}
+}
+
+// Keep specialist tests usable while the Framework and Parent fixes are
+// delivered independently. The previous bridge serialized phase operations
+// under engine.mu; the concurrent bridge exposes a per-transaction gate.
+type commonRuntimeTestOperationGate interface {
+	lockOperation(context.Context) error
+	unlockOperation()
+}
+
+func lockCommonRuntimeTestOperation(t *testing.T, transaction *commonRuntimeTransaction) func() {
+	t.Helper()
+	if gate, ok := any(transaction).(commonRuntimeTestOperationGate); ok {
+		if err := gate.lockOperation(context.Background()); err != nil {
+			t.Fatalf("lockOperation() error = %v", err)
+		}
+		return gate.unlockOperation
+	}
+	transaction.engine.mu.Lock()
+	return transaction.engine.mu.Unlock
 }
 
 func TestCommonRuntimeEngineUsesCanonicalEnvoyEventIdentity(t *testing.T) {

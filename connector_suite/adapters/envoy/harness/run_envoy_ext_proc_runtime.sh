@@ -74,9 +74,30 @@ CRS_ALLOW_PROBE_EVIDENCE="$RUNTIME_ROOT/crs-allow-probe.json"
 CRS_BLOCK_PROBE_EVIDENCE="$RUNTIME_ROOT/crs-block-probe.json"
 CRS_BYPASS_PROBE_EVIDENCE="$RUNTIME_ROOT/crs-bypass-probe.json"
 readonly ENVIRONMENT_LOG_LINES='1,160p'
-readonly P2_REQUEST_BODY_MARKER=msconnector-p2-only
+fixture_profile=vectors
+p1_header='X-Msconnector-Vector: msconnector-p1-only'
+p1_rule=1101001
+p2_rule=1102001
+p3_rule=1103001
+p3_redirect_rule=1103002
+p4_rule=1104002
+P2_REQUEST_BODY_MARKER=msconnector-p2-only
+P3_REDIRECT_TARGET=/msconnector-p3-redirect-target
+canonical_rules=$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve(strict=True))' "$FRAMEWORK_ROOT/tests/rules/no-crs-baseline.conf")
+loaded_rules=$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve(strict=True))' "$RULES_FILE")
+if [ "$loaded_rules" = "$canonical_rules" ]; then
+    fixture_profile=baseline
+    p1_header='X-Modsec-Smoke: block'
+    p1_rule=1100001
+    p2_rule=1100101
+    p3_rule=1100201
+    p3_redirect_rule=1100202
+    p4_rule=1100301
+    P2_REQUEST_BODY_MARKER=no-crs-request-body-marker
+    P3_REDIRECT_TARGET=https://no-crs.invalid/phase3-redirect
+fi
+readonly P2_REQUEST_BODY_MARKER P3_REDIRECT_TARGET
 readonly P2_BODY_LIMIT_BODY='msconnector-p2-body-limit;bounded-runtime-input-0123456789'
-readonly P3_REDIRECT_TARGET=/msconnector-p3-redirect-target
 P2_BODY_LIMIT_UPSTREAM_MARKER="$RUNTIME_ROOT/upstream-p2-body-limit.reached"
 READINESS_PROBE_EVIDENCE="$RUNTIME_ROOT/readiness-probe.json"
 ALLOW_PROBE_EVIDENCE="$RUNTIME_ROOT/allow-probe.json"
@@ -693,7 +714,7 @@ fi
     --tls-certificate "$TLS_CERTIFICATE" \
     --tls-private-key "$TLS_PRIVATE_KEY" \
     --client-cancel-delay "${ENVOY_CLIENT_CANCEL_DELAY_SECONDS:-5}" \
-    --phase4-barrier-dir "$PHASE4_BARRIER_DIR" \
+    --phase4-barrier-dir "$PHASE4_BARRIER_DIR" --fixture-profile "$fixture_profile" \
     --phase4-barrier-timeout "$PHASE4_BARRIER_TIMEOUT" \
         >"$UPSTREAM_STDOUT" 2>"$UPSTREAM_STDERR" &
 upstream_pid=$!
@@ -811,7 +832,7 @@ if ! phase1_deny_status=$("$PYTHON_BIN" "$HELPER" probe \
     --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
     --url "https://127.0.0.1:$listen_port/vector/p1" \
     --header "X-Request-Id: envoy-ext-proc-phase1-deny" \
-    --header "X-Msconnector-Vector: msconnector-p1-only"); then
+    --header "$p1_header"); then
     echo "envoy_ext_proc_runtime: FAIL - phase-1 deny probe could not be completed" >&2
     exit 1
 fi
@@ -833,6 +854,8 @@ if [ "$phase2_deny_status" != "403" ]; then
     exit 1
 fi
 
+phase2_body_limit_status=NOT_EXECUTED
+if [ "$fixture_profile" = vectors ]; then
 if ! phase2_body_limit_status=$("$PYTHON_BIN" "$HELPER" probe \
     --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
     --url "https://127.0.0.1:$listen_port/vector/p2-body-limit" --method POST \
@@ -848,6 +871,8 @@ fi
 if [ -e "$P2_BODY_LIMIT_UPSTREAM_MARKER" ] || [ -L "$P2_BODY_LIMIT_UPSTREAM_MARKER" ]; then
     echo "envoy_ext_proc_runtime: FAIL - phase-2 body-limit request reached the upstream" >&2
     exit 1
+fi
+
 fi
 
 if ! phase3_deny_status=$("$PYTHON_BIN" "$HELPER" probe \
@@ -998,11 +1023,11 @@ while [ "$attempt" -lt 20 ]; do
     if [ -s "$COMMON_EVENT_LOG_PATH" ] && \
         grep -Fq '"connector":"envoy"' "$COMMON_EVENT_LOG_PATH" && \
         grep -Fq '"integration_mode":"ext_proc"' "$COMMON_EVENT_LOG_PATH" && \
-        grep -Fq '"rule_id":"1101001"' "$COMMON_EVENT_LOG_PATH" && \
-        grep -Fq '"rule_id":"1102001"' "$COMMON_EVENT_LOG_PATH" && \
-        grep -Fq '"rule_id":"1103001"' "$COMMON_EVENT_LOG_PATH" && \
-        grep -Fq '"rule_id":"1103002"' "$COMMON_EVENT_LOG_PATH" && \
-        grep -Fq '"rule_id":"1104002"' "$COMMON_EVENT_LOG_PATH" && \
+        grep -Fq "\"rule_id\":\"$p1_rule\"" "$COMMON_EVENT_LOG_PATH" && \
+        grep -Fq "\"rule_id\":\"$p2_rule\"" "$COMMON_EVENT_LOG_PATH" && \
+        grep -Fq "\"rule_id\":\"$p3_rule\"" "$COMMON_EVENT_LOG_PATH" && \
+        grep -Fq "\"rule_id\":\"$p3_redirect_rule\"" "$COMMON_EVENT_LOG_PATH" && \
+        grep -Fq "\"rule_id\":\"$p4_rule\"" "$COMMON_EVENT_LOG_PATH" && \
         grep -Fq '"transport_result":"http_status"' "$COMMON_EVENT_LOG_PATH" && \
         grep -Fq '"transport_result":"log_only"' "$COMMON_EVENT_LOG_PATH" && \
         grep -Fq '"actual_action":"log_only"' "$COMMON_EVENT_LOG_PATH"; then
@@ -1033,7 +1058,7 @@ if [ -n "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" ]; then
         --runtime-root "$RUNTIME_ROOT" \
         --event-log "$COMMON_EVENT_LOG_PATH" \
         --observation "$PHASE4_BARRIER_OBSERVATION" \
-        --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" \
+        --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" --fixture-profile "$fixture_profile" \
         --evidence-output "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" \
         --run-id "${NO_CRS_RUN_ID:-}"); then
         echo "envoy_ext_proc_runtime: FAIL - could not bind phase-4 first-byte evidence to the Common event" >&2
@@ -1044,7 +1069,7 @@ else
         --runtime-root "$RUNTIME_ROOT" \
         --event-log "$COMMON_EVENT_LOG_PATH" \
         --observation "$PHASE4_BARRIER_OBSERVATION" \
-        --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" \
+        --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" --fixture-profile "$fixture_profile" \
         --run-id "${NO_CRS_RUN_ID:-}"); then
         echo "envoy_ext_proc_runtime: FAIL - could not append phase-4 first-byte barrier event" >&2
         exit 1
@@ -1234,7 +1259,7 @@ PY
     printf 'phase1_deny_status=%s\n' "$phase1_deny_status"
     printf 'phase2_deny_status=%s\n' "$phase2_deny_status"
     printf 'phase2_body_limit_status=%s\n' "$phase2_body_limit_status"
-    printf 'phase2_body_limit_upstream_reached=false\n'
+    if [ "$fixture_profile" = vectors ]; then printf 'phase2_body_limit_upstream_reached=false\n'; fi
     printf 'phase3_deny_status=%s\n' "$phase3_deny_status"
     printf 'phase3_redirect_status=%s\n' "$phase3_redirect_status"
     printf 'phase4_only_status=%s\n' "$phase4_only_status"

@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
 
 import argparse
 import contextlib
 import http.server
+import http.client
+import hashlib
 import json
 import os
 import re
@@ -31,6 +34,8 @@ RESULT_FILE_NAME = "result.json"
 SERVICE_CONFIG_FILE_NAME = "traefik-forwardauth.conf"
 OBSERVER_MODULE = "github.com/Easton97-Jens/ModSecurity-conector/connectors/traefik/response_observer"
 FORWARDAUTH_P2_BODY_LIMIT = 4096
+PLAIN_TEXT_CONTENT_TYPE = "text/plain"
+DIAGNOSTIC_CLEAN_PATH = "/clean"
 
 
 class TrustedExecutable:
@@ -62,7 +67,7 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/phase4-marker":
             body = b"no-crs-response-body-marker\n"
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
         for name, value in response_headers:
             self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
@@ -897,10 +902,238 @@ def run(args: argparse.Namespace) -> int:
         upstream.server_close()
 
 
+
+def diagnostic_mode() -> str | None:
+    mode = os.environ.get("TRAEFIK_MRC1_PHASE4_MODE")
+    if mode is not None and mode not in {"off", "safe"}:
+        raise MissingDependency("MRC1 diagnostic supports off/safe; Strict requires admission rejection")
+    return mode
+
+
+def diagnostic_upstream(state: dict, reached: threading.Event, release: threading.Event):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_args):
+            # Keep synthetic request IDs and payloads out of server access logs.
+            pass
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            identity = self.headers.get("X-Request-Id", "")
+            state[identity] = {"request_bytes": len(body), "request_sha256": hashlib.sha256(body).hexdigest()}
+            prefix = b"mrc1-first-prefix\n" * 512
+            if self.path == "/p4-deny":
+                tail = b"no-crs-response-body-marker\n"
+            elif self.path == "/p4-allow":
+                tail = b"no-crs-phase4-exec-sentinel\n"
+            else:
+                tail = b"mrc1-clean-tail\n"
+            response = prefix + tail
+            self.send_response(200)
+            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
+            self.send_header("Content-Length", str(len(response)))
+            if self.path == "/p3-deny":
+                self.send_header("X-Modsec-Upstream", "block")
+            self.end_headers()
+            if self.path.startswith("/p4-"):
+                reached.set()
+                self.wfile.write(response[:len(prefix)])
+                self.wfile.flush()
+                if not release.wait(8):
+                    return
+                state[identity]["eos_released"] = True
+                self.wfile.write(response[len(prefix):])
+            else:
+                self.wfile.write(response)
+    return Handler
+
+
+def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
+    if not any(f'[id "{rule}"]' in line and f'[unique_id "{identity}"]' in line
+               for line in path.read_text().splitlines()):
+        raise RuntimeError("missing transaction-bound native rule match")
+
+
+def wait_for_diagnostic_route(host_port: int) -> None:
+    """Poll the file-provider route with distinct bounded requests."""
+    for attempt in range(100):
+        connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
+        try:
+            connection.request("POST", "/ready", body=b"ready", headers={
+                "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": f"ready-{attempt}"})
+            response = connection.getresponse()
+            status = response.status
+            response.read()
+        finally:
+            connection.close()
+        if status == 200:
+            return
+        time.sleep(.1)
+    raise RuntimeError("MRC1 plugin route did not become ready")
+
+
+def diagnostic_cases():
+    return (("p1-allow", DIAGNOSTIC_CLEAN_PATH, b"clean", {}, 200),
+            ("p1-deny", DIAGNOSTIC_CLEAN_PATH, b"clean", {"X-Modsec-Smoke": "block"}, 403),
+            ("p2-allow", DIAGNOSTIC_CLEAN_PATH, b"clean-request", {}, 200),
+            ("p2-deny", DIAGNOSTIC_CLEAN_PATH, b"no-crs-request-body-marker", {}, 403),
+            ("p3-allow", DIAGNOSTIC_CLEAN_PATH, b"clean", {}, 200),
+            ("p3-deny", "/p3-deny", b"clean", {}, 403),
+            ("p4-deny", "/p4-deny", b"clean", {}, 200),
+            ("p4-allow", "/p4-allow", b"clean", {}, 200))
+
+
+def read_diagnostic_response(response, path, identity, reached, release, upstream_state):
+    first = response.read(1)
+    if path.startswith("/p4-"):
+        if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
+            raise RuntimeError("client prefix did not precede upstream EOS")
+        release.set()
+    return first + response.read()
+
+
+def verify_diagnostic_response(name, identity, response, data, expected, upstream_state):
+    if response.status != expected:
+        raise RuntimeError(f"{name}: expected {expected}, observed {response.status}")
+    if name in {"p1-deny", "p2-deny"} and identity in upstream_state:
+        raise RuntimeError("denied request reached protected upstream")
+    if name == "p3-deny" and b"mrc1-first-prefix" in data:
+        raise RuntimeError("P3 denial exposed original entity")
+
+
+def diagnostic_followup(connection, identity):
+    original_socket = connection.sock
+    followup = identity + "-followup"
+    connection.request("POST", DIAGNOSTIC_CLEAN_PATH, body=b"control", headers={
+        "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": followup})
+    control = connection.getresponse()
+    control_body = control.read()
+    if control.status != 200 or not control_body:
+        raise RuntimeError("follow-up failed")
+    return {"followup_status": control.status, "followup_transaction_id": followup,
+            "followup_same_connection": original_socket is not None and connection.sock is original_socket}
+
+
+def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None):
+    name, path, body, extra, expected = case
+    identity = f"mrc1-{mode}-{name}"
+    reached.clear()
+    release.clear()
+    connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=5)
+    try:
+        connection.request("POST", path, body=body, headers={
+            "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": identity, **extra})
+        response = connection.getresponse()
+        data = read_diagnostic_response(response, path, identity, reached, release, upstream_state)
+        verify_diagnostic_response(name, identity, response, data, expected, upstream_state)
+        result = {"transaction_id": identity, "http_status": response.status,
+                  "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
+                  "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
+                  "first_byte_before_upstream_eos": path.startswith("/p4-")}
+        result.update(diagnostic_followup(connection, identity))
+        if results is not None:
+            results[name] = result
+        if path.startswith("/p4-") and not result["followup_same_connection"]:
+            raise RuntimeError("P4 follow-up lost keepalive")
+        return result
+    finally:
+        release.set()
+        connection.close()
+
+
+def verify_diagnostic_outcome(records, identity, rule, action, committed):
+    selected = [record for record in records if record.get("transaction_id") == identity
+                and record.get("rule_id") == rule and record.get("actual_action") == action]
+    if not selected or selected[0].get("response_committed") != committed:
+        raise RuntimeError("missing correlated host outcome")
+
+
+def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
+    for name, rule in (("p1-deny", "1100001"), ("p2-deny", "1100101"),
+                       ("p3-deny", "1100201"), ("p4-deny", "1100301"), ("p4-allow", "1100399")):
+        diagnostic_audit_match(audit, f"mrc1-{mode}-{name}", rule)
+    records = [json.loads(line) for line in events.read_text().splitlines() if line.strip()]
+    for name, rule, action in (("p3-deny", "1100201", "deny"), ("p4-deny", "1100301", "log_only")):
+        verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action, name == "p4-deny")
+
+
+def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
+    mode = diagnostic_mode()
+    assert mode is not None
+    repo = connector_root()
+    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
+    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
+    audit = logs / "native-audit.log"
+    rules = configs / "diagnostic-rules.conf"
+    rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
+                     + sentinel_audit_overlay(base_rules))
+    text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
+    text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
+    service_config.write_text(text)
+    reached, release = threading.Event(), threading.Event()
+    upstream_state: dict = {}
+    upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), diagnostic_upstream(upstream_state, reached, release))
+    thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+    thread.start()
+    auth_port, host_port = free_port(), free_port()
+    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+    processes = []
+    results = {}
+    handles = []
+    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode}
+    try:
+        check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
+        if check.returncode:
+            raise RuntimeError("MRC1 config check rejected diagnostic configuration")
+        for label, command, cwd, env in (
+            ("service", connector.arguments("--serve", "--config", str(service_config), "--listen", f"127.0.0.1:{auth_port}"), repo,
+             {**os.environ, "MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET": str(sock)}),
+            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy()),
+        ):
+            handle = (logs / (label + ".log")).open("wb")
+            handles.append(handle)
+            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
+            processes.append(process)
+            wait_for_tcp(auth_port if label == "service" else host_port, process, label)
+        wait_for_diagnostic_route(host_port)
+        wait_for_private_socket(sock, processes[0])
+        for case in diagnostic_cases():
+            probe_diagnostic_case(
+                host_port, mode, case, reached, release, upstream_state, results)
+        verify_diagnostic_evidence(audit, events, mode)
+        payload.update(status="PASS", cases=results, native_rule_match_verified=True,
+                       parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
+                       source_hashes={
+                           "runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                           "phase4_sentinel_rules": hashlib.sha256(
+                               (test_root() / "modsecurity_test_framework/phase4_sentinel_rules.py").read_bytes()
+                           ).hexdigest(),
+                       },
+                       artifact_hashes={"connector": hashlib.sha256(connector.path.read_bytes()).hexdigest(), "traefik": hashlib.sha256(host.path.read_bytes()).hexdigest()},
+                       rules_sha256=hashlib.sha256(rules.read_bytes()).hexdigest(), base_rules_sha256=hashlib.sha256(base_rules.read_bytes()).hexdigest())
+    except Exception as exc:
+        payload.update(error=str(exc), cases=results)
+    finally:
+        release.set()
+        for process in reversed(processes):
+            stop_process(process)
+        upstream.shutdown()
+        upstream.server_close()
+        thread.join(timeout=3)
+        for handle in handles:
+            handle.close()
+        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes), "socket": not sock.exists(), "upstream": not thread.is_alive()}
+        if not all(payload["cleanup"].values()):
+            payload["status"] = "FAIL"
+        write_runtime_result(result_root, payload)
+    return 0 if payload["status"] == "PASS" else 1
+
+
 def main() -> int:
     args = parse_args()
     try:
-        return run(args)
+        return run_mrc1_diagnostic(args) if diagnostic_mode() is not None else run(args)
     except MissingDependency as exc:
         print(f"BLOCKED: {exc}", file=sys.stderr)
         return 77

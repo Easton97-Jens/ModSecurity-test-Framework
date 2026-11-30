@@ -32,6 +32,7 @@ from modsecurity_test_framework.runners.runner_core import (
     is_runtime_materializable,
     phase4_log_metadata,
     load_case,
+    runtime_case_id,
     write_body_file,
     write_headers_file,
     write_response_fixture,
@@ -167,7 +168,7 @@ def _project_phase4_actions(output: dict[str, object], metadata: dict[str, objec
 def _project_phase4_enums(output: dict[str, object], metadata: dict[str, object]) -> None:
     fields = (
         ("transport_result", ("transport_result", "observed_transport_result"), {"aborted", "completed", "log_only", "connection_aborted", "stream_reset", "client_cancelled", "client_disconnected", "upstream_reset", "upstream_disconnected", "timeout", "short_write", "write_would_block", "engine_error", "host_error", "http_status", "not_observable"}),
-        ("late_intervention_mode", ("late_intervention_mode", "phase4_mode"), {"minimal", "safe", "strict"}),
+        ("late_intervention_mode", ("late_intervention_mode", "phase4_mode"), {"off", "minimal", "safe", "strict"}),
         ("content_type_scope", ("content_type_scope", "scope_result"), {"in_scope", "out_of_scope", "missing"}),
         ("body_limit_outcome", ("body_limit_outcome", "limit_outcome"), {"at_limit", "over_limit", "process_partial", "reject"}),
         ("transfer_encoding", ("transfer_encoding",), {"content_length", "chunked", "none"}),
@@ -589,7 +590,7 @@ def _case_info_result_identity(
             info["transaction_ids"] = [info["transaction_id"]]
             info["evidence_identity"] = "bound"
     else:
-        info["case_id"] = str(case["name"])
+        info["case_id"] = runtime_case_id(case, args.case)
         info["evidence_identity"] = "unbound"
         info["runtime_verified"] = False
         info["promotion_allowed"] = False
@@ -602,7 +603,7 @@ def case_info(args: argparse.Namespace) -> int:
     )
     info = build_case_info(case, args.case, args.connector, args.status, actual_status)
     identity = {field: getattr(args, field, "") for field in RESULT_BINDING_FIELDS}
-    identity["case_id"] = identity["case_id"] or str(case["name"])
+    identity["case_id"] = identity["case_id"] or runtime_case_id(case, args.case)
     capture_log = getattr(args, "capture_request_log", None)
     capture_window = getattr(args, "capture_request_window", None)
     window, window_bytes = _case_info_request_window(args, identity, capture_window)
@@ -627,6 +628,60 @@ def case_info(args: argparse.Namespace) -> int:
             info, args.phase4_log_file or args.nginx_phase4_log_file
         )
     _write_or_print_case_info(info, args)
+    return 0
+
+
+def emit_child_result(args: argparse.Namespace) -> int:
+    """Forward one intact child row only when it belongs to the invocation."""
+    case_path = Path(args.case)
+    case = load_case(case_path)
+    case_id = runtime_case_id(case, case_path)
+    root = Path(args.output_root)
+    row = json.loads(_request_artifact(Path(args.result), root, 1024 * 1024))
+    if not isinstance(row, dict):
+        raise ValueError(f"{case_id}: child result must be a JSON object")
+    if (
+        row.get("case_id") != case_id
+        or any(row.get(field) != case["name"] for field in ("name", "case"))
+        or row.get("path") != args.case
+        or row.get("executed_connector") != args.connector
+    ):
+        raise ValueError(f"{case_id}: child result has a conflicting case identity")
+    status = row.get("status")
+    if status != args.status and (status, args.status) != ("not_executable", "pass"):
+        raise ValueError(f"{case_id}: child result status conflicts with the child exit status")
+
+    if args.run_id:
+        context = {"case_id": case_id, "run_id": args.run_id,
+                   "source_revision": args.source_revision}
+        validate_result_context(context)
+        if status == "pass" or row.get("transaction_id"):
+            try:
+                validate_result_binding(row)
+            except ValueError as exc:
+                raise ValueError(f"{case_id}: {exc}") from exc
+            if row.get("evidence_identity") != "bound":
+                raise ValueError(f"{case_id}: child result must have bound evidence")
+            if row.get("transaction_ids") != [row["transaction_id"]]:
+                raise ValueError(f"{case_id}: child result has conflicting transaction IDs")
+            if any(row.get(field) != value for field, value in context.items()):
+                raise ValueError(f"{case_id}: child result belongs to another run or source revision")
+        else:
+            if any(row.get(field) for field in ("request_id", "transaction_ids")):
+                raise ValueError(f"{case_id}: child result has incomplete request/transaction identity")
+            if any(row.get(field) != value for field, value in context.items()):
+                raise ValueError(f"{case_id}: child result belongs to another run or source revision")
+
+    status_path = Path(args.result).with_name("observed-status.txt")
+    if status_path.exists() or status_path.is_symlink():
+        observed_status = _request_artifact(status_path, root, 16).strip()
+        if observed_status and re.fullmatch(rb"[0-9]{3}", observed_status) is None:
+            raise ValueError(f"{case_id}: invalid observed HTTP status")
+        actual_status = int(observed_status) if observed_status else None
+        if row.get("actual_status") != actual_status:
+            raise ValueError(f"{case_id}: child result conflicts with the observed HTTP status")
+
+    print(status, json.dumps(row, sort_keys=True))
     return 0
 
 
@@ -696,7 +751,7 @@ def request_window(args: argparse.Namespace) -> int:
     """Bracket one actual client call without retaining its request payload."""
     root = _required_output_root(args, "request-window")
     case = load_case(args.case)
-    context = validate_result_context({"run_id": args.run_id, "case_id": case["name"],
+    context = validate_result_context({"run_id": args.run_id, "case_id": runtime_case_id(case, args.case),
                                        "source_revision": args.source_revision})
     log = Path(args.event_log)
     if (not log.is_absolute() or ".." in log.parts
@@ -895,8 +950,31 @@ def write_summary_text(entries: list[dict[str, object]], path: Path) -> None:
     path.write_text("".join(lines), encoding="utf-8")
 
 
+def _check_attempt_identities(entries: list[dict[str, object]]) -> None:
+    sources = {}
+    transactions = set()
+    requests = set()
+    for entry in entries:
+        case_id, case_path = entry.get("case_id"), entry.get("path")
+        if not isinstance(case_id, str) or not case_id or not isinstance(case_path, str) or not case_path:
+            raise ValueError("attempt requires a selected case ID and source path")
+        if sources.setdefault(case_id, case_path) != case_path:
+            raise ValueError(f"{case_id}: different selected sources share a case ID")
+        if not entry.get("transaction_id"):
+            continue
+        binding = validate_result_binding(entry)
+        transaction = (binding["run_id"], binding["transaction_id"])
+        request = (binding["run_id"], binding["request_id"])
+        if transaction in transactions or request in requests:
+            raise ValueError(f"{case_id}: duplicate request or transaction ID")
+        transactions.add(transaction)
+        requests.add(request)
+
+
 def summarize_results(args: argparse.Namespace) -> int:
     entries = read_jsonl(Path(args.input_jsonl))
+    if getattr(args, "reject_duplicate_attempts", False):
+        _check_attempt_identities(entries)
     summary = {args.connector: connector_summary(args, entries)}
     cases = summary[args.connector]["cases"]
     expected_cases = getattr(args, "expected_case", [])
@@ -1065,6 +1143,18 @@ def build_parser() -> argparse.ArgumentParser:
         info_parser.add_argument("--" + field.replace("_", "-"), default="")
     info_parser.set_defaults(func=case_info)
 
+    child_parser = subparsers.add_parser(
+        "emit-child-result", help="validate a child runner result and emit its status and JSON"
+    )
+    child_parser.add_argument("--case", required=True)
+    child_parser.add_argument("--connector", required=True, choices=CONNECTOR_CHOICES)
+    child_parser.add_argument("--status", required=True, choices=("pass", "fail", "blocked"))
+    child_parser.add_argument("--result", required=True)
+    child_parser.add_argument("--output-root", required=True)
+    child_parser.add_argument("--run-id", default="")
+    child_parser.add_argument("--source-revision", default="")
+    child_parser.set_defaults(func=emit_child_result)
+
     window_parser = subparsers.add_parser("request-window", help="bind a host event interval around one actual request")
     window_parser.add_argument("--phase", required=True, choices=("begin", "end"))
     window_parser.add_argument("--case", required=True)
@@ -1083,6 +1173,7 @@ def build_parser() -> argparse.ArgumentParser:
     summarize_parser.add_argument("--input-jsonl", required=True)
     summarize_parser.add_argument("--expected-case", action="append", default=[])
     summarize_parser.add_argument("--expected-count", type=int)
+    summarize_parser.add_argument("--reject-duplicate-attempts", action="store_true")
     summarize_parser.add_argument("--summary-json", required=True)
     summarize_parser.add_argument("--summary-text", required=True)
     summarize_parser.add_argument("--import-status-file")

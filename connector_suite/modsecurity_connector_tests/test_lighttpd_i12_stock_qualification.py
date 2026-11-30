@@ -32,7 +32,9 @@ class StockOriginalQualificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='stock-decoder-', dir=FIXTURES.EXTERNAL) as name:
             path = Path(name) / 'lighttpd_capture_response.py'
             path.write_text(FIXTURES.response_helper_text())
-            module = load_source(path)
+            spec = importlib.util.spec_from_file_location('lighttpd_capture_response', path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
             header = b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n'
             observed, actual_header, entity = module.response_decode(
                 header + b'3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n')
