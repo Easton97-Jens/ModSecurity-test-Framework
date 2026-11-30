@@ -437,6 +437,15 @@ einem Symlink mit fehlendem Ziel.
 ausgewählten Laufs. Explizite Berichts- und Matrix-Freshness-Befehle
 arbeiten mit neu erzeugten Ausgaben.
 
+Die Connector-Quick-Check-Action führt Matrixerzeugung und Freshness-Prüfung
+in einem temporären lokalen Klon des exakten Connector-Commits aus und nutzt
+dabei den bereits geprüften Framework-Checkout. Sie vergleicht die erzeugten
+Dateien zwischen den Läufen, einschließlich unversionierter Dateien in einem
+archivierten Checkout, und entfernt anschließend den temporären Klon. Fehler
+bei der Erzeugung oder Freshness-Prüfung lassen den Job weiterhin fehlschlagen.
+Die nachfolgenden Quick-Checks laufen im ursprünglichen Checkout. Temporäre
+Matrixausgaben ändern dadurch dessen Archivstatus nicht.
+
 ## Privacy und Sicherheit
 
 Tests, Normalizer und Report-Schreiber müssen Request- und Response-Payloads
