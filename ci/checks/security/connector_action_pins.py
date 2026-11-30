@@ -25,9 +25,10 @@ SOURCES_SHA256 = "1c60cb8a19bd8bf3d810ca8392626f30b938b05bbdeab2219222d61833712b
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "4eef31eb7b0958777c01684025c28d66c324914d77fe70f8dd39eb324c378793",
-        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot.",
-        "change_record": "20261122-01-development-test-repairs",
+        "current_sha256": "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
+        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot"
+        " and give the native lighttpd build its staged source and build trees.",
+        "change_record": "20261130-01-no-crs-lighttpd-build-paths",
     },
     ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml": {
         "baseline_sha256": "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",

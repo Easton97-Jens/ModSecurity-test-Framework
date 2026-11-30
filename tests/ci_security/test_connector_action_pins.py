@@ -6,7 +6,9 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -163,7 +165,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
             NO_CRS_AMENDED: (
                 "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-                "4eef31eb7b0958777c01684025c28d66c324914d77fe70f8dd39eb324c378793",
+                "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
             ),
         }
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
@@ -176,6 +178,63 @@ class ConnectorActionPinsTests(unittest.TestCase):
                 self.assertEqual(amendments[relative]["baseline_sha256"], baseline)
                 self.assertEqual(amendments[relative]["current_sha256"], current)
                 self.assertEqual(PINS["validate_source"](ROOT, relative), [])
+
+    def run_no_crs_build_step(self, connector):
+        """Run the reviewed build step with a recording make stand-in."""
+        source = (ROOT / NO_CRS_AMENDED).read_text()
+        marker = "    - name: Build connector\n"
+        self.assertEqual(source.count(marker), 1)
+        step = source.split(marker, 1)[1].split("\n    - name:", 1)[0]
+        self.assertIn("      shell: bash -e {0}\n", step)
+        script = textwrap.dedent(step.split("      run: |\n", 1)[1])
+        temporary = tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP"))
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        tools = base / "bin"
+        tools.mkdir()
+        record = base / "make.env"
+        fake_make = tools / "make"
+        fake_make.write_text(
+            "#!/bin/sh\n"
+            "{ printf 'ARGS=%s\\n' \"$*\"; env | grep '^LIGHTTPD_' || :; }"
+            " > \"$MAKE_RECORD\"\n"
+        )
+        fake_make.chmod(0o700)
+        environment = {
+            "PATH": f"{tools}:/usr/bin:/bin",
+            "HOME": str(base),
+            "CONNECTOR": connector,
+            "FRAMEWORK_ROOT": str(ROOT),
+            "BUILD_ROOT": str(base / "build"),
+            "VERIFIED_RUN_ROOT": str(base / "run"),
+            "CONNECTOR_COMPONENT_CACHE": str(base / "cache"),
+            "MAKE_RECORD": str(record),
+        }
+        subprocess.run(
+            ["bash", "-e", "-c", script], cwd=base, env=environment, check=True
+        )
+        recorded = dict(
+            line.split("=", 1) for line in record.read_text().splitlines() if "=" in line
+        )
+        return base, recorded
+
+    def test_no_crs_build_step_exports_staged_lighttpd_paths(self):
+        base, recorded = self.run_no_crs_build_step("lighttpd")
+        self.assertEqual(recorded["ARGS"], "build-lighttpd")
+        connector_build = f"{base}/build/lighttpd-connector"
+        source_dir = recorded["LIGHTTPD_SOURCE_DIR"]
+        self.assertTrue(source_dir.startswith(f"{connector_build}/src/lighttpd-"))
+        self.assertTrue(
+            recorded["LIGHTTPD_BUILD_ROOT"].startswith(f"{connector_build}/build/lighttpd-")
+        )
+        self.assertEqual(recorded["LIGHTTPD_INCLUDE_DIR"], f"{source_dir}/src")
+        self.assertEqual(recorded["LIGHTTPD_MODULE_DIR"], f"{connector_build}/modules")
+
+    def test_no_crs_build_step_keeps_other_connectors_unchanged(self):
+        for connector in ("apache", "envoy", "haproxy", "traefik"):
+            with self.subTest(connector=connector):
+                _, recorded = self.run_no_crs_build_step(connector)
+                self.assertEqual(recorded, {"ARGS": f"build-{connector}"})
 
     def test_amended_source_cannot_return_to_baseline_without_diagnostics(self):
         root = self.fixture()

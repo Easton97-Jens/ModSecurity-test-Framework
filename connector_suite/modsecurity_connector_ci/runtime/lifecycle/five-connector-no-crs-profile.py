@@ -36,6 +36,16 @@ ROWS: tuple[dict[str, str], ...] = (
 )
 ROW_BY_CONNECTOR = {row["connector"]: row for row in ROWS}
 
+UNAVAILABLE_PHASE4_STATES = frozenset({"not_implemented", "unsupported_by_host_model"})
+# A lane whose evidence scope never reaches the response-body host path cannot
+# exercise Phase 4. An implemented but unasserted Phase-4 path, such as one
+# that needs a patched host, therefore leaves such a lane not_applicable. Any
+# asserted or exercised Phase-4 state still requires the row to be requalified.
+UNASSERTED_PHASE4_STATES = frozenset({"implemented_not_asserted"})
+NO_RESPONSE_BODY_EVIDENCE_SCOPES = frozenset({
+    "no-native-body-host-path", "no-response-body-host-path", "no-response-host-path",
+})
+
 
 def fail(message: str) -> ValueError:
     return ValueError(message)
@@ -85,7 +95,12 @@ def verify_connector(connector: str) -> dict[str, str]:
     if row["phase4_mode"] == "safe":
         if phase4_state in {"not_implemented", "unsupported_by_host_model", None}:
             raise fail("safe row requires a capability manifest Phase-4 path")
-    elif phase4_state not in {"not_implemented", "unsupported_by_host_model"}:
+    elif phase4_state in UNAVAILABLE_PHASE4_STATES:
+        pass
+    elif (phase4_state in UNASSERTED_PHASE4_STATES
+          and row["evidence_scope"] in NO_RESPONSE_BODY_EVIDENCE_SCOPES):
+        pass
+    else:
         raise fail("not_applicable row requires an unavailable Phase-4 manifest state")
     return row
 
