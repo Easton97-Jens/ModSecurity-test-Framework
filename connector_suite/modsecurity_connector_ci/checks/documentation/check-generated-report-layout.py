@@ -14,7 +14,20 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from modsecurity_connector_ci.lib.generated_report_utils import DATA_SOURCE_POLICY, FILENAME_TO_KEY, GENERATED_NOTICE, GENERATED_REPORTS, GENERATED_ROOT, portable_markdown_text, read_report_metadata, report_relpath, report_path, resolve_input_reference, sha256_file
+from modsecurity_connector_ci.lib.generated_report_utils import (
+    DATA_SOURCE_POLICY,
+    FILENAME_TO_KEY,
+    GENERATED_NOTICE,
+    GENERATED_REPORTS,
+    GENERATED_ROOT,
+    portable_markdown_text,
+    read_report_metadata,
+    report_outputs_archived,
+    report_path,
+    report_relpath,
+    resolve_input_reference,
+    sha256_file,
+)
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_paths
 from modsecurity_connector_ci.lib.verified_full_matrix_receipt import AggregateReceiptError, aggregate_receipt_path, full_matrix_aggregate_receipt_record, validate_full_matrix_aggregate_receipt, verified_command_receipt
 
@@ -868,12 +881,15 @@ def _check_registry_report_outputs(
                 errors.append(f"{rel(registered_path, connector_root)}: registry output missing")
 
 
-def check_registry_paths(connector_root: Path, errors: list[str]) -> None:
+def check_registry_paths(
+    connector_root: Path, errors: list[str], *, require_outputs: bool = True
+) -> None:
     for key, report in GENERATED_REPORTS.items():
         if os.environ.get(ALLOW_IN_PROGRESS_SYSTEM_PROOF_ENV) == ALLOW_IN_PROGRESS_SYSTEM_PROOF_VALUE and key == "verified_run_manifest":
             continue
         _check_registry_report_metadata(key, report, errors)
-        _check_registry_report_outputs(key, report, connector_root, errors)
+        if require_outputs:
+            _check_registry_report_outputs(key, report, connector_root, errors)
 
 
 def check_no_orphan_generated_reports(connector_root: Path, errors: list[str]) -> None:
@@ -1597,31 +1613,34 @@ def main() -> int:
         return 1
 
     errors: list[str] = []
-    check_registry_paths(connector_root, errors)
+    strict_evidence = not args.governance_only
+    archived_outputs = args.governance_only and report_outputs_archived(connector_root)
+    check_registry_paths(connector_root, errors, require_outputs=not archived_outputs)
     check_no_flat_reports(connector_root, errors)
     check_no_orphan_generated_reports(connector_root, errors)
-    strict_evidence = not args.governance_only
-
-    check_manifest(
-        connector_root,
-        errors,
-        strict_evidence=strict_evidence,
-        build_root=build_root,
-        framework_root=framework_root,
-    )
-    check_existing_generated_reports(connector_root, errors)
-    check_generated_markdown_portability(connector_root, errors)
-    check_critical_report_run_consistency(
-        connector_root,
-        errors,
-        strict_evidence=strict_evidence,
-        build_root=build_root,
-        framework_root=framework_root,
-    )
-    if strict_evidence:
-        check_verified_runtime_artifact_chain(connector_root, errors, build_root=build_root)
-    check_verified_runtime_diagnostics(connector_root, errors, strict_evidence=strict_evidence)
-    check_system_environment_proof(connector_root, errors)
+    if archived_outputs:
+        print("check-generated-report-layout: SKIP archived generated report outputs")
+    else:
+        check_manifest(
+            connector_root,
+            errors,
+            strict_evidence=strict_evidence,
+            build_root=build_root,
+            framework_root=framework_root,
+        )
+        check_existing_generated_reports(connector_root, errors)
+        check_generated_markdown_portability(connector_root, errors)
+        check_critical_report_run_consistency(
+            connector_root,
+            errors,
+            strict_evidence=strict_evidence,
+            build_root=build_root,
+            framework_root=framework_root,
+        )
+        if strict_evidence:
+            check_verified_runtime_artifact_chain(connector_root, errors, build_root=build_root)
+        check_verified_runtime_diagnostics(connector_root, errors, strict_evidence=strict_evidence)
+        check_system_environment_proof(connector_root, errors)
     check_no_legacy_references(connector_root, errors)
     check_no_flat_generator_writes(connector_root, framework_root, errors)
     check_no_runtime_source_url_hardcoding(connector_root, errors)
