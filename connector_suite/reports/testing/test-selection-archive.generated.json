@@ -6735,7 +6735,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_selftest_cleanup_contract.HAProxySPOPSelfTestCleanupContractTests.test_run_self_test_has_cleanup_after_child_waits_on_success_and_errors"
       ],
       "source": "tests/test_haproxy_spop_selftest_cleanup_contract.py",
-      "source_sha256": "412e30d8da5e1cf506f41193630798133240d684a0d7dd470e74496ad59d3728"
+      "source_sha256": "852096f25f00684181daef932fc37dda7530c8616dbcc7ac8dcc7640c281845e"
     },
     {
       "contains_selected_definitions": [],
