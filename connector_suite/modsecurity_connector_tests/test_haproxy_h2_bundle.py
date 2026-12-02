@@ -329,5 +329,26 @@ class H2BundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):bundle.validate_run_id(run)
 
 
+class H2SourceGitBoundaryTests(unittest.TestCase):
+    def test_revision_selector_is_closed_before_git_dispatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.object(bundle.subprocess, "check_output") as git:
+                with self.assertRaisesRegex(ValueError, "selector"):
+                    bundle._revision(Path(temporary), "--help")
+                git.assert_not_called()
+
+    def test_source_roots_are_closed_before_git_dispatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            alias = root / "alias"
+            alias.symlink_to(root, target_is_directory=True)
+            for invalid in (Path("relative"), root / "missing", root / "bad\nname", alias):
+                with self.subTest(root=str(invalid)):
+                    with patch.object(bundle.subprocess, "check_output") as git:
+                        with self.assertRaises((ValueError, FileNotFoundError)):
+                            bundle.source_identities(invalid, root)
+                        git.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

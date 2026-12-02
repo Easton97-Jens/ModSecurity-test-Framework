@@ -18,6 +18,8 @@ import subprocess
 
 SCHEMA_VERSION = 1
 RECEIPT = "h2-bundle.json"
+UPSTREAM_EVIDENCE = "upstream.json"
+COMMON_EVENTS = "common.jsonl"
 LIMIT = 8 * 1024 * 1024
 TOTAL_LIMIT = 64 * 1024 * 1024
 CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
@@ -25,7 +27,7 @@ PROFILES = {
     "haproxy_htx_h2": "native-htx-filter",
     "haproxy_spop_htx_h2": "spoe-spop-response-companion",
 }
-COMMON_LEAVES = frozenset(("wire.json", "access.log", "native.log", "upstream.json", "roles.json", "cleanup.json", "haproxy.cfg", "rules.conf", "preflight/status.json"))
+COMMON_LEAVES = frozenset(("wire.json", "access.log", "native.log", UPSTREAM_EVIDENCE, "roles.json", "cleanup.json", "haproxy.cfg", "rules.conf", "preflight/status.json"))
 LEAVES = {
     "haproxy_htx_h2": COMMON_LEAVES | {"configtest.stdout", "configtest.stderr"},
     "haproxy_spop_htx_h2": COMMON_LEAVES | {"agent.log", "decision.jsonl", "spoe.cfg", "agent.conf", "config-check.log"},
@@ -197,18 +199,40 @@ def validate_response_wire(case, wire, *, companion=False):
 
 def _positive_process_starttime(value):
     # /proc starttime is emitted as a canonical positive decimal tick count.
-    return isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,19}", value) is not None
+    return isinstance(value, str) and re.fullmatch(r"[1-9]\d{0,19}", value, flags=re.ASCII) is not None
+
+
+HEAD_REVISION = "HEAD"
+SOURCE_SELECTORS = frozenset((HEAD_REVISION, "HEAD:tools/MRTS", "HEAD:modules/ModSecurity-test-Framework"))
+
+
+def _source_root(root):
+    """Accept only an existing, absolute source checkout without path aliases."""
+    require(isinstance(root, Path) and root.is_absolute() and ".." not in root.parts
+            and not any(char in str(root) for char in ("\0", "\n", "\r"))
+            and not any(part.is_symlink() for part in (root, *root.parents)),
+            "unsafe selected source root")
+    resolved = root.resolve(strict=True)
+    require(resolved == root and resolved.is_dir(), "ambiguous selected source root")
+    return resolved
 
 
 def _revision(root, selector):
-    return subprocess.check_output(["rtk", "bypass", "git", "-C", str(root), "rev-parse", selector], text=True).strip()
+    require(selector in SOURCE_SELECTORS, "unsupported source revision selector")
+    selected = _source_root(root)
+    return subprocess.check_output(
+        ["rtk", "bypass", "git", "rev-parse", "--verify", "--end-of-options", selector],
+        cwd=selected, text=True).strip()
 
 
 def source_identities(parent, framework):
+    parent = _source_root(parent)
+    framework = _source_root(framework)
     for root in (parent, framework):
-        require(not subprocess.check_output(["rtk", "bypass", "git", "-C", str(root), "status", "--porcelain"], text=True).strip(),
+        require(not subprocess.check_output(["rtk", "bypass", "git", "status", "--porcelain"],
+                                            cwd=root, text=True).strip(),
                 "clean selected source worktree required")
-    return {"parent_sha": _revision(parent, "HEAD"), "framework_sha": _revision(framework, "HEAD"),
+    return {"parent_sha": _revision(parent, HEAD_REVISION), "framework_sha": _revision(framework, HEAD_REVISION),
             "mrts_sha": _revision(framework, "HEAD:tools/MRTS"),
             "parent_framework_gitlink": _revision(parent, "HEAD:modules/ModSecurity-test-Framework")}
 
@@ -219,7 +243,7 @@ def source_hashes(framework):
 
 def case_evidence_hashes(root, profile):
     require(profile in PROFILES, "unknown H2 profile")
-    names = LEAVES[profile] | ({"common.jsonl"} if profile == "haproxy_htx_h2" and (root / "common.jsonl").exists() else set())
+    names = LEAVES[profile] | ({COMMON_EVENTS} if profile == "haproxy_htx_h2" and (root / COMMON_EVENTS).exists() else set())
     return {name: digest(_regular_bytes(root / name)) for name in sorted(names)}
 
 
@@ -255,7 +279,7 @@ def _admit_artifacts(manifests, parent, framework, identities):
     return result
 
 
-def _effective_inputs(raws, root, profile, case, run_id, framework, socket_root):
+def _effective_inputs(raws, root, profile, case, framework, socket_root):
     adapter = _adapter(profile)
     configuration = raws["haproxy.cfg"].decode()
     listener = re.findall(r"bind 127\.0\.0\.1:(\d+) ssl", configuration)
@@ -286,8 +310,8 @@ def _effective_inputs(raws, root, profile, case, run_id, framework, socket_root)
 
 
 def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
-    require(set(hashes) in (LEAVES[profile], LEAVES[profile] | {"common.jsonl"})
-            and (profile == "haproxy_htx_h2" or "common.jsonl" not in hashes), "closed case evidence map required")
+    require(set(hashes) in (LEAVES[profile], LEAVES[profile] | {COMMON_EVENTS})
+            and (profile == "haproxy_htx_h2" or COMMON_EVENTS not in hashes), "closed case evidence map required")
     raws = {name: _regular_bytes(root / name) for name in hashes}
     require(sum(len(value) for value in raws.values()) <= TOTAL_LIMIT, "case evidence total bound exceeded")
     require(all(HEX64.fullmatch(str(hashes[name])) and digest(value) == hashes[name] for name, value in raws.items()), "case evidence hash mismatch")
@@ -315,7 +339,7 @@ def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
         require(all(type(item.get("pid")) is int and item["pid"] > 1 and type(item.get("uid")) is int and item["uid"] == os.geteuid()
                     and _positive_process_starttime(item.get("starttime")) and item.get("state") != "Z" for item in processes.values()),
                 "observed SPOP process identity mismatch")
-    _effective_inputs(raws, root, profile, case, run_id, framework, socket_root)
+    _effective_inputs(raws, root, profile, case, framework, socket_root)
     adapter = _adapter(profile)
     wire_requests = wire.get("requests", [])
     expected_paths = {f"/acceptance/{run_id}-{case}/{role}" for role in ("peer", "target", "followup")}
@@ -323,23 +347,15 @@ def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
             "wire request run/case identity mismatch")
     values = (case, wire, _rows(raws["access.log"], access_log=True), raws["native.log"].decode())
     if profile == "haproxy_htx_h2":
-        proof = adapter.validate_case(*values, (_rows(raws["common.jsonl"]) if raws.get("common.jsonl", b"").strip() else []), _json(raws["upstream.json"]), cleanup, run_id)
+        proof = adapter.validate_case(*values, (_rows(raws[COMMON_EVENTS]) if raws.get(COMMON_EVENTS, b"").strip() else []), _json(raws[UPSTREAM_EVIDENCE]), cleanup, run_id)
     else:
-        proof = adapter.validate_case(*values, raws["agent.log"].decode(), _rows(raws["decision.jsonl"]), _json(raws["upstream.json"]), cleanup)
+        proof = adapter.validate_case(*values, raws["agent.log"].decode(), _rows(raws["decision.jsonl"]), _json(raws[UPSTREAM_EVIDENCE]), cleanup)
         proof["run_id"] = run_id
     proof["sha256"] = hashes
     return proof
 
 
-def validate_bundle(root, *, profile, run_id, parent, framework, expected_receipt_sha256=None):
-    """Reopen the original bytes and recompute each selected host result."""
-    _root(root)
-    validate_run_id(run_id)
-    raw = _regular_bytes(root / RECEIPT)
-    if expected_receipt_sha256 is not None:
-        require(HEX64.fullmatch(expected_receipt_sha256) and digest(raw) == expected_receipt_sha256,
-                "external H2 receipt seal mismatch")
-    receipt = _json(raw)
+def _admit_receipt_context(receipt, root, profile, run_id, parent, framework):
     keys = {"schema_version", "profile", "integration_mode", "run_id", "runtime_root", "socket_root", "identities", "framework_source_sha256", "build_manifests", "report_sha256", "cases", "catalog_promotion"}
     require(set(receipt) == keys and type(receipt["schema_version"]) is int
             and receipt["schema_version"] == SCHEMA_VERSION, "closed H2 receipt required")
@@ -360,6 +376,10 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
                 and not any(path.is_symlink() for path in (Path(socket_root), *Path(socket_root).parents)), "unsafe SPOP socket identity")
     else:
         require(socket_root is None, "native HTX has no companion socket")
+    return identities, manifests, admitted, socket_root
+
+
+def _admit_report(receipt, root, profile, run_id, identities, manifests, admitted):
     raw_report = _regular_bytes(root / "report.json")
     require(digest(raw_report) == receipt["report_sha256"], "H2 report hash mismatch")
     report = _json(raw_report)
@@ -380,6 +400,10 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
             and isinstance(report.get("results"), list)
             and len(report["results"]) == len(entries)
             and {item.get("case_id") for item in report["results"]} == expected_ids, "report case/run mismatch")
+    return report, entries
+
+
+def _reopen_case_entries(root, profile, run_id, framework, socket_root, report, entries):
     proofs = []
     for case, entry in entries.items():
         require(set(entry) == {"result_sha256", "evidence_sha256"}, "closed H2 case entry required")
@@ -390,6 +414,22 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
         proof = _case_proof(case_root, profile, case, run_id, framework, entry["evidence_sha256"], socket_root)
         require(record == proof and report["results"].count(record) == 1, "case label differs from reopened host facts")
         proofs.append(proof)
+    return proofs
+
+
+def validate_bundle(root, *, profile, run_id, parent, framework, expected_receipt_sha256=None):
+    """Reopen the original bytes and recompute each selected host result."""
+    _root(root)
+    validate_run_id(run_id)
+    raw = _regular_bytes(root / RECEIPT)
+    if expected_receipt_sha256 is not None:
+        require(HEX64.fullmatch(expected_receipt_sha256) and digest(raw) == expected_receipt_sha256,
+                "external H2 receipt seal mismatch")
+    receipt = _json(raw)
+    identities, manifests, admitted, socket_root = _admit_receipt_context(
+        receipt, root, profile, run_id, parent, framework)
+    report, entries = _admit_report(receipt, root, profile, run_id, identities, manifests, admitted)
+    proofs = _reopen_case_entries(root, profile, run_id, framework, socket_root, report, entries)
     require(receipt["framework_source_sha256"] == source_hashes(framework)
             and identities == source_identities(parent, framework), "source changed during H2 validation")
     return {"status": "PASS", "profile": profile, "run_id": run_id, "identities": identities,
