@@ -269,6 +269,32 @@ class H2BundleTests(unittest.TestCase):
                         self.validate(root, profile)
                     path.write_bytes(original);self.reseal(root)
 
+    def test_fully_resealed_process_pids_and_starttimes_must_be_positive(self):
+        for profile in bundle.PROFILES:
+            root = self.fixture(profile);path = root / "allow/roles.json";original = path.read_bytes()
+            changes = []
+            if profile == "haproxy_htx_h2":
+                for name in ("master_pid", "worker_pid"):
+                    changes.extend((name, value) for value in (-1, 0, 1, True))
+                for name in ("master_starttime", "worker_starttime"):
+                    changes.extend((name, value) for value in ("0", "-1", "", 1, "１", "1" * 21))
+            else:
+                for role in ("agent", "haproxy"):
+                    changes.extend(((role, "pid"), value) for value in (-1, 0, 1, True))
+                    changes.extend(((role, "starttime"), value) for value in ("0", "-1", "", 1, "１", "1" * 21))
+            for field, invalid in changes:
+                with self.subTest(profile=profile, field=field, invalid=invalid):
+                    value = json.loads(original)
+                    if profile == "haproxy_htx_h2":
+                        value[field] = invalid
+                    else:
+                        value["processes"][field[0]][field[1]] = invalid
+                    self.write(path, value);self.reseal(root)
+                    expected = "native HTX process roles" if profile == "haproxy_htx_h2" else "observed SPOP process identity"
+                    with self.assertRaisesRegex(ValueError, expected):
+                        self.validate(root, profile)
+                    path.write_bytes(original);self.reseal(root)
+
     def test_symlink_missing_and_oversize_evidence_rejected(self):
         root = self.fixture();path=root / "allow/wire.json";backup=path.with_name("wire-backup.json");path.rename(backup);path.symlink_to(backup.name)
         with self.assertRaisesRegex(ValueError, "unsafe evidence"):

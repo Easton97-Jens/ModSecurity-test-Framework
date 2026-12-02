@@ -194,6 +194,12 @@ def validate_response_wire(case, wire, *, companion=False):
         require(len(cancellations) == 1 and cancellations[0].get("stream_id") == 3
                 and cancellations[0].get("reset_code") == 8, "one actual target client reset8 required")
 
+
+def _positive_process_starttime(value):
+    # /proc starttime is emitted as a canonical positive decimal tick count.
+    return isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,19}", value) is not None
+
+
 def _revision(root, selector):
     return subprocess.check_output(["rtk", "bypass", "git", "-C", str(root), "rev-parse", selector], text=True).strip()
 
@@ -298,15 +304,16 @@ def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
         require(type(roles.get("master_uid")) is int and type(roles.get("worker_uid")) is int
                 and roles["master_uid"] == 0 and roles["worker_uid"] == 65534
                 and type(roles.get("master_pid")) is int and type(roles.get("worker_pid")) is int
+                and roles["master_pid"] > 1 and roles["worker_pid"] > 1
                 and roles["master_pid"] != roles["worker_pid"]
-                and all(str(roles.get(name, "")).isdigit() for name in ("master_starttime", "worker_starttime")),
+                and all(_positive_process_starttime(roles.get(name)) for name in ("master_starttime", "worker_starttime")),
                 "native HTX process roles mismatch")
     else:
         processes = roles.get("processes", {})
         require(set(processes) == {"haproxy", "agent"}, "SPOP process roles missing")
         require(len({item.get("pid") for item in processes.values()}) == 2, "duplicated SPOP process owner")
         require(all(type(item.get("pid")) is int and item["pid"] > 1 and type(item.get("uid")) is int and item["uid"] == os.geteuid()
-                    and str(item.get("starttime", "")).isdigit() and item.get("state") != "Z" for item in processes.values()),
+                    and _positive_process_starttime(item.get("starttime")) and item.get("state") != "Z" for item in processes.values()),
                 "observed SPOP process identity mismatch")
     _effective_inputs(raws, root, profile, case, run_id, framework, socket_root)
     adapter = _adapter(profile)
