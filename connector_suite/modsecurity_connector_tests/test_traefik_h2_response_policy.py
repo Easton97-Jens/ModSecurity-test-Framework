@@ -105,7 +105,7 @@ class ResponsePolicyTests(unittest.TestCase):
 class CrsEvidenceTests(unittest.TestCase):
     def evidence(self, case="crs_allow"):
         wire = {"alpn": "h2", "tls_verified": True, "tls_version": "TLSv1.3",
-                "requests": [], "terminal": {}, "status": {}, "body_bytes": {},
+                "requests": [], "terminal": {}, "status": {}, "body_bytes": {}, "body_sha256": {},
                 "frames": [{"type": "native_completion_observed", "peer_held": True,
                             "transaction_id": f"traefik-native-h2-{case}-target", "monotonic_ns": 30}]}
         access, events, upstream = [], [], []
@@ -119,6 +119,8 @@ class CrsEvidenceTests(unittest.TestCase):
             wire["terminal"][str(stream)] = {"type": 0, "flags": 1}
             wire["status"][str(stream)] = status
             wire["body_bytes"][str(stream)] = size
+            wire["body_sha256"][str(stream)] = hashlib.sha256(
+                b"request rejected\n" if blocked else b"first\nend\n").hexdigest()
             access.append({"request_X-Acceptance-Id": tx, "RequestPath": wire["requests"][-1]["path"],
                 "ClientAddr": "127.0.0.1:1234", "RequestCount": stream,
                 "RequestMethod": "GET", "RequestContentSize": 0, "RequestProtocol": "HTTP/2.0",
@@ -127,18 +129,19 @@ class CrsEvidenceTests(unittest.TestCase):
             events.append({"event": "transaction_cleanup", "transaction_id": tx,
                 "event_hash": 1, "sequence": stream, "connector": "traefik",
                 "integration_mode": "native-traefik-middleware"})
-            if not blocked:
-                upstream.append({"event": "upstream_request", "transaction_id": tx,
-                                 "request_body_bytes": 0, "monotonic_ns": clock})
-                upstream.append({"event": "upstream_eos", "transaction_id": tx,
-                                 "eos_sent": True, "monotonic_ns": 40 if role == "peer" else clock + 1})
-                if role == "peer":
-                    upstream.append({"event": "upstream_paused", "transaction_id": tx,
-                                     "eos_sent": False, "monotonic_ns": 15})
+            upstream.append({"event": "upstream_request", "transaction_id": tx,
+                             "request_body_bytes": 0, "monotonic_ns": clock})
+            upstream.append({"event": "upstream_eos", "transaction_id": tx,
+                             "eos_sent": True, "monotonic_ns": 40 if role == "peer" else clock + 1})
+            if role == "peer":
+                upstream.append({"event": "upstream_paused", "transaction_id": tx,
+                                 "eos_sent": False, "monotonic_ns": 15})
         if case != "crs_allow":
             events.append({"event": "engine_decision", "transaction_id": f"traefik-native-h2-{case}-target",
-                           "rule_id": "949110", "phase": "request_headers",
-                           "requested_action": "deny", "http_status": 403})
+                           "rule_id": "949110", "phase": "request_body",
+                           "requested_action": "deny", "http_status": 403,
+                           "connector": "traefik", "integration_mode": "native-traefik-middleware",
+                           "method": "GET", "body_bytes_seen": 0, "response_committed": False})
         return wire, events, access, upstream
 
     def test_crs_correlates_wire_access_and_live_peer_for_each_control(self):
@@ -151,6 +154,12 @@ class CrsEvidenceTests(unittest.TestCase):
                 result = harness.validate_crs(case, wire, events, audit, access, upstream)
                 self.assertEqual(result["status"], "PASS")
                 self.assertFalse(result["full_phase4_crs_verified"])
+                self.assertTrue(result["upstream_contacted"])
+                self.assertEqual(result["upstream_contacted_before_p2_deny"], case != "crs_allow")
+                if case != "crs_allow":
+                    self.assertEqual(result["denial_phase"], "request_body")
+                    self.assertFalse(result["p2_denial_prevents_upstream_dispatch"])
+                    self.assertFalse(result["original_response_forwarded"])
 
     def test_crs_rejects_misattributed_wire_access_and_peer_receipts(self):
         with TemporaryDirectory() as tmp:
@@ -179,17 +188,34 @@ class CrsEvidenceTests(unittest.TestCase):
                     with self.assertRaises((RuntimeError, ValueError)):
                         harness.validate_crs("crs_allow", wire, events, audit, access, upstream)
 
-    def test_denied_crs_control_cannot_have_upstream_admission(self):
+    def test_p2_denied_crs_controls_reject_wrong_cause_lifecycle_or_body_leak(self):
         with TemporaryDirectory() as tmp:
             audit = Path(tmp) / "audit.log"
-            case = "crs_sqli"
-            wire, events, access, upstream = self.evidence(case)
-            target = f"traefik-native-h2-{case}-target"
-            audit.write_text(f'[id "942270"] [unique_id "{target}"]\n')
-            upstream.append({"event": "upstream_request", "transaction_id": target,
-                             "request_body_bytes": 0, "monotonic_ns": 22})
-            with self.assertRaises((RuntimeError, ValueError)):
-                harness.validate_crs(case, wire, events, audit, access, upstream)
+            for case in ("crs_sqli", "crs_bypass"):
+                target = f"traefik-native-h2-{case}-target"
+                audit.write_text(f'[id "942270"] [unique_id "{target}"]\n')
+                mutations = (
+                    lambda w, e, a, u: e[-1].update(rule_id="1100001"),
+                    lambda w, e, a, u: e[-1].update(phase="request_headers"),
+                    lambda w, e, a, u: e[-1].update(response_committed=True),
+                    lambda w, e, a, u: e[-1].update(body_bytes_seen=1),
+                    lambda w, e, a, u: e[-1].update(transaction_id="foreign"),
+                    lambda w, e, a, u: u.pop(3),
+                    lambda w, e, a, u: u.append(copy.deepcopy(u[3])),
+                    lambda w, e, a, u: u[3].update(request_body_bytes=1),
+                    lambda w, e, a, u: u[4].update(eos_sent=False),
+                    lambda w, e, a, u: u.append({"event": "upstream_abort", "transaction_id": target}),
+                    lambda w, e, a, u: w["body_sha256"].update({"3": hashlib.sha256(b"first\nend\n").hexdigest()}),
+                    lambda w, e, a, u: w["body_bytes"].update({"3": 10}),
+                    lambda w, e, a, u: w["status"].update({"3": 200}),
+                    lambda w, e, a, u: a[1].update(ClientAddr="127.0.0.1:9999"),
+                )
+                for mutate in mutations:
+                    with self.subTest(case=case, mutation=mutate):
+                        wire, events, access, upstream = copy.deepcopy(self.evidence(case))
+                        mutate(wire, events, access, upstream)
+                        with self.assertRaises((RuntimeError, ValueError)):
+                            harness.validate_crs(case, wire, events, audit, access, upstream)
 
 
 if __name__ == "__main__":

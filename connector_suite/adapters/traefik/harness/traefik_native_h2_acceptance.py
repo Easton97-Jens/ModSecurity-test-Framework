@@ -364,6 +364,8 @@ def validate_crs(case, wire, events, audit, access, upstream):
     for stream in (1, 5):
         terminal = wire["terminal"].get(str(stream), {})
         require(wire["status"].get(str(stream)) == 200 and wire["body_bytes"].get(str(stream)) == 10
+                and wire.get("body_sha256", {}).get(str(stream))
+                    == hashlib.sha256(b"first\nend\n").hexdigest()
                 and terminal.get("type") in (0, 1) and terminal.get("flags", 0) & 1,
                 "CRS peer/follow-up failed")
     target = f"traefik-native-h2-{case}-target"
@@ -393,38 +395,59 @@ def validate_crs(case, wire, events, audit, access, upstream):
                 for row in case_upstream), "foreign CRS upstream transaction")
     for role in ("peer", "target", "followup"):
         selected = [row for row in case_upstream if row.get("transaction_id") == by_role[role]["transaction_id"]]
-        count = 0 if role == "target" and case != "crs_allow" else 1
+        # Native request streaming can dispatch upstream before the P2 EOS
+        # denial. Require and expose this contact rather than claiming P1 denial.
         opened = [row for row in selected if row.get("event") == "upstream_request"]
-        require(len(opened) == count and all(row.get("request_body_bytes") == 0 for row in opened),
+        expected_events = {"upstream_request", "upstream_eos"}
+        if role == "peer":
+            expected_events.add("upstream_paused")
+        require(len(selected) == len(expected_events)
+                and {row.get("event") for row in selected} == expected_events,
+                "CRS upstream lifecycle missing/extra records")
+        require(len(opened) == 1 and opened[0].get("request_body_bytes") == 0,
                 "CRS upstream admission/entity mismatch")
-        if count:
-            validate_completed_upstream_role(role, selected, barrier)
-            eos = next(row for row in selected if row.get("event") == "upstream_eos")
-            require(0 < opened[0].get("monotonic_ns", 0) < eos.get("monotonic_ns", 0),
-                    "CRS upstream request/EOS chronology missing")
-            if role == "target":
-                require(eos["monotonic_ns"] < barrier["monotonic_ns"], "CRS target completed after cleanup")
-            if role == "followup":
-                require(barrier["monotonic_ns"] < opened[0]["monotonic_ns"],
-                        "CRS followup preceded target cleanup")
-        else:
-            require(not selected, "CRS denied request reached upstream")
+        validate_completed_upstream_role(role, selected, barrier)
+        eos = next(row for row in selected if row.get("event") == "upstream_eos")
+        require(0 < opened[0].get("monotonic_ns", 0) < eos.get("monotonic_ns", 0),
+                "CRS upstream request/EOS chronology missing")
+        if role == "target":
+            require(eos["monotonic_ns"] < barrier["monotonic_ns"], "CRS target completed after cleanup")
+        if role == "followup":
+            require(barrier["monotonic_ns"] < opened[0]["monotonic_ns"],
+                    "CRS followup preceded target cleanup")
     decisions = [row for row in events if row.get("event") == "engine_decision"
                  and row.get("transaction_id") == target]
     trigger = [line for line in read_text(audit).splitlines()
                if '[id "942270"]' in line and f'[unique_id "{target}"]' in line]
     if case == "crs_allow":
-        require(not decisions and not trigger and wire["body_bytes"].get("3") == 10,
+        require(not decisions and not trigger and wire["body_bytes"].get("3") == 10
+                and wire.get("body_sha256", {}).get("3")
+                    == hashlib.sha256(b"first\nend\n").hexdigest(),
                 "CRS legitimate control was disruptive")
     else:
         require(trigger and len(decisions) == 1 and str(decisions[0].get("rule_id")) == "949110"
-                and decisions[0].get("phase") == "request_headers"
+                and decisions[0].get("phase") == "request_body"
                 and decisions[0].get("requested_action") == "deny"
-                and decisions[0].get("http_status") == 403,
-                "CRS SQLi trigger/intervention/transaction evidence missing")
+                and decisions[0].get("http_status") == 403
+                and decisions[0].get("connector") == "traefik"
+                and decisions[0].get("integration_mode") == "native-traefik-middleware"
+                and decisions[0].get("method") == "GET"
+                and decisions[0].get("body_bytes_seen") == 0
+                and decisions[0].get("response_committed") is False,
+                "CRS SQLi P2 trigger/intervention/transaction evidence missing")
+        require(wire["body_bytes"].get("3") == len(b"request rejected\n")
+                and wire.get("body_sha256", {}).get("3")
+                    == hashlib.sha256(b"request rejected\n").hexdigest(),
+                "CRS P2 denial leaked/replaced original response entity")
     return {"case_id": f"traefik_native_h2_{case}", "status": "PASS", "transaction_id": target,
             "observed_status": expected, "trigger_rule_id": "942270" if trigger else None,
             "audit_sha256": digest(audit), "evidence_scope": "crs_request_controls",
+            "denial_rule_id": "949110" if case != "crs_allow" else None,
+            "denial_phase": "request_body" if case != "crs_allow" else None,
+            "upstream_contacted": True,
+            "upstream_contacted_before_p2_deny": case != "crs_allow",
+            "p2_denial_prevents_upstream_dispatch": False if case != "crs_allow" else None,
+            "original_response_forwarded": case == "crs_allow",
             "full_phase4_crs_verified": False}
 
 

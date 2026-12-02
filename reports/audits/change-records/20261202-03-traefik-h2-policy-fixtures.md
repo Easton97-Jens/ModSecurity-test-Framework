@@ -17,7 +17,9 @@ The opt-in Native Traefik H2 response controls appended MIME Clear and MIME
 selection in one parsed batch. The pinned engine clears the source MIME set
 during that merge, preventing the positive sentinel from being inspected.
 The CRS validator also expected a path without its query while pinned Traefik
-records the full request path.
+records the full request path. A subsequent real host run exposed another
+incorrect assumption: both SQLi variants reach the upstream with an empty
+request body before the native phase-2 rule `949110` denies the response.
 
 ## Affected components and security boundaries
 
@@ -30,7 +32,10 @@ Parent gitlink, dependencies and MRTS are unchanged.
 Opt-in policies replace the owned baseline controls with one explicit MIME
 selection and preserve every phase rule. Missing or ambiguous baseline controls
 fail. CRS access retains exact equality with the validated wire path including
-its query. Focused positive and negative tests pass.
+its query. SQLi controls require exactly the observed P2 rule/phase, one empty
+upstream request and completed upstream response, a 403 with only the exact
+local rejection entity, and healthy peer/followup streams. Focused positive and
+negative tests pass.
 
 ## Alternatives considered
 
@@ -44,7 +49,14 @@ Baseline mode retains its original Include. Other response policies materialize
 the owned base rules, replace only response access/MIME/limit/action directives,
 and reject nested Includes or Clear directives. Receipts retain both base and
 effective rule hashes. CRS access compares against the already validated client
-request path, including the exact query.
+request path, including the exact query. The follow-up models the measured
+Native streaming limit: upstream dispatch can precede P2 denial. It requires
+rule `949110` in `request_body`, no response commit, and the exact local
+rejection bytes/digest. Results explicitly report
+`upstream_contacted_before_p2_deny=true`,
+`p2_denial_prevents_upstream_dispatch=false` and
+`original_response_forwarded=false` for the two SQLi variants. This does not
+claim prevention of upstream contact.
 
 ## Changed files and tests
 
@@ -54,7 +66,9 @@ request path, including the exact query.
 
 Tests cover selected/excluded MIME construction, preserved phase rules, missing
 or duplicate controls, forbidden inherited rules, changed or absent CRS access
-queries, and existing wire/native lifecycle contracts.
+queries, wrong P2 rule/phase, missing or extra upstream records, nonempty
+request bodies, leaked/replaced client entities, status/connection mismatch,
+and existing wire/native lifecycle contracts.
 
 ## Commands and results
 
@@ -89,10 +103,14 @@ MRTS or Parent checks apply to this Framework-only fixture diff.
 
 Unit contracts establish the constructed rules and strict attribution logic.
 Real selected/excluded MIME, limits and CRS controls still need fresh host
-execution. Negative-only controls cannot establish a positive inspection result.
+execution on the follow-up revision. Negative-only controls cannot establish a
+positive inspection result. The CRS request controls demonstrate a local 403
+after upstream contact. They provide no P2 pre-dispatch protection or full P4
+CRS coverage. The upstream may already have observed or processed the request.
 
 ## Final diff and review status
 
 The scoped implementation and whitespace diff were reviewed locally. No secrets,
-raw audit contents, request bodies or private keys are included. Delivery is a
-local task-branch commit for parent-task integration; no push, PR or merge here.
+raw audit contents, request bodies or private keys are included. The initial fix is local commit `094bfa52931c05826ab55d8210201a0360fe7ce7`;
+this P2 follow-up is a separate task-branch commit for parent-task integration.
+No push, PR or merge here.
