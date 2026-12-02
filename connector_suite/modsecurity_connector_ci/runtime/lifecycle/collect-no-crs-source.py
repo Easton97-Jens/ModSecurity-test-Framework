@@ -198,12 +198,10 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("phase4_no_full_response_buffering_status", "phase4_no_full_response_buffering", 1100301),
 )
 
-# Apache and NGINX execute their native P3 and post-commit P4 fixtures under
-# the full-lifecycle catalog names below.  The compact gate consumes the
-# existing, connector-neutral core IDs instead.  These are evidence aliases,
-# not status aliases: an alias is emitted only after the same raw host event
-# has the complete semantics required by the target case, and finalization
-# still binds it to the selected integration mode and transaction ID.
+# Native runners may use a more specific name than a compatible selected
+# catalog case. These are evidence aliases, not status aliases: an alias is
+# emitted only after the same raw host event has the target semantics, and
+# finalization still binds it to the selected mode and transaction ID.
 NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "apache": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
@@ -213,6 +211,9 @@ NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "nginx": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
         "phase4_deny_after_commit_log_only": "phase4_deny_after_commit_log_only_safe",
+    },
+    "haproxy": {
+        "phase4_deny_after_commit_log_only_safe": "phase4_deny_after_commit_log_only",
     },
 }
 
@@ -1367,6 +1368,26 @@ def restore_intervention_decision(
     return True
 
 
+def haproxy_safe_p4_alias_event(records: list[dict[str, Any]]) -> bool:
+    """The one original Safe EOS decision must satisfy the generic P4 claim."""
+    decisions = [sanitized_event(record) for record in records
+                 if record.get("event") == "native_htx_phase4_late_intervention"]
+    required = {
+        "connector": "haproxy", "event": "native_htx_phase4_late_intervention",
+        "message_id": "HAPROXY_HTX_NATIVE_LATE_LOG_ONLY", "status": "blocked",
+        "integration_mode": "native-htx-filter", "phase": 4, "rule_id": 1100301,
+        "requested_action": "deny", "actual_action": "log_only",
+        "late_intervention": True, "late_intervention_mode": "safe",
+        "headers_sent": True, "body_started": True, "response_committed": True,
+        "eos_seen": True, "connection_aborted": False, "http_status": 403,
+        "original_http_status": 200, "visible_http_status": 200,
+        "transport_result": "log_only",
+    }
+    return (len(decisions) == 1 and bool(decisions[0].get("transaction_id"))
+            and bool(decisions[0].get("run_id"))
+            and all(decisions[0].get(field) == value for field, value in required.items()))
+
+
 def native_runner_core_case_alias(
     connector: str,
     case_id: str,
@@ -1374,15 +1395,15 @@ def native_runner_core_case_alias(
 ) -> str | None:
     """Return a compact core alias only for an evidenced native runner case.
 
-    The Apache/NGINX harnesses deliberately keep their full-lifecycle fixture
-    names.  Reusing an outcome under a core catalog ID is safe only when a
-    single raw host event already proves the stricter target contract.  This
-    keeps the collector from turning a fixture name or a bare HTTP status into
-    lifecycle evidence.
+    Reusing an outcome under another catalog ID requires the same raw host
+    event to prove the target contract. A fixture name or bare HTTP status
+    never provides lifecycle evidence.
     """
     target = NATIVE_RUNNER_CORE_CASE_ALIASES.get(connector, {}).get(case_id)
     if target is None:
         return None
+    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
+        return target if haproxy_safe_p4_alias_event(records) else None
     if case_id == "phase3_deny_before_commit":
         required = {
             "phase": 3,
@@ -1852,6 +1873,16 @@ def case_alias_observations(
         or observation["status"] != "PASS"
     ):
         return []
+    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
+        decision = next(record for record in canonical_records
+                        if record.get("event") == "native_htx_phase4_late_intervention")
+        if (observation.get("live_executed") is not True
+                or observation.get("event_metadata_verified") is not True
+                or observation.get("actual_status") != 200
+                or observation.get("transaction_ids") != [decision.get("transaction_id")]
+                or observation.get("observed_rule_ids") != ["1100301"]
+                or observation.get("integration_mode") not in (None, "native-htx-filter")):
+            return []
     alias = dict(observation)
     alias["case_id"] = alias_case_id
     alias["reason"] = (

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "749358325580366c431693ffc80ce9619b8348ce85d461a003f1b2b6abd5bb35",
+  "inventory_sha256": "f39655c6251869f61b93eaa5f233417f38ec8759fa498a95c0d2defdac602509",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8836,
+  "on_demand_definition_count": 8839,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6536,6 +6536,17 @@
       ],
       "source": "tests/test_haproxy_native_results.py",
       "source_sha256": "e70007fecf6efb1dfe1f3428848ff474a64e7df976ec177a9bbcb01ca3a3bcc7"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_p4_safe_exact_reuse.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_one_real_safe_event_reuses_exact_transaction",
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_foreign_or_incomplete_decision_never_reuses",
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_failed_base_status_cannot_be_reused"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_p4_safe_exact_reuse.py",
+      "source_sha256": "c647c85c89c1ba2eb35cda38184d5a5529fd66e5c867281d2765398d1d41ff52"
     },
     {
       "contains_selected_definitions": [],
