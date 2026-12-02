@@ -1048,11 +1048,13 @@ def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
         raise RuntimeError("missing transaction-bound native rule match")
 
 
-def read_mrc1_live_events(path: Path) -> list[dict]:
-    """An active JSONL writer may not yet have terminated its final record."""
+def read_mrc1_live_events(path: Path, *, final: bool = False) -> list[dict]:
+    """Tolerate a pending live record; require complete JSONL after writers stop."""
     content = path.read_text()
     lines = content.splitlines(keepends=True)
     if lines and not lines[-1].endswith("\n"):
+        if final:
+            raise ValueError("unterminated final MRC1 event record")
         lines.pop()
     return [json.loads(line) for line in lines if line.strip()]
 
@@ -1268,6 +1270,7 @@ def finalize_mrc1_sentinel_observation(context: dict, payload: dict, results: di
     if not context or payload["status"] != "PASS" or "p4-allow" not in results:
         return
     try:
+        read_mrc1_live_events(Path(context["decision_log_path"]), final=True)
         append_mrc1_observation(context, "p4-allow", results["p4-allow"], 200)
     except Exception as exc:
         payload.update(status="FAIL", error=str(exc))

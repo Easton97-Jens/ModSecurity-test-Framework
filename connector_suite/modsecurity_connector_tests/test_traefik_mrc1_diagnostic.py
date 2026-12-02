@@ -172,6 +172,11 @@ class MRC1DiagnosticTests(unittest.TestCase):
             path = Path(temporary) / "events.jsonl"
             path.write_text('{"event":"phase_complete"}\n{"event":')
             self.assertEqual(runner.read_mrc1_live_events(path), [{"event": "phase_complete"}])
+            with self.assertRaisesRegex(ValueError, "unterminated"):
+                runner.read_mrc1_live_events(path, final=True)
+            path.write_text('{"event":"phase_complete"}\n{"event":"transaction_cleanup"}\n')
+            self.assertEqual(runner.read_mrc1_live_events(path, final=True),
+                             [{"event": "phase_complete"}, {"event": "transaction_cleanup"}])
             path.write_text('{invalid}\n')
             with self.assertRaises(json.JSONDecodeError):
                 runner.read_mrc1_live_events(path)

@@ -137,9 +137,26 @@ class MRC1SentinelProducerTests(unittest.TestCase):
 
     def test_final_sentinel_capture_failure_cannot_promote_producer(self):
         payload = {"status": "PASS"}
-        with mock.patch.object(runner, "append_mrc1_observation", side_effect=ValueError("digest conflict")):
-            runner.finalize_mrc1_sentinel_observation({"run_id": "run"}, payload, {"p4-allow": {}})
+        with mock.patch.object(runner, "append_mrc1_observation", side_effect=ValueError("digest conflict")), \
+                mock.patch.object(runner, "read_mrc1_live_events", return_value=[]):
+            runner.finalize_mrc1_sentinel_observation({"decision_log_path": "events.jsonl"}, payload, {"p4-allow": {}})
         runner.mark_mrc1_canonical_observation_state(payload, True)
         self.assertEqual(payload["status"], "FAIL")
         self.assertEqual(payload["error"], "digest conflict")
         self.assertFalse(payload["canonical_observations_produced"])
+
+    def test_stopped_writer_unterminated_event_tail_cannot_promote_producer(self):
+        tails = ('{"event":', '{"event":"engine_timeout","status":"error"}',
+                 '{"event":"transaction_cleanup","status":"ok"}')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            for tail in tails:
+                with self.subTest(tail=tail):
+                    path.write_text('{"event":"phase_complete"}\n' + tail)
+                    payload = {"status": "PASS"}
+                    with mock.patch.object(runner, "append_mrc1_observation") as append:
+                        runner.finalize_mrc1_sentinel_observation(
+                            {"decision_log_path": str(path)}, payload, {"p4-allow": {}})
+                    self.assertEqual(payload["status"], "FAIL")
+                    self.assertIn("unterminated", payload["error"])
+                    append.assert_not_called()
