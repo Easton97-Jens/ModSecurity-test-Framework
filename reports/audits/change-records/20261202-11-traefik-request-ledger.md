@@ -9,7 +9,7 @@
 | Change ID | 20261202-11-traefik-request-ledger |
 | UTC date | 2026-12-02 |
 | Framework base revision | 0fb60d393b38701da74554be4e040776d28bc96c |
-| Issue or pull request | Not yet published |
+| Issue or pull request | [Framework #222](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/222) |
 
 ## Motivation and problem statement
 
@@ -56,6 +56,20 @@ capability promotion from client observations alone.
 | --- | --- | --- | --- |
 | Framework-owned Python focused ledger and canonical collection tests | 0 | 21 tests passed | External task run t07-resume-20261202 |
 | Read-only actual Native H1 source ledger validation | 0 | Seven real rows accepted against their canonical manifest | canonical-native-final-b |
+
+**Hosted CI inventory follow-up.**
+
+The first PR-head lint run rejected thirteen stale existing source digests in
+`connector_suite/config/testing/active-cases.json`. The native
+`update-inventory-bindings.py --check` reproduced `INVENTORY_BINDINGS_DRIFT`;
+`--apply` refreshed only existing Framework-owned hash slots. Execution rows,
+case selection, source membership and the default case limit are unchanged.
+The generated specialist archive was refreshed through its own generator.
+
+| Command | Exit code | Concise result | Run ID or approved evidence path |
+| --- | --- | --- | --- |
+| `python -P connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --check` before correction | 1 | Thirteen stale source digests reproduced | t07-resume-20261202/inventory-binding-plan.md |
+| `python -P connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --apply` | 0 | Existing digest slots refreshed only | Same task plan |
 
 ## Security impact
 

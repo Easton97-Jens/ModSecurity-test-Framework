@@ -9,7 +9,7 @@
 | Change-ID | 20261202-11-traefik-request-ledger |
 | UTC-Datum | 2026-12-02 |
 | Framework-Basisrevision | 0fb60d393b38701da74554be4e040776d28bc96c |
-| Issue oder Pull Request | Noch nicht veröffentlicht |
+| Issue oder Pull Request | [Framework #222](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/222) |
 
 ## Motivation und Problemstellung
 
@@ -59,6 +59,20 @@ Envoy-Kompatibilität und fehlende Capability-Freigabe durch Clientbeobachtungen
 | --- | --- | --- | --- |
 | Framework-eigenes Python: gezielte Ledger- und kanonische Collectortests | 0 | 21 Tests bestanden | Externer Tasklauf t07-resume-20261202 |
 | Schreibgeschützte Prüfung des echten Native-H1-Quellledgers | 0 | Sieben echte Zeilen gegen kanonisches Manifest akzeptiert | canonical-native-final-b |
+
+**Inventory-Folgekorrektur aus Hosted-CI.**
+
+Der erste Lintlauf des PR-Heads wies dreizehn veraltete vorhandene Quelldigests
+in `connector_suite/config/testing/active-cases.json` zurück. Der native Aufruf
+`update-inventory-bindings.py --check` reproduzierte `INVENTORY_BINDINGS_DRIFT`;
+`--apply` erneuerte ausschließlich vorhandene Framework-Hashfelder. Ausführungszeilen,
+Fallauswahl, Quellmitgliedschaft und Default-Fallgrenze bleiben unverändert.
+Das generierte Spezialtestarchiv wurde mit seinem eigenen Generator erneuert.
+
+| Befehl | Exit-Code | Kurzergebnis | Lauf-ID oder freigegebener Belegpfad |
+| --- | --- | --- | --- |
+| `python -P connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --check` vor Korrektur | 1 | Dreizehn veraltete Quelldigests reproduziert | t07-resume-20261202/inventory-binding-plan.md |
+| `python -P connector_suite/modsecurity_connector_ci/tools/update-inventory-bindings.py --apply` | 0 | Nur vorhandene Digestfelder erneuert | Derselbe Taskplan |
 
 ## Sicherheitsauswirkung
 
