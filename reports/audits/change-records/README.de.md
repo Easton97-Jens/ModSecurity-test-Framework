@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-Request-Beobachtungsledger (2026-12-02)](20261202-11-traefik-request-ledger.de.md)
 - [Klassische Traefik-MRC1-Stagebindung (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.de.md)
 
 - [Traefik-Sentinel-Lifecycle-Widersprüche (2026-12-02)](20261202-09-traefik-sentinel-conflicts.de.md)

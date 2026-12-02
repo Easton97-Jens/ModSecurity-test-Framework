@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8895,
+  "on_demand_definition_count": 8904,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14677,6 +14677,20 @@
       ],
       "source": "framework/tests/no_crs/test_selected_scope_status.py",
       "source_sha256": "47dd5e93139c5849efa7792b93f117e9980f277c80310acd0c82564ae5a271fb"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_traefik_request_ledger.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_real_producer_shapes_accept_both_adapters_and_failure_status",
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_identity_types_unknown_fields_and_unbound_promotion_refused",
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_mrc1_metadata_closed_and_typed",
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_nested_sentinel_metadata_rejects_unknown_unbounded_and_wrong_identity",
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_digest_and_envoy_requirements_preserved",
+        "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_observation_alone_does_not_promote_case_or_capability"
+      ],
+      "source": "framework/tests/no_crs/test_traefik_request_ledger.py",
+      "source_sha256": "5c573781a1e621fcf2c06c66025d6e0913283082cb05074b98ac379030d40983"
     },
     {
       "contains_selected_definitions": [],

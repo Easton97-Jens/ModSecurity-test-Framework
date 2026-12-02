@@ -8448,6 +8448,93 @@ def _validate_request_observation_ledger_row(row, allowed, identity):
     _validate_request_observation_ledger_metadata(row)
 
 
+def _traefik_ledger_scalar(value, kind):
+    if kind == "text":
+        return isinstance(value, str) and 0 < len(value) <= 4096
+    if kind == "token":
+        return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9:._/-]{1,256}", value) is not None
+    if kind == "hash":
+        return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+    if kind == "count":
+        return type(value) is int and 0 <= value <= 2 ** 63 - 1
+    if kind == "status":
+        return type(value) is int and 100 <= value <= 599
+    return type(value) is bool
+
+
+def _validate_traefik_sentinel_ledger(row):
+    """Check retained metadata shape; artifact/native proof remains independent."""
+    from modsecurity_test_framework.traefik_sentinel_proof import verified_identity, verify_wire
+    proof = row.get("native_sentinel_proof")
+    proof_fields = {"version", "run_id", "source_revision", "request_id", "transaction_id",
+                    "loaded_base_rules", "loaded_audit_path", "files", "hashes"}
+    if not isinstance(proof, Mapping) or set(proof) != proof_fields or type(proof.get("version")) is not int:
+        raise ContractError("Traefik ledger has an invalid sentinel proof shape")
+    for name in ("loaded_base_rules", "loaded_audit_path"):
+        if not _traefik_ledger_scalar(proof[name], "text"):
+            raise ContractError("Traefik ledger has unbounded sentinel paths")
+    for name, kind in (("files", "text"), ("hashes", "hash")):
+        values = proof[name]
+        if (not isinstance(values, Mapping) or set(values) != {"audit", "rules", "overlay"}
+                or any(not _traefik_ledger_scalar(value, kind) for value in values.values())):
+            raise ContractError("Traefik ledger has invalid sentinel artifact metadata")
+    wire = row.get("diagnostic_wire_observation")
+    fields = {"transaction_id": "token", "http_status": "status", "body_bytes": "count",
+              "body_sha256": "hash", "terminal": "text", "upstream_request": "bool",
+              "first_byte_before_upstream_eos": "bool", "upstream_body_bytes": "count",
+              "upstream_body_sha256": "hash", "phase4_mode": "text", "sentinel": "bool",
+              "followup_status": "status", "followup_transaction_id": "token",
+              "followup_same_connection": "bool", "followup_body_bytes": "count",
+              "followup_connection_reused": "bool", "framing": "text"}
+    if (not isinstance(wire, dict) or set(wire) - set(fields)
+            or any(not _traefik_ledger_scalar(value, fields[name]) for name, value in wire.items())):
+        raise ContractError("Traefik ledger has invalid sentinel wire metadata")
+    try:
+        verified_identity(row)
+        verify_wire(row)
+    except ValueError as exc:
+        raise ContractError("Traefik ledger has invalid sentinel identity or wire observation") from exc
+
+
+def _validate_traefik_request_observation_ledger_row(row, identity):
+    required = {"run_id", "source_revision", "case_id", "request_id", "transaction_id",
+                "actual_status", "status", "live_executed", "evidence_type", "integration_mode",
+                "decision_log_path"}
+    mrc1_fields = {"body_bytes": "count", "body_sha256": "hash", "response_complete": "bool",
+                   "followup_status": "status", "followup_transaction_id": "token",
+                   "followup_same_connection": "bool", "first_byte_before_response_end": "bool"}
+    mode = row.get("integration_mode")
+    if mode == "forwardAuth":
+        required |= set(mrc1_fields)
+    optional = {"promotion_allowed", "diagnostic_wire_observation", "native_sentinel_proof"}
+    if set(row) - (required | optional) or required - set(row):
+        raise ContractError("Traefik request observation ledger contains undeclared or missing fields")
+    if (identity.get("connector") != "traefik" or not isinstance(mode, str)
+            or mode not in {"native-traefik-middleware", "forwardAuth"}
+            or mode != identity.get("integration_mode")
+            or row.get("run_id") != identity.get("run_id")
+            or row.get("source_revision") != identity.get("connector_commit")
+            or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(row.get("source_revision"))) is None
+            or any(not _traefik_ledger_scalar(row.get(name), "token")
+                   for name in ("run_id", "case_id", "request_id", "transaction_id"))
+            or row["request_id"] != row["transaction_id"]
+            or not isinstance(row.get("status"), str) or row["status"] not in {"PASS", "FAIL"}
+            or row.get("live_executed") is not True
+            or not _traefik_ledger_scalar(row.get("actual_status"), "status")
+            or not _traefik_ledger_scalar(row.get("decision_log_path"), "text")):
+        raise ContractError("Traefik request observation ledger identity or client observation is invalid")
+    if mode == "forwardAuth" and any(not _traefik_ledger_scalar(row[name], kind) for name, kind in mrc1_fields.items()):
+        raise ContractError("Traefik request observation ledger has invalid MRC1 client metadata")
+    _validate_request_observation_ledger_metadata(row)
+    sentinel_fields = {"diagnostic_wire_observation", "native_sentinel_proof"}
+    if sentinel_fields & set(row):
+        if not sentinel_fields <= set(row) or row.get("promotion_allowed") is not True:
+            raise ContractError("Traefik ledger has incomplete sentinel metadata")
+        _validate_traefik_sentinel_ledger(row)
+    elif row.get("promotion_allowed") is True:
+        raise ContractError("Traefik ledger promotion flag requires independent sentinel metadata")
+
+
 def validated_source_request_observed(
     payloads: Sequence[Mapping[str, Any]], identity: Mapping[str, Any],
 ) -> bool:
@@ -8474,7 +8561,10 @@ def validated_source_request_observed(
         if payload.get("executed_request_observations_sha256") != digest:
             raise ContractError("request observation ledger digest mismatch")
         for row in rows:
-            _validate_request_observation_ledger_row(row, allowed, identity)
+            if isinstance(row, Mapping) and row.get("evidence_type") == "traefik_http_client_probe":
+                _validate_traefik_request_observation_ledger_row(row, identity)
+            else:
+                _validate_request_observation_ledger_row(row, allowed, identity)
             observed = observed or row.get("live_executed") is True
     return observed
 
