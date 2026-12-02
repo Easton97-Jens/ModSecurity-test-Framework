@@ -69,7 +69,9 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
         line = "        uses: " + REFERENCE + "\n"
         self.assertEqual(MODULE._rewrite_remote_action_line(line, values), (line, None))
         previous = line.replace(COMMIT, MODULE.PREVIOUS_DIAGNOSTIC_COMMIT)
-        self.assertEqual(MODULE._rewrite_remote_action_line(previous, values), (line, None))
+        self.assertEqual(
+            MODULE._rewrite_remote_action_line(previous, values), (line, None)
+        )
         for reference in (
             REFERENCE.replace(COMMIT, "a" * 40),
             REFERENCE.replace(COMMIT, "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"),
@@ -112,7 +114,10 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
             record = b"    immutable_commit: " + target
             section = expected[expected.index(b"diagnostic_actions:") :]
             corruptions = (
-                expected.replace(record, b"    immutable_commit: 9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"),
+                expected.replace(
+                    record,
+                    b"    immutable_commit: 9ae8ecc4f686e9cc70413e5494bc098a24eb18d7",
+                ),
                 expected.replace(record, b"    immutable_commit: " + b"a" * 40),
                 expected.replace(
                     record,

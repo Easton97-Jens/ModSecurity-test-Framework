@@ -13384,7 +13384,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_write_rejects_symlinked_generated_output"
       ],
       "source": "framework/tests/ci_security/test_sync_canonical_workflow_pins.py",
-      "source_sha256": "51cebcd78e910719fb62c0cc9c16463c26d74e3569b0e3615129876a27ffed24"
+      "source_sha256": "2186d87d7d04025b6916e8a10069bb550cc9b9681059886730c07c861a7750c8"
     },
     {
       "contains_selected_definitions": [],
