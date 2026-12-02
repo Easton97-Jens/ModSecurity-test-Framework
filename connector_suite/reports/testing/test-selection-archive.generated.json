@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "4218875777e0a2a54716565a8f142a438f8232c029ae16bc8e0aba624522e683",
+  "inventory_sha256": "cd4531cb726ab26c2baca141a199c946c89a8fcc12093d1805f070936d5f8220",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8851,
+  "on_demand_definition_count": 8852,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5885,6 +5885,7 @@
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.PreparedArtifactTests.test_partial_opt_in_fails_before_runtime_creation",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_normal_native_rule_decision_is_accepted",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_normal_host_or_spop_technical_error_cannot_publish_pass",
+        "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_unrelated_request_or_claim_labels_cannot_promote_companion_join",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_connector_root_is_explicit_and_validated_before_runtime_creation",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_connector_root_is_canonicalized_before_dependency_checks",
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_runner_is_shell_syntax_valid",
@@ -5896,7 +5897,7 @@
         "modsecurity_connector_tests.test_haproxy_combined_spop_htx_harness_contract.HaproxyCombinedSpopHtxHarnessContractTests.test_backend_never_logs_body_payloads_and_fixture_rules_are_phase_specific"
       ],
       "source": "tests/test_haproxy_combined_spop_htx_harness_contract.py",
-      "source_sha256": "64cf28eb8bcf3c1cfb47cbb4bbd232aecc5ea66ccfd330459fb558fa3f13d856"
+      "source_sha256": "9e9b8c69cb064452882bedb846e31e37eef5981005eb486c0204b486a922521d"
     },
     {
       "contains_selected_definitions": [],
