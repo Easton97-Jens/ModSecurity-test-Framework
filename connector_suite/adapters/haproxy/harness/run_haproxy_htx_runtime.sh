@@ -626,6 +626,18 @@ case " ${NO_CRS_SELECTED_CASE_IDS:-} " in
 esac
 run_case phase4_bodyless_eos 4 0 200 phase4 1 observed_only
 run_phase4_safe_barrier
+# Extra transport/mode operations are explicit opt-in and retain separate
+# proofs. They never add catalog aliases or compact active-suite cases.
+case "${HAPROXY_HTX_P4_MODE_PROBES:-0}" in
+    0) ;;
+    1)
+        helper run-p4-mode-probes --haproxy-bin "$HAPROXY_BIN" \
+            --canonical-rules "$CANONICAL_RULES_FOR_HELPER" \
+            --tls-certificate "$TLS_CERTIFICATE_PATH" --tls-ca-certificate "$TLS_CA_CERTIFICATE_PATH" \
+            --followup-port "$upstream_port" --run-id "$RUN_ID"
+        ;;
+    *) echo "haproxy_htx_runtime: FAIL - HAPROXY_HTX_P4_MODE_PROBES must be 0 or 1" >&2; exit 1 ;;
+esac
 # Append the no-rule allow event after the Phase-4 evidence.  The canonical
 # selector uses the final matching HTTP 200 event for a no-rule case, so this
 # must remain last to bind P1 to its own real client/upstream transaction.

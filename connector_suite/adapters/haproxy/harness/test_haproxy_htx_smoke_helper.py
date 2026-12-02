@@ -889,5 +889,171 @@ if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
         from modsecurity_connector_ci.lib.active_test_inventory import module_load_tests
         return module_load_tests(loader, standard_tests, pattern)
 
+
+class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
+    """Synthetic proof fixtures exercise rejection, never host acceptance."""
+
+    def fixture(self, root: Path, case: str) -> Path:
+        runtime = root / "runtime"
+        runtime.mkdir(exist_ok=True)
+        case_root = runtime / "p4-modes" / case
+        case_root.mkdir(parents=True)
+        certificate = runtime / "tls.pem"
+        certificate.write_text("synthetic certificate placeholder")
+        mode, limit, mime, has_rule, complete = HELPER.P4_MODE_CASES[case]
+        body = HELPER.p4_mode_body(case)
+        HELPER.write_rules(str(runtime), str(case_root / "rules.conf"),
+                           request_body_limit=32, request_body_no_files_limit=32,
+                           request_body_limit_action="Reject", response_body_limit=limit,
+                           response_body_limit_action="Reject", response_body_mime_type=mime)
+        HELPER.write_config(str(runtime), str(case_root / "haproxy.cfg"), 18001, 18002,
+                            str(case_root / "rules.conf"), str(certificate), phase4_mode=mode,
+                            events_path=str(case_root / "common.jsonl"), followup_port=18003)
+        path = f"/no-crs/p4-mode/unit/{case}"
+        identity = {"run_id": "unit", "case": case}
+        size = len(body) if complete else len(HELPER.P4_MODE_FIRST)
+        objects = {
+            "upstream.json": {**identity, "request_path": path, "request_count": 1,
+                "upstream_paused": True, "upstream_eos_sent": True, "body_bytes": len(body),
+                "body_sha256": HELPER.hashlib.sha256(body).hexdigest()},
+            "client.json": {**identity, "request_path": path, "status": 200,
+                "response_bytes": size, "body_sha256": HELPER.hashlib.sha256(body[:size]).hexdigest(),
+                "content_type": "text/plain", "completed": complete,
+                "terminal": "eos" if complete else "incomplete"},
+            "followup.json": {**identity, "request_path": path + "/followup", "status": 200,
+                "response_bytes": len(HELPER.UPSTREAM_OK_BODY), "completed": True,
+                "connection": "new_h1_connection",
+                "body_sha256": HELPER.hashlib.sha256(HELPER.UPSTREAM_OK_BODY).hexdigest()},
+            "cleanup.json": {**identity, "host_stopped": True, "listener_closed": True,
+                "upstream_closed": True, "forced_kill": False, "host_returncode": 0,
+                "host_pid": 1234, "host_starttime": "99999"},
+            "first-byte-evidence.json": {**identity, "request_path": path,
+                "first_byte_before_response_end": True, "evidence_origin": "real_host",
+                "upstream_eos_sent_at_first_byte": False, "upstream_paused": True,
+                "first_chunk_size": len(HELPER.P4_MODE_FIRST)},
+        }
+        for name, value in objects.items():
+            (case_root / name).write_text(json.dumps(value))
+        access = [{"uri": path, "status": 200, "transaction_id": "haproxy-htx-1"},
+                  {"uri": path + "/followup", "status": 200, "transaction_id": "haproxy-htx-2"}]
+        (case_root / "haproxy.stdout.log").write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in access))
+        event = {"connector": "haproxy", "integration_mode": "native-htx",
+                 "transaction_id": "haproxy-htx-1", "phase": "response_body", "http_status": 403,
+                 "original_http_status": 200, "status": "blocked", "action": "deny",
+                 "requested_action": "deny", "actual_action": "", "transport_result": "not_observable",
+                 "response_committed": True, "headers_sent": True, "body_started": True,
+                 "late_intervention": True, "rule_id": "1100301", "reason": "native_rule_intervention",
+                 "eos_seen": True, "late_intervention_mode": mode}
+        native = ""
+        if case == "reject":
+            event.update(message_id="MSCONN_EVENT_BODY_LIMIT", reason="response_body_limit_exceeded", rule_id="")
+            native = "modsecurity-htx: fail-closed postcommit native response body failure; transaction_id=haproxy-htx-1\n"
+        if case == "strict":
+            native = ("modsecurity-htx: response-body late intervention observed; transaction_id=haproxy-htx-1 "
+                      "phase=4 status=403 rule_id=1100301 requested_action=deny "
+                      "resolved_policy_action=abort_connection host_action=abort_connection\n")
+        (case_root / "common.jsonl").write_text(json.dumps(event) + "\n" if has_rule or case == "reject" else "")
+        (case_root / "haproxy.stderr.log").write_text(native)
+        return runtime
+
+    @staticmethod
+    def mutate(path: Path, **fields):
+        value = json.loads(path.read_text())
+        value.update(fields)
+        path.write_text(json.dumps(value))
+
+    def test_closed_opt_in_mode_and_limit_proofs(self):
+        for case in HELPER.P4_MODE_CASES:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root = self.fixture(Path(directory), case)
+                proof = HELPER.validate_p4_mode_case(str(root), case, "unit")
+                self.assertEqual(proof["status"], "PASS")
+                self.assertEqual(proof["canonical_promotion"], "not_performed")
+                self.assertNotEqual(proof["target_transaction_id"], proof["followup_transaction_id"])
+        self.assertEqual(len(HELPER.p4_mode_body("strict")), 44)
+        self.assertEqual(len(HELPER.p4_mode_body("reject")), 44)
+        self.assertNotIn(HELPER.P4_MODE_MARKER, HELPER.p4_mode_body("reject"))
+
+    def test_wrong_mode_and_off_parent_metadata_defect_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(Path(directory), "off")
+            case_root = root / "p4-modes/off"
+            self.mutate(case_root / "common.jsonl", late_intervention_mode="safe")
+            with self.assertRaisesRegex(ValueError, "Parent native event mode label"):
+                HELPER.validate_p4_mode_case(str(root), "off", "unit")
+            self.mutate(case_root / "common.jsonl", late_intervention_mode="off")
+            config = case_root / "haproxy.cfg"
+            config.write_text(config.read_text().replace("phase4-mode off", "phase4-mode safe"))
+            with self.assertRaisesRegex(ValueError, "effective P4 mode"):
+                HELPER.validate_p4_mode_case(str(root), "off", "unit")
+        with self.assertRaisesRegex(ValueError, "unsupported phase4 mode"):
+            HELPER.write_config("unused", "unused", 1, 2, "rules", "cert", phase4_mode="permissive")
+
+    def test_missing_barrier_foreign_transaction_and_control_rejected(self):
+        mutations = [
+            ("first-byte-evidence.json", {"first_byte_before_response_end": False}),
+            ("first-byte-evidence.json", {"case": "off"}),
+            ("client.json", {"response_bytes": 45}),
+            ("client.json", {"body_sha256": "0" * 64}),
+            ("followup.json", {"request_path": "/foreign/followup"}),
+            ("followup.json", {"completed": False}),
+            ("cleanup.json", {"forced_kill": True}),
+            ("cleanup.json", {"host_returncode": False}),
+            ("cleanup.json", {"host_pid": -1}),
+            ("cleanup.json", {"host_starttime": "0"}),
+            ("common.jsonl", {"transaction_id": "foreign"}),
+            ("common.jsonl", {"rule_id": "1100301"}),
+        ]
+        for filename, fields in mutations:
+            with self.subTest(filename=filename, fields=fields), tempfile.TemporaryDirectory() as directory:
+                root = self.fixture(Path(directory), "reject")
+                self.mutate(root / "p4-modes/reject" / filename, **fields)
+                with self.assertRaises(ValueError):
+                    HELPER.validate_p4_mode_case(str(root), "reject", "unit")
+
+    def test_duplicate_native_decision_and_truncated_control_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(Path(directory), "strict")
+            events = root / "p4-modes/strict/common.jsonl"
+            events.write_text(events.read_text() * 2)
+            with self.assertRaisesRegex(ValueError, "duplicate native decision"):
+                HELPER.validate_p4_mode_case(str(root), "strict", "unit")
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(Path(directory), "reject_high_limit")
+            self.mutate(root / "p4-modes/reject_high_limit/client.json", completed=False,
+                        terminal="incomplete", response_bytes=17,
+                        body_sha256=HELPER.hashlib.sha256(HELPER.P4_MODE_FIRST).hexdigest())
+            with self.assertRaises(ValueError):
+                HELPER.validate_p4_mode_case(str(root), "reject_high_limit", "unit")
+
+    def test_client_distinguishes_incomplete_chunked_transfer_from_eos(self):
+        expected = HELPER.p4_mode_body("strict")
+        for complete in (True, False):
+            with self.subTest(complete=complete), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                response = mock.Mock()
+                response.status = 200
+                response.getheader.return_value = "text/plain"
+                response.read.side_effect = ([expected[:1], expected[1:], b""] if complete else
+                    [expected[:1], HELPER.http.client.IncompleteRead(expected[1:17], None)])
+                connection = mock.Mock()
+                connection.getresponse.return_value = response
+                barrier = mock.Mock()
+                with mock.patch.object(HELPER, "trusted_loopback_tls_context"), \
+                     mock.patch.object(HELPER.http.client, "HTTPSConnection", return_value=connection):
+                    result = HELPER._p4_client(root, 18001, "/target", "certificate", expected,
+                                               first_byte=barrier)
+                self.assertIs(result["completed"], complete)
+                self.assertEqual(result["response_bytes"], len(expected) if complete else 17)
+                barrier.assert_called_once()
+                connection.close.assert_called_once()
+
+    def test_runtime_keeps_extra_operations_opt_in_and_separate(self):
+        source = RUNTIME_PATH.read_text()
+        self.assertIn('case "${HAPROXY_HTX_P4_MODE_PROBES:-0}" in', source)
+        self.assertIn('helper run-p4-mode-probes --haproxy-bin "$HAPROXY_BIN"', source)
+        self.assertIn("--followup-port", source)
+        self.assertNotIn("phase4_strict_status=", source)
+
 if __name__ == "__main__":
     unittest.main()
