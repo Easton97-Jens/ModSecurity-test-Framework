@@ -38,12 +38,16 @@ OBSERVER_SOURCE = "native_h2_observer.c"
 SENTINEL = b"no-crs-phase4-exec-sentinel"
 AUDIT_NAME = "native-phase4-audit.log"
 UNSUPPORTED_MODE = "unsupported native H2 P4 mode"
+UNKNOWN_RESPONSE_POLICY = "unknown response policy"
+BASE_RULES_NAME = "native-h2-rules.conf"
+ACCESS_LOG_NAME = "access.jsonl"
+UPSTREAM_LOG_NAME = "upstream.jsonl"
 RESPONSE_POLICIES = ("baseline", "mime-selected", "mime-excluded", "access-off", "limit-under", "limit-at", "limit-partial", "limit-reject")
 
 
 def response_policy_rules(policy):
     """Explicit engine directives for opt-in response-inspection controls."""
-    require(policy in RESPONSE_POLICIES, "unknown response policy")
+    require(policy in RESPONSE_POLICIES, UNKNOWN_RESPONSE_POLICY)
     if policy == "baseline":
         return ""
     mime = "application/json" if policy == "mime-excluded" else "text/plain"
@@ -87,7 +91,7 @@ def materialize_response_policy(base_rules, policy):
 
 def validate_policy_sentinel(audit_path, transaction, policy):
     """Keep inspection exclusion distinct from an observed P4 rule execution."""
-    require(policy in RESPONSE_POLICIES, "unknown response policy")
+    require(policy in RESPONSE_POLICIES, UNKNOWN_RESPONSE_POLICY)
     if policy in ("baseline", "mime-selected", "limit-under", "limit-at"):
         return validate_sentinel(audit_path, transaction)
     require(audit_path.is_file(), "response policy audit missing")
@@ -326,7 +330,8 @@ def exercise_crs(port, ca, root, fixture, case, events):
     return case
 
 
-def validate_crs(case, wire, events, audit, access, upstream):
+def validate_crs_requests(case, wire, access):
+    """Bind all three wire requests to the native access connection and identities."""
     require(case in CRS_CASES, "unknown CRS control")
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True
             and wire.get("tls_version") == "TLSv1.3", "CRS requires verified TLS/H2")
@@ -361,6 +366,11 @@ def validate_crs(case, wire, events, audit, access, upstream):
                 and row.get("DownstreamStatus") == wire["status"].get(stream)
                 and row.get("DownstreamContentSize") == wire["body_bytes"].get(stream, 0),
                 "CRS native access/wire mapping mismatch")
+    return by_role
+
+
+def validate_crs_terminals(case, wire):
+    """Require complete target, held peer and follow-up HTTP entities."""
     for stream in (1, 5):
         terminal = wire["terminal"].get(str(stream), {})
         require(wire["status"].get(str(stream)) == 200 and wire["body_bytes"].get(str(stream)) == 10
@@ -373,6 +383,11 @@ def validate_crs(case, wire, events, audit, access, upstream):
     end = wire["terminal"].get("3", {})
     require(wire["status"].get("3") == expected and end.get("type") in (0, 1)
             and end.get("flags", 0) & 1, "CRS target status/terminal mismatch")
+    return target, expected
+
+
+def validate_crs_cleanup(case, events):
+    """Require one native cleanup event per actual request."""
     for role in ("peer", "target", "followup"):
         closed = [row for row in events if row.get("event") == "transaction_cleanup"
                   and row.get("transaction_id") == f"traefik-native-h2-{case}-{role}"]
@@ -380,6 +395,10 @@ def validate_crs(case, wire, events, audit, access, upstream):
                 and closed[0].get("integration_mode") == "native-traefik-middleware"
                 and closed[0].get("connector") == "traefik" and closed[0].get("sequence", 0) > 0,
                 "CRS native transaction cleanup missing")
+
+
+def validate_crs_upstream(case, wire, upstream, by_role, target):
+    """Preserve upstream lifecycle and held-peer completion chronology."""
     barrier = [row for row in wire["frames"] if row.get("type") == "native_completion_observed"]
     require(len(barrier) == 1 and barrier[0].get("peer_held") is True
             and barrier[0].get("transaction_id") == target, "CRS peer chronology missing")
@@ -415,6 +434,10 @@ def validate_crs(case, wire, events, audit, access, upstream):
         if role == "followup":
             require(barrier["monotonic_ns"] < opened[0]["monotonic_ns"],
                     "CRS followup preceded target cleanup")
+
+
+def validate_crs_decision(case, wire, events, audit, target):
+    """Join the real P2 decision to the exact audit trigger and response."""
     decisions = [row for row in events if row.get("event") == "engine_decision"
                  and row.get("transaction_id") == target]
     trigger = [line for line in read_text(audit).splitlines()
@@ -439,6 +462,15 @@ def validate_crs(case, wire, events, audit, access, upstream):
                 and wire.get("body_sha256", {}).get("3")
                     == hashlib.sha256(b"request rejected\n").hexdigest(),
                 "CRS P2 denial leaked/replaced original response entity")
+    return trigger
+
+
+def validate_crs(case, wire, events, audit, access, upstream):
+    by_role = validate_crs_requests(case, wire, access)
+    target, expected = validate_crs_terminals(case, wire)
+    validate_crs_cleanup(case, events)
+    validate_crs_upstream(case, wire, upstream, by_role, target)
+    trigger = validate_crs_decision(case, wire, events, audit, target)
     return {"case_id": f"traefik_native_h2_{case}", "status": "PASS", "transaction_id": target,
             "observed_status": expected, "trigger_rule_id": "942270" if trigger else None,
             "audit_sha256": digest(audit), "evidence_scope": "crs_request_controls",
@@ -796,9 +828,12 @@ def validate(case, wire, events, upstream, access, mode="strict", audit_path=Non
         require(not any(row.get("transaction_id") == sentinel["transaction_id"]
                         and row.get("event") in ("engine_decision", "phase4_intervention")
                         for row in events), "P4 allow sentinel became disruptive")
+    reported_case = "phase4_off" if mode == "off" and case == "phase4_safe" else case
+    case_id = f"traefik_native_h2_{reported_case}"
+    if response_policy != "baseline":
+        case_id = f"traefik_native_h2_response_policy_{response_policy}"
     return {
-        "case_id": (f"traefik_native_h2_{'phase4_off' if mode == 'off' and case == 'phase4_safe' else case}"
-                    if response_policy == "baseline" else f"traefik_native_h2_response_policy_{response_policy}"),
+        "case_id": case_id,
         "phase4_mode": mode,
         "fixture_case": case,
         "response_policy": response_policy,
@@ -833,7 +868,7 @@ def source_identity(parent):
     for path in (
         Path(__file__),
         Path(__file__).with_name(OBSERVER_SOURCE),
-        Path(__file__).with_name("native-h2-rules.conf"),
+        Path(__file__).with_name(BASE_RULES_NAME),
         FRAMEWORK / "tests/runners/native_h2_probe.py",
         FRAMEWORK / "connector_suite/adapters/traefik/scripts/runtime_native_smoke.py",
         FRAMEWORK / "modsecurity_test_framework/phase4_sentinel_rules.py",
@@ -899,7 +934,7 @@ def configure_tls(args, artifacts):
     static = (
         artifacts.static_config.read_text()
         + "accessLog:\n  format: json\n  filePath: "
-        + str(args.root / "access.jsonl")
+        + str(args.root / ACCESS_LOG_NAME)
         + "\n  fields:\n    headers:\n      defaultMode: drop\n      names:\n        X-Acceptance-Id: keep\n"
     )
     artifacts.static_config.write_text(static)
@@ -923,7 +958,7 @@ def configure_tls(args, artifacts):
         pass
     audit_path.chmod(0o600)
     effective_rules = args.root / "native-h2-effective-rules.conf"
-    base_rules = Path(__file__).with_name("native-h2-rules.conf")
+    base_rules = Path(__file__).with_name(BASE_RULES_NAME)
     policy = getattr(args, "response_policy", "baseline")
     policy_rules = (f"Include {json.dumps(str(base_rules))}\n" if policy == "baseline"
                     else materialize_response_policy(read_text(base_rules), policy))
@@ -1068,9 +1103,9 @@ def require_healthy_writers(terminal):
 
 def collect_results(cases, root, event_path, mode, response_policy="baseline"):
     access, events, upstream = (
-        records(root / "access.jsonl"),
+        records(root / ACCESS_LOG_NAME),
         records(event_path),
-        records(root / "upstream.jsonl"),
+        records(root / UPSTREAM_LOG_NAME),
     )
     expected = {
         f"traefik-native-h2-{case}-{role}"
@@ -1117,16 +1152,18 @@ def validate_limit_observation(root, events):
 
 
 def selected_cases(mode, response_policy="baseline"):
-    require(response_policy in RESPONSE_POLICIES, "unknown response policy")
+    require(response_policy in RESPONSE_POLICIES, UNKNOWN_RESPONSE_POLICY)
     if response_policy != "baseline":
         require(mode == "safe", "response-policy controls require explicit Safe mode")
-        return ("phase4_allow",)
-    if mode == "strict":
-        return ("phase4_allow", "phase4_strict")
-    if mode == "off":
-        return ("phase4_allow", "phase4_safe")
-    require(mode == "safe", UNSUPPORTED_MODE)
-    return tuple(case for case in CASES if case != "phase4_strict")
+        selected = ["phase4_allow"]
+    elif mode == "strict":
+        selected = ["phase4_allow", "phase4_strict"]
+    elif mode == "off":
+        selected = ["phase4_allow", "phase4_safe"]
+    else:
+        require(mode == "safe", UNSUPPORTED_MODE)
+        selected = [case for case in CASES if case != "phase4_strict"]
+    return tuple(selected)
 
 
 def verify_source_heads(identities):
@@ -1140,36 +1177,22 @@ def verify_source_heads(identities):
         )
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--traefik", type=Path, required=True)
-    parser.add_argument("--modsecurity-prefix", type=Path, required=True)
-    parser.add_argument("--socket-parent", type=Path, required=True)
-    parser.add_argument("--require-clean", action="store_true")
-    parser.add_argument("--fault-event-writer", action="store_true")
-    parser.add_argument("--expect-parent")
-    parser.add_argument("--expect-framework")
-    parser.add_argument("--mode", choices=("off", "safe", "strict"), required=True)
-    parser.add_argument("--crs-entry", type=Path)
-    parser.add_argument("--crs-source-root", type=Path)
-    parser.add_argument("--crs-runtime-root", type=Path)
-    parser.add_argument("--response-policy", choices=RESPONSE_POLICIES, default="baseline")
-    args = parser.parse_args()
-    selected_cases(args.mode, args.response_policy)
+def selected_crs_identity(args):
+    """Validate complete opt-in CRS inputs before staging a runtime."""
     crs_identity = None
     if any((args.crs_entry, args.crs_source_root, args.crs_runtime_root)):
         require(all((args.crs_entry, args.crs_source_root, args.crs_runtime_root)), "CRS requires entry/source/runtime roots")
         require(args.mode == "safe" and args.response_policy == "baseline", "CRS controls require Safe baseline")
         crs_identity = prepared_crs_identity(args.crs_entry, framework_root=FRAMEWORK,
                                             source_root=args.crs_source_root, runtime_root=args.crs_runtime_root)
-    smoke = load_smoke()
-    os.environ["MSCONNECTOR_RULES_FILE"] = str(
-        FRAMEWORK / "connector_suite/adapters/traefik/harness/native-h2-rules.conf"
-    )
+    return crs_identity
+
+
+def source_heads(parent, args):
+    """Capture and check the independent Parent and Framework revisions."""
     identities = {}
     for label, source, expected in (
-        ("parent", smoke.REPO_ROOT, args.expect_parent),
+        ("parent", parent, args.expect_parent),
         ("framework", FRAMEWORK, args.expect_framework),
     ):
         head = subprocess.check_output(
@@ -1198,6 +1221,32 @@ def main():
             "head": head,
             "clean": not bool(dirty),
         }
+    return identities
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--traefik", type=Path, required=True)
+    parser.add_argument("--modsecurity-prefix", type=Path, required=True)
+    parser.add_argument("--socket-parent", type=Path, required=True)
+    parser.add_argument("--require-clean", action="store_true")
+    parser.add_argument("--fault-event-writer", action="store_true")
+    parser.add_argument("--expect-parent")
+    parser.add_argument("--expect-framework")
+    parser.add_argument("--mode", choices=("off", "safe", "strict"), required=True)
+    parser.add_argument("--crs-entry", type=Path)
+    parser.add_argument("--crs-source-root", type=Path)
+    parser.add_argument("--crs-runtime-root", type=Path)
+    parser.add_argument("--response-policy", choices=RESPONSE_POLICIES, default="baseline")
+    args = parser.parse_args()
+    selected_cases(args.mode, args.response_policy)
+    crs_identity = selected_crs_identity(args)
+    smoke = load_smoke()
+    os.environ["MSCONNECTOR_RULES_FILE"] = str(
+        FRAMEWORK / "connector_suite/adapters/traefik/harness/native-h2-rules.conf"
+    )
+    identities = source_heads(smoke.REPO_ROOT, args)
     before = source_identity(smoke.REPO_ROOT)
     args.root = private_runtime_root(args.root)
     os.environ.update(
@@ -1217,8 +1266,7 @@ def main():
     )
     if args.response_policy == "limit-reject":
         limit_receipt = args.root / "native-response-limit.jsonl"
-        with limit_receipt.open("x"):
-            pass
+        limit_receipt.open("x").close()
         limit_receipt.chmod(0o600)
         os.environ["TRAEFIK_NATIVE_H2_LIMIT_OBSERVATIONS"] = str(limit_receipt)
     else:
@@ -1258,7 +1306,7 @@ def main():
             setup.upstream.shutdown()
             setup.upstream.server_close()
             fixture = Fixture(
-                ("127.0.0.1", setup.upstream_port), args.root / "upstream.jsonl"
+                ("127.0.0.1", setup.upstream_port), args.root / UPSTREAM_LOG_NAME
             )
             fixture.RequestHandlerClass = NativeHandler
             thread = threading.Thread(target=fixture.serve_forever, daemon=True)
@@ -1332,7 +1380,7 @@ def main():
                     source_root=args.crs_source_root, runtime_root=args.crs_runtime_root), "CRS include identity changed during host run")
             validated = [validate_crs(case, json.loads((args.root / f"wire-{case}.json").read_text()),
                                      records(artifacts.event_path), args.root / AUDIT_NAME,
-                                     records(args.root / "access.jsonl"), records(args.root / "upstream.jsonl"))
+                                     records(args.root / ACCESS_LOG_NAME), records(args.root / UPSTREAM_LOG_NAME))
                          for case in results]
         else:
             validated = collect_results(results, args.root, artifacts.event_path, args.mode, args.response_policy)
@@ -1343,7 +1391,7 @@ def main():
         "response_policy": args.response_policy,
         "crs_identity": crs_identity,
         "effective_response_policy_directives": response_policy_rules(args.response_policy),
-        "rules_sha256": {"base": digest(Path(__file__).with_name("native-h2-rules.conf")),
+        "rules_sha256": {"base": digest(Path(__file__).with_name(BASE_RULES_NAME)),
                          "effective": digest(args.root / "native-h2-effective-rules.conf")},
         "cases": validated,
         "source": identities,

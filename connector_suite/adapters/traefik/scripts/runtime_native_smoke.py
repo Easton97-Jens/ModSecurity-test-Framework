@@ -86,6 +86,7 @@ TRAEFIK_STDOUT_LOG_FILENAME = "traefik.stdout.log"
 ENGINE_SOCKET_PATH_MAX_BYTES = 100
 TRANSPORT_OBSERVATION_MAX_BODY_BYTES = 64 << 10
 PHASE4_MODE_ENV = "TRAEFIK_NATIVE_PHASE4_MODE"
+PROBE_OBSERVATIONS_NAME = "probe-observations.jsonl"
 P4_SENTINEL_RULE_ID = "1100399"
 P4_SENTINEL_BODY = b"no-crs-phase4-exec-sentinel\n"
 SAFE_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -1888,7 +1889,7 @@ def run_native_requests(
         raise RuntimeError("CRS mode must use run_crs_requests")
 
     if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
-        (artifacts.result_path.parent / "probe-observations.jsonl").open("x").close()
+        (artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME).open("x").close()
     with running_traefik_host(
         inputs,
         artifacts,
@@ -2298,7 +2299,7 @@ def append_native_client_observation(artifacts, case_id, transaction_id, actual)
            "evidence_type": "traefik_http_client_probe", "integration_mode": "native-traefik-middleware",
            "decision_log_path": str(artifacts.event_path)}
     validate_result_binding(row)
-    path = artifacts.result_path.parent / "probe-observations.jsonl"
+    path = artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(row, sort_keys=True) + "\n")
         handle.flush()
@@ -2351,7 +2352,7 @@ def write_native_client_observations(inputs, artifacts, results):
         events = [json.loads(line) for line in artifacts.event_path.read_text().splitlines() if line.strip()]
         verify(rows[-1], artifacts.result_path.parent, events)
         rows[-1]["promotion_allowed"] = True
-    path = artifacts.result_path.parent / "probe-observations.jsonl"
+    path = artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME
     existing = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     if existing != rows[:6]:
         raise RuntimeError("Native durable observations differ from verified client results")
@@ -2452,7 +2453,7 @@ def write_native_failure(
         "rule_evaluation": rule_evaluation,
         "status": "FAIL",
     }
-    observation_path = result_path.parent / "probe-observations.jsonl"
+    observation_path = result_path.parent / PROBE_OBSERVATIONS_NAME
     if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1" and observation_path.is_file():
         payload.update(run_id=os.environ.get("NO_CRS_RUN_ID", ""),
                        source_revision=os.environ.get("CONNECTOR_REVISION", ""),
@@ -2523,6 +2524,24 @@ def run_explicit_phase4_probe(
     })
 
 
+def run_native_crs_lifecycle(inputs, artifacts, setup, processes):
+    """Verify stable CRS inputs and finalize the actual host observations."""
+    crs_identity = native_prepared_crs_identity(inputs.rules_file)
+    crs_results = run_crs_requests(inputs, artifacts, setup, processes)
+    if native_prepared_crs_identity(inputs.rules_file) != crs_identity:
+        raise RuntimeError("prepared CRS identity changed during the host run")
+    write_json(artifacts.result_path.parent / "crs-identity.json", crs_identity)
+    traefik_stopped, engine_stopped = stop_native_processes(processes)
+    crs_events = finalize_crs_host_observations(artifacts, crs_results)
+    write_crs_success(
+        inputs,
+        artifacts,
+        crs_results,
+        crs_events,
+        traefik_stopped and engine_stopped,
+    )
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -2540,20 +2559,7 @@ def run() -> int:
         if PHASE4_MODE_ENV in os.environ:
             run_explicit_phase4_probe(inputs, artifacts, setup, processes)
         elif os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
-            crs_identity = native_prepared_crs_identity(inputs.rules_file)
-            crs_results = run_crs_requests(inputs, artifacts, setup, processes)
-            if native_prepared_crs_identity(inputs.rules_file) != crs_identity:
-                raise RuntimeError("prepared CRS identity changed during the host run")
-            write_json(artifacts.result_path.parent / "crs-identity.json", crs_identity)
-            traefik_stopped, engine_stopped = stop_native_processes(processes)
-            crs_events = finalize_crs_host_observations(artifacts, crs_results)
-            write_crs_success(
-                inputs,
-                artifacts,
-                crs_results,
-                crs_events,
-                traefik_stopped and engine_stopped,
-            )
+            run_native_crs_lifecycle(inputs, artifacts, setup, processes)
         else:
             results = run_native_requests(inputs, artifacts, setup, processes)
             live_observation = observe_live_native_host(artifacts, setup, processes)

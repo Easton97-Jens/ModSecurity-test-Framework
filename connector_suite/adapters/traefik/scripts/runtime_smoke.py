@@ -1183,8 +1183,7 @@ def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
     })
     path = result_root / "probe-observations.jsonl"
     # Refuse reuse, including dangling symlinks, rather than inheriting rows.
-    with path.open("x", encoding="utf-8"):
-        pass
+    path.open("x", encoding="utf-8").close()
     return {"run_id": context["run_id"], "source_revision": context["source_revision"],
             "probe_observations_path": str(path), "integration_mode": "forwardAuth",
             "decision_log_path": str(events)}
@@ -1250,6 +1249,22 @@ def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None
         payload["canonical_evidence_reason"] = "collector_acceptance_pending"
 
 
+def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
+                                    provenance_socket):
+    """Start the authorization service and host while preserving eager provenance."""
+    for label, command, cwd, env, port in launches:
+        handle = (logs / (label + ".log")).open("wb")
+        handles.append(handle)
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
+        processes.append(process)
+        wait_for_tcp(port, process, label)
+        if label == "service" and provenance_socket is not None:
+            # Provenance starts eagerly; the companion starts on the first
+            # allowed authorization and is checked after route readiness.
+            wait_for_private_socket(provenance_socket, process)
+            payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
+
+
 def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     mode = diagnostic_mode()
     assert mode is not None
@@ -1293,21 +1308,13 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
         if check.returncode:
             raise RuntimeError("MRC1 config check rejected diagnostic configuration")
-        for label, command, cwd, env in (
+        launches = (
             ("service", connector.arguments("--serve", "--config", str(service_config), "--listen", f"127.0.0.1:{auth_port}"), repo,
-             mrc1_service_environment(sock, provenance_socket)),
-            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy()),
-        ):
-            handle = (logs / (label + ".log")).open("wb")
-            handles.append(handle)
-            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
-            processes.append(process)
-            wait_for_tcp(auth_port if label == "service" else host_port, process, label)
-            if label == "service" and provenance_socket is not None:
-                # Provenance starts eagerly; the companion starts on the first
-                # allowed authorization and is checked after route readiness.
-                wait_for_private_socket(provenance_socket, process)
-                payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
+             mrc1_service_environment(sock, provenance_socket), auth_port),
+            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy(), host_port),
+        )
+        start_mrc1_diagnostic_processes(
+            launches, logs, processes, handles, payload, provenance_socket)
         wait_for_diagnostic_route(host_port)
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
