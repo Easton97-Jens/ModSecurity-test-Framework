@@ -14,6 +14,8 @@
 
 Ten Connector test methods exercise 25 scenarios. Their execution receipts previously omitted the individual IDs. Six methods cover 17 existing HAProxy ACK scenarios. Four methods cover paired Go updater modes, NGINX evidence publication modes, receipt symlink positions and Traefik peer identities.
 
+Six lighttpd null and Safe checks also need the current response-finalization helper at compilation. The previous fixture stopped before running its native assertions.
+
 ## Affected components and security boundaries
 
 The change touches test accounting, source bindings and the derived selection archive. Existing launcher, offline, path and source-digest guards still apply.
@@ -33,6 +35,8 @@ The existing assertions run under Python `subTest` scopes carrying the existing 
 ## Changed files and tests
 
 The five test sources cover HAProxy ACK, Go updating, NGINX evidence publication, receipt input and Traefik peers. The inventory declares the actual subcase counts. The native generators refresh source hashes and the specialist selection archive. The binding update also follows the separately merged development requirements change.
+
+The lighttpd fixture uses the current abort-helper signature and fails on an unexpected call within these null and Safe inputs. The existing native assertions and compiler flags remain in force.
 
 ## Commands and results
 

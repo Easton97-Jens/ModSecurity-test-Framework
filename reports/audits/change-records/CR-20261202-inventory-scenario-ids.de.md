@@ -14,6 +14,8 @@
 
 Zehn Connector-Testmethoden prüfen 25 Szenarien. In ihren Ergebnisbelegen fehlten bisher die einzelnen Fall-IDs. Sechs Methoden prüfen 17 vorhandene HAProxy-ACK-Szenarien. Vier Methoden prüfen je zwei Go-Updater-Modi, NGINX-Publikationsmodi, Symlinkpositionen am Ergebnisbeleg und Traefik-Peer-Identitäten.
 
+Sechs Lighttpd-Null- und Safe-Prüfungen brauchen beim Kompilieren auch den aktuellen Helfer für den Responseabschluss. Die vorige Fixture stoppte vor den nativen Assertions.
+
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
 Die Änderung betrifft Testabrechnung, Quellbindungen und das daraus erzeugte Auswahlarchiv. Die bestehenden Launcher-, Offline-, Pfad- und Quellhash-Guards gelten weiter.
@@ -33,6 +35,8 @@ Die vorhandenen Assertions laufen in Python-`subTest`-Blöcken mit den bestehend
 ## Geänderte Dateien und Tests
 
 Die fünf Testquellen prüfen HAProxy-ACK, den Go-Updater, NGINX-Evidenzpublikation, Belegeingaben und Traefik-Peers. Das Inventar deklariert die tatsächlichen Subcase-Zahlen. Die nativen Generatoren erneuern Quellhashes und Spezialauswahlarchiv. Die Aktualisierung übernimmt auch die bereits separat integrierte Änderung der Entwicklungsanforderungen in die Quellbindung.
+
+Die Lighttpd-Fixture verwendet die aktuelle Signatur des Abort-Helfers und scheitert, falls er bei diesen Null- und Safe-Eingaben unerwartet aufgerufen wird. Die bestehenden nativen Assertions und Compilerflags bleiben wirksam.
 
 ## Befehle und Ergebnisse
 

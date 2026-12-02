@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ed13d4335f244f6daead775f0a67a5ada0b22f99bc12cc9f9ad0d77239ed5cf8",
+  "inventory_sha256": "ec5e891c7d289f0073e0ab00aefb3a0ce02f390b0ca69c12357ca2aadaa21316",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -8042,7 +8042,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_sonar_null_guards.py",
       "on_demand_definitions": [],
       "source": "tests/test_native_sonar_null_guards.py",
-      "source_sha256": "b990540ccd3cea909e1322538679764bc9bd1fcdf83292adef15755a8e719f0f"
+      "source_sha256": "757d84f0099afcd45b83d888ad73282b72c72f6f9755609750a5712aff9a1e62"
     },
     {
       "contains_selected_definitions": [],

@@ -25,7 +25,6 @@ COMMON = ("decision.c", "decision_action.c", "intervention.c", "block_statuses.c
           "error.c", "status.c", "late_intervention.c", "http_status.c",
           "event.c", "json_escape.c", "transaction_state.c")
 LIGHTTPD_FUNCTIONS = (
-    "mod_msconnector_response_headers_committed",
     "mod_msconnector_response_body_committed",
     "mod_msconnector_finish_request_body",
     "mod_msconnector_reject_request_body_gate_conflict",
@@ -82,6 +81,13 @@ static handler_t mod_msconnector_apply_decision(request_st *r, const plugin_data
     assert(!msconnector_decision_is_disruptive(decision));
     ++decision_calls;
     return HANDLER_GO_ON;
+}
+static plugin_body_hook_result mod_msconnector_abort_committed_response(
+        request_st *r, const plugin_data *p, handler_ctx *ctx,
+        msconnector_decision *decision) {
+    (void)r; (void)p; (void)ctx; (void)decision;
+    assert(0 && "null/Safe unit inputs must not abort a committed response");
+    return PLUGIN_BODY_HOOK_ERROR;
 }
 static handler_t http_status_set_err(request_st *r, int status) {
     ++host_calls; r->http_status=status; return HANDLER_FINISHED;
