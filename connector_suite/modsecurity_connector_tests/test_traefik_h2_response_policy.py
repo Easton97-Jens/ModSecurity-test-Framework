@@ -29,10 +29,37 @@ class ResponsePolicyTests(unittest.TestCase):
         partial = harness.response_policy_rules("limit-partial")
         self.assertIn("SecResponseBodyLimit 10\n", partial)
         self.assertIn("SecResponseBodyLimitAction ProcessPartial", partial)
-        self.assertIn("SecResponseBodyMimeTypesClear", partial)
+        self.assertNotIn("SecResponseBodyMimeTypesClear", partial)
         size = 6 + len(harness.SENTINEL)
         self.assertIn(f"SecResponseBodyLimit {size + 1}\n", harness.response_policy_rules("limit-under"))
         self.assertIn(f"SecResponseBodyLimit {size}\n", harness.response_policy_rules("limit-at"))
+
+    def test_materialized_policy_replaces_mime_without_clear_or_inherited_types(self):
+        base = harness.read_text(Path(harness.__file__).with_name("native-h2-rules.conf"))
+        self.assertEqual(harness.materialize_response_policy(base, "baseline"), base)
+        for policy, mime in (("mime-selected", "text/plain"),
+                             ("mime-excluded", "application/json")):
+            with self.subTest(policy=policy):
+                rules = harness.materialize_response_policy(base, policy)
+                lines = rules.splitlines()
+                self.assertEqual([line for line in lines if line.startswith("SecResponseBodyMimeType ")],
+                                 [f"SecResponseBodyMimeType {mime}"])
+                self.assertNotIn("SecResponseBodyMimeTypesClear", rules)
+                self.assertNotIn("Include ", rules)
+                self.assertEqual([line for line in lines if line.startswith("SecRule ")],
+                                 [line for line in base.splitlines() if line.startswith("SecRule ")])
+                self.assertIn("id:1100399,phase:4,pass,log,auditlog", rules)
+                for name in ("SecResponseBodyAccess", "SecResponseBodyLimit", "SecResponseBodyLimitAction"):
+                    self.assertEqual(sum(line.startswith(name + " ") for line in lines), 1)
+
+    def test_materialized_policy_rejects_missing_or_ambiguous_baseline_controls(self):
+        base = harness.read_text(Path(harness.__file__).with_name("native-h2-rules.conf"))
+        for corrupted in (base.replace("SecResponseBodyMimeType text/plain\n", ""),
+                          base + "SecResponseBodyMimeType application/json\n",
+                          base + "SecResponseBodyMimeTypesClear\n",
+                          base + 'Include "foreign.conf"\n'):
+            with self.subTest(corrupted=corrupted), self.assertRaises(ValueError):
+                harness.materialize_response_policy(corrupted, "mime-selected")
 
     def test_exclusion_requires_absent_sentinel_and_does_not_claim_p4_execution(self):
         with TemporaryDirectory() as tmp:
@@ -92,7 +119,7 @@ class CrsEvidenceTests(unittest.TestCase):
             wire["terminal"][str(stream)] = {"type": 0, "flags": 1}
             wire["status"][str(stream)] = status
             wire["body_bytes"][str(stream)] = size
-            access.append({"request_X-Acceptance-Id": tx, "RequestPath": f"/allow/{role}",
+            access.append({"request_X-Acceptance-Id": tx, "RequestPath": wire["requests"][-1]["path"],
                 "ClientAddr": "127.0.0.1:1234", "RequestCount": stream,
                 "RequestMethod": "GET", "RequestContentSize": 0, "RequestProtocol": "HTTP/2.0",
                 "TLSVersion": "1.3", "RequestScheme": "https", "DownstreamStatus": status,
@@ -133,6 +160,8 @@ class CrsEvidenceTests(unittest.TestCase):
                 lambda w, e, a, u: w["requests"][1].update(path="/allow/target?id=stale"),
                 lambda w, e, a, u: w["requests"][1].update(transaction_id="foreign"),
                 lambda w, e, a, u: w["requests"][1].update(method="POST"),
+                lambda w, e, a, u: a[1].update(RequestPath="/allow/target?id=stale"),
+                lambda w, e, a, u: a[1].update(RequestPath="/allow/target"),
                 lambda w, e, a, u: a[1].update(ClientAddr="127.0.0.1:9999"),
                 lambda w, e, a, u: a[1].update(DownstreamContentSize=99),
                 lambda w, e, a, u: a[1].update(RequestCount=1),

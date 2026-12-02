@@ -51,9 +51,38 @@ def response_policy_rules(policy):
     limit = {"limit-partial": 10, "limit-reject": 10, "limit-under": 7 + len(SENTINEL),
              "limit-at": 6 + len(SENTINEL)}.get(policy, 1048576)
     action = "Reject" if policy == "limit-reject" else "ProcessPartial"
-    return (f"SecResponseBodyAccess {access}\nSecResponseBodyMimeTypesClear\n"
+    return (f"SecResponseBodyAccess {access}\n"
             f"SecResponseBodyMimeType {mime}\nSecResponseBodyLimit {limit}\n"
             f"SecResponseBodyLimitAction {action}\n")
+
+
+def materialize_response_policy(base_rules, policy):
+    """Replace baseline controls in one fresh rules batch for opt-in policies.
+
+    The pinned engine clears the source MIME set when Clear and MimeType are
+    merged together. Replacing the owned baseline directives avoids inheriting
+    its MIME list without relying on that same-batch Clear behavior.
+    """
+    directives = response_policy_rules(policy)
+    if policy == "baseline":
+        return base_rules
+    replaced = {"SecResponseBodyAccess": 0, "SecResponseBodyMimeType": 0,
+                "SecResponseBodyLimit": 0, "SecResponseBodyLimitAction": 0}
+    retained = []
+    for line in base_rules.splitlines(keepends=True):
+        fields = line.split()
+        name = fields[0] if fields else ""
+        require(name not in ("Include", "SecResponseBodyMimeTypesClear"),
+                "native H2 policy base must be an explicit uncleared rules batch")
+        if name in replaced:
+            replaced[name] += 1
+        else:
+            retained.append(line)
+    require(all(replaced[name] == 1 for name in
+                ("SecResponseBodyAccess", "SecResponseBodyMimeType", "SecResponseBodyLimit"))
+            and replaced["SecResponseBodyLimitAction"] <= 1,
+            "native H2 policy baseline directives missing/ambiguous")
+    return "".join(retained).rstrip("\n") + "\n" + directives
 
 
 def validate_policy_sentinel(audit_path, transaction, policy):
@@ -312,8 +341,8 @@ def validate_crs(case, wire, events, audit, access, upstream):
                 and sent[0].get("path") == path and sent[0].get("method") == "GET"
                 and sent[0].get("body_bytes") == 0, "CRS wire request identity/path/entity mismatch")
         by_role[role] = sent[0]
-    # Traefik RequestPath records URL.Path; the full query is retained by the
-    # independent wire client above. Access identity binds each actual request.
+    # Traefik RequestPath retains the query. Bind it to the exact path sent by
+    # the independent wire client, including the selected CRS control input.
     case_access = [row for row in access if row.get("request_X-Acceptance-Id", "").startswith(
         f"traefik-native-h2-{case}-")]
     require(len(case_access) == 3 and len({row.get("ClientAddr") for row in case_access}) == 1
@@ -326,7 +355,7 @@ def validate_crs(case, wire, events, audit, access, upstream):
         stream = str(request["stream_id"])
         require(len(rows) == 1, "CRS access transaction missing/duplicated")
         row = rows[0]
-        require(row.get("RequestPath") == f"/allow/{role}" and row.get("RequestMethod") == "GET"
+        require(row.get("RequestPath") == request["path"] and row.get("RequestMethod") == "GET"
                 and row.get("RequestContentSize") == 0 and row.get("RequestProtocol") == "HTTP/2.0"
                 and row.get("TLSVersion") == "1.3" and row.get("RequestScheme") == "https"
                 and row.get("DownstreamStatus") == wire["status"].get(stream)
@@ -871,9 +900,12 @@ def configure_tls(args, artifacts):
         pass
     audit_path.chmod(0o600)
     effective_rules = args.root / "native-h2-effective-rules.conf"
+    base_rules = Path(__file__).with_name("native-h2-rules.conf")
+    policy = getattr(args, "response_policy", "baseline")
+    policy_rules = (f"Include {json.dumps(str(base_rules))}\n" if policy == "baseline"
+                    else materialize_response_policy(read_text(base_rules), policy))
     effective_rules.write_text(
-        f"Include {json.dumps(str(Path(__file__).with_name('native-h2-rules.conf')))}\n"
-        + response_policy_rules(getattr(args, "response_policy", "baseline"))
+        policy_rules
         + (f"Include {json.dumps(str(args.crs_entry))}\n" if getattr(args, "crs_entry", None) else "")
         + "SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\n"
         f"SecAuditLog {json.dumps(str(args.root / AUDIT_NAME))}\n"
