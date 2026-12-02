@@ -79,9 +79,15 @@ This paired record documents the Framework changes. Native H1/H2 acceptance on t
 
 The MIME CLI repair is integrated as `88f0c7de5314765b5e5fdafec18ec7b9308e9401`. Its helper-only loopback tests establish the CLI/fixture contract. The earlier failed MIME diagnostic remains retained; native H1/H2 and supplemental MIME evidence must be freshly bound to the subsequent clean Framework source freeze and selected Parent revision.
 
+**Native analysis recipe follow-up:**
+
+The PR analysis stopped before scanning because the closed native recipe inventory omitted the new `apache_phase4_config_probe.c`. Add this maintained source to the existing C17 compile capture and require the exact 86-source inventory in the offline analysis contract. The probe consumes the selected Product's real `msc_config.h`; the analysis workflow and its closed workflow oracle therefore pin the accompanying Product revision `eef14ff1a99fb3d18e05f991d581115581861731` containing that resolver. Exact Product checkout and compiler-record guards remain enforced. No source exclusion, synthetic resolver, warning suppression or Quality Gate change is introduced.
+
+The 21 offline Sonar analysis-contract tests passed after the inventory repair. The new probe also produced a nonempty object through the existing analysis compiler arguments with C17 and `-Wall -Wextra -Werror` against the selected Product headers. These are local preparation checks; the complete hosted compile capture and Cloud analysis remain required for the eventual PR head. Local Sonar scans remain suspended by the user.
+
 ## Checks not run
 
-This record preparation runs documentation checks only. It adds no native host run, complete H1/H2 acceptance, sanitizer build or hosted CI/Cloud analysis. Local Sonar scans remain suspended by explicit user instruction. Applicable PR CI and SonarQube Cloud checks must evaluate the eventual PR head independently.
+The earlier record preparation ran documentation checks only; this recipe follow-up also ran the offline analysis-contract tests and a native object compile noted above. It adds no new native host run, complete H1/H2 acceptance, sanitizer build or hosted CI/Cloud analysis. Local Sonar scans remain suspended by explicit user instruction. Applicable PR CI and SonarQube Cloud checks must evaluate the eventual PR head independently.
 
 ## Limitations and residual risk
 

@@ -530,7 +530,7 @@ def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
         "FRAMEWORK_ROOT": "${{ github.workspace }}",
         "TEST_ROOT": "${{ github.workspace }}",
         "PYTHONPATH": "${{ github.workspace }}:${{ github.workspace }}/connector_suite",
-        "CONNECTOR_REVISION": "ad4b6b62073a647a1d9497525224836b8f06affa",
+        "CONNECTOR_REVISION": "eef14ff1a99fb3d18e05f991d581115581861731",
         "PYTHONSAFEPATH": "1",
         "PYTHONNOUSERSITE": "1",
         "PYTHONDONTWRITEBYTECODE": "1",

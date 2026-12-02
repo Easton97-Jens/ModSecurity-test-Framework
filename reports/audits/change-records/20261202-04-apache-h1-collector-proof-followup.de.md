@@ -79,9 +79,15 @@ Dieses Berichtspaar dokumentiert die Framework-Änderungen. Native H1/H2-Abnahme
 
 Die MIME-CLI-Korrektur ist als `88f0c7de5314765b5e5fdafec18ec7b9308e9401` integriert. Ihre Loopback-Tests allein für den Helfer belegen den CLI-/Fixture-Vertrag. Die frühere fehlgeschlagene MIME-Diagnose bleibt erhalten; native H1/H2- und ergänzende MIME-Evidenz müssen frisch an den anschließenden sauberen Framework-Quellenfreeze und die ausgewählte Parent-Revision gebunden werden.
 
+**Folgekorrektur am nativen Analyserezept:**
+
+Die PR-Analyse stoppte vor dem Scan, weil das geschlossene native Rezeptinventar die neue Datei `apache_phase4_config_probe.c` ausließ. Diese gepflegte Quelle in die vorhandene C17-Compile-Aufzeichnung aufnehmen und im Offline-Analysevertrag das genaue Inventar mit 86 Quellen verlangen. Die Probe nutzt die tatsächliche `msc_config.h` des ausgewählten Products; deshalb pinnen Analyseworkflow und geschlossenes Workflow-Orakel die begleitende Product-Revision `eef14ff1a99fb3d18e05f991d581115581861731` mit diesem Resolver. Exakter Product-Checkout und Compileraufzeichnungsprüfungen bleiben wirksam. Quellausschlüsse, künstliche Resolver, Warnungsunterdrückungen oder Quality-Gate-Änderungen werden nicht ergänzt.
+
+Die 21 Offline-Sonar-Analysevertragstests bestanden nach der Inventarkorrektur. Die neue Probe erzeugte außerdem mit den vorhandenen Analysecompilerargumenten, C17 und `-Wall -Wextra -Werror` gegen die ausgewählten Product-Header eine nicht leere Objektdatei. Dies sind lokale Vorbereitungsprüfungen; vollständige gehostete Compile-Aufzeichnung und Cloud-Analyse bleiben für den späteren PR-Head erforderlich. Lokale Sonar-Scans bleiben auf Nutzeranweisung ausgesetzt.
+
 ## Nicht ausgeführte Prüfungen
 
-Diese Berichtserstellung führt nur Dokumentationsprüfungen aus. Sie ergänzt keinen nativen Hostlauf, keine vollständige H1/H2-Abnahme, keinen Sanitizer-Build und keine gehostete CI-/Cloud-Analyse. Lokale Sonar-Scans bleiben auf ausdrückliche Nutzeranweisung ausgesetzt. Anwendbare PR-CI- und SonarQube-Cloud-Prüfungen müssen den späteren PR-Head unabhängig auswerten.
+Die frühere Berichtserstellung führte nur Dokumentationsprüfungen aus; diese Rezeptkorrektur führte zusätzlich die oben genannten Offline-Vertragstests und einen nativen Objektcompile aus. Sie ergänzt keinen neuen nativen Hostlauf, keine vollständige H1/H2-Abnahme, keinen Sanitizer-Build und keine gehostete CI-/Cloud-Analyse. Lokale Sonar-Scans bleiben auf ausdrückliche Nutzeranweisung ausgesetzt. Anwendbare PR-CI- und SonarQube-Cloud-Prüfungen müssen den späteren PR-Head unabhängig auswerten.
 
 ## Einschränkungen und Restrisiko
 
