@@ -55,7 +55,7 @@ the text without them.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| Check against the Parent B3 branch (317 files with SPDX headers) | 0 | `common-sdk-contract: pass`; the unchanged check fails on the first Common file | `b3-spdx-20261202` |
+| Check against the Parent B3 branch (313 files with SPDX headers, PR #486) | 0 | `common-sdk-contract: pass`; the unchanged check fails on the first Common file | `b3-spdx-20261202` |
 | Check against Parent `master` `d056959c` | 0 | pass, no behavior change without headers | `b3-spdx-20261202` |
 | Mutation: `/* apache hook */` added to a Common header | 1 | rejected with the existing message | `b3-spdx-20261202` |
 | Mutation: `/* SPDX-License-Identifier: Apache-2.0 nginx hook */` | 1 | rejected (`nginx` lacks context) | `b3-spdx-20261202` |

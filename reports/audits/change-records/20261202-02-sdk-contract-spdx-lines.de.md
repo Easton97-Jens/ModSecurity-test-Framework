@@ -56,7 +56,7 @@ Token-Suche nutzt den Text ohne sie.
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder freigegebener Evidenzpfad |
 | --- | --- | --- | --- |
-| Prüfung gegen den Parent-B3-Branch (317 Dateien mit SPDX-Kopf) | 0 | `common-sdk-contract: pass`; die unveränderte Prüfung scheitert an der ersten Common-Datei | `b3-spdx-20261202` |
+| Prüfung gegen den Parent-B3-Branch (313 Dateien mit SPDX-Kopf, PR #486) | 0 | `common-sdk-contract: pass`; die unveränderte Prüfung scheitert an der ersten Common-Datei | `b3-spdx-20261202` |
 | Prüfung gegen Parent-`master` `d056959c` | 0 | bestanden, ohne Köpfe kein geändertes Verhalten | `b3-spdx-20261202` |
 | Mutation: `/* apache hook */` in einem Common-Header | 1 | mit der bestehenden Meldung abgelehnt | `b3-spdx-20261202` |
 | Mutation: `/* SPDX-License-Identifier: Apache-2.0 nginx hook */` | 1 | abgelehnt (`nginx` ohne Kontext) | `b3-spdx-20261202` |
