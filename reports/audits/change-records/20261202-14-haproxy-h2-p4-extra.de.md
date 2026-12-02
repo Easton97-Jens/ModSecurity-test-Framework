@@ -33,13 +33,15 @@ Beide Treiber verwenden geschlossene Fall-/Modus-/Regelerzeugung. Off behält di
 
 Nativer HTX-Reject behält sein detailliertes Body-Limit-Ereignis. Der vorhandene SPOP-Fehlerwriter liefert ein typisiertes Owner-Ereignis mit BODY_LIMIT/Phase/blocked/deny, aber ohne Grund, HTTP-Status und Commit-Flags. Der Validator bindet die tatsächlich gelieferten Felder über originale Übergabe/Claim an die getrennte HTX-Postcommit-Aktion und externe DATA-/Reset-Reihenfolge; Owner403 oder EOS werden nicht erfunden. Fehlende Originalbelege werden zurückgewiesen. Technische native Fehler, vertauschte Owner, widersprüchliche Antwortenden, geänderte Regeln oder beschädigte Nachbar-/Folgeentitäten können keinen dieser Fälle qualifizieren.
 
+Die Fortsetzung nach unabhängigem Review protokolliert `first_chunk_write_started_monotonic` unmittelbar vor dem ersten Socket-Schreibvorgang und behält `first_chunk_written_monotonic` als getrennten Abschlusszeitpunkt für Schreiben/Flush. Die H2-Reihenfolge verwendet die Untergrenze des Schreibbeginns: Client-DATA kann eintreffen, während der Writer noch aus Flush zurückkehrt. Der originale Client-DATA-Snapshot muss weiterhin vor der Freigabe des pausierten Upstreams liegen; ein Schreibbeginn nach diesem DATA wird zurückgewiesen. Ein deterministischer Regressionstest verschachtelt Flush und Clientbeobachtung im Speicher für beide Reader ohne native Ausführung.
+
 ## Geänderte Dateien und Tests
 
 Die beiden HAProxy-H2-Treiber, `run-protocol-acceptance.py`, `haproxy_h2_bundle.py`, dessen Schema, das gemeinsame synthetische Wire-Testfixture, das Zusatzfall-Testmodul, erzeugtes Inventar/Archiv und dieses EN/DE-Paar. Tests prüfen jeden Zusatzfall in beiden Profilen, den tatsächlichen synthetischen Upstream-Writer, Schemazulassung, verfälschte Owner-/Aktions-/Body-/Barrierebelege und geänderte wirksame Regeln/Modi nach vollständiger Neuberechnung aller abgeleiteten Hashes.
 
 ## Befehle und Ergebnisse
 
-Die gezielte Unittest-Auswahl aus vier Modulen bestand45/45 (Exit0,46,807s), einschließlich neun neuer Zusatzfall-Testmethoden. Eine vorhandene ResourceWarning aus dem SPOP-Fixture für fehlgeschlagene Portreservierung bleibt im Log erhalten. Inventarbindungs- und Archiverzeugung endeten mit Exit0. Exakte Befehle und Logs stehen im Ausführungsplan. Native Abnahme bleibt NOT_EXECUTED. Inventar-/Archivprüfung und vollständige Dokumentationsprüfung endeten mit Exit0; Whitespace-Review bestanden. Das Archiv ergänzt neun Definitionen auf Abruf ohne ausgewählte Definitionen.
+Die gezielte Unittest-Auswahl aus vier Modulen bestand46/46 (Exit0,51,889s), einschließlich zehn neuer Zusatzfall-Testmethoden. Eine vorhandene ResourceWarning aus dem SPOP-Fixture für fehlgeschlagene Portreservierung bleibt im Log erhalten. Inventarbindungs- und Archiverzeugung endeten mit Exit0. Exakte Befehle und Logs stehen im Ausführungsplan. Native Abnahme bleibt NOT_EXECUTED. Inventar-/Archivprüfung und vollständige Dokumentationsprüfung endeten mit Exit0; Whitespace-Review bestanden. Das Archiv ergänzt zehn Definitionen auf Abruf ohne ausgewählte Definitionen. Der deterministische Flush-Race-Test bestand zusätzlich einzeln (Exit0, ein Test).
 
 ## Sicherheitsauswirkung
 

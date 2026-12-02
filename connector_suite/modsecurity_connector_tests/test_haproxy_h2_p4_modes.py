@@ -33,7 +33,7 @@ def extra_fixture(case, companion=False):
     body = (b"acceptance-prefix-no-crs-response-body-marker" if case == "phase4_off" else
             b"acceptance-prefix-bounded-response-tail-00000")
     metadata.update(fixture_body_bytes=45, fixture_body_sha256=hashlib.sha256(body).hexdigest(),
-                    fixture_content_type="text/plain", first_chunk_written_monotonic=0.00000001,
+                    fixture_content_type="text/plain", first_chunk_write_started_monotonic=0.00000001, first_chunk_written_monotonic=0.00000001,
                     released_monotonic=0.00000003)
     upstream["first_byte_observation"] = {"stream_id": 3, "wire_data_monotonic_ns": 20,
         "monotonic_ns": 25, "target_eos_held": True, "target_eos_sent": False, "target_response_finished": False}
@@ -86,6 +86,44 @@ class H2ExtraModeTests(unittest.TestCase):
             self.assertEqual(headers["Content-Length"], "45")
             self.assertEqual(metadata["fixture_body_sha256"], hashlib.sha256(expected).hexdigest())
             self.assertTrue(metadata["eos_sent"])
+
+    def test_client_data_can_precede_writer_flush_completion(self):
+        metadata = {}
+        prefix = b"acceptance-prefix-"
+        class ObserveDuringFlush(io.BytesIO):
+            def flush(stream):
+                if stream.getvalue() == prefix:
+                    self.assertEqual(metadata.get("first_chunk_write_started_monotonic"), 10)
+                    self.assertNotIn("first_chunk_written_monotonic", metadata)
+        handler = htx.STREAM.Handler.__new__(htx.STREAM.Handler)
+        handler.server = SimpleNamespace(scenario="phase4-off")
+        handler.wfile = ObserveDuringFlush()
+        handler.send_response = lambda status: None
+        handler.send_header = lambda key, value: None
+        handler.end_headers = lambda: None
+        def release(name, row):
+            row["released_monotonic"] = htx.STREAM.time.monotonic()
+            return True
+        handler.release_target = release
+        with patch.object(htx.STREAM.time, "monotonic", side_effect=(10, 12, 13, 14)):
+            handler.write_response("target", metadata)
+        self.assertEqual(metadata["first_chunk_written_monotonic"], 12)
+        # Independent client DATA at11s precedes the writer's completion at12s.
+        # Both readers must still require the upstream to be paused until13s.
+        for companion in (False, True):
+            values = extra_fixture("phase4_off", companion)
+            wire = values[1];upstream = values[6 if companion else 5]
+            target = next(row["path"] for row in wire["requests"] if row["stream_id"] == 3)
+            upstream["paths"][target].update(metadata)
+            for frame in wire["frames"]:
+                frame["monotonic_ns"] = {20: 11_000_000_000, 40: 14_500_000_000,
+                                         50: 15_000_000_000, 60: 16_000_000_000}[frame["monotonic_ns"]]
+            upstream["first_byte_observation"].update(wire_data_monotonic_ns=11_000_000_000,
+                                                       monotonic_ns=11_500_000_000)
+            self.assertEqual(validate(values, companion)["status"], "PASS")
+            upstream["paths"][target]["first_chunk_write_started_monotonic"] = 11.25
+            with self.assertRaises(ValueError):
+                validate(values, companion)
 
     def test_explicit_extra_cases_preserve_eight_case_default(self):
         expected = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")

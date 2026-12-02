@@ -342,7 +342,7 @@ def validate_extra_upstream(case, wire, upstream):
             "original paused first-byte observation missing")
     first_ns = data[0].get("monotonic_ns", 0)
     observed_ns = observation.get("monotonic_ns", 0)
-    written = metadata.get("first_chunk_written_monotonic", 0)
+    written = metadata.get("first_chunk_write_started_monotonic", 0)
     released = metadata.get("released_monotonic", 0)
     require(type(first_ns) is int and type(observed_ns) is int
             and 0 < written * 1_000_000_000 <= first_ns <= observed_ns <= released * 1_000_000_000

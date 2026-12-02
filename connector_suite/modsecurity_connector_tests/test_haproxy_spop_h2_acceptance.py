@@ -88,7 +88,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                 "terminal": {str(value): {"type": 0, "flags": 1} for value in (1, 3, 5)}, "requests": sent}
         upstream = {"first_byte_before_eos": True, "first_byte_observation": {"stream_id": 3, "wire_data_monotonic_ns": 20,
                     "monotonic_ns": 25, "target_eos_held": True, "target_eos_sent": False, "target_response_finished": False},
-                    "paths": {"/acceptance/spop-allow/target": {"first_chunk_written_monotonic": 0.00000001, "released_monotonic": 0.00000003}}, "driver_error": None, "target_cleanup_before_peer_release": True, "all_cleanup_before_tls_close": True}
+                    "paths": {"/acceptance/spop-allow/target": {"first_chunk_write_started_monotonic": 0.00000001, "first_chunk_written_monotonic": 0.00000001, "released_monotonic": 0.00000003}}, "driver_error": None, "target_cleanup_before_peer_release": True, "all_cleanup_before_tls_close": True}
         complete_wire_fixture(wire, case, companion=True)
         cleanup = cleanup_fixture(companion=True)
         return [case, wire, access, "\n".join(native), "\n".join(agent), decisions, upstream, cleanup]

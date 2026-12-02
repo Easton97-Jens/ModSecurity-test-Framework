@@ -129,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
         # Peer remains active until independently observed target data/reset.
         if name == "peer" and not state.peer_release.wait(10):
             raise TimeoutError("peer barrier was not released by target observation")
+        # A client can receive DATA while write/flush is still returning.
+        # Record the publication lower bound before the first write; retain
+        # the separate completion stamp without ordering it before the client.
+        row["first_chunk_write_started_monotonic"] = time.monotonic()
         self.wfile.write(first)
         self.wfile.flush()
         row["first_chunk_written_monotonic"] = time.monotonic()

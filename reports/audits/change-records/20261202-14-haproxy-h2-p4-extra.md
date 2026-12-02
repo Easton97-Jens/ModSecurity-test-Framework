@@ -33,13 +33,15 @@ Both drivers share closed case/mode/rule rendering. Off retains the existing mar
 
 Native HTX Reject retains its rich body-limit event. The existing SPOP error writer exposes a typed BODY_LIMIT/phase/blocked/deny owner event but omits reason, HTTP status and commit flags. The validator binds the fields actually emitted through the original handoff/claim to the separate HTX postcommit action and external DATA/reset chronology; it does not invent an owner403 or EOS. Missing original evidence rejects validation. Technical native errors, crossed owners, inconsistent terminals, changed rules or damaged peer/followup entities cannot qualify these cases.
 
+The follow-up to independent review records `first_chunk_write_started_monotonic` immediately before the first socket write, retaining `first_chunk_written_monotonic` as the separate write/flush completion stamp. H2 chronology uses the publication-start lower bound: client DATA can arrive while the writer is still returning from flush. The original client DATA snapshot must still precede the held-upstream release; moving the start beyond that DATA is rejected. A deterministic in-memory flush-interleaving regression covers both readers without native execution.
+
 ## Changed files and tests
 
 The two HAProxy H2 drivers, `run-protocol-acceptance.py`, `haproxy_h2_bundle.py`, its schema, shared synthetic wire test fixture, the extra-mode test module, generated inventory/archive and this EN/DE pair. Tests cover each extra case in both profiles, the actual synthetic upstream writer, schema admission, original owner/action/body/barrier corruptions, and altered effective rules/modes after all derived hashes are resealed.
 
 ## Commands and results
 
-The focused four-module unittest selection passed45/45 (Exit0,46.807s), including nine new extra-mode test methods. One pre-existing ResourceWarning from the SPOP failed-port-reservation fixture is retained in the log. Inventory binding generation and archive generation exited0. The execution plan records exact commands and logs. Native acceptance remains NOT_EXECUTED. Inventory/archive check and full documentation check exited0; whitespace review passed. The archive adds nine on-demand definitions with no selected definitions.
+The focused four-module unittest selection passed46/46 (Exit0,51.889s), including ten new extra-mode test methods. One pre-existing ResourceWarning from the SPOP failed-port-reservation fixture is retained in the log. Inventory binding generation and archive generation exited0. The execution plan records exact commands and logs. Native acceptance remains NOT_EXECUTED. Inventory/archive check and full documentation check exited0; whitespace review passed. The archive adds ten on-demand definitions with no selected definitions. The deterministic flush-race regression also passed separately (Exit0, one test).
 
 ## Security impact
 

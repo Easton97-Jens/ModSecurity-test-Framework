@@ -195,7 +195,7 @@ def _validate_wire_body(case, wire, upstream):
                 "paused target metadata missing at first wire DATA")
         first_ns = first_frames[0].get("monotonic_ns", 0)
         observed_ns = observation.get("monotonic_ns", 0)
-        written = metadata.get("first_chunk_written_monotonic", 0)
+        written = metadata.get("first_chunk_write_started_monotonic", 0)
         released = metadata.get("released_monotonic", 0)
         require(isinstance(first_ns, int) and isinstance(observed_ns, int)
                 and 0 < written * 1_000_000_000 <= first_ns <= observed_ns <= released * 1_000_000_000
