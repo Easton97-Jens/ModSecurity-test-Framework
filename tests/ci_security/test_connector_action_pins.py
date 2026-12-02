@@ -204,7 +204,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
         fake_make.write_text(
             "#!/bin/sh\n"
             "{ printf 'ARGS=%s\\n' \"$*\"; env | grep '^LIGHTTPD_' || :; }"
-            " > \"$MAKE_RECORD\"\n"
+            ' > "$MAKE_RECORD"\n'
         )
         fake_make.chmod(0o700)
         environment = {
@@ -221,7 +221,9 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ["bash", "-e", "-c", script], cwd=base, env=environment, check=True
         )
         recorded = dict(
-            line.split("=", 1) for line in record.read_text().splitlines() if "=" in line
+            line.split("=", 1)
+            for line in record.read_text().splitlines()
+            if "=" in line
         )
         return base, recorded
 
@@ -232,7 +234,9 @@ class ConnectorActionPinsTests(unittest.TestCase):
         source_dir = recorded["LIGHTTPD_SOURCE_DIR"]
         self.assertTrue(source_dir.startswith(f"{connector_build}/src/lighttpd-"))
         self.assertTrue(
-            recorded["LIGHTTPD_BUILD_ROOT"].startswith(f"{connector_build}/build/lighttpd-")
+            recorded["LIGHTTPD_BUILD_ROOT"].startswith(
+                f"{connector_build}/build/lighttpd-"
+            )
         )
         self.assertEqual(recorded["LIGHTTPD_INCLUDE_DIR"], f"{source_dir}/src")
         self.assertEqual(recorded["LIGHTTPD_MODULE_DIR"], f"{connector_build}/modules")
