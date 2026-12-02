@@ -73,12 +73,14 @@ class TraefikRequestLedgerTests(unittest.TestCase):
             with self.subTest(change=tuple(change)):
                 row = self.row()
                 row.update(change)
+                identity = self.identity()
                 with self.assertRaises(no_crs.ContractError):
-                    self.observed(row, self.identity())
+                    self.observed(row, identity)
         for identity in (dict(self.identity(), connector="envoy"),
                          dict(self.identity(), integration_mode="forwardAuth")):
+            row = self.row()
             with self.assertRaises(no_crs.ContractError):
-                self.observed(self.row(), identity)
+                self.observed(row, identity)
 
     def test_mrc1_metadata_closed_and_typed(self):
         for change in ({"body_bytes": -1}, {"body_sha256": "bad"},
@@ -116,8 +118,9 @@ class TraefikRequestLedgerTests(unittest.TestCase):
     def test_digest_and_envoy_requirements_preserved(self):
         payload = self.payload([self.row()])
         payload["executed_request_observations"][0]["actual_status"] = 403
+        identity = self.identity()
         with self.assertRaises(no_crs.ContractError):
-            no_crs.validated_source_request_observed([payload], self.identity())
+            no_crs.validated_source_request_observed([payload], identity)
         row = self.row()
         row["evidence_type"] = "envoy_http_client_probe"
         with self.assertRaises(no_crs.ContractError):
@@ -128,8 +131,10 @@ class TraefikRequestLedgerTests(unittest.TestCase):
             source_revision="a" * 40, request_id="request-1")
         self.assertTrue(no_crs.validated_source_request_observed([self.payload([envoy])], self.identity()))
         envoy["body_payload_persisted"] = True
+        payload = self.payload([envoy])
+        identity = self.identity()
         with self.assertRaises(no_crs.ContractError):
-            no_crs.validated_source_request_observed([self.payload([envoy])], self.identity())
+            no_crs.validated_source_request_observed([payload], identity)
 
     def test_observation_alone_does_not_promote_case_or_capability(self):
         facts, passing = no_crs.status_record_facts([], source_payloads=[self.payload([self.sentinel()])], identity=self.identity())

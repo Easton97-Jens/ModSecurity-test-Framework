@@ -609,7 +609,7 @@ class TraefikStaticPreflightTests(unittest.TestCase):
     def library_check(self, path, outcome=(1, "", "not a dynamic executable"), *, enabled=True):
         checks = []
         with mock.patch.object(self.tool, "_run", return_value=outcome):
-            self.tool._append_dynamic_library_check(path, 5.0, checks, allow_static_elf=enabled)
+            self.tool._append_dynamic_library_check(path, 5.0, checks, allow_static_elf=enabled, approved_roots=[path.parent])
         return checks
 
     def test_only_named_traefik_profiles_use_version_subcommand(self):
@@ -631,9 +631,30 @@ class TraefikStaticPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "traefik"
             path.write_bytes(self.elf_bytes())
-            self.assertTrue(self.tool._static_elf_without_dynamic_loader(path))
+            self.assertTrue(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
             self.assertEqual(self.library_check(path)[0]["reason_code"], "static_elf_verified")
             self.assertEqual(self.library_check(path, enabled=False)[0]["reason_code"], "ldd_failed")
+
+    def test_static_elf_read_refuses_foreign_traversed_symlink_and_nonregular_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            approved = root / "approved"
+            approved.mkdir()
+            binary = approved / "traefik"
+            binary.write_bytes(self.elf_bytes())
+            foreign = root / "foreign"
+            foreign.write_bytes(self.elf_bytes())
+            link = approved / "link"
+            link.symlink_to(binary)
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(approved, target_is_directory=True)
+            fifo = approved / "fifo"
+            os.mkfifo(fifo)
+            paths = [foreign, approved / ".." / "foreign", link,
+                     parent_link / "traefik", fifo, approved]
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [approved]))
 
     def test_dynamic_loader_or_dynamic_data_cannot_pass_static_route(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -641,7 +662,7 @@ class TraefikStaticPreflightTests(unittest.TestCase):
             for kind in (2, 3):
                 with self.subTest(segment=kind):
                     path.write_bytes(self.elf_bytes((1, kind)))
-                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path))
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
                     self.assertEqual(self.library_check(path)[0]["status"], "BLOCKED")
 
     def test_malformed_or_non_elf_cannot_use_ldd_text_to_pass(self):
@@ -655,7 +676,7 @@ class TraefikStaticPreflightTests(unittest.TestCase):
             for payload in (b"#!/bin/sh\n", valid[:63], valid[:-1], bytes(bad_table), bytes(too_many), self.elf_bytes((4,))):
                 with self.subTest(payload_size=len(payload)):
                     path.write_bytes(payload)
-                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path))
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
                     self.assertEqual(self.library_check(path)[0]["reason_code"], "ldd_failed")
 
     def test_library_missing_and_other_ldd_failures_remain_blocked(self):

@@ -19,6 +19,7 @@ import re
 import shutil
 import socket
 import struct
+import stat
 import subprocess
 import sys
 import time
@@ -569,14 +570,33 @@ def _traefik_profile(args: argparse.Namespace) -> bool:
     }
 
 
-def _static_elf_without_dynamic_loader(binary: Path) -> bool:
+def _open_approved_elf(binary: Path, approved_roots: Sequence[Path]):
+    if not binary.is_absolute() or ".." in binary.parts or not _is_below_any(binary, approved_roots):
+        raise ValueError("ELF path is outside approved binary roots")
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in binary.parent.parts[1:]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        leaf = os.open(binary.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=descriptor)
+        handle = os.fdopen(leaf, "rb")
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            handle.close()
+            raise ValueError("ELF path is not a regular file")
+        return handle
+    finally:
+        os.close(descriptor)
+
+
+def _static_elf_without_dynamic_loader(binary: Path, approved_roots: Sequence[Path]) -> bool:
     """Prove a bounded ELF64 program table has neither loader nor dynamic data.
 
     This is deliberately narrower than accepting ldd's diagnostic text. Static
     PIE with dynamic relocation data remains blocked by this conservative path.
     """
     try:
-        with binary.open("rb") as handle:
+        with _open_approved_elf(binary, approved_roots) as handle:
             size = os.fstat(handle.fileno()).st_size
             header = handle.read(64)
             if (len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01"
@@ -610,7 +630,7 @@ def _append_dynamic_library_check(
     binary: Path | None,
     timeout: float,
     checks: list[dict[str, str]],
-    *, allow_static_elf: bool = False,
+    *, allow_static_elf: bool = False, approved_roots: Sequence[Path] = SYSTEM_BINARY_ROOTS,
 ) -> None:
     if binary is None:
         checks.append(
@@ -654,7 +674,7 @@ def _append_dynamic_library_check(
         )
     elif (code == 1 and allow_static_elf
           and output.strip() == "not a dynamic executable"
-          and _static_elf_without_dynamic_loader(binary)):
+          and _static_elf_without_dynamic_loader(binary, approved_roots)):
         checks.append(_check("dynamic-libraries", "PASS", "static_elf_verified", NO_ACTION_REQUIRED))
     elif code != 0:
         checks.append(
@@ -860,7 +880,11 @@ def main(argv: list[str] | None = None) -> int:
     _apply_lock_requirements(args, requirements)
     actual_arch = _append_identity_checks(args, checks)
     binary, actual_version = _append_binary_checks(args, runtime_root, checks)
-    _append_dynamic_library_check(binary, args.timeout, checks, allow_static_elf=_traefik_profile(args))
+    binary_roots = [runtime_root, *SYSTEM_BINARY_ROOTS]
+    if binary is not None and args.binary_root is not None:
+        binary_roots.append(_validated_binary_root(args.binary_root))
+    _append_dynamic_library_check(binary, args.timeout, checks, allow_static_elf=_traefik_profile(args),
+                                  approved_roots=binary_roots)
     _append_prerequisite_checks(args, checks)
     checks = _bounded_checks(checks)
     status, reason, remediation = _final_status(checks, lock_reason)

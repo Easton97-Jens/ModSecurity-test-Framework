@@ -372,6 +372,7 @@ case "$selection_profile" in
         TRAEFIK_CANONICAL_OBSERVATIONS=1
         export TRAEFIK_CANONICAL_OBSERVATIONS
         ;;
+    *) : ;; # Other catalog profiles keep their connector-specific selection.
 esac
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}

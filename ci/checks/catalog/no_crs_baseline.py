@@ -393,6 +393,9 @@ RESPONSE_BODY_ENFORCEMENT_CASE_IDS = frozenset(
 )
 
 
+SHA256_HEX_PATTERN = r"[0-9a-f]{64}"
+
+
 def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | None = None) -> bool:
     """Require a disruptive Phase-4 outcome, not rule observation alone."""
 
@@ -4769,7 +4772,7 @@ def valid_rules_receipt_observation_errors(
     if type(receipt.get("listen_port")) is not int or not 1024 <= receipt.get("listen_port", 0) <= 65535:
         errors.append("valid rules startup requires a bounded loopback listener")
     for field in ("rules_sha256", "events_sha256", "request_sha256", "roles_sha256", "cleanup_sha256"):
-        if not isinstance(receipt.get(field), str) or re.fullmatch(r"[0-9a-f]{64}", receipt[field]) is None:
+        if not isinstance(receipt.get(field), str) or re.fullmatch(SHA256_HEX_PATTERN, receipt[field]) is None:
             errors.append(f"valid rules startup requires {field}")
     if any(record.get(field) is not None for field in PHASE4_SEMANTIC_FIELDS):
         errors.append("valid rules startup cannot claim phase-4 semantics")
@@ -6954,7 +6957,7 @@ def validate_engine_lifecycle_text_artifact(name: str, source: Path | str) -> No
         raise ContractError(
             "engine lifecycle artifact engine_version must use bounded key:value fields"
         )
-    if name != "engine_version" and re.fullmatch(r"[0-9a-f]{64}", text) is None:
+    if name != "engine_version" and re.fullmatch(SHA256_HEX_PATTERN, text) is None:
         raise ContractError(f"engine lifecycle artifact {name} must contain a SHA-256 digest")
 
 
@@ -8454,7 +8457,7 @@ def _traefik_ledger_scalar(value, kind):
     if kind == "token":
         return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9:._/-]{1,256}", value) is not None
     if kind == "hash":
-        return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+        return isinstance(value, str) and re.fullmatch(SHA256_HEX_PATTERN, value) is not None
     if kind == "count":
         return type(value) is int and 0 <= value <= 2 ** 63 - 1
     if kind == "status":
@@ -8535,6 +8538,23 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
         raise ContractError("Traefik ledger promotion flag requires independent sentinel metadata")
 
 
+def _validated_request_observation_rows(payload, allowed, identity):
+    rows = payload.get("executed_request_observations")
+    if rows is None:
+        return []
+    if not isinstance(rows, list) or len(rows) > 10000:
+        raise ContractError("request observation ledger must be a bounded array")
+    digest = hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    if payload.get("executed_request_observations_sha256") != digest:
+        raise ContractError("request observation ledger digest mismatch")
+    for row in rows:
+        if isinstance(row, Mapping) and row.get("evidence_type") == "traefik_http_client_probe":
+            _validate_traefik_request_observation_ledger_row(row, identity)
+        else:
+            _validate_request_observation_ledger_row(row, allowed, identity)
+    return rows
+
+
 def validated_source_request_observed(
     payloads: Sequence[Mapping[str, Any]], identity: Mapping[str, Any],
 ) -> bool:
@@ -8552,19 +8572,7 @@ def validated_source_request_observed(
         "transaction_id", "transaction_ids", "promotion_allowed", "identity_error",
     }
     for payload in payloads:
-        rows = payload.get("executed_request_observations")
-        if rows is None:
-            continue
-        if not isinstance(rows, list) or len(rows) > 10000:
-            raise ContractError("request observation ledger must be a bounded array")
-        digest = hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-        if payload.get("executed_request_observations_sha256") != digest:
-            raise ContractError("request observation ledger digest mismatch")
-        for row in rows:
-            if isinstance(row, Mapping) and row.get("evidence_type") == "traefik_http_client_probe":
-                _validate_traefik_request_observation_ledger_row(row, identity)
-            else:
-                _validate_request_observation_ledger_row(row, allowed, identity)
+        for row in _validated_request_observation_rows(payload, allowed, identity):
             observed = observed or row.get("live_executed") is True
     return observed
 

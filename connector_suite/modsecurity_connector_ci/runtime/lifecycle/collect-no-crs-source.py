@@ -2166,6 +2166,21 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
     return records
 
 
+def _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases):
+    validate_result_binding(row)
+    if (type(row.get("actual_status")) is not int
+            or not 100 <= row["actual_status"] <= 599
+            or row.get("status") not in {"PASS", "FAIL"}
+            or row.get("live_executed") is not True
+            or row.get("integration_mode") != summary.get("integration_mode")
+            or row.get("integration_mode") not in {"native-traefik-middleware", "forwardAuth"}):
+        raise ValueError("invalid Traefik client observation")
+    if row["request_id"] in seen_requests or row["case_id"] in seen_cases:
+        raise ValueError("duplicate Traefik request or case observation")
+    seen_requests.add(row["request_id"])
+    seen_cases.add(row["case_id"])
+
+
 def _append_native_probe_observations(path, summary, rows):
     seen_requests = {row.get("request_id") for row in rows}
     seen_cases = {row.get("case_id") for row in rows if row.get("case_id")}
@@ -2177,19 +2192,7 @@ def _append_native_probe_observations(path, summary, rows):
             if not summary.get(field) or row.get(field) != summary[field]:
                 raise ValueError(f"native probe/summary identity mismatch: {field}")
         if kind == "traefik_http_client_probe":
-            validate_result_binding(row)
-            if (type(row.get("actual_status")) is not int
-                    or not 100 <= row["actual_status"] <= 599
-                    or row.get("status") not in {"PASS", "FAIL"}
-                    or row.get("live_executed") is not True
-                    or row.get("integration_mode") != summary.get("integration_mode")
-                    or row.get("integration_mode") not in {
-                        "native-traefik-middleware", "forwardAuth"}):
-                raise ValueError("invalid Traefik client observation")
-            if row["request_id"] in seen_requests or row["case_id"] in seen_cases:
-                raise ValueError("duplicate Traefik request or case observation")
-            seen_requests.add(row["request_id"])
-            seen_cases.add(row["case_id"])
+            _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases)
         rows.append(row)
 
 

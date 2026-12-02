@@ -24,11 +24,12 @@ CI_LIB = source_path('ci') / "lib"
 from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runtime_artifact_atomic, prepare_verified_runtime_artifact_root, runtime_artifact_path
 
 
+PROBE_OBSERVATIONS_LEAF = "probe-observations.jsonl"
 TRAEFIK_RUNTIME_DIRECTORY = Path("traefik-runtime")
 TRAEFIK_ARTIFACTS = (
     *((Path("logs") / leaf, Path("traefik-source") / leaf, "Traefik sentinel " + leaf)
       for leaf in ("phase4-audit.log", "phase4-base-rules.conf", "phase4-probe-rules.conf")),
-    (Path("probe-observations.jsonl"), Path("traefik-source") / "probe-observations.jsonl", "Traefik client observations"),
+    (Path(PROBE_OBSERVATIONS_LEAF), Path("traefik-source") / PROBE_OBSERVATIONS_LEAF, "Traefik client observations"),
     (Path("result.json"), Path("traefik-source") / "result.json", "Traefik result"),
     (
         Path("logs") / "events.jsonl",
@@ -114,7 +115,7 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
         )
     # Relocation changes only the two fixed producer references, after all
     # descriptor-validated moves succeeded. Caller-controlled paths are rejected.
-    observations = raw_root / "traefik-source/probe-observations.jsonl"
+    observations = raw_root / "traefik-source" / PROBE_OBSERVATIONS_LEAF
     result = raw_root / "traefik-source/result.json"
     if observations in staged:
         rows = [json.loads(line) for line in observations.read_text().splitlines() if line.strip()]
@@ -125,7 +126,7 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
             row["decision_log_path"] = str(raw_root / "traefik-source/events.jsonl")
             relocate_sentinel_proof(row, runtime_root, raw_root, staged)
         summary = json.loads(result.read_text())
-        if summary.get("probe_observations_path") != str(runtime_root / "probe-observations.jsonl"):
+        if summary.get("probe_observations_path") != str(runtime_root / PROBE_OBSERVATIONS_LEAF):
             raise ValueError("Traefik summary references a foreign observation stream")
         summary["probe_observations_path"] = str(observations)
         observations.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
