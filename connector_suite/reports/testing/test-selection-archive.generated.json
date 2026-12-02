@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0e913d5000dc0148a2dcca76694feece83e371e75af871936c171152a1c7bf58",
+  "inventory_sha256": "b97819ba1694151ba206de45248f797f58ec5b266f93b30a5e63ac3bb11ea6d9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8831,
+  "on_demand_definition_count": 8835,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4380,6 +4380,9 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_projected_off_proofs_pass_protocol_binding_and_completeness",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_protocol_binding_rejects_identity_artifact_and_protocol_corruption",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_finalize_rejects_another_canonical_source",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_finalize_accepts_each_identity_alias_from_the_canonical_source",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_status_consistency_rejects_another_canonical_run_or_source",
+        "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_completeness_rejects_native_decision_and_catalog_contradictions",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_off_binding_and_completeness_reject_late_target_event",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_sentinel_rejects_target_intervention_before_projection",
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_sentinel_rejects_target_event_after_window_and_other_source_revision",
@@ -4405,7 +4408,7 @@
         "modsecurity_connector_tests.test_apache_off_proof.ApacheOffProofTests.test_redacted_audit_projection_remains_bound_after_source_scrub"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_off_proof.py",
-      "source_sha256": "a049d769979370de97026399f2a310894f6a2ae4be2bf1df96dc79c43dcfc882"
+      "source_sha256": "ff0e652e85f5d83b1bc7c280c97979236decad5b127039ee25c66f839a82cea6"
     },
     {
       "contains_selected_definitions": [],
@@ -4574,6 +4577,7 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_selected_case_ids_use_runtime_metadata_for_phase4_fixture_aliases",
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_harness_passes_one_explicit_output_root_to_each_framework_case_writer",
+        "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_each_case_writer_rejects_missing_wrong_or_displaced_output_root",
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_generated_directories_are_private_owned_and_symlink_free",
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_runtime_directory_helper_rejects_symlink_and_accepts_private_path",
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_native_execution_preflight_records_actual_launcher_identity_before_host",
@@ -4581,7 +4585,7 @@
         "modsecurity_connector_tests.test_apache_smoke_case_output_root.ApacheSmokeCaseOutputRootTest.test_no_crs_lifecycle_keeps_apache_case_outputs_inside_host_runtime"
       ],
       "source": "tests/test_apache_smoke_case_output_root.py",
-      "source_sha256": "931f4448a423656c0cba16fa131b9506297abb1594c9722013ccc22bf2691750"
+      "source_sha256": "4e9483a1c91fe50ba968a1c7a7e5c8b46997e562c5187d469271e53ac70188cc"
     },
     {
       "contains_selected_definitions": [],
