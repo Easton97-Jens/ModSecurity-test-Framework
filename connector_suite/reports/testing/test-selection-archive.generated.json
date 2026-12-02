@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0b1e261213d3500469e71289fe6c202fe887efe0245a36d27ded9c6e00b77e41",
+  "inventory_sha256": "e0976405d60e3e9989129cfb9fc86b5e6cfc85eb484839ff8aa21acfc3d24239",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -10726,10 +10726,10 @@
         "modsecurity_connector_tests.test_resolve_traefik_host_binary.ResolveTraefikHostBinaryTest.test_does_not_accept_an_arbitrary_in_tree_executable",
         "modsecurity_connector_tests.test_resolve_traefik_host_binary.ResolveTraefikHostBinaryTest.test_rejects_symlink_directory_and_non_executable_staged_path",
         "modsecurity_connector_tests.test_resolve_traefik_host_binary.ResolveTraefikHostBinaryTest.test_rejects_writable_and_hardlinked_staged_binary",
-        "modsecurity_connector_tests.test_resolve_traefik_host_binary.ResolveTraefikHostBinaryTest.test_executed_inventory_uses_current_stage_native_version_and_preserves_native_profile"
+        "modsecurity_connector_tests.test_resolve_traefik_host_binary.ResolveTraefikHostBinaryTest.test_executed_inventory_uses_current_stage_version_for_all_profiles"
       ],
       "source": "tests/test_resolve_traefik_host_binary.py",
-      "source_sha256": "ee4a38575b568bc817ac91e85b9048a32a6e938e78af5857474ed0577fced9bf"
+      "source_sha256": "6a761f64097bb52935b85efd8f2a2f30d73530e055308a2735d3a1af75bae6cd"
     },
     {
       "contains_selected_definitions": [],

@@ -1201,22 +1201,15 @@ case "$connector" in
         fi
         ;;
     envoy) host_binary=$CONNECTOR_COMPONENT_CACHE/envoy/bin/envoy ;;
-    # The native lifecycle may deliberately provide a freshly staged pinned
-    # binary outside the reusable component cache.  Record the version of the
-    # binary that actually executed the host, not merely the cache default.
     traefik)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            host_binary=${TRAEFIK_BIN:-$CONNECTOR_COMPONENT_CACHE/traefik/bin/traefik}
-        else
-            # The stage child provisions the pinned archive into this exact
-            # connector build root. Its exported TRAEFIK_BIN cannot propagate
-            # back to this parent; inherited/cache paths describe another host.
-            host_binary=$("$PYTHON" "$TRAEFIK_HOST_BINARY_RESOLVER" \
-                --build-root "$CONNECTOR_BUILD_ROOT") || {
-                echo "INFO: staged Traefik host binary is unavailable or unsafe; host version remains not_provisioned" >&2
-                host_binary=
-            }
-        fi
+        # Every Traefik stage provisions the pinned archive into this exact
+        # connector build root. Child exports cannot propagate to this parent;
+        # inherited/cache paths may describe a different host or no binary.
+        host_binary=$("$PYTHON" "$TRAEFIK_HOST_BINARY_RESOLVER" \
+            --build-root "$CONNECTOR_BUILD_ROOT") || {
+            echo "INFO: staged Traefik host binary is unavailable or unsafe; host version remains not_provisioned" >&2
+            host_binary=
+        }
         ;;
     lighttpd)
         if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then

@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Gestagte Traefik-Hostversion (2026-12-02)](20261202-13-traefik-host-version.de.md)
 - [Traefik-MRC1-Startreihenfolge (2026-12-02)](20261202-12-traefik-mrc1-startup-order.de.md)
 - [Traefik-Request-Beobachtungsledger (2026-12-02)](20261202-11-traefik-request-ledger.de.md)
 - [Klassische Traefik-MRC1-Stagebindung (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.de.md)

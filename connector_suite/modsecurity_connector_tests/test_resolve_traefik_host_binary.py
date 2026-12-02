@@ -73,7 +73,7 @@ class ResolveTraefikHostBinaryTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "current-user owned, singly linked"):
                     resolver.resolve_traefik_host_binary(build)
 
-    def test_executed_inventory_uses_current_stage_native_version_and_preserves_native_profile(self) -> None:
+    def test_executed_inventory_uses_current_stage_version_for_all_profiles(self) -> None:
         source = (source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)).read_text()
         inventory = "case \"$connector\" in\n" + source.split(
             'BUILD_ROOT=$CONNECTOR_BUILD_ROOT\ncase "$connector" in\n', 1
@@ -92,22 +92,30 @@ class ResolveTraefikHostBinaryTest(unittest.TestCase):
                 "TRAEFIK_BIN": str(inherited), "CONNECTOR_COMPONENT_CACHE": str(Path(name) / "cache"),
                 "FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT": "/./{p;q;}"}
             command = inventory + '\nprintf "%s\\n%s\\n" "$host_binary" "$host_version"'
-            generic = subprocess.run(["sh", "-eu", "-c", command], env=environment,
-                                     capture_output=True, text=True, timeout=30)
-            self.assertEqual(generic.returncode, 0, generic.stderr)
-            self.assertEqual(generic.stdout.splitlines(), [str(staged), "Version: current-stage-native-output"])
-            environment["NO_CRS_ARTIFACT_PROFILE"] = "full_lifecycle"
-            native = subprocess.run(["sh", "-eu", "-c", command], env=environment,
-                                    capture_output=True, text=True, timeout=30)
-            self.assertEqual(native.returncode, 0, native.stderr)
-            self.assertEqual(native.stdout.splitlines(), [str(inherited), "Version: separate-native-profile"])
-            environment["NO_CRS_ARTIFACT_PROFILE"] = "generic"
+            for profile in ("generic", "full_lifecycle"):
+                with self.subTest(profile=profile):
+                    environment["NO_CRS_ARTIFACT_PROFILE"] = profile
+                    current = subprocess.run(["sh", "-eu", "-c", command], env=environment,
+                                             capture_output=True, text=True, timeout=30)
+                    self.assertEqual(current.returncode, 0, current.stderr)
+                    self.assertEqual(current.stdout.splitlines(),
+                                     [str(staged), "Version: current-stage-native-output"])
             staged.unlink()
-            missing = subprocess.run(["sh", "-eu", "-c", command], env=environment,
-                                     capture_output=True, text=True, timeout=30)
-            self.assertEqual(missing.returncode, 0, missing.stderr)
-            self.assertEqual(missing.stdout.splitlines(), ["", "not_provisioned"])
-            self.assertIn("unavailable or unsafe", missing.stderr)
+            for kind in ("missing", "symlink", "wrong_stage"):
+                if kind == "symlink":
+                    staged.symlink_to(inherited)
+                elif kind == "wrong_stage":
+                    self.executable(Path(name) / "other-stage/traefik-connector/bin/traefik")
+                for profile in ("generic", "full_lifecycle"):
+                    with self.subTest(profile=profile, kind=kind):
+                        environment["NO_CRS_ARTIFACT_PROFILE"] = profile
+                        missing = subprocess.run(["sh", "-eu", "-c", command], env=environment,
+                                                 capture_output=True, text=True, timeout=30)
+                        self.assertEqual(missing.returncode, 0, missing.stderr)
+                        self.assertEqual(missing.stdout.splitlines(), ["", "not_provisioned"])
+                        self.assertIn("unavailable or unsafe", missing.stderr)
+                if staged.is_symlink():
+                    staged.unlink()
 
 
 
