@@ -45,7 +45,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
                     "listen_port": 18082, "result_path": str(result.relative_to(root)),
                     "result_sha256": receipt.digest(result.read_bytes()),
                     "expected_status": status, "observed_status": status,
-                    **{field: True for field in receipt.DIMENSIONS}}
+                    **dict.fromkeys(receipt.DIMENSIONS, True)}
         output = directory / "no-crs-hostruntime-receipt.json"
         output.write_text(json.dumps(observed))
         return observed, result, output
@@ -54,14 +54,15 @@ class HostruntimeReceiptTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             observed, result, output = self.fixture(root)
-            self.assertEqual(receipt.admit(observed, root, self.identity()), observed)
+            identity = self.identity()
+            self.assertEqual(receipt.admit(observed, root, identity), observed)
             result.write_text("{}")
             with self.assertRaisesRegex(ValueError, "digest mismatch"):
-                receipt.admit(observed, root, self.identity())
+                receipt.admit(observed, root, identity)
             result.unlink()
             result.symlink_to(output)
             with self.assertRaisesRegex(ValueError, "symbolic link"):
-                receipt.admit(observed, root, self.identity())
+                receipt.admit(observed, root, identity)
 
     def test_closed_receipt_rejects_foreign_missing_and_conflicting_observations(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -73,10 +74,44 @@ class HostruntimeReceiptTest(unittest.TestCase):
             missing = dict(observed)
             del missing["cleanup_verified"]
             mutations.append(missing)
+            identity = self.identity()
             for broken in mutations:
                 with self.subTest(broken=broken):
                     with self.assertRaises(ValueError):
-                        receipt.validate(broken, self.identity())
+                        receipt.validate(broken, identity)
+
+    def test_validation_preserves_artifact_process_and_result_boundaries(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observed, _, _ = self.fixture(Path(temporary))
+            identity = self.identity()
+            mutations = []
+            for field in ("config_path", "result_path"):
+                for value in ("", "/absolute", "a//b", "a/./b", "a/../b", "a" * 1025, None):
+                    mutations.append(dict(observed, **{field: value}))
+            for field in ("config_sha256", "binary_sha256", "result_sha256",
+                          "config_check_stdout_sha256", "config_check_stderr_sha256"):
+                for value in (None, "g" * 64, "a" * 63):
+                    mutations.append(dict(observed, **{field: value}))
+            for value in ({}, {"../outside": "a" * 64}, {"a": None},
+                          {str(n): "a" * 64 for n in range(5)}):
+                mutations.append(dict(observed, configuration_artifacts=value))
+            for field, value in (("pid", True), ("pid", 1), ("start_time", False),
+                                 ("start_time", 0), ("executable_sha256", "g" * 64)):
+                processes = deepcopy(observed["processes"])
+                processes[0][field] = value
+                mutations.append(dict(observed, processes=processes))
+            processes = deepcopy(observed["processes"])
+            processes[1]["pid"] = processes[0]["pid"]
+            mutations.append(dict(observed, processes=processes))
+            for field, values in (("listen_port", (True, 1023, 65536)),
+                                  ("expected_status", (True, 99, 600)),
+                                  ("observed_status", (True, 403))):
+                mutations.extend(dict(observed, **{field: value}) for value in values)
+            for index, broken in enumerate(mutations):
+                with self.subTest(index=index):
+                    with self.assertRaises(ValueError):
+                        receipt.validate(broken, identity)
+            self.assertEqual(receipt.validate(observed, identity), observed)
 
     def test_completion_requires_same_dead_process_and_successful_client_result(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -235,6 +270,7 @@ class HostruntimeReceiptTest(unittest.TestCase):
                 self.assertEqual(config_check.call_args.args[0], [str(binary), "-c", "-f", str(config)])
                 owned.assert_called_once_with(987654, 18082)
                 connect.assert_called_once_with(("127.0.0.1", 18082), timeout=5)
+                connect.return_value.close.assert_called_once_with()
                 captured = json.loads(state.read_text())
                 self.assertEqual(captured["config_sha256"], receipt.digest(config.read_bytes()))
                 self.assertNotIn("configuration accepted", state.read_text())

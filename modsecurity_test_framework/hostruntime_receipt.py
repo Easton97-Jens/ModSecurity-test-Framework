@@ -24,6 +24,8 @@ from modsecurity_connector_ci.lib.runtime_path_utils import (
 
 SCHEMA = "no-crs-hostruntime-receipt-v1"
 MAXIMUM = 64 * 1024
+PROC_ROOT = Path("/proc")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 IDENTITY = ("connector", "run_id", "connector_commit", "framework_commit", "integration_mode")
 DIMENSIONS = ("host_process_verified", "config_loaded", "readiness_verified",
               "real_interaction", "result_verified", "cleanup_verified")
@@ -89,7 +91,7 @@ def write(root: Path, raw: str, value: Any) -> None:
 def process(pid: int) -> dict[str, Any]:
     if pid <= 1:
         raise ValueError("invalid hostruntime PID")
-    proc = Path("/proc") / str(pid)
+    proc = PROC_ROOT / str(pid)
     fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
     if fields[0] == "Z":
         raise ValueError("hostruntime process is not live")
@@ -99,7 +101,7 @@ def process(pid: int) -> dict[str, Any]:
 
 def process_alive(record: Mapping[str, Any]) -> bool:
     try:
-        fields = (Path("/proc") / str(record["pid"]) / "stat").read_text().rsplit(")", 1)[1].split()
+        fields = (PROC_ROOT / str(record["pid"]) / "stat").read_text().rsplit(")", 1)[1].split()
     except FileNotFoundError:
         return False
     return int(fields[19]) == record["start_time"]
@@ -108,12 +110,12 @@ def process_alive(record: Mapping[str, Any]) -> bool:
 def listener_owned(pid: int, port: int) -> bool:
     """Require the selected host to own the loopback listening socket."""
     sockets = set()
-    for entry in (Path("/proc") / str(pid) / "fd").iterdir():
+    for entry in (PROC_ROOT / str(pid) / "fd").iterdir():
         try:
             target = os.readlink(entry)
         except FileNotFoundError:
             continue
-        match = re.fullmatch(r"socket:\[([0-9]+)\]", target)
+        match = re.fullmatch(r"socket:\[(\d+)\]", target, flags=re.ASCII)
         if match:
             sockets.add(match.group(1))
     for table in ("tcp", "tcp6"):
@@ -145,7 +147,7 @@ def begin(args: argparse.Namespace) -> None:
     binary_sha = digest(binary.read_bytes())
     if records[0]["executable_sha256"] != binary_sha:
         raise ValueError("hostruntime process executable does not match host binary")
-    command = (Path("/proc") / str(records[0]["pid"]) / "cmdline").read_bytes().split(b"\0")
+    command = (PROC_ROOT / str(records[0]["pid"]) / "cmdline").read_bytes().split(b"\0")
     if [b"-f", os.fsencode(config)] not in [command[i:i + 2] for i in range(len(command) - 1)]:
         raise ValueError("hostruntime process does not load selected configuration")
     checked = subprocess.run([str(binary), "-c", "-f", str(config)],
@@ -156,8 +158,8 @@ def begin(args: argparse.Namespace) -> None:
         raise ValueError("invalid hostruntime listener port")
     if not listener_owned(args.pid[0], args.port):
         raise ValueError("hostruntime listener does not belong to selected host process")
-    with socket.create_connection(("127.0.0.1", args.port), timeout=5):
-        pass
+    connection = socket.create_connection(("127.0.0.1", args.port), timeout=5)
+    connection.close()
     if any(not process_alive(record) for record in records):
         raise ValueError("hostruntime process ended during readiness observation")
     state = {"schema_version": SCHEMA, **identity, "case_id": token(args.case_id, "case ID"),
@@ -171,9 +173,7 @@ def begin(args: argparse.Namespace) -> None:
     write(root, args.state, state)
 
 
-def validate(receipt: Any, identity: Mapping[str, Any]) -> dict[str, Any]:
-    if not isinstance(receipt, dict) or set(receipt) != FIELDS or receipt.get("schema_version") != SCHEMA:
-        raise ValueError("invalid hostruntime receipt fields")
+def _validate_identity(receipt: Mapping[str, Any], identity: Mapping[str, Any]) -> None:
     for key in IDENTITY:
         token(receipt[key], key)
         if receipt[key] != identity.get(key):
@@ -181,25 +181,37 @@ def validate(receipt: Any, identity: Mapping[str, Any]) -> dict[str, Any]:
     if receipt["connector"] != "haproxy" or receipt["integration_mode"] not in MODES:
         raise ValueError("unsupported hostruntime receipt producer")
     token(receipt["case_id"], "case ID")
-    for key in ("config_path", "result_path"):
-        reference = receipt[key]
-        if (not isinstance(reference, str) or not reference or len(reference) > 1024
-                or Path(reference).is_absolute() or any(part in {"", ".", ".."} for part in reference.split("/"))):
-            raise ValueError("invalid hostruntime artifact reference")
     for key in ("connector_commit", "framework_commit"):
         if re.fullmatch(r"[0-9a-f]{40}", receipt[key]) is None:
             raise ValueError(f"invalid hostruntime {key}")
+
+
+def _artifact_reference_valid(reference: Any) -> bool:
+    return (isinstance(reference, str) and bool(reference) and len(reference) <= 1024
+            and not Path(reference).is_absolute()
+            and all(part not in {"", ".", ".."} for part in reference.split("/")))
+
+
+def _digest_valid(value: Any) -> bool:
+    return isinstance(value, str) and SHA256.fullmatch(value) is not None
+
+
+def _validate_artifacts(receipt: Mapping[str, Any]) -> None:
+    for key in ("config_path", "result_path"):
+        if not _artifact_reference_valid(receipt[key]):
+            raise ValueError("invalid hostruntime artifact reference")
     for key in ("config_sha256", "binary_sha256", "result_sha256", "config_check_stdout_sha256", "config_check_stderr_sha256"):
-        if not isinstance(receipt[key], str) or re.fullmatch(r"[0-9a-f]{64}", receipt[key]) is None:
+        if not _digest_valid(receipt[key]):
             raise ValueError("invalid hostruntime artifact digest")
     configuration = receipt["configuration_artifacts"]
     if not isinstance(configuration, dict) or not 1 <= len(configuration) <= 4:
         raise ValueError("invalid hostruntime configuration artifacts")
     for reference, observed_digest in configuration.items():
-        if (not isinstance(reference, str) or not reference or len(reference) > 1024
-                or Path(reference).is_absolute() or any(part in {"", ".", ".."} for part in reference.split("/"))
-                or not isinstance(observed_digest, str) or re.fullmatch(r"[0-9a-f]{64}", observed_digest) is None):
+        if not _artifact_reference_valid(reference) or not _digest_valid(observed_digest):
             raise ValueError("invalid hostruntime configuration artifact identity")
+
+
+def _validate_processes(receipt: Mapping[str, Any]) -> None:
     processes = receipt["processes"]
     expected_processes = 3 if receipt["integration_mode"] == "spoe-spop-agent" else 2
     if not isinstance(processes, list) or len(processes) != expected_processes:
@@ -208,12 +220,14 @@ def validate(receipt: Any, identity: Mapping[str, Any]) -> dict[str, Any]:
         if (not isinstance(record, dict) or set(record) != {"pid", "start_time", "executable_sha256"}
                 or type(record["pid"]) is not int or record["pid"] <= 1
                 or type(record["start_time"]) is not int or record["start_time"] <= 0
-                or not isinstance(record["executable_sha256"], str)
-                or re.fullmatch(r"[0-9a-f]{64}", record["executable_sha256"]) is None):
+                or not _digest_valid(record["executable_sha256"])):
             raise ValueError("invalid hostruntime process identity")
     if (len({record["pid"] for record in processes}) != len(processes)
             or processes[0]["executable_sha256"] != receipt["binary_sha256"]):
         raise ValueError("conflicting hostruntime process identity")
+
+
+def _validate_result(receipt: Mapping[str, Any]) -> None:
     if type(receipt["listen_port"]) is not int or not 1024 <= receipt["listen_port"] <= 65535:
         raise ValueError("invalid hostruntime listener port")
     if (type(receipt["expected_status"]) is not int or not 100 <= receipt["expected_status"] <= 599
@@ -222,6 +236,15 @@ def validate(receipt: Any, identity: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("hostruntime result status mismatch")
     if any(receipt[key] is not True for key in DIMENSIONS):
         raise ValueError("hostruntime receipt has incomplete observations")
+
+
+def validate(receipt: Any, identity: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(receipt, dict) or set(receipt) != FIELDS or receipt.get("schema_version") != SCHEMA:
+        raise ValueError("invalid hostruntime receipt fields")
+    _validate_identity(receipt, identity)
+    _validate_artifacts(receipt)
+    _validate_processes(receipt)
+    _validate_result(receipt)
     return receipt
 
 
@@ -258,7 +281,7 @@ def finish(args: argparse.Namespace) -> None:
                 or (result.get("case") or result.get("name")) != state["case_id"]):
             raise ValueError("hostruntime client result belongs to another invocation")
     receipt = {**state, "result_path": str(Path(args.result).relative_to(root)), "result_sha256": digest(raw_result), "expected_status": args.expected_status,
-               "observed_status": observed, **{key: True for key in DIMENSIONS}}
+               "observed_status": observed, **dict.fromkeys(DIMENSIONS, True)}
     validate(receipt, identity)
     target = runtime_artifact_path(root, Path(args.output), "hostruntime receipt", must_exist=False)
     if target.exists():
