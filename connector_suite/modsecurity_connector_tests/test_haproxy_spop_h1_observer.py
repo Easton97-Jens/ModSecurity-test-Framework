@@ -1,0 +1,314 @@
+"""Original H1 wires and native owner witnesses must describe one transaction."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from modsecurity_test_framework.connector_context import load_source, test_root
+
+PROOF = load_source(test_root() / "connector_suite/adapters/haproxy/harness/combined_spop_htx/observer_h1.py")
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True).encode() + b"\n"
+
+
+def jsonl(rows):
+    return b"".join(encoded(row) for row in rows)
+
+
+class H1ObserverProofTests(unittest.TestCase):
+    def fixture(self, case, root):
+        run = "unit-h1-observer"
+        roles = {"profile": PROOF.PROFILE, "run_id": run, "case": case,
+                 "processes": {"agent": {"pid": 101, "uid": os.geteuid(), "starttime": "123"},
+                               "haproxy": {"pid": 102, "uid": os.geteuid(), "starttime": "124"}},
+                 "endpoints": {"host": 21001, "agent": 21002, "upstream": 21003,
+                               "socket": str(root.parent / "s/m.sock")}}
+        raw = {name: b"" for name in PROOF.LEAVES}
+        access, decisions, operations, native, agent, upstream = [], [], [], [], [], {}
+        for index, role in enumerate(("target", "followup")):
+            path = f"/h1-observer/{run}-{case}/{role}"
+            transaction = f"{index + 1:08x}-0000-4000-8000-000000000001"
+            htx = f"haproxy-htx-{index + 1}"
+            handle, lease = str(index + 1) * 64, str(index + 11)
+            status = 403 if case == "phase3" and role == "target" else 200
+            body = b"Forbidden" if status == 403 else PROOF.RESPONSE if role == "target" else PROOF.FOLLOWUP
+            raw[f"request-{index}.bin"] = (f"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: {len(PROOF.BODY)}\r\n\r\n").encode() + PROOF.BODY
+            raw[f"response-{index}.bin"] = (f"HTTP/1.1 {status} Example\r\nContent-Length: {len(body)}\r\n\r\n").encode() + body
+            access.append({"uri": path, "status": status, "http_major": 1,
+                           "transaction_id": htx, "spop_transaction_id": transaction, "client_port": 31001})
+            decisions.append({"transaction_id": transaction, "request_id": transaction, "phase": 2,
+                              "modsecurity_processed": True, "request_headers_seen": True, "request_body_seen": True,
+                              "live_executed": True, "runtime_mode": "production", "disruptive": False,
+                              "http_status": 200, "decision": "pass", "rule_id": 0})
+            agent += [f"spop-h2-test: event=handoff transaction_id={transaction} handle_sha256={handle} lease={lease}",
+                      f"spop-h2-test: event=claim transaction_id=none handle_sha256={handle} lease={lease}",
+                      f"spop-h2-test: event=cleanup transaction_id={transaction} native_cleanup_returned=1 contract_cleared=1"]
+            native += [f"modsecurity-htx-test: claim transaction_id={htx} handle_sha256={handle}",
+                       f"modsecurity-htx-test: cleanup transaction_id={htx} native_released=1 companion_closed=1"]
+            if role == "target":
+                decision = {"transaction_id": transaction, "http_status": 403, "requested_action": "deny",
+                            "rule_id": "1100201" if case == "phase3" else "1100301",
+                            "phase": "response_headers" if case == "phase3" else "response_body"}
+                if case == "phase4_safe":
+                    decision.update(actual_action="log_only", visible_http_status=200, original_http_status=200,
+                                    headers_sent=True, body_started=True, response_committed=True, eos_seen=True,
+                                    connection_aborted=False, body_bytes_seen=len(PROOF.RESPONSE),
+                                    body_bytes_inspected=len(PROOF.RESPONSE))
+                    agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=1100301 status=403 disruptive=1")
+                    native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action=log_only")
+                else:
+                    decision.update(actual_action="deny", original_http_status=200, visible_http_status=403,
+                                    headers_sent=False, response_committed=False, transport_result="http_status")
+                decisions.append(decision)
+            else:
+                agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=200 disruptive=0")
+            operations.append({"path": path, "client_port": 31001,
+                               "request_sha256": PROOF.digest(raw[f"request-{index}.bin"]),
+                               "response_sha256": PROOF.digest(raw[f"response-{index}.bin"])})
+            upstream[path] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
+        raw["preflight/status.json"] = encoded({"status": "PASS", "connector": "haproxy",
+            "profile": "haproxy-spoe-spop-h1-observer", "evidence_kind": "preflight"})
+        raw.update({"access.log": jsonl(access), "decision.jsonl": jsonl(decisions),
+                    "native.log": ("\n".join(native) + "\n").encode(), "agent.log": ("\n".join(agent) + "\n").encode(),
+                    "client.json": encoded({"run_id": run, "case": case, "requests": operations}),
+                    "upstream.json": encoded({"driver_error": None, "requests": upstream}), "roles.json": encoded(roles),
+                    "cleanup.json": encoded({"verified": True, "tls_removed": True, "process_returncodes": {"agent": 0, "haproxy": 0},
+                                             "forced_kill": False, "upstream_stopped": True, "listeners_closed": True, "socket_removed": True}),
+                    "rules.conf": PROOF.rules(case).encode(), "spoe.cfg": PROOF.owner.spoe_configuration().encode(),
+                    "agent.conf": PROOF.owner.agent_configuration(root, 21002, Path(roles["endpoints"]["socket"])).encode(),
+                    "haproxy.cfg": PROOF.configuration(root, 21001, 21003, 21002, Path(roles["endpoints"]["socket"])).encode()})
+        return run, raw
+
+    def test_original_h1_target_and_followup_join_in_both_response_phases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                result = PROOF.validate_case(case, run, raw, case_root=root)
+                self.assertEqual(result["status"], "PASS")
+                self.assertTrue(result["same_transaction_companion_join"])
+                self.assertEqual(result["legitimate_followup_status"], 200)
+                self.assertEqual(result["first_byte_before_eos"], "NOT_MEASURED")
+
+    def test_foreign_duplicate_or_missing_original_owner_witnesses_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_safe"
+            run, raw = self.fixture("phase4_safe", root)
+            controls = []
+            controls.append({**raw, "agent.log": raw["agent.log"].replace(b"lease=11", b"lease=12", 1)})
+            for lease in (b"0", b"00", b"12", b"18446744073709551615", b"18446744073709551616"):
+                controls.append({**raw, "agent.log": raw["agent.log"].replace(b"lease=11", b"lease=" + lease)})
+            controls.append({**raw, "agent.log": raw["agent.log"]
+                             + b"spop-h2-test: event=cleanup transaction_id=00000001-0000-4000-8000-000000000001 native_cleanup_returned=0 contract_cleared=0\n"})
+            controls.append({**raw, "agent.log": raw["agent.log"].replace(b"1" * 64, b"3" * 64, 1)})
+            controls.append({**raw, "native.log": raw["native.log"].replace(b"haproxy-htx-1", b"haproxy-htx-9", 1)})
+            controls.append({**raw, "agent.log": raw["agent.log"] + raw["agent.log"].splitlines(keepends=True)[0]})
+            controls.append({**raw, "agent.log": b"\n".join(line for line in raw["agent.log"].splitlines()
+                                                           if b"event=claim" not in line) + b"\n"})
+            controls.append({**raw, "native.log": raw["native.log"] + raw["native.log"].splitlines(keepends=True)[0]})
+            controls.append({**raw, "native.log": raw["native.log"].replace(b"handle_sha256=" + b"1" * 64 + b"\n",
+                             b"handle_sha256=" + b"1" * 64 + b" error=invalid_state\n")})
+            controls.append({**raw, "native.log": raw["native.log"]
+                             + b"modsecurity-htx-test: claim transaction_id=haproxy-htx-1 handle_sha256=" + b"3" * 64 + b"\n"})
+            controls.append({**raw, "native.log": raw["native.log"]
+                             + b"modsecurity-htx-test: cleanup transaction_id=haproxy-htx-1 native_released=0 companion_closed=0\n"})
+            controls.append({**raw, "agent.log": raw["agent.log"].replace(b"event=owner_eos", b"event=unrelated")})
+            controls.append({**raw, "native.log": b"result=PASS\nsame_transaction_companion_join=true\n"})
+            controls.append({**raw, "native.log": raw["native.log"] + b'{"event":"connector_error"}\n'})
+            controls.append({**raw, "agent.log": raw["agent.log"] + b'{"event":"protocol_error"}\n'})
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_safe", run, changed, case_root=root)
+
+    def test_unrelated_p2_or_wrong_run_cannot_supply_request_evaluation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase3"
+            run, raw = self.fixture("phase3", root)
+            rows = [json.loads(line) for line in raw["decision.jsonl"].splitlines()]
+            rows[0]["transaction_id"] = "foreign"
+            changed = {**raw, "decision.jsonl": jsonl(rows)}
+            with self.assertRaisesRegex(ValueError, "P1/P2"):
+                PROOF.validate_case("phase3", run, changed, case_root=root)
+            with self.assertRaises(ValueError):
+                PROOF.validate_case("phase3", "other-run", raw, case_root=root)
+
+    def test_client_upstream_and_effective_inputs_are_independent_requirements(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_safe"
+            run, raw = self.fixture("phase4_safe", root)
+            controls = [{**raw, "response-0.bin": raw["response-0.bin"][:-1]},
+                        {**raw, "request-0.bin": raw["request-0.bin"].replace(PROOF.BODY, b"x" * len(PROOF.BODY))},
+                        {**raw, "rules.conf": raw["rules.conf"].replace(b"SecRuleEngine On", b"SecRuleEngine Off")},
+                        {**raw, "haproxy.cfg": raw["haproxy.cfg"].replace(b"phase4-mode safe", b"phase4-mode off")}]
+            upstream = json.loads(raw["upstream.json"])
+            next(iter(upstream["requests"].values()))["body_sha256"] = "0" * 64
+            controls.append({**raw, "upstream.json": encoded(upstream)})
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_safe", run, changed, case_root=root)
+
+    def test_extra_original_operations_invalid_ports_and_technical_events_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_safe"
+            run, raw = self.fixture("phase4_safe", root)
+            upstream = json.loads(raw["upstream.json"])
+            upstream["requests"]["/foreign"] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
+            controls = [{**raw, "upstream.json": encoded(upstream)}]
+            access = [json.loads(line) for line in raw["access.log"].splitlines()]
+            client = json.loads(raw["client.json"])
+            access[0]["client_port"] = client["requests"][0]["client_port"] = 65536
+            controls.append({**raw, "access.log": jsonl(access), "client.json": encoded(client)})
+            decisions = [json.loads(line) for line in raw["decision.jsonl"].splitlines()]
+            controls.append({**raw, "decision.jsonl": jsonl(decisions + [{
+                "transaction_id": decisions[0]["transaction_id"], "rule_id": 0, "status": "error",
+                "event": "adapter_error", "error": "invalid_transaction_state", "modsecurity_processed": False}])})
+            decisions[0]["error"] = "invalid_transaction_state"
+            controls.append({**raw, "decision.jsonl": jsonl(decisions)})
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_safe", run, changed, case_root=root)
+
+    def test_cleanup_and_real_process_facts_cannot_be_overridden_by_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase3"
+            run, raw = self.fixture("phase3", root)
+            cleanup = json.loads(raw["cleanup.json"])
+            cleanup["upstream_stopped"] = False
+            with self.assertRaises(ValueError):
+                PROOF.validate_case("phase3", run, {**raw, "cleanup.json": encoded(cleanup)}, case_root=root)
+            roles = json.loads(raw["roles.json"])
+            roles["processes"]["agent"].update(pid=0, starttime="0")
+            with self.assertRaises(ValueError):
+                PROOF.validate_case("phase3", run, {**raw, "roles.json": encoded(roles)}, case_root=root)
+
+    def test_retained_run_reopens_originals_and_rejects_resealed_semantic_corruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids = {"parent_sha": "a" * 40, "framework_sha": "b" * 40}
+            admission = {"producer_identity": "test_only_observer", "source_identities": ids,
+                         "build_manifests": {name: {"path": str(root / (name + ".json")), "sha256": "0" * 64}
+                                             for name in ("haproxy", "spoa")},
+                         "binaries": {"haproxy": "/native/haproxy", "spoa": "/native/spoa"}}
+            receipt = {"schema_version": 1, "profile": PROOF.PROFILE, "run_id": "unit-h1-observer",
+                       "admission": admission, "source_sha256": PROOF.source_hashes(test_root()), "cases": {}}
+            for case in PROOF.CASES:
+                case_root = root / case
+                case_root.mkdir(mode=0o700)
+                run, raw = self.fixture(case, case_root)
+                for name, value in raw.items():
+                    path = case_root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(value)
+                receipt["cases"][case] = {name: PROOF.digest(value) for name, value in raw.items()}
+            path = root / "h1-observer.json"
+            path.write_bytes(encoded(receipt))
+            with mock.patch.object(PROOF.PREPARED, "validate_observer_pair", return_value=admission), \
+                    mock.patch.object(PROOF.evidence, "source_identities", return_value=ids):
+                result = PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
+                                            expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                self.assertEqual(len(result["results"]), 2)
+                wire = root / "phase4_safe/response-0.bin"
+                original_wire = wire.read_bytes()
+                wire.write_bytes(original_wire[:-1])
+                receipt["cases"]["phase4_safe"]["response-0.bin"] = PROOF.PREPARED.digest(wire)
+                path.write_bytes(encoded(receipt))
+                with self.assertRaisesRegex(ValueError, "H1 body incomplete"):
+                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
+                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                wire.write_bytes(original_wire)
+                receipt["cases"]["phase4_safe"]["response-0.bin"] = PROOF.PREPARED.digest(wire)
+                native = root / "phase4_safe/native.log"
+                native.write_bytes(native.read_bytes() + b"modsecurity-htx-test: claim transaction_id=haproxy-htx-1 handle_sha256=" + b"3" * 64 + b"\n")
+                receipt["cases"]["phase4_safe"]["native.log"] = PROOF.PREPARED.digest(native)
+                path.write_bytes(encoded(receipt))
+                with self.assertRaisesRegex(ValueError, "native HTX claim"):
+                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
+                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+
+    def test_fully_resealed_foreign_operation_port_and_technical_event_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids = {"parent_sha": "a" * 40, "framework_sha": "b" * 40}
+            admission = {"source_identities": ids, "build_manifests": {
+                name: {"path": str(root / (name + ".json")), "sha256": "0" * 64}
+                for name in ("haproxy", "spoa")}}
+            receipt = {"schema_version": 1, "profile": PROOF.PROFILE, "run_id": "unit-h1-observer",
+                       "admission": admission, "source_sha256": PROOF.source_hashes(test_root()), "cases": {}}
+            originals = {}
+            for case in PROOF.CASES:
+                case_root = root / case
+                case_root.mkdir(mode=0o700)
+                run, raw = self.fixture(case, case_root)
+                originals[case] = raw
+                for name, value in raw.items():
+                    path = case_root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(value)
+                receipt["cases"][case] = {name: PROOF.digest(value) for name, value in raw.items()}
+            raw = originals["phase4_safe"]
+            upstream = json.loads(raw["upstream.json"])
+            upstream["requests"]["/foreign"] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
+            access = [json.loads(line) for line in raw["access.log"].splitlines()]
+            client = json.loads(raw["client.json"])
+            access[0]["client_port"] = client["requests"][0]["client_port"] = 65536
+            decisions = [json.loads(line) for line in raw["decision.jsonl"].splitlines()]
+            decisions.append({"transaction_id": decisions[0]["transaction_id"], "rule_id": 0,
+                              "status": "error", "event": "adapter_error", "error": "invalid_transaction_state"})
+            controls = [{"upstream.json": encoded(upstream)},
+                        {"access.log": jsonl(access), "client.json": encoded(client)},
+                        {"decision.jsonl": jsonl(decisions)},
+                        {"agent.log": raw["agent.log"].replace(b"lease=11", b"lease=0")},
+                        {"agent.log": raw["agent.log"].replace(b"lease=11", b"lease=18446744073709551616")}]
+            for index, changes in enumerate(controls):
+                changed = {**raw, **changes}
+                for name, value in changed.items():
+                    (root / "phase4_safe" / name).write_bytes(value)
+                receipt["cases"]["phase4_safe"] = {name: PROOF.digest(value) for name, value in changed.items()}
+                path = root / "h1-observer.json"
+                path.write_bytes(encoded(receipt))
+                with self.subTest(control=index), \
+                        mock.patch.object(PROOF.PREPARED, "validate_observer_pair", return_value=admission), \
+                        mock.patch.object(PROOF.evidence, "source_identities", return_value=ids), \
+                        self.assertRaises(ValueError):
+                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
+                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+
+    def test_ambiguous_h1_lengths_and_extra_bytes_fail(self):
+        valid = b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx"
+        self.assertEqual(PROOF.parse_message(valid)["body"], b"x")
+        controls = [valid + b"y", valid[:-1],
+                    valid.replace(b"Content-Length: 1", b"Content-Length: 1\r\nContent-Length: 1"),
+                    valid.replace(b"Content-Length: 1", b"Content-Length: 1\r\nTransfer-Encoding: chunked")]
+        for raw in controls:
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                PROOF.parse_message(raw)
+
+    def test_observer_admission_preserves_original_manifests_and_current_revisions(self):
+        prepared = PROOF.PREPARED
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifests = [root / name for name in ("htx.json", "spop.json")]
+            for path in manifests:
+                path.write_bytes(b"{}")
+            ids = {"parent_sha": "a" * 40, "framework_sha": "b" * 40}
+            admitted = {name: {"binary": str(root / name), "modsecurity_library": "/native/lib.so",
+                               "modsecurity_library_sha256": "c" * 64} for name in ("haproxy", "spoa")}
+            with mock.patch.object(prepared, "SOURCE_ROOT", root), \
+                    mock.patch.object(prepared, "test_root", return_value=root), \
+                    mock.patch.object(PROOF.evidence, "source_identities", return_value=ids), \
+                    mock.patch.object(PROOF.evidence, "_admit_artifacts", return_value=admitted) as admit:
+                result = prepared.validate_observer_pair(root, root, *manifests)
+            self.assertEqual(result["producer_identity"], "test_only_observer")
+            self.assertEqual(result["source_identities"], ids)
+            self.assertEqual(result["build_manifests"]["spoa"]["path"], str(manifests[1]))
+            self.assertEqual(admit.call_args.args[3], ids)
+
+
+if __name__ == "__main__":
+    unittest.main()
