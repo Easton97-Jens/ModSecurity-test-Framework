@@ -921,19 +921,26 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                 "content_type": "text/plain", "completed": complete,
                 "terminal": "eos" if complete else "incomplete"},
             "followup.json": {**identity, "request_path": path + "/followup", "status": 200,
-                "response_bytes": len(HELPER.UPSTREAM_OK_BODY), "completed": True,
+                "response_bytes": len(HELPER.UPSTREAM_OK_BODY), "completed": True, "terminal": "eos",
                 "connection": "new_h1_connection",
                 "body_sha256": HELPER.hashlib.sha256(HELPER.UPSTREAM_OK_BODY).hexdigest()},
             "cleanup.json": {**identity, "host_stopped": True, "listener_closed": True,
-                "upstream_closed": True, "forced_kill": False, "host_returncode": 0,
+                "upstream_closed": True, "forced_kill": False, "host_returncode": -15,
                 "host_pid": 1234, "host_starttime": "99999"},
-            "first-byte-evidence.json": {**identity, "request_path": path,
-                "first_byte_before_response_end": True, "evidence_origin": "real_host",
-                "upstream_eos_sent_at_first_byte": False, "upstream_paused": True,
-                "first_chunk_size": len(HELPER.P4_MODE_FIRST)},
+            "upstream-paused.json": {**identity, "request_path": path, "schema_version": 1,
+                "evidence_type": "synchronized_upstream_paused", "upstream_paused": True,
+                "upstream_eos_sent": False, "first_chunk_size": len(HELPER.P4_MODE_FIRST),
+                "body_payload_persisted": False},
+            "client-first-byte.json": {**identity, "request_path": path, "status": 200,
+                "client_first_byte_received": True, "response_committed": True,
+                "first_chunk_size": 1, "body_payload_persisted": False},
         }
         for name, value in objects.items():
             (case_root / name).write_text(json.dumps(value))
+        barrier = {**HELPER.first_byte_evidence(runtime, str(case_root / "upstream-paused.json"),
+                                              str(case_root / "client-first-byte.json")),
+                   **identity, "request_path": path}
+        (case_root / "first-byte-evidence.json").write_text(json.dumps(barrier))
         access = [{"uri": path, "status": 200, "transaction_id": "haproxy-htx-1"},
                   {"uri": path + "/followup", "status": 200, "transaction_id": "haproxy-htx-2"}]
         (case_root / "haproxy.stdout.log").write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in access))
@@ -969,6 +976,12 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                 proof = HELPER.validate_p4_mode_case(str(root), case, "unit")
                 self.assertEqual(proof["status"], "PASS")
                 self.assertEqual(proof["canonical_promotion"], "not_performed")
+                self.assertIn("upstream-paused.json", proof["artifact_sha256"])
+                self.assertIn("client-first-byte.json", proof["artifact_sha256"])
+                rules = (root / "p4-modes" / case / "rules.conf").read_text()
+                self.assertNotIn("SecResponseBodyMimeTypesClear", rules)
+                self.assertEqual(HELPER.re.findall(r"(?m)^SecResponseBodyMimeType (.+)$", rules),
+                                 [HELPER.P4_MODE_CASES[case][2]])
                 self.assertNotEqual(proof["target_transaction_id"], proof["followup_transaction_id"])
         self.assertEqual(len(HELPER.p4_mode_body("strict")), 44)
         self.assertEqual(len(HELPER.p4_mode_body("reject")), 44)
@@ -1025,6 +1038,76 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                         body_sha256=HELPER.hashlib.sha256(HELPER.P4_MODE_FIRST).hexdigest())
             with self.assertRaises(ValueError):
                 HELPER.validate_p4_mode_case(str(root), "reject_high_limit", "unit")
+
+    def assert_resealed_mutation_rejected(self, case, mutate, message):
+        """Resealing labels cannot replace reopening the retained original facts."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(Path(directory), case)
+            case_root = root / "p4-modes" / case
+            proof = HELPER.validate_p4_mode_case(str(root), case, "unit")
+            mutate(case_root)
+            proof["artifact_sha256"] = {
+                name: HELPER.hashlib.sha256((case_root / name).read_bytes()).hexdigest()
+                for name in proof["artifact_sha256"]}
+            (case_root / "proof.json").write_text(json.dumps(proof))
+            with self.assertRaisesRegex(ValueError, message):
+                HELPER.validate_p4_mode_case(str(root), case, "unit")
+
+    def test_resealed_reject_cannot_borrow_another_transaction_action(self):
+        def mutate(case_root):
+            path = case_root / "haproxy.stderr.log"
+            path.write_text(path.read_text().replace("haproxy-htx-1", "haproxy-htx-999")
+                            + "unrelated transaction_id=haproxy-htx-1\n")
+        self.assert_resealed_mutation_rejected("reject", mutate, "transaction-bound")
+
+    def test_resealed_effective_rule_and_configuration_drift_rejected(self):
+        for name, addition in (("rules.conf", "\nSecRuleEngine Off\n"),
+                               ("rules.conf", "\nSecResponseBodyAccess Off\n"),
+                               ("rules.conf", "\nSecResponseBodyMimeTypesClear\n"),
+                               ("haproxy.cfg", "\nbackend injected\n    disabled\n")):
+            def mutate(case_root, name=name, addition=addition):
+                path = case_root / name
+                path.write_text(path.read_text() + addition)
+            with self.subTest(name=name, addition=addition):
+                self.assert_resealed_mutation_rejected("strict", mutate, "effective P4")
+
+    def test_resealed_selected_native_technical_error_rejected(self):
+        for fields in ({"event": "adapter_error", "status": "error"},
+                       {"event": "invalid_transaction_state", "status": "error"}):
+            def mutate(case_root, fields=fields):
+                path = case_root / "haproxy.stderr.log"
+                row = {"transaction_id": "haproxy-htx-1", **fields}
+                path.write_text(path.read_text() + "[WARNING] : " + json.dumps(row) + "\n")
+            with self.subTest(fields=fields):
+                self.assert_resealed_mutation_rejected("strict", mutate, "native technical error")
+
+    def test_resealed_first_byte_originals_and_derived_record_rejected(self):
+        mutations = (
+            ("upstream-paused.json", {"upstream_paused": False, "upstream_eos_sent": True,
+                                      "first_chunk_size": 0}),
+            ("client-first-byte.json", {"status": 500, "client_first_byte_received": False,
+                                        "response_committed": False, "first_chunk_size": 0}),
+            ("upstream-paused.json", {"run_id": "foreign"}),
+            ("client-first-byte.json", {"request_path": "/foreign"}),
+            ("upstream-paused.json", {"first_chunk_size": len(HELPER.P4_MODE_FIRST) + 1}),
+            ("client-first-byte.json", {"first_chunk_size": 2}),
+            ("first-byte-evidence.json", {"body_bytes_seen": 999}),
+        )
+        for name, fields in mutations:
+            def mutate(case_root, name=name, fields=fields):
+                self.mutate(case_root / name, **fields)
+            with self.subTest(name=name, fields=fields):
+                self.assert_resealed_mutation_rejected(
+                    "strict", mutate, "paused before EOS|committed first|foreign original|barrier differs|original first-byte chunk")
+
+    def test_resealed_target_and_followup_terminal_contradictions_rejected(self):
+        for case, name, terminal in (("reject_high_limit", "client.json", "incomplete"),
+                                     ("strict", "client.json", "eos"),
+                                     ("strict", "followup.json", "incomplete")):
+            def mutate(case_root, name=name, terminal=terminal):
+                self.mutate(case_root / name, terminal=terminal)
+            with self.subTest(case=case, name=name):
+                self.assert_resealed_mutation_rejected(case, mutate, "incomplete response|legitimate followup")
 
     def test_client_distinguishes_incomplete_chunked_transfer_from_eos(self):
         expected = HELPER.p4_mode_body("strict")

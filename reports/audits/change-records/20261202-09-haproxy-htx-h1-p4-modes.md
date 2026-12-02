@@ -29,7 +29,7 @@ A larger buffer or a configured directive does not exercise Reject. Reusing the 
 
 ## Implementation decision
 
-HAPROXY_HTX_P4_MODE_PROBES=1 enables five extra operations after the existing Safe barrier. Defaults and canonical summary aliases are retained. The existing synchronized upstream supplies17 prefix bytes and27 later bytes; Reject uses a marker-free tail. Effective MIME selection is cleared and set explicitly. Raw Common events, native access/host diagnostics and bounded payload-free client/upstream/barrier/cleanup files remain per case; a validator reopens them and records their hashes. Extra proofs perform no canonical promotion.
+HAPROXY_HTX_P4_MODE_PROBES=1 enables five extra operations after the existing Safe barrier. Defaults and canonical summary aliases are retained. The existing synchronized upstream supplies17 prefix bytes and27 later bytes; Reject uses a marker-free tail. For explicit opt-in MIME fixtures, the copied baseline MIME directive is replaced by exactly one selected type. No Clear directive is emitted: libmodsecurity v3.0.17 merges a parsed file with its Clear flag by emptying both the destination and parsed source MIME sets, so Clear plus a subsequent MIME directive in one file does not establish the intended selection. Raw Common events, native access/host diagnostics and bounded payload-free client/upstream/barrier/cleanup files remain per case; a validator reopens them and records their hashes. It compares the complete rules and HAProxy configuration with the closed renderers, joins the Reject action on one native line to the target transaction, rejects explicit technical errors for that transaction, and reopens both original first-byte snapshots to recompute the derived barrier. Target and followup terminal states must agree with completion; cleanup requires the intentional SIGTERM return code -15 without forced kill and with closed listener/upstream. Extra proofs perform no canonical promotion.
 
 ## Changed files and tests
 
@@ -37,7 +37,7 @@ Helper configuration, rules, bounded transfer client, opt-in driver and proof va
 
 ## Commands and results
 
-Focused helper unittest: 30 tests PASS, no skips. Native inventory/archive generation/check, shell syntax, documentation and diff checks are recorded in external run chat05-htx-h1-p4-modes-20261202. No local build or host acceptance has been run for this slice before coordinator admission.
+Focused helper unittest: 30 tests PASS, no skips. Native inventory/archive generation/check, shell syntax, documentation and diff checks are recorded in external run chat05-htx-h1-p4-modes-20261202. The initial source slice passed these checks before coordinator admission. The hardened followup passed35 focused tests and adds fully resealed negatives for all five independently reproduced integrity gaps; terminal results are recorded in the external report.
 
 ## Security impact
 
@@ -49,12 +49,16 @@ The opt-in output lives under runtime-root/p4-modes with separate case proofs an
 
 ## Checks not run
 
-No fresh native build or real host run, full test-active, Sonar, push, PR update, Cloud result or merge is claimed. Local manual Sonar and hooks were waived by the user for the implementation; existing CI and Cloud gates remain coordinator-owned.
+No native build or real host run on the hardened followup, full test-active, Sonar, push, PR update, Cloud result or merge is claimed. Local manual Sonar and hooks were waived by the user for the implementation; existing CI and Cloud gates remain coordinator-owned.
 
 ## Limitations and residual risk
+
+The coordinator ran the initial Framework `cd350da` with Parent `d056959` before this hardening. All five opt-in proofs failed. Strict and Off each delivered44 bytes/EOS without a rule event; marker-free Reject delivered17 bytes with an incomplete transfer and a native body-limit event; high-limit64 delivered44 bytes/EOS; the intended MIME-excluded case also delivered17 bytes/incomplete with a body-limit event. The old validator additionally rejected intentional SIGTERM cleanup as nonzero. These are retained failed observations. The same-file Clear/MIME merge interaction explains the absent P4 rule evaluation and unintended MIME behavior; no Parent product defect is established by those facts. The corrected MIME fixture needs a new revision-bound host run.
 
 Real Strict terminal framing, Reject partial transfer, Off metadata and each control still need measurement on the final admitted source pair. The followup uses a new H1 connection and does not prove keepalive reuse. The probes do not prove a precommit P4 status replacement or SPOP Companion behavior. Parent metadata defects remain failures rather than rewritten evidence.
 
 ## Final diff and review status
 
 Isolated Framework task branch based on immutable53498a1; exact final commit and terminal validation are retained in the external report. The aggregate worktree and Parent/MRTS sources are preserved. Remote integration and host execution remain coordinator-owned.
+
+The independent review found five original-artifact false-PASS cases on cd350da. The followup corrects them with fully resealed negative tests; independent recheck of the immutable followup remains coordinator-owned.
