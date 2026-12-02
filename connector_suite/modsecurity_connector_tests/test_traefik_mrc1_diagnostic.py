@@ -1,4 +1,5 @@
 import hashlib
+import json
 import http.server
 import os
 import threading
@@ -111,3 +112,66 @@ class MRC1DiagnosticTests(unittest.TestCase):
         self.assertFalse(results["p4-deny"]["followup_same_connection"])
         self.assertTrue(release.is_set())
         connection.close.assert_called_once_with()
+
+    @staticmethod
+    def allow_events(identity):
+        common = {"run_id": "mrc1-run", "connector": "traefik", "integration_mode": "forwardAuth",
+                  "transaction_id": identity, "status": "ok", "eos_seen": True}
+        return [{**common, "event": "phase_complete", "phase": 4, "requested_action": "allow"},
+                {**common, "event": "transaction_cleanup", "phase": "logging", "cleanup_reason": "normal"}]
+
+    def test_readiness_keeps_client_open_until_native_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            events = self.allow_events("ready-0")
+            path.write_text(json.dumps(events[0]) + "\n")
+            connection = mock.Mock()
+            connection.getresponse.return_value.status = 200
+            def finish(_delay):
+                connection.close.assert_not_called()
+                path.write_text("".join(json.dumps(event) + "\n" for event in events))
+            with mock.patch.object(runner.http.client, "HTTPConnection", return_value=connection), \
+                    mock.patch.object(runner.time, "sleep", side_effect=finish) as sleep:
+                runner.wait_for_diagnostic_route(1234, path, "mrc1-run")
+            self.assertEqual(sleep.call_count, 1)
+            connection.close.assert_called_once_with()
+
+    def test_followup_waits_for_exact_normal_cleanup_and_preserves_socket(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            events = self.allow_events("case-followup")
+            path.write_text(json.dumps(events[0]) + "\n")
+            connection = mock.Mock()
+            connection.getresponse.return_value.status = 200
+            connection.getresponse.return_value.read.return_value = b"control"
+            def finish(_delay):
+                connection.close.assert_not_called()
+                path.write_text("".join(json.dumps(event) + "\n" for event in events))
+            with mock.patch.object(runner.time, "sleep", side_effect=finish):
+                result = runner.diagnostic_followup(connection, "case", path, "mrc1-run")
+            self.assertTrue(result["followup_same_connection"])
+            connection.close.assert_not_called()
+
+    def test_readiness_rejects_technical_cleanup_before_closing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            events = self.allow_events("ready-0")
+            events[-1].update(status="error", cleanup_reason="transaction_error")
+            path.write_text("".join(json.dumps(event) + "\n" for event in events))
+            connection = mock.Mock()
+            connection.getresponse.return_value.status = 200
+            with mock.patch.object(runner.http.client, "HTTPConnection", return_value=connection), \
+                    mock.patch.object(runner.time, "sleep") as sleep:
+                with self.assertRaisesRegex(ValueError, "technical or disruptive"):
+                    runner.wait_for_diagnostic_route(1234, path, "mrc1-run")
+            sleep.assert_not_called()
+            connection.close.assert_called_once_with()
+
+    def test_live_events_waits_only_for_unterminated_final_record(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "events.jsonl"
+            path.write_text('{"event":"phase_complete"}\n{"event":')
+            self.assertEqual(runner.read_mrc1_live_events(path), [{"event": "phase_complete"}])
+            path.write_text('{invalid}\n')
+            with self.assertRaises(json.JSONDecodeError):
+                runner.read_mrc1_live_events(path)

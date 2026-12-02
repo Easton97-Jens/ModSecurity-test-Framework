@@ -54,7 +54,7 @@ class Mrc1CanonicalProvenanceTest(unittest.TestCase):
                     self.assertNotIn("launch-host", order)
                     order.append("provenance-ready")
 
-            def route_ready(_port):
+            def route_ready(_port, *_context):
                 self.assertIn("launch-host", order)
                 order.append("route-ready")
 
@@ -78,6 +78,8 @@ class Mrc1CanonicalProvenanceTest(unittest.TestCase):
                 "mrc1_socket_cleanup": mock.Mock(return_value={"socket": True, "provenance_socket": True}),
                 "write_runtime_result": mock.Mock(side_effect=lambda _root, payload: payloads.append(dict(payload))),
             }
+            patches["finalize_mrc1_sentinel_observation"] = mock.Mock(
+                side_effect=lambda *_args: self.assertEqual(patches["stop_process"].call_count, 2))
             with contextlib.ExitStack() as stack:
                 stack.enter_context(mock.patch.multiple(RUNNER, **patches))
                 stack.enter_context(mock.patch.object(RUNNER.http.server, "ThreadingHTTPServer", return_value=server))

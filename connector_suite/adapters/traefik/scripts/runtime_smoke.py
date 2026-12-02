@@ -1048,7 +1048,36 @@ def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
         raise RuntimeError("missing transaction-bound native rule match")
 
 
-def wait_for_diagnostic_route(host_port: int) -> None:
+def read_mrc1_live_events(path: Path) -> list[dict]:
+    """An active JSONL writer may not yet have terminated its final record."""
+    content = path.read_text()
+    lines = content.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines.pop()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def wait_for_mrc1_allow_completion(events: Path | None, identity: str, run_id: str | None) -> list[dict]:
+    if events is None:
+        return []
+    from modsecurity_test_framework.traefik_sentinel_proof import contradicts_allow, verify_native_completion
+    row = {"run_id": run_id, "transaction_id": identity, "integration_mode": "forwardAuth"}
+    deadline = time.monotonic() + 3
+    while True:
+        records = read_mrc1_live_events(events)
+        own = [event for event in records if event.get("transaction_id") == identity]
+        if any(contradicts_allow(event) for event in own):
+            raise ValueError("MRC1 allow lifecycle contains a technical or disruptive outcome")
+        try:
+            verify_native_completion(row, records)
+            return records
+        except ValueError:
+            if any(event.get("event") == "transaction_cleanup" for event in own) or time.monotonic() >= deadline:
+                raise
+            time.sleep(.02)
+
+
+def wait_for_diagnostic_route(host_port: int, events: Path | None = None, run_id: str | None = None) -> None:
     """Poll the file-provider route with distinct bounded requests."""
     for attempt in range(100):
         connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
@@ -1058,6 +1087,8 @@ def wait_for_diagnostic_route(host_port: int) -> None:
             response = connection.getresponse()
             status = response.status
             response.read()
+            if status == 200:
+                wait_for_mrc1_allow_completion(events, f"ready-{attempt}", run_id)
         finally:
             connection.close()
         if status == 200:
@@ -1095,7 +1126,7 @@ def verify_diagnostic_response(name, identity, response, data, expected, upstrea
         raise RuntimeError("P3 denial exposed original entity")
 
 
-def diagnostic_followup(connection, identity):
+def diagnostic_followup(connection, identity, events=None, run_id=None):
     original_socket = connection.sock
     followup = identity + "-followup"
     connection.request("POST", DIAGNOSTIC_CLEAN_PATH, body=b"control", headers={
@@ -1104,12 +1135,13 @@ def diagnostic_followup(connection, identity):
     control_body = control.read()
     if control.status != 200 or not control_body:
         raise RuntimeError("follow-up failed")
+    wait_for_mrc1_allow_completion(events, followup, run_id)
     return {"followup_status": control.status, "followup_transaction_id": followup,
             "followup_same_connection": original_socket is not None and connection.sock is original_socket,
             "followup_body_bytes": len(control_body)}
 
 
-def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None):
+def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None, events=None, run_id=None):
     name, path, body, extra, expected = case
     identity = f"mrc1-{mode}-{name}"
     reached.clear()
@@ -1128,7 +1160,7 @@ def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_stat
                   "upstream_body_bytes": upstream_state.get(identity, {}).get("response_bytes"),
                   "upstream_body_sha256": upstream_state.get(identity, {}).get("response_sha256"),
                   "phase4_mode": mode, "sentinel": name == "p4-allow"}
-        result.update(diagnostic_followup(connection, identity))
+        result.update(diagnostic_followup(connection, identity, events, run_id))
         result["followup_connection_reused"] = result["followup_same_connection"]
         if name == "p4-allow" and (len(data) != upstream_state.get(identity, {}).get("response_bytes")
                 or hashlib.sha256(data).hexdigest() != upstream_state[identity].get("response_sha256")):
@@ -1213,32 +1245,32 @@ def append_mrc1_observation(context: dict, name: str, result: dict, expected: in
         row["promotion_allowed"] = False
         row["diagnostic_wire_observation"] = result
         logs = Path(context["decision_log_path"]).parent
+        events = wait_for_mrc1_allow_completion(
+            Path(context["decision_log_path"]), row["transaction_id"], row["run_id"])
+        events = wait_for_mrc1_allow_completion(
+            Path(context["decision_log_path"]), result["followup_transaction_id"], row["run_id"])
         row["native_sentinel_proof"] = {
             "version": 1, **{key: row[key] for key in ("run_id", "source_revision", "request_id", "transaction_id")},
             "loaded_base_rules": context["loaded_base_rules"],
             "loaded_audit_path": str(logs / FILES["audit"]),
             "files": {key: str(logs / leaf) for key, leaf in FILES.items()},
             "hashes": {key: digest((logs / leaf).read_bytes()) for key, leaf in FILES.items()}}
-        # A complete fixed-length entity can reach the client just before the
-        # observer returns and publishes native cleanup. Wait only for that
-        # real lifecycle boundary; the collector repeats the full proof check.
-        from modsecurity_test_framework.traefik_sentinel_proof import verify_native_completion
-        deadline = time.monotonic() + 3
-        while True:
-            events = [json.loads(line) for line in Path(context["decision_log_path"]).read_text().splitlines() if line.strip()]
-            try:
-                verify_native_completion(row, events)
-                break
-            except ValueError:
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(.02)
         verify(row, logs.parent, events)
         row["promotion_allowed"] = True
     with Path(context["probe_observations_path"]).open("a", encoding="utf-8") as output:
         output.write(json.dumps(row, sort_keys=True) + "\n")
         output.flush()
         os.fsync(output.fileno())
+
+
+def finalize_mrc1_sentinel_observation(context: dict, payload: dict, results: dict) -> None:
+    """Called after the host and audit writers stop, so the digest stays final."""
+    if not context or payload["status"] != "PASS" or "p4-allow" not in results:
+        return
+    try:
+        append_mrc1_observation(context, "p4-allow", results["p4-allow"], 200)
+    except Exception as exc:
+        payload.update(status="FAIL", error=str(exc))
 
 
 def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None:
@@ -1315,12 +1347,13 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         )
         start_mrc1_diagnostic_processes(
             launches, logs, processes, handles, payload, provenance_socket)
-        wait_for_diagnostic_route(host_port)
+        wait_for_diagnostic_route(host_port, events, canonical.get("run_id"))
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
             result = probe_diagnostic_case(
-                host_port, mode, case, reached, release, upstream_state, results)
-            append_mrc1_observation(canonical, case[0], result, case[4])
+                host_port, mode, case, reached, release, upstream_state, results, events, canonical.get("run_id"))
+            if case[0] != "p4-allow":
+                append_mrc1_observation(canonical, case[0], result, case[4])
         verify_diagnostic_evidence(audit, events, mode)
         payload.update(status="PASS", cases=results, native_rule_match_verified=True,
                        parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
@@ -1348,6 +1381,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
                               **mrc1_socket_cleanup(sock, provenance_socket)}
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
+        finalize_mrc1_sentinel_observation(canonical, payload, results)
         # Final canonical acceptance belongs to the collector, which rechecks
         # the supplementary audit proof against staged native lifecycle events.
         mark_mrc1_canonical_observation_state(payload, bool(canonical))

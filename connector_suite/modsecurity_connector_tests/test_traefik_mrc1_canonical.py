@@ -79,6 +79,7 @@ class MRC1SentinelProducerTests(unittest.TestCase):
                    "case_id": "traefik_phase4_allow_sentinel", "actual_status": 200,
                    "integration_mode": "forwardAuth"}
             events = sentinel_fixture(logs, row)
+            events += [dict(event, transaction_id=row["transaction_id"] + "-followup") for event in events]
             event_path = logs / "events.jsonl"
             event_path.write_text("".join(json.dumps(event) + "\n" for event in events))
             probes = root / "probe-observations.jsonl"
@@ -98,3 +99,47 @@ class MRC1SentinelProducerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "completion and cleanup"):
                     runner.append_mrc1_observation(context, "p4-allow", result, 200)
             self.assertEqual(len(probes.read_text().splitlines()), 1)
+
+    def test_sentinel_digest_waits_for_followup_native_cleanup(self):
+        from modsecurity_connector_tests.test_traefik_canonical_collection import sentinel_fixture
+        from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            logs = root / "logs"
+            logs.mkdir()
+            row = {"run_id": "mrc1-run", "source_revision": "a" * 40,
+                   "request_id": "mrc1-safe-p4-allow", "transaction_id": "mrc1-safe-p4-allow",
+                   "case_id": "traefik_phase4_allow_sentinel", "actual_status": 200,
+                   "integration_mode": "forwardAuth"}
+            events = sentinel_fixture(logs, row)
+            event_path = logs / "events.jsonl"
+            event_path.write_text("".join(json.dumps(event) + "\n" for event in events))
+            probes = root / "probe-observations.jsonl"
+            probes.touch()
+            context = {"run_id": row["run_id"], "source_revision": row["source_revision"],
+                       "decision_log_path": str(event_path), "probe_observations_path": str(probes),
+                       "loaded_base_rules": row["native_sentinel_proof"]["loaded_base_rules"]}
+            result = row["diagnostic_wire_observation"]
+            result["followup_same_connection"] = True
+            audit = logs / FILES["audit"]
+            def finish_followup(_delay):
+                with audit.open("a") as output:
+                    output.write('[id "1100000"] [unique_id "mrc1-safe-p4-allow-followup"]\n')
+                followup_events = [dict(event, transaction_id=result["followup_transaction_id"])
+                                   for event in events]
+                event_path.write_text("".join(json.dumps(event) + "\n" for event in events + followup_events))
+            with mock.patch.object(runner.time, "sleep", side_effect=finish_followup) as sleep:
+                runner.append_mrc1_observation(context, "p4-allow", result, 200)
+            self.assertEqual(sleep.call_count, 1)
+            observed = json.loads(probes.read_text())
+            self.assertEqual(observed["native_sentinel_proof"]["hashes"]["audit"], digest(audit.read_bytes()))
+            self.assertTrue(observed["promotion_allowed"])
+
+    def test_final_sentinel_capture_failure_cannot_promote_producer(self):
+        payload = {"status": "PASS"}
+        with mock.patch.object(runner, "append_mrc1_observation", side_effect=ValueError("digest conflict")):
+            runner.finalize_mrc1_sentinel_observation({"run_id": "run"}, payload, {"p4-allow": {}})
+        runner.mark_mrc1_canonical_observation_state(payload, True)
+        self.assertEqual(payload["status"], "FAIL")
+        self.assertEqual(payload["error"], "digest conflict")
+        self.assertFalse(payload["canonical_observations_produced"])
