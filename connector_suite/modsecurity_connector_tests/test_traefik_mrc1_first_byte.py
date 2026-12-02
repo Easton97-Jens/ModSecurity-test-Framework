@@ -42,7 +42,7 @@ class MRC1FirstByteTests(unittest.TestCase):
                         "probe_observations_path": str(self.probes), "decision_log_path": str(self.event_path)}
         self.barriers = {self.row["transaction_id"]: {
             "run_id": self.row["run_id"], "transaction_id": self.row["transaction_id"],
-            "client_first_byte_received": True, "first_chunk_size": 1,
+            "client_first_byte_received": True, "first_chunk_size": 17,
             "upstream_paused": True, "upstream_eos_sent_at_first_byte": False,
             "upstream_response_finished_at_first_byte": False}}
         self.payload = {"status": "PASS", "cleanup": {
@@ -63,7 +63,8 @@ class MRC1FirstByteTests(unittest.TestCase):
         evidence = json.loads(self.output.read_text())
         self.assertEqual(barrier_schema.first_byte_evidence_errors(
             evidence, require_real_host=True, require_complete_proof=True), [])
-        self.assertEqual(evidence["first_chunk_size"], 1)
+        self.assertEqual(evidence["first_chunk_size"], 17)
+        self.assertLess(evidence["first_chunk_size"], evidence["body_bytes_seen"])
         self.assertEqual(evidence["body_bytes_seen"], 24)
         self.assertEqual(evidence["body_bytes_inspected"], 24)
         self.assertEqual(self.output.stat().st_mode & 0o777, 0o600)
@@ -76,7 +77,8 @@ class MRC1FirstByteTests(unittest.TestCase):
         reached, release = threading.Event(), threading.Event()
         reached.set()
         identity = self.row["transaction_id"]
-        state = {identity: {"barrier_reached": True, "eos_released": False, "response_finished": False}}
+        state = {identity: {"barrier_reached": True, "eos_released": False,
+                            "response_finished": False, "first_chunk_size": 17}}
         observations = {}
         data = runner.read_diagnostic_response(response, "/p4-allow", identity,
             reached, release, state, observations, self.row["run_id"])
@@ -91,6 +93,10 @@ class MRC1FirstByteTests(unittest.TestCase):
                  (b"x", {}), (b"x", {"other": {"barrier_reached": True}}),
                  (b"x", {identity: {"barrier_reached": True, "eos_released": True, "response_finished": False}}),
                  (b"x", {identity: {"barrier_reached": True, "eos_released": False, "response_finished": True}}))
+        cases += ((b"x", {identity: {"barrier_reached": True, "eos_released": False,
+                                     "response_finished": False}}),
+                  (b"x", {identity: {"barrier_reached": True, "eos_released": False,
+                                     "response_finished": False, "first_chunk_size": 0}}))
         for first, state in cases:
             with self.subTest(first=first, state=state):
                 response = mock.Mock()
@@ -131,6 +137,8 @@ class MRC1FirstByteTests(unittest.TestCase):
             lambda: self.events[-1].update(cleanup_reason="transaction_error"),
             lambda: self.events[0].update(body_bytes_seen=25),
             lambda: self.events[0].update(body_bytes_inspected=True),
+            lambda: self.barriers[self.row["transaction_id"]].update(first_chunk_size=24),
+            lambda: self.barriers[self.row["transaction_id"]].update(first_chunk_size=25),
             lambda: self.events[0].update(response_committed=False),
             lambda: self.events[0].update(run_id="foreign"),
             lambda: self.row.update(transaction_id="foreign"),
@@ -138,9 +146,11 @@ class MRC1FirstByteTests(unittest.TestCase):
             lambda: self.payload["cleanup"].update(processes=False),
         )
         original_row, original_events = copy.deepcopy(self.row), copy.deepcopy(self.events)
+        original_barriers = copy.deepcopy(self.barriers)
         for mutation in mutations:
             with self.subTest(mutation=mutation):
                 self.row, self.events = copy.deepcopy(original_row), copy.deepcopy(original_events)
+                self.barriers = copy.deepcopy(original_barriers)
                 self.payload = {"status": "PASS", "cleanup": dict.fromkeys(
                     ("processes", "upstream", "socket", "provenance_socket"), True)}
                 mutation()

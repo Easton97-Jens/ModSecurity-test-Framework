@@ -1030,7 +1030,8 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
                 self.send_header("X-Modsec-Upstream", "block")
             self.end_headers()
             if self.path.startswith("/p4-"):
-                state[identity].update(barrier_reached=True, eos_released=False, response_finished=False)
+                state[identity].update(barrier_reached=True, eos_released=False, response_finished=False,
+                                       first_chunk_size=len(prefix))
                 reached.set()
                 self.wfile.write(response[:len(prefix)])
                 self.wfile.flush()
@@ -1117,11 +1118,12 @@ def capture_mrc1_barrier(first, identity, release, upstream_state, run_id):
     snapshot = upstream_state.get(identity, {}).copy()
     if (snapshot.get("barrier_reached") is not True or release.is_set()
             or snapshot.get("eos_released") is not False
-            or snapshot.get("response_finished") is not False):
+            or snapshot.get("response_finished") is not False
+            or type(snapshot.get("first_chunk_size")) is not int or snapshot["first_chunk_size"] < 1):
         raise RuntimeError("first-byte upstream identity or pause is missing")
     return {
         "run_id": run_id, "transaction_id": identity,
-        "client_first_byte_received": bool(first), "first_chunk_size": len(first),
+        "client_first_byte_received": bool(first), "first_chunk_size": snapshot["first_chunk_size"],
         "upstream_paused": not release.is_set(),
         "upstream_eos_sent_at_first_byte": snapshot["eos_released"],
         "upstream_response_finished_at_first_byte": snapshot["response_finished"],
@@ -1361,7 +1363,7 @@ def mrc1_first_byte_host_proof(context: dict, barriers: dict) -> tuple[dict, dic
     if (phase4.get("response_committed") is not True or phase4.get("headers_sent") is not True
             or any(type(phase4.get(name)) is not int or phase4[name] != total
                    for name in ("body_bytes_seen", "body_bytes_inspected"))
-            or total < barrier["first_chunk_size"]):
+            or total <= barrier["first_chunk_size"]):
         raise ValueError("MRC1 first-byte native response counters or commit mismatch")
     return barrier, phase4
 
