@@ -1388,24 +1388,10 @@ def haproxy_safe_p4_alias_event(records: list[dict[str, Any]]) -> bool:
             and all(decisions[0].get(field) == value for field, value in required.items()))
 
 
-def native_runner_core_case_alias(
-    connector: str,
-    case_id: str,
-    records: list[dict[str, Any]],
-) -> str | None:
-    """Return a compact core alias only for an evidenced native runner case.
-
-    Reusing an outcome under another catalog ID requires the same raw host
-    event to prove the target contract. A fixture name or bare HTTP status
-    never provides lifecycle evidence.
-    """
-    target = NATIVE_RUNNER_CORE_CASE_ALIASES.get(connector, {}).get(case_id)
-    if target is None:
-        return None
-    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
-        return target if haproxy_safe_p4_alias_event(records) else None
+def native_runner_alias_requirements(case_id: str) -> dict[str, Any] | None:
+    """Keep the complete per-case semantic contract in one place."""
     if case_id == "phase3_deny_before_commit":
-        required = {
+        return {
             "phase": 3,
             "rule_id": 1100201,
             "requested_action": "deny",
@@ -1416,7 +1402,7 @@ def native_runner_core_case_alias(
             "transport_result": "http_status",
         }
     elif case_id == "phase4_deny_after_commit_log_only":
-        required = {
+        return {
             "phase": 4,
             "rule_id": 1100301,
             "requested_action": "deny",
@@ -1433,7 +1419,7 @@ def native_runner_core_case_alias(
             "transport_result": "log_only",
         }
     elif case_id == "phase4_deny_after_commit_abort":
-        required = {
+        return {
             "connector": "apache",
             "event": "phase4_intervention",
             "phase": 4,
@@ -1453,25 +1439,46 @@ def native_runner_core_case_alias(
             "visible_http_status": 200,
             "transport_result": "connection_aborted",
         }
+    return None
+
+
+def native_alias_event_matches(
+    record: dict[str, Any], required: dict[str, Any],
+) -> bool:
+    normalized = sanitized_event(record)
+    return all(normalized.get(field) == value for field, value in required.items())
+
+
+def native_runner_core_case_alias(
+    connector: str,
+    case_id: str,
+    records: list[dict[str, Any]],
+) -> str | None:
+    """Return a compact core alias only for an evidenced native runner case.
+
+    Reusing an outcome under another catalog ID requires the same raw host
+    event to prove the target contract. A fixture name or bare HTTP status
+    never provides lifecycle evidence.
+    """
+    target = NATIVE_RUNNER_CORE_CASE_ALIASES.get(connector, {}).get(case_id)
+    if target is None:
+        return None
+    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
+        return target if haproxy_safe_p4_alias_event(records) else None
+    required = native_runner_alias_requirements(case_id)
+    if required is None:
+        return None
+    if case_id == "phase4_deny_after_commit_abort":
         # One native target decision must carry the whole contract. A second
         # intervention cannot be ignored in favour of a matching first row.
-        decisions = [sanitized_event(record) for record in records
-                     if record.get("event") == "phase4_intervention"]
-        if len(decisions) != 1 or not decisions[0].get("transaction_id"):
+        decisions = [record for record in records if record.get("event") == "phase4_intervention"]
+        if len(decisions) != 1 or not sanitized_event(decisions[0]).get("transaction_id"):
             return None
-        return target if all(decisions[0].get(field) == value
-                             for field, value in required.items()) else None
-    else:
-        return None
+        return target if native_alias_event_matches(decisions[0], required) else None
     # Native Apache/NGINX writers publish Common's closed phase names and
-    # decimal rule IDs as JSON strings.  Normalize each producer record here
-    # as well as in the caller, so this narrow alias cannot depend on its
-    # invocation path or weaken a semantic requirement through type coercion.
-    for record in records:
-        normalized = sanitized_event(record)
-        if all(normalized.get(field) == value for field, value in required.items()):
-            return target
-    return None
+    # decimal rule IDs as JSON strings. Normalize each producer record here
+    # as well as in the caller, preserving the narrow alias semantics.
+    return target if any(native_alias_event_matches(record, required) for record in records) else None
 
 
 def event_evidence(
@@ -2701,11 +2708,9 @@ def write_collector_artifacts(
         )
 
 
-def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
-                                  objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Admit only the two actual allow/deny host receipts within this raw run."""
-    references: list[tuple[Path, str, Path]] = []
-    for row in source_case_rows(args.source_results_jsonl):
+def spop_hostruntime_references(source_results: list[Path]) -> list[tuple[Path, str, Path]]:
+    references = []
+    for row in source_case_rows(source_results):
         case_id = str(row.get("case") or row.get("name") or "")
         if case_id not in CORE_CASES or row.get("status") != "pass":
             continue
@@ -2713,35 +2718,56 @@ def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
         if isinstance(result_path, str):
             target = Path(result_path)
             references.append((target.with_name("no-crs-hostruntime-receipt.json"), case_id, target))
-    mode = "spoe-spop-agent"
+    return references
+
+
+def native_hostruntime_references(objects: list[dict[str, Any]]) -> list[tuple[Path, str, Path]]:
+    references = []
     for value in objects:
         reference = value.get("hostruntime_receipt_root")
         if reference is None:
             continue
         if (value.get("integration_mode") != "native-htx-filter" or not isinstance(reference, str)
                 or len(reference) > 4096):
-            return []
-        mode = "native-htx-filter"
+            raise ValueError("invalid native hostruntime receipt root")
         for directory, case_id in (("allow", "allow_without_marker"),
                                    ("phase1_403", "deny_header_marker_403")):
             parent = Path(reference) / directory
             references.append((parent / "no-crs-hostruntime-receipt.json", case_id,
                                parent / "client-probe.json"))
-    if not references or args.connector != "haproxy" or args.stage_rc != 0:
+    return references
+
+
+def admit_collected_hostruntime_receipts(
+    references: list[tuple[Path, str, Path]], source_root: Path, mode: str,
+) -> list[dict[str, Any]]:
+    identity = _HOSTRUNTIME.identity_from_environment(mode)
+    receipts = []
+    for path, case_id, result_path in references:
+        receipt = json.loads(_HOSTRUNTIME.artifact(source_root, str(path)))
+        _HOSTRUNTIME.admit(receipt, source_root, identity)
+        if (receipt["case_id"] != case_id or receipt["observed_status"] != CORE_CASES[case_id]
+                or source_root / receipt["result_path"] != result_path):
+            raise ValueError("hostruntime receipt case/result binding mismatch")
+        receipts.append(receipt)
+    if (len(receipts) != 2 or {row["case_id"] for row in receipts} != set(CORE_CASES)):
+        raise ValueError("hostruntime receipt selection is incomplete or ambiguous")
+    return receipts
+
+
+def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
+                                  objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Admit only the two actual allow/deny host receipts within this raw run."""
+    if args.connector != "haproxy" or args.stage_rc != 0:
         return []
     try:
-        identity = _HOSTRUNTIME.identity_from_environment(mode)
-        receipts = []
-        for path, case_id, result_path in references:
-            receipt = json.loads(_HOSTRUNTIME.artifact(source_root, str(path)))
-            _HOSTRUNTIME.admit(receipt, source_root, identity)
-            if (receipt["case_id"] != case_id or receipt["observed_status"] != CORE_CASES[case_id]
-                    or source_root / receipt["result_path"] != result_path):
-                raise ValueError("hostruntime receipt case/result binding mismatch")
-            receipts.append(receipt)
-        if (len(receipts) != 2 or {row["case_id"] for row in receipts} != set(CORE_CASES)):
-            raise ValueError("hostruntime receipt selection is incomplete or ambiguous")
-        return receipts
+        references = spop_hostruntime_references(args.source_results_jsonl)
+        native_references = native_hostruntime_references(objects)
+        references.extend(native_references)
+        if not references:
+            return []
+        mode = "native-htx-filter" if native_references else "spoe-spop-agent"
+        return admit_collected_hostruntime_receipts(references, source_root, mode)
     except (OSError, ValueError, KeyError):
         # Missing or invalid lifecycle proof must not turn a client smoke PASS
         # into a six-dimensional host claim. The writer will retain BLOCKED.

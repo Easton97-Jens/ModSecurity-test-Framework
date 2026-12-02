@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from modsecurity_connector_tests.framework_test_trust import trusted_framework_root
 
@@ -36,6 +37,45 @@ def load_trusted_framework_baseline(test_case: unittest.TestCase) -> object:
 
 
 class CollectNoCrsSourceTest(unittest.TestCase):
+    def test_hostruntime_native_references_preserve_profile_and_result_binding(self):
+        root = Path("/selected/runtime")
+        objects = [{"integration_mode": "native-htx-filter", "hostruntime_receipt_root": str(root)}]
+        expected = [(root / directory / "no-crs-hostruntime-receipt.json", case_id,
+                     root / directory / "client-probe.json")
+                    for directory, case_id in (("allow", "allow_without_marker"),
+                                               ("phase1_403", "deny_header_marker_403"))]
+        self.assertEqual(collector.native_hostruntime_references(objects), expected)
+        for changed in ({"integration_mode": "spoe-spop-agent"},
+                        {"hostruntime_receipt_root": 7},
+                        {"hostruntime_receipt_root": "x" * 4097}):
+            args = argparse.Namespace(source_results_jsonl=[], connector="haproxy", stage_rc=0)
+            with self.subTest(changed=changed):
+                self.assertEqual(collector.collected_hostruntime_receipts(
+                    args, root, [{**objects[0], **changed}]), [])
+
+    def test_hostruntime_admission_rejects_duplicate_or_misbound_selected_receipts(self):
+        root = Path("/selected/runtime")
+        allow = {"case_id": "allow_without_marker", "observed_status": 200,
+                 "result_path": "allow/client-probe.json"}
+        deny = {"case_id": "deny_header_marker_403", "observed_status": 403,
+                "result_path": "phase1_403/client-probe.json"}
+        references = collector.native_hostruntime_references([
+            {"integration_mode": "native-htx-filter", "hostruntime_receipt_root": str(root)}])
+        with mock.patch.object(collector._HOSTRUNTIME, "identity_from_environment", return_value={}), \
+                mock.patch.object(collector._HOSTRUNTIME, "admit"):
+            with mock.patch.object(collector._HOSTRUNTIME, "artifact",
+                                   side_effect=[json.dumps(allow), json.dumps(deny)]):
+                self.assertEqual(collector.admit_collected_hostruntime_receipts(
+                    references, root, "native-htx-filter"), [allow, deny])
+            for broken in (allow, {**deny, "observed_status": 200},
+                           {**deny, "result_path": "foreign/client-probe.json"}):
+                with self.subTest(broken=broken):
+                    with mock.patch.object(collector._HOSTRUNTIME, "artifact",
+                                           side_effect=[json.dumps(allow), json.dumps(broken)]):
+                        with self.assertRaises(ValueError):
+                            collector.admit_collected_hostruntime_receipts(
+                                references, root, "native-htx-filter")
+
     def test_native_lowercase_header_summary_requires_own_transaction(self):
         summary = {"status": "PASS", "integration_mode": "native-htx-filter",
                    "rule_evaluation": "libmodsecurity_host_runtime",
