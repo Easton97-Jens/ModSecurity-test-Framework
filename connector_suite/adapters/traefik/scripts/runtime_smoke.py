@@ -1304,7 +1304,8 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
             processes.append(process)
             wait_for_tcp(auth_port if label == "service" else host_port, process, label)
             if label == "service" and provenance_socket is not None:
-                wait_for_private_socket(sock, process)
+                # Provenance starts eagerly; the companion starts on the first
+                # allowed authorization and is checked after route readiness.
                 wait_for_private_socket(provenance_socket, process)
                 payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
         wait_for_diagnostic_route(host_port)

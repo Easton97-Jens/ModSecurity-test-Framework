@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import argparse
+import contextlib
 import os
 import socket
 import tempfile
@@ -16,6 +18,79 @@ RUNNER = load_source(source_path("connectors/traefik/scripts/runtime_smoke.py", 
 
 
 class Mrc1CanonicalProvenanceTest(unittest.TestCase):
+    def test_canonical_startup_waits_for_lazy_companion_after_route_readiness(self):
+        with tempfile.TemporaryDirectory(prefix="mrc1-startup-") as temporary:
+            root = Path(temporary)
+            logs, configs = root / "logs", root / "configs"
+            logs.mkdir()
+            configs.mkdir()
+            sock = root / "companion.sock"
+            provenance = root / "provenance.sock"
+            rules, service_config = configs / "base.conf", configs / "service.conf"
+            rules.write_text("SecRuleEngine On\n")
+            service_config.write_text(f"rules_file={rules}\nphase4_mode=off\n")
+            binary = root / "binary"
+            binary.write_bytes(b"mock executable")
+            connector = mock.Mock(path=binary)
+            connector.arguments.return_value = [str(binary)]
+            host = mock.Mock(path=binary)
+            server, process, thread = mock.Mock(), mock.Mock(), mock.Mock()
+            process.poll.return_value = 0
+            thread.is_alive.return_value = False
+            order = []
+            payloads = []
+
+            def launch(*args, **kwargs):
+                order.append("launch-service" if not order else "launch-host")
+                return process
+
+            def socket_ready(path, _process):
+                if path == sock:
+                    self.assertIn("route-ready", order,
+                                  "companion is created only by an allowed authorization")
+                    order.append("companion-ready")
+                else:
+                    self.assertEqual(path, provenance)
+                    self.assertNotIn("launch-host", order)
+                    order.append("provenance-ready")
+
+            def route_ready(_port):
+                self.assertIn("launch-host", order)
+                order.append("route-ready")
+
+            patches = {
+                "diagnostic_mode": mock.Mock(return_value="safe"),
+                "connector_root": mock.Mock(return_value=root),
+                "prepare_smoke_inputs": mock.Mock(return_value=(root, connector, host, root, None, None, None, rules)),
+                "prepare_smoke_workspace": mock.Mock(return_value=(logs, configs, sock, configs / "dynamic.yml", logs / "events.jsonl", service_config)),
+                "canonical_mrc1_context": mock.Mock(return_value={"run_id": "startup-run"}),
+                "mrc1_provenance_socket": mock.Mock(return_value=provenance),
+                "mrc1_provenance_socket_receipt": mock.Mock(return_value={"mode": 0o600}),
+                "dynamic_config": mock.Mock(return_value=""),
+                "traefik_command": mock.Mock(return_value=[str(binary)]),
+                "free_port": mock.Mock(side_effect=[1234, 2345]),
+                "wait_for_tcp": mock.Mock(),
+                "wait_for_private_socket": mock.Mock(side_effect=socket_ready),
+                "wait_for_diagnostic_route": mock.Mock(side_effect=route_ready),
+                "diagnostic_cases": mock.Mock(return_value=[]),
+                "verify_diagnostic_evidence": mock.Mock(),
+                "stop_process": mock.Mock(),
+                "mrc1_socket_cleanup": mock.Mock(return_value={"socket": True, "provenance_socket": True}),
+                "write_runtime_result": mock.Mock(side_effect=lambda _root, payload: payloads.append(dict(payload))),
+            }
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.multiple(RUNNER, **patches))
+                stack.enter_context(mock.patch.object(RUNNER.http.server, "ThreadingHTTPServer", return_value=server))
+                stack.enter_context(mock.patch.object(RUNNER.threading, "Thread", return_value=thread))
+                stack.enter_context(mock.patch.object(RUNNER.subprocess, "run", return_value=mock.Mock(returncode=0)))
+                stack.enter_context(mock.patch.object(RUNNER.subprocess, "Popen", side_effect=launch))
+                status = RUNNER.run_mrc1_diagnostic(argparse.Namespace())
+            self.assertEqual(status, 0, payloads)
+            self.assertEqual(order, ["launch-service", "provenance-ready", "launch-host",
+                                     "route-ready", "companion-ready"])
+            self.assertEqual(payloads[0]["status"], "PASS")
+            self.assertTrue(all(payloads[0]["cleanup"].values()))
+
     def test_selected_configuration_has_atomic_outer_auth_inner_chain(self):
         sock = Path("/private/companion.sock")
         text = RUNNER.dynamic_config(1234, 2345, sock,

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0a90e157944d1e88ae1b56ef7d470bcfc8662ba009e9788a6dfcc426e270b5ea",
+  "inventory_sha256": "0b1e261213d3500469e71289fe6c202fe887efe0245a36d27ded9c6e00b77e41",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8904,
+  "on_demand_definition_count": 8905,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12259,6 +12259,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_provenance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_canonical_startup_waits_for_lazy_companion_after_route_readiness",
         "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_selected_configuration_has_atomic_outer_auth_inner_chain",
         "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_default_configuration_retains_ordinary_response_observer",
         "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_partial_or_malformed_trusted_settings_are_rejected",
@@ -12269,7 +12270,7 @@
         "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_symlinked_parent_is_rejected_before_listener_selection"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_provenance.py",
-      "source_sha256": "19a6bc6bc755deebc26dbbc3a3f8d8d9e75518e323ffa31a19197120cec0229e"
+      "source_sha256": "4fa1d33afed564d0cb0bce3b5cf899965913d0bdff95e6bf1462ebd082701878"
     },
     {
       "contains_selected_definitions": [],

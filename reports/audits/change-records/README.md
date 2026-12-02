@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Traefik MRC1 startup order (2026-12-02)](20261202-12-traefik-mrc1-startup-order.md)
 - [Traefik request observation ledger (2026-12-02)](20261202-11-traefik-request-ledger.md)
 - [Traefik classic MRC1 stage binding (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.md)
 
