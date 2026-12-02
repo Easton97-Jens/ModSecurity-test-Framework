@@ -261,25 +261,11 @@ and selection remain unchanged. The other eight configuration-related required
 records have no implemented configuration realization in this slice and are
 not converted to PASS or excluded from required coverage.
 
-A retained-build local diagnostic, `nginx-configtest-retained-jaYdBrvH`,
-executed the real NGINX binary/module and the actual collector/canonical
-finalizer. The positive `invalid_boolean` case became canonical PASS; a
-wrong-module control remained FAIL although both NGINX invocations exited `1`.
-Both canonical bundles rehashed correctly with zero managed-layout errors.
-There were zero events and no HTTP, daemon-start or listener claim. Both
-source and canonical aggregates remained FAIL because required requests were
-not executed. This is retained-build diagnostic evidence, not a new
-Exact-Head full-lifecycle proof.
-See the [configuration evidence Change Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.md).
-
-The subsequent local diagnostic `nginx-config-size-retained-6si2byjk` ran the
-real producer, collector and canonical finalizer for `invalid_size`: the
-expected size rejection produced individual PASS; the wrong-module control
-remained FAIL although both invocations exited `1`. Both retained five-file
-bundles passed all eight canonical validators. Both aggregates remained FAIL,
-with no startup, requests or events. This precommit source-dirty diagnostic
-uses retained cached C artifacts, not a new Exact-Head build or full E2E.
-See the [size contract Change Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.md).
+Historical retained-build diagnostics for `invalid_boolean` and `invalid_size`
+are recorded in the [configuration evidence Change Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.md)
+and the [size contract Change Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.md).
+Their individual case results retain the recorded diagnostic scope and aggregate
+failures.
 
 The evidence path records only reviewed, normalized metadata. It rejects
 unbounded request or response payload fields and does not derive a PASS from an
@@ -405,6 +391,27 @@ The current entry report is
 [case matrix](testing/generated/coverage/case-matrix.generated.md) and
 [runtime matrix](testing/generated/runtime/runtime-matrix.generated.md) retain
 the reproducible detail that older manual matrices duplicated.
+
+### Connector checkouts with archived reports
+
+A Connector checkout can keep its report history in Git and use the paired
+`reports/testing/ARCHIVE.md` and `reports/testing/ARCHIVE.de.md` indexes.
+When both indexes are regular files and `reports/testing/generated/` is
+absent, source and path governance run while the archived output and
+capability-catalog checks are skipped. An existing generated path, even an
+empty directory or a dangling symlink, selects the normal checks.
+
+`make verified-report-evidence-gate` still requires the output and receipts
+for the selected run. Explicit report generation and matrix freshness
+commands operate on newly generated outputs.
+
+The Connector quick-check action runs matrix generation and freshness checks
+in a temporary local clone of the exact Connector commit, using the already
+verified Framework checkout. It compares the generated files between runs,
+including files that are untracked in an archived checkout, and removes the
+temporary clone afterwards. Generation or freshness failures still fail the
+job. The subsequent quick checks run in the original checkout, so temporary
+matrix outputs do not change its archive status.
 
 ## Privacy and security
 

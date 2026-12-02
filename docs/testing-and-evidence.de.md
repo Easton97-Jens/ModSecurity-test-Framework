@@ -284,26 +284,11 @@ acht konfigurationsbezogenen Pflichtrecords haben in diesem Teil keine
 implementierte Konfigurationsrealisierung und werden weder zu PASS umgewandelt
 noch aus der Required-Coverage ausgeschlossen.
 
-Die lokale Retained-Build-Diagnose `nginx-configtest-retained-jaYdBrvH`
-führte das echte NGINX-Binary/-Modul sowie den echten Collector/kanonischen
-Finalizer aus. Der positive Case `invalid_boolean` erhielt kanonisches PASS;
-eine Wrong-Module-Kontrolle blieb FAIL, obwohl beide NGINX-Aufrufe Exit `1`
-hatten. Beide kanonischen Bundles wurden korrekt erneut gehasht, ohne Fehler
-im verwalteten Layout. Es gab null Events und keine HTTP-, Daemonstart- oder
-Listener-Behauptung. Source- und kanonische Aggregate blieben jeweils FAIL,
-weil Required-Requests nicht ausgeführt wurden. Dies ist Retained-Build-
-Diagnoseevidence, kein neuer Exact-Head-Full-Lifecycle-Nachweis.
-Siehe den [Konfigurations-Evidence-Change-Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md).
-
-Die anschließende lokale Diagnose `nginx-config-size-retained-6si2byjk` führte
-den echten Producer, Collector und kanonischen Finalizer für `invalid_size`
-aus: Die erwartete Size-Ablehnung erhielt individuelles PASS; die
-Wrong-Module-Kontrolle blieb FAIL, obwohl beide Invocations Exit `1` hatten.
-Beide aufbewahrten Bundles aus fünf Dateien bestanden alle acht kanonischen
-Validatoren. Beide Aggregate blieben FAIL, ohne Starts, Requests oder Events.
-Diese Precommit-Diagnose mit verändertem Source-Worktree nutzt aufbewahrte
-gecachte C-Artefakte, keinen neuen Exact-Head-Build oder Full E2E.
-Siehe den [Size-Vertrag-Change-Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
+Historische Retained-Build-Diagnosen für `invalid_boolean` und `invalid_size`
+stehen im [Konfigurations-Evidence-Change-Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md)
+und im [Size-Vertrag-Change-Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
+Ihre einzelnen Case-Ergebnisse behalten den aufgezeichneten Diagnoseumfang und
+die fehlgeschlagenen Aggregate.
 
 Der Evidence-Pfad zeichnet nur geprüfte, normalisierte Metadaten auf. Er lehnt
 unbegrenzte Request- oder Response-Payload-Felder ab und leitet keinen PASS aus
@@ -436,6 +421,30 @@ Der aktuelle Einstiegsbericht ist die
 detaillierte [Fallmatrix](testing/generated/coverage/case-matrix.generated.de.md)
 und [Runtime-Matrix](testing/generated/runtime/runtime-matrix.generated.de.md)
 bewahren die reproduzierbaren Details, die ältere manuelle Matrizen duplizierten.
+
+### Connector-Checkouts mit archivierten Berichten
+
+Ein Connector-Checkout kann seine Berichtshistorie in Git aufbewahren und
+die gepaarten Indizes `reports/testing/ARCHIVE.md` und
+`reports/testing/ARCHIVE.de.md` verwenden. Sind beide Indizes reguläre
+Dateien und fehlt `reports/testing/generated/`, laufen die Quell- und
+Pfadprüfungen. Die Checks der archivierten Ausgaben und des
+Capability-Katalogs werden übersprungen. Ein vorhandener Generated-Pfad
+aktiviert die normalen Prüfungen, auch bei einem leeren Ordner oder
+einem Symlink mit fehlendem Ziel.
+
+`make verified-report-evidence-gate` benötigt die Ausgaben und Receipts des
+ausgewählten Laufs. Explizite Berichts- und Matrix-Freshness-Befehle
+arbeiten mit neu erzeugten Ausgaben.
+
+Die Connector-Quick-Check-Action führt Matrixerzeugung und Freshness-Prüfung
+in einem temporären lokalen Klon des exakten Connector-Commits aus und nutzt
+dabei den bereits geprüften Framework-Checkout. Sie vergleicht die erzeugten
+Dateien zwischen den Läufen, einschließlich unversionierter Dateien in einem
+archivierten Checkout, und entfernt anschließend den temporären Klon. Fehler
+bei der Erzeugung oder Freshness-Prüfung lassen den Job weiterhin fehlschlagen.
+Die nachfolgenden Quick-Checks laufen im ursprünglichen Checkout. Temporäre
+Matrixausgaben ändern dadurch dessen Archivstatus nicht.
 
 ## Privacy und Sicherheit
 

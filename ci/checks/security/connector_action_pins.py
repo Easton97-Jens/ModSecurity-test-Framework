@@ -23,12 +23,18 @@ AUTHORITY = {"repository": "Easton97-Jens/ModSecurity-conector",
 ACTION_RECORDS_SHA256 = "3830ab9e7242edf449b834f83b08b0e862e601d7ac7ec6586bf4ea1490b9b240"
 SOURCES_SHA256 = "1c60cb8a19bd8bf3d810ca8392626f30b938b05bbdeab2219222d61833712b8e"
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
+    ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
+        "baseline_sha256": "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
+        "current_sha256": "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",
+        "reason": "Verify Connector matrix outputs in a private exact-revision checkout before source checks.",
+        "change_record": "20261130-02-isolate-connector-matrix-checks",
+    },
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
         "current_sha256": "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
         "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot"
         " and give the native lighttpd build its staged source and build trees.",
-        "change_record": "20261130-01-no-crs-lighttpd-build-paths",
+        "change_record": "20261130-03-no-crs-lighttpd-build-paths",
     },
     ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml": {
         "baseline_sha256": "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",

@@ -1581,6 +1581,97 @@ class GeneratedReportEvidenceIntegrityTests(unittest.TestCase):
                 CHECKER.check_registry_paths(connector_root, errors)
         self.assertEqual(errors, [])
 
+    def test_archived_report_outputs_require_paired_regular_markers_and_absence(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            connector_root = Path(temporary)
+            testing = connector_root / "reports/testing"
+            testing.mkdir(parents=True)
+            generated = testing / "generated"
+            english = testing / "ARCHIVE.md"
+            german = testing / "ARCHIVE.de.md"
+
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            english.write_text("Historical reports\n", encoding="utf-8")
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            german.write_text("Historische Berichte\n", encoding="utf-8")
+            self.assertTrue(CHECKER.report_outputs_archived(connector_root))
+
+            generated.mkdir()
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            generated.rmdir()
+            generated.write_text("partial output\n", encoding="utf-8")
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            generated.unlink()
+            generated.symlink_to(testing / "missing-output")
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            generated.unlink()
+
+            german.unlink()
+            german.symlink_to(english)
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            german.unlink()
+            german.mkdir()
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            german.rmdir()
+            german.write_text("Historische Berichte\n", encoding="utf-8")
+
+            retained_testing = testing.with_name("retained-testing")
+            testing.rename(retained_testing)
+            testing.symlink_to(retained_testing, target_is_directory=True)
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+            testing.unlink()
+            retained_testing.rename(testing)
+
+            reports = connector_root / "reports"
+            retained_reports = connector_root / "retained-reports"
+            reports.rename(retained_reports)
+            reports.symlink_to(retained_reports, target_is_directory=True)
+            self.assertFalse(CHECKER.report_outputs_archived(connector_root))
+
+    def test_archive_governance_keeps_source_policy_and_strict_output_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            testing = root / "reports/testing"
+            testing.mkdir(parents=True)
+            for filename in ("ARCHIVE.md", "ARCHIVE.de.md"):
+                (testing / filename).write_text("Historical reports\n", encoding="utf-8")
+            arguments = [
+                str(CHECKER_PATH),
+                "--connector-root", str(root),
+                "--framework-root", str(root / "framework"),
+            ]
+
+            def check(*flags: str) -> tuple[int, str]:
+                output = io.StringIO()
+                with (
+                    mock.patch.object(sys, "argv", arguments + list(flags)),
+                    mock.patch.object(
+                        CHECKER,
+                        "verified_runtime_paths",
+                        return_value={"BUILD_ROOT": str(root / "build")},
+                    ),
+                    contextlib.redirect_stdout(output),
+                    contextlib.redirect_stderr(output),
+                ):
+                    status = CHECKER.main()
+                return status, output.getvalue()
+
+            status, output = check("--governance-only")
+            self.assertEqual(status, 0, output)
+            self.assertIn("SKIP archived generated report outputs", output)
+
+            readme = root / "README.md"
+            readme.write_text("git" + "://github.com/example/example\n", encoding="utf-8")
+            status, output = check("--governance-only")
+            self.assertEqual(status, 1, output)
+            self.assertIn("insecure repo URL protocol literal", output)
+            readme.unlink()
+
+            status, output = check()
+            self.assertEqual(status, 1, output)
+            self.assertIn("registry output missing", output)
+            self.assertNotIn("SKIP archived generated report outputs", output)
+
     def test_orphan_german_generated_report_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             connector_root = Path(temporary)

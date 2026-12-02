@@ -22,6 +22,8 @@ deutsches Paar namens `YYYYMMDD-SEQ-short-name.md` und
 `YYYYMMDD-SEQ-short-name.de.md`; UTC-Datum und Sequenz machen die ID eindeutig.
 Beginne mit der gepaarten Vorlage in diesem Verzeichnis.
 
+Der [Change-Record-Index](../reports/audits/change-records/README.de.md#historische-records) verlinkt frühere Records in ihrer festgeschriebenen Archiv-Revision. Die Paare behalten dort ihre ursprünglichen Dateinamen und IDs.
+
 ## Wann ein Record erforderlich ist
 
 Erstelle einen Record für eine nicht triviale Implementierung, Bugfix,

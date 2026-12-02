@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "94c4fff2a94e4749d70ff9cb1ee8bb5a2d83aaae3a824c9b2a1d7052fb8ee167",
+  "inventory_sha256": "ae3c38bc3ac5e2f5f80ba880e9e0d0eaef75fbffeb6de35bae1ae19a561c27ce",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8815,
+  "on_demand_definition_count": 8828,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5757,6 +5757,8 @@
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_german_generated_markdown_metadata_is_checked",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_english_generated_markdown_keeps_the_canonical_first_line_notice",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_registry_requires_the_german_generated_markdown_companion",
+        "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_archived_report_outputs_require_paired_regular_markers_and_absence",
+        "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_archive_governance_keeps_source_policy_and_strict_output_checks",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_orphan_german_generated_report_is_rejected",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_critical_manifest_parent_traversal_receipts_are_rejected",
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_critical_manifest_present_input_hash_mismatch_is_rejected",
@@ -5781,7 +5783,7 @@
         "modsecurity_connector_tests.test_generated_report_evidence_integrity.GeneratedReportEvidenceIntegrityTests.test_verified_command_file_is_private_and_rejects_a_final_symlink"
       ],
       "source": "tests/test_generated_report_evidence_integrity.py",
-      "source_sha256": "00e9c1fe2780f867fe05cd27c2f85697dbf9b007e737179d54bbf0326edccb2b"
+      "source_sha256": "9ccb3b54a2cf907fab720175dcac425c5066022af23948c82fc5c1ea03f14701"
     },
     {
       "contains_selected_definitions": [],
@@ -13079,7 +13081,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "05bfcb2a0a6a49ada144f740b9bf743b8313d0f7b6b797573219294dc647c05f"
+      "source_sha256": "902b38ecb008b9d5d47cf3293909063b0134282c16c3d51ec123b9a466b6d398"
     },
     {
       "contains_selected_definitions": [],
@@ -13168,6 +13170,25 @@
       ],
       "source": "framework/tests/ci_security/test_framework_ci_security_contract.py",
       "source_sha256": "c9b02c8dc57664e3484794b0534ab3bd7c3ed44f50a3499f7bb8dc9c3ca16e25"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/ci_security/test_isolated_test_matrix.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_generates_and_checks_untracked_reports_without_changing_inputs",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_generation_failure_is_not_reported_as_success",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_matrix_check_failure_is_preserved",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_untracked_report_drift_fails_even_when_make_checks_succeed",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_a_successful_no_output_generator_is_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_wrong_source_revision_is_rejected_before_generation",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_dirty_product_sources_are_not_silently_omitted",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_input_checkout_mutation_is_reported",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_temporary_output_inside_a_source_checkout_is_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_inherited_make_overrides_cannot_skip_generation",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_quick_action_runs_matrix_isolation_before_unchanged_quick_checks"
+      ],
+      "source": "framework/tests/ci_security/test_isolated_test_matrix.py",
+      "source_sha256": "0982bcdd846a2a6516962f11eb9fc0bac275dcd32b90e4cae3b63ca6acb1e4d4"
     },
     {
       "contains_selected_definitions": [],

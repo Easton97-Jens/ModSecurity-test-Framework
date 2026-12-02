@@ -20,6 +20,9 @@ AMENDED = ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connect
 NO_CRS_AMENDED = (
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
 )
+MATRIX_AMENDED = (
+    ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):
@@ -159,6 +162,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
 
     def test_current_amendments_retain_exact_immutable_migration_anchors(self):
         reviewed = {
+            MATRIX_AMENDED: (
+                "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
+                "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",
+            ),
             AMENDED: (
                 "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",
                 "44f207ba4d8d1b7e4e8a51a351c16613a566a21bb4a0c8ad00a0ebe24bb6654a",
@@ -286,7 +293,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
     def test_current_amendment_rejects_wrong_immutable_baseline_anchor(self):
         root = self.fixture()
         namespace = PINS["validate_source"].__globals__
-        for relative in (AMENDED, NO_CRS_AMENDED):
+        for relative in (AMENDED, NO_CRS_AMENDED, MATRIX_AMENDED):
             wrong = dict(
                 PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"][relative],
                 baseline_sha256="0" * 64,
