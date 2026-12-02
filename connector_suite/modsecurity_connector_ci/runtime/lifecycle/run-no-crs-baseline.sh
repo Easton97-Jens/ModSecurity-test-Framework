@@ -631,6 +631,13 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     # The worker needs traversal here for its own private state and logs.
     mkdir -m 0711 "$STAGE_BUILD_ROOT"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
+elif [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_native_h1_v1 ] ||
+     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_v1 ]; then
+    # Both named H1 harnesses require a private, current-user-owned parent.
+    # Create the fresh leaf exclusively; never reuse or chmod an existing run.
+    mkdir -p "$(dirname "$RAW_DIR")"
+    mkdir -m 0700 "$RAW_DIR"
+    mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 else
     mkdir -p "$RAW_DIR" "$LOG_DIR" "$RESULTS_DIR"
 fi

@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Private kanonische Traefik-Laufwurzeln (2026-12-02)](20261202-08-traefik-private-run-root.de.md)
 - [Traefik-H1-Auswahlregression (2026-12-02)](20261202-07-traefik-profile-assertions.de.md)
 - [Klassischer Traefik-MRC1-P4-Allow-Nachweis (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.de.md)
 - [Traefik-Auswahlschemas (2026-12-02)](20261202-05-traefik-selection-schemas.de.md)

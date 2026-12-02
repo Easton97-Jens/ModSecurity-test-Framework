@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8878,
+  "on_demand_definition_count": 8883,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12390,6 +12390,19 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
       "source_sha256": "27e67669f05f137307a2ec9581117950deffa6c4562704154e988fd62ed5ed61"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_private_run_root.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_private_run_root.TraefikPrivateRunRootTest.test_named_profiles_create_private_current_user_owned_root",
+        "modsecurity_connector_tests.test_traefik_private_run_root.TraefikPrivateRunRootTest.test_existing_or_symlink_roots_are_not_reused_or_chmodded",
+        "modsecurity_connector_tests.test_traefik_private_run_root.TraefikPrivateRunRootTest.test_checkout_path_is_rejected_before_creation",
+        "modsecurity_connector_tests.test_traefik_private_run_root.TraefikPrivateRunRootTest.test_foreign_existing_root_is_rejected_without_owner_or_mode_change",
+        "modsecurity_connector_tests.test_traefik_private_run_root.TraefikPrivateRunRootTest.test_generic_profile_preserves_existing_directory_mode_behavior"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_private_run_root.py",
+      "source_sha256": "cb91dc54c2d89e673573b025466973310abcbf7a473e48c229b21d45f2449e27"
     },
     {
       "contains_selected_definitions": [],
