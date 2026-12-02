@@ -52,6 +52,8 @@ Focused coverage includes `test_apache_smoke_case_output_root.py`, `test_native_
 
 ## Commands and results
 
+The on-demand `test_apache_phase4_config_defaults.py` compiles `apache_phase4_config_probe.c` against the selected external Parent's actual Apache resolver header and Common configuration/status sources. Five native primitive checks cover an unmerged unset mode resolving to Off, all explicit modes, Safe/Strict parent inheritance through an unset child, explicit child Off override, and merged default Off. Byte snapshots verify that resolution and merge preserve the input configurations. A temporary wrong-default header mutation compiles but fails the unmerged-default check. These checks cover configuration semantics; fresh Parent host evidence remains required.
+
 | Procedure | Exit | Observed result | Run-scoped reference |
 | --- | --- | --- | --- |
 | Focused writer-root module | 0 | 8 tests passed, including captured arguments and nine negative mutations | `writer-oracle-plan.md` |

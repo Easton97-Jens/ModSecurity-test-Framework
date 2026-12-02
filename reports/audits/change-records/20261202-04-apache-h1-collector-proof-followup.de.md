@@ -52,6 +52,8 @@ Die fokussierte Abdeckung umfasst `test_apache_smoke_case_output_root.py`, `test
 
 ## Befehle und Ergebnisse
 
+Der auf Abruf gewählte `test_apache_phase4_config_defaults.py` kompiliert `apache_phase4_config_probe.c` gegen den tatsächlichen Apache-Resolver-Header und die Common-Konfigurations-/Statusquellen des ausgewählten externen Parent. Fünf native Primitiveprüfungen decken den ungemergten Unset-Modus mit wirksamem Off, alle expliziten Modi, Safe-/Strict-Vererbung des Parent durch ein Unset-Child, die explizite Child-Off-Überschreibung und den gemergten Off-Standard ab. Bytesnapshots prüfen, dass Auflösung und Merge die Eingangskonfigurationen erhalten. Eine temporäre Header-Mutation mit falschem Standard kompiliert, lässt aber die ungemergte Standardprüfung scheitern. Diese Prüfungen belegen Konfigurationssemantik; frische Parent-Hostevidenz bleibt erforderlich.
+
 | Verfahren | Exit | Beobachtetes Ergebnis | Laufbezogener Verweis |
 | --- | --- | --- | --- |
 | Fokussiertes Writer-Root-Modul | 0 | 8 Tests bestanden, einschließlich Argumenterfassung und neun Negativmutationen | `writer-oracle-plan.md` |
