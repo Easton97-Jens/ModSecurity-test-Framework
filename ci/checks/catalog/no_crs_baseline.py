@@ -10104,6 +10104,8 @@ def status_record_consistency_errors(
     for record in records:
         errors.extend(client_case_identity_errors(record, str(record.get("case_id") or "")))
         if (is_apache_off_case(record)
+                and (record.get("status") == "PASS" or record.get("live_executed") is True
+                     or "apache_off_proof" in record)
                 and (record.get("run_id") != result.get("run_id")
                      or record.get("source_revision") != result.get("connector_commit"))):
             errors.append("Apache off proof differs from the canonical run or source revision")

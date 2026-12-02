@@ -67,6 +67,8 @@ The on-demand `test_apache_phase4_config_defaults.py` compiles `apache_phase4_co
 
 The references are relative to the retained task run `chat04-apache-20261129.pgnh2j`. Its transition report `apache-fallledger.md` records later source freezes and host evidence. These entries describe the observed local source/proof checks; later evidence retains its own revision and run identity.
 
+Canonical status readback requires Apache Off run/source binding for a claimed PASS, live execution, or a retained Off proof. Unexecuted catalog placeholders without proof do not claim that evidence and therefore need no run/source fields. Regression checks retain rejection of missing or foreign bindings for all three evidence claims, preserve inactive rows, and exercise completed client-observation finalization and readback.
+
 ## Security impact
 
 The repaired paths prevent inconsistent evidence from being promoted to canonical PASS. Originalproof replay covers the source-alias bypass and the alternative metadata-mutation paths, with legitimate controls. Artifact authority, digest verification, request windows, payload redaction and the sentinel's negative event witness remain enforced. The findings concern Framework evidence integrity; they do not establish an exploitable HTTP product vulnerability.

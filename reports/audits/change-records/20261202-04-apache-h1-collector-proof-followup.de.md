@@ -67,6 +67,8 @@ Der auf Abruf gewählte `test_apache_phase4_config_defaults.py` kompiliert `apac
 
 Die Verweise sind relativ zum erhaltenen Task-Lauf `chat04-apache-20261129.pgnh2j`. Dessen Übergangsbericht `apache-fallledger.md` dokumentiert spätere Quellenfreezes und Hostevidenz. Diese Einträge beschreiben die beobachteten lokalen Quell-/Proof-Prüfungen; spätere Evidenz behält ihre eigene Revisions- und Laufidentität.
 
+Beim kanonischen Statuslesen ist die Apache-Off-Lauf-/Quellbindung für behauptetes PASS, Live-Ausführung oder einen erhaltenen Off-Beleg erforderlich. Nicht ausgeführte Katalogplatzhalter ohne Beleg behaupten diese Evidenz nicht und benötigen daher keine Lauf-/Quellfelder. Regressionen verwerfen weiterhin fehlende oder fremde Bindungen für alle drei Evidenzbehauptungen, erhalten inaktive Zeilen und prüfen Finalisierung sowie erneutes Lesen einer abgeschlossenen Clientbeobachtung.
+
 ## Sicherheitsauswirkung
 
 Die korrigierten Pfade verhindern, dass widersprüchliche Evidenz zu kanonischem PASS hochgestuft wird. Originalproof-Wiederholungen prüfen den Quellalias-Bypass und die alternativen Metadatenmutationen mit legitimen Kontrollen. Artefakt-Authority, Digestprüfung, Requestfenster, Payload-Redaktion und der negative Eventzeuge des Sentinels bleiben wirksam. Die Befunde betreffen die Framework-Evidenzintegrität; sie belegen keine ausnutzbare HTTP-Produktschwachstelle.
