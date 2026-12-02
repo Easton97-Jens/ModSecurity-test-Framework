@@ -54,6 +54,28 @@ _HISTORICAL_RUN_ROOT_RE = re.compile(
 )
 
 
+def report_outputs_archived(connector_root: Path) -> bool:
+    """Recognize a checkout with paired archive indexes and no generated tree."""
+    generated = connector_root / GENERATED_ROOT
+    testing = generated.parent
+    try:
+        if not all(stat.S_ISDIR(path.lstat().st_mode) for path in (testing.parent, testing)):
+            return False
+        markers = (testing / "ARCHIVE.md", testing / "ARCHIVE.de.md")
+        if not all(stat.S_ISREG(marker.lstat().st_mode) for marker in markers):
+            return False
+    except OSError:
+        return False
+
+    try:
+        generated.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def _portable_prefixed_reference(
     raw: str,
     prefixes: tuple[tuple[str, str], ...],

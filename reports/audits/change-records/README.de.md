@@ -16,21 +16,31 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Connector-Matrixprüfung isolieren (2026-11-30)](20261130-02-isolate-connector-matrix-checks.de.md)
+
+- [Historische Change Records archivieren (2026-11-29)](20261129-01-archive-historical-change-records.de.md)
 - [No-CRS-Sonar-Wartbarkeit (2026-10-03)](20261003-02-no-crs-sonar-maintainability.de.md)
 - [NGINX-Size-Configtest-Vertrag (2026-10-03)](20261003-01-nginx-size-configtest.de.md)
 - [NGINX-Konfigurationstest-Evidence (2026-10-01)](20261001-02-nginx-configtest-evidence.de.md)
 - [NGINX-Empty-Header-Runner (2026-10-01)](20261001-01-empty-header-runner.de.md)
-- [NGINX-Vertrag für kanonische Abdeckung (2026-09-30)](20260930-01-nginx-canonical-coverage-contract.de.md)
-- [ModSecurity-v3-Multipart-Handling beheben (2026-09-09)](20260909-01-remediate-modsecurity-v3-multipart.de.md)
-- [Framework-Contract-API hinzufügen (2026-08-24)](20260824-01-add-framework-contract-api.de.md)
-- [Re-Entry des geerbten Upstream-Snapshots beheben (2026-08-21)](20260821-02-fix-inherited-upstream-snapshot-reentry.de.md)
-- [Traefik-Runtime-Pin-Divergenz beheben (2026-08-14)](20260814-01-remediate-traefik-runtime-pin-divergence.de.md)
-- [Fünf-Connector-With-CRS-/No-MRTS-Evidenzvertrag hinzufügen (2026-08-10)](20260810-01-add-five-connectors-with-crs-no-mrts-contract.de.md)
-- [Nur kanonische leere CRS-`.gitmodules`-Provenance-Metadaten zulassen (2026-08-09)](20260809-02-allow-exact-empty-crs-gitmodules-provenance.de.md)
-- [Invarianz der Common-Version-Post-Apply-Test-Fixture beheben (2026-08-09)](20260809-01-fix-common-version-post-apply-test-invariance.de.md)
-- [Migration des Common-Version-Publishers auf ein GitHub-App-Token (2026-08-08)](20260808-02-migrate-common-version-publisher-app-token.de.md)
-- [PR-#50-Follow-up für CI und SonarQube Cloud (2026-07-26)](20260726-04-remediate-pr50-ci-sonar-followup.de.md)
-- [Wiederherstellung der exakten ModSecurity-v3-Provenance-Prüfung für rekursive Topologie (2026-07-23)](20260723-02-remediate-modsecurity-v3-topology-provenance.de.md)
-- [Framework-CPython-3.14-CI-Migration (2026-07-22)](20260722-02-migrate-framework-python-314-ci.de.md)
-- [Konsolidierung der Framework-PRs 39–41 (2026-07-22)](20260722-01-consolidate-framework-pr-39-41.de.md)
-- [Framework-Workflow-Tooling-Update (2026-07-21)](20260721-01-framework-workflow-tools-update.de.md)
+
+## Historische Records
+
+Die 88 englisch-deutschen Record-Paare von Juli bis September 2026 sind in der [archivierten Git-Revision](https://github.com/Easton97-Jens/ModSecurity-test-Framework/tree/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records) abrufbar. Ihre ursprünglichen Dateinamen und Inhalte bleiben erhalten. In einem Klon mit dieser Revision zeigt `git show <revision>:<repository-relative-path>` einzelne Dateien an.
+
+Ausgewählte historische Records
+
+- [NGINX-Vertrag für kanonische Abdeckung (2026-09-30)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260930-01-nginx-canonical-coverage-contract.de.md)
+- [ModSecurity-v3-Multipart-Handling beheben (2026-09-09)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260909-01-remediate-modsecurity-v3-multipart.de.md)
+- [Framework-Contract-API hinzufügen (2026-08-24)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260824-01-add-framework-contract-api.de.md)
+- [Re-Entry des geerbten Upstream-Snapshots beheben (2026-08-21)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260821-02-fix-inherited-upstream-snapshot-reentry.de.md)
+- [Traefik-Runtime-Pin-Divergenz beheben (2026-08-14)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260814-01-remediate-traefik-runtime-pin-divergence.de.md)
+- [Fünf-Connector-With-CRS-/No-MRTS-Evidenzvertrag hinzufügen (2026-08-10)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260810-01-add-five-connectors-with-crs-no-mrts-contract.de.md)
+- [Nur kanonische leere CRS-`.gitmodules`-Provenance-Metadaten zulassen (2026-08-09)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260809-02-allow-exact-empty-crs-gitmodules-provenance.de.md)
+- [Invarianz der Common-Version-Post-Apply-Test-Fixture beheben (2026-08-09)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260809-01-fix-common-version-post-apply-test-invariance.de.md)
+- [Migration des Common-Version-Publishers auf ein GitHub-App-Token (2026-08-08)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260808-02-migrate-common-version-publisher-app-token.de.md)
+- [PR-#50-Follow-up für CI und SonarQube Cloud (2026-07-26)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260726-04-remediate-pr50-ci-sonar-followup.de.md)
+- [Wiederherstellung der exakten ModSecurity-v3-Provenance-Prüfung für rekursive Topologie (2026-07-23)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260723-02-remediate-modsecurity-v3-topology-provenance.de.md)
+- [Framework-CPython-3.14-CI-Migration (2026-07-22)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260722-02-migrate-framework-python-314-ci.de.md)
+- [Konsolidierung der Framework-PRs 39–41 (2026-07-22)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260722-01-consolidate-framework-pr-39-41.de.md)
+- [Framework-Workflow-Tooling-Update (2026-07-21)](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records/20260721-01-framework-workflow-tools-update.de.md)

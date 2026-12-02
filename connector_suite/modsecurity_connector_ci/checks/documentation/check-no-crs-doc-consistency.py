@@ -8,6 +8,8 @@ import json
 import re
 from pathlib import Path
 
+from modsecurity_connector_ci.lib.generated_report_utils import report_outputs_archived
+
 
 ROOT = connector_root()
 CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
@@ -265,10 +267,13 @@ def main() -> int:
     check_readiness_core_binding(errors, readiness, core_run_id)
     check_connector_rows(errors, readiness, core_completion)
     check_connector_boundaries(errors)
-    aggregate = capability_aggregate(errors)
-    if aggregate is not None:
-        check_runtime_promotion(errors, aggregate)
-        check_capability_catalog(errors, manifests, aggregate)
+    if report_outputs_archived(ROOT):
+        print("no-crs-doc-consistency: SKIP archived generated capability catalog")
+    else:
+        aggregate = capability_aggregate(errors)
+        if aggregate is not None:
+            check_runtime_promotion(errors, aggregate)
+            check_capability_catalog(errors, manifests, aggregate)
 
     if errors:
         for error in errors:

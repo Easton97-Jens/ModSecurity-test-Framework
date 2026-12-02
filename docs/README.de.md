@@ -2,33 +2,23 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Das Framework pflegt gepaarte manuelle Dokumentation. Zusammen mit den
-Referenzen und generierten Ausgaben unten bildet sie die aktuelle
-Dokumentationsmenge.
-
 ## Anleitungen
 
-| Anleitung | Verwendung |
-|---|---|
-| [Architektur](architecture.de.md) | Grenzen, Lifecycle, Daten, Privacy und Cache-Modell |
-| [Katalog und Fälle](catalog-and-cases.de.md) | YAML-Schema, Provenienz, Auswahl, Status und Normalisierung |
-| [Framework-Contract-API](framework-contract-api.de.md) | Paketsicheres Inventar, Auswahl, typisierte Erwartungen, Validierung und JSON-CLI |
-| [Testing und Evidence](testing-and-evidence.de.md) | Validierungsworkflow, No-CRS, Berichte, Promotion und Privacy |
-| [Connector-Integration](connector-integration.de.md) | Adaptervertrag, Ownership und Quellattribution |
-| [Entwicklung](development.de.md) | CI-Layout, Beitragsworkflow und Wartungsregeln |
-| [CI-Security-Tooling](security/ci-security-tooling.de.md) | Workflow-Vertrauensmodell, Provenienz, Scanner, Qualitätschecks und Aufbewahrung |
-| [GitHub-Actions-Workflow-Sicherheit](github-actions-workflow-security.de.md) | Unveränderliche Action-Provenienz, minimale Rechte und Pull-Request-Vertrauensgrenzen |
-| [Änderungsnachverfolgbarkeit](change-traceability.de.md) | Framework-eigene Change Records, sichere Evidenz und Review-Erwartungen |
-| [Variablen und Platzhalter](reference/variables.de.md) | Eingaben, Defaults, Beispiele, Scopes und Sicherheitsnotizen |
-| [Glossar](reference/glossary.de.md) | Framework-Vokabular und Statusbegriffe |
+| Aufgabe | Anleitung |
+| --- | --- |
+| Connector-Tests ausführen | [Test-Suite](connector-test-suite.de.md) und [Connector-Integration](connector-integration.de.md) |
+| Testfälle definieren oder auswählen | [Katalog und Fälle](catalog-and-cases.de.md) und [Framework-Contract-API](framework-contract-api.de.md) |
+| Ergebnisse einordnen | [Tests und Nachweise](testing-and-evidence.de.md) |
+| Zuständigkeiten und Datenfluss verstehen | [Architektur](architecture.de.md) |
+| Änderungen entwickeln oder prüfen | [Entwicklung](development.de.md) und [Änderungsnachverfolgbarkeit](change-traceability.de.md) |
+| CI-Vertrauensgrenzen und Sicherheit pflegen | [CI-Sicherheitswerkzeuge](security/ci-security-tooling.de.md) und [GitHub-Actions-Workflow-Sicherheit](github-actions-workflow-security.de.md) |
+| Eingabe oder Begriff nachschlagen | [Variablen und Platzhalter](reference/variables.de.md) und [Glossar](reference/glossary.de.md) |
 
 ## Generierte Ausgaben
 
-Aktuelle generierte Coverage- und Runtime-Berichte bleiben unter
-[testing/](testing/test-coverage-overview.de.md). Sie werden nur über ihren
-Reporting-Generator aktualisiert. Die Framework-Root-
-[Coverage-Zusammenfassung](../TEST-COVERAGE-SUMMARY.de.md) ist die extern
-verwendete generierte Ausnahme.
+Hier stehen die [Coverage- und Laufzeitberichte](testing/test-coverage-overview.de.md)
+und die [Coverage-Zusammenfassung](../TEST-COVERAGE-SUMMARY.de.md) im
+Repository-Root. Die Ausgaben über ihren Reportgenerator aktualisieren.
 
 ## Dokumentationschecks
 
@@ -37,7 +27,6 @@ make check-documentation
 make check-test-matrix
 ```
 
-Füge für ein verschobenes Thema keine reine Redirect-Markdown-Datei hinzu.
-Aktualisiere Links, halte die englischen und deutschen kanonischen Dokumente
-strukturell parallel und füge den erforderlichen Framework-eigenen Change
-Record hinzu.
+Beide Sprachfassungen pflegen und beim Verschieben eines Themas die Links
+anpassen. Für nichttriviale Änderungen einen Framework-eigenen
+[Change Record](change-traceability.de.md) führen.

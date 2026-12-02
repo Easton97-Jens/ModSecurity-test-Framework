@@ -341,7 +341,7 @@ class ResultIdentityContractTests(unittest.TestCase):
         self.assertEqual(len(summary["attempts"]), 2)
         self.assertTrue(summary["attempts"][0]["live_executed"])
 
-    def test_selected_case_completeness_rejects_missing_duplicate_or_unexpected_selection(self) -> None:
+    def test_selected_case_completeness_rejects_missing_output(self) -> None:
         selections = (
             [BINDING["case_id"], "missing-case"],
             [BINDING["case_id"], BINDING["case_id"]],

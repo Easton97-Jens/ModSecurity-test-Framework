@@ -71,7 +71,10 @@ runs:
       shell: bash -e {0}
       run: |
         make setup-dev
-        make generate-test-matrix
-        make check-test-matrix
+        python3 -P "$TEST_ROOT/ci/tools/check-connector-test-matrix.py" \
+          --connector-root "$CONNECTOR_ROOT" \
+          --connector-revision "$CONNECTOR_REVISION" \
+          --framework-root "$TEST_ROOT" \
+          --temp-root "$RUNNER_TEMP"
         make quick-check
         git diff --check
