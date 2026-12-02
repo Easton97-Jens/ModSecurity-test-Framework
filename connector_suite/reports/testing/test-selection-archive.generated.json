@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "5d53933949183b20a5b6ec5975dd719b67ac800488126303d1da9c82595632a7",
+  "inventory_sha256": "ad157d0ec56eca5d44718cf42adfcac85c4351376361dc3263a36c6768445639",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8862,
+  "on_demand_definition_count": 8885,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1964,10 +1964,21 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_allow_event_binds_completed_client_and_upstream_transaction",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_allow_event_rejects_noncausal_or_nonallow_evidence",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_first_byte_evidence_binds_client_byte_to_paused_upstream",
-        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase4_safe_event_requires_real_barrier_and_native_late_decision"
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXSmokeHelperTest.test_phase4_safe_event_requires_real_barrier_and_native_late_decision",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_closed_opt_in_mode_and_limit_proofs",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_wrong_mode_and_off_parent_metadata_defect_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_missing_barrier_foreign_transaction_and_control_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_duplicate_native_decision_and_truncated_control_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_reject_cannot_borrow_another_transaction_action",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_effective_rule_and_configuration_drift_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_selected_native_technical_error_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_first_byte_originals_and_derived_record_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_target_and_followup_terminal_contradictions_rejected",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_client_distinguishes_incomplete_chunked_transfer_from_eos",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_runtime_keeps_extra_operations_opt_in_and_separate"
       ],
       "source": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "source_sha256": "77fb267648ffeb1c3b717d8c6d4894ee47c3c34cd38b078be4ea59373531dcc6"
+      "source_sha256": "40c7e9a119e059b84f43c7b9380b7ed1c157f1d750c1ab0a4a1e0ef3f75957fc"
     },
     {
       "contains_selected_definitions": [],
@@ -6637,6 +6648,26 @@
       ],
       "source": "tests/test_haproxy_spop_event_sink_failures.py",
       "source_sha256": "59ca7b1fdaaf931ddee4f19ab951fb429bfce080722dfaa6a7b7ad9557cc625c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_original_h1_target_and_followup_join_in_both_response_phases",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_only_the_recorded_zero_byte_readiness_row_is_admitted",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_readiness_probe_records_the_original_socket_without_sending_bytes",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_foreign_duplicate_or_missing_original_owner_witnesses_fail",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_unrelated_p2_or_wrong_run_cannot_supply_request_evaluation",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_client_upstream_and_effective_inputs_are_independent_requirements",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_extra_original_operations_invalid_ports_and_technical_events_fail",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_cleanup_and_real_process_facts_cannot_be_overridden_by_pass",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_retained_run_reopens_originals_and_rejects_resealed_semantic_corruption",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_fully_resealed_foreign_operation_port_and_technical_event_fail",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_ambiguous_h1_lengths_and_extra_bytes_fail",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_observer_admission_preserves_original_manifests_and_current_revisions"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
+      "source_sha256": "feb57a41c1e1126df88f3c77b2e9e8613ca263bc4e9ac5330a54e9f2136cd944"
     },
     {
       "contains_selected_definitions": [],
