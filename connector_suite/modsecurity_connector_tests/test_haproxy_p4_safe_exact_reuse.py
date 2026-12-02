@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 from modsecurity_test_framework.connector_context import load_source, test_root
 
@@ -101,6 +104,88 @@ class HAProxyP4SafeExactReuseTest(unittest.TestCase):
             rows = self.collect(Path(directory), [self.event()], status="FAIL")
         self.assertEqual([row["case_id"] for row in rows],
                          ["phase4_deny_after_commit_log_only_safe"])
+
+    def collect_native_summary(self, root: Path, events: list[dict], **summary_changes):
+        event_path = root / "native-events.jsonl"
+        event_path.write_text("".join(json.dumps(event) + "\n" for event in events))
+        summary = {"status": "PASS", "rule_evaluation": "libmodsecurity_host_runtime",
+                   "integration_mode": "native-htx-filter", "phase4_safe_status": 200}
+        summary.update(summary_changes)
+        args = SimpleNamespace(
+            connector="haproxy", source_events=[event_path], source_results_jsonl=[],
+            catalog=test_root() / "tests/cases/no-crs-baseline/catalog.json",
+            expected_rule_id="1100001", allowed_native_operation_root=None,
+        )
+        with mock.patch.dict(os.environ, {"NO_CRS_RUN_ID": "unit-haproxy-p4"}):
+            cases, evidence, _, _ = collector.collector_cases_and_events(args, root, [summary])
+        return {case["case_id"]: case for case in cases}, evidence
+
+    def test_native_summary_path_reuses_original_safe_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            by_id, evidence = self.collect_native_summary(Path(directory), [self.event()])
+        self.assertEqual(by_id["phase4_deny_after_commit_log_only_safe"]["status"], "PASS")
+        alias = by_id["phase4_deny_after_commit_log_only"]
+        self.assertEqual(alias["transaction_ids"], ["haproxy-htx-17"])
+        catalog = {case["case_id"]: case for case in baseline.catalog_cases(baseline.load_catalog())}
+        normalized = baseline.normalize_case_record(
+            alias, "haproxy", catalog, evidence["records"], "native-htx-filter",
+        )
+        self.assertEqual(normalized["status"], "PASS", normalized["reason"])
+        self.assertEqual(normalized["actual_action"], "log_only")
+
+    def test_native_summary_path_rejects_derived_transaction_substitution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = self.event(transaction_id="raw-actual-safe")
+            derived = self.event(transaction_id="derived-other-safe")
+            source_path = root / "native-events.jsonl"
+            source_path.write_text(json.dumps(original) + "\n")
+            decision_path = root / "row-events.jsonl"
+            phase1 = {**derived, "event": "native_htx_phase1_intervention",
+                      "phase": 1, "rule_id": 1100001,
+                      "message_id": "HAPROXY_HTX_NATIVE_DENY",
+                      "actual_action": "deny", "visible_http_status": 403}
+            decision_path.write_text(json.dumps(phase1) + "\n" + json.dumps(derived) + "\n")
+            rows_path = root / "rows.jsonl"
+            rows_path.write_text(json.dumps({
+                "case_id": "deny_header_marker_403", "status": "PASS",
+                "actual_status": 403, "live_executed": True,
+                "transaction_id": "derived-other-safe",
+                "decision_log_path": str(decision_path),
+            }) + "\n")
+            args = SimpleNamespace(
+                connector="haproxy", source_events=[source_path],
+                source_results_jsonl=[rows_path],
+                catalog=test_root() / "tests/cases/no-crs-baseline/catalog.json",
+                expected_rule_id="1100001", allowed_native_operation_root=None,
+            )
+            summary = {"status": "PASS", "rule_evaluation": "libmodsecurity_host_runtime",
+                       "integration_mode": "native-htx-filter", "phase4_safe_status": 200}
+            with mock.patch.dict(os.environ, {"NO_CRS_RUN_ID": "unit-haproxy-p4"}):
+                cases, evidence, _, _ = collector.collector_cases_and_events(args, root, [summary])
+        self.assertNotIn("phase4_deny_after_commit_log_only",
+                         {case["case_id"] for case in cases})
+        self.assertEqual(evidence["event_validation_errors"], [])
+        self.assertEqual(len([event for event in evidence["records"]
+                              if event.get("event") == "native_htx_phase4_late_intervention"]), 2)
+
+    def test_native_summary_path_rejects_foreign_or_incomplete_sources(self):
+        controls = [
+            ([self.event(late_intervention_mode="strict")], {}),
+            ([self.event(eos_seen=False)], {}),
+            ([self.event(), self.event()], {}),
+            ([self.event(run_id="foreign")], {}),
+            ([self.event()], {"status": "FAIL"}),
+            ([self.event()], {"phase4_safe_status": 403}),
+            ([self.event()], {"integration_mode": "spoe-spop-agent"}),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for events, summary in controls:
+                with self.subTest(events=events, summary=summary):
+                    by_id, _ = self.collect_native_summary(root, events, **summary)
+                    self.assertNotIn("phase4_deny_after_commit_log_only", by_id)
+
 
 
 if __name__ == "__main__":

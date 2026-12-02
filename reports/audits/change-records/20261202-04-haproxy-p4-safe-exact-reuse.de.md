@@ -29,15 +29,15 @@ Ein PASS allein aus dem Summary-Status würde native Ereignis- und Transaktionsp
 
 ## Implementierungsentscheidung
 
-Der Collector akzeptiert nur den nativen HTX-Safe-Fall als Quelle und den generischen Log-only-Fall als Ziel. Er verlangt das vollständige geschlossene Phase-4-Ereignis und genau eine passende Entscheidung. Zusätzlich prüft er Fallstatus, Clientstatus, Ereignismetadaten, Regel und Transaktionsidentität, bevor eine zweite Quellbeobachtung entsteht. Der unveränderte Finalizer prüft sie gegen aufbewahrte Ereignisse und den generischen Katalogvertrag.
+Der Collector akzeptiert nur den nativen HTX-Safe-Fall als Quelle und den generischen Log-only-Fall als Ziel. Für explizite Fallzeilen und den tatsächlichen nativen Summary-Pfad verlangt er das vollständige geschlossene Phase-4-Ereignis und genau eine passende Originalentscheidung vor Ereignis-Deduplikation und keine abweichende kanonische Safe-Entscheidung. Der Summary-Pfad bindet zusätzlich die kanonische Run-ID; der Zeilenpfad prüft Clientstatus, Ereignismetadaten, Regel und Transaktionsidentität. Der unveränderte Finalizer prüft die Quellbeobachtung gegen aufbewahrte Ereignisse und den generischen Katalogvertrag. Ein Review zeigte, dass der erste Commit den nativen Summary-Pfad nicht erreichte; dieser Folgefix schließt die Funktionslücke.
 
 ## Geänderte Dateien und Tests
 
-`collect-no-crs-source.py`, `test_haproxy_p4_safe_exact_reuse.py`, aktiver Inventar-Digest, generiertes Testarchiv sowie EN/DE-Records. Die neuen Tests prüfen die echte Collector-zu-Normalizer-Wiederverwendung, fehlgeschlagene/fremde/fehlende EOS/falsche Modi/doppelte Entscheidungen und fehlgeschlagenen Quellstatus. Bestehende Collector- und Exact-Reuse-Tests bleiben anwendbar.
+`collect-no-crs-source.py`, `test_haproxy_p4_safe_exact_reuse.py`, aktiver Inventar-Digest, generiertes Testarchiv sowie EN/DE-Records. Die sechs neuen Tests prüfen Zeilen- und nativen Summary-Pfad bis zum Normalizer, fehlgeschlagene/fremde/fehlende EOS/falsche Modi/doppelte Originalentscheidungen, abgeleitete Fremdtransaktionen und fehlgeschlagenen Quellstatus. Der Summary-Pfad wurde außerdem lesend an einem echten aktuellen HTX-Ereignis geprüft; daraus folgt kein neuer Host-PASS dieser Revision. Bestehende Collector- und Exact-Reuse-Tests bleiben anwendbar.
 
 ## Befehle und Ergebnisse
 
-Neues fokussiertes Testmodul: 3/3 PASS. Collector plus Exact-Reuse-Regressionssatz: 57 Tests, 54 PASS und 3 bestehende Gitlink-Kontext-Skips, Exit 0. Native Inventarbindung und generiertes Archiv gehören zur Abschlussprüfung; exakte terminale Befehle/Ergebnisse stehen im lebenden Ausführungsplan.
+Neues fokussiertes Testmodul: 6/6 PASS. Finaler kombinierter Collector-/Exact-Reuse-Satz: 60 Tests, 57 PASS und 3 bestehende Gitlink-Kontext-Skips, Exit 0. Native Inventarbindung und generiertes Archiv gehören zur Abschlussprüfung; exakte terminale Befehle/Ergebnisse stehen im lebenden Ausführungsplan.
 
 ## Sicherheitsauswirkung
 

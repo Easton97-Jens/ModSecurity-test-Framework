@@ -29,15 +29,15 @@ Marking the generic case PASS from the existing summary status would skip native
 
 ## Implementation decision
 
-The collector accepts only the native HTX Safe case as source and the generic log-only case as target. It requires the complete closed phase-4 intervention and exactly one matching decision. It also checks the observed case status, client status, event metadata, rule and transaction identity before emitting a second source observation. The unchanged finalizer verifies that observation against retained events and the generic catalog contract.
+The collector accepts only the native HTX Safe case as source and the generic log-only case as target. For both explicit case rows and the actual native summary path, it requires the complete closed phase-4 intervention and exactly one matching original decision before event deduplication and no different canonical Safe decision. The summary path also binds the canonical run ID; the row path checks client status, event metadata, rule and transaction identity. The unchanged finalizer verifies the generated observation against retained events and the generic catalog contract. A review of the initial commit found that its alias did not reach the native summary path; this follow-up closes that functional gap.
 
 ## Changed files and tests
 
-`collect-no-crs-source.py`, `test_haproxy_p4_safe_exact_reuse.py`, active inventory digest, generated test archive, and English/German records. The new tests cover real collector-to-normalizer reuse, failure/foreign/missing EOS/wrong mode/duplicate decisions and failed source status. Existing collector and exact-reuse tests remain applicable.
+`collect-no-crs-source.py`, `test_haproxy_p4_safe_exact_reuse.py`, active inventory digest, generated test archive, and English/German records. The six new tests cover row and native-summary collector-to-normalizer reuse, failure/foreign/missing EOS/wrong mode/duplicate original decisions, derived-transaction substitution and failed source status. The native summary path was also checked read-only against an actual current-pair HTX event; this does not establish a new-revision host PASS. Existing collector and exact-reuse tests remain applicable.
 
 ## Commands and results
 
-Focused new test module: 3/3 PASS. Collector plus exact-reuse regression set: 57 tests, 54 PASS and 3 existing Gitlink-context skips, exit 0. Native inventory binding and generated archive checks are part of final verification; exact terminal commands and results are retained in the task execution plan.
+Focused new test module: 6/6 PASS. Final combined collector/exact-reuse selection: 60 tests, 57 PASS and 3 existing Gitlink-context skips, exit 0. Native inventory binding and generated archive checks are part of final verification; exact terminal commands and results are retained in the task execution plan.
 
 ## Security impact
 

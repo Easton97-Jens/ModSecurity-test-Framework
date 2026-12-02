@@ -2191,6 +2191,49 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
     return records
 
 
+def haproxy_safe_p4_summary_alias(
+    objects: list[dict[str, Any]], summary_cases: list[dict[str, Any]],
+    events: dict[str, Any], source_events: list[Path], expected_run_id: str,
+) -> dict[str, Any] | None:
+    """Reuse a native HTX summary only through its one original EOS event."""
+    safe = [record for record in summary_cases
+            if record.get("case_id") == "phase4_deny_after_commit_log_only_safe"
+            and record.get("status") == "PASS" and record.get("actual_status") == 200]
+    summaries = [value for value in objects
+                 if str(value.get("status") or "").strip().upper() == "PASS"
+                 and value.get("integration_mode") == "native-htx-filter"
+                 and scalar_int(value.get("phase4_safe_status")) == 200]
+    if (len(safe) != 1 or len(summaries) != 1 or not expected_run_id
+            or events["event_validation_errors"] or events["forbidden_event_keys"]):
+        return None
+    try:
+        raw_events = [record for path in source_events for record in load_jsonl(path)]
+    except (OSError, ValueError):
+        return None
+    # The canonical event view deduplicates identical records for reporting.
+    # Count the original producer records before that projection.
+    if not haproxy_safe_p4_alias_event(raw_events):
+        return None
+    original = next(record for record in raw_events
+                    if record.get("event") == "native_htx_phase4_late_intervention")
+    canonical_decisions = [record for record in events["records"]
+                           if record.get("event") == "native_htx_phase4_late_intervention"]
+    # Derived row events precede source events in the canonical view. Require
+    # the sole canonical decision to be the original source decision, so an
+    # unrelated derived transaction cannot supply the generic case identity.
+    if len(canonical_decisions) != 1 or canonical_decisions[0] != sanitized_event(original):
+        return None
+    decision = canonical_decisions[0]
+    transaction_id = decision["transaction_id"]
+    if (decision["run_id"] != expected_run_id
+            or not isinstance(transaction_id, str)
+            or re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id) is None):
+        return None
+    return {**safe[0], "case_id": "phase4_deny_after_commit_log_only",
+            "transaction_ids": [transaction_id],
+            "reason": "reused one native HTX Safe EOS decision for generic P4 log-only contract"}
+
+
 def _append_native_probe_observations(path, summary, rows):
     for row in load_jsonl(path):
         if row.get("evidence_type") != "envoy_http_client_probe":
@@ -2380,11 +2423,16 @@ def collector_cases_and_events(
     observed_case_ids = {
         str(case.get("case_id") or "") for case in cases if isinstance(case, dict)
     }
-    cases.extend(
-        record
-        for record in native_host_summary_cases(objects)
-        if record["case_id"] not in observed_case_ids
-    )
+    summary_cases = [record for record in native_host_summary_cases(objects)
+                     if record["case_id"] not in observed_case_ids]
+    cases.extend(summary_cases)
+    events = event_evidence(source_events, args.expected_rule_id, derived_events)
+    if args.connector == "haproxy" and "phase4_deny_after_commit_log_only" not in observed_case_ids:
+        alias = haproxy_safe_p4_summary_alias(
+            objects, summary_cases, events, source_events, os.environ.get("NO_CRS_RUN_ID", ""),
+        )
+        if alias is not None:
+            cases.append(alias)
     native_root = getattr(args, 'allowed_native_operation_root', None)
     if native_root is not None:
         native_root = _NATIVE_COLLECTION.authority_directory(native_root)
@@ -2393,7 +2441,7 @@ def collector_cases_and_events(
             raise ValueError('native bundle raw events cannot enter generic collection or scrubbing')
     return (
         unique_case_observations(cases),
-        event_evidence(source_events, args.expected_rule_id, derived_events),
+        events,
         source_events,
         consumed_event_paths,
     )
