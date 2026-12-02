@@ -73,6 +73,43 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
             PROFILE.parse_args(["--profile", "no-crs", "--verify-connector", "--connector", "apache",
                                 "--capabilities", "connectors/apache/capabilities.json"])
 
+    def test_not_applicable_row_admits_only_unasserted_phase4_outside_body_scope(self) -> None:
+        row = PROFILE.profile_row("lighttpd")
+        self.assertEqual(row["phase4_mode"], "not_applicable")
+        self.assertIn(row["evidence_scope"], PROFILE.NO_RESPONSE_BODY_EVIDENCE_SCOPES)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "capabilities.json"
+            original_path = PROFILE.canonical_capabilities_path
+            self.addCleanup(setattr, PROFILE, "canonical_capabilities_path", original_path)
+            PROFILE.canonical_capabilities_path = lambda _: path
+
+            def verify(state: str | None, evidence_scope: str = row["evidence_scope"]):
+                manifest = self.manifest("lighttpd")
+                capabilities = manifest["capabilities"]
+                if state is None:
+                    capabilities.pop("phase4")  # type: ignore[union-attr]
+                else:
+                    capabilities["phase4"] = {"state": state}  # type: ignore[index]
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                selected = dict(row, evidence_scope=evidence_scope)
+                original_rows = PROFILE.ROW_BY_CONNECTOR
+                PROFILE.ROW_BY_CONNECTOR = dict(original_rows, lighttpd=selected)
+                try:
+                    return PROFILE.verify_connector("lighttpd")
+                finally:
+                    PROFILE.ROW_BY_CONNECTOR = original_rows
+
+            for state in ("not_implemented", "unsupported_by_host_model", "implemented_not_asserted"):
+                with self.subTest(state=state):
+                    self.assertEqual(verify(state)["phase4_mode"], "not_applicable")
+            for state in ("configured_not_exercised", "runtime_verified", None):
+                with self.subTest(rejected_state=state), self.assertRaisesRegex(
+                        ValueError, "not_applicable row requires"):
+                    verify(state)
+            with self.subTest(body_scope=True), self.assertRaisesRegex(
+                    ValueError, "not_applicable row requires"):
+                verify("implemented_not_asserted", "source-wiring-and-baseline-only")
+
     def _write_run(self, root: Path, connector: str, *, bad_identity: bool = False,
                    omit_artifact: bool = False, cleanup_status: str = "passed",
                    artifact_state: str = "produced") -> None:
