@@ -27,10 +27,9 @@ class MRC1CanonicalTests(unittest.TestCase):
             self.assertTrue(row["followup_same_connection"])
             self.assertEqual(row["followup_transaction_id"], result["followup_transaction_id"])
             self.assertFalse(row["first_byte_before_response_end"])
-            runner.append_mrc1_observation(context, "p4-allow", result, 403)
-            rows = [json.loads(line) for line in (base / "probe-observations.jsonl").read_text().splitlines()]
-            self.assertEqual(rows[1]["case_id"], "traefik_phase4_allow_sentinel")
-            self.assertFalse(rows[1]["promotion_allowed"])
+            with self.assertRaises((KeyError, OSError, ValueError)):
+                runner.append_mrc1_observation(context, "p4-allow", result, 403)
+            self.assertEqual(len((base / "probe-observations.jsonl").read_text().splitlines()), 1)
 
     def test_missing_identity_and_reused_output_fail_closed(self):
         with tempfile.TemporaryDirectory() as root:
@@ -65,4 +64,37 @@ class MRC1CanonicalTests(unittest.TestCase):
             runner.mark_mrc1_canonical_observation_state(payload, True)
             self.assertEqual(payload["canonical_observations_produced"], status == "PASS")
             self.assertFalse(payload["canonical_evidence"])
-            self.assertEqual(payload["canonical_evidence_reason"], "sentinel_structured_host_evidence_missing")
+            self.assertEqual(payload["canonical_evidence_reason"], "collector_acceptance_pending")
+
+
+class MRC1SentinelProducerTests(unittest.TestCase):
+    def test_actual_mrc1_proof_is_persisted_only_after_native_lifecycle_join(self):
+        from modsecurity_connector_tests.test_traefik_canonical_collection import sentinel_fixture
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            logs = root / "logs"
+            logs.mkdir()
+            row = {"run_id": "mrc1-run", "source_revision": "a" * 40,
+                   "request_id": "mrc1-safe-p4-allow", "transaction_id": "mrc1-safe-p4-allow",
+                   "case_id": "traefik_phase4_allow_sentinel", "actual_status": 200,
+                   "integration_mode": "forwardAuth"}
+            events = sentinel_fixture(logs, row)
+            event_path = logs / "events.jsonl"
+            event_path.write_text("".join(json.dumps(event) + "\n" for event in events))
+            probes = root / "probe-observations.jsonl"
+            probes.touch()
+            context = {"run_id": row["run_id"], "source_revision": row["source_revision"],
+                       "decision_log_path": str(event_path), "probe_observations_path": str(probes),
+                       "loaded_base_rules": row["native_sentinel_proof"]["loaded_base_rules"]}
+            result = row["diagnostic_wire_observation"]
+            result["followup_same_connection"] = True
+            runner.append_mrc1_observation(context, "p4-allow", result, 200)
+            observed = json.loads(probes.read_text())
+            self.assertTrue(observed["promotion_allowed"])
+            self.assertEqual(observed["integration_mode"], "forwardAuth")
+            self.assertEqual(observed["diagnostic_wire_observation"], result)
+            event_path.write_text(json.dumps(events[0]) + "\n")
+            with mock.patch.object(runner.time, "monotonic", side_effect=[0, 4]):
+                with self.assertRaisesRegex(ValueError, "completion and cleanup"):
+                    runner.append_mrc1_observation(context, "p4-allow", result, 200)
+            self.assertEqual(len(probes.read_text().splitlines()), 1)

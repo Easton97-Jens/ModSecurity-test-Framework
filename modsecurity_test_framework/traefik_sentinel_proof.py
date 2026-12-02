@@ -37,8 +37,8 @@ def audit_match(data: bytes, transaction_id: str, rule_id: str = "1100399") -> N
 
 
 def verified_identity(row: dict) -> dict:
-    if row.get("case_id") != "traefik_phase4_allow_sentinel" or row.get("integration_mode") != "native-traefik-middleware":
-        raise ValueError("sentinel proof applies only to native Traefik")
+    if row.get("case_id") != "traefik_phase4_allow_sentinel" or row.get("integration_mode") not in {"native-traefik-middleware", "forwardAuth"}:
+        raise ValueError("sentinel proof applies only to the selected Traefik adapters")
     proof = row.get("native_sentinel_proof")
     if not isinstance(proof, dict) or proof.get("version") != 1:
         raise ValueError("missing native sentinel proof")
@@ -126,6 +126,8 @@ def verify_wire(row: dict) -> None:
             or wire.get("phase4_mode") != "safe"
             or wire.get("followup_status") != 200 or wire.get("followup_connection_reused") is not True):
         raise ValueError("sentinel wire entity/recovery proof failed")
+    if row.get("integration_mode") == "forwardAuth" and wire.get("upstream_body_sha256") != wire["body_sha256"]:
+        raise ValueError("MRC1 sentinel entity digest differs from controlled upstream")
 
 
 def verify(row: dict, authority: Path, events: list[dict]) -> dict:

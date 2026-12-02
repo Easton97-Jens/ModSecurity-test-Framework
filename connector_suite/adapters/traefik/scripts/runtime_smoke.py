@@ -1022,6 +1022,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
             else:
                 tail = b"mrc1-clean-tail\n"
             response = prefix + tail
+            state[identity].update(response_bytes=len(response), response_sha256=hashlib.sha256(response).hexdigest())
             self.send_response(200)
             self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
             self.send_header("Content-Length", str(len(response)))
@@ -1104,7 +1105,8 @@ def diagnostic_followup(connection, identity):
     if control.status != 200 or not control_body:
         raise RuntimeError("follow-up failed")
     return {"followup_status": control.status, "followup_transaction_id": followup,
-            "followup_same_connection": original_socket is not None and connection.sock is original_socket}
+            "followup_same_connection": original_socket is not None and connection.sock is original_socket,
+            "followup_body_bytes": len(control_body)}
 
 
 def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None):
@@ -1122,8 +1124,15 @@ def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_stat
         result = {"transaction_id": identity, "http_status": response.status,
                   "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
                   "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
-                  "first_byte_before_upstream_eos": path.startswith("/p4-")}
+                  "first_byte_before_upstream_eos": path.startswith("/p4-"),
+                  "upstream_body_bytes": upstream_state.get(identity, {}).get("response_bytes"),
+                  "upstream_body_sha256": upstream_state.get(identity, {}).get("response_sha256"),
+                  "phase4_mode": mode, "sentinel": name == "p4-allow"}
         result.update(diagnostic_followup(connection, identity))
+        result["followup_connection_reused"] = result["followup_same_connection"]
+        if name == "p4-allow" and (len(data) != upstream_state.get(identity, {}).get("response_bytes")
+                or hashlib.sha256(data).hexdigest() != upstream_state[identity].get("response_sha256")):
+            raise RuntimeError("MRC1 sentinel entity differs from controlled upstream")
         if results is not None:
             results[name] = result
         if path.startswith("/p4-") and not result["followup_same_connection"]:
@@ -1201,8 +1210,32 @@ def append_mrc1_observation(context: dict, name: str, result: dict, expected: in
            "followup_same_connection": result.get("followup_same_connection") is True,
            "first_byte_before_response_end": result.get("first_byte_before_upstream_eos") is True}
     if name == "p4-allow":
-        # The diagnostic audit witness alone is not a structured P4 decision.
+        from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest, verify
         row["promotion_allowed"] = False
+        row["diagnostic_wire_observation"] = result
+        logs = Path(context["decision_log_path"]).parent
+        row["native_sentinel_proof"] = {
+            "version": 1, **{key: row[key] for key in ("run_id", "source_revision", "request_id", "transaction_id")},
+            "loaded_base_rules": context["loaded_base_rules"],
+            "loaded_audit_path": str(logs / FILES["audit"]),
+            "files": {key: str(logs / leaf) for key, leaf in FILES.items()},
+            "hashes": {key: digest((logs / leaf).read_bytes()) for key, leaf in FILES.items()}}
+        # A complete fixed-length entity can reach the client just before the
+        # observer returns and publishes native cleanup. Wait only for that
+        # real lifecycle boundary; the collector repeats the full proof check.
+        from modsecurity_test_framework.traefik_sentinel_proof import verify_native_completion
+        deadline = time.monotonic() + 3
+        while True:
+            events = [json.loads(line) for line in Path(context["decision_log_path"]).read_text().splitlines() if line.strip()]
+            try:
+                verify_native_completion(row, events)
+                break
+            except ValueError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.02)
+        verify(row, logs.parent, events)
+        row["promotion_allowed"] = True
     with Path(context["probe_observations_path"]).open("a", encoding="utf-8") as output:
         output.write(json.dumps(row, sort_keys=True) + "\n")
         output.flush()
@@ -1214,7 +1247,7 @@ def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None
     payload["canonical_observations_produced"] = selected and payload["status"] == "PASS"
     payload["canonical_evidence"] = False
     if selected:
-        payload["canonical_evidence_reason"] = "sentinel_structured_host_evidence_missing"
+        payload["canonical_evidence_reason"] = "collector_acceptance_pending"
 
 
 def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
@@ -1225,10 +1258,16 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
     canonical = canonical_mrc1_context(result_root, events)
     provenance_socket = mrc1_provenance_socket(sock) if canonical else None
-    audit = logs / "native-audit.log"
-    rules = configs / "diagnostic-rules.conf"
-    rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
+    from modsecurity_test_framework.traefik_sentinel_proof import FILES
+    audit = logs / (FILES["audit"] if canonical else "native-audit.log")
+    rules = logs / FILES["overlay"] if canonical else configs / "diagnostic-rules.conf"
+    rules.write_text(f'Include {json.dumps(str(base_rules))}\n'
+                     "SecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
+                     f'SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
                      + sentinel_audit_overlay(base_rules))
+    if canonical:
+        (logs / FILES["rules"]).write_bytes(base_rules.read_bytes())
+        canonical["loaded_base_rules"] = str(base_rules)
     text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
     text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
     service_config.write_text(text)
@@ -1301,8 +1340,8 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
                               **mrc1_socket_cleanup(sock, provenance_socket)}
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
-        # Final canonical acceptance belongs to the collector. The sentinel
-        # still lacks structured host evidence even when the real host passed.
+        # Final canonical acceptance belongs to the collector, which rechecks
+        # the supplementary audit proof against staged native lifecycle events.
         mark_mrc1_canonical_observation_state(payload, bool(canonical))
         write_runtime_result(result_root, payload)
     return 0 if payload["status"] == "PASS" else 1

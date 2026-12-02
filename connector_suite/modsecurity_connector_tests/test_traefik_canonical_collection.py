@@ -34,7 +34,7 @@ def sentinel_fixture(root, row):
         "hashes": {name: digest((root / leaf).read_bytes()) for name, leaf in FILES.items()}}
     row["diagnostic_wire_observation"] = {"transaction_id": row["transaction_id"], "sentinel": True,
         "http_status": 200, "terminal": "complete_http_entity", "body_bytes": 24,
-        "upstream_body_bytes": 24, "body_sha256": "a" * 64,
+        "upstream_body_bytes": 24, "body_sha256": "a" * 64, "upstream_body_sha256": "a" * 64,
         "first_byte_before_upstream_eos": True, "followup_status": 200, "followup_connection_reused": True,
         "followup_transaction_id": row["transaction_id"] + "-followup", "followup_body_bytes": 24, "phase4_mode": "safe"}
     common = {"run_id": row["run_id"], "connector": "traefik", "integration_mode": row["integration_mode"],
@@ -110,13 +110,13 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
 
     def test_typed_rows_and_structured_events_pass_both_selected_h1_profiles(self):
         for profile, mode, count in (("traefik_native_h1_v1", "native-traefik-middleware", 7),
-                                     ("traefik_mrc1_h1_v1", "forwardAuth", 5)):
+                                     ("traefik_mrc1_h1_v1", "forwardAuth", 6)):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 records, selected = self.collect(Path(temporary), profile, mode)
                 self.assertEqual(len(records), count)
                 self.assertTrue(all(record["status"] == "PASS" for record in records), records)
                 self.assertEqual(baseline.aggregate_status(records, 0, selected_case_ids=selected)[0], "PASS")
-                self.assertEqual("traefik_phase4_allow_sentinel" in {record["case_id"] for record in records}, profile == "traefik_native_h1_v1")
+                self.assertIn("traefik_phase4_allow_sentinel", {record["case_id"] for record in records})
 
     def test_missing_or_misattributed_p4_event_cannot_pass_selected_h1(self):
         mutations = {
@@ -136,11 +136,13 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
 
 
 class TraefikSentinelProofTest(unittest.TestCase):
+    mode = "native-traefik-middleware"
+
     def fixture(self, root):
         row = {"run_id": RUN, "source_revision": REVISION,
                "case_id": "traefik_phase4_allow_sentinel", "request_id": "native-sentinel",
                "transaction_id": "native-sentinel", "actual_status": 200,
-               "integration_mode": "native-traefik-middleware"}
+               "integration_mode": self.mode}
         return row, sentinel_fixture(root, row)
 
     def test_native_allow_audit_join_preserves_distinct_native_events(self):
@@ -214,6 +216,18 @@ class TraefikSentinelProofTest(unittest.TestCase):
             audit.symlink_to(sibling)
             with self.assertRaises(ValueError):
                 verify(row, root, events)
+
+
+class MRC1SentinelProofTest(TraefikSentinelProofTest):
+    mode = "forwardAuth"
+
+    def test_controlled_upstream_digest_cannot_be_substituted(self):
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        with tempfile.TemporaryDirectory() as temporary:
+            row, events = self.fixture(Path(temporary))
+            row["diagnostic_wire_observation"]["upstream_body_sha256"] = "b" * 64
+            with self.assertRaisesRegex(ValueError, "entity digest"):
+                verify(row, Path(temporary), events)
 
 
 if __name__ == "__main__":

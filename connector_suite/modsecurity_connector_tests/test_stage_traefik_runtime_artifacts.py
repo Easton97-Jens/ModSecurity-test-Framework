@@ -90,6 +90,26 @@ class StageTraefikRuntimeArtifactsTest(unittest.TestCase):
                     self.assertEqual(relocated["native_sentinel_proof"]["files"][name], str(raw / "traefik-source" / leaf))
                 self.assertEqual(verify(relocated, raw, events)["rule_id"], "1100399")
 
+    def test_mrc1_sentinel_relocation_preserves_classic_adapter_identity(self):
+        import json
+        from modsecurity_connector_tests.test_traefik_canonical_collection import MRC1SentinelProofTest
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = root / "build/traefik-runtime"
+            logs = runtime / "logs"
+            logs.mkdir(parents=True)
+            row, events = MRC1SentinelProofTest().fixture(logs)
+            row["decision_log_path"] = str(logs / "events.jsonl")
+            (logs / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps(row) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            raw = root / "raw"
+            STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+            relocated = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+            self.assertEqual(verify(relocated, raw, events)["integration_mode"], "forwardAuth")
+
     def test_foreign_observation_event_reference_fails_closed(self):
         import json
         with tempfile.TemporaryDirectory(prefix="stage-traefik-foreign-") as temporary:
