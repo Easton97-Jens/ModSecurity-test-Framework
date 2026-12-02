@@ -69,6 +69,9 @@ weil die Targets libModSecurity unter ASan linken.
 - `connector_suite/fuzz/parser_fuzz_seeds.py` (neu)
 - `connector_suite/modsecurity_connector_ci/checks/common/check-connector-parser-fuzz.sh` (neu)
 - `connector_suite/connector.mk`
+- `ci/checks/analysis/native-cfamily-recipes.py` und `ci/checks/analysis/prepare-sonar-cfamily.py`:
+  die drei Targets kommen mit ihren `*_SOURCE`- und `-Dmain=`-Definitionen ins
+  geschlossene native Sonar-Inventar (Folgeänderung nach dem ersten Pull-Request-Lauf)
 - `connector_suite/config/testing/active-cases.json`, `connector_suite/reports/testing/test-selection-archive.generated.json` (werkzeuggeneriert)
 - `reports/audits/change-records/20261202-01-connector-parser-fuzzers.md` und `.de.md`
 
@@ -79,6 +82,7 @@ weil die Targets libModSecurity unter ASan linken.
 | Jedes Target 60 s gegen Parent-`master` `d056959c`, libModSecurity v3.0.17 | 0 | Autorisierung 1 846 390 Läufe; Traefik 2 224 005 Läufe (cov 340); SPOP 1 186 611 Läufe (cov 620 mit Seeds, 163 ohne); kein Absturz und kein Sanitizer-Bericht | `b10-fuzzers-20261202` |
 | `make check-connector-parser-fuzz ON_DEMAND_TESTS=1 FUZZ_SECONDS=20` aus einem Parent-Worktree mit `TEST_ROOT` auf diesem Branch | 0 | alle drei Targets bestanden | `b10-fuzzers-20261202` |
 | `shellcheck` auf dem Runner | 0 | sauber | `b10-fuzzers-20261202` |
+| Sonar-Native-Compile-Flags (`-std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -fPIC`) für die drei Targets; `native_inventory()` gegen `NATIVE_UNITS` | 0 | alle drei übersetzen; Inventar stimmt (88 Einheiten) | `b10-fuzzers-20261202` |
 | `update-inventory-bindings.py --check`, `sync-maintenance-test-views.py --check` (nach `--apply`/`--write`) | 0 | verifiziert | `b10-fuzzers-20261202` |
 | `make check-documentation check-github-actions-workflows test-makefile-contract` | 0 | bestanden | `b10-fuzzers-20261202` |
 | `make lint` (enthält die CI-Security-Suite) | 2 | zwei Fehler bei Host-Load 24–32: der Test der CRS-Vertragsansichten und der Bootstrap-Test mit FIFO ohne Schreiber. Beide bestehen einzeln wiederholt, auf diesem Branch und auf unverändertem `master` `8d5e702` | `b10-fuzzers-20261202` |

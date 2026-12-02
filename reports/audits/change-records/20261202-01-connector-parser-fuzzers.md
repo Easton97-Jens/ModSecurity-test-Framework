@@ -67,6 +67,9 @@ libModSecurity under ASan.
 - `connector_suite/fuzz/parser_fuzz_seeds.py` (new)
 - `connector_suite/modsecurity_connector_ci/checks/common/check-connector-parser-fuzz.sh` (new)
 - `connector_suite/connector.mk`
+- `ci/checks/analysis/native-cfamily-recipes.py` and `ci/checks/analysis/prepare-sonar-cfamily.py`:
+  the three targets join the closed native Sonar inventory with their
+  `*_SOURCE` and `-Dmain=` defines (follow-up after the first pull request run)
 - `connector_suite/config/testing/active-cases.json`, `connector_suite/reports/testing/test-selection-archive.generated.json` (tool-generated)
 - `reports/audits/change-records/20261202-01-connector-parser-fuzzers.md` and `.de.md`
 
@@ -77,6 +80,7 @@ libModSecurity under ASan.
 | Each target, 60 s, against Parent `master` `d056959c`, libModSecurity v3.0.17 | 0 | authorization 1 846 390 runs; Traefik 2 224 005 runs (cov 340); SPOP 1 186 611 runs (cov 620 with seeds, 163 without); no crash or sanitizer report | `b10-fuzzers-20261202` |
 | `make check-connector-parser-fuzz ON_DEMAND_TESTS=1 FUZZ_SECONDS=20` from a Parent worktree with `TEST_ROOT` set to this branch | 0 | all three targets passed | `b10-fuzzers-20261202` |
 | `shellcheck` on the runner | 0 | clean | `b10-fuzzers-20261202` |
+| Sonar native compile flags (`-std=c17 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -fPIC`) for the three targets; `native_inventory()` against `NATIVE_UNITS` | 0 | all three compile; inventory matches (88 units) | `b10-fuzzers-20261202` |
 | `update-inventory-bindings.py --check`, `sync-maintenance-test-views.py --check` (after `--apply`/`--write`) | 0 | verified | `b10-fuzzers-20261202` |
 | `make check-documentation check-github-actions-workflows test-makefile-contract` | 0 | passed | `b10-fuzzers-20261202` |
 | `make lint` (includes the CI security suite) | 2 | two failures under host load average 24–32: the CRS contract view test and the writerless-FIFO bootstrap test. Both pass when rerun alone, on this branch and on unchanged `master` `8d5e702` | `b10-fuzzers-20261202` |
