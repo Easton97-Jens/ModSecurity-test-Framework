@@ -1,0 +1,76 @@
+# Änderungsbericht zur Apache-H1-Collector- und Proof-Bindung
+
+**Sprache:** Deutsch | [English](20261202-04-apache-h1-collector-proof-followup.md)
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change ID | `20261202-04-apache-h1-collector-proof-followup` |
+| UTC-Datum | 2026-12-02 |
+| Framework-Lieferbasis | `8d5e7025f1ab0c07d91f58c61a69b5eca29a6654` |
+| Erhaltener Folgestand | `2fb505234ef1ef9c0d45de9ea0cce9f361e7fbb0` |
+| Issue oder Pull Request | Fortsetzung des gemergten [Framework-PR #209](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/209); bei Berichtserstellung noch kein neuer PR zugeordnet |
+
+## Motivation und Problemstellung
+
+Die Apache-H1-Smoke-Zusammenfassung erwartete YAML-Dateinamen, obwohl zwei Phase-4-Fixtures andere Laufzeit-Fallkennungen veröffentlichen. Das zusätzliche FirstByte-Kind erbte den Ausgabekanal des Starters und konnte seine Diagnose verlieren, wenn dieser Kanal geschlossen wurde. Sein Fehler konnte außerdem einen früheren Stage-Fehler ersetzen.
+
+Das generische Protokollgate verlangte für den Off-Sentinel einen Interventionsevent, obwohl dessen dedizierter Originalproof gerade das Fehlen dieses Events bezeugt. Eventgebundene Off-Deny-Evidenz benötigte außerdem ein Quellfeld, das das generische Client-Identitätsgate ablehnte. Die Gegenprüfung reproduzierte anschließend falsche Annahmen über alternative Fall-ID-Felder, eine abweichende kanonische Quelle sowie kanonische Entscheidungs- oder Katalogmetadaten, die einem ansonsten gültigen Originalproof widersprachen.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Die Framework-Änderung umfasst `connector_suite/adapters/apache/harness/run_apache_smoke.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh`, `ci/checks/catalog/no_crs_baseline.py`, ihre fokussierten Tests und generierte Inventar-/Archivbindungen. Die Grenze ist die Identität und Veröffentlichung von Evidenz: Fall, Lauf, Quelle, Request, Protokoll, Entscheidung, Originalartefakt-Authority und Digests müssen übereinstimmen, bevor ein PASS erhalten bleibt. Die Änderung bearbeitet weder Connector-Produktquellen noch Parent-Gitlink oder MRTS.
+
+## Akzeptanzkriterien
+
+- Die ausgewählten Laufzeit-IDs erreichen den strengen Summary-Vollständigkeitsguard; fehlende, doppelte und unerwartete Ergebnisse schlagen weiterhin fehl.
+- FirstByte-Ausgaben bleiben über den vorhandenen Sanitizer erhalten; ein früherer Stage-Fehler bleibt bei einem späteren Kindfehler bestehen.
+- Gültige Off-Sentinel- und Deny-Proofs bestehen ihre dedizierten HTTP/1-Prüfungen; falsche Quelle/Lauf, Identitätsaliase, Katalogwerte, Entscheidungsfelder und Transaktionen schlagen bei der finalen Validierung konsistent fehl.
+- Jeder tatsächliche Framework-Fallschreiber erhält genau eine explizite validierte Ausgabe-Authority; verschobene Kopien sowie fehlende, falsche oder doppelte Argumente schlagen im Regressionstest fehl.
+
+## Untersuchte Alternativen
+
+Das Entfernen des Summary-Vollständigkeitsguards, ein erfundener Off-Sentinel-Event, eine ausgelassene Quellbindung oder gelockerte Payload-Redaktion würden den Evidenzvertrag schwächen. Eine globale Literalanzahl von vier auf drei zu ändern würde einen fragilen Test erhalten. Der gewählte Ansatz verwendet Laufzeitmetadaten, den vorhandenen Originalproof-Prüfer und erfasste Argumente der drei tatsächlichen Schreiber.
+
+## Implementierungsentscheidung
+
+Ausgewählte IDs werden mit `runtime_case_id(load_case(...))` aufgelöst. FirstByte-stdout/stderr werden in lauflokalen Dateien erfasst und für die Sanitization an die vorhandenen rohen Stage-Logs angehängt; der erste Stage-Status ungleich null bleibt erhalten. Nur die dedizierten Apache-Off-Verträge verwenden ihren Originalproof-Prüfer. Akzeptierte Eingaben über `case_id`, `case` und `name` werden vor der Quellprüfung aufgelöst; die finale Konsistenzvalidierung wiederholt die Lauf-/Quellbindung. Aktion, Modus, Commit und Transaktionsmetadaten von Off-Deny werden an den erneut geöffneten, hashgeprüften nativen Event gebunden, Phase/Regel an den Katalog. Das eventgebundene Quellfeld ist nur zulässig, wenn dieser dedizierte Proof validiert.
+
+Der aktuelle Framework-Master wird als Abhängigkeit integriert. Generierte Quellbindungen werden über die nativen Inventar- und Archivwerkzeuge aktualisiert. Der stabile, vom Inventar ausgewählte Name des Vollständigkeitstests bleibt mit seinen erweiterten Assertions für fehlende/doppelte/unerwartete Ergebnisse erhalten.
+
+## Geänderte Dateien und Tests
+
+Die fokussierte Abdeckung umfasst `test_apache_smoke_case_output_root.py`, `test_native_first_byte_shell_environment.py`, `test_result_identity_contract.py` und `test_apache_off_proof.py`. Der Writer-Test führt `case-info`, `request-window` und `materialize` mit Argumenterfassung aus. Neun Mutationen entfernen, ändern oder duplizieren jeweils die Authority; eine Kopie an anderer Stelle erfüllt den Vertrag des Schreibers nicht. Off-Regressionen prüfen akzeptierte Identitätsaliase, abweichende kanonische Quelle/Lauf, geänderte Entscheidungen/Transaktionen, abweichende Katalogphase/-regel sowie legitime eventlose Sentinel- und eventgebundene Deny-Kontrollen.
+
+## Befehle und Ergebnisse
+
+| Verfahren | Exit | Beobachtetes Ergebnis | Laufbezogener Verweis |
+| --- | --- | --- | --- |
+| Fokussiertes Writer-Root-Modul | 0 | 8 Tests bestanden, einschließlich Argumenterfassung und neun Negativmutationen | `writer-oracle-plan.md` |
+| Fokussiertes Off-Modul und benachbarte Collector-Module | 0 | 29 Off-Tests bestanden; 65 Collector-Tests OK mit 3 bestehenden Skips | `off-source-guard-plan.md` |
+| Neue Off-Regressionen gegen den erhaltenen alten Collector | 1 | 14 Assertion-Fehler ohne Errors belegen die ursprünglichen Lücken | `off-source-baseline-red.json` |
+| Erneute Prüfung historischer v8-Originalproofs | 0 | Legitimer Sentinel und alle drei Deny-Identitätsformen akzeptiert; falsche Quelle sowie Entscheidungs-/Katalogmutationen abgewiesen | `off-source-native-v8-recheck.json` |
+| Native Inventar-/Archiv-/Katalog- und Integrationsprüfungen | 0 | 8 Prüfungen bestanden; 110 fokussierte Tests OK mit 3 bestehenden Skips; aktives Inventar 100/100, Katalog 168 | `resume-master-integration-checks/receipt.json` |
+
+Die Verweise sind relativ zum erhaltenen Task-Lauf `chat04-apache-20261129.pgnh2j`. Dessen Übergangsbericht `apache-fallledger.md` dokumentiert spätere Quellenfreezes und Hostevidenz. Diese Einträge beschreiben die beobachteten lokalen Quell-/Proof-Prüfungen; spätere Evidenz behält ihre eigene Revisions- und Laufidentität.
+
+## Sicherheitsauswirkung
+
+Die korrigierten Pfade verhindern, dass widersprüchliche Evidenz zu kanonischem PASS hochgestuft wird. Originalproof-Wiederholungen prüfen den Quellalias-Bypass und die alternativen Metadatenmutationen mit legitimen Kontrollen. Artefakt-Authority, Digestprüfung, Requestfenster, Payload-Redaktion und der negative Eventzeuge des Sentinels bleiben wirksam. Die Befunde betreffen die Framework-Evidenzintegrität; sie belegen keine ausnutzbare HTTP-Produktschwachstelle.
+
+## Dokumentation und Runtime-Evidenz
+
+Dieses Berichtspaar dokumentiert die Framework-Änderungen. Native H1/H2-Abnahme auf dem fortgesetzten Quellpaar war bei Quellenvorbereitung ein eigenes offenes Gate. Der ausgewählte externe Parent-Eingang ist `d056959c8c6ee7ff79d816ed6932481c0b58b963`; er benötigt einen frischen nativen Build/Snapshot, weil sich ein kompilierter Registry-Eingang änderte. Historische v8-Proof-Wiederholungen prüfen die Validierungsschicht und qualifizieren dieses neue Quellpaar nicht. Aktuelle Hostergebnisse gehören in den laufbezogenen Übergangsbericht und die Originalbundles.
+
+## Nicht ausgeführte Prüfungen
+
+Diese Berichtserstellung führt nur Dokumentationsprüfungen aus. Sie ergänzt keinen nativen Hostlauf, keine vollständige H1/H2-Abnahme, keinen Sanitizer-Build und keine gehostete CI-/Cloud-Analyse. Lokale Sonar-Scans bleiben auf ausdrückliche Nutzeranweisung ausgesetzt. Anwendbare PR-CI- und SonarQube-Cloud-Prüfungen müssen den späteren PR-Head unabhängig auswerten.
+
+## Einschränkungen und Restrisiko
+
+Frisches `full-lifecycle-apache`, kanonische Evidenzvalidierung und TLS-ALPN-H2-Originalbundle-Validierung bleiben getrennte Abnahmegates. Ein historisches PASS oder ein lokaler Test qualifiziert keine andere Revision. Strict-Reset-Evidenz muss tatsächlich empfangene Bytes und Peer-/Folgeanfrage-Beobachtungen derselben Verbindung erhalten; dieser Bericht ergänzt keine Behauptung zur Antwortkürzung oder zu Precommit-Deny.
+
+## Finaler Diff- und Review-Status
+
+Dieser Bericht entsteht mit den lokalen Framework-Quelländerungen und bleibt an die genannten Prüfungen gebunden. Der Dokumentationscommit enthält nur das EN/DE-Paar. Dokumentations-, Leerraum- und Staged-Diffprüfungen stehen im Task-`change-record-plan.md`; der Bericht übernimmt keine Secrets, rohen Payloads oder ungeprüften Logs.
