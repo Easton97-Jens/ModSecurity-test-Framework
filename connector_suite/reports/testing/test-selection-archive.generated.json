@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f39655c6251869f61b93eaa5f233417f38ec8759fa498a95c0d2defdac602509",
+  "inventory_sha256": "4218875777e0a2a54716565a8f142a438f8232c029ae16bc8e0aba624522e683",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8841,
+  "on_demand_definition_count": 8851,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6559,10 +6559,13 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_one_real_safe_event_reuses_exact_transaction",
         "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_foreign_or_incomplete_decision_never_reuses",
-        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_failed_base_status_cannot_be_reused"
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_failed_base_status_cannot_be_reused",
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_native_summary_path_reuses_original_safe_event",
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_native_summary_path_rejects_derived_transaction_substitution",
+        "modsecurity_connector_tests.test_haproxy_p4_safe_exact_reuse.HAProxyP4SafeExactReuseTest.test_native_summary_path_rejects_foreign_or_incomplete_sources"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_p4_safe_exact_reuse.py",
-      "source_sha256": "c647c85c89c1ba2eb35cda38184d5a5529fd66e5c867281d2765398d1d41ff52"
+      "source_sha256": "98af72f32a660cb2ba9960b5950bc60e66254f208d78ec8c97f5ea27baa2c86b"
     },
     {
       "contains_selected_definitions": [],
@@ -6865,10 +6868,11 @@
         "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_finalizer_projects_only_checked_receipts_into_writer",
         "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_canonical_finalize_and_writer_recheck_receipt_projection",
         "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_begin_observes_selected_process_config_and_owned_listener",
-        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_process_identity_and_socket_owner_are_observed_from_proc"
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_process_identity_and_socket_owner_are_observed_from_proc",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_spop_receipt_success_cleans_once_and_failures_keep_exit_cleanup"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_hostruntime_receipt.py",
-      "source_sha256": "81d66302126a3b67364e04a4cd586d516eb0f3e7e17c96b19dc329e44ce8230e"
+      "source_sha256": "eadf75f2467e25fd46dc414577462e1fd05aff39d6031e0f1be1068a268abb9e"
     },
     {
       "contains_selected_definitions": [],

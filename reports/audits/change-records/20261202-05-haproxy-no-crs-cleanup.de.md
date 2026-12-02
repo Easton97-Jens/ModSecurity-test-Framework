@@ -1,12 +1,12 @@
 # No-CRS-Receipt-Cleanup einmal abschließen
 
-**Sprache:** Deutsch | [English](20261202-03-haproxy-no-crs-cleanup.md)
+**Sprache:** Deutsch | [English](20261202-05-haproxy-no-crs-cleanup.md)
 
 ## Identität
 
 | Feld | Wert |
 | --- | --- |
-| Change-ID | 20261202-03-haproxy-no-crs-cleanup |
+| Change-ID | 20261202-05-haproxy-no-crs-cleanup |
 | UTC-Datum | 2026-12-02 |
 | Framework-Basisrevision | `36af61b0ae1b3e151f077ec9de08a7bbdb736c84` |
 | Issue oder Pull Request | Lokale Fortsetzung; kein PR erstellt |

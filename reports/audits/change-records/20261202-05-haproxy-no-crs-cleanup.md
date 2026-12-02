@@ -1,12 +1,12 @@
 # Complete No-CRS receipt cleanup once
 
-**Language:** English | [Deutsch](20261202-03-haproxy-no-crs-cleanup.de.md)
+**Language:** English | [Deutsch](20261202-05-haproxy-no-crs-cleanup.de.md)
 
 ## Identity
 
 | Field | Value |
 | --- | --- |
-| Change ID | 20261202-03-haproxy-no-crs-cleanup |
+| Change ID | 20261202-05-haproxy-no-crs-cleanup |
 | UTC date | 2026-12-02 |
 | Framework base revision | `36af61b0ae1b3e151f077ec9de08a7bbdb736c84` |
 | Issue or pull request | Local follow-up; no PR created |
