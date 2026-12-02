@@ -1014,6 +1014,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
             ("cleanup.json", {"host_returncode": False}),
             ("cleanup.json", {"host_pid": -1}),
             ("cleanup.json", {"host_starttime": "0"}),
+            ("cleanup.json", {"host_starttime": "1٢"}),
             ("common.jsonl", {"transaction_id": "foreign"}),
             ("common.jsonl", {"rule_id": "1100301"}),
         ]
@@ -1130,6 +1131,47 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                 self.assertEqual(result["response_bytes"], len(expected) if complete else 17)
                 barrier.assert_called_once()
                 connection.close.assert_called_once()
+
+    def test_case_upstream_factories_retain_their_own_request_identity(self):
+        upstreams = []
+        records = [[], []]
+        for index, path in enumerate(("/case-a", "/case-b")):
+            upstreams.append(HELPER._p4_upstream(
+                SYNCHRONIZED_UPSTREAM, path, HELPER.p4_mode_body("strict"), records[index]))
+        for index, upstream in enumerate(upstreams):
+            path = ("/case-a", "/case-b")[index]
+            connection = mock.Mock()
+            connection.recv.return_value = ("GET " + path + " HTTP/1.1\r\n\r\n").encode("ascii")
+            upstream._recv_request_headers(connection)
+            self.assertEqual(records[index], [path])
+        foreign_connection = mock.Mock()
+        foreign_connection.recv.return_value = b"GET /case-b HTTP/1.1\r\n\r\n"
+        with self.assertRaisesRegex(ValueError, "foreign synchronized target"):
+            upstreams[0]._recv_request_headers(foreign_connection)
+
+    def test_first_byte_factories_retain_case_paths_and_release_only_their_upstream(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            callbacks = []
+            upstreams = []
+            for case in ("strict", "off"):
+                case_root = root / case
+                upstream = mock.Mock(eos_sent=False)
+                upstream.wait_until_paused.return_value = True
+                upstreams.append(upstream)
+                callbacks.append(HELPER._p4_first_byte_observer(
+                    root, case_root, upstream, "unit", case, "/" + case))
+            with mock.patch.object(HELPER, "write_json") as write, \
+                 mock.patch.object(HELPER, "first_byte_evidence", return_value={"barrier": True}):
+                callbacks[0]()
+                upstreams[0].release.assert_called_once()
+                upstreams[1].release.assert_not_called()
+                self.assertEqual(write.call_args.args[1], root / "strict" / HELPER.FIRST_BYTE_EVIDENCE_FILE)
+                self.assertEqual(write.call_args.args[2]["case"], "strict")
+                callbacks[1]()
+                self.assertEqual(write.call_args.args[1], root / "off" / HELPER.FIRST_BYTE_EVIDENCE_FILE)
+                self.assertEqual(write.call_args.args[2]["request_path"], "/off")
+                upstreams[1].release.assert_called_once()
 
     def test_runtime_keeps_extra_operations_opt_in_and_separate(self):
         source = RUNTIME_PATH.read_text()

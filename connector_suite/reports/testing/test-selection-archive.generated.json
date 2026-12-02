@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ad157d0ec56eca5d44718cf42adfcac85c4351376361dc3263a36c6768445639",
+  "inventory_sha256": "a8c2b651e1f78aa7a7d7f5a8b27bd276c652f18d0d6093e04a772a5fbcfeac12",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8886,
+  "on_demand_definition_count": 8888,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1975,10 +1975,12 @@
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_first_byte_originals_and_derived_record_rejected",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_resealed_target_and_followup_terminal_contradictions_rejected",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_client_distinguishes_incomplete_chunked_transfer_from_eos",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_case_upstream_factories_retain_their_own_request_identity",
+        "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_first_byte_factories_retain_case_paths_and_release_only_their_upstream",
         "connector_suite.adapters.haproxy.harness.test_haproxy_htx_smoke_helper.HAProxyHTXP4ModeProbeTest.test_runtime_keeps_extra_operations_opt_in_and_separate"
       ],
       "source": "connectors/haproxy/harness/test_haproxy_htx_smoke_helper.py",
-      "source_sha256": "40c7e9a119e059b84f43c7b9380b7ed1c157f1d750c1ab0a4a1e0ef3f75957fc"
+      "source_sha256": "96ccd6da5cce1b04fe2a0fe636d8a952d2cfe1e00d83c91f236b2d4fa5a4759e"
     },
     {
       "contains_selected_definitions": [],

@@ -9,6 +9,7 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
+from dataclasses import dataclass
 from email.message import Message
 import hashlib
 import http.client
@@ -54,6 +55,21 @@ UPSTREAM_REQUEST_LOG_LABEL = "upstream request log"
 FIRST_BYTE_EVIDENCE_LABEL = "first-byte evidence"
 PROBE_EVIDENCE_LABEL = "probe evidence"
 HAPROXY_HOST_LOG_LABEL = "HAProxy host log"
+MIME_TEXT_PLAIN = 'text/plain'
+MIME_APPLICATION_JSON = 'application/json'
+RULES_FILE = 'rules.conf'
+COMMON_EVENTS_FILE = 'common.jsonl'
+UPSTREAM_PAUSED_FILE = 'upstream-paused.json'
+CLIENT_FIRST_BYTE_FILE = 'client-first-byte.json'
+HAPROXY_STDERR_FILE = 'haproxy.stderr.log'
+HAPROXY_CONFIG_FILE = 'haproxy.cfg'
+UPSTREAM_FILE = 'upstream.json'
+CLIENT_FILE = 'client.json'
+FOLLOWUP_FILE = 'followup.json'
+CLEANUP_FILE = 'cleanup.json'
+FIRST_BYTE_EVIDENCE_FILE = 'first-byte-evidence.json'
+FOLLOWUP_SUFFIX = '/followup'
+HAPROXY_STDOUT_FILE = 'haproxy.stdout.log'
 DECISION_PATTERN = re.compile(
     r"transaction_id=(?P<transaction_id>[A-Za-z0-9._-]+) "
     r"phase=(?P<phase>[0-9]+) status=(?P<status>[0-9]+) "
@@ -374,7 +390,7 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
             with request_log_lock:
                 append_jsonl(getattr(self.server, "runtime_root"), request_log, record)
         self.send_response(200)
-        self.send_header("content-type", "text/plain")
+        self.send_header("content-type", MIME_TEXT_PLAIN)
         if response_header is not None:
             self.send_header("x-modsec-upstream", response_header)
         self.send_header("content-length", str(len(response_body)))
@@ -685,7 +701,7 @@ def write_rules(runtime_root: str, path: str, canonical_rules: str | None = None
         request_body_limit_action not in {"Reject", "ProcessPartial"} or
         response_body_limit <= 0 or response_body_limit_action not in {"Reject", "ProcessPartial"}):
         raise ValueError("fixture requires an explicit positive response limit and Reject/ProcessPartial action")
-    if response_body_mime_type not in {None, "text/plain", "application/json"}:
+    if response_body_mime_type not in {None, MIME_TEXT_PLAIN, MIME_APPLICATION_JSON}:
         raise ValueError("unsupported response body MIME fixture")
     root = verified_runtime_root(runtime_root)
     write_text_atomic(root, path, rules_content(
@@ -1205,11 +1221,11 @@ def write_host_evidence(
 # These deliberately additional operations never enter the compact active suite
 # or the canonical Safe summary. Their original per-case files remain separate.
 P4_MODE_CASES = {
-    "strict": ("strict", 1048576, "text/plain", True, False),
-    "off": ("off", 1048576, "text/plain", True, True),
-    "reject": ("safe", 32, "text/plain", False, False),
-    "reject_high_limit": ("safe", 64, "text/plain", False, True),
-    "reject_mime_excluded": ("safe", 32, "application/json", False, True),
+    "strict": ("strict", 1048576, MIME_TEXT_PLAIN, True, False),
+    "off": ("off", 1048576, MIME_TEXT_PLAIN, True, True),
+    "reject": ("safe", 32, MIME_TEXT_PLAIN, False, False),
+    "reject_high_limit": ("safe", 64, MIME_TEXT_PLAIN, False, True),
+    "reject_mime_excluded": ("safe", 32, MIME_APPLICATION_JSON, False, True),
 }
 P4_MODE_FIRST = b"first-byte-prefix"
 P4_MODE_MARKER = b"no-crs-response-body-marker"
@@ -1250,9 +1266,9 @@ def _p4_validate_effective_inputs(root: Path, case_root: Path, config: str, rule
         request_body_limit_action="Reject", response_body_limit=limit,
         response_body_limit_action="Reject", response_body_mime_type=mime)
     _p4_require(rules == expected_rules, "effective P4 rules differ from the closed fixture")
-    endpoints = re.findall(r"(?m)^    bind 127\.0\.0\.1:(\d+) ssl crt (.+)$", config)
-    upstreams = re.findall(r"(?m)^    server upstream 127\.0\.0\.1:(\d+)$", config)
-    followups = re.findall(r"(?m)^    server followup 127\.0\.0\.1:(\d+)$", config)
+    endpoints = re.findall(r"(?m)^ {4}bind 127\.0\.0\.1:(\d+) ssl crt (.+)$", config)
+    upstreams = re.findall(r"(?m)^ {4}server upstream 127\.0\.0\.1:(\d+)$", config)
+    followups = re.findall(r"(?m)^ {4}server followup 127\.0\.0\.1:(\d+)$", config)
     _p4_require(len(endpoints) == len(upstreams) == len(followups) == 1,
                 "closed P4 loopback endpoint configuration required")
     ports = [checked_loopback_port(int(value)) for value in
@@ -1260,15 +1276,15 @@ def _p4_validate_effective_inputs(root: Path, case_root: Path, config: str, rule
     _p4_require(len(set(ports)) == 3, "distinct P4 loopback endpoints required")
     certificate = checked_path(root, endpoints[0][1], "P4 TLS certificate", must_exist=True)
     expected_config = configuration_content(
-        str(case_root / "rules.conf"), str(certificate), ports[0], ports[1], mode,
-        str(case_root / "common.jsonl"), ports[2])
+        str(case_root / RULES_FILE), str(certificate), ports[0], ports[1], mode,
+        str(case_root / COMMON_EVENTS_FILE), ports[2])
     _p4_require(config == expected_config, "effective P4 configuration differs from the closed fixture")
 
 
 def _p4_validate_barrier(root: Path, case_root: Path, run_id: str, case: str,
                          request_path: str, barrier: dict) -> None:
-    paused_path = case_root / "upstream-paused.json"
-    first_path = case_root / "client-first-byte.json"
+    paused_path = case_root / UPSTREAM_PAUSED_FILE
+    first_path = case_root / CLIENT_FIRST_BYTE_FILE
     for path, chunk_size in ((paused_path, len(P4_MODE_FIRST)), (first_path, 1)):
         original = load_json_object(root, str(path), "P4 original first-byte observation")
         _p4_require(original.get("run_id") == run_id and original.get("case") == case
@@ -1283,7 +1299,7 @@ def _p4_validate_barrier(root: Path, case_root: Path, run_id: str, case: str,
 
 
 def _p4_reject_native_errors(root: Path, case_root: Path, transaction: str) -> None:
-    rows = _p4_json_rows(root, case_root / "haproxy.stderr.log", "native diagnostics", prefix="{")
+    rows = _p4_json_rows(root, case_root / HAPROXY_STDERR_FILE, "native diagnostics", prefix="{")
     for row in rows:
         if row.get("transaction_id") == transaction:
             _p4_require(row.get("status") != "error"
@@ -1292,24 +1308,10 @@ def _p4_reject_native_errors(root: Path, case_root: Path, transaction: str) -> N
                         "selected P4 transaction has a native technical error")
 
 
-def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
-    """Reopen one closed opt-in H1 proof without canonical status promotion."""
-    root = verified_runtime_root(runtime_root)
-    safe_token(run_id, "P4 mode run ID", maximum=96)
-    expected_body = p4_mode_body(case)
-    mode, limit, mime, has_rule, complete = P4_MODE_CASES[case]
-    case_root = root / "p4-modes" / case
-    request_path = f"/no-crs/p4-mode/{run_id}/{case}"
-    config = bounded_artifact_text(root, case_root / "haproxy.cfg", "mode config", MAX_HARNESS_LOG_BYTES)
-    rules = bounded_artifact_text(root, case_root / "rules.conf", "mode rules", MAX_HARNESS_LOG_BYTES)
-    _p4_require(re.findall(r"\bphase4-mode\s+(\w+)\b", config) == [mode],
-                "effective P4 mode differs from the closed case")
-    _p4_validate_effective_inputs(root, case_root, config, rules, mode, limit, mime)
-    server = load_json_object(root, str(case_root / "upstream.json"), "P4 mode upstream")
-    client = load_json_object(root, str(case_root / "client.json"), "P4 mode client")
-    followup = load_json_object(root, str(case_root / "followup.json"), "P4 mode followup")
-    cleanup = load_json_object(root, str(case_root / "cleanup.json"), "P4 mode cleanup")
-    barrier = load_json_object(root, str(case_root / "first-byte-evidence.json"), "P4 mode barrier")
+def _p4_validate_observations(root: Path, case_root: Path, run_id: str, case: str,
+                              request_path: str, expected_body: bytes,
+                              observations: tuple[dict, ...]) -> None:
+    server, client, followup, cleanup, barrier = observations
     for observed in (server, client, followup, cleanup, barrier):
         _p4_require(observed.get("run_id") == run_id and observed.get("case") == case,
                     "foreign P4 mode run or case")
@@ -1323,9 +1325,13 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
                 and server.get("body_sha256") == hashlib.sha256(expected_body).hexdigest(),
                 "upstream body/barrier differs from closed fixture")
     _p4_validate_barrier(root, case_root, run_id, case, request_path, barrier)
+
+
+def _p4_validate_client(client: dict, expected_body: bytes, case: str,
+                        complete: bool, limit: int) -> int:
     size = client.get("response_bytes")
     _p4_require(type(size) is int and 1 <= size <= len(expected_body), "invalid client body budget")
-    _p4_require(client.get("status") == 200 and client.get("content_type") == "text/plain"
+    _p4_require(client.get("status") == 200 and client.get("content_type") == MIME_TEXT_PLAIN
                 and client.get("completed") is complete
                 and client.get("body_sha256") == hashlib.sha256(expected_body[:size]).hexdigest(),
                 "client status/entity/terminal contradicts mode contract")
@@ -1334,7 +1340,11 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
                 "truncated or incomplete response cannot satisfy full entity")
     if case == "reject":
         _p4_require(size <= limit, "Reject forwarded bytes beyond effective limit")
-    _p4_require(followup.get("request_path") == request_path + "/followup"
+    return size
+
+
+def _p4_validate_followup(followup: dict, request_path: str) -> None:
+    _p4_require(followup.get("request_path") == request_path + FOLLOWUP_SUFFIX
                 and followup.get("status") == 200
                 and followup.get("completed") is True
                 and followup.get("terminal") == "eos"
@@ -1342,30 +1352,21 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
                 and followup.get("response_bytes") == len(UPSTREAM_OK_BODY)
                 and followup.get("body_sha256") == hashlib.sha256(UPSTREAM_OK_BODY).hexdigest(),
                 "legitimate followup is missing or belongs to another operation")
+
+
+def _p4_validate_cleanup(cleanup: dict) -> None:
     _p4_require(cleanup.get("host_stopped") is True and cleanup.get("listener_closed") is True
                 and cleanup.get("upstream_closed") is True and cleanup.get("forced_kill") is False
                 and type(cleanup.get("host_returncode")) is int
                 and cleanup.get("host_returncode") == -15
                 and type(cleanup.get("host_pid")) is int and cleanup["host_pid"] > 1
                 and isinstance(cleanup.get("host_starttime"), str)
-                and re.fullmatch(r"[1-9][0-9]*", cleanup["host_starttime"]) is not None,
+                and re.fullmatch(r"[1-9]\d*", cleanup["host_starttime"], flags=re.ASCII) is not None,
                 "P4 mode cleanup is incomplete")
-    access = _p4_json_rows(root, case_root / "haproxy.stdout.log", "native access", prefix='{"uri":')
-    target = [row for row in access if row.get("uri") == request_path]
-    control = [row for row in access if row.get("uri") == request_path + "/followup"]
-    _p4_require(len(access) == 2 and len(target) == 1 and len(control) == 1,
-                "missing, duplicate or foreign native access transaction")
-    transaction = safe_htx_transaction_id(target[0].get("transaction_id"))
-    control_transaction = safe_htx_transaction_id(control[0].get("transaction_id"))
-    _p4_require(transaction != control_transaction and target[0].get("status") == 200
-                and control[0].get("status") == 200, "target/followup transaction conflict")
-    events = _p4_json_rows(root, case_root / "common.jsonl", "native Common event")
-    native = bounded_artifact_text(root, case_root / "haproxy.stderr.log", "native host log", MAX_HARNESS_LOG_BYTES)
-    _p4_require(all(row.get("transaction_id") == transaction for row in events),
-                "foreign Common event transaction")
-    _p4_reject_native_errors(root, case_root, transaction)
-    expected_events = 1 if has_rule or case == "reject" else 0
-    _p4_require(len(events) == expected_events, "missing or duplicate native decision")
+
+
+def _p4_validate_decision(events: list[dict], native: str, case: str,
+                          transaction: str, mode: str) -> str:
     host_action = "forwarded"
     if events:
         decision = events[0]
@@ -1413,6 +1414,49 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
     else:
         _p4_require("fail-closed postcommit" not in native and "late intervention observed" not in native,
                     "control unexpectedly intervened")
+    return host_action
+
+
+def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
+    """Reopen one closed opt-in H1 proof without canonical status promotion."""
+    root = verified_runtime_root(runtime_root)
+    safe_token(run_id, "P4 mode run ID", maximum=96)
+    expected_body = p4_mode_body(case)
+    mode, limit, mime, has_rule, complete = P4_MODE_CASES[case]
+    case_root = root / "p4-modes" / case
+    request_path = f"/no-crs/p4-mode/{run_id}/{case}"
+    config = bounded_artifact_text(root, case_root / HAPROXY_CONFIG_FILE, "mode config", MAX_HARNESS_LOG_BYTES)
+    rules = bounded_artifact_text(root, case_root / RULES_FILE, "mode rules", MAX_HARNESS_LOG_BYTES)
+    _p4_require(re.findall(r"\bphase4-mode\s+(\w+)\b", config) == [mode],
+                "effective P4 mode differs from the closed case")
+    _p4_validate_effective_inputs(root, case_root, config, rules, mode, limit, mime)
+    server = load_json_object(root, str(case_root / UPSTREAM_FILE), "P4 mode upstream")
+    client = load_json_object(root, str(case_root / CLIENT_FILE), "P4 mode client")
+    followup = load_json_object(root, str(case_root / FOLLOWUP_FILE), "P4 mode followup")
+    cleanup = load_json_object(root, str(case_root / CLEANUP_FILE), "P4 mode cleanup")
+    barrier = load_json_object(root, str(case_root / FIRST_BYTE_EVIDENCE_FILE), "P4 mode barrier")
+    _p4_validate_observations(root, case_root, run_id, case, request_path,
+                              expected_body, (server, client, followup, cleanup, barrier))
+    size = _p4_validate_client(client, expected_body, case, complete, limit)
+    _p4_validate_followup(followup, request_path)
+    _p4_validate_cleanup(cleanup)
+    access = _p4_json_rows(root, case_root / HAPROXY_STDOUT_FILE, "native access", prefix='{"uri":')
+    target = [row for row in access if row.get("uri") == request_path]
+    control = [row for row in access if row.get("uri") == request_path + FOLLOWUP_SUFFIX]
+    _p4_require(len(access) == 2 and len(target) == 1 and len(control) == 1,
+                "missing, duplicate or foreign native access transaction")
+    transaction = safe_htx_transaction_id(target[0].get("transaction_id"))
+    control_transaction = safe_htx_transaction_id(control[0].get("transaction_id"))
+    _p4_require(transaction != control_transaction and target[0].get("status") == 200
+                and control[0].get("status") == 200, "target/followup transaction conflict")
+    events = _p4_json_rows(root, case_root / COMMON_EVENTS_FILE, "native Common event")
+    native = bounded_artifact_text(root, case_root / HAPROXY_STDERR_FILE, "native host log", MAX_HARNESS_LOG_BYTES)
+    _p4_require(all(row.get("transaction_id") == transaction for row in events),
+                "foreign Common event transaction")
+    _p4_reject_native_errors(root, case_root, transaction)
+    expected_events = 1 if has_rule or case == "reject" else 0
+    _p4_require(len(events) == expected_events, "missing or duplicate native decision")
+    host_action = _p4_validate_decision(events, native, case, transaction, mode)
     return {"status": "PASS", "scope": "opt_in_native_h1_p4", "run_id": run_id,
             "case": case, "effective_mode": mode, "effective_response_body_limit": limit,
             "effective_mime_selection": mime, "target_transaction_id": transaction,
@@ -1422,10 +1466,10 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
             "canonical_promotion": "not_performed",
             "artifact_sha256": {name: hashlib.sha256(checked_path(root, str(case_root / name),
                 "P4 mode original artifact", must_exist=True).read_bytes()).hexdigest()
-                for name in ("haproxy.cfg", "rules.conf", "upstream.json", "client.json", "followup.json",
-                             "cleanup.json", "first-byte-evidence.json", "upstream-paused.json",
-                             "client-first-byte.json", "haproxy.stdout.log",
-                             "haproxy.stderr.log", "common.jsonl")}}
+                for name in (HAPROXY_CONFIG_FILE, RULES_FILE, UPSTREAM_FILE, CLIENT_FILE, FOLLOWUP_FILE,
+                             CLEANUP_FILE, FIRST_BYTE_EVIDENCE_FILE, UPSTREAM_PAUSED_FILE,
+                             CLIENT_FIRST_BYTE_FILE, HAPROXY_STDOUT_FILE,
+                             HAPROXY_STDERR_FILE, COMMON_EVENTS_FILE)}}
 
 
 def _p4_client(root: Path, port: int, path: str, certificate: str, expected: bytes,
@@ -1468,6 +1512,141 @@ def _p4_client(root: Path, port: int, path: str, certificate: str, expected: byt
         connection.close()
 
 
+def _p4_upstream(synchronized, request_path: str, body: bytes, request_records: list):
+    class BoundUpstream(synchronized.SynchronizedStreamingUpstream):
+        def _recv_request_headers(self, connection):
+            raw = bytearray()
+            while b"\r\n\r\n" not in raw:
+                piece = connection.recv(4096)
+                _p4_require(bool(piece), "upstream request ended before headers")
+                raw.extend(piece)
+                _p4_require(len(raw) <= MAX_HARNESS_HEADER_BYTES, "upstream request exceeds budget")
+            _p4_require(bytes(raw).split(b"\r\n", 1)[0] == ("GET " + request_path + " HTTP/1.1").encode("ascii"),
+                        "foreign synchronized target request")
+            request_records.append(request_path)
+    return BoundUpstream(first_chunk=P4_MODE_FIRST, later_chunk=body[len(P4_MODE_FIRST):], timeout=10)
+
+
+def _p4_wait_host(host, port: int) -> None:
+    deadline = time.monotonic() + 5
+    while True:
+        _p4_require(host.poll() is None, "P4 mode HAProxy exited before readiness")
+        try:
+            wait_port(port)
+            return
+        except OSError:
+            _p4_require(time.monotonic() < deadline, "P4 mode listener readiness timed out")
+            time.sleep(0.01)
+
+
+def _p4_first_byte_observer(root: Path, case_root: Path, upstream,
+                             run_id: str, case: str, path: str) -> Callable[[], None]:
+    def first_byte():
+        _p4_require(upstream.wait_until_paused(5) and not upstream.eos_sent,
+                    "first byte did not precede upstream EOS")
+        paused = {"schema_version": 1, "evidence_type": "synchronized_upstream_paused",
+                  "first_chunk_size": len(P4_MODE_FIRST), "upstream_paused": True,
+                  "upstream_eos_sent": False, "body_payload_persisted": False,
+                  "run_id": run_id, "case": case, "request_path": path}
+        first = {"status": 200, "client_first_byte_received": True, "first_chunk_size": 1,
+                 "response_committed": True, "body_payload_persisted": False,
+                 "run_id": run_id, "case": case, "request_path": path}
+        write_json(root, case_root / UPSTREAM_PAUSED_FILE, paused)
+        write_json(root, case_root / CLIENT_FIRST_BYTE_FILE, first)
+        barrier = first_byte_evidence(root, str(case_root / UPSTREAM_PAUSED_FILE),
+                                      str(case_root / CLIENT_FIRST_BYTE_FILE))
+        write_json(root, case_root / FIRST_BYTE_EVIDENCE_FILE, {**barrier, "run_id": run_id,
+                   "case": case, "request_path": path})
+        upstream.release()
+    return first_byte
+
+
+@dataclass(frozen=True)
+class _P4ModeRun:
+    root: Path
+    modes_root: Path
+    synchronized: object
+    binary: Path
+    canonical_rules: str
+    certificate: str
+    ca_certificate: str
+    followup_port: int
+    run_id: str
+
+
+def _p4_run_mode_case(run: _P4ModeRun, case: str) -> dict:
+    root, modes_root, synchronized, binary = run.root, run.modes_root, run.synchronized, run.binary
+    canonical_rules, certificate = run.canonical_rules, run.certificate
+    ca_certificate, followup_port, run_id = run.ca_certificate, run.followup_port, run.run_id
+    mode, limit, mime, _has_rule, _complete = P4_MODE_CASES[case]
+    case_root = modes_root / case
+    case_root.mkdir(mode=0o700)
+    body = p4_mode_body(case)
+    path = f"/no-crs/p4-mode/{run_id}/{case}"
+    request_records = []
+    upstream = _p4_upstream(synchronized, path, body, request_records)
+    host = None
+    forced = False
+    try:
+        address = upstream.start()
+        port = free_port()
+        write_rules(str(root), str(case_root / RULES_FILE), canonical_rules,
+                    request_body_limit=32, request_body_no_files_limit=32,
+                    request_body_limit_action="Reject", response_body_limit=limit,
+                    response_body_limit_action="Reject", response_body_mime_type=mime)
+        write_config(str(root), str(case_root / HAPROXY_CONFIG_FILE), port, address.port,
+                     str(case_root / RULES_FILE), certificate, phase4_mode=mode,
+                     events_path=str(case_root / COMMON_EVENTS_FILE), followup_port=followup_port)
+        with (case_root / "config-check.log").open("w") as check:
+            subprocess.run([str(binary), "-c", "-f", str(case_root / HAPROXY_CONFIG_FILE)],
+                           check=True, stdout=check, stderr=subprocess.STDOUT, timeout=10)
+        with (case_root / HAPROXY_STDOUT_FILE).open("w") as stdout, (case_root / HAPROXY_STDERR_FILE).open("w") as stderr:
+            host = subprocess.Popen([str(binary), "-db", "-f", str(case_root / HAPROXY_CONFIG_FILE)], stdout=stdout, stderr=stderr)
+            host_starttime = Path(f"/proc/{host.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+            _p4_wait_host(host, port)
+            first_byte = _p4_first_byte_observer(root, case_root, upstream, run_id, case, path)
+            client = _p4_client(root, port, path, ca_certificate, body, first_byte=first_byte)
+            write_json(root, case_root / CLIENT_FILE, {**client, "run_id": run_id, "case": case})
+            _p4_require(upstream._closed.wait(10), "synchronized upstream did not stop")
+            upstream._raise_if_failed()
+            write_json(root, case_root / UPSTREAM_FILE, {
+                "run_id": run_id, "case": case, "request_path": path,
+                "request_count": len(request_records), "upstream_paused": True,
+                "upstream_eos_sent": upstream.eos_sent, "body_bytes": len(body),
+                "body_sha256": hashlib.sha256(body).hexdigest(), "body_payload_persisted": False})
+            followup = _p4_client(root, port, path + FOLLOWUP_SUFFIX, ca_certificate, UPSTREAM_OK_BODY)
+            write_json(root, case_root / FOLLOWUP_FILE, {**followup, "run_id": run_id, "case": case,
+                       "connection": "new_h1_connection"})
+            host.terminate()
+            host.wait(timeout=5)
+        upstream.close()
+        with socket.socket() as check_socket:
+            closed = check_socket.connect_ex(("127.0.0.1", port)) != 0
+        write_json(root, case_root / CLEANUP_FILE, {"run_id": run_id, "case": case,
+                   "host_stopped": host.poll() is not None,
+                   "host_returncode": host.returncode, "host_pid": host.pid,
+                   "host_starttime": host_starttime, "forced_kill": False,
+                   "listener_closed": closed, "upstream_closed": upstream._closed.is_set()})
+        proof = validate_p4_mode_case(str(root), case, run_id)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        proof = {"status": "FAIL", "scope": "opt_in_native_h1_p4", "run_id": run_id,
+                 "case": case, "reason": str(exc), "canonical_promotion": "not_performed"}
+    finally:
+        upstream.close()
+        if host is not None and host.poll() is None:
+            host.terminate()
+            try:
+                host.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                host.kill()
+                host.wait(timeout=5)
+                forced = True
+        if forced:
+            proof = {"status": "FAIL", "case": case, "reason": "forced host cleanup"}
+    write_json(root, case_root / "proof.json", proof)
+    return proof
+
+
 def run_p4_mode_probes(runtime_root: str, haproxy_bin: str, canonical_rules: str,
                        certificate: str, ca_certificate: str, followup_port: int,
                        run_id: str) -> int:
@@ -1481,109 +1660,9 @@ def run_p4_mode_probes(runtime_root: str, haproxy_bin: str, canonical_rules: str
     _p4_require(not modes_root.exists(), "P4 mode output must be fresh")
     modes_root.mkdir(mode=0o700)
     synchronized = load_source(test_root() / "tests/runners/synchronized_upstream.py")
-    results = []
-    for case, (mode, limit, mime, _has_rule, _complete) in P4_MODE_CASES.items():
-        case_root = modes_root / case
-        case_root.mkdir(mode=0o700)
-        body = p4_mode_body(case)
-        path = f"/no-crs/p4-mode/{run_id}/{case}"
-        request_records = []
-        class BoundUpstream(synchronized.SynchronizedStreamingUpstream):
-            def _recv_request_headers(self, connection):
-                raw = bytearray()
-                while b"\r\n\r\n" not in raw:
-                    piece = connection.recv(4096)
-                    _p4_require(bool(piece), "upstream request ended before headers")
-                    raw.extend(piece)
-                    _p4_require(len(raw) <= MAX_HARNESS_HEADER_BYTES, "upstream request exceeds budget")
-                _p4_require(bytes(raw).split(b"\r\n", 1)[0] == ("GET " + path + " HTTP/1.1").encode("ascii"),
-                            "foreign synchronized target request")
-                request_records.append(path)
-        upstream = BoundUpstream(first_chunk=P4_MODE_FIRST, later_chunk=body[len(P4_MODE_FIRST):], timeout=10)
-        host = None
-        forced = False
-        try:
-            address = upstream.start()
-            port = free_port()
-            write_rules(str(root), str(case_root / "rules.conf"), canonical_rules,
-                        request_body_limit=32, request_body_no_files_limit=32,
-                        request_body_limit_action="Reject", response_body_limit=limit,
-                        response_body_limit_action="Reject", response_body_mime_type=mime)
-            write_config(str(root), str(case_root / "haproxy.cfg"), port, address.port,
-                         str(case_root / "rules.conf"), certificate, phase4_mode=mode,
-                         events_path=str(case_root / "common.jsonl"), followup_port=followup_port)
-            with (case_root / "config-check.log").open("w") as check:
-                subprocess.run([str(binary), "-c", "-f", str(case_root / "haproxy.cfg")],
-                               check=True, stdout=check, stderr=subprocess.STDOUT, timeout=10)
-            with (case_root / "haproxy.stdout.log").open("w") as stdout, (case_root / "haproxy.stderr.log").open("w") as stderr:
-                host = subprocess.Popen([str(binary), "-db", "-f", str(case_root / "haproxy.cfg")], stdout=stdout, stderr=stderr)
-                host_starttime = Path(f"/proc/{host.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
-                deadline = time.monotonic() + 5
-                while True:
-                    _p4_require(host.poll() is None, "P4 mode HAProxy exited before readiness")
-                    try:
-                        wait_port(port)
-                        break
-                    except OSError:
-                        _p4_require(time.monotonic() < deadline, "P4 mode listener readiness timed out")
-                        time.sleep(0.01)
-                def first_byte():
-                    _p4_require(upstream.wait_until_paused(5) and not upstream.eos_sent,
-                                "first byte did not precede upstream EOS")
-                    paused = {"schema_version": 1, "evidence_type": "synchronized_upstream_paused",
-                              "first_chunk_size": len(P4_MODE_FIRST), "upstream_paused": True,
-                              "upstream_eos_sent": False, "body_payload_persisted": False,
-                              "run_id": run_id, "case": case, "request_path": path}
-                    first = {"status": 200, "client_first_byte_received": True, "first_chunk_size": 1,
-                             "response_committed": True, "body_payload_persisted": False,
-                             "run_id": run_id, "case": case, "request_path": path}
-                    write_json(root, case_root / "upstream-paused.json", paused)
-                    write_json(root, case_root / "client-first-byte.json", first)
-                    barrier = first_byte_evidence(root, str(case_root / "upstream-paused.json"),
-                                                  str(case_root / "client-first-byte.json"))
-                    write_json(root, case_root / "first-byte-evidence.json", {**barrier, "run_id": run_id,
-                               "case": case, "request_path": path})
-                    upstream.release()
-                client = _p4_client(root, port, path, ca_certificate, body, first_byte=first_byte)
-                write_json(root, case_root / "client.json", {**client, "run_id": run_id, "case": case})
-                _p4_require(upstream._closed.wait(10), "synchronized upstream did not stop")
-                upstream._raise_if_failed()
-                write_json(root, case_root / "upstream.json", {
-                    "run_id": run_id, "case": case, "request_path": path,
-                    "request_count": len(request_records), "upstream_paused": True,
-                    "upstream_eos_sent": upstream.eos_sent, "body_bytes": len(body),
-                    "body_sha256": hashlib.sha256(body).hexdigest(), "body_payload_persisted": False})
-                followup = _p4_client(root, port, path + "/followup", ca_certificate, UPSTREAM_OK_BODY)
-                write_json(root, case_root / "followup.json", {**followup, "run_id": run_id, "case": case,
-                           "connection": "new_h1_connection"})
-                host.terminate()
-                host.wait(timeout=5)
-            upstream.close()
-            with socket.socket() as check_socket:
-                closed = check_socket.connect_ex(("127.0.0.1", port)) != 0
-            write_json(root, case_root / "cleanup.json", {"run_id": run_id, "case": case,
-                       "host_stopped": host.poll() is not None,
-                       "host_returncode": host.returncode, "host_pid": host.pid,
-                       "host_starttime": host_starttime, "forced_kill": False,
-                       "listener_closed": closed, "upstream_closed": upstream._closed.is_set()})
-            proof = validate_p4_mode_case(str(root), case, run_id)
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            proof = {"status": "FAIL", "scope": "opt_in_native_h1_p4", "run_id": run_id,
-                     "case": case, "reason": str(exc), "canonical_promotion": "not_performed"}
-        finally:
-            upstream.close()
-            if host is not None and host.poll() is None:
-                host.terminate()
-                try:
-                    host.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    host.kill()
-                    host.wait(timeout=5)
-                    forced = True
-            if forced:
-                proof = {"status": "FAIL", "case": case, "reason": "forced host cleanup"}
-        write_json(root, case_root / "proof.json", proof)
-        results.append(proof)
+    run = _P4ModeRun(root, modes_root, synchronized, binary, canonical_rules,
+                     certificate, ca_certificate, followup_port, run_id)
+    results = [_p4_run_mode_case(run, case) for case in P4_MODE_CASES]
     status = "PASS" if all(row["status"] == "PASS" for row in results) else "FAIL"
     write_json(root, modes_root / "result.json", {"status": status, "run_id": run_id,
                "profile": "native_htx_h1_p4_modes", "cases": results,
@@ -1642,7 +1721,7 @@ def parse_args() -> argparse.Namespace:
     rules.add_argument("--request-body-limit-action", required=True, choices=("Reject", "ProcessPartial"))
     rules.add_argument("--response-body-limit", required=True, type=int)
     rules.add_argument("--response-body-limit-action", required=True, choices=("Reject", "ProcessPartial"))
-    rules.add_argument("--response-body-mime-type", choices=("text/plain", "application/json"))
+    rules.add_argument("--response-body-mime-type", choices=(MIME_TEXT_PLAIN, MIME_APPLICATION_JSON))
     config = subparsers.add_parser("write-config")
     config.add_argument("--path", required=True)
     config.add_argument("--listen-port", required=True, type=int)
