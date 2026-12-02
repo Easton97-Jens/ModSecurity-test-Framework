@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8876,
+  "on_demand_definition_count": 8878,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14619,6 +14619,8 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_selected_scope_status.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_published_output_schemas_admit_exact_named_traefik_profiles",
+        "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_named_traefik_blocked_finalize_preserves_output_schema_validity",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_out_of_scope_not_executed_does_not_block_selected_pass",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_selected_missing_evidence_still_blocks_pass",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_legacy_unscoped_aggregation_keeps_pass_precedence",
@@ -14630,7 +14632,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_post_init_plan_tamper_is_rejected_by_finalize_and_status_validator"
       ],
       "source": "framework/tests/no_crs/test_selected_scope_status.py",
-      "source_sha256": "0edac80bfa9db1e575a19bd4cfcf7df0bce15c2a2db3130ae157cd6ef748ea31"
+      "source_sha256": "47dd5e93139c5849efa7792b93f117e9980f277c80310acd0c82564ae5a271fb"
     },
     {
       "contains_selected_definitions": [],
