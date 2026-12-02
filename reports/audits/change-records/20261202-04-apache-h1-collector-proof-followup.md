@@ -18,9 +18,11 @@ The Apache H1 smoke summary expected YAML basenames although two Phase 4 fixture
 
 The generic protocol gate required an intervention event for the Off sentinel, whose dedicated original proof intentionally establishes the absence of that event. Event-bound Off deny evidence also needed a source field that the generic client-identity gate rejected. Review then reproduced false acceptance through alternate case-ID fields, a mismatched canonical source, and canonical decision or catalog metadata that contradicted an otherwise valid original proof.
 
+A later supplemental MIME diagnostic on Framework `95a36485b592677fef795cce7bcc8b23e0b72611` stopped with Exit 77 before HTTPD startup: the Apache harness supplied `--body-marker`, but the synchronized MIME helper's CLI did not accept that option. This exposed a Framework invocation mismatch; it did not measure a connector MIME decision.
+
 ## Affected components and security boundaries
 
-This Framework change covers `connector_suite/adapters/apache/harness/run_apache_smoke.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh`, `ci/checks/catalog/no_crs_baseline.py`, their focused tests, and generated inventory/archive bindings. The boundary is evidence identity and publication: case, run, source, request, protocol, decision, original artifact authority and digests must agree before a PASS is retained. The change does not modify connector product source, the Parent gitlink or MRTS.
+This Framework change covers `connector_suite/adapters/apache/harness/run_apache_smoke.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache_phase4_content_type_synchronized_upstream.py`, `ci/checks/catalog/no_crs_baseline.py`, their focused tests, and generated inventory/archive bindings. The boundary is evidence identity and publication: case, run, source, request, protocol, decision, original artifact authority and digests must agree before a PASS is retained. The change does not modify connector product source, the Parent gitlink or MRTS.
 
 ## Acceptance criteria
 
@@ -28,6 +30,7 @@ This Framework change covers `connector_suite/adapters/apache/harness/run_apache
 - FirstByte output is retained through the existing sanitizer, and a previous stage error survives a later child failure.
 - Valid Off sentinel and deny proofs pass their dedicated HTTP/1 checks; wrong source/run, identity aliases, catalog values, decision fields and transactions fail consistently during final validation.
 - Every actual Framework case writer receives exactly one explicit validated output authority; misplaced copies and missing, wrong or duplicate arguments fail the regression test.
+- The MIME helper accepts the two registered body markers, preserves the omitted-marker default, forwards the selected bytes after the synchronization barrier, and rejects an unknown marker before publishing a listener.
 
 ## Alternatives considered
 
@@ -39,9 +42,13 @@ Resolve selected IDs with `runtime_case_id(load_case(...))`. Capture FirstByte s
 
 The current Framework master is integrated as a dependency. Generated source bindings are refreshed through the native inventory and archive tools. The stable inventory-selected completeness-test name is retained with its expanded missing/duplicate/unexpected assertions.
 
+The MIME CLI admits only `no-crs-response-body-marker` and `no-crs-phase4-exec-sentinel` through `--body-marker`; omission retains `no-crs-response-body-marker`. The selected UTF-8 bytes become the synchronized upstream's later chunk. Existing MIME, timeout, control-root, pause/release, EOS and evidence rules remain in force.
+
 ## Changed files and tests
 
 Focused coverage includes `test_apache_smoke_case_output_root.py`, `test_native_first_byte_shell_environment.py`, `test_result_identity_contract.py` and `test_apache_off_proof.py`. The writer test executes `case-info`, `request-window` and `materialize` with argument capture. Nine mutations remove, change or duplicate each writer's authority; a copy elsewhere cannot satisfy that writer's contract. Off regressions exercise accepted identity aliases, canonical source/run mismatch, modified decisions/transactions, catalog phase/rule mismatch, and legitimate eventless sentinel/event-bound deny controls.
+
+`test_apache_phase4_content_type_synchronized_upstream.py` starts the real helper CLI and reads its original chunked HTTP/1 wire output for omitted/default/sentinel marker inputs. It checks the custom MIME header, 17-byte prefix while paused before EOS, marker absence before release, exact final chunk bytes, completed server evidence without persisted payload, and closed listener. Unknown input exits 2 without publishing control files.
 
 ## Commands and results
 
@@ -52,6 +59,7 @@ Focused coverage includes `test_apache_smoke_case_output_root.py`, `test_native_
 | New Off regressions against the retained old collector | 1 | 14 assertion failures and no errors demonstrate the original gaps | `off-source-baseline-red.json` |
 | Historical v8 original-proof revalidation | 0 | Legitimate sentinel and all three deny identity forms accepted; wrong source, decision and catalog mutations rejected | `off-source-native-v8-recheck.json` |
 | Native inventory/archive/catalog and integration checks | 0 | 8 checks passed; 110 focused tests OK with 3 existing skips; active inventory 100/100, catalog 168 | `resume-master-integration-checks/receipt.json` |
+| Synchronized MIME helper CLI module | 0 | 8 tests passed; real loopback CLI/wire, both registered markers/default, pause/release/EOS, cleanup and invalid-input checks; both changed files parse successfully | `mime-cli-fix-plan.md` |
 
 The references are relative to the retained task run `chat04-apache-20261129.pgnh2j`. Its transition report `apache-fallledger.md` records later source freezes and host evidence. These entries describe the observed local source/proof checks; later evidence retains its own revision and run identity.
 
@@ -62,6 +70,8 @@ The repaired paths prevent inconsistent evidence from being promoted to canonica
 ## Documentation and runtime evidence
 
 This paired record documents the Framework changes. Native H1/H2 acceptance on the resumed source pair was a separate pending gate at source preparation. The selected external Parent input is `d056959c8c6ee7ff79d816ed6932481c0b58b963`; it requires a fresh native build/snapshot because a compiled registry input changed. Historical v8 proof replay is a validator-layer check and does not qualify that new source pair. Current host results belong in the run-scoped transition report and original bundles.
+
+The MIME CLI repair is integrated as `88f0c7de5314765b5e5fdafec18ec7b9308e9401`. Its helper-only loopback tests establish the CLI/fixture contract. The earlier failed MIME diagnostic remains retained; native H1/H2 and supplemental MIME evidence must be freshly bound to the subsequent clean Framework source freeze and selected Parent revision.
 
 ## Checks not run
 

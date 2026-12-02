@@ -18,9 +18,11 @@ Die Apache-H1-Smoke-Zusammenfassung erwartete YAML-Dateinamen, obwohl zwei Phase
 
 Das generische Protokollgate verlangte für den Off-Sentinel einen Interventionsevent, obwohl dessen dedizierter Originalproof gerade das Fehlen dieses Events bezeugt. Eventgebundene Off-Deny-Evidenz benötigte außerdem ein Quellfeld, das das generische Client-Identitätsgate ablehnte. Die Gegenprüfung reproduzierte anschließend falsche Annahmen über alternative Fall-ID-Felder, eine abweichende kanonische Quelle sowie kanonische Entscheidungs- oder Katalogmetadaten, die einem ansonsten gültigen Originalproof widersprachen.
 
+Eine spätere ergänzende MIME-Diagnose auf Framework `95a36485b592677fef795cce7bcc8b23e0b72611` endete vor dem HTTPD-Start mit Exit 77: Der Apache-Harness übergab `--body-marker`, die CLI des synchronisierten MIME-Helfers akzeptierte diese Option jedoch nicht. Damit wurde ein widersprüchlicher Framework-Aufruf sichtbar; eine MIME-Entscheidung des Connectors wurde dabei nicht gemessen.
+
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Die Framework-Änderung umfasst `connector_suite/adapters/apache/harness/run_apache_smoke.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh`, `ci/checks/catalog/no_crs_baseline.py`, ihre fokussierten Tests und generierte Inventar-/Archivbindungen. Die Grenze ist die Identität und Veröffentlichung von Evidenz: Fall, Lauf, Quelle, Request, Protokoll, Entscheidung, Originalartefakt-Authority und Digests müssen übereinstimmen, bevor ein PASS erhalten bleibt. Die Änderung bearbeitet weder Connector-Produktquellen noch Parent-Gitlink oder MRTS.
+Die Framework-Änderung umfasst `connector_suite/adapters/apache/harness/run_apache_smoke.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh`, `connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache_phase4_content_type_synchronized_upstream.py`, `ci/checks/catalog/no_crs_baseline.py`, ihre fokussierten Tests und generierte Inventar-/Archivbindungen. Die Grenze ist die Identität und Veröffentlichung von Evidenz: Fall, Lauf, Quelle, Request, Protokoll, Entscheidung, Originalartefakt-Authority und Digests müssen übereinstimmen, bevor ein PASS erhalten bleibt. Die Änderung bearbeitet weder Connector-Produktquellen noch Parent-Gitlink oder MRTS.
 
 ## Akzeptanzkriterien
 
@@ -28,6 +30,7 @@ Die Framework-Änderung umfasst `connector_suite/adapters/apache/harness/run_apa
 - FirstByte-Ausgaben bleiben über den vorhandenen Sanitizer erhalten; ein früherer Stage-Fehler bleibt bei einem späteren Kindfehler bestehen.
 - Gültige Off-Sentinel- und Deny-Proofs bestehen ihre dedizierten HTTP/1-Prüfungen; falsche Quelle/Lauf, Identitätsaliase, Katalogwerte, Entscheidungsfelder und Transaktionen schlagen bei der finalen Validierung konsistent fehl.
 - Jeder tatsächliche Framework-Fallschreiber erhält genau eine explizite validierte Ausgabe-Authority; verschobene Kopien sowie fehlende, falsche oder doppelte Argumente schlagen im Regressionstest fehl.
+- Der MIME-Helfer akzeptiert die beiden registrierten Bodymarker, erhält den Standard bei ausgelassener Option, gibt die ausgewählten Bytes nach der Synchronisationsbarriere weiter und weist einen unbekannten Marker vor Veröffentlichung eines Listeners ab.
 
 ## Untersuchte Alternativen
 
@@ -39,9 +42,13 @@ Ausgewählte IDs werden mit `runtime_case_id(load_case(...))` aufgelöst. FirstB
 
 Der aktuelle Framework-Master wird als Abhängigkeit integriert. Generierte Quellbindungen werden über die nativen Inventar- und Archivwerkzeuge aktualisiert. Der stabile, vom Inventar ausgewählte Name des Vollständigkeitstests bleibt mit seinen erweiterten Assertions für fehlende/doppelte/unerwartete Ergebnisse erhalten.
 
+Die MIME-CLI lässt über `--body-marker` ausschließlich `no-crs-response-body-marker` und `no-crs-phase4-exec-sentinel` zu; ohne Option bleibt `no-crs-response-body-marker` erhalten. Die ausgewählten UTF-8-Bytes werden zum späteren Chunk des synchronisierten Upstreams. Die bestehenden MIME-, Timeout-, Control-Root-, Pause/Release-, EOS- und Evidenzregeln bleiben wirksam.
+
 ## Geänderte Dateien und Tests
 
 Die fokussierte Abdeckung umfasst `test_apache_smoke_case_output_root.py`, `test_native_first_byte_shell_environment.py`, `test_result_identity_contract.py` und `test_apache_off_proof.py`. Der Writer-Test führt `case-info`, `request-window` und `materialize` mit Argumenterfassung aus. Neun Mutationen entfernen, ändern oder duplizieren jeweils die Authority; eine Kopie an anderer Stelle erfüllt den Vertrag des Schreibers nicht. Off-Regressionen prüfen akzeptierte Identitätsaliase, abweichende kanonische Quelle/Lauf, geänderte Entscheidungen/Transaktionen, abweichende Katalogphase/-regel sowie legitime eventlose Sentinel- und eventgebundene Deny-Kontrollen.
+
+`test_apache_phase4_content_type_synchronized_upstream.py` startet die tatsächliche Helfer-CLI und liest deren originale chunked HTTP/1-Wire-Ausgabe für ausgelassenen Marker, Standardmarker und Sentinel. Der Test prüft den Custom-MIME-Header, den 17-Byte-Präfix in der Pause vor EOS, das Fehlen des Markers vor Freigabe, die exakten abschließenden Chunkbytes, vollständige Serverevidenz ohne gespeicherten Payload und den geschlossenen Listener. Unbekannte Eingaben enden mit Exit 2, ohne Kontrolldateien zu veröffentlichen.
 
 ## Befehle und Ergebnisse
 
@@ -52,6 +59,7 @@ Die fokussierte Abdeckung umfasst `test_apache_smoke_case_output_root.py`, `test
 | Neue Off-Regressionen gegen den erhaltenen alten Collector | 1 | 14 Assertion-Fehler ohne Errors belegen die ursprünglichen Lücken | `off-source-baseline-red.json` |
 | Erneute Prüfung historischer v8-Originalproofs | 0 | Legitimer Sentinel und alle drei Deny-Identitätsformen akzeptiert; falsche Quelle sowie Entscheidungs-/Katalogmutationen abgewiesen | `off-source-native-v8-recheck.json` |
 | Native Inventar-/Archiv-/Katalog- und Integrationsprüfungen | 0 | 8 Prüfungen bestanden; 110 fokussierte Tests OK mit 3 bestehenden Skips; aktives Inventar 100/100, Katalog 168 | `resume-master-integration-checks/receipt.json` |
+| CLI-Modul des synchronisierten MIME-Helfers | 0 | 8 Tests bestanden; tatsächliche Loopback-CLI/Wire, beide registrierten Marker/Standard, Pause/Release/EOS, Cleanup und ungültige Eingaben geprüft; beide geänderten Dateien syntaktisch geparst | `mime-cli-fix-plan.md` |
 
 Die Verweise sind relativ zum erhaltenen Task-Lauf `chat04-apache-20261129.pgnh2j`. Dessen Übergangsbericht `apache-fallledger.md` dokumentiert spätere Quellenfreezes und Hostevidenz. Diese Einträge beschreiben die beobachteten lokalen Quell-/Proof-Prüfungen; spätere Evidenz behält ihre eigene Revisions- und Laufidentität.
 
@@ -62,6 +70,8 @@ Die korrigierten Pfade verhindern, dass widersprüchliche Evidenz zu kanonischem
 ## Dokumentation und Runtime-Evidenz
 
 Dieses Berichtspaar dokumentiert die Framework-Änderungen. Native H1/H2-Abnahme auf dem fortgesetzten Quellpaar war bei Quellenvorbereitung ein eigenes offenes Gate. Der ausgewählte externe Parent-Eingang ist `d056959c8c6ee7ff79d816ed6932481c0b58b963`; er benötigt einen frischen nativen Build/Snapshot, weil sich ein kompilierter Registry-Eingang änderte. Historische v8-Proof-Wiederholungen prüfen die Validierungsschicht und qualifizieren dieses neue Quellpaar nicht. Aktuelle Hostergebnisse gehören in den laufbezogenen Übergangsbericht und die Originalbundles.
+
+Die MIME-CLI-Korrektur ist als `88f0c7de5314765b5e5fdafec18ec7b9308e9401` integriert. Ihre Loopback-Tests allein für den Helfer belegen den CLI-/Fixture-Vertrag. Die frühere fehlgeschlagene MIME-Diagnose bleibt erhalten; native H1/H2- und ergänzende MIME-Evidenz müssen frisch an den anschließenden sauberen Framework-Quellenfreeze und die ausgewählte Parent-Revision gebunden werden.
 
 ## Nicht ausgeführte Prüfungen
 
