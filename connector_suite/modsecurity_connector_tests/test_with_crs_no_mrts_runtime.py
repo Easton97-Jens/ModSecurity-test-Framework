@@ -71,6 +71,92 @@ def read_json(path: Path) -> dict[str, object]:
 
 
 class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
+    def generate_engine_rules(self, root: Path, connector: str) -> subprocess.CompletedProcess[str]:
+        """Execute the runner's actual path selection and exclusive writer."""
+        source = RUNNER_PATH.read_text(encoding="utf-8")
+        assignments = source[source.index("SOURCE_ROOT=$RUNTIME_ROOT/crs-source\n"):
+                             source.index("LISTENER_BASELINE=$RUNTIME_ROOT/listener-baseline.txt\n")]
+        writer = source[source.index("umask 077\n"):
+                        source.index("MSCONNECTOR_RULES_FILE=$ENGINE_RULES\n")]
+        runtime = root / "run"
+        build = root / "build"
+        runtime.mkdir(exist_ok=True)
+        (build / "crs").mkdir(parents=True, exist_ok=True)
+        return subprocess.run(
+            ["sh", "-eu", "-c", assignments + writer + 'printf "%s\\n" "$ENGINE_RULES"\n'],
+            env={**os.environ, "CONNECTOR": connector, "RUNTIME_ROOT": str(runtime),
+                 "BUILD_ROOT": str(build), "PYTHON": sys.executable},
+            text=True, capture_output=True, check=False,
+        )
+
+    def test_traefik_generated_wrapper_is_inside_prepared_crs_identity(self) -> None:
+        from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity
+        with tempfile.TemporaryDirectory(prefix="crs-traefik-wrapper-") as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            runtime = root / "build/crs"
+            source.mkdir()
+            runtime.mkdir(parents=True)
+            framework = root / "framework"
+            (framework / "ci/lib").mkdir(parents=True)
+            private_file(framework / "ci/lib/common.sh",
+                         'CRS_RELEASE_TAG="v4.30.0"\nCRS_APPROVED_COMMIT="' + "a" * 40
+                         + '"\nCRS_APPROVED_REPO_URL="https://github.com/coreruleset/coreruleset.git"\n')
+            rule = source / "rules/rule.conf"
+            private_file(rule, "SecRuleEngine On\n")
+            preamble = runtime / "modsecurity-crs-preamble.conf"
+            private_file(preamble, f'Include "{rule}"\n')
+            result = self.generate_engine_rules(root, "traefik")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            wrapper = Path(result.stdout.strip())
+            self.assertEqual(wrapper, runtime / "engine-rules.conf")
+            self.assertEqual(stat.S_IMODE(wrapper.stat().st_mode), 0o600)
+            kwargs = dict(framework_root=framework, source_root=source, runtime_root=runtime)
+            with mock.patch("modsecurity_test_framework.traefik_crs_identity.subprocess.run",
+                            return_value=SimpleNamespace(returncode=0)):
+                receipt = prepared_crs_identity(wrapper, **kwargs)
+                self.assertEqual([item["path"] for item in receipt["files"]],
+                                 [str(wrapper), str(preamble), str(rule)])
+                self.assertFalse(receipt["runtime_verified"])
+                foreign = root / "foreign.conf"
+                private_file(foreign, "SecRuleEngine Off\n")
+                private_file(preamble, f'Include "{foreign}"\n')
+                with self.assertRaisesRegex(ValueError, "escapes"):
+                    prepared_crs_identity(wrapper, **kwargs)
+                preamble.unlink()
+                preamble.symlink_to(rule)
+                with self.assertRaises(ValueError):
+                    prepared_crs_identity(wrapper, **kwargs)
+
+    def test_engine_wrapper_selection_preserves_other_connectors_and_refuses_reuse(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-wrapper-selection-") as temporary:
+            root = Path(temporary)
+            for connector in ("envoy", "lighttpd"):
+                with self.subTest(connector=connector):
+                    case_root = root / connector
+                    case_root.mkdir()
+                    result = self.generate_engine_rules(case_root, connector)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(Path(result.stdout.strip()), case_root / "run/engine-rules.conf")
+            traefik = root / "traefik"
+            traefik.mkdir()
+            first = self.generate_engine_rules(traefik, "traefik")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            wrapper = Path(first.stdout.strip())
+            before = wrapper.read_bytes()
+            reused = self.generate_engine_rules(traefik, "traefik")
+            self.assertNotEqual(reused.returncode, 0)
+            self.assertIn("refusing to overwrite engine rules", reused.stderr)
+            self.assertEqual(wrapper.read_bytes(), before)
+            wrapper.unlink()
+            target = traefik / "foreign.conf"
+            private_file(target, "preserve\n")
+            wrapper.symlink_to(target)
+            linked = self.generate_engine_rules(traefik, "traefik")
+            self.assertNotEqual(linked.returncode, 0)
+            self.assertIn("refusing to overwrite engine rules", linked.stderr)
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve\n")
+
     def run_upload_preparer(
         self, root: Path, connector: str, run_id: str, parent_sha: str, outcome: str
     ) -> subprocess.CompletedProcess[str]:
