@@ -859,15 +859,48 @@ class CompletionHTTPResponse(http.client.HTTPResponse):
         return b"".join(chunks)
 
 
-def require_response_socket_eof(completion_socket: socket.socket) -> None:
-    """Wait for a bounded actual peer close, without synthesizing native EOS."""
+class ResponseSocketEOFTimeout(RuntimeError):
+    """The response socket did not close within its allowed wait."""
+
+
+def receive_response_socket_eof(completion_socket: socket.socket) -> None:
+    """Require one actual peer EOF observation; only timeouts are retryable."""
 
     try:
         extra = completion_socket.recv(1)
+    except TimeoutError as exc:
+        raise ResponseSocketEOFTimeout("native response did not reach physical socket EOF") from exc
     except OSError as exc:
         raise RuntimeError("native response did not reach physical socket EOF") from exc
     if extra:
         raise RuntimeError("native response carried bytes beyond its declared body")
+
+
+def require_response_socket_eof(
+    completion_socket: socket.socket, *, deadline: float | None = None,
+) -> None:
+    """Observe real peer EOF on this socket within the existing request deadline."""
+
+    if deadline is None:
+        receive_response_socket_eof(completion_socket)
+        return
+    original_timeout = completion_socket.gettimeout()
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ResponseSocketEOFTimeout("native response did not reach physical socket EOF")
+            completion_socket.settimeout(
+                remaining if original_timeout is None else min(original_timeout, remaining)
+            )
+            try:
+                receive_response_socket_eof(completion_socket)
+                return
+            except ResponseSocketEOFTimeout:
+                if time.monotonic() >= deadline:
+                    raise
+    finally:
+        completion_socket.settimeout(original_timeout)
 
 
 def read_response_body(response: http.client.HTTPResponse) -> tuple[int, int]:
@@ -941,7 +974,7 @@ def request_through_traefik(
             completion_socket = connection.sock.dup()
             response = connection.getresponse()
             status, body_bytes = read_response_body(response)
-            require_response_socket_eof(completion_socket)
+            require_response_socket_eof(completion_socket, deadline=deadline)
             if status == expected_status:
                 return status, body_bytes
             last_error = RuntimeError(f"native router returned unexpected status {status}")
