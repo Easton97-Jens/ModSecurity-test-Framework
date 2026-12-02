@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 import os
 from unittest.mock import patch
-from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity, _read_regular
+from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity, _read_regular, _IncludeClosure
 
 
 class CrsIdentityTests(unittest.TestCase):
@@ -80,6 +80,40 @@ class CrsIdentityTests(unittest.TestCase):
                 foreign_entry.write_text(entry.read_text())
                 with self.assertRaises(ValueError):
                     prepared_crs_identity(foreign_entry, **kwargs)
+
+    def test_repeated_includes_read_each_unique_path_once(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            rule = root / "rule.conf"
+            rule.write_text("SecRuleEngine On\n")
+            nested = root / "nested.conf"
+            nested.write_text(f'Include "{rule}"\n' * 20)
+            entry = root / "entry.conf"
+            entry.write_text((f'Include "{nested}"\nInclude "{rule}"\n') * 20)
+            closure = _IncludeClosure((root,))
+            with patch("modsecurity_test_framework.traefik_crs_identity._read_regular", wraps=_read_regular) as read:
+                closure.visit(entry)
+                closure.visit(entry)
+            self.assertEqual(read.call_count, 3)
+            self.assertEqual([call.args[0] for call in read.call_args_list], [entry, nested, rule])
+            self.assertEqual(len(closure.files), 3)
+
+    def test_cycle_and_file_limit_are_rejected_before_another_content_read(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            entry = root / "entry.conf"
+            entry.write_text(f'Include "{entry}"\n')
+            closure = _IncludeClosure((root,))
+            with patch("modsecurity_test_framework.traefik_crs_identity._read_regular", wraps=_read_regular) as read:
+                with self.assertRaisesRegex(ValueError, "recursive CRS Include"):
+                    closure.visit(entry)
+            self.assertEqual(read.call_count, 1)
+            closure = _IncludeClosure((root,))
+            closure.visited = {root / f"rule-{index}.conf" for index in range(512)}
+            with patch("modsecurity_test_framework.traefik_crs_identity._read_regular", wraps=_read_regular) as read:
+                with self.assertRaisesRegex(ValueError, "bounded file count"):
+                    closure.visit(entry)
+            read.assert_not_called()
 
 
 if __name__ == "__main__":

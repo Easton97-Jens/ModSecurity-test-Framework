@@ -14,14 +14,18 @@ import subprocess
 MAX_RULE_BYTES = 8 * 1024 * 1024
 
 
-def _read_regular(path: Path, roots: tuple[Path, ...]) -> tuple[Path, bytes]:
-    """Read only a bounded file through a no-follow walk from an allowed root."""
+def _contained_path(path: Path, roots: tuple[Path, ...]) -> Path:
     if not path.is_absolute() or ".." in path.parts:
         raise ValueError("CRS include escapes the explicitly prepared roots")
     path = Path(os.path.abspath(path))
-    root = next((candidate for candidate in roots if path.is_relative_to(candidate)), None)
-    if root is None:
+    if not any(path.is_relative_to(root) for root in roots):
         raise ValueError("CRS include escapes the explicitly prepared roots")
+    return path
+
+
+def _read_regular(path: Path, roots: tuple[Path, ...]) -> tuple[Path, bytes]:
+    """Read only a bounded file through a no-follow walk from an allowed root."""
+    path = _contained_path(path, roots)
     descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
     try:
         # Walk the root too: swapping any parent for a symlink must not redirect
@@ -66,13 +70,14 @@ class _IncludeClosure:
         self.files = []
 
     def visit(self, path):
-        path, data = _read_regular(path, self.roots)
+        path = _contained_path(path, self.roots)
         if path in self.active:
             raise ValueError("recursive CRS Include")
         if path in self.visited:
             return
         if len(self.visited) >= 512:
             raise ValueError("CRS include closure exceeds bounded file count")
+        path, data = _read_regular(path, self.roots)
         self.visited.add(path)
         self.active.add(path)
         self.files.append({"path": str(path), "sha256": hashlib.sha256(data).hexdigest()})
