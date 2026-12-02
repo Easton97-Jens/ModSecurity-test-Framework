@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1611310aa087b79050ae147d952cb407e4350b9320cdc12b8f7bf93b4587a5ae",
+  "inventory_sha256": "203058b911de140c1b02fd64616c2c3029121974033d470a564d57630e615207",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8933,
+  "on_demand_definition_count": 8942,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12368,6 +12368,9 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_failure_origin_excludes_external_frames",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_normal_client_waits_for_server_eof_after_declared_body",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_physical_eof_timeout_and_extra_tail_are_failures",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_completion_timeout_waits_for_fin_on_same_request",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_completion_timeout_remains_bounded_by_request_deadline",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_completion_deadline_does_not_retry_extra_tail_or_reset",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_completion_duplicate_closes_when_response_setup_fails",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_unbuffered_chunked_response_handles_actual_short_reads",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_unbuffered_content_length_handles_actual_short_reads",
@@ -12418,7 +12421,7 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.NativeCanonicalRunIdentityTest.test_operator_run_id_is_passed_only_for_canonical_native_execution"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "60df5eda76322167f3d6125199ce95cac2da47460fde39989afd493798557a58"
+      "source_sha256": "e84fc639ba196b127b539ca6d2bdc14bd1376bb29c7fb69df5cfcd021aa7862c"
     },
     {
       "contains_selected_definitions": [],
@@ -12883,6 +12886,12 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_with_crs_no_mrts_runtime.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_remaining_snapshot_preserves_fresh_crs_run_roots",
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_non_crs_dispatch_keeps_component_snapshot_source_defaults",
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_fresh_crs_roots_do_not_bypass_component_snapshot_cache_binding",
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_fresh_crs_roots_do_not_bypass_component_snapshot_target_binding",
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_prepared_crs_refuses_a_missing_explicit_source",
+        "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_fresh_crs_caller_exports_the_prepared_roots",
         "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_traefik_generated_wrapper_is_inside_prepared_crs_identity",
         "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_engine_wrapper_selection_preserves_other_connectors_and_refuses_reuse",
         "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_failed_generic_runtime_retains_bounded_payload_free_receipt",
@@ -12964,7 +12973,7 @@
         "modsecurity_connector_tests.test_with_crs_no_mrts_runtime.WithCrsNoMrtsRuntimeContractTest.test_runner_prepares_crs_under_its_private_build_root"
       ],
       "source": "tests/test_with_crs_no_mrts_runtime.py",
-      "source_sha256": "1ca41d24a3352655f3c35ebaf4b54ff5b94035a70ff84993079d3fea901140d0"
+      "source_sha256": "aea22fce1b9d30612a0c11a03dc9be3219e5f3206260c3050c89ed183d49f63b"
     },
     {
       "contains_selected_definitions": [],
