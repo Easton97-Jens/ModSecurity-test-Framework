@@ -141,13 +141,25 @@ class H1ObserverProofTests(unittest.TestCase):
         with mock.patch.object(PROOF.socket, "create_connection", side_effect=ConnectionRefusedError):
             self.assertFalse(PROOF.record_readiness(21001, {}))
 
+    def test_request_exchange_closes_client_when_original_response_fails(self):
+        client = mock.Mock()
+        client.request.side_effect = OSError("incomplete original response")
+        operations = []
+        paths = {"target": "/target", "followup": "/followup"}
+        root = Path("unused-on-request-failure")
+        with mock.patch.object(PROOF, "H1Client", return_value=client), self.assertRaises(OSError):
+            PROOF.exchange_requests(21001, "phase4_safe", paths, root, operations)
+        client.close.assert_called_once_with()
+        self.assertEqual(operations, [])
+
     def test_foreign_duplicate_or_missing_original_owner_witnesses_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "phase4_safe"
             run, raw = self.fixture("phase4_safe", root)
             controls = []
             controls.append({**raw, "agent.log": raw["agent.log"].replace(b"lease=11", b"lease=12", 1)})
-            for lease in (b"0", b"00", b"12", b"18446744073709551615", b"18446744073709551616"):
+            for lease in (b"0", b"00", b"12", b"18446744073709551615", b"18446744073709551616",
+                          "١١".encode(), "１１".encode()):
                 controls.append({**raw, "agent.log": raw["agent.log"].replace(b"lease=11", b"lease=" + lease)})
             controls.append({**raw, "agent.log": raw["agent.log"]
                              + b"spop-h2-test: event=cleanup transaction_id=00000001-0000-4000-8000-000000000001 native_cleanup_returned=0 contract_cleared=0\n"})
@@ -225,16 +237,19 @@ class H1ObserverProofTests(unittest.TestCase):
             run, raw = self.fixture("phase3", root)
             cleanup = json.loads(raw["cleanup.json"])
             cleanup["upstream_stopped"] = False
+            changed = {**raw, "cleanup.json": encoded(cleanup)}
             with self.assertRaises(ValueError):
-                PROOF.validate_case("phase3", run, {**raw, "cleanup.json": encoded(cleanup)}, case_root=root)
+                PROOF.validate_case("phase3", run, changed, case_root=root)
             roles = json.loads(raw["roles.json"])
             roles["processes"]["agent"].update(pid=0, starttime="0")
+            changed = {**raw, "roles.json": encoded(roles)}
             with self.assertRaises(ValueError):
-                PROOF.validate_case("phase3", run, {**raw, "roles.json": encoded(roles)}, case_root=root)
+                PROOF.validate_case("phase3", run, changed, case_root=root)
 
     def test_retained_run_reopens_originals_and_rejects_resealed_semantic_corruption(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            framework = test_root()
             ids = {"parent_sha": "a" * 40, "framework_sha": "b" * 40}
             admission = {"producer_identity": "test_only_observer", "source_identities": ids,
                          "build_manifests": {name: {"path": str(root / (name + ".json")), "sha256": "0" * 64}
@@ -255,30 +270,34 @@ class H1ObserverProofTests(unittest.TestCase):
             path.write_bytes(encoded(receipt))
             with mock.patch.object(PROOF.PREPARED, "validate_observer_pair", return_value=admission), \
                     mock.patch.object(PROOF.evidence, "source_identities", return_value=ids):
-                result = PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
-                                            expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                expected_sha256 = PROOF.PREPARED.digest(path)
+                result = PROOF.validate_run(root, parent=root, framework=framework, run_id=run,
+                                            expected_receipt_sha256=expected_sha256)
                 self.assertEqual(len(result["results"]), 2)
                 wire = root / "phase4_safe/response-0.bin"
                 original_wire = wire.read_bytes()
                 wire.write_bytes(original_wire[:-1])
                 receipt["cases"]["phase4_safe"]["response-0.bin"] = PROOF.PREPARED.digest(wire)
                 path.write_bytes(encoded(receipt))
+                expected_sha256 = PROOF.PREPARED.digest(path)
                 with self.assertRaisesRegex(ValueError, "H1 body incomplete"):
-                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
-                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                    PROOF.validate_run(root, parent=root, framework=framework, run_id=run,
+                                       expected_receipt_sha256=expected_sha256)
                 wire.write_bytes(original_wire)
                 receipt["cases"]["phase4_safe"]["response-0.bin"] = PROOF.PREPARED.digest(wire)
                 native = root / "phase4_safe/native.log"
                 native.write_bytes(native.read_bytes() + b"modsecurity-htx-test: claim transaction_id=haproxy-htx-1 handle_sha256=" + b"3" * 64 + b"\n")
                 receipt["cases"]["phase4_safe"]["native.log"] = PROOF.PREPARED.digest(native)
                 path.write_bytes(encoded(receipt))
+                expected_sha256 = PROOF.PREPARED.digest(path)
                 with self.assertRaisesRegex(ValueError, "native HTX claim"):
-                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
-                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                    PROOF.validate_run(root, parent=root, framework=framework, run_id=run,
+                                       expected_receipt_sha256=expected_sha256)
 
     def test_fully_resealed_foreign_operation_port_and_technical_event_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            framework = test_root()
             ids = {"parent_sha": "a" * 40, "framework_sha": "b" * 40}
             admission = {"source_identities": ids, "build_manifests": {
                 name: {"path": str(root / (name + ".json")), "sha256": "0" * 64}
@@ -326,12 +345,13 @@ class H1ObserverProofTests(unittest.TestCase):
                 receipt["cases"]["phase4_safe"] = {name: PROOF.digest(value) for name, value in changed.items()}
                 path = root / "h1-observer.json"
                 path.write_bytes(encoded(receipt))
+                expected_sha256 = PROOF.PREPARED.digest(path)
                 with self.subTest(control=index), \
                         mock.patch.object(PROOF.PREPARED, "validate_observer_pair", return_value=admission), \
                         mock.patch.object(PROOF.evidence, "source_identities", return_value=ids), \
                         self.assertRaises(ValueError):
-                    PROOF.validate_run(root, parent=root, framework=test_root(), run_id=run,
-                                       expected_receipt_sha256=PROOF.PREPARED.digest(path))
+                    PROOF.validate_run(root, parent=root, framework=framework, run_id=run,
+                                       expected_receipt_sha256=expected_sha256)
 
     def test_ambiguous_h1_lengths_and_extra_bytes_fail(self):
         valid = b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx"
