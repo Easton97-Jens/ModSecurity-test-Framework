@@ -1053,6 +1053,7 @@ fi
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     "$PYTHON" "$TRANSPORT_ARTIFACT_WRITER" \
         --connector "$connector" \
+        --host-profile "$FULL_LIFECYCLE_HOST_PROFILE" \
         --run-id "$NO_CRS_RUN_ID" \
         --runtime-root "$CONNECTOR_RUN_ROOT" \
         --events "$NORMALIZED_EVENTS" \
@@ -1166,6 +1167,7 @@ fi
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     set -- \
         --connector "$connector" \
+        --host-profile "$FULL_LIFECYCLE_HOST_PROFILE" \
         --run-id "$NO_CRS_RUN_ID" \
         --runtime-root "$CONNECTOR_RUN_ROOT" \
         --config-source-root "$CONNECTOR_BUILD_ROOT" \

@@ -114,6 +114,10 @@ expected_full_lifecycle_target() {
 if [ "$stage" = no_crs_baseline ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     expected_profile=$(expected_full_lifecycle_profile "$connector")
     expected_target=$(expected_full_lifecycle_target "$connector")
+    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
+        expected_profile=classic-mrc1-response-observer
+        expected_target=full-lifecycle-traefik-mrc1
+    fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ] || \
        [ "$FULL_LIFECYCLE_EXECUTED_TARGET" != "$expected_target" ]; then
         echo "FAIL: full-lifecycle stage profile/target mismatch for $connector" >&2

@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8887,
+  "on_demand_definition_count": 8895,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12270,6 +12270,22 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_provenance.py",
       "source_sha256": "19a6bc6bc755deebc26dbbc3a3f8d8d9e75518e323ffa31a19197120cec0229e"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_stage_binding.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_exact_native_and_mrc1_stage_pairs_are_admitted",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_mixed_unknown_and_other_connector_pairs_are_rejected",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_empty_failed_stage_artifacts_keep_mrc1_identity",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_cli_writes_both_mrc1_sidecars_and_effective_config_with_same_identity",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_mrc1_barrier_records_keep_selected_host_identity",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_other_native_host_profile_identities_are_preserved",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_writer_refuses_unknown_and_cross_connector_profile",
+        "modsecurity_connector_tests.test_traefik_mrc1_stage_binding.Mrc1StageBindingTests.test_canonical_runner_passes_profile_to_transport_and_config_writers"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_stage_binding.py",
+      "source_sha256": "46ea97b27cf585e77280bde6e5abdc2925cbb6c842e40135814041e89fffae5a"
     },
     {
       "contains_selected_definitions": [],

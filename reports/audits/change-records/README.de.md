@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Klassische Traefik-MRC1-Stagebindung (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.de.md)
+
 - [Traefik-Sentinel-Lifecycle-Widersprüche (2026-12-02)](20261202-09-traefik-sentinel-conflicts.de.md)
 - [Private kanonische Traefik-Laufwurzeln (2026-12-02)](20261202-08-traefik-private-run-root.de.md)
 - [Traefik-H1-Auswahlregression (2026-12-02)](20261202-07-traefik-profile-assertions.de.md)

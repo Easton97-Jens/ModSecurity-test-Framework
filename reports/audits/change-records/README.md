@@ -13,6 +13,8 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Traefik classic MRC1 stage binding (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.md)
+
 - [Traefik sentinel lifecycle conflicts (2026-12-02)](20261202-09-traefik-sentinel-conflicts.md)
 - [Private Traefik canonical run roots (2026-12-02)](20261202-08-traefik-private-run-root.md)
 - [Traefik H1 selection regression assertions (2026-12-02)](20261202-07-traefik-profile-assertions.md)
