@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8898,
+  "on_demand_definition_count": 8902,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6668,6 +6668,18 @@
       ],
       "source": "tests/test_haproxy_spop_event_sink_failures.py",
       "source_sha256": "59ca7b1fdaaf931ddee4f19ab951fb429bfce080722dfaa6a7b7ad9557cc625c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_valid_originals_preserve_measured_and_missing_obligations",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_explicit_profile_hash_and_framework_are_required",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_foreign_transaction_handle_lease_rule_and_cleanup_fail",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_source_mismatch_and_changed_original_hash_fail"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
+      "source_sha256": "66e5ce5e44d105d6fca44fcd82fdf8434738d2d492a9051b6bfbf964e2c3d5c6"
     },
     {
       "contains_selected_definitions": [],
