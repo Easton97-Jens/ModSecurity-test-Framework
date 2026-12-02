@@ -205,7 +205,18 @@ runs:
       shell: bash -e {0}
       run: |
         set -euo pipefail
-        make "build-$CONNECTOR"
+        case "$CONNECTOR" in
+          lighttpd)
+            # The native plugin compiles against the source and build trees
+            # staged by prepare-lighttpd-runtime-build. Export them exactly as
+            # the runtime lifecycle does instead of relying on caller state.
+            sh -c '. "$1/ci/lib/common.sh" && lighttpd_build_paths >/dev/null && exec make build-lighttpd' \
+              sh "${FRAMEWORK_ROOT:?}"
+            ;;
+          *)
+            make "build-$CONNECTOR"
+            ;;
+        esac
 
     - name: Validate retained Envoy and Traefik configuration inputs
       if: ${{ fromJSON(inputs.caller-matrix).connector == 'envoy' || fromJSON(inputs.caller-matrix).connector == 'traefik' }}

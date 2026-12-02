@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a9bba76d854e8c521871955271d86d87eedf4ab41d429e912b00b343c31c7d79",
+  "inventory_sha256": "ae3c38bc3ac5e2f5f80ba880e9e0d0eaef75fbffeb6de35bae1ae19a561c27ce",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8825,
+  "on_demand_definition_count": 8828,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5438,6 +5438,7 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_exact_mapping_and_unknown_connector_rejection",
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_row_and_connector_checks_are_closed_without_capability_paths",
+        "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_not_applicable_row_admits_only_unasserted_phase4_outside_body_scope",
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_receipt_is_payload_free_and_bound_to_identity",
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_five_pass_results_create_result_only_summaries",
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_failed_canonical_validation_cannot_emit_pass_summary",
@@ -5446,7 +5447,7 @@
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_missing_or_extra_connector_directory_fails_closed"
       ],
       "source": "tests/test_five_connector_no_crs_profile.py",
-      "source_sha256": "036bc8e9ff8fa19bf2a93d9594f276a76fefba68f559ba5bbb2bf9b162324609"
+      "source_sha256": "8db26496a4ac4e3546f0175d8282e69c8489cae71153b6ae6a9236c4e7e9f904"
     },
     {
       "contains_selected_definitions": [],
@@ -13073,12 +13074,14 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_protected_runner_and_permission_changes_are_rejected",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_unknown_source_path_cannot_borrow_the_integration_authority",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendments_retain_exact_immutable_migration_anchors",
+        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_exports_staged_lighttpd_paths",
+        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_keeps_other_connectors_unchanged",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amended_source_cannot_return_to_baseline_without_diagnostics",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amendment_cannot_broaden_paths_or_change_security_boundaries",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "897766ef8f8d705931390da1bf783ba128809c4e717992f2210db2904392496f"
+      "source_sha256": "7ecff5d100cdd26b36c7c1986876bd2b4567ac9dc9bdc104d91fe39c0acf7b2a"
     },
     {
       "contains_selected_definitions": [],
