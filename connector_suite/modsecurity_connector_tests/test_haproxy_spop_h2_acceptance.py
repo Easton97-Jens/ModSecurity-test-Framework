@@ -8,6 +8,7 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from modsecurity_connector_tests.test_haproxy_h2_acceptance import complete_wire_fixture, cleanup_fixture
 
 PATH = Path(__file__).resolve().parents[1] / "adapters/haproxy/harness/haproxy_spop_h2_acceptance.py"
 SPEC = importlib.util.spec_from_file_location("spop_h2_acceptance", PATH)
@@ -66,7 +67,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                 ADAPTER.reserve_runtime_root(linked_child)
             self.assertFalse((candidate / "child").exists())
 
-    def fixture(self):
+    def fixture(self, case="allow"):
         access, native, agent, decisions, sent = [], [], [], [], []
         for index, (role, stream) in enumerate((("peer", 1), ("target", 3), ("followup", 5)), 1):
             transaction = f"{index:08x}-0000-4000-8000-000000000000"
@@ -88,15 +89,15 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
         upstream = {"first_byte_before_eos": True, "first_byte_observation": {"stream_id": 3, "wire_data_monotonic_ns": 20,
                     "monotonic_ns": 25, "target_eos_held": True, "target_eos_sent": False, "target_response_finished": False},
                     "paths": {"/acceptance/spop-allow/target": {"first_chunk_written_monotonic": 0.00000001, "released_monotonic": 0.00000003}}, "driver_error": None, "target_cleanup_before_peer_release": True, "all_cleanup_before_tls_close": True}
-        cleanup = {"verified": True, "socket_removed": True, "tls_removed": True}
-        return ["allow", wire, access, "\n".join(native), "\n".join(agent), decisions, upstream, cleanup]
+        complete_wire_fixture(wire, case, companion=True)
+        cleanup = cleanup_fixture(companion=True)
+        return [case, wire, access, "\n".join(native), "\n".join(agent), decisions, upstream, cleanup]
 
     def test_actual_three_role_cross_process_join(self):
         self.assertEqual(ADAPTER.validate_case(*self.fixture())["status"], "PASS")
 
     def test_early_spop_deny_retires_unclaimed_context_without_inventing_lease(self):
-        args = self.fixture()
-        args[0] = "phase1"
+        args = self.fixture("phase1")
         args[1]["body_bytes"]["3"] = 0
         args[1]["status"]["3"] = 403
         args[2][1]["status"] = 403
@@ -115,14 +116,13 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
 
     def test_owner_eos_rule_and_independent_host_action_are_required(self):
         for case, action in (("phase4_safe", "log_only"), ("phase4_strict", "abort_connection")):
-            args = self.fixture()
-            args[0] = case
+            args = self.fixture(case)
             args[1]["body_bytes"]["3"] = 45 if case == "phase4_safe" else 18
             owner = args[2][1]["spop_transaction_id"]
             args[4] += f"\nspop-h2-test: event=owner_eos transaction_id={owner} phase=4 rule_id=1100301 status=403 disruptive=1"
             args[3] += f"\nmodsecurity-htx: response-companion phase-4 intervention; transaction_id=haproxy-htx-2 rule_id= requested=deny host_action={action}"
             if case == "phase4_strict":
-                args[1]["terminal"]["3"] = {"type": 3, "reset_code": 8}
+                self.assertEqual(args[1]["terminal"]["3"]["reset_code"], 8)
             self.assertEqual(ADAPTER.validate_case(*args)["status"], "PASS")
             for old, new in (("rule_id=1100301", "rule_id=1100302"),
                              (f"transaction_id={owner} phase=4", "transaction_id=foreign phase=4"),
@@ -152,7 +152,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                     ADAPTER.validate_case(*args)
 
     def test_safe_requires_normal_eos_bodies_and_first_byte_barrier(self):
-        args = self.fixture(); args[0] = "phase4_safe"; args[1]["body_bytes"]["3"] = 45
+        args = self.fixture("phase4_safe")
         owner = args[2][1]["spop_transaction_id"]
         args[4] += f"\nspop-h2-test: event=owner_eos transaction_id={owner} phase=4 rule_id=1100301 status=403 disruptive=1"
         args[3] += "\nmodsecurity-htx: response-companion phase-4 intervention; transaction_id=haproxy-htx-2 rule_id= requested=deny host_action=log_only"

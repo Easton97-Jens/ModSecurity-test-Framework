@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json, read_text
 from tests.runners.native_h2_probe import WireClient, frame
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
-from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id
+from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 
 CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
 ACCESS_LOG = "access.log"
@@ -291,7 +291,8 @@ def _validate_stream_terminals(case, wire, selected, sent):
 
 def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup):
     require(case in CASES and len(access) == 3, "unknown case or incomplete native access")
-    require(cleanup.get("verified") is True and cleanup.get("socket_removed") is True and cleanup.get("tls_removed") is True, "cleanup failed")
+    validate_runtime_cleanup(cleanup, companion=True)
+    validate_response_wire(case, wire, companion=True)
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True, "TLS/H2 fallback")
     require(upstream.get("driver_error") is None, "upstream fixture failed")
     require(wire.get("tls_version") == "TLSv1.3", "unexpected TLS protocol")
@@ -414,6 +415,7 @@ def exercise(client, case, paths, upstream, wait, completed):
 def cleanup_native(client, error, upstream, processes, thread, thread_started, root, socket_path, socket_root, shared, port, agent_port):
     error = close_wire(client, error)
     upstream.release.set(); upstream.peer_release.set()
+    forced = False
     for _, process in reversed(processes):
         if process.poll() is None:
             process.terminate()
@@ -421,6 +423,7 @@ def cleanup_native(client, error, upstream, processes, thread, thread_started, r
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             process.kill(); process.wait(timeout=3)
+            forced = True
             error = error or "native host forced shutdown"
     if thread_started:
         upstream.shutdown()
@@ -435,6 +438,8 @@ def cleanup_native(client, error, upstream, processes, thread, thread_started, r
     cleanup = {"verified": all(process.poll() is not None for _, process in processes) and not thread.is_alive()
                and not shared.HOST.listener_open(port) and not shared.HOST.listener_open(agent_port),
                "process_returncodes": {name: process.returncode for name, process in processes},
+               "forced_kill": forced, "upstream_stopped": not thread.is_alive(),
+               "listeners_closed": not shared.HOST.listener_open(port) and not shared.HOST.listener_open(agent_port),
                "socket_removed": not socket_path.exists(), "tls_removed": not any((root / name).exists() for name in (TLS_PEM, TLS_CERTIFICATE, "tls.key"))}
     upstream.proof["driver_error"] = error or upstream.proof["driver_error"]
     write(root / "cleanup.json", cleanup)

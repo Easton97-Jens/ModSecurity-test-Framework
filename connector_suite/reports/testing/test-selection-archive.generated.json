@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8839,
+  "on_demand_definition_count": 8841,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6060,7 +6060,7 @@
         "modsecurity_connector_tests.test_haproxy_h2_acceptance.ArtifactAdmissionTests.test_symlink_binary_fails_even_with_matching_bytes"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_acceptance.py",
-      "source_sha256": "1be664fcd982a2570a17d2d59f18cccf76d4e45e567acd1ca68fd162d193b989"
+      "source_sha256": "0e813fd018f91e196c17d0c41e306044b0e0c65a6aa3eba16588b9972baa0b42"
     },
     {
       "contains_selected_definitions": [],
@@ -6069,12 +6069,14 @@
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_closed_original_proofs_and_schema_for_both_profiles",
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_run_profile_source_and_receipt_authority_cannot_be_substituted",
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_resealed_wire_cleanup_and_effective_inputs_still_fail",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_resealed_entity_and_end_stream_corruption_rejected_for_both_profiles",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_resealed_cleanup_label_cannot_override_real_process_facts",
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_symlink_missing_and_oversize_evidence_rejected",
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_changed_binary_and_manifest_not_trusted",
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_duplicate_foreign_cases_and_json_fail_closed"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_bundle.py",
-      "source_sha256": "c34e796cfa990a5a7caf4e44b10893561fec3c24431c6892ec7c2ccaccfd09c1"
+      "source_sha256": "6c985da61c0392ca60f84a1e6b85d6fe501b25c5083abb9b4956f680c846d1ec"
     },
     {
       "contains_selected_definitions": [],
@@ -6642,7 +6644,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h2_acceptance.SPOPHTTP2AcceptanceTests.test_protocol_status_foreign_transactions_and_late_cleanup_fail_closed"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h2_acceptance.py",
-      "source_sha256": "5f58919bf688e259ab1af6ee572e9412992ba69aefc61c75b8985e3670cdc927"
+      "source_sha256": "e25e73a5d497b31430e3f8d8d69077c4507ab764e23aa4fd29fbd0bd9998127a"
     },
     {
       "contains_selected_definitions": [],

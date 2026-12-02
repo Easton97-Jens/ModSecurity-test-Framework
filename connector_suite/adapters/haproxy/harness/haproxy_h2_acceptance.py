@@ -17,7 +17,7 @@ import threading
 import time
 
 from modsecurity_test_framework.connector_context import load_source
-from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id
+from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
@@ -307,7 +307,8 @@ def validate_rule_decisions(case, common, selected, sent, native_text):
 
 def validate_case(case, wire, access, native_text, common, upstream, cleanup, run_id):
     require(case in CASES, "unknown case")
-    require(cleanup.get("verified") is True and cleanup.get("tls_removed") is True, "cleanup failed")
+    validate_runtime_cleanup(cleanup)
+    validate_response_wire(case, wire)
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True, "H2 TLS fallback")
     require(upstream.get("driver_error") is None, "upstream driver error")
     selected = select_native_transactions(case, access, native_text, run_id)
@@ -362,6 +363,9 @@ def finish_runtime(client, upstream, process, thread, thread_started, port, role
         thread.join(timeout=3)
     (root / TLS_COMBINED).unlink(missing_ok=True)
     cleanup = {"verified": bool(roles) and not (forced or children_forced or running or thread.is_alive() or HOST.listener_open(port)),
+               "process_returncodes": {"haproxy": process.returncode if process is not None else None},
+               "forced_kill": forced or children_forced,
+               "listeners_closed": not HOST.listener_open(port),
                "master_stopped": process is None or process.poll() is not None,
                "bound_workers_running": running, "upstream_stopped": not thread.is_alive(),
                "tls_removed": not any((root / name).exists() for name in (TLS_COMBINED, "tls.key", TLS_CERTIFICATE))}

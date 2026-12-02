@@ -21,7 +21,7 @@ Framework-eigene native HTX- und SPOP+HTX-H2-Harnesses, neuer Bundle-Producer/-V
 
 ## Akzeptanzkriterien
 
-Eine terminale ausgewählte H2-Route versiegelt nach Cleanup ihre ursprüngliche begrenzte Evidenz. Die Validierung bindet exakten Run, logisches Profil, Parent-/Framework-/MRTS-/Gitlink-Tupel, Quellen-/Build-/Binär-/Library-Identität, wirksame Regeln/Konfiguration und fallbezogene Wire-/Access-/Native-/Upstream-/Prozess-/Cleanup-Belege. Erneutes Öffnen muss die bestehenden Routensemantik-Validatoren wiederholen. Fehlende, fremde, veränderte, doppelte oder unsichere Evidenz scheitert. Keine generische Katalogbehauptung wird promoviert.
+Eine terminale ausgewählte H2-Route versiegelt nach Cleanup ihre ursprüngliche begrenzte Evidenz. Die Validierung bindet exakten Run, logisches Profil, Parent-/Framework-/MRTS-/Gitlink-Tupel, Quellen-/Build-/Binär-/Library-Identität, wirksame Regeln/Konfiguration und fallbezogene Wire-/Access-/Native-/Upstream-/Prozess-/Cleanup-Belege. Erneutes Öffnen muss die bestehenden Routensemantik-Validatoren wiederholen. Fehlende, fremde, veränderte, doppelte oder unsichere Evidenz scheitert. Keine generische Katalogbehauptung wird promoviert. Vollständige feste Antwortentities verlangen exakte Bytezahlen/SHA256, passende ursprüngliche DATA-Frame-Bytebilanzen und übereinstimmende END_STREAM-/RST-Terminals für Ziel, Nachbar und Folgeanfrage. Cleanup verlangt geschlossene Fakten und erfolgreiche tatsächliche Prozessrückgaben, nicht nur verified=true.
 
 ## Untersuchte Alternativen
 
@@ -37,11 +37,11 @@ Beide HAProxy-H2-Python-Treiber, modsecurity_test_framework/haproxy_h2_bundle.py
 
 ## Befehle und Ergebnisse
 
-Die RTK-geführte fokussierte Unittest-Auswahl bestand31 Tests (6neue Bundle- und25bestehende Adaptertests) mit Exit0. Sie prüft Bundlemodul und bestehende native HTX-/SPOP-H2-Adapter mit bestehendem Framework-Interpreter sowie externen temporären und Ausgabewurzeln. Korruptionskontrollen prüfen Quellen-/Run-/Profil-/Receipt-Austausch, neu versiegelte falsche Wire-/Cleanup-/Rollen-/Konfigurationsbelege, veränderte Artefakte, fehlende/Symlink-/übergroße Evidenz, fremde Fälle und doppelte/nichtfinite JSON-Werte. Native Bindungs-/Archiv- und Dokumentationskommandos werden mit tatsächlichen terminalen Ergebnissen im externen Taskbericht unter chat05-h2-bundle-20261202 festgehalten. Lokaler Sonar-Scan/Hook entfällt gemäß ausdrücklicher Nutzerausnahme.
+Die RTK-geführte fokussierte Unittest-Auswahl bestand33 Tests (8neue Bundle- und25bestehende Adaptertests) mit Exit0. Sie prüft Bundlemodul und bestehende native HTX-/SPOP-H2-Adapter mit bestehendem Framework-Interpreter sowie externen temporären und Ausgabewurzeln. Korruptionskontrollen prüfen Quellen-/Run-/Profil-/Receipt-Austausch, neu versiegelte falsche Wire-/Cleanup-/Rollen-/Konfigurationsbelege, veränderte Artefakte, fehlende/Symlink-/übergroße Evidenz, fremde Fälle und doppelte/nichtfinite JSON-Werte. Native Bindungs-/Archiv- und Dokumentationskommandos werden mit tatsächlichen terminalen Ergebnissen im externen Taskbericht unter chat05-h2-bundle-20261202 festgehalten. Lokaler Sonar-Scan/Hook entfällt gemäß ausdrücklicher Nutzerausnahme.
 
 ## Sicherheitsauswirkung
 
-Keine Entscheidung, Lebensdauer, Hostaktion oder Abbruchbehandlung wird ersetzt. Ursprüngliche native Bytes und unabhängig abgeleitete Hostfakten bleiben getrennt. SPOP-P4-Strict verwendet beobachteten nativen Owner-EOS samt Handle/Lease und tatsächlichem Wire-Reset; keine fehlende weitergeleitete RuleID oder Common-OUTCOME wird erfunden. Evidenz- und Prozessidentitätsgates werden verstärkt.
+Keine Entscheidung, Lebensdauer, Hostaktion oder Abbruchbehandlung wird ersetzt. Ursprüngliche native Bytes und unabhängig abgeleitete Hostfakten bleiben getrennt. SPOP-P4-Strict verwendet beobachteten nativen Owner-EOS samt Handle/Lease und tatsächlichem Wire-Reset; keine fehlende weitergeleitete RuleID oder Common-OUTCOME wird erfunden. Evidenz- und Prozessidentitätsgates werden verstärkt. Die unabhängige Prüfung reproduzierte nach Neuversiegelung akzeptierte gekürzte/nicht beendete Allow-Entities und widersprüchliche Cleanup-Fakten. Der Folgefix lehnt beides für beide Profile ab; Fixturehashes und vollständige ursprüngliche Terminalframes sind Pflicht, und Master-/Worker-/Upstream-/Listener-/Socket-Ende, kein erzwungenes Kill und exakte erfolgreiche Owner-Rückgaben müssen übereinstimmen.
 
 ## Dokumentation und Runtime-Evidenz
 

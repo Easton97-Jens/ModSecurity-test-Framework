@@ -156,9 +156,21 @@ class H2BundleTests(unittest.TestCase):
         data = json.loads(path.read_text()); mutate(data); self.write(path, data)
 
     def reseal(self, root):
-        def update(data):
-            data["cases"]["allow"]["evidence_sha256"] = bundle.case_evidence_hashes(root / "allow", data["profile"])
-        self.receipt(root, update)
+        # Update every derived label/hash as a caller regenerating a bundle
+        # would. Rejection must come from reopened semantics, not stale hashes.
+        case = root / "allow"
+        receipt = json.loads((root / bundle.RECEIPT).read_text())
+        hashes = bundle.case_evidence_hashes(case, receipt["profile"])
+        record = json.loads((case / "result.json").read_text())
+        record["sha256"] = hashes
+        self.write(case / "result.json", record)
+        report = json.loads((root / "report.json").read_text())
+        report["results"] = [record if row["case_id"] == record["case_id"] else row for row in report["results"]]
+        self.write(root / "report.json", report)
+        receipt["cases"]["allow"] = {"evidence_sha256": hashes,
+                                     "result_sha256": bundle.digest((case / "result.json").read_bytes())}
+        receipt["report_sha256"] = bundle.digest((root / "report.json").read_bytes())
+        self.write(root / bundle.RECEIPT, receipt)
 
     def test_closed_original_proofs_and_schema_for_both_profiles(self):
         schema = json.loads((self.framework / "tests/schemas/haproxy-h2-bundle.schema.json").read_text())
@@ -207,6 +219,55 @@ class H2BundleTests(unittest.TestCase):
         path = root / "allow/haproxy.cfg";old=path.read_text();path.write_text(old.replace("phase4-mode safe", "phase4-mode strict"));self.reseal(root)
         with self.assertRaisesRegex(ValueError, "effective H2"):
             self.validate(root)
+
+    def test_resealed_entity_and_end_stream_corruption_rejected_for_both_profiles(self):
+        def unterminated(value):
+            for row in value["terminal"].values():
+                row["flags"] = 0
+            for row in value["frames"]:
+                if row.get("type") in (0, 1):
+                    row["flags"] = 0
+        mutations = {
+            "target_truncated": lambda value: value["body_bytes"].update({"3": 1}),
+            "peer_truncated": lambda value: value["body_bytes"].update({"1": 1}),
+            "followup_truncated": lambda value: value["body_bytes"].update({"5": 1}),
+            "wrong_complete_entity": lambda value: value["body_sha256"].update({"3": "0" * 64}),
+            "missing_end_stream": unterminated,
+            "terminal_not_original_frame": lambda value: value["frames"][-1].update(flags=0),
+            "data_counter_disagrees": lambda value: value["frames"][0].update(size=1),
+            "data_after_terminal": lambda value: value["frames"].append({"type": 0, "stream_id": 5, "size": 0, "flags": 0}),
+        }
+        for profile in bundle.PROFILES:
+            root = self.fixture(profile);path = root / "allow/wire.json";original = path.read_bytes()
+            for label, mutate in mutations.items():
+                with self.subTest(profile=profile, mutation=label):
+                    value = json.loads(original);mutate(value);self.write(path, value);self.reseal(root)
+                    with self.assertRaises(ValueError):
+                        self.validate(root, profile)
+                    path.write_bytes(original);self.reseal(root)
+
+    def test_resealed_cleanup_label_cannot_override_real_process_facts(self):
+        for profile in bundle.PROFILES:
+            root = self.fixture(profile);path = root / "allow/cleanup.json";original = path.read_bytes()
+            mutations = {"upstream_live": lambda value: value.update(upstream_stopped=False),
+                         "listener_live": lambda value: value.update(listeners_closed=False),
+                         "forced_shutdown": lambda value: value.update(forced_kill=True),
+                         "missing_returncode": lambda value: value["process_returncodes"].update(haproxy=None),
+                         "failed_returncode": lambda value: value["process_returncodes"].update(haproxy=1),
+                         "forced_returncode": lambda value: value["process_returncodes"].update(haproxy=-9),
+                         "unknown_field": lambda value: value.update(foreign=True)}
+            if profile == "haproxy_htx_h2":
+                mutations.update(master_live=lambda value: value.update(master_stopped=False),
+                                 workers_live=lambda value: value.update(bound_workers_running=[99999]))
+            else:
+                mutations.update(agent_failed=lambda value: value["process_returncodes"].update(agent=1),
+                                 socket_live=lambda value: value.update(socket_removed=False))
+            for label, mutate in mutations.items():
+                with self.subTest(profile=profile, mutation=label):
+                    value=json.loads(original);mutate(value);self.write(path, value);self.reseal(root)
+                    with self.assertRaises(ValueError):
+                        self.validate(root, profile)
+                    path.write_bytes(original);self.reseal(root)
 
     def test_symlink_missing_and_oversize_evidence_rejected(self):
         root = self.fixture();path=root / "allow/wire.json";backup=path.with_name("wire-backup.json");path.rename(backup);path.symlink_to(backup.name)

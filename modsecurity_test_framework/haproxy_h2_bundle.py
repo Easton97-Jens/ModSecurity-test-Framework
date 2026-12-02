@@ -106,6 +106,94 @@ def validate_run_id(run_id):
     return run_id
 
 
+
+def validate_runtime_cleanup(cleanup, *, companion=False):
+    """Require the original cleanup facts, not a contradictory PASS label."""
+    common = {"verified", "tls_removed", "process_returncodes", "forced_kill", "upstream_stopped", "listeners_closed"}
+    expected = common | ({"socket_removed"} if companion else {"master_stopped", "bound_workers_running"})
+    require(isinstance(cleanup, dict) and set(cleanup) == expected, "closed real cleanup fields required")
+    require(all(cleanup.get(name) is True for name in ("verified", "tls_removed", "upstream_stopped", "listeners_closed"))
+            and cleanup.get("forced_kill") is False, "cleanup fact contradicts successful shutdown")
+    codes = cleanup.get("process_returncodes")
+    require(isinstance(codes, dict) and set(codes) == ({"haproxy", "agent"} if companion else {"haproxy"})
+            and all(type(value) is int for value in codes.values())
+            and codes["haproxy"] in (0, -15), "native process returncode missing or failed")
+    if companion:
+        require(codes["agent"] == 0 and cleanup.get("socket_removed") is True, "SPOP owner/socket cleanup failed")
+    else:
+        require(cleanup.get("master_stopped") is True and cleanup.get("bound_workers_running") is False,
+                "native master/worker cleanup incomplete")
+
+
+def expected_response_entity(case, *, companion=False):
+    prefix = b"acceptance-prefix-"
+    if case in ("phase1", "phase2") and companion:
+        return b""
+    if case in ("phase1", "phase2", "phase3"):
+        # Pinned HAProxy 3.2.26 default 403 entity (src/http.c HTTP_ERR_403).
+        return b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
+    if case == "phase4_safe":
+        return prefix + b"no-crs-response-body-marker"
+    if case in ("phase4_strict", "client_cancel", "upstream_reset"):
+        return prefix
+    require(case == "allow", "unknown H2 entity contract")
+    return prefix + b"complete"
+
+
+def _wire_stream_entity(wire, stream, entity):
+    bodies, hashes = wire.get("body_bytes", {}), wire.get("body_sha256", {})
+    size = bodies.get(str(stream), 0)
+    require(type(size) is int and size == len(entity), "wire response entity is missing/truncated/oversized")
+    observed_hash = hashes.get(str(stream))
+    require(observed_hash == digest(entity) if entity else observed_hash in (None, digest(b"")),
+            "wire response entity digest mismatch")
+    frames = [row for row in wire.get("frames", []) if row.get("stream_id") == stream]
+    data = [row for row in frames if row.get("type") == 0]
+    require(all(type(row.get("size")) is int and 0 <= row["size"] <= 65536
+                and type(row.get("flags")) is int and not row["flags"] & 8 for row in data),
+            "invalid/padded DATA outside closed native fixture contract")
+    require(sum(row["size"] for row in data) == size, "wire DATA frames disagree with entity counter")
+    return frames
+
+
+def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False):
+    terminal = wire.get("terminal", {}).get(str(stream))
+    actual = [row for row in frames if row.get("type") == 3
+              or row.get("type") in (0, 1) and type(row.get("flags")) is int and row["flags"] & 1]
+    if cancelled and terminal is None:
+        require(not actual, "cancelled target has an undeclared server terminal")
+        return
+    require(isinstance(terminal, dict) and len(actual) == 1 and terminal == actual[0],
+            "wire terminal lacks exactly one matching END_STREAM/RST frame")
+    if reset or cancelled:
+        require(terminal.get("type") == 3 and terminal.get("reset_code") == 8, "actual target RST_STREAM8 required")
+    else:
+        require(terminal.get("type") in (0, 1) and type(terminal.get("flags")) is int and terminal["flags"] & 1,
+                "complete response requires END_STREAM")
+    end = frames.index(terminal)
+    require(not any(row.get("type") in (0, 1, 3) for row in frames[end + 1:]), "response frames follow its terminal")
+
+
+def validate_response_wire(case, wire, *, companion=False):
+    """Bind complete fixture entities and terminals to original H2 frames."""
+    require(case in CASES, "unknown H2 wire case")
+    for key in ("body_bytes", "body_sha256", "terminal"):
+        require(isinstance(wire.get(key), dict) and set(wire[key]) <= {"1", "3", "5"}, "foreign wire response stream")
+    require(isinstance(wire.get("frames"), list) and len(wire["frames"]) <= 8192
+            and all(isinstance(row, dict) and (type(row.get("type")) is int or row.get("type") == "client_rst_stream")
+                    and type(row.get("stream_id")) is int
+                    and row["stream_id"] in (0, 1, 3, 5) for row in wire["frames"]), "foreign/malformed wire frame stream")
+    for stream in (1, 3, 5):
+        entity = expected_response_entity(case, companion=companion) if stream == 3 else b"acceptance-prefix-complete"
+        frames = _wire_stream_entity(wire, stream, entity)
+        _wire_stream_terminal(wire, stream, frames,
+                              reset=stream == 3 and case in ("phase4_strict", "upstream_reset"),
+                              cancelled=stream == 3 and case == "client_cancel")
+    if case == "client_cancel":
+        cancellations = [row for row in wire["frames"] if row.get("type") == "client_rst_stream"]
+        require(len(cancellations) == 1 and cancellations[0].get("stream_id") == 3
+                and cancellations[0].get("reset_code") == 8, "one actual target client reset8 required")
+
 def _revision(root, selector):
     return subprocess.check_output(["rtk", "bypass", "git", "-C", str(root), "rev-parse", selector], text=True).strip()
 

@@ -21,7 +21,7 @@ Framework-owned native HTX and SPOP+HTX H2 harnesses, new bundle producer/valida
 
 ## Acceptance criteria
 
-A terminal selected H2 route seals its original bounded evidence after cleanup. Validation binds exact run, logical profile, Parent/Framework/MRTS/gitlink tuple, source/build/binary/library identity, effective rules/configuration and per-case wire/access/native/upstream/process/cleanup records. Reopening must repeat the existing route-owned semantic validators. Missing, foreign, modified, duplicated or unsafe evidence fails. No generic catalog claim is promoted.
+A terminal selected H2 route seals its original bounded evidence after cleanup. Validation binds exact run, logical profile, Parent/Framework/MRTS/gitlink tuple, source/build/binary/library identity, effective rules/configuration and per-case wire/access/native/upstream/process/cleanup records. Reopening must repeat the existing route-owned semantic validators. Missing, foreign, modified, duplicated or unsafe evidence fails. No generic catalog claim is promoted. Complete fixed response entities require exact byte counts/SHA256, original DATA-frame byte agreement and matching END_STREAM/RST terminals for target, peer and followup. Cleanup requires closed factual fields and successful real process returncodes, not only verified=true.
 
 ## Alternatives considered
 
@@ -37,11 +37,11 @@ Both HAProxy H2 Python drivers, modsecurity_test_framework/haproxy_h2_bundle.py,
 
 ## Commands and results
 
-The RTK-wrapped focused unittest selection passed31 tests (6new bundle tests and25existing adapter tests) with exit0. It covers the bundle module and existing native HTX/SPOP H2 adapters, using the established Framework interpreter and external temporary/output roots. Corruption controls cover source/run/profile/receipt substitution, resealed bad wire/cleanup/roles/configuration, changed artifact, missing/symlink/oversize evidence, foreign cases and duplicate/nonfinite JSON. Native binding/archive and documentation commands are recorded with actual terminal results in the external task report under chat05-h2-bundle-20261202. No local Sonar scan/hook is run under the user's explicit exception.
+The RTK-wrapped focused unittest selection passed33 tests (8new bundle tests and25existing adapter tests) with exit0. It covers the bundle module and existing native HTX/SPOP H2 adapters, using the established Framework interpreter and external temporary/output roots. Corruption controls cover source/run/profile/receipt substitution, resealed bad wire/cleanup/roles/configuration, changed artifact, missing/symlink/oversize evidence, foreign cases and duplicate/nonfinite JSON. Native binding/archive and documentation commands are recorded with actual terminal results in the external task report under chat05-h2-bundle-20261202. No local Sonar scan/hook is run under the user's explicit exception.
 
 ## Security impact
 
-No decision, lifetime, host action or cancellation behavior is replaced. Original native bytes and independently derived host facts stay distinct. SPOP P4 Strict uses observed native owner-EOS plus handle/lease and actual wire reset; no omitted forwarded RuleID or Common OUTCOME is invented. Evidence and process identity gates are strengthened.
+No decision, lifetime, host action or cancellation behavior is replaced. Original native bytes and independently derived host facts stay distinct. SPOP P4 Strict uses observed native owner-EOS plus handle/lease and actual wire reset; no omitted forwarded RuleID or Common OUTCOME is invented. Evidence and process identity gates are strengthened. Independent review reproduced truncated/unterminated Allow entities and contradictory cleanup facts being accepted after resealing. The follow-up rejects both for both profiles; fixture digests and complete original terminal frames are required, and master/worker/upstream/listener/socket shutdown, no forced kill and exact successful owner returncodes must agree.
 
 ## Documentation and runtime evidence
 
