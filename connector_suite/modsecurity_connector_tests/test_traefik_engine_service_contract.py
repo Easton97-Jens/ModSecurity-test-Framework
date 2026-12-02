@@ -17,6 +17,55 @@ COMMON_RUNTIME = (
 
 
 class TraefikEngineServiceContractTest(unittest.TestCase):
+    def test_operator_run_id_validation_executes_in_c17_harness(self):
+        compiler = shutil.which("cc")
+        if compiler is None:
+            self.skipTest("requires a C compiler")
+        harness = r'''
+#define _POSIX_C_SOURCE 200809L
+#define main traefik_engine_service_program_main
+#include "__ENGINE_SOURCE__"
+#undef main
+#include <assert.h>
+int main(void)
+{
+    char boundary[130];
+    const char *invalid[] = {"", "bad/run", "bad run", "bad\nrun", "bad\rrun", "bad\trun", "\xc3\xa4"};
+    assert(traefik_engine_valid_run_id("aA0._:-") == 1);
+    assert(traefik_engine_valid_run_id(NULL) == 0);
+    memset(boundary, 'a', 128U); boundary[128] = '\0';
+    assert(traefik_engine_valid_run_id(boundary) == 1);
+    boundary[128] = 'a'; boundary[129] = '\0';
+    assert(traefik_engine_valid_run_id(boundary) == 0);
+    for (size_t i = 0; i < sizeof(invalid)/sizeof(invalid[0]); ++i)
+        assert(traefik_engine_valid_run_id(invalid[i]) == 0);
+    char *valid[] = {"engine", "--serve", "--config", "/config", "--socket", "/socket", "--run-id", "task-run.1"};
+    traefik_engine_cli_options options = {0};
+    assert(traefik_engine_parse_cli(8, valid, &options) == 1);
+    assert(strcmp(options.run_id, "task-run.1") == 0);
+    char *duplicate[] = {"engine", "--run-id", "first", "--run-id", "second"};
+    memset(&options, 0, sizeof(options));
+    assert(traefik_engine_parse_cli(5, duplicate, &options) == 0);
+    char *missing[] = {"engine", "--run-id"};
+    memset(&options, 0, sizeof(options));
+    assert(traefik_engine_parse_cli(2, missing, &options) == 0);
+    char *bad[] = {"engine", "--run-id", "bad/run"};
+    memset(&options, 0, sizeof(options));
+    assert(traefik_engine_parse_cli(3, bad, &options) == 0);
+    return 0;
+}
+'''.replace("__ENGINE_SOURCE__", str(source_path('connectors/traefik/src/traefik_engine_service.c', root=ROOT)))
+        with tempfile.TemporaryDirectory(prefix="traefik-runid-test-") as temporary:
+            source, binary = Path(temporary) / "runid.c", Path(temporary) / "runid"
+            source.write_text(harness)
+            result = subprocess.run([compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
+                "-Wno-unused-function", "-ffunction-sections", "-fdata-sections", "-I", str(ROOT),
+                "-I", str(source_path('common/include', root=ROOT)), "-pthread", str(source),
+                "-Wl,--gc-sections", "-o", str(binary)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=5)
+            self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_frame_input_uses_one_nonblocking_monotonic_deadline(self):
         self.assertIn("clock_gettime(CLOCK_MONOTONIC, &deadline)", SOURCE)
         self.assertIn("recv(socket_fd, data + offset, size - offset,\n            MSG_DONTWAIT)", SOURCE)

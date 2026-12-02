@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Nativer Traefik-P4-Allow-Nachweis (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.de.md)
 - [Traefik-H2-Responsepolicy-Fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.de.md)
 - [Vertrauenswürdige Traefik-MRC1-Provenienz (2026-12-02)](20261202-02-traefik-mrc1-provenance.de.md)
 - [Kanonische Traefik-Evidenz vorbereiten (2026-12-02)](20261202-01-traefik-canonical-evidence.de.md)

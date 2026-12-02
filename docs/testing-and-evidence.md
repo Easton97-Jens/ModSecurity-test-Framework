@@ -199,7 +199,8 @@ The opt-in Traefik H1 selections are `traefik_native_h1_v1` for the
 `classic-mrc1-response-observer`. Both require Traefik `full_lifecycle`,
 `no_crs_baseline`, and downstream `http1`. They select Allow, P1 header deny,
 P2 body deny, P3 response-header deny, and Safe late P4 log-only; Native also
-selects the alternative HTTP status case, giving six and five obligations.
+selects the alternative HTTP status case and the positive P4 body sentinel,
+giving seven and five obligations.
 Use `ON_DEMAND_TESTS=1 NO_CRS_SELECTION_PROFILE=traefik_native_h1_v1` with
 `full-lifecycle-traefik-native`; `full-lifecycle-traefik-mrc1` selects its own
 profile and Safe mode. These commands remain specialist runs outside the
@@ -210,10 +211,15 @@ verified response, bound to run, Parent source revision, case, request and
 transaction. The fixed-path stager relocates the observation/event references;
 the collector requires matching identities and structured rule/phase events for
 event-backed claims. Partial traffic remains visible after a later failure.
-Summary fields alone do not promote capabilities. The positive P4 body sentinel
-has audit/wire diagnostics but lacks the required structured non-disruptive host
-event, so its row remains explicitly nonpromoting and outside the named core
-selections. A scoped core PASS cannot establish the complete Traefik catalog,
+Summary fields alone do not promote capabilities. Native passes the selected run ID
+through the engine's operator-owned `--run-id` option. This requires the paired
+Parent implementation supporting that option; older Parents fail closed. For
+the positive P4 sentinel, fixed audit/base-rule/overlay snapshots and hashes must
+join exactly one audit match to native P4 completion and normal cleanup of the
+same run and transaction, plus the complete real client entity and keepalive
+follow-up. The supplementary `native_audit_rule_match` projection identifies its
+audit origin and preserves the native events. MRC1's sentinel remains diagnostic.
+A scoped core PASS cannot establish the complete Traefik catalog,
 H2 acceptance, or a nonempty P4 body deny before commit. The current progressive
 Native route commits before P4 at EOS; that precommit capability remains unqualified.
 

@@ -215,7 +215,8 @@ Hostprofil `native-middleware` und `traefik_mrc1_h1_v1` für
 `classic-mrc1-response-observer`. Beide verlangen Traefik `full_lifecycle`,
 `no_crs_baseline` und Downstream `http1`. Sie wählen Allow, P1-Header-Deny,
 P2-Body-Deny, P3-Response-Header-Deny und spätes P4-Log-only in Safe; Native
-wählt zusätzlich den alternativen HTTP-Statusfall, also sechs bzw. fünf Pflichten.
+wählt zusätzlich den alternativen HTTP-Statusfall und den positiven P4-Body-Sentinel,
+also sieben bzw. fünf Pflichten.
 `ON_DEMAND_TESTS=1 NO_CRS_SELECTION_PROFILE=traefik_native_h1_v1` zusammen mit
 `full-lifecycle-traefik-native` verwenden; `full-lifecycle-traefik-mrc1` wählt
 sein eigenes Profil und Safe. Diese Befehle bleiben Spezialistenläufe außerhalb
@@ -227,10 +228,16 @@ Fall, Request und Transaktion. Der Stager verlagert die festen Beobachtungs-/
 Eventreferenzen; der Collector verlangt passende Identitäten und strukturierte
 Regel-/Phasenevents für eventgestützte Aussagen. Teiltraffic bleibt nach einem
 späteren Fehler sichtbar. Summaryfelder allein promovieren keine Fähigkeiten.
-Der positive P4-Body-Sentinel hat Audit-/Wire-Diagnosen, aber kein erforderliches
-strukturiertes nicht disruptives Hostevent. Seine Zeile bleibt daher explizit
-nonpromoting und außerhalb der benannten Kernauswahlen. Ein profilgebundener
-Kern-PASS belegt weder den vollständigen Traefik-Katalog noch H2-Abnahme oder
+Native übergibt die ausgewählte Lauf-ID über die operatorseitige Engineoption
+`--run-id`. Dies verlangt die passende Parent-Implementierung dieser Option;
+ältere Parents werden abgewiesen. Für den positiven P4-Sentinel müssen feste
+Audit-/Basisregel-/Overlay-Snapshots mit Hashes genau einen Audittreffer an native
+P4-Vervollständigung und normales Cleanup desselben Laufs und derselben Transaktion
+binden. Hinzu kommen vollständige echte Cliententity und Keepalive-Folgerequest.
+Die ergänzende Projektion `native_audit_rule_match` kennzeichnet ihren Auditursprung
+und bewahrt die nativen Events. Der MRC1-Sentinel bleibt diagnostisch.
+Ein profilgebundener Kern-PASS belegt weder den vollständigen Traefik-Katalog noch
+H2-Abnahme oder
 ein P4-Body-Deny vor Commit mit nicht leerem Body. Der aktuelle progressive
 Native-Pfad committet vor P4 bei EOS; diese Precommit-Fähigkeit bleibt unqualifiziert.
 

@@ -1211,11 +1211,16 @@ def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: b
 
 
 def require_native_audit_match(audit_path: Path, transaction_id: str, rule_id: str) -> None:
-    """Bind a native rule match to its own unique transaction identifier."""
-    for line in audit_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if f'[id "{rule_id}"]' in line and f'[unique_id "{transaction_id}"]' in line:
-            return
-    raise RuntimeError("missing transaction-bound native P4 audit match")
+    """Require one unambiguous native audit message for the exact rule and tx.
+
+    This is corroborating diagnostic evidence. The audit format may omit the
+    evaluation phase, so the match alone never promotes a P4 canonical event.
+    """
+    from modsecurity_test_framework.traefik_sentinel_proof import audit_match
+    try:
+        audit_match(audit_path.read_bytes(), transaction_id, rule_id)
+    except ValueError as exc:
+        raise RuntimeError("invalid transaction-bound native P4 audit match") from exc
 
 
 def synchronized_safe_followup(
@@ -1388,6 +1393,16 @@ def optional_canonical_run_id() -> str | None:
     if not SAFE_RUN_ID_PATTERN.fullmatch(run_id):
         raise RuntimeError(f"{environment_name} is not a bounded safe canonical run ID")
     return run_id
+
+
+def canonical_engine_run_arguments() -> list[str]:
+    """Require operator run identity for the canonical native event chain."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return []
+    run_id = optional_canonical_run_id()
+    if run_id is None:
+        raise RuntimeError("canonical Native observations require an explicit run ID")
+    return ["--run-id", run_id]
 
 
 def append_allow_host_event(
@@ -1837,6 +1852,7 @@ def running_traefik_host(
             [
                 str(engine_binary),
                 "--serve",
+                *canonical_engine_run_arguments(),
                 "--config",
                 str(artifacts.engine_config),
                 "--socket",
@@ -2323,6 +2339,18 @@ def write_native_client_observations(inputs, artifacts, results):
                      "evidence_type": "traefik_http_client_probe", "integration_mode": "native-traefik-middleware",
                      "decision_log_path": str(artifacts.event_path), "promotion_allowed": False,
                      "diagnostic_wire_observation": proof})
+        from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest, verify
+        shutil.copyfile(inputs.rules_file, artifacts.logs_dir / FILES["rules"])
+        rows[-1]["native_sentinel_proof"] = {
+            "version": 1, **context, "request_id": proof["transaction_id"],
+            "transaction_id": proof["transaction_id"],
+            "loaded_base_rules": str(inputs.rules_file),
+            "loaded_audit_path": str(artifacts.logs_dir / FILES["audit"]),
+            "files": {name: str(artifacts.logs_dir / leaf) for name, leaf in FILES.items()},
+            "hashes": {name: digest((artifacts.logs_dir / leaf).read_bytes()) for name, leaf in FILES.items()}}
+        events = [json.loads(line) for line in artifacts.event_path.read_text().splitlines() if line.strip()]
+        verify(rows[-1], artifacts.result_path.parent, events)
+        rows[-1]["promotion_allowed"] = True
     path = artifacts.result_path.parent / "probe-observations.jsonl"
     existing = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     if existing != rows[:6]:

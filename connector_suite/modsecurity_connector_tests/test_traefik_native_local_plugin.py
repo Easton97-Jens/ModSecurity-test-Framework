@@ -1335,6 +1335,18 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
 
 
 
+class NativeCanonicalRunIdentityTest(unittest.TestCase):
+    def test_operator_run_id_is_passed_only_for_canonical_native_execution(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runner.canonical_engine_run_arguments(), [])
+        with mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": "task-run-1"}, clear=True):
+            self.assertEqual(runner.canonical_engine_run_arguments(), ["--run-id", "task-run-1"])
+        for value in ("", "bad/run", "bad value"):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": value}, clear=True):
+                with self.assertRaises(RuntimeError):
+                    runner.canonical_engine_run_arguments()
+
+
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):

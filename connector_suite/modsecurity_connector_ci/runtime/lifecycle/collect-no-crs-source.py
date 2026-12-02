@@ -1971,6 +1971,14 @@ def case_row_observations(
     runtime_records = row_runtime_records(
         row, decision_path, allowed_source_root, consumed_event_paths, connector
     )
+    if case_id == "traefik_phase4_allow_sentinel":
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        if connector != "traefik" or allowed_source_root is None:
+            raise ValueError("native sentinel requires explicit Traefik source authority")
+        witness = verify(row, allowed_source_root, runtime_records)
+        if consumed_event_paths is not None:
+            consumed_event_paths.append(Path(row["native_sentinel_proof"]["files"]["audit"]))
+        runtime_records = [*runtime_records, witness]
     observed_rule_ids = row_rule_ids(row, runtime_records)
     canonical_records = [sanitized_event(record) for record in runtime_records]
     fallback_events = audit_fallback_events(

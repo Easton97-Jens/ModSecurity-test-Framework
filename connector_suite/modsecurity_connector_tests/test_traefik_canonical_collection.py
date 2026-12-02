@@ -15,6 +15,36 @@ RUN = "traefik-contract-fixture"
 REVISION = "a" * 40
 
 
+def sentinel_fixture(root, row):
+    from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest
+    from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
+    base = FRAMEWORK / "tests/rules/no-crs-baseline.conf"
+    audit = root / FILES["audit"]
+    audit.write_text(f'[id "1100399"] [unique_id "{row["transaction_id"]}"]\n')
+    (root / FILES["rules"]).write_bytes(base.read_bytes())
+    overlay = (f'Include {json.dumps(str(base))}\n'
+        "SecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
+        "SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\n"
+        f'SecAuditLog {json.dumps(str(audit))}\n' + sentinel_audit_overlay(base))
+    (root / FILES["overlay"]).write_text(overlay)
+    row["native_sentinel_proof"] = {
+        "version": 1, **{key: row[key] for key in ("run_id", "source_revision", "request_id", "transaction_id")},
+        "loaded_base_rules": str(base), "loaded_audit_path": str(audit),
+        "files": {name: str(root / leaf) for name, leaf in FILES.items()},
+        "hashes": {name: digest((root / leaf).read_bytes()) for name, leaf in FILES.items()}}
+    row["diagnostic_wire_observation"] = {"transaction_id": row["transaction_id"], "sentinel": True,
+        "http_status": 200, "terminal": "complete_http_entity", "body_bytes": 24,
+        "upstream_body_bytes": 24, "body_sha256": "a" * 64,
+        "first_byte_before_upstream_eos": True, "followup_status": 200, "followup_connection_reused": True,
+        "followup_transaction_id": row["transaction_id"] + "-followup", "followup_body_bytes": 24, "phase4_mode": "safe"}
+    common = {"run_id": row["run_id"], "connector": "traefik", "integration_mode": row["integration_mode"],
+              "transaction_id": row["transaction_id"], "status": "ok"}
+    return [{**common, "event": "phase_complete", "message_id": "MSCONN_EVENT_TRANSACTION_PHASE",
+             "phase": "response_body", "requested_action": "allow", "eos_seen": True},
+            {**common, "event": "transaction_cleanup", "message_id": "MSCONN_EVENT_TRANSACTION_CLEANUP",
+             "phase": "logging", "cleanup_reason": "normal", "eos_seen": True}]
+
+
 class TraefikCanonicalCollectionTest(unittest.TestCase):
     def collect(self, root, profile, mode, mutation=None):
         catalog = baseline.load_catalog()
@@ -33,6 +63,9 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
                    "actual_status": status, "status": "PASS", "live_executed": True,
                    "decision_log_path": str(event_path)}
             rows.append(row)
+            if case_id == "traefik_phase4_allow_sentinel":
+                events.extend(sentinel_fixture(root, row))
+                continue
             if case.get("expected_rule_id") is None:
                 continue
             late = phase == 4
@@ -51,7 +84,8 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
         sentinel = {**rows[0], "case_id": "traefik_phase4_allow_sentinel",
                     "request_id": "fixture-sentinel", "transaction_id": "fixture-sentinel",
                     "actual_status": 200, "promotion_allowed": False}
-        rows.append(sentinel)
+        if "traefik_phase4_allow_sentinel" not in case_by_id:
+            rows.append(sentinel)
         if mutation:
             events = mutation(events)
         event_path.write_text("".join(json.dumps(event) + "\n" for event in events))
@@ -59,7 +93,7 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
         probes.write_text("".join(json.dumps(row) + "\n" for row in rows))
         summary = {"run_id": RUN, "source_revision": REVISION, "integration_mode": mode,
                    "probe_observations_path": str(probes)}
-        self.assertEqual(len(collector.native_probe_observations([summary], root)), len(selected) + 1)
+        self.assertEqual(len(collector.native_probe_observations([summary], root)), len(selected) + ("traefik_phase4_allow_sentinel" not in case_by_id))
         loaded = collector.native_probe_rows([summary], root)
         self.assertEqual({row["case_id"] for row in loaded}, set(case_by_id))
         expectations = {case["case_id"]: (case.get("expected_status"), case.get("expected_rule_id"), case["phase"])
@@ -75,21 +109,21 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
         return normalized, set(case_by_id)
 
     def test_typed_rows_and_structured_events_pass_both_selected_h1_profiles(self):
-        for profile, mode, count in (("traefik_native_h1_v1", "native-traefik-middleware", 6),
+        for profile, mode, count in (("traefik_native_h1_v1", "native-traefik-middleware", 7),
                                      ("traefik_mrc1_h1_v1", "forwardAuth", 5)):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 records, selected = self.collect(Path(temporary), profile, mode)
                 self.assertEqual(len(records), count)
                 self.assertTrue(all(record["status"] == "PASS" for record in records), records)
                 self.assertEqual(baseline.aggregate_status(records, 0, selected_case_ids=selected)[0], "PASS")
-                self.assertNotIn("traefik_phase4_allow_sentinel", {record["case_id"] for record in records})
+                self.assertEqual("traefik_phase4_allow_sentinel" in {record["case_id"] for record in records}, profile == "traefik_native_h1_v1")
 
     def test_missing_or_misattributed_p4_event_cannot_pass_selected_h1(self):
         mutations = {
-            "missing": lambda events: [event for event in events if event["phase"] != "response_body"],
-            "wrong_transaction": lambda events: [dict(event, transaction_id="foreign") if event["phase"] == "response_body" else event for event in events],
-            "wrong_rule": lambda events: [dict(event, rule_id="1100201") if event["phase"] == "response_body" else event for event in events],
-            "wrong_phase": lambda events: [dict(event, phase="response_headers") if event["phase"] == "response_body" else event for event in events],
+            "missing": lambda events: [event for event in events if event.get("rule_id") != "1100301"],
+            "wrong_transaction": lambda events: [dict(event, transaction_id="foreign") if event.get("rule_id") == "1100301" else event for event in events],
+            "wrong_rule": lambda events: [dict(event, rule_id="1100201") if event.get("rule_id") == "1100301" else event for event in events],
+            "wrong_phase": lambda events: [dict(event, phase="response_headers") if event.get("rule_id") == "1100301" else event for event in events],
         }
         for profile, mode in (("traefik_native_h1_v1", "native-traefik-middleware"),
                               ("traefik_mrc1_h1_v1", "forwardAuth")):
@@ -99,6 +133,87 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
                     p4 = next(record for record in records if record["case_id"] == "phase4_deny_after_commit_log_only_safe")
                     self.assertEqual(p4["status"], "FAIL", p4)
                     self.assertEqual(baseline.aggregate_status(records, 0, selected_case_ids=selected)[0], "FAIL")
+
+
+class TraefikSentinelProofTest(unittest.TestCase):
+    def fixture(self, root):
+        row = {"run_id": RUN, "source_revision": REVISION,
+               "case_id": "traefik_phase4_allow_sentinel", "request_id": "native-sentinel",
+               "transaction_id": "native-sentinel", "actual_status": 200,
+               "integration_mode": "native-traefik-middleware"}
+        return row, sentinel_fixture(root, row)
+
+    def test_native_allow_audit_join_preserves_distinct_native_events(self):
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        with tempfile.TemporaryDirectory() as temporary:
+            row, events = self.fixture(Path(temporary))
+            original = json.dumps(events, sort_keys=True)
+            witness = verify(row, Path(temporary), events)
+            self.assertEqual(witness["event"], "native_audit_rule_match")
+            self.assertEqual(witness["rule_id"], "1100399")
+            self.assertEqual(witness["phase"], 4)
+            self.assertEqual(json.dumps(events, sort_keys=True), original)
+
+    def test_missing_stale_ambiguous_and_incomplete_proofs_are_rejected(self):
+        from modsecurity_test_framework.traefik_sentinel_proof import verify, digest
+        def audit(row, text):
+            path = Path(row["native_sentinel_proof"]["files"]["audit"])
+            path.write_text(text)
+            row["native_sentinel_proof"]["hashes"]["audit"] = digest(path.read_bytes())
+        mutations = {
+            "missing_proof": lambda r, e: r.pop("native_sentinel_proof"),
+            "wrong_run": lambda r, e: r["native_sentinel_proof"].update(run_id="old"),
+            "wrong_revision": lambda r, e: r["native_sentinel_proof"].update(source_revision="b" * 40),
+            "wrong_transaction": lambda r, e: audit(r, '[id "1100399"] [unique_id "foreign"]'),
+            "duplicate_match": lambda r, e: audit(r, '[id "1100399"] [unique_id "native-sentinel"]\n' * 2),
+            "malformed_field": lambda r, e: audit(r, '[id "1100399"] [unique_id "native-sentinel"] [unique_id "foreign" garbage]'),
+            "duplicate_field": lambda r, e: audit(r, '[id "1100399"] [id "1100301"] [unique_id "native-sentinel"]'),
+            "wrong_phase": lambda r, e: audit(r, '[id "1100399"] [phase "3"] [unique_id "native-sentinel"]'),
+            "duplicate_phase": lambda r, e: audit(r, '[id "1100399"] [phase "4"] [phase "3"] [unique_id "native-sentinel"]'),
+            "tampered_hash": lambda r, e: r["native_sentinel_proof"]["hashes"].update(audit="0" * 64),
+            "wrong_event_run": lambda r, e: e[0].update(run_id="old"),
+            "missing_completion": lambda r, e: e.pop(0),
+            "duplicate_completion": lambda r, e: e.append(dict(e[0])),
+            "missing_cleanup": lambda r, e: e.pop(),
+            "cleanup_error": lambda r, e: e[1].update(cleanup_reason="transaction_error"),
+            "native_error_status": lambda r, e: e[0].update(status="error"),
+            "cleanup_before_phase": lambda r, e: e.reverse(),
+            "wrong_native_action": lambda r, e: e[0].update(requested_action="deny"),
+            "no_native_eos": lambda r, e: e[0].update(eos_seen=False),
+            "incomplete_wire": lambda r, e: r["diagnostic_wire_observation"].update(terminal="incomplete_http_entity"),
+            "mismatched_entity": lambda r, e: r["diagnostic_wire_observation"].update(upstream_body_bytes=25),
+            "wrong_followup": lambda r, e: r["diagnostic_wire_observation"].update(followup_transaction_id="foreign"),
+            "reconnected": lambda r, e: r["diagnostic_wire_observation"].update(followup_connection_reused=False),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                row, events = self.fixture(root)
+                mutation(row, events)
+                with self.assertRaises((ValueError, OSError)):
+                    verify(row, root, events)
+
+    def test_rule_phase_mapping_and_path_authority_cannot_be_substituted(self):
+        from modsecurity_test_framework.traefik_sentinel_proof import verify, digest
+        for artifact in ("rules", "overlay"):
+            with self.subTest(artifact=artifact), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                row, events = self.fixture(root)
+                path = Path(row["native_sentinel_proof"]["files"][artifact])
+                path.write_bytes(path.read_bytes().replace(b"phase:4", b"phase:3") + b"\n# changed\n")
+                row["native_sentinel_proof"]["hashes"][artifact] = digest(path.read_bytes())
+                with self.assertRaises(ValueError):
+                    verify(row, root, events)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            row, events = self.fixture(root)
+            audit = Path(row["native_sentinel_proof"]["files"]["audit"])
+            sibling = root / "elsewhere"
+            sibling.write_bytes(audit.read_bytes())
+            audit.unlink()
+            audit.symlink_to(sibling)
+            with self.assertRaises(ValueError):
+                verify(row, root, events)
 
 
 if __name__ == "__main__":

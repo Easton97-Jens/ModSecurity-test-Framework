@@ -140,14 +140,17 @@ connector-runtime PASS.
 The Traefik named selections require `CONNECTOR=traefik`,
 `EVIDENCE_STAGE=no_crs_baseline`, `NO_CRS_ARTIFACT_PROFILE=full_lifecycle`,
 and downstream `http1`; Native binds `native-middleware`, MRC1 binds
-`classic-mrc1-response-observer`. They contain six and five core obligations.
+`classic-mrc1-response-observer`. They contain seven and five core obligations.
 
 `TRAEFIK_CANONICAL_OBSERVATIONS=1` enables durable typed per-request observations
 in the selected Traefik host runner. The lifecycle launcher sets it for either
 named H1 selection; `full-lifecycle-traefik-mrc1` also sets Safe mode. The value
 controls evidence production and does not change product enforcement or grant
 canonical acceptance. Each row still requires current run/source identity and
-collector validation; the P4 allow sentinel remains nonpromoting.
+collector validation. Native also passes `--run-id` to the paired Parent engine
+and requires native P4 completion/cleanup plus fixed audit/rule proof for its
+positive P4 allow sentinel. An older Parent lacking this option fails closed.
+MRC1's positive sentinel remains diagnostic.
 
 The caller or Makefile sets these values for one plan/init/finalize sequence.
 They change selection and validation paths, never connector runtime semantics.

@@ -26,6 +26,8 @@ from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runti
 
 TRAEFIK_RUNTIME_DIRECTORY = Path("traefik-runtime")
 TRAEFIK_ARTIFACTS = (
+    *((Path("logs") / leaf, Path("traefik-source") / leaf, "Traefik sentinel " + leaf)
+      for leaf in ("phase4-audit.log", "phase4-base-rules.conf", "phase4-probe-rules.conf")),
     (Path("probe-observations.jsonl"), Path("traefik-source") / "probe-observations.jsonl", "Traefik client observations"),
     (Path("result.json"), Path("traefik-source") / "result.json", "Traefik result"),
     (
@@ -48,6 +50,22 @@ def optional_source_exists(path: Path) -> bool:
     except FileNotFoundError:
         return False
     return True
+
+
+def relocate_sentinel_proof(row, runtime_root: Path, raw_root: Path, staged: list[Path]) -> None:
+    proof = row.get("native_sentinel_proof")
+    if proof is None:
+        return
+    from modsecurity_test_framework.traefik_sentinel_proof import FILES
+    if not isinstance(proof, dict) or not isinstance(proof.get("files"), dict):
+        raise ValueError("Traefik sentinel lacks its fixed artifact map")
+    for name, leaf in FILES.items():
+        if proof["files"].get(name) != str(runtime_root / "logs" / leaf):
+            raise ValueError("Traefik sentinel references a foreign artifact")
+        destination = raw_root / "traefik-source" / leaf
+        if destination not in staged:
+            raise ValueError("Traefik sentinel artifact was not staged")
+        proof["files"][name] = str(destination)
 
 
 def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path) -> tuple[Path, ...]:
@@ -105,6 +123,7 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
             if row.get("decision_log_path") != expected_events:
                 raise ValueError("Traefik observation references a foreign event stream")
             row["decision_log_path"] = str(raw_root / "traefik-source/events.jsonl")
+            relocate_sentinel_proof(row, runtime_root, raw_root, staged)
         summary = json.loads(result.read_text())
         if summary.get("probe_observations_path") != str(runtime_root / "probe-observations.jsonl"):
             raise ValueError("Traefik summary references a foreign observation stream")

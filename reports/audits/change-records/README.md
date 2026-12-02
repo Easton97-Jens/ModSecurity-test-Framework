@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Native Traefik P4 allow proof (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.md)
 - [Traefik H2 response policy fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.md)
 - [Traefik MRC1 trusted provenance (2026-12-02)](20261202-02-traefik-mrc1-provenance.md)
 - [Traefik canonical evidence preparation (2026-12-02)](20261202-01-traefik-canonical-evidence.md)

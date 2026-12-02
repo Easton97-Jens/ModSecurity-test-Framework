@@ -1768,7 +1768,7 @@ def selected_catalog_cases(
 ) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
     if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
-        ids = TRAEFIK_H1_CASE_IDS | ({"deny_with_alternative_status"}
+        ids = TRAEFIK_H1_CASE_IDS | ({"deny_with_alternative_status", "traefik_phase4_allow_sentinel"}
               if profile == TRAEFIK_NATIVE_H1_SELECTION_PROFILE else set())
         selected = [case for case in cases if case["case_id"] in ids]
         if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):

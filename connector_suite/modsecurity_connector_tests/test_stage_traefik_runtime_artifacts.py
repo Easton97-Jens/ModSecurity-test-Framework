@@ -61,6 +61,35 @@ class StageTraefikRuntimeArtifactsTest(unittest.TestCase):
             row = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
             self.assertEqual(row["decision_log_path"], str(raw / "traefik-source/events.jsonl"))
 
+    def test_sentinel_artifacts_relocate_with_hashes_and_real_event_join(self):
+        import json
+        from modsecurity_connector_tests.test_traefik_canonical_collection import TraefikSentinelProofTest
+        from modsecurity_test_framework.traefik_sentinel_proof import verify, FILES
+        for foreign in (False, True):
+            with self.subTest(foreign=foreign), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                runtime = root / "build/traefik-runtime"
+                logs = runtime / "logs"
+                logs.mkdir(parents=True)
+                row, events = TraefikSentinelProofTest().fixture(logs)
+                row["decision_log_path"] = str(logs / "events.jsonl")
+                (logs / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+                if foreign:
+                    row["native_sentinel_proof"]["files"]["audit"] = str(root / "foreign")
+                observations = runtime / "probe-observations.jsonl"
+                observations.write_text(json.dumps(row) + "\n")
+                (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+                raw = root / "raw"
+                if foreign:
+                    with self.assertRaisesRegex(ValueError, "foreign artifact"):
+                        STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+                    continue
+                STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+                relocated = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+                for name, leaf in FILES.items():
+                    self.assertEqual(relocated["native_sentinel_proof"]["files"][name], str(raw / "traefik-source" / leaf))
+                self.assertEqual(verify(relocated, raw, events)["rule_id"], "1100399")
+
     def test_foreign_observation_event_reference_fails_closed(self):
         import json
         with tempfile.TemporaryDirectory(prefix="stage-traefik-foreign-") as temporary:
