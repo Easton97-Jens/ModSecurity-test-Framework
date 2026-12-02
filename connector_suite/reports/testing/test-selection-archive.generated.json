@@ -5621,7 +5621,7 @@
         "modsecurity_connector_tests.test_full_lifecycle_profiles.FullLifecycleProfilesTest.test_wrong_connector_profile_is_rejected_and_write_is_atomic"
       ],
       "source": "tests/test_full_lifecycle_profiles.py",
-      "source_sha256": "2fe1e2c2be6012acddcb9c321bdd535308b029a26eb78240a9a608c71621765e"
+      "source_sha256": "6734b8eb0665f03cecf547ca251912fae7d53d6bfac615b4d220887830ae4438"
     },
     {
       "contains_selected_definitions": [],
