@@ -8651,7 +8651,7 @@ def finalized_hostruntime_evidence(
     except (TypeError, ValueError, KeyError):
         return None
     return {**{field: manifest[field] for field in hostruntime.IDENTITY},
-            **{field: True for field in hostruntime.DIMENSIONS},
+            **dict.fromkeys(hostruntime.DIMENSIONS, True),
             "receipt_sha256": sorted(hostruntime.digest(hostruntime.encoded(row)) for row in receipts)}
 
 
