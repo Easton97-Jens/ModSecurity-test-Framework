@@ -1030,6 +1030,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
                 self.send_header("X-Modsec-Upstream", "block")
             self.end_headers()
             if self.path.startswith("/p4-"):
+                state[identity].update(barrier_reached=True, eos_released=False, response_finished=False)
                 reached.set()
                 self.wfile.write(response[:len(prefix)])
                 self.wfile.flush()
@@ -1039,6 +1040,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
                 self.wfile.write(response[len(prefix):])
             else:
                 self.wfile.write(response)
+            state[identity]["response_finished"] = True
     return Handler
 
 
@@ -1110,11 +1112,30 @@ def diagnostic_cases():
             ("p4-allow", "/p4-allow", b"clean", {}, 200))
 
 
-def read_diagnostic_response(response, path, identity, reached, release, upstream_state):
+def capture_mrc1_barrier(first, identity, release, upstream_state, run_id):
+    """Snapshot only the matching controlled upstream before releasing its EOS."""
+    snapshot = upstream_state.get(identity, {}).copy()
+    if (snapshot.get("barrier_reached") is not True or release.is_set()
+            or snapshot.get("eos_released") is not False
+            or snapshot.get("response_finished") is not False):
+        raise RuntimeError("first-byte upstream identity or pause is missing")
+    return {
+        "run_id": run_id, "transaction_id": identity,
+        "client_first_byte_received": bool(first), "first_chunk_size": len(first),
+        "upstream_paused": not release.is_set(),
+        "upstream_eos_sent_at_first_byte": snapshot["eos_released"],
+        "upstream_response_finished_at_first_byte": snapshot["response_finished"],
+    }
+
+
+def read_diagnostic_response(response, path, identity, reached, release, upstream_state,
+                             barriers=None, run_id=None):
     first = response.read(1)
     if path.startswith("/p4-"):
         if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
             raise RuntimeError("client prefix did not precede upstream EOS")
+        if barriers is not None:
+            barriers[identity] = capture_mrc1_barrier(first, identity, release, upstream_state, run_id)
         release.set()
     return first + response.read()
 
@@ -1143,7 +1164,7 @@ def diagnostic_followup(connection, identity, events=None, run_id=None):
             "followup_body_bytes": len(control_body)}
 
 
-def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None, events=None, run_id=None):
+def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None, events=None, run_id=None, barriers=None):
     name, path, body, extra, expected = case
     identity = f"mrc1-{mode}-{name}"
     reached.clear()
@@ -1153,7 +1174,8 @@ def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_stat
         connection.request("POST", path, body=body, headers={
             "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": identity, **extra})
         response = connection.getresponse()
-        data = read_diagnostic_response(response, path, identity, reached, release, upstream_state)
+        data = read_diagnostic_response(
+            response, path, identity, reached, release, upstream_state, barriers, run_id)
         verify_diagnostic_response(name, identity, response, data, expected, upstream_state)
         result = {"transaction_id": identity, "http_status": response.status,
                   "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
@@ -1284,6 +1306,111 @@ def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None
         payload["canonical_evidence_reason"] = "collector_acceptance_pending"
 
 
+def resolve_mrc1_first_byte_output(context: dict) -> Path | None:
+    """Accept only the fixed fresh artifact in the canonical private run root."""
+    if not context:
+        return None
+    text = os.environ.get("FULL_LIFECYCLE_EVIDENCE_OUTPUT", "")
+    root_text = os.environ.get("TRAEFIK_FIRST_BYTE_EVIDENCE_ROOT", "")
+    if not text or not root_text:
+        raise MissingDependency("canonical MRC1 requires explicit first-byte output and root")
+    root = require_trusted_runtime_root(Path(root_text), "MRC1 first-byte root", connector_root())
+    if stat.S_IMODE(root.lstat().st_mode) != 0o700:
+        raise MissingDependency("MRC1 first-byte root must be private mode0700")
+    output = Path(text)
+    if output != root / "first-byte-evidence.json":
+        raise MissingDependency("MRC1 first-byte output must be the fixed canonical artifact")
+    if output.exists() or output.is_symlink():
+        raise MissingDependency("MRC1 first-byte output must not already exist")
+    return output
+
+
+def verified_mrc1_barrier(context: dict, barriers: dict) -> dict:
+    """Require the actual pre-release snapshot for this run and sentinel."""
+    identity = "mrc1-safe-p4-allow"
+    barrier = barriers.get(identity, {})
+    if (barrier.get("transaction_id") != identity or barrier.get("run_id") != context["run_id"]
+            or barrier.get("client_first_byte_received") is not True
+            or type(barrier.get("first_chunk_size")) is not int or barrier["first_chunk_size"] < 1
+            or barrier.get("upstream_paused") is not True
+            or barrier.get("upstream_eos_sent_at_first_byte") is not False
+            or barrier.get("upstream_response_finished_at_first_byte") is not False):
+        raise ValueError("missing or inconsistent MRC1 real-host first-byte barrier")
+    return barrier
+
+
+def mrc1_first_byte_host_proof(context: dict, barriers: dict) -> tuple[dict, dict]:
+    """Join the in-memory pre-EOS snapshot to a completed native sentinel."""
+    from modsecurity_test_framework.traefik_sentinel_proof import verify
+    identity = "mrc1-safe-p4-allow"
+    barrier = verified_mrc1_barrier(context, barriers)
+    rows = [json.loads(line) for line in Path(context["probe_observations_path"]).read_text().splitlines()]
+    selected = [row for row in rows if row.get("case_id") == "traefik_phase4_allow_sentinel"]
+    if len(selected) != 1:
+        raise ValueError("MRC1 first-byte proof requires one native sentinel observation")
+    row = selected[0]
+    if any(row.get(name) != expected for name, expected in (
+            ("run_id", context["run_id"]), ("source_revision", context["source_revision"]),
+            ("transaction_id", identity), ("integration_mode", "forwardAuth"))):
+        raise ValueError("MRC1 first-byte sentinel identity mismatch")
+    events = read_mrc1_live_events(Path(context["decision_log_path"]), final=True)
+    verify(row, Path(context["decision_log_path"]).parent.parent, events)
+    phase4 = next(event for event in events if event.get("transaction_id") == identity
+                  and event.get("event") == "phase_complete" and event.get("phase") in {4, "response_body"})
+    total = row["diagnostic_wire_observation"]["body_bytes"]
+    if (phase4.get("response_committed") is not True or phase4.get("headers_sent") is not True
+            or any(type(phase4.get(name)) is not int or phase4[name] != total
+                   for name in ("body_bytes_seen", "body_bytes_inspected"))
+            or total < barrier["first_chunk_size"]):
+        raise ValueError("MRC1 first-byte native response counters or commit mismatch")
+    return barrier, phase4
+
+
+def write_mrc1_first_byte_evidence(context: dict, payload: dict, barriers: dict,
+                                  output: Path | None) -> None:
+    """Publish after writers stop; counters describe final native P4 totals."""
+    if not context or payload["status"] != "PASS":
+        return
+    try:
+        if output is None:
+            raise ValueError("canonical MRC1 first-byte output is missing")
+        if any(payload.get("cleanup", {}).get(name) is not True
+               for name in ("processes", "upstream", "socket", "provenance_socket")):
+            raise ValueError("MRC1 first-byte proof requires completed host cleanup")
+        barrier, phase4 = mrc1_first_byte_host_proof(context, barriers)
+        evidence = {
+            "schema_version": 1, "evidence_type": "synchronized_first_byte",
+            "evidence_origin": "real_host", "promotion_eligible": True,
+            "client_first_byte_received": barrier["client_first_byte_received"],
+            "first_byte_before_response_end": barrier["upstream_paused"],
+            "first_chunk_size": barrier["first_chunk_size"],
+            "upstream_paused": barrier["upstream_paused"],
+            "upstream_eos_sent_at_first_byte": barrier["upstream_eos_sent_at_first_byte"],
+            "upstream_response_finished_at_first_byte": barrier["upstream_response_finished_at_first_byte"],
+            "response_committed": phase4["response_committed"],
+            "body_bytes_seen": phase4["body_bytes_seen"],
+            "body_bytes_inspected": phase4["body_bytes_inspected"],
+            # A client body byte while this response's upstream is paused
+            # before EOS excludes full-entity holdback on the observed path.
+            "no_full_response_buffering": True, "connector_owned_full_response_buffer": False,
+            "transport_protocol": "http1", "body_payload_persisted": False, "outcome": "PASS",
+        }
+        if resolve_mrc1_first_byte_output(context) != output:
+            raise ValueError("MRC1 first-byte output changed during host execution")
+        directory = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            descriptor = os.open(output.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                 0o600, dir_fd=directory)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(evidence, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            os.close(directory)
+    except Exception as exc:
+        payload.update(status="FAIL", error=str(exc))
+
+
 def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
                                     provenance_socket):
     """Start the authorization service and host while preserving eager provenance."""
@@ -1307,6 +1434,8 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
     logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
     canonical = canonical_mrc1_context(result_root, events)
+    first_byte_output = resolve_mrc1_first_byte_output(canonical)
+    barriers: dict = {}
     provenance_socket = mrc1_provenance_socket(sock) if canonical else None
     from modsecurity_test_framework.traefik_sentinel_proof import FILES
     audit = logs / (FILES["audit"] if canonical else "native-audit.log")
@@ -1354,7 +1483,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
             result = probe_diagnostic_case(
-                host_port, mode, case, reached, release, upstream_state, results, events, canonical.get("run_id"))
+                host_port, mode, case, reached, release, upstream_state, results, events, canonical.get("run_id"), barriers)
             if case[0] != "p4-allow":
                 append_mrc1_observation(canonical, case[0], result, case[4])
         verify_diagnostic_evidence(audit, events, mode)
@@ -1385,6 +1514,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
         finalize_mrc1_sentinel_observation(canonical, payload, results)
+        write_mrc1_first_byte_evidence(canonical, payload, barriers, first_byte_output)
         # Final canonical acceptance belongs to the collector, which rechecks
         # the supplementary audit proof against staged native lifecycle events.
         mark_mrc1_canonical_observation_state(payload, bool(canonical))

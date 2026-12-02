@@ -64,6 +64,8 @@ class Mrc1CanonicalProvenanceTest(unittest.TestCase):
                 "prepare_smoke_inputs": mock.Mock(return_value=(root, connector, host, root, None, None, None, rules)),
                 "prepare_smoke_workspace": mock.Mock(return_value=(logs, configs, sock, configs / "dynamic.yml", logs / "events.jsonl", service_config)),
                 "canonical_mrc1_context": mock.Mock(return_value={"run_id": "startup-run"}),
+                "resolve_mrc1_first_byte_output": mock.Mock(return_value=root / "first-byte-evidence.json"),
+                "write_mrc1_first_byte_evidence": mock.Mock(),
                 "mrc1_provenance_socket": mock.Mock(return_value=provenance),
                 "mrc1_provenance_socket_receipt": mock.Mock(return_value={"mode": 0o600}),
                 "dynamic_config": mock.Mock(return_value=""),
@@ -78,6 +80,8 @@ class Mrc1CanonicalProvenanceTest(unittest.TestCase):
                 "mrc1_socket_cleanup": mock.Mock(return_value={"socket": True, "provenance_socket": True}),
                 "write_runtime_result": mock.Mock(side_effect=lambda _root, payload: payloads.append(dict(payload))),
             }
+            patches["write_mrc1_first_byte_evidence"].side_effect = (
+                lambda *_args: self.assertEqual(patches["stop_process"].call_count, 2))
             patches["finalize_mrc1_sentinel_observation"] = mock.Mock(
                 side_effect=lambda *_args: self.assertEqual(patches["stop_process"].call_count, 2))
             with contextlib.ExitStack() as stack:
