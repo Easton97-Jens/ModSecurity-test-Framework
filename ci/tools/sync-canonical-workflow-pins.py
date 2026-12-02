@@ -48,7 +48,7 @@ SHA40 = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 DIAGNOSTIC_LOCK_SECTION = "diagnostic_actions"
 DIAGNOSTIC_LOCK_ROLE = "sonar-private"
-PREVIOUS_DIAGNOSTIC_COMMIT = "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
+PREVIOUS_DIAGNOSTIC_COMMIT = "ed2de63098effb27933506a043cc7c55b7620568"
 LITERAL_VALUE = re.compile(r"^[A-Za-z0-9._/+:-]+$")
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 SAFE_EXPANSION = re.compile(
@@ -660,7 +660,11 @@ def _rewrite_remote_action_line(
     from modsecurity_test_framework.sonar_diagnostics_contract import canonical_role
 
     if action.startswith("Easton97-Jens/ModSecurity-test-Framework/"):
-        if ref != canonical_role(values):
+        expected = canonical_role(values)
+        previous = expected.rsplit("@", 1)[0] + "@" + PREVIOUS_DIAGNOSTIC_COMMIT
+        if ref == previous:
+            return line[: match.start("ref")] + expected + line[match.end("ref") :], None
+        if ref != expected:
             return line, "unknown or changed private diagnostic Action"
         return line, None
     action_suffix = action_suffix_for_reference(action, values)

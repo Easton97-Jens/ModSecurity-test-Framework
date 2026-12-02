@@ -7,10 +7,10 @@ import re
 
 REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 ACTION_PATH = ".github/actions/sonar-private"
-COMMIT = "ed2de63098effb27933506a043cc7c55b7620568"
+COMMIT = "8492e9dd4d3a1ccedf33bd74da892b2867674c24"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"
-MAIN_SHA256 = "2894b33837e63dcd1fd73aba4ab7a3ac9201f2b868853de1c7f8718750a3c171"
+MAIN_SHA256 = "e7ef4b4ed1e9f41f46c3b522ebbf33674617b6ea5041286f30451fa5590dfb5d"
 UPSTREAM = "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65"
 SCANNER_VERSION = "8.2.0.6438"
 REVISION = "${{ github.event.pull_request.head.sha || github.sha }}"
