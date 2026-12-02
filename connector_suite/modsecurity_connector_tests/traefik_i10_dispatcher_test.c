@@ -267,7 +267,6 @@ static void run_dispatch_case(msconnector_runtime *runtime,
   msconnector_decision decision;
   uint8_t code;
   unsigned char payload[256] = {0};
-  TEST_REQUIRE(pthread_mutex_init(&service.runtime_lock, NULL) == 0);
   service.request_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
   service.response_body_mode = MSCONNECTOR_BODY_MODE_BUFFERED;
   session.response_headers_sent = committed > 0;
@@ -300,7 +299,6 @@ static void run_dispatch_case(msconnector_runtime *runtime,
     TEST_REQUIRE(traefik_engine_dispatch(&session, &frame, &decision, &code) == -1);
     assert(code == first && calls == 1);
   }
-  TEST_REQUIRE(pthread_mutex_destroy(&service.runtime_lock) == 0);
 }
 
 static void run_dispatch_states(msconnector_runtime *runtime,
@@ -326,7 +324,6 @@ static void run_framed_failure(msconnector_runtime *runtime) {
     unsigned char payload[64] = {0};
     size_t offset = 0;
     TEST_REQUIRE(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
-    TEST_REQUIRE(pthread_mutex_init(&service.runtime_lock, NULL) == 0);
     service.runtime = runtime;
     session.service = &service;
     session.begun = 1;
@@ -354,7 +351,6 @@ static void run_framed_failure(msconnector_runtime *runtime) {
     traefik_engine_frame_reset(&result);
     TEST_REQUIRE(close(sockets[0]) == 0);
     TEST_REQUIRE(close(sockets[1]) == 0);
-    TEST_REQUIRE(pthread_mutex_destroy(&service.runtime_lock) == 0);
   }
 }
 
@@ -405,7 +401,6 @@ static void run_native_response_case(msconnector_runtime *runtime,
   traefik_engine_frame frame = {0};
   traefik_engine_frame result = {0};
   TEST_REQUIRE(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
-  TEST_REQUIRE(pthread_mutex_init(&service.runtime_lock, NULL) == 0);
   service.runtime = runtime;
   session.service = &service;
   session.begun = 1;
@@ -433,7 +428,6 @@ static void run_native_response_case(msconnector_runtime *runtime,
   traefik_engine_frame_reset(&frame);
   traefik_engine_frame_reset(&result);
   TEST_REQUIRE(close(sockets[0]) == 0 && close(sockets[1]) == 0);
-  TEST_REQUIRE(pthread_mutex_destroy(&service.runtime_lock) == 0);
 }
 
 static void run_native_response_results(msconnector_runtime *runtime) {

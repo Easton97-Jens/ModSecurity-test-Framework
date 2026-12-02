@@ -1134,7 +1134,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
       "source": "tests/engine_http_request_stream_test.c",
-      "source_sha256": "f4d9f51db35a0203e18ff8fca061e47b0cea80fdbd18bab238ba75feb5e56e70"
+      "source_sha256": "d261afd1162b282faa407a43cc5dc0fe4ef6d40a7aac9d1990caca38543c062a"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/engine_response_limit_test.c",
@@ -1339,7 +1339,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/traefik_i10_dispatcher_test.c",
       "source": "tests/traefik_i10_dispatcher_test.c",
-      "source_sha256": "3b65ed975d281dfba6c03760bb8af0f1f1da3fb0d184885b44b6103434bcec26"
+      "source_sha256": "3b9f7cae52ac670d8155bfd5debc540425d4ad09ed37d0c41bbc19bd8f935be9"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/traefik_i12_companion_invalid_outcome_probe.c",
@@ -1354,7 +1354,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/traefik_i12_mse1_metadata_probe.c",
       "source": "tests/traefik_i12_mse1_metadata_probe.c",
-      "source_sha256": "5ab0dce8b6a7c2d48b3e6411fd6d2fdb4d7f2b99fe65c24500706dd04e1cfb88"
+      "source_sha256": "eb1fc942243b9e8ce6db8415d607b81a7c898ec54a193bb8c99664f8f97230f2"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_phase_contract_test.c",
