@@ -36,6 +36,9 @@ OBSERVER_MODULE = "github.com/Easton97-Jens/ModSecurity-conector/connectors/trae
 FORWARDAUTH_P2_BODY_LIMIT = 4096
 PLAIN_TEXT_CONTENT_TYPE = "text/plain"
 DIAGNOSTIC_CLEAN_PATH = "/clean"
+MRC1_PROVENANCE_SELECTION = "traefik_mrc1_h1_v1"
+MRC1_PROVENANCE_SOCKET_NAME = "provenance.sock"
+TRUSTED_RESERVATION_HEADER = "X-Msconnector-Trusted-Reservation"
 
 
 class TrustedExecutable:
@@ -420,7 +423,43 @@ def write_concrete_service_config(
     return write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, "\n".join(lines) + "\n")
 
 
-def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -> str:
+def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
+                   *, provenance_socket: Path | None = None,
+                   run_id: str | None = None) -> str:
+    """Use the supported outer/auth/inner chain only for a selected host run.
+
+    The transport case identifies this multi-request H1 selection. Individual
+    catalog cases remain bound by request/transaction IDs and client receipts.
+    No HTTP header supplies run or transport-case provenance.
+    """
+    if (provenance_socket is None) != (run_id is None):
+        raise ValueError("MRC1 provenance socket and run ID must be set together")
+    provenance = provenance_socket is not None
+    if provenance and (not isinstance(run_id, str) or
+                       re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", run_id) is None):
+        raise ValueError("MRC1 trusted run ID must be a bounded ASCII token")
+    if provenance and (not provenance_socket.is_absolute() or
+                       provenance_socket.parent != companion_socket.parent):
+        raise ValueError("MRC1 provenance socket must be an absolute sibling")
+    if provenance and any(ord(c) < 0x20 or ord(c) == 0x7f
+                          for c in str(provenance_socket)):
+        raise ValueError("MRC1 provenance socket path contains control characters")
+    chain = ("      - modsecurity-response-observer\n"
+             "      - modsecurity-forwardauth\n"
+             "      - modsecurity-response-observer-confirm" if provenance else
+             "      - modsecurity-forwardauth\n"
+             "      - modsecurity-response-observer")
+    reservation = (f"        - {TRUSTED_RESERVATION_HEADER}\n" if provenance else "")
+    response_capacity = "        maxResponseBodySize: 32768\n" if provenance else ""
+    outer = (f"          provenanceSocketPath: {json.dumps(str(provenance_socket))}\n"
+             f"          runID: {json.dumps(run_id)}\n"
+             f"          transportCaseID: {MRC1_PROVENANCE_SELECTION}\n" if provenance else "")
+    inner = ("    modsecurity-response-observer-confirm:\n"
+             "      plugin:\n"
+             "        modsecurityResponseObserver:\n"
+             f"          socketPath: {json.dumps(str(companion_socket))}\n"
+             "          timeoutMillis: 5000\n"
+             "          confirmProvenance: true\n" if provenance else "")
     return f"""http:
   routers:
     smoke:
@@ -428,8 +467,7 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -
       - web
       rule: PathPrefix(`/`)
       middlewares:
-      - modsecurity-forwardauth
-      - modsecurity-response-observer
+{chain}
       service: upstream
   middlewares:
     modsecurity-forwardauth:
@@ -440,19 +478,19 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -
         # Keep the logical forwardAuth P2 contract explicit and bounded.
         forwardBody: true
         maxBodySize: 4096
-        authRequestHeaders:
+{response_capacity}        authRequestHeaders:
         - X-Modsec-Smoke
         - X-Request-Id
         - Content-Type
         - Content-Length
-        authResponseHeaders:
+{reservation}        authResponseHeaders:
         - X-Msconnector-Response-Handle
     modsecurity-response-observer:
       plugin:
         modsecurityResponseObserver:
           socketPath: {companion_socket}
           timeoutMillis: 5000
-  services:
+{outer}{inner}  services:
     upstream:
       loadBalancer:
         servers:
@@ -566,6 +604,60 @@ def wait_for_private_socket(path: Path, process: subprocess.Popen[bytes]) -> Non
             raise RuntimeError(f"companion socket ownership/mode is unsafe: {path}")
         return
     raise RuntimeError(f"response companion socket did not become ready: {path}")
+
+
+def mrc1_provenance_socket(companion_socket: Path) -> Path:
+    """Select a new sibling listener inside the service-owned 0700 directory."""
+    parent = companion_socket.parent
+    assert_no_symlink_components(parent)
+    state = parent.lstat()
+    if (not stat.S_ISDIR(state.st_mode) or stat.S_IMODE(state.st_mode) != 0o700 or
+            (state.st_uid, state.st_gid) != (os.geteuid(), os.getegid())):
+        raise MissingDependency("MRC1 provenance parent must be service-owned mode 0700")
+    assert_path_ancestors_are_safe(parent, "MRC1 provenance socket")
+    selected = parent / MRC1_PROVENANCE_SOCKET_NAME
+    if len(os.fsencode(str(selected))) > 107:
+        raise MissingDependency("MRC1 provenance socket path is too long")
+    if selected.exists() or selected.is_symlink():
+        raise MissingDependency("MRC1 provenance socket must not already exist")
+    return selected
+
+
+def mrc1_service_environment(companion_socket: Path,
+                             provenance_socket: Path | None) -> dict[str, str]:
+    """Keep inherited listener settings out of ordinary/default runs."""
+    environment = os.environ.copy()
+    environment["MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET"] = str(companion_socket)
+    environment.pop("MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET", None)
+    if provenance_socket is not None:
+        environment["MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET"] = str(provenance_socket)
+    return environment
+
+
+def mrc1_provenance_socket_receipt(path: Path) -> dict:
+    """Attest the actual MTP1 listener without opening a capability session."""
+    assert_no_symlink_components(path.parent)
+    assert_path_ancestors_are_safe(path.parent, "MRC1 provenance socket")
+    parent = path.parent.lstat()
+    state = path.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or stat.S_IMODE(parent.st_mode) != 0o700 or
+            (parent.st_uid, parent.st_gid) != (os.geteuid(), os.getegid()) or
+            not stat.S_ISSOCK(state.st_mode) or stat.S_IMODE(state.st_mode) != 0o600 or
+            (state.st_uid, state.st_gid) != (os.geteuid(), os.getegid())):
+        raise RuntimeError("MRC1 provenance listener identity or mode is unsafe")
+    return {"path": str(path), "mode": 0o600, "parent_mode": 0o700,
+            "uid": state.st_uid, "gid": state.st_gid,
+            "device": state.st_dev, "inode": state.st_ino,
+            "parent_device": parent.st_dev, "parent_inode": parent.st_ino,
+            "observed_by": "lstat", "connected": False}
+
+
+def mrc1_socket_cleanup(companion_socket: Path, provenance_socket: Path | None) -> dict:
+    """Retained listener entries, including dangling aliases, fail cleanup."""
+    paths = {"socket": companion_socket}
+    if provenance_socket is not None:
+        paths["provenance_socket"] = provenance_socket
+    return {name: not (path.exists() or path.is_symlink()) for name, path in paths.items()}
 
 
 def stage_response_observer(source: Path, runtime_root: Path) -> None:
@@ -1132,6 +1224,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
     logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
     canonical = canonical_mrc1_context(result_root, events)
+    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
     audit = logs / "native-audit.log"
     rules = configs / "diagnostic-rules.conf"
     rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
@@ -1145,18 +1238,25 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     thread = threading.Thread(target=upstream.serve_forever, daemon=True)
     thread.start()
     auth_port, host_port = free_port(), free_port()
-    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock,
+                                     provenance_socket=provenance_socket,
+                                     run_id=canonical.get("run_id")).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
     processes = []
     results = {}
     handles = []
     payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode, **canonical}
+    if canonical:
+        payload.update(observer_mode="trusted-provenance",
+                       transport_case_id=MRC1_PROVENANCE_SELECTION,
+                       transport_case_scope="multi_request_h1_selection",
+                       connection_reuse_requires_client_probe=True)
     try:
         check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
         if check.returncode:
             raise RuntimeError("MRC1 config check rejected diagnostic configuration")
         for label, command, cwd, env in (
             ("service", connector.arguments("--serve", "--config", str(service_config), "--listen", f"127.0.0.1:{auth_port}"), repo,
-             {**os.environ, "MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET": str(sock)}),
+             mrc1_service_environment(sock, provenance_socket)),
             ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy()),
         ):
             handle = (logs / (label + ".log")).open("wb")
@@ -1164,6 +1264,10 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
             process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
             processes.append(process)
             wait_for_tcp(auth_port if label == "service" else host_port, process, label)
+            if label == "service" and provenance_socket is not None:
+                wait_for_private_socket(sock, process)
+                wait_for_private_socket(provenance_socket, process)
+                payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
         wait_for_diagnostic_route(host_port)
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
@@ -1192,7 +1296,9 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         thread.join(timeout=3)
         for handle in handles:
             handle.close()
-        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes), "socket": not sock.exists(), "upstream": not thread.is_alive()}
+        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes),
+                              "upstream": not thread.is_alive(),
+                              **mrc1_socket_cleanup(sock, provenance_socket)}
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
         # Final canonical acceptance belongs to the collector. The sentinel
