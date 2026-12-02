@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8835,
+  "on_demand_definition_count": 8837,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4415,6 +4415,8 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_phase4_content_type_synchronized_upstream.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_control_paths_accept_distinct_files_beneath_existing_root",
+        "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_cli_preserves_marker_mime_pause_and_original_wire",
+        "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_cli_rejects_unregistered_marker_before_publishing_listener",
         "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_control_paths_reject_a_file_outside_the_control_root",
         "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_control_writer_rejects_an_outside_root_path_before_creation",
         "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_control_paths_reject_an_existing_symlink_escape",
@@ -4422,7 +4424,7 @@
         "modsecurity_connector_tests.test_apache_phase4_content_type_synchronized_upstream.ApachePhase4ContentTypeSynchronizedUpstreamTest.test_interrupt_propagates_after_listener_cleanup"
       ],
       "source": "tests/test_apache_phase4_content_type_synchronized_upstream.py",
-      "source_sha256": "f8f1279deded1e9bd946799f2c7242540f323a498a808f525323675bad7373c4"
+      "source_sha256": "fda2ec728b73dc6824a3e542a362d40c5fa14ff47ee1d8690e50117da8ba66c2"
     },
     {
       "contains_selected_definitions": [],
