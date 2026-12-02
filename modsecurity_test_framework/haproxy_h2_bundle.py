@@ -22,7 +22,36 @@ UPSTREAM_EVIDENCE = "upstream.json"
 COMMON_EVENTS = "common.jsonl"
 LIMIT = 8 * 1024 * 1024
 TOTAL_LIMIT = 64 * 1024 * 1024
-CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
+DEFAULT_CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
+EXTRA_CASES = ("phase4_off", "limit_reject", "limit_high_control", "limit_mime_control")
+CASES = DEFAULT_CASES + EXTRA_CASES
+LIMIT_CASES = EXTRA_CASES[1:]
+LIMIT_TAIL = b"bounded-response-tail-00000"
+
+
+def phase4_mode(case):
+    require(case in CASES, "unknown H2 mode case")
+    return "off" if case == "phase4_off" else "strict" if case == "phase4_strict" else "safe"
+
+
+def rendered_rules(framework, case, *, companion=False):
+    require(case in CASES, "unknown H2 rules case")
+    rules = (framework / "tests/rules/protocol-acceptance.conf").read_text()
+    if case in LIMIT_CASES:
+        require(rules.count("SecResponseBodyMimeType text/plain") == 1,
+                "canonical H2 MIME directive changed")
+        mime = "application/json" if case == "limit_mime_control" else "text/plain"
+        rules = rules.replace("SecResponseBodyMimeType text/plain", "SecResponseBodyMimeType " + mime)
+        limit = 64 if case == "limit_high_control" else 32
+        rules += f"\nSecResponseBodyLimit {limit}\nSecResponseBodyLimitAction Reject\n"
+    if companion:
+        rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
+    elif case == "phase1":
+        rules += '\nSecRule REQUEST_URI "@endsWith /target" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
+    if companion or case == "phase2":
+        rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
+    return rules
+
 PROFILES = {
     "haproxy_htx_h2": "native-htx-filter",
     "haproxy_spop_htx_h2": "spoe-spop-response-companion",
@@ -134,8 +163,10 @@ def expected_response_entity(case, *, companion=False):
     if case in ("phase1", "phase2", "phase3"):
         # Pinned HAProxy 3.2.26 default 403 entity (src/http.c HTTP_ERR_403).
         return b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
-    if case == "phase4_safe":
+    if case in ("phase4_safe", "phase4_off"):
         return prefix + b"no-crs-response-body-marker"
+    if case in LIMIT_CASES:
+        return prefix + LIMIT_TAIL
     if case in ("phase4_strict", "client_cancel", "upstream_reset"):
         return prefix
     require(case == "allow", "unknown H2 entity contract")
@@ -158,7 +189,7 @@ def _wire_stream_entity(wire, stream, entity):
     return frames
 
 
-def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False):
+def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False, observed_reset=False):
     terminal = wire.get("terminal", {}).get(str(stream))
     actual = [row for row in frames if row.get("type") == 3
               or row.get("type") in (0, 1) and type(row.get("flags")) is int and row["flags"] & 1]
@@ -167,7 +198,11 @@ def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False)
         return
     require(isinstance(terminal, dict) and len(actual) == 1 and terminal == actual[0],
             "wire terminal lacks exactly one matching END_STREAM/RST frame")
-    if reset or cancelled:
+    if observed_reset:
+        require(terminal.get("type") == 3 and type(terminal.get("reset_code")) is int
+                and 0 <= terminal["reset_code"] <= 13 and terminal.get("size") == 4
+                and terminal.get("flags") == 0, "original target RST_STREAM frame/code required")
+    elif reset or cancelled:
         require(terminal.get("type") == 3 and terminal.get("reset_code") == 8, "actual target RST_STREAM8 required")
     else:
         require(terminal.get("type") in (0, 1) and type(terminal.get("flags")) is int and terminal["flags"] & 1,
@@ -187,10 +222,16 @@ def validate_response_wire(case, wire, *, companion=False):
                     and row["stream_id"] in (0, 1, 3, 5) for row in wire["frames"]), "foreign/malformed wire frame stream")
     for stream in (1, 3, 5):
         entity = expected_response_entity(case, companion=companion) if stream == 3 else b"acceptance-prefix-complete"
+        if stream == 3 and case == "limit_reject":
+            size = wire["body_bytes"].get("3")
+            require(type(size) is int and 0 < size <= 32 and size < len(entity),
+                    "Reject requires a bounded incomplete target entity")
+            entity = entity[:size]
         frames = _wire_stream_entity(wire, stream, entity)
         _wire_stream_terminal(wire, stream, frames,
                               reset=stream == 3 and case in ("phase4_strict", "upstream_reset"),
-                              cancelled=stream == 3 and case == "client_cancel")
+                              cancelled=stream == 3 and case == "client_cancel",
+                              observed_reset=stream == 3 and case == "limit_reject")
     if case == "client_cancel":
         cancellations = [row for row in wire["frames"] if row.get("type") == "client_rst_stream"]
         require(len(cancellations) == 1 and cancellations[0].get("stream_id") == 3
@@ -287,25 +328,19 @@ def _effective_inputs(raws, root, profile, case, framework, socket_root):
     require(len(listener) == len(upstream) == 1, "ambiguous H2 endpoint configuration")
     ports = (int(listener[0]), int(upstream[0]))
     require(all(1024 <= value <= 65535 for value in ports) and len(set(ports)) == 2, "invalid H2 ports")
-    rules = _regular_bytes(framework / "tests/rules/protocol-acceptance.conf").decode()
+    rules = rendered_rules(framework, case, companion=profile != "haproxy_htx_h2")
     if profile == "haproxy_htx_h2":
-        expected = adapter.configuration(root, *ports, case == "phase4_strict")
-        if case == "phase1":
-            rules += '\nSecRule REQUEST_URI "@endsWith /target" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-        if case == "phase2":
-            rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
+        expected = adapter.configuration(root, *ports, case == "phase4_strict", phase4_mode=phase4_mode(case))
     else:
         agent = re.findall(r"server agent 127\.0\.0\.1:(\d+)", configuration)
         require(len(agent) == 1 and socket_root is not None, "missing SPOP endpoint identity")
         agent_port = int(agent[0]); socket_path = Path(socket_root) / case / "m.sock"
         require(1024 <= agent_port <= 65535 and agent_port not in ports and len(os.fsencode(socket_path)) < 100,
                 "invalid SPOP endpoint")
-        expected = adapter.configuration(root, *ports, agent_port, socket_path, case == "phase4_strict")
+        expected = adapter.configuration(root, *ports, agent_port, socket_path, case == "phase4_strict", phase4_mode=phase4_mode(case))
         require(raws["spoe.cfg"].decode() == adapter.spoe_configuration()
                 and raws["agent.conf"].decode() == adapter.agent_configuration(root, agent_port, socket_path),
                 "SPOP effective configuration mismatch")
-        rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-        rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
     require(configuration == expected and raws["rules.conf"].decode() == rules, "effective H2 rules/listener mismatch")
 
 
@@ -433,7 +468,7 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
     require(receipt["framework_source_sha256"] == source_hashes(framework)
             and identities == source_identities(parent, framework), "source changed during H2 validation")
     return {"status": "PASS", "profile": profile, "run_id": run_id, "identities": identities,
-            "evaluated": len(proofs), "complete_profile": set(entries) == set(CASES),
+            "evaluated": len(proofs), "complete_profile": set(DEFAULT_CASES) <= set(entries),
             "catalog_promotion": "not_performed", "request_body_contract": "host_buffered",
             "receipt_sha256": digest(raw), "results": proofs}
 

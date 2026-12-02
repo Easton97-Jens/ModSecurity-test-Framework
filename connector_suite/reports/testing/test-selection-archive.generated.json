@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8888,
+  "on_demand_definition_count": 8897,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6077,7 +6077,7 @@
         "modsecurity_connector_tests.test_haproxy_h2_acceptance.ArtifactAdmissionTests.test_symlink_binary_fails_even_with_matching_bytes"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_acceptance.py",
-      "source_sha256": "0e813fd018f91e196c17d0c41e306044b0e0c65a6aa3eba16588b9972baa0b42"
+      "source_sha256": "eb96f6152d0e7ff5800a1828f11266f8f4166553eef82ae5a33187ce55eeedb6"
     },
     {
       "contains_selected_definitions": [],
@@ -6097,6 +6097,23 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_bundle.py",
       "source_sha256": "a1722d7f63c0f29a2df01edd53ae7641f60e0f51024d25f1747534a9c8bef567"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_h2_p4_modes.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_original_paused_upstream_writes_the_closed_synthetic_entities",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_explicit_extra_cases_preserve_eight_case_default",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_closed_rules_select_exact_mime_and_limit_without_clear",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_all_extra_proofs_accept_only_complete_independent_witnesses",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_body_terminal_barrier_upstream_and_peer_corruptions_fail",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_off_requires_engine_rule_and_no_late_host_action",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraModeTests.test_reject_requires_original_owner_limit_and_exact_target_native_action",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraOriginalBundleTests.test_default_completeness_retains_the_original_eight_case_boundary",
+        "modsecurity_connector_tests.test_haproxy_h2_p4_modes.H2ExtraOriginalBundleTests.test_resealed_effective_input_corruptions_rejected_for_both_profiles"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_p4_modes.py",
+      "source_sha256": "0a3891ebb49d9b55be0b445df56c0b55d18c8b6a6da28ccb46c00221bb2e20d7"
     },
     {
       "contains_selected_definitions": [],

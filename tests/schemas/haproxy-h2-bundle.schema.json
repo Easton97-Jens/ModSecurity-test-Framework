@@ -136,7 +136,7 @@
     "cases": {
       "type": "object",
       "minProperties": 1,
-      "maxProperties": 8,
+      "maxProperties": 12,
       "propertyNames": {
         "enum": [
           "allow",
@@ -146,7 +146,11 @@
           "phase4_safe",
           "phase4_strict",
           "client_cancel",
-          "upstream_reset"
+          "upstream_reset",
+          "phase4_off",
+          "limit_reject",
+          "limit_high_control",
+          "limit_mime_control"
         ]
       },
       "additionalProperties": {

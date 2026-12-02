@@ -20,6 +20,10 @@ def complete_wire_fixture(wire, case="allow", *, companion=False):
     target = {"allow": normal, "phase1": b"" if companion else denied,
               "phase2": b"" if companion else denied, "phase3": denied,
               "phase4_safe": b"acceptance-prefix-no-crs-response-body-marker",
+              "phase4_off": b"acceptance-prefix-no-crs-response-body-marker",
+              "limit_reject": b"acceptance-prefix-",
+              "limit_high_control": b"acceptance-prefix-bounded-response-tail-00000",
+              "limit_mime_control": b"acceptance-prefix-bounded-response-tail-00000",
               "phase4_strict": b"acceptance-prefix-", "client_cancel": b"acceptance-prefix-",
               "upstream_reset": b"acceptance-prefix-"}[case]
     entities = {1: normal, 3: target, 5: normal}
@@ -30,7 +34,7 @@ def complete_wire_fixture(wire, case="allow", *, companion=False):
         prefix_size = 18 if case not in ("phase1", "phase2", "phase3") else len(target)
         first = {"type": 0, "stream_id": 3, "flags": 0, "size": prefix_size, "monotonic_ns": 20}
         frames.append(first)
-        if case in ("phase4_strict", "upstream_reset"):
+        if case in ("phase4_strict", "upstream_reset", "limit_reject"):
             end = {"type": 3, "stream_id": 3, "flags": 0, "size": 4, "reset_code": 8, "monotonic_ns": 40}
             frames.append(end);terminals["3"] = end
         elif case == "client_cancel":
