@@ -1,12 +1,12 @@
 # Change record
 
-**Language:** English | [Deutsch](20261130-02-runtime-concurrency-python-job.de.md)
+**Language:** English | [Deutsch](20261130-04-runtime-concurrency-python-job.de.md)
 
 ## Identity
 
 | Field | Value |
 | --- | --- |
-| Change ID | 20261130-02-runtime-concurrency-python-job |
+| Change ID | 20261130-04-runtime-concurrency-python-job |
 | UTC date | 2026-11-30 |
 | Framework base revision | `9211c55` (Framework `master` at branch creation) |
 | Issue or pull request | Framework pull request for branch `claude/b1-runtime-concurrency-job-20261130` |
@@ -46,7 +46,7 @@ and the Parent pins this Framework commit.
 
 - `connector_suite/modsecurity_connector_ci/checks/common/check-python-version-contract.py`
 - `connector_suite/modsecurity_connector_tests/test_python_version_contract.py`
-- `reports/audits/change-records/20261130-02-runtime-concurrency-python-job.md` and `.de.md`
+- `reports/audits/change-records/20261130-04-runtime-concurrency-python-job.md` and `.de.md`
 
 ## Commands and results
 

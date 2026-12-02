@@ -1,12 +1,12 @@
 # Change Record
 
-**Sprache:** [English](20261130-02-runtime-concurrency-python-job.md) | Deutsch
+**Sprache:** [English](20261130-04-runtime-concurrency-python-job.md) | Deutsch
 
 ## Identität
 
 | Feld | Wert |
 | --- | --- |
-| Change-ID | 20261130-02-runtime-concurrency-python-job |
+| Change-ID | 20261130-04-runtime-concurrency-python-job |
 | UTC-Datum | 2026-11-30 |
 | Framework-Basisrevision | `9211c55` (Framework-`master` beim Anlegen des Branches) |
 | Issue oder Pull Request | Framework-Pull-Request für den Branch `claude/b1-runtime-concurrency-job-20261130` |
@@ -49,7 +49,7 @@ der Parent diesen Framework-Commit pinnt.
 
 - `connector_suite/modsecurity_connector_ci/checks/common/check-python-version-contract.py`
 - `connector_suite/modsecurity_connector_tests/test_python_version_contract.py`
-- `reports/audits/change-records/20261130-02-runtime-concurrency-python-job.md` und `.de.md`
+- `reports/audits/change-records/20261130-04-runtime-concurrency-python-job.md` und `.de.md`
 
 ## Befehle und Ergebnisse
 
