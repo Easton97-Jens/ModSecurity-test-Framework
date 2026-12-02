@@ -45,7 +45,6 @@ if str(FRAMEWORK_ROOT) in sys.path:
 sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
-from modsecurity_test_framework import hostruntime_receipt as _HOSTRUNTIME  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
 from nginx_migration_config_contracts import nginx_migration_config_contracts  # noqa: E402
@@ -8635,9 +8634,13 @@ def finalized_hostruntime_evidence(
         receipts.extend(observed)
     if len(receipts) != 2:
         return None
+    # Catalog-only and portable CRS tools do not load connector-suite runtime
+    # helpers. Import them only when real receipt admission is requested.
+    from modsecurity_test_framework import hostruntime_receipt as hostruntime
+
     try:
         for receipt in receipts:
-            _HOSTRUNTIME.validate(receipt, manifest)
+            hostruntime.validate(receipt, manifest)
         if {receipt["case_id"] for receipt in receipts} != {"allow_without_marker", "deny_header_marker_403"}:
             return None
         by_id = {record.get("case_id"): record for record in records}
@@ -8647,9 +8650,9 @@ def finalized_hostruntime_evidence(
                 return None
     except (TypeError, ValueError, KeyError):
         return None
-    return {**{field: manifest[field] for field in _HOSTRUNTIME.IDENTITY},
-            **{field: True for field in _HOSTRUNTIME.DIMENSIONS},
-            "receipt_sha256": sorted(_HOSTRUNTIME.digest(_HOSTRUNTIME.encoded(row)) for row in receipts)}
+    return {**{field: manifest[field] for field in hostruntime.IDENTITY},
+            **{field: True for field in hostruntime.DIMENSIONS},
+            "receipt_sha256": sorted(hostruntime.digest(hostruntime.encoded(row)) for row in receipts)}
 
 
 def build_finalize_result(

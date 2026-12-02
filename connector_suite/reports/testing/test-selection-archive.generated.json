@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "cd4531cb726ab26c2baca141a199c946c89a8fcc12093d1805f070936d5f8220",
+  "inventory_sha256": "c6da13d362efad1d3b70ba3f58dca4588fe1bee5efca20a9f11855ef67dacf24",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8853,
+  "on_demand_definition_count": 8854,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13782,6 +13782,15 @@
       ],
       "source": "framework/tests/no_crs/test_case_insensitive_header_runner.py",
       "source_sha256": "8db74110be7bc0ea3b21b5fe7f705f6f49f72c89004fd15550e4d07fada7e5fc"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_catalog_import_context.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_catalog_import_context.CatalogImportContextTest.test_root_only_catalog_import_does_not_load_hostruntime"
+      ],
+      "source": "framework/tests/no_crs/test_catalog_import_context.py",
+      "source_sha256": "9dac1c57be6bdac7c72a98b1888c17349da33d35fd04b2928bf84e7466e2daa3"
     },
     {
       "contains_selected_definitions": [],
