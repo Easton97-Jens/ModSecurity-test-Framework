@@ -14,7 +14,8 @@
 ## Motivation und Problemstellung
 
 Review-Punkt B1 ergänzt den Parent-Workflow `common-runtime-concurrency.yml`
-mit dem Job `runtime-concurrency`. Dieser Job installiert das kanonische Python
+mit dem Job `runtime-concurrency`. Review-Punkt B10 ergänzt den Job
+`connector-parser-fuzz` in `fuzz-common.yml`. Dieser Job installiert das kanonische Python
 und führt `make setup-dev` und `make prepare-runtime-components` vor einem
 Benchmark und einem ThreadSanitizer-Lauf aus. Der Python-Versionsvertrag führt
 ein geschlossenes Inventar Python-bezogener Parent-Jobs und meldet diesen Job
@@ -30,8 +31,9 @@ unverändert; MRTS nur lesend.
 
 ## Akzeptanzkriterien
 
-- `EXPECTED_NORMAL_PYTHON_JOBS` enthält `common-runtime-concurrency.yml:runtime-concurrency`.
-- Der Inventartest erwartet 48 normale Jobs und nennt den neuen Job.
+- `EXPECTED_NORMAL_PYTHON_JOBS` enthält `common-runtime-concurrency.yml:runtime-concurrency`
+  und `fuzz-common.yml:connector-parser-fuzz`.
+- Der Inventartest erwartet 49 normale Jobs und nennt beide neuen Jobs.
 
 ## Untersuchte Alternativen
 

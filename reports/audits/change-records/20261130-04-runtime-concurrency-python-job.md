@@ -14,7 +14,8 @@
 ## Motivation and problem statement
 
 Review item B1 adds the Parent workflow `common-runtime-concurrency.yml` with
-the job `runtime-concurrency`. That job installs the canonical Python and runs
+the job `runtime-concurrency`. Review item B10 adds the job
+`connector-parser-fuzz` to `fuzz-common.yml`. That job installs the canonical Python and runs
 `make setup-dev` and `make prepare-runtime-components` before a benchmark and a
 ThreadSanitizer run. The Python version contract keeps a closed inventory of
 Python-bearing Parent jobs and reports this job as unlisted.
@@ -28,8 +29,9 @@ use). No other boundary changes. Parent gitlink unchanged; MRTS read-only.
 
 ## Acceptance criteria
 
-- `EXPECTED_NORMAL_PYTHON_JOBS` contains `common-runtime-concurrency.yml:runtime-concurrency`.
-- The inventory test expects 48 normal jobs and names the new job.
+- `EXPECTED_NORMAL_PYTHON_JOBS` contains `common-runtime-concurrency.yml:runtime-concurrency`
+  and `fuzz-common.yml:connector-parser-fuzz`.
+- The inventory test expects 49 normal jobs and names both new jobs.
 
 ## Alternatives considered
 
