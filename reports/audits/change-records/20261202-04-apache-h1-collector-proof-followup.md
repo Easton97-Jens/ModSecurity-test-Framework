@@ -50,6 +50,8 @@ Focused coverage includes `test_apache_smoke_case_output_root.py`, `test_native_
 
 `test_apache_phase4_content_type_synchronized_upstream.py` starts the real helper CLI and reads its original chunked HTTP/1 wire output for omitted/default/sentinel marker inputs. It checks the custom MIME header, 17-byte prefix while paused before EOS, marker absence before release, exact final chunk bytes, completed server evidence without persisted payload, and closed listener. Unknown input exits 2 without publishing control files.
 
+The Apache example-guidance regression now follows the current EN/DE configuration table and generated-reference links. It checks progressive bucket forwarding and Safe log-only behavior in the concise examples, and retains the stricter no-wait-for-EOS and terminal-EOS-only retention assertions in the generated references. Whitespace normalization avoids coupling semantic guidance to Markdown line wrapping.
+
 ## Commands and results
 
 The on-demand `test_apache_phase4_config_defaults.py` compiles `apache_phase4_config_probe.c` against the selected external Parent's actual Apache resolver header and Common configuration/status sources. Five native primitive checks cover an unmerged unset mode resolving to Off, all explicit modes, Safe/Strict parent inheritance through an unset child, explicit child Off override, and merged default Off. Byte snapshots verify that resolution and merge preserve the input configurations. A temporary wrong-default header mutation compiles but fails the unmerged-default check. These checks cover configuration semantics; fresh Parent host evidence remains required.
