@@ -2802,9 +2802,9 @@ def collected_spop_h1_observer(args, source_root, payload):
     return reference
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = collector_argument_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     source_root = prepare_collector_arguments(parser, args)
 
     objects = source_objects_from_arguments(args)

@@ -25,6 +25,18 @@ FULL_LIFECYCLE_EXECUTED_TARGET=${FULL_LIFECYCLE_EXECUTED_TARGET:-}
 NO_CRS_SELECTED_CASES_MISSING_MESSAGE='FAIL: capability-selected No-CRS runner cases are missing'
 readonly NO_CRS_SELECTED_CASES_MISSING_MESSAGE
 
+case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1) ;;
+    *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
+esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
+    [ "$connector:$stage" = haproxy:no_crs_baseline ] || {
+        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
+    }
+    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" host
+fi
+
 case "$connector" in
     apache|nginx|haproxy|envoy|traefik|lighttpd) ;;
     *) echo "usage: $0 apache|nginx|haproxy|envoy|traefik|lighttpd build|config_load|start_smoke|minimal_runtime_smoke|no_crs_baseline" >&2; exit 2 ;;

@@ -1705,7 +1705,15 @@ def validate_selection_profile(
 
 DEFAULT_SELECTION_PROFILE = "full_catalog"
 APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
-SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE)
+SPOP_H1_SELECTION_PROFILE = "haproxy_spop_h1_observer_v1"
+SPOP_H1_HOST_PROFILE = "spop-htx-h1-test-observer"
+SPOP_H1_INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
+SPOP_H1_CASE_IDS = frozenset({
+    "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
+    "phase3_deny_before_commit", "phase4_deny_after_commit_log_only_safe",
+    "phase4_deny_after_commit_abort_strict", "phase4_body_reject", "phase4_first_byte_before_response_end",
+})
+SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE, SPOP_H1_SELECTION_PROFILE)
 APACHE_H1_CASE_IDS = frozenset({
     "apache_phase4_off_sentinel", "apache_phase4_off_deny",
     "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
@@ -1740,9 +1748,16 @@ def validate_named_selection(
         or downstream_protocol != "http1"
     ):
         raise ContractError("apache_h1_v1 requires Apache full_lifecycle/no_crs_baseline over http1")
+    if profile == SPOP_H1_SELECTION_PROFILE and (
+        connector != "haproxy" or evidence_stage != "no_crs_baseline"
+        or artifact_profile != DEFAULT_ARTIFACT_PROFILE or downstream_protocol != "http1"
+    ):
+        raise ContractError("haproxy_spop_h1_observer_v1 requires HAProxy generic/no_crs_baseline over http1")
 
 
 def validate_selection_host_profile(profile: str, host_profile: str) -> None:
+    if profile == SPOP_H1_SELECTION_PROFILE and host_profile != SPOP_H1_HOST_PROFILE:
+        raise ContractError("haproxy_spop_h1_observer_v1 requires its SPOP/HTX test observer host profile")
     if profile == APACHE_H1_SELECTION_PROFILE and host_profile != "native-httpd-module":
         raise ContractError("apache_h1_v1 requires the native-httpd-module host profile")
 
@@ -1751,6 +1766,11 @@ def selected_catalog_cases(
     catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
 ) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
+    if profile == SPOP_H1_SELECTION_PROFILE:
+        selected = [case for case in cases if case["case_id"] in SPOP_H1_CASE_IDS]
+        if {case["case_id"] for case in selected} != SPOP_H1_CASE_IDS or len(selected) != len(SPOP_H1_CASE_IDS):
+            raise ContractError("catalog is missing a SPOP H1 observer pending obligation")
+        return selected
     if profile == APACHE_H1_SELECTION_PROFILE:
         selected = [case for case in cases if case["case_id"] in APACHE_H1_CASE_IDS]
         if (len(selected) != len(APACHE_H1_CASE_IDS)
@@ -2058,6 +2078,9 @@ def select_cases(
         raise ContractError(
             "NGINX full_lifecycle selection requires an explicit downstream protocol"
         )
+    if (selection_profile_name == SPOP_H1_SELECTION_PROFILE
+            and manifest.get("integration_mode") != SPOP_H1_INTEGRATION_MODE):
+        raise ContractError("named SPOP H1 selection requires its explicit observer capability overlay")
     capabilities = manifest["capabilities"]
     if connector == "nginx":
         schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / CASE_CATALOG_SCHEMA_FILE_NAME)
@@ -7885,6 +7908,9 @@ def collect_finalize_sources(
     collect_finalize_summary_sources(
         context, args.source_summary or [], raw_records, source_payloads, source_index,
     )
+    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE:
+        if raw_records or (int(args.stage_rc) == 0 and context.spop_h1_observer_reference is None):
+            raise ContractError("named SPOP H1 observer requires its original receipt and no canonical case projection")
     if context.spop_h1_observer_reference is not None and (len(source_payloads) != 1 or raw_records):
         raise ContractError("SPOP H1 observer transport cannot mix canonical case sources")
     return raw_records, source_payloads
@@ -8844,6 +8870,8 @@ def finalize_run(args: argparse.Namespace) -> int:
     )
     write_finalize_inventory(context, args, summary)
     result = build_finalize_result(context, args, summary, records)
+    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE and result["status"] == "PASS":
+        raise ContractError("named SPOP H1 observer cannot promote canonical lifecycle PASS")
     if context.spop_h1_observer_reference is not None:
         if events or any(record.get("status") == "PASS" for record in records) or result["status"] != "NOT_EXECUTED":
             raise ContractError("SPOP H1 observer transport cannot promote canonical lifecycle status")
@@ -10254,6 +10282,11 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
 
 
 def spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads):
+    if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
+        result.get("status") == "PASS" or
+        (result.get("status") == "NOT_EXECUTED" and "spop_h1_observer_receipt" not in result)
+    ):
+        return ["named SPOP H1 observer cannot claim canonical PASS or omit its original receipt"]
     reference = result.get("spop_h1_observer_receipt")
     sources = [payload for payload in source_payloads if "spop_h1_observer_receipt" in payload]
     if reference is None and not sources:
@@ -10489,7 +10522,8 @@ def validation_capabilities_path(
     manifest = load_json(run_dir / MANIFEST_FILE_NAME)
     if (
         isinstance(manifest, Mapping)
-        and manifest.get("artifact_profile") == FULL_LIFECYCLE_ARTIFACT_PROFILE
+        and (manifest.get("artifact_profile") == FULL_LIFECYCLE_ARTIFACT_PROFILE
+             or manifest.get("selection_profile") == SPOP_H1_SELECTION_PROFILE)
     ):
         return run_dir / CAPABILITIES_INVENTORY_FILE_PATH
     return connector_root / f"connectors/{connector}/capabilities.json"

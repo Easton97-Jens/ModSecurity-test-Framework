@@ -1,0 +1,25 @@
+# On-demand HAProxy-SPOP/HTX-H1-Observer
+
+**Sprache:** Deutsch | [English](haproxy-spop-htx-h1-observer.md)
+
+`make on-demand-haproxy-spop-htx-h1 ON_DEMAND_TESTS=1` wählt die benannte Route `haproxy_spop_h1_observer_v1`. Sie führt den vorhandenen H1-Testobserver mit ausdrücklich vorbereiteten nativen HTX- und SPOP-Observer-Builds aus, nimmt das Originalreceipt auf, kopiert es durch Rohcollector und kanonischen Finalizer und führt danach `validate --check all` aus. Das gewählte Hostprofil ist `spop-htx-h1-test-observer`; die Artefakthülle ist `generic`.
+
+Der Target verlangt saubere Quellcheckouts und originale Manifeste von `ci/provisioning/prepare-haproxy-h2-test-build.py` sowie `ci/provisioning/prepare-haproxy-spop-h2-test-build.py` für genau die gewählten Parent-/Framework-Revisionen. Diese Observer-Builder liefern die vorhandenen transportneutralen Owner-Zeugen, die H1 verwendet. Der Target provisioniert oder baut keine nativen Komponenten neu. Ursprüngliche Buildverzeichnisse, Binaries, transformierte Quellen und gepinnte Bibliothek müssen zur Validierung erhalten bleiben.
+
+Vor dem Parent-Aufruf mit ausdrücklichem Framework-Pfad und Interpreter sind diese laufbezogenen Eingaben zu setzen:
+
+| Eingabe | Bedeutung |
+| --- | --- |
+| `HAPROXY_SPOP_H1_HTX_MANIFEST` | Absolutes originales HTX-Observer-Buildmanifest |
+| `HAPROXY_SPOP_H1_SPOA_MANIFEST` | Absolutes originales SPOP-Observer-Buildmanifest |
+| `HAPROXY_SPOP_H1_SOCKET_ROOT` | Frisches kurzes privates Socketverzeichnis; längster Fallsocketpfad muss unter 100 Bytes bleiben |
+| `NO_CRS_RUN_ID` | Frische Laufidentität |
+| `RUNTIME_RUN_ROOT` | Externe Basis für rohe Runtimebelege |
+| `RUNTIME_LOG_ROOT` | Getrenntes Geschwisterverzeichnis der Runtimebasis |
+| `EVIDENCE_ROOT` | Externe kanonische Evidenzbasis |
+
+Die konfigurierten externen Verified-Run-Wurzeln und der erforderliche echte Host-Ausführungskontext sind zu verwenden. Jedes ausgewählte Raw-/Canonical-/Socket-/Log-Laufverzeichnis muss frisch sein. Das Profil weist widersprüchliche Full-Lifecycle-/Fünf-Connector-/H2-Auswahlen sowie fehlende oder fremde Buildmanifeste vor der Hostausführung ab.
+
+Der native Observer misst P3-Deny und P4 Safe mit dem originalen Join SPOP-UUID → Handlehash → Lease → HTX-Claim/Response, legitimen Folgeanfragen und Cleanup. Der kanonische Plan erhält acht noch unerfüllte bestehende H1-Verpflichtungen; das Receipt bewahrt die zwei gemessenen Verknüpfungen getrennt. **Kein kanonischer Fall wird PASS; der Gesamtstatus bleibt NOT_EXECUTED.** Dem Observer fehlen getrennte P1/P2-Deny-Kontrollen, Strict/Off/Reject und First-Byte-Messung; die offenen Receipt-Verpflichtungen bleiben NOT_EXECUTED. Das Profil erhält `test_only_observer` und verändert die aktive Auswahl von 80 Ausführungen und 100 Fällen nicht.
+
+Kanonische Ausgabe ist `EVIDENCE_ROOT/haproxy/NO_CRS_RUN_ID`. Die geschlossene Originalmenge liegt unter `inventory/spop-h1-observer`; spätere `validate --check all`-Aufrufe wählen für diese benannte Route die kopierte wirksame Capability-Datei und öffnen aufbewahrte Originale erneut. Die ursprünglichen nativen Buildbäume bleiben erforderlich, auch wenn wegwerfbare Runtimeoriginale oder Rohkopien entfernt wurden.

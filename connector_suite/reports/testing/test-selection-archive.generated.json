@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "dca8a5837e7a381c3f7a352bf38a7dfbbd7398cc1bd4e377516e65cf4c88b2d2",
+  "inventory_sha256": "b391309c0842e8b956c5877366040b24ce6555d809213952ce46094b7d24507d",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8905,
+  "on_demand_definition_count": 8910,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5621,7 +5621,7 @@
         "modsecurity_connector_tests.test_full_lifecycle_gate_wiring.FullLifecycleGateWiringTest.test_strict_phase4_targets_invoke_parent_identity_checks"
       ],
       "source": "tests/test_full_lifecycle_gate_wiring.py",
-      "source_sha256": "41d97d68960ac57ca7a00bb9e7216a8ce238407860ae6f28df4189c645d3de8e"
+      "source_sha256": "23e605adebdf0e71bb584dc4325e5a274bfc72ee06f6fe8958548322d5d4c424"
     },
     {
       "contains_selected_definitions": [],
@@ -6680,6 +6680,19 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
       "source_sha256": "66e5ce5e44d105d6fca44fcd82fdf8434738d2d492a9051b6bfbf964e2c3d5c6"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_dispatch.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_closed_named_selection_and_conservative_source_availability",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_invalid_selection_or_preparation_fails_before_host_artifacts",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_named_run_executes_host_boundary_and_revalidates_original_retention",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_host_failure_is_retained_as_failure_without_request_only_fallback",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_both_shell_dispatches_have_no_connector_or_profile_fallback"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_dispatch.py",
+      "source_sha256": "a9c4ae80f92c273a5792ed42ef3728f22d446bdf7227245a1177e873f88204ef"
     },
     {
       "contains_selected_definitions": [],

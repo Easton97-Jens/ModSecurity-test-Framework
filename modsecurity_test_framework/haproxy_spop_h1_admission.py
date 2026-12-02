@@ -15,6 +15,9 @@ import subprocess
 from modsecurity_test_framework.connector_context import load_source
 
 SELECTION_PROFILE = "haproxy_spop_h1_observer_v1"
+HOST_PROFILE = "spop-htx-h1-test-observer"
+INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
+EXECUTED_TARGET = "on-demand-haproxy-spop-htx-h1"
 PENDING_OBLIGATIONS = (
     "phase1_deny_with_legitimate_control",
     "phase2_deny_with_legitimate_control",

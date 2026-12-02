@@ -607,6 +607,26 @@ def run_case(args, case, root, socket_root):
     return {name: digest(raw[name]) for name in LEAVES}
 
 
+def produce_run(args, admission):
+    args.haproxy, args.spoa = (Path(admission["binaries"][name]) for name in ("haproxy", "spoa"))
+    root, sockets = args.runtime_root.absolute(), args.socket_root.absolute()
+    require(root != sockets and not root.is_relative_to(sockets) and not sockets.is_relative_to(root),
+            "distinct H1 run/socket roots required")
+    for directory in (root, sockets):
+        owner.reserve_runtime_root(directory)
+    receipt = {"schema_version": 1, "profile": PROFILE, "run_id": args.run_id,
+               "admission": admission, "source_sha256": source_hashes(args.framework_root), "cases": {}}
+    for case in CASES:
+        receipt["cases"][case] = run_case(args, case, root / case, sockets / case)
+    if not any(sockets.iterdir()):
+        sockets.rmdir()
+    write(root / RECEIPT_FILE, receipt)
+    result = validate_run(root, parent=args.connector_root, framework=args.framework_root, run_id=args.run_id,
+                          expected_receipt_sha256=PREPARED.digest(root / RECEIPT_FILE), selected_admission=admission)
+    write(root / "report.json", result)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("connector-root", "framework-root", "runtime-root", "socket-root", "haproxy-provenance", "spoa-provenance"):
@@ -625,22 +645,7 @@ def main():
                               run_id=args.run_id, expected_receipt_sha256=args.receipt_sha256, selected_admission=admission)
     else:
         require(args.receipt_sha256 is None, "receipt hash is only accepted for validation")
-        args.haproxy, args.spoa = (Path(admission["binaries"][name]) for name in ("haproxy", "spoa"))
-        root, sockets = args.runtime_root.absolute(), args.socket_root.absolute()
-        require(root != sockets and not root.is_relative_to(sockets) and not sockets.is_relative_to(root),
-                "distinct H1 run/socket roots required")
-        for directory in (root, sockets):
-            owner.reserve_runtime_root(directory)
-        receipt = {"schema_version": 1, "profile": PROFILE, "run_id": args.run_id,
-                   "admission": admission, "source_sha256": source_hashes(args.framework_root), "cases": {}}
-        for case in CASES:
-            receipt["cases"][case] = run_case(args, case, root / case, sockets / case)
-        if not any(sockets.iterdir()):
-            sockets.rmdir()
-        write(root / RECEIPT_FILE, receipt)
-        result = validate_run(root, parent=args.connector_root, framework=args.framework_root, run_id=args.run_id,
-                              expected_receipt_sha256=PREPARED.digest(root / RECEIPT_FILE), selected_admission=admission)
-        write(root / "report.json", result)
+        result = produce_run(args, admission)
     print(json.dumps(result, sort_keys=True))
     return 0
 
