@@ -4231,9 +4231,27 @@ def apache_off_pass_errors(
                source_revision=record.get("source_revision"))
         if expected_result == "apache_off_sentinel":
             apache_off_sentinel_final_event_errors(record, matching_event, events)
+        else:
+            apache_off_deny_record_errors(record)
     except (ValueError, OSError, TypeError, KeyError) as exc:
         return [f"Apache off proof invalid: {exc}"]
     return []
+
+
+def apache_off_deny_record_errors(record: Mapping[str, Any]) -> None:
+    from tests.runners.case_cli import _request_artifact
+
+    proof = record["apache_off_proof"]
+    raw = _request_artifact(Path(proof["files"]["phase4"]), Path(proof["authority_root"]), 16 * 1024 * 1024)
+    if hashlib.sha256(raw).hexdigest() != proof["hashes"]["phase4"]:
+        raise ValueError("Apache off deny event changed during record validation")
+    targets = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    event = next(event for event in targets if event.get("uri") == proof["uri"])
+    for field in ("requested_action", "actual_action", "late_intervention_mode", "response_committed"):
+        if record.get(field) != event.get(field):
+            raise ValueError(f"Apache off deny record {field} differs from its native event")
+    if record.get("transaction_ids") != [event["transaction_id"]]:
+        raise ValueError("Apache off deny record transaction differs from its native event")
 
 
 def is_apache_off_case(record: Mapping[str, Any]) -> bool:
@@ -4254,6 +4272,10 @@ def apache_off_protocol_errors(
     # has no intervention event, so the generic event-backed protocol gate
     # cannot certify this contract.
     errors = apache_off_pass_errors(record, matching_event, events, str(record["expected_result"]))
+    case = next((case for case in catalog_cases(load_catalog()) if case["case_id"] == record["case_id"]), {})
+    for field in ("expected_rule_id", "phase"):
+        if record.get(field) != case.get(field):
+            errors.append(f"Apache off proof {field} differs from its catalog contract")
     errors.extend(case_event_identity_errors(record, matching_event, str(record.get("run_id") or "")))
     if required_protocol != "http1":
         errors.append("Apache off proof requires the HTTP/1 catalog profile")
@@ -7973,8 +7995,9 @@ def normalized_finalize_case_record(
         if (identity["run_id"] != context.manifest.get("run_id")
                 or identity["source_revision"] != context.manifest.get("connector_commit")):
             raise ContractError("client request observation differs from the canonical run or source revision")
-    case = context.case_by_id.get(str(case_identifier(raw)), {})
-    if (is_apache_off_case(dict(raw, connector=context.connector, expected_result=case.get("expected_result")))
+    case_id = case_identifier(raw)
+    case = context.case_by_id.get(case_id, {})
+    if (is_apache_off_case(dict(case, case_id=case_id, connector=context.connector))
             and raw.get("source_revision") != context.manifest.get("connector_commit")):
         raise ContractError("Apache off proof source differs from the canonical source revision")
     if "protocol_bundle" in raw:
@@ -9393,9 +9416,14 @@ def client_case_identity_errors(record: Mapping[str, Any], label: str) -> list[s
             errors.append(f"{label}: client observation cannot enrich host runtime semantics")
         if record.get("visible_http_status") != record.get("actual_status"):
             errors.append(f"{label}: client observation visible response differs from its actual response")
-    elif any(field in record for field in ("request_observation", "runtime_verified", "promotion_allowed",
-                                          "request_id", "transaction_id", "source_revision", "evidence_identity")):
-        errors.append(f"{label}: client observation fields require the explicit identity mode")
+    else:
+        fields = {"request_observation", "runtime_verified", "promotion_allowed", "request_id",
+                  "transaction_id", "source_revision", "evidence_identity"}.intersection(record)
+        if (fields == {"source_revision"} and is_apache_off_case(record)
+                and not apache_off_protocol_errors(record, None, (), "http1")):
+            fields.clear()
+        if fields:
+            errors.append(f"{label}: client observation fields require the explicit identity mode")
     return errors
 
 
@@ -10075,6 +10103,10 @@ def status_record_consistency_errors(
     errors: list[str] = []
     for record in records:
         errors.extend(client_case_identity_errors(record, str(record.get("case_id") or "")))
+        if (is_apache_off_case(record)
+                and (record.get("run_id") != result.get("run_id")
+                     or record.get("source_revision") != result.get("connector_commit"))):
+            errors.append("Apache off proof differs from the canonical run or source revision")
         if record.get("evidence_identity") == "request_bound":
             if (record.get("run_id") != result.get("run_id")
                     or record.get("source_revision") != result.get("connector_commit")):
