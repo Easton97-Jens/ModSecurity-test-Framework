@@ -1127,6 +1127,11 @@
       "source_sha256": "82400fe5e277a325e9f8770a72793c3fb6009eb9acdf09895c75ce3c6dc0026a"
     },
     {
+      "framework_path": "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
+      "source": "framework/connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
+      "source_sha256": "95da9b82eefe90723d1202a19e2195f221eb40a4fc86f4a205d2b6f5034a3e38"
+    },
+    {
       "framework_path": "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
       "source": "tests/engine_http_request_stream_test.c",
       "source_sha256": "f4d9f51db35a0203e18ff8fca061e47b0cea80fdbd18bab238ba75feb5e56e70"
@@ -1362,7 +1367,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8837,
+  "on_demand_definition_count": 8842,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4409,6 +4414,19 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_off_proof.py",
       "source_sha256": "ff0e652e85f5d83b1bc7c280c97979236decad5b127039ee25c66f839a82cea6"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_phase4_config_defaults.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_unmerged_unset_resolves_off_without_mutation",
+        "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_explicit_modes_are_preserved_without_mutation",
+        "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_unset_child_preserves_safe_and_strict_inheritance",
+        "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_explicit_child_off_overrides_safe_and_strict_parent",
+        "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_merged_unset_configuration_uses_off_default"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_phase4_config_defaults.py",
+      "source_sha256": "b85d516966718c7a014cdbb5c89b7e61f76441b2f350be31285e48a7b8a22090"
     },
     {
       "contains_selected_definitions": [],
