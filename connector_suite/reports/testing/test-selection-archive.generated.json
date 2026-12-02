@@ -6064,6 +6064,20 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_h2_bundle.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_closed_original_proofs_and_schema_for_both_profiles",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_run_profile_source_and_receipt_authority_cannot_be_substituted",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_resealed_wire_cleanup_and_effective_inputs_still_fail",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_symlink_missing_and_oversize_evidence_rejected",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_changed_binary_and_manifest_not_trusted",
+        "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_duplicate_foreign_cases_and_json_fail_closed"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_bundle.py",
+      "source_sha256": "a088ec1f20cf9b5d40c89c99d560a7132beff01c5f7e6180e0706be753c8b6f3"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_header_validation_contract.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_header_validation_contract.HaproxyHeaderValidationContractTests.test_mapper_validation_executes_without_libmodsecurity",
@@ -6628,7 +6642,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h2_acceptance.SPOPHTTP2AcceptanceTests.test_protocol_status_foreign_transactions_and_late_cleanup_fail_closed"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h2_acceptance.py",
-      "source_sha256": "274d59f64d0ef325fe66131b4ac9f227c24771c5f8308c6613cf9dcf94ceeee8"
+      "source_sha256": "5f58919bf688e259ab1af6ee572e9412992ba69aefc61c75b8985e3670cdc927"
     },
     {
       "contains_selected_definitions": [],

@@ -34,7 +34,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                                  STREAM=SimpleNamespace(Upstream=Upstream))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            args = SimpleNamespace()
+            args = SimpleNamespace(run_id="unit")
             try:
                 with patch.object(ADAPTER.subprocess, "run"), patch.object(
                         ADAPTER, "free_port", side_effect=OSError("reservation failed")):

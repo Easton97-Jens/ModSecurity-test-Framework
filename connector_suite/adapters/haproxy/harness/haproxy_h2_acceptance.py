@@ -17,6 +17,7 @@ import threading
 import time
 
 from modsecurity_test_framework.connector_context import load_source
+from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
@@ -415,6 +416,11 @@ def run_case(args, case, root):
                     roles = HOST.observed_owned_roles(process, HOST.process_info(process.pid),
                                                      [str(pid) for pid in handles], handles, port, "htx-" + case) or {}
                     time.sleep(0.02)
+                roles.update(run_id=args.run_id, case=case, profile="haproxy_htx_h2")
+                for role in ("master", "worker"):
+                    info = HOST.process_info(roles[role + "_pid"])
+                    require(info is not None, "native process identity vanished")
+                    roles[role + "_starttime"] = info[3]
                 client = WireClient(port, root / TLS_CERTIFICATE, root / WIRE_EVIDENCE)
                 exercise(client, upstream, paths, scenario, root)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -427,11 +433,7 @@ def run_case(args, case, root):
     common = (rows(root / COMMON_EVIDENCE) if (root / COMMON_EVIDENCE).exists()
               and read(root / COMMON_EVIDENCE).strip() else [])
     report = validate_case(case, load_json(read(root / WIRE_EVIDENCE)), access, read(root / NATIVE_LOG), common, upstream.proof, cleanup, args.run_id)
-    report["sha256"] = {name: digest(root / name) for name in
-                        (WIRE_EVIDENCE, ACCESS_LOG, NATIVE_LOG, HOST_CONFIGURATION, "rules.conf",
-                         "upstream.json", "roles.json", "cleanup.json")}
-    if (root / COMMON_EVIDENCE).exists():
-        report["sha256"][COMMON_EVIDENCE] = digest(root / COMMON_EVIDENCE)
+    report["sha256"] = case_evidence_hashes(root, "haproxy_htx_h2")
     write(root / "result.json", report)
     return report
 
@@ -458,13 +460,14 @@ def main():
     parser.add_argument("--runtime-root", required=True, type=Path)
     parser.add_argument("--build-manifest", required=True, type=Path)
     parser.add_argument("--case", choices=CASES, action="append")
+    parser.add_argument("--run-id", help="explicit external run binding; defaults to a fresh native ID")
     args = parser.parse_args()
     require(args.framework_root.resolve() == Path(__file__).resolve().parents[4], "executing Framework root mismatch")
     require(args.connector_root.resolve() == HOST.BASE.PARENT_ROOT.resolve(), "selected Parent context mismatch")
     manifest = load_json(read(args.build_manifest))
     args.haproxy = admit_manifest(manifest, args.connector_root, args.framework_root, args.build_manifest)
     root = prepare_private_runtime_root(args.runtime_root)
-    args.run_id = secrets.token_hex(12)
+    args.run_id = validate_run_id(args.run_id or secrets.token_hex(12))
     report = {"profile": "haproxy-native-htx", "status": "FAIL", "results": []}
     report["run_id"] = args.run_id
     report["parent_sha"] = canonical_revision(HOST.BASE.PARENT_ROOT.resolve(), "HEAD")
@@ -492,6 +495,10 @@ def main():
         report["error"] = str(exc)
     finally:
         write(root / "report.json", report)
+    if report["status"] == "PASS":
+        produce_bundle(root, profile="haproxy_htx_h2", run_id=args.run_id,
+                       parent=args.connector_root, framework=args.framework_root,
+                       build_manifests={"haproxy": args.build_manifest})
     print(json.dumps(report))
     return 0 if report["status"] == "PASS" else 1
 

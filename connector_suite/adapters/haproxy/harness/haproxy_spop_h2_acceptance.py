@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import stat
 import subprocess
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json, read_text
 from tests.runners.native_h2_probe import WireClient, frame
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
+from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id
 
 CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
 ACCESS_LOG = "access.log"
@@ -452,12 +454,13 @@ def run_case(args, case, root, socket_root, shared):
                     "--uds-root", str(socket_root), "--uds-path", str(socket_path)], check=True,
                    stdout=(root / "preflight.log").open("xb"), stderr=subprocess.STDOUT)
     scenario = shared.SCENARIOS[case]
-    paths = {role: f"/acceptance/spop-{case}/{role}" for role in ("peer", "target", "followup")}
+    paths = {role: f"/acceptance/{args.run_id}-{case}/{role}" for role in ("peer", "target", "followup")}
     port, agent_port = free_port(), free_port()
     upstream = shared.STREAM.Upstream(scenario, paths)
     thread = threading.Thread(target=upstream.serve_forever, daemon=False)
     thread_started = False
     processes, client = [], None
+    roles = {}
     error = None
     def wait(predicate, message, timeout=4):
         wait_native(predicate, message, processes, client, timeout)
@@ -492,6 +495,14 @@ def run_case(args, case, root, socket_root, shared):
                 with socket.socket() as probe:
                     return probe.connect_ex(("127.0.0.1", port)) == 0
             wait(listening, "native HAProxy listener missing")
+            observed = {}
+            for name, process in processes:
+                info = shared.HOST.process_info(process.pid)
+                require(info is not None and process.poll() is None, "native process identity vanished")
+                observed[name] = {"pid": process.pid, "uid": info[0], "ppid": info[1],
+                                  "state": info[2], "starttime": info[3]}
+            roles = {"run_id": args.run_id, "case": case, "profile": "haproxy_spop_htx_h2",
+                     "processes": observed}
             client = WireClient(port, root / TLS_CERTIFICATE, root / "wire.json")
             exercise(client, case, paths, upstream, wait, completed)
     except (OSError, ValueError, subprocess.SubprocessError) as exception:
@@ -499,9 +510,12 @@ def run_case(args, case, root, socket_root, shared):
     finally:
         cleanup, error = cleanup_native(client, error, upstream, processes, thread, thread_started, root,
                                         socket_path, socket_root, shared, port, agent_port)
+    write(root / "roles.json", roles)
     require(error is None, error or "host failed")
     result = validate_case(case, load_json(read_text(root / "wire.json")), access(), read_text(root / NATIVE_LOG),
                            read_text(root / AGENT_LOG), rows(root / "decision.jsonl"), upstream.proof, cleanup)
+    result["run_id"] = args.run_id
+    result["sha256"] = case_evidence_hashes(root, "haproxy_spop_htx_h2")
     write(root / "result.json", result)
     return result
 
@@ -524,7 +538,9 @@ def main():
     parser.add_argument("--connector-revision", required=True)
     parser.add_argument("--framework-revision", required=True)
     parser.add_argument("--case", choices=CASES)
+    parser.add_argument("--run-id", help="explicit external run binding; defaults to a fresh native ID")
     args = parser.parse_args()
+    args.run_id = validate_run_id(args.run_id or secrets.token_hex(12))
     for checkout, revision in ((args.connector_root, args.connector_revision), (args.framework_root, args.framework_revision)):
         require(subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip() == revision, "selected source revision mismatch")
     require(args.framework_root.resolve() == Path(__file__).resolve().parents[4], "Framework driver source selection mismatch")
@@ -542,7 +558,7 @@ def main():
     root, sockets = args.runtime_root.absolute(), args.socket_root.absolute()
     for directory in (root, sockets):
         reserve_runtime_root(directory)
-    report = {"profile": "haproxy-spop-htx-h2", "results": [], "status": "FAIL",
+    report = {"profile": "haproxy-spop-htx-h2", "run_id": args.run_id, "results": [], "status": "FAIL",
               "source_revisions": {"parent": args.connector_revision, "framework": args.framework_revision},
               "uid_contract": {"uid": os.geteuid(), "gid": os.getegid(), "selection": "existing combined profile inherits launcher credentials"},
               "artifact_admission": {name: {"manifest": str(path), "manifest_sha256": digest(path),
@@ -561,6 +577,11 @@ def main():
     write(root / "report.json", report)
     if not any(sockets.iterdir()):
         sockets.rmdir()
+    if report["status"] == "PASS":
+        produce_bundle(root, profile="haproxy_spop_htx_h2", run_id=args.run_id,
+                       parent=args.connector_root, framework=args.framework_root,
+                       build_manifests={"haproxy": args.haproxy_provenance, "spoa": args.spoa_provenance},
+                       socket_root=sockets)
     print(json.dumps({"status": report["status"], "report": str(root / 'report.json')}))
     return 0 if report["status"] == "PASS" else 1
 
