@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Traefik host artifact boundaries (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.md)
 - [Traefik quality and completion follow-up (2026-12-02)](20261202-14-traefik-quality-and-completion.md)
 - [Traefik staged host version (2026-12-02)](20261202-13-traefik-host-version.md)
 - [Traefik MRC1 startup order (2026-12-02)](20261202-12-traefik-mrc1-startup-order.md)

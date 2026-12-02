@@ -39,22 +39,28 @@ Changes cover `ci/checks/catalog/no_crs_baseline.py`, the no-CRS event schema, T
 
 RTK-wrapped focused Framework unittest runs reported: 127 Traefik tests passed; 58 primary and 104 secondary contract tests passed with three context skips; 36 MRC1 lifecycle/sentinel tests passed; seven timeout-vocabulary tests passed. The targeted closed-catalog assertion passed after the 168-to-169 correction. Independent review reproduced the duplicate-Include regression at 62 reads and verified the fix at three unique reads. The actual prepared H2 CRS identity retained 32 files and the same closure digest. Five actual MRC1 timeout events validate with `engine_timeout`/`error` retained. Compilation, shell/JSON syntax and diff checks passed for the scoped changes. Detailed procedures remain in external `t07-resume-20261202` validation plans; these counts describe their respective focused runs, not a single combined suite.
 
+The final combined focused integration suite on Framework `23ff4cfc9ed124fefda80bc98ccf52cfcaa0c4f9` reported 320 tests, 316 passed and four expected context skips, exit 0. Native inventory/archive `--check`, documentation (390 EN/DE pairs, 2330 paths), Change Records and diff checks passed on that revision. Procedures and logs remain under external `t07-resume-20261202/pr-final-validation/`.
+
 ## Security impact
 
 The two evidence-read sinks reject traversal, symlinks and non-regular files using explicit roots and descriptor-based no-follow access. CRS closure checks reject cycles and excess files before another content read. Independent negative controls covered foreign paths, traversal, symlinks and FIFOs. The `transaction` enum addition records a genuine producer error; it does not make that transaction healthy or relax a PASS gate.
 
 ## Documentation and runtime evidence
 
-Paired records retain the failed MRC1-g boundary and the pending integration evidence. Earlier Native H2 and MSC2 Composite H2 receipts remain bound to their source revisions. Native cleanup demonstrates backend completion; direct observer receipt of a terminal RELEASE/FINISH ACK is not independently captured. Composite H2 evidence does not establish classic MRC1 H2 support.
+Fresh direct host retakes on exact Parent `5f7af932df89d434904c1c812d1901a165b9db01` / Framework `23ff4cfc9ed124fefda80bc98ccf52cfcaa0c4f9` passed Native TLS-H2 in 11 invocations/22 cases (Off 2/Safe 8/Strict 2, seven response-policy controls, CRS 3) and MSC2/Traefik forwardAuth Composite TLS-H2 in eight cases with a fresh 182-source build and verified engine linkage. Preflights, source/artifact hashes and independent cleanup passed. Strict measured TLS1.3/h2 target stream 3 with 33 bytes followed by `RST_STREAM(2)`; healthy peer 1/follow-up 5 each completed 10-byte entities with `END_STREAM` on the same connection. Receipts under external `t07-resume-20261202/`: `h2-batch-final-head/summary.json`, `h2-batch-final-head/independent-cleanup.json`, `msc2-final-head/verified-summary.json` and `msc2-final-head/build-receipt.json`. These results retain that exact source pair.
+
+Native-H1 run h on that pair reached canonical PASS with seven real request cases and four derived result criteria; its separate hostruntime record remained BLOCKED with `missing_evidence_object`. This is not a full hostruntime attestation. Classic MRC1-h reached eight actual diagnostic requests and source PASS for all six selected cases, but its canonical finalizer remained FAIL because no real-host first-byte artifact existed; the generic synthetic fallback correctly could not promote the host claim. H1 CRS-c failed before host execution because its rule wrapper lay outside prepared roots, despite successful 32-file CRS closure and preamble preparation. The narrow follow-up fixes are tracked in [Record 15](20261202-15-traefik-host-artifact-boundaries.md); their fresh retakes remain pending.
+
+Native cleanup demonstrates backend completion; direct observer receipt of a terminal RELEASE/FINISH ACK is not independently captured. The selected forwardAuth-H2 profile is MSC2 Composite; its evidence does not establish classic MRC1 H2 support.
 
 ## Checks not run
 
-Fresh host acceptance on the final integrated Framework head and its hosted SonarCloud/CI gates remain pending. The old-head hosted failure is not a result for the new head. Local Sonar CLI and hooks remain suspended by explicit user instruction. This documentation task ran no host or scanner.
+Fresh host retakes after the follow-up fixes, complete hostruntime attestation and hosted SonarCloud/CI gates for the final Framework PR head remain pending. The old-head hosted failure is not a result for a new head. Local Sonar CLI and hooks remain suspended by explicit user instruction; no local Secrets PASS is claimed. This documentation task ran no host or scanner; separate host tasks produced and independently checked the receipts above.
 
 ## Limitations and residual risk
 
-Successful focused tests or individual HTTP observations do not establish canonical H1 acceptance, full matrix coverage, H1 CRS attestation, direct terminal ACK evidence or production readiness. Final native/MRC1 H1 and CRS retakes must use the final integrated source pair and retain honest failure/cleanup evidence.
+Successful focused tests or individual HTTP observations do not establish full matrix coverage, H1 CRS attestation, direct terminal ACK evidence or production readiness. Native-h canonical PASS and its separate BLOCKED hostruntime record describe different evidence layers. Subsequent MRC1-H1 and CRS retakes must use their exact integrated source pair and retain honest failure/cleanup evidence.
 
 ## Final diff and review status
 
-Scoped changes and independent security observations are documented without payloads, secrets or raw sensitive logs. This paired record is prepared for the integration branch; final generated bindings, hosted gates and fresh host receipts belong to Root integration. No push or merge is performed by this documentation task.
+Scoped changes and independent security observations are documented without payloads, secrets or raw sensitive logs. This paired record describes the integrated quality fixes and exact 23ff evidence; subsequent generated bindings, hosted gates and fresh follow-up host receipts belong to Root integration. No push or merge is performed by this documentation task.

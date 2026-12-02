@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-Hostartefaktgrenzen (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.de.md)
 - [Traefik Qualitäts- und Abschlusskorrekturen (2026-12-02)](20261202-14-traefik-quality-and-completion.de.md)
 - [Gestagte Traefik-Hostversion (2026-12-02)](20261202-13-traefik-host-version.de.md)
 - [Traefik-MRC1-Startreihenfolge (2026-12-02)](20261202-12-traefik-mrc1-startup-order.de.md)
