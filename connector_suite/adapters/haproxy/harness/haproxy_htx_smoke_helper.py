@@ -10,6 +10,7 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 
 import argparse
 from email.message import Message
+import hashlib
 import http.client
 import http.server
 import json
@@ -77,6 +78,7 @@ HOST_EVIDENCE_CASES: dict[str, HostEvidenceCase] = {
     "allow": (1, 0, 200, (1,), "forwarded", False),
     "phase1_403": (1, 1100001, 403, (0,), "enforced_reply", True),
     "phase1_429": (1, 1100002, 429, (0,), "enforced_reply", True),
+    "case_insensitive_header_name": (1, 1100001, 403, (0,), "enforced_reply", True),
     "phase2_client_deny": (2, 1100101, 403, (0, 1), "enforced_reply", True),
     "phase2_bodyless_eos": (2, 0, 200, (1,), "observed_only", False),
     "phase3_403": (3, 1100201, 403, (1,), "enforced_reply", True),
@@ -418,6 +420,13 @@ def serve_upstream(runtime_root: str, port: int, request_log: str | None = None)
     return 0
 
 
+def request_fingerprint(method: str, target: str, headers: dict[str, str]) -> str:
+    """Bind the exact client operation without retaining header values or URI."""
+    return hashlib.sha256(json.dumps(
+        [method, target, list(headers.items())], separators=(",", ":"), ensure_ascii=True,
+    ).encode("ascii")).hexdigest()
+
+
 def probe(
     runtime_root: str, url: str, header: list[str], method: str, data: str | None,
     certificate_path: str, evidence_path: str | None = None,
@@ -453,6 +462,7 @@ def probe(
             "status": status,
             "response_bytes": len(response_body),
             "content_type": content_type,
+            "request_fingerprint": request_fingerprint(method, request_path, headers),
         })
     print(status)
     return 0
@@ -893,10 +903,17 @@ def checked_host_evidence_case(
 def write_event(
     runtime_root: str, path: str, case: str, decision_log: str, phase: int, rule_id: int,
     observed_status: int, host_action: str, original_http_status: int | None = None,
-    print_transaction_id: bool = False,
+    print_transaction_id: bool = False, probe_path: str | None = None,
 ) -> int:
     root = verified_runtime_root(runtime_root)
     expected = checked_host_evidence_case(case, phase, rule_id, observed_status, host_action)
+    if case == "case_insensitive_header_name":
+        if probe_path is None:
+            raise ValueError("selected lowercase-header event requires its exact client probe")
+        probe = read_probe(runtime_root, probe_path)
+        fingerprint = request_fingerprint("GET", "/no-crs/headers/case", {"x-modsec-smoke": "block"})
+        if probe["status"] != 403 or probe.get("request_fingerprint") != fingerprint:
+            raise ValueError("selected lowercase-header client probe does not match the catalog operation")
     if host_action != "enforced_reply" or expected[-1] is not True:
         raise ValueError("canonical event output is reserved for an enforced host reply")
     decision = decision_from_log(runtime_root, decision_log, phase, rule_id)
@@ -1204,6 +1221,7 @@ def parse_args() -> argparse.Namespace:
     event.add_argument("--host-action", required=True, choices=("enforced_reply",))
     event.add_argument("--original-http-status", type=int)
     event.add_argument("--print-transaction-id", action="store_true")
+    event.add_argument("--probe-path")
     allow_event = subparsers.add_parser("write-allow-event")
     allow_event.add_argument("--path", required=True)
     allow_event.add_argument("--probe-path", required=True)
@@ -1292,7 +1310,7 @@ def command_handlers(args: argparse.Namespace) -> dict[str, Callable[[], int]]:
         "write-event": lambda: write_event(
             args.runtime_root, args.path, args.case, args.decision_log, args.phase,
             args.rule_id, args.observed_status, args.host_action, args.original_http_status,
-            args.print_transaction_id,
+            args.print_transaction_id, args.probe_path,
         ),
         "write-allow-event": lambda: write_allow_event(
             args.runtime_root, args.path, args.probe_path, args.upstream_log,

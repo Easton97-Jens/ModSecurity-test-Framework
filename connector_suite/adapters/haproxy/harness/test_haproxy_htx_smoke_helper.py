@@ -177,6 +177,33 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertIn(key, runtime)
 
+    def test_selected_lowercase_header_requires_exact_client_and_native_decision(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            decision = root / "host.log"
+            decision.write_text("transaction_id=haproxy-htx-1 phase=1 status=403 rule_id=1100001 action=deny\n")
+            probe = root / "probe.json"
+            event = root / "events.jsonl"
+            observed = {"status": 403, "response_bytes": 20, "content_type": "text/html",
+                        "request_fingerprint": HELPER.request_fingerprint(
+                            "GET", "/no-crs/headers/case", {"x-modsec-smoke": "block"})}
+            for broken in (None, "wrong-target", HELPER.request_fingerprint(
+                    "GET", "/no-crs/headers/case", {"X-Modsec-Smoke": "block"})):
+                probe.write_text(json.dumps({**observed, "request_fingerprint": broken}))
+                with self.assertRaisesRegex(ValueError, "catalog operation"):
+                    HELPER.write_event(str(root), str(event), "case_insensitive_header_name",
+                                       str(decision), 1, 1100001, 403, "enforced_reply", probe_path=str(probe))
+                self.assertFalse(event.exists())
+            with self.assertRaisesRegex(ValueError, "exact client probe"):
+                HELPER.write_event(str(root), str(event), "case_insensitive_header_name",
+                                   str(decision), 1, 1100001, 403, "enforced_reply")
+            probe.write_text(json.dumps(observed))
+            HELPER.write_event(str(root), str(event), "case_insensitive_header_name",
+                               str(decision), 1, 1100001, 403, "enforced_reply", probe_path=str(probe))
+            emitted = json.loads(event.read_text())
+            self.assertEqual((emitted["case"], emitted["transaction_id"], emitted["rule_id"]),
+                             ("case_insensitive_header_name", "haproxy-htx-1", 1100001))
+
     def test_selected_phase3_dispatch_executes_exactly_one_catalog_probe(self) -> None:
         import subprocess
 

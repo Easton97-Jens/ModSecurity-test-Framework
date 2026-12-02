@@ -36,6 +36,21 @@ def load_trusted_framework_baseline(test_case: unittest.TestCase) -> object:
 
 
 class CollectNoCrsSourceTest(unittest.TestCase):
+    def test_native_lowercase_header_summary_requires_own_transaction(self):
+        summary = {"status": "PASS", "integration_mode": "native-htx-filter",
+                   "rule_evaluation": "libmodsecurity_host_runtime",
+                   "case_insensitive_header_name_status": 403,
+                   "case_insensitive_header_name_transaction_id": "haproxy-htx-1"}
+        rows = collector.native_host_summary_cases([summary])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["case_id"], "case_insensitive_header_name")
+        self.assertEqual(rows[0]["transaction_ids"], ["haproxy-htx-1"])
+        self.assertEqual(rows[0]["observed_rule_ids"], [1100001])
+        for invalid in (None, "", "bad/id", "x" * 128):
+            with self.assertRaises(ValueError):
+                collector.native_host_summary_cases([{**summary,
+                    "case_insensitive_header_name_transaction_id": invalid}])
+
     def _apache_host_version(self, stdout: str, stderr: str, exit_code: int) -> subprocess.CompletedProcess[str]:
         source = (source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)).read_text(encoding="utf-8")
         inventory = source.split('if [ -n "$host_binary" ] && [ -x "$host_binary" ]; then', 1)[1].split(
@@ -270,6 +285,22 @@ class CollectNoCrsSourceTest(unittest.TestCase):
                         {**summary, "phase3_deny_before_commit_transaction_id": invalid}])
         with self.assertRaisesRegex(ValueError, "native transaction identity"):
             collector.native_host_summary_cases([{**summary, "integration_mode": "spoe"}])
+
+    def test_native_lowercase_header_normalization_rejects_foreign_rule_or_transaction(self):
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        cases = {case["case_id"]: case for case in baseline.catalog_cases(baseline.load_catalog())}
+        mode = "native-htx-filter"
+        raw = {"case_id": "case_insensitive_header_name", "status": "PASS", "actual_status": 403,
+               "live_executed": True, "observed_rule_ids": [1100001],
+               "transaction_ids": ["haproxy-htx-1"], "integration_mode": mode}
+        event = collector.sanitized_event({
+            "connector": "haproxy", "integration_mode": mode, "transaction_id": "haproxy-htx-1",
+            "rule_id": 1100001, "phase": 1, "http_status": 403, "status": "blocked",
+            "requested_action": "deny", "actual_action": "deny"})
+        self.assertEqual(baseline.normalize_case_record(json.loads(json.dumps(raw)), "haproxy", cases, [event], mode)["status"], "PASS")
+        for broken in ({**event, "transaction_id": "haproxy-htx-0"},
+                       {**event, "rule_id": 1100002}, {**event, "phase": 3}):
+            self.assertNotEqual(baseline.normalize_case_record(json.loads(json.dumps(raw)), "haproxy", cases, [broken], mode)["status"], "PASS")
 
     def test_selected_native_htx_phase3_binds_before_exact_status_reuse(self) -> None:
         baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")

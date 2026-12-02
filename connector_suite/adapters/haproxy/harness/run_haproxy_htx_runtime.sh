@@ -208,6 +208,7 @@ upstream_pid=$!
 phase2_upstream_request_count=not_observed
 phase2_request_dispatch_observed=not_observed
 phase2_host_action=enforced_reply
+selected_header_transaction_id=
 selected_phase3_transaction_id=
 
 run_case() {
@@ -301,6 +302,22 @@ run_case() {
             status=$(helper probe --url "https://127.0.0.1:$listener_port/no-crs/deny" \
                 --header 'X-Request-Id: haproxy-htx-phase1-403' --header 'X-Modsec-Smoke: block' \
                 --tls-certificate "$TLS_CA_CERTIFICATE_PATH" --evidence-path "$probe_file")
+            expected_log="modsecurity-htx: request intervention observed; transaction_id=[A-Za-z0-9._-]+ phase=1 status=403 rule_id=$rule_id action=deny"
+            ;;
+        case_insensitive_header_name)
+            # An independent legitimate request advances this host stream ID.
+            # Keep its upstream profile separate from the denied request, so
+            # the zero-upstream deny assertion remains specific to the target.
+            control_status=$(helper probe --url "https://127.0.0.1:$listener_port/no-crs/request-body" \
+                --header 'X-Request-Id: haproxy-htx-case-control' --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
+                --evidence-path "$case_root/control-probe.json")
+            [ "$control_status" = 200 ] || {
+                echo "haproxy_htx_runtime: FAIL - lowercase-header legitimate control failed" >&2
+                exit 1
+            }
+            status=$(helper probe --url "https://127.0.0.1:$listener_port/no-crs/headers/case" \
+                --header 'x-modsec-smoke: block' --tls-certificate "$TLS_CA_CERTIFICATE_PATH" \
+                --evidence-path "$probe_file")
             expected_log="modsecurity-htx: request intervention observed; transaction_id=[A-Za-z0-9._-]+ phase=1 status=403 rule_id=$rule_id action=deny"
             ;;
         phase1_429)
@@ -397,7 +414,11 @@ run_case() {
     fi
     case "$host_action" in
         enforced_reply)
-            if [ "$case_name" = phase3_deny_before_commit ]; then
+            if [ "$case_name" = case_insensitive_header_name ]; then
+                selected_header_transaction_id=$(helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
+                    --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
+                    --observed-status "$status" --host-action enforced_reply --print-transaction-id --probe-path "$probe_file")
+            elif [ "$case_name" = phase3_deny_before_commit ]; then
                 selected_phase3_transaction_id=$(helper write-event --path "$EVENT_LOG_PATH" --case "$case_name" \
                     --decision-log "$log_file" --phase "$phase" --rule-id "$rule_id" \
                     --observed-status "$status" --host-action enforced_reply --original-http-status 200 \
@@ -586,6 +607,11 @@ run_phase4_safe_barrier() {
 
 run_case allow 1 0 200 ordinary 1 forwarded
 run_case phase1_403 1 1100001 403 ordinary 0 enforced_reply
+case " ${NO_CRS_SELECTED_CASE_IDS:-} " in
+    *" case_insensitive_header_name "*)
+        run_case case_insensitive_header_name 1 1100001 403 ordinary 0 enforced_reply
+        ;;
+esac
 run_case phase1_429 1 1100002 429 ordinary 0 enforced_reply
 run_case phase2_client_deny 2 1100101 403 phase2 0-or-1 enforced_reply
 run_case phase2_bodyless_eos 2 0 200 phase2 1 observed_only
@@ -607,12 +633,18 @@ helper write-allow-event --path "$EVENT_LOG_PATH" \
     --probe-path "$RUNTIME_ROOT/cases/allow/client-probe.json" \
     --upstream-log "$UPSTREAM_LOG" --transaction-id haproxy-htx-allow
 
-if [ "$(wc -l < "$EVENT_LOG_PATH")" -ne 6 ]; then
-    echo "haproxy_htx_runtime: FAIL - expected six decision events (EOS controls remain observation-only)" >&2
+expected_events=6
+expected_host_records=8
+if [ -n "$selected_header_transaction_id" ]; then
+    expected_events=$((expected_events + 1))
+    expected_host_records=$((expected_host_records + 1))
+fi
+if [ "$(wc -l < "$EVENT_LOG_PATH")" -ne "$expected_events" ]; then
+    echo "haproxy_htx_runtime: FAIL - unexpected decision-event count (EOS controls remain observation-only)" >&2
     exit 1
 fi
-if [ "$(wc -l < "$HOST_EVIDENCE_LOG_PATH")" -ne 8 ]; then
-    echo "haproxy_htx_runtime: FAIL - expected eight host-runtime evidence records" >&2
+if [ "$(wc -l < "$HOST_EVIDENCE_LOG_PATH")" -ne "$expected_host_records" ]; then
+    echo "haproxy_htx_runtime: FAIL - unexpected host-runtime evidence record count" >&2
     exit 1
 fi
 if grep -Fq 'no-crs-request-body-marker' "$EVENT_LOG_PATH" || \
@@ -636,6 +668,10 @@ fi
     printf 'modsecurity_rule_id=1100001\n'
     printf 'precommit_enforcement=true\n'
     printf 'phase1_deny_client_status=403\n'
+    if [ -n "$selected_header_transaction_id" ]; then
+        printf 'case_insensitive_header_name_status=403\n'
+        printf 'case_insensitive_header_name_transaction_id=%s\n' "$selected_header_transaction_id"
+    fi
     printf 'phase1_alternative_status_client_status=429\n'
     printf 'phase3_deny_client_status=403\n'
     if [ -n "$selected_phase3_transaction_id" ]; then

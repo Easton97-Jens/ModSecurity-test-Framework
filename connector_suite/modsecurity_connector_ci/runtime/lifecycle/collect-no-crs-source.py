@@ -189,6 +189,7 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("p3_precommit_deny_status", "deny_response_header_marker_403", 1100201),
     ("phase3_redirect_status", "phase3_redirect_before_commit", 1100202),
     ("phase3_deny_before_commit_status", "phase3_deny_before_commit", 1100201),
+    ("case_insensitive_header_name_status", "case_insensitive_header_name", 1100001),
     ("phase4_rule_observed_status", "phase4_rule_observed", 1100301),
     ("phase4_safe_status", "phase4_deny_after_commit_log_only_safe", 1100301),
     ("p4_safe_log_only_status", "phase4_deny_after_commit_log_only_safe", 1100301),
@@ -2108,16 +2109,16 @@ def native_rule_engine_observed(objects: list[dict[str, Any]]) -> bool:
 def bind_native_htx_phase3_summary_identity(
     record: dict[str, Any], summary: dict[str, Any],
 ) -> None:
-    """Bind the selected HTX P3 row to its own native host decision."""
-    if record["case_id"] != "phase3_deny_before_commit":
+    """Bind selected HTX catalog rows to their own native host decisions."""
+    if record["case_id"] not in {"phase3_deny_before_commit", "case_insensitive_header_name"}:
         return
-    transaction_id = summary.get("phase3_deny_before_commit_transaction_id")
+    transaction_id = summary.get(f"{record['case_id']}_transaction_id")
     if (
         summary.get("integration_mode") != "native-htx-filter"
         or not isinstance(transaction_id, str)
         or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
     ):
-        raise ValueError("selected native HTX P3 summary requires its native transaction identity")
+        raise ValueError("selected native HTX summary requires its native transaction identity")
     record["transaction_ids"] = [transaction_id]
 
 
