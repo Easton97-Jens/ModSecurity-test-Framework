@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "b97819ba1694151ba206de45248f797f58ec5b266f93b30a5e63ac3bb11ea6d9",
+  "inventory_sha256": "75469853c3d3541c773b59558b2fb837afab31b9fc83107aaf4aa1733a42c3a3",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1367,7 +1367,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8842,
+  "on_demand_definition_count": 8844,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4482,7 +4482,7 @@
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_error_document_redirect_boundary_is_single_hop_and_preoutput_fail_closed"
       ],
       "source": "tests/test_apache_phase4_response_regression_wiring.py",
-      "source_sha256": "a6ced40bea3b8e88a817a8ad678e4cb82299d0e661b40550a3a629b3b86b4d5c"
+      "source_sha256": "528273a4fcf7b5e82d91188e7ecc39e416e43e956afd53bca5ff2a90942dc38f"
     },
     {
       "contains_selected_definitions": [],
@@ -14435,6 +14435,8 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_incremental_phase4_rule_observation_keeps_buffering_and_enforcement_separate",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_normalizer_observes_rule_without_rewriting_a_visible_200",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_log_extraction_projects_only_runtime_metadata",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_unexecuted_apache_off_rows_need_no_run_or_source_binding",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_claimed_apache_off_evidence_requires_canonical_run_and_source",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_survives_phase4_metadata_projection",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_survives_canonical_case_normalization",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_explicit_off_mode_is_valid_at_all_canonical_evidence_boundaries",
@@ -14490,7 +14492,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "50245573c1a9fa1c899661617b4725dbc8dfd2abb72c255eee43fb026932054b"
+      "source_sha256": "10b6e9feed02044cbcd91c59f2e2810727ef0a457754bd50b5fc9219e1761149"
     },
     {
       "contains_selected_definitions": [
