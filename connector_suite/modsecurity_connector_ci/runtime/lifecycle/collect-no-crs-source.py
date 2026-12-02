@@ -2307,6 +2307,9 @@ def collector_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source-events", action="append", type=Path, default=[])
     parser.add_argument("--allowed-source-root", type=Path)
     parser.add_argument("--allowed-native-operation-root", type=Path)
+    parser.add_argument("--spop-h1-observer-receipt", type=Path)
+    parser.add_argument("--spop-h1-observer-sha256")
+    parser.add_argument("--spop-h1-observer-profile")
     parser.add_argument("--allowed-log-root", type=Path)
     parser.add_argument("--scrub-source-events", action="store_true")
     parser.add_argument("--source-event-scrub-log", type=Path)
@@ -2774,6 +2777,31 @@ def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
         return []
 
 
+def collected_spop_h1_observer(args, source_root, payload):
+    """Explicit transport-only receipt; it cannot supply canonical case facts."""
+    supplied = [getattr(args, name, None) for name in
+                ("spop_h1_observer_receipt", "spop_h1_observer_sha256", "spop_h1_observer_profile")]
+    if not any(value is not None for value in supplied):
+        return None
+    if (not all(value is not None for value in supplied) or args.connector != "haproxy"
+            or args.stage_rc != 0 or payload.get("cases") or payload.get("event_records")
+            or args.source_result or args.source_results_jsonl or args.source_events):
+        raise ValueError("SPOP H1 observer transport requires one explicit unmixed successful producer")
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    receipt = runtime_artifact_path(source_root, args.spop_h1_observer_receipt,
+                                    "SPOP H1 observer receipt", must_exist=True)
+    parent = Path(os.environ.get("CONNECTOR_ROOT", ""))
+    reference = observer.collect_original_receipt(
+        receipt.parent, args.output.parent / "spop-h1-observer", parent=parent,
+        framework=args.framework_root, run_id=payload["run_id"],
+        receipt_sha256=args.spop_h1_observer_sha256,
+        selection_profile=args.spop_h1_observer_profile)
+    payload.update(status="NOT_EXECUTED", started=False, requests_sent=False,
+                   allowed_request_status=None, blocked_request_status=None,
+                   request_headers_verified=False, event_metadata_verified=False)
+    return reference
+
+
 def main() -> int:
     parser = collector_argument_parser()
     args = parser.parse_args()
@@ -2812,6 +2840,9 @@ def main() -> int:
         cases,
         events,
     )
+    observer_reference = collected_spop_h1_observer(args, source_root, payload)
+    if observer_reference is not None:
+        payload["spop_h1_observer_receipt"] = observer_reference
     payload["hostruntime_receipts"] = collected_hostruntime_receipts(args, source_root, objects)
     payload["executed_request_observations"] = request_observations
     payload["executed_request_observations_sha256"] = hashlib.sha256(

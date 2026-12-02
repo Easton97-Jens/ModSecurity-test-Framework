@@ -343,7 +343,8 @@ def source_hashes(framework):
     return {str((base / name).relative_to(framework)): PREPARED.digest(base / name) for name in SOURCES}
 
 
-def validate_run(root, *, parent, framework, run_id, expected_receipt_sha256=None, selected_admission=None):
+def validate_run(root, *, parent, framework, run_id, expected_receipt_sha256=None, selected_admission=None,
+                 retained_origin=None):
     evidence._root(root)
     receipt_raw = evidence._regular_bytes(root / RECEIPT_FILE)
     if expected_receipt_sha256 is not None:
@@ -360,8 +361,19 @@ def validate_run(root, *, parent, framework, run_id, expected_receipt_sha256=Non
             and receipt["source_sha256"] == source_hashes(framework), "H1 source revision changed")
     manifests = admission.get("build_manifests", {})
     require(set(manifests) == {"haproxy", "spoa"}, "missing H1 observer manifests")
-    current = PREPARED.validate_observer_pair(parent, framework, Path(manifests["haproxy"]["path"]),
-                                              Path(manifests["spoa"]["path"]))
+    configuration_root = root
+    selected_manifests = {name: Path(manifests[name]["path"]) for name in manifests}
+    if retained_origin is not None:
+        require(set(retained_origin) == {"producer_root"}, "invalid retained H1 origin")
+        configuration_root = Path(retained_origin["producer_root"])
+        require(configuration_root.is_absolute() and ".." not in configuration_root.parts,
+                "invalid retained H1 producer root")
+        for name in manifests:
+            retained_manifest = evidence._regular_bytes(root / "build" / (name + ".json"))
+            require(digest(retained_manifest) == manifests[name]["sha256"],
+                    "retained H1 build manifest changed")
+    current = PREPARED.validate_observer_pair(parent, framework, selected_manifests["haproxy"],
+                                              selected_manifests["spoa"])
     require(current == admission, "H1 admitted pair changed")
     require(set(receipt["cases"]) == set(CASES), "incomplete H1 observer selection")
     results = []
@@ -372,7 +384,7 @@ def validate_run(root, *, parent, framework, run_id, expected_receipt_sha256=Non
         require(sum(len(value) for value in raw.values()) <= evidence.TOTAL_LIMIT,
                 "H1 original evidence total bound exceeded")
         require(all(digest(raw[name]) == hashes[name] for name in LEAVES), "H1 original evidence changed")
-        results.append(validate_case(case, run_id, raw, case_root=root / case))
+        results.append(validate_case(case, run_id, raw, case_root=configuration_root / case))
     return {"profile": PROFILE, "run_id": run_id, "status": "PASS", "results": results,
             "producer_identity": "test_only_observer", "active_inventory_promotion": "not_performed"}
 

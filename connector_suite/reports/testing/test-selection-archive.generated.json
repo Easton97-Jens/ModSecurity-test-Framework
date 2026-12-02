@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a8c2b651e1f78aa7a7d7f5a8b27bd276c652f18d0d6093e04a772a5fbcfeac12",
+  "inventory_sha256": "dca8a5837e7a381c3f7a352bf38a7dfbbd7398cc1bd4e377516e65cf4c88b2d2",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8902,
+  "on_demand_definition_count": 8905,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6701,6 +6701,17 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
       "source_sha256": "683e6708eb72a2ff05045530c98efbfcc3aea36bd3b3db5f6c902c13d6f199e0"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_retention.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_haproxy_spop_h1_retention.H1ObserverRetentionTests.test_collector_and_canonical_validate_all_reopen_retained_originals",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_retention.H1ObserverRetentionTests.test_resealed_copies_cannot_accept_changed_owner_cleanup_or_projection",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_retention.H1ObserverRetentionTests.test_closed_schema_and_source_authority_forbid_aliases_or_promotions"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_retention.py",
+      "source_sha256": "c43fd037adc1e80750c5eb985ba9c0b181a76f07a4811c644b90e8f1fb905259"
     },
     {
       "contains_selected_definitions": [],

@@ -7445,6 +7445,7 @@ class FinalizeContext:
         self.configtest_copied_cases: set[str] = set()
         self.native_operation_authority: Mapping[str, Any] | None = None
         self.native_operation_copied_cases: set[str] = set()
+        self.spop_h1_observer_reference: dict[str, Any] | None = None
 
 
 class FinalizeSummaryValues(TypedDict):
@@ -7712,6 +7713,8 @@ def validate_source_records(
     records: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any], source: Path,
 ) -> None:
     for index, record in enumerate(records):
+        if "spop_h1_observer_receipt" in record:
+            raise ContractError("SPOP H1 observer receipt is a source-level transport, not a case record")
         validate_source_payload(record, manifest, f"{source}[{index}]")
 
 
@@ -7728,6 +7731,53 @@ def retain_finalize_source_artifact(
     )
 
 
+def spop_h1_observer_schema_errors(reference):
+    schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / "spop-h1-observer-receipt.schema.json")
+    return json_schema_errors(reference, schema, location="spop_h1_observer_receipt")
+
+
+def require_spop_h1_transport_payload(payload):
+    if (payload.get("connector") != "haproxy" or payload.get("status") != "NOT_EXECUTED"
+            or payload.get("cases") or payload.get("event_records") or payload.get("hostruntime_receipts")
+            or payload.get("executed_request_count", 0) != 0
+            or payload.get("started") is not False or payload.get("requests_sent") is not False
+            or payload.get("allowed_request_status") is not None or payload.get("blocked_request_status") is not None
+            or payload.get("observed_rule_ids") or payload.get("transaction_ids")
+            or any(payload.get(name) is True for name in (
+                "request_headers_verified", "request_body_verified", "response_headers_verified",
+                "response_body_verified", "late_intervention_verified", "event_metadata_verified"))):
+        raise ContractError("SPOP H1 receipt is a transport-only source without canonical case claims")
+
+
+def retain_finalize_spop_h1_observer(context, payload, source):
+    if "spop_h1_observer_receipt" not in payload:
+        return
+    reference = payload["spop_h1_observer_receipt"]
+    if context.spop_h1_observer_reference is not None or context.connector != "haproxy":
+        raise ContractError("duplicate or foreign SPOP H1 observer receipt")
+    require_spop_h1_transport_payload(payload)
+    if context.connector_root is None:
+        raise ContractError("SPOP H1 observer retention requires an explicit connector root")
+    errors = spop_h1_observer_schema_errors(reference)
+    if errors:
+        raise ContractError("; ".join(errors))
+    if reference.get("run_id") != context.manifest.get("run_id"):
+        raise ContractError("SPOP H1 receipt run differs from canonical run")
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    try:
+        retained, hashes = observer.retain_transported_receipt(
+            reference, context.run_dir / "inventory/spop-h1-observer",
+            parent=context.connector_root, framework=FRAMEWORK_ROOT,
+            allowed_source_root=lexical_absolute(source).parent)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ContractError("SPOP H1 observer retention failed: " + str(error)) from error
+    for name, seal in hashes.items():
+        relative = "inventory/spop-h1-observer/" + name
+        context.manifest["artifacts"]["spop_h1_observer_" + name.replace("/", "_").replace(".", "_")] = artifact_entry(
+            relative, "produced", sha256=seal)
+    context.spop_h1_observer_reference = retained
+
+
 def collect_finalize_result_sources(
     context: FinalizeContext,
     source_texts: Sequence[str],
@@ -7741,6 +7791,7 @@ def collect_finalize_result_sources(
         if isinstance(payload, Mapping):
             validate_source_payload(payload, context.manifest, str(source))
             source_payloads.append(payload)
+            retain_finalize_spop_h1_observer(context, payload, source)
         payload_records = source_records(payload)
         validate_source_records(payload_records, context.manifest, source)
         raw_records.extend(payload_records)
@@ -7802,6 +7853,8 @@ def collect_finalize_summary_sources(
         selected_payload = summary_connector_payload(load_json(source), context.connector)
         if selected_payload is not None:
             validate_source_payload(selected_payload, context.manifest, str(source))
+            if "spop_h1_observer_receipt" in selected_payload:
+                raise ContractError("SPOP H1 observer transport requires an explicit source-result")
             source_payloads.append(selected_payload)
             payload_records = source_records(selected_payload)
             validate_source_records(payload_records, context.manifest, source)
@@ -7832,6 +7885,8 @@ def collect_finalize_sources(
     collect_finalize_summary_sources(
         context, args.source_summary or [], raw_records, source_payloads, source_index,
     )
+    if context.spop_h1_observer_reference is not None and (len(source_payloads) != 1 or raw_records):
+        raise ContractError("SPOP H1 observer transport cannot mix canonical case sources")
     return raw_records, source_payloads
 
 
@@ -8789,6 +8844,10 @@ def finalize_run(args: argparse.Namespace) -> int:
     )
     write_finalize_inventory(context, args, summary)
     result = build_finalize_result(context, args, summary, records)
+    if context.spop_h1_observer_reference is not None:
+        if events or any(record.get("status") == "PASS" for record in records) or result["status"] != "NOT_EXECUTED":
+            raise ContractError("SPOP H1 observer transport cannot promote canonical lifecycle status")
+        result["spop_h1_observer_receipt"] = context.spop_h1_observer_reference
     hostruntime_evidence = finalized_hostruntime_evidence(context.manifest, source_payloads, records)
     if hostruntime_evidence is not None:
         result["hostruntime_evidence"] = hostruntime_evidence
@@ -9427,6 +9486,8 @@ def schema_errors(run_dir: Path, connector: str, capabilities: Mapping[str, Any]
     if schemas is None:
         return ["checked-in JSON schemas must contain objects"]
     errors = schema_document_validation_errors(documents, schemas)
+    if "spop_h1_observer_receipt" in documents[RESULT_FILE_NAME]:
+        errors.extend(spop_h1_observer_schema_errors(documents[RESULT_FILE_NAME]["spop_h1_observer_receipt"]))
     errors.extend(schema_required_key_errors(documents))
     errors.extend(schema_result_consistency_errors(documents, connector))
     records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
@@ -10192,6 +10253,36 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads):
+    reference = result.get("spop_h1_observer_receipt")
+    sources = [payload for payload in source_payloads if "spop_h1_observer_receipt" in payload]
+    if reference is None and not sources:
+        return []
+    errors = spop_h1_observer_schema_errors(reference)
+    if errors:
+        return errors
+    if (len(sources) != 1 or len(source_payloads) != 1 or result.get("connector") != "haproxy"
+            or result.get("status") != "NOT_EXECUTED" or result.get("cases_passed") != 0):
+        return ["SPOP H1 observer transport has mixed, promoted or missing source identity"]
+    try:
+        require_spop_h1_transport_payload(sources[0])
+        original = sources[0]["spop_h1_observer_receipt"]
+        if reference != {**original, "bundle_root": "inventory/spop-h1-observer"}:
+            raise ValueError("retained SPOP H1 reference differs from original source")
+        if reference["run_id"] != result["run_id"]:
+            raise ValueError("retained SPOP H1 run differs")
+        identities = reference["source_identities"]
+        if identities["parent_sha"] != result["connector_commit"] or identities["framework_sha"] != result["framework_commit"]:
+            raise ValueError("retained SPOP H1 source differs from canonical result")
+        from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+        from modsecurity_test_framework.connector_context import connector_root
+        observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
+                                               artifact_root=run_dir)
+    except (OSError, ValueError, KeyError, TypeError, ContractError) as error:
+        errors.append("SPOP H1 observer retained proof: " + str(error))
+    return errors
+
+
 def status_errors(run_dir: Path) -> list[str]:
     result = load_json(run_dir / RESULT_FILE_NAME)
     manifest = load_json(run_dir / MANIFEST_FILE_NAME)
@@ -10231,6 +10322,7 @@ def status_errors(run_dir: Path) -> list[str]:
     if result.get("status") != manifest.get("status"):
         errors.append("manifest/result status mismatch")
     errors.extend(status_event_and_gate_errors(run_dir, result, records, pass_ids, plan))
+    errors.extend(spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads))
     errors.extend(status_document_identity_errors(result, manifest, inventory))
     errors.extend(status_exit_state_errors(result))
     return errors
