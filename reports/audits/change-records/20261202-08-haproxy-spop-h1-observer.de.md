@@ -58,3 +58,10 @@ Dieser begrenzte H1-Beleg umfasst nach Hostausführung P3-Deny und P4-Safe mit l
 ## Finaler Diff- und Review-Status
 
 Änderungen liegen in einem getrennten Framework-Arbeitsbaum auf der genannten Revision. Parent und MRTS sind nur lesend. Unabhängiger Review, exakter lokaler Commit und Prüfergebnisse gehen im externen Bericht an die Koordination; finale Integration und Hostevidenz bleiben getrennte Meilensteine.
+
+
+**Folgekorrektur des Bereitschaftsvertrags.**
+
+Der erste echte H1-Lauf mit Framework `ac47fe3159168ede0deca8e0344fcfd97cce0435` scheiterte bei der P3-Validierung. Ziel403 und legitime Folgeanfrage200 wurden beobachtet, aber der TCP-Verbindungsaufbau mit anschließendem Schließen für die Bereitschaftsprobe erzeugte eine dritte native Zugriffszeile: `<BADREQ>`400 ohne SPOP-Identität. Der alte Validator erwartete nur zwei Zeilen und brach ab; P4 und die Wiederprüfung des aufbewahrten Receipts wurden nicht ausgeführt. Dies ist Diagnose-Evidence und kein vollständiger Host-PASS.
+
+Der Treiber bewahrt nun Host-/lokalen Port und die Tatsache einer Übertragung von null Bytes für die eine erfolgreiche Bereitschaftsverbindung im originalen Client-Artefakt auf. Der Validator verlangt genau diese native Bereitschaftszeile, gefolgt von den beiden gebundenen POST-Zeilen. Er verwirft fehlende, doppelte, portfremde, anfragetragende und SPOP-tragende Zeilen, falsche Transport-/Host-/Byte-Fakten sowie eine Wiederverwendung der Bereitschaftsverbindung für eine Anfrage. Auch vollständig neu versiegelte Negativkontrollen des aufbewahrten Laufs scheitern weiter an der semantischen Validierung. Es wird keine allgemeine `<BADREQ>`-Zeile ausgefiltert. Der endgültige Folgecommit benötigt frische native Manifeste und einen neuen vollständigen Hostlauf; frühere Laufzeitbeobachtungen qualifizieren die neue Quellrevision nicht.

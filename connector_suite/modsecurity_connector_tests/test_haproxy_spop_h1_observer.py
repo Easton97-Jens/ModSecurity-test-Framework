@@ -30,7 +30,10 @@ class H1ObserverProofTests(unittest.TestCase):
                  "endpoints": {"host": 21001, "agent": 21002, "upstream": 21003,
                                "socket": str(root.parent / "s/m.sock")}}
         raw = {name: b"" for name in PROOF.LEAVES}
-        access, decisions, operations, native, agent, upstream = [], [], [], [], [], {}
+        readiness = {"transport": "tcp_connect_close", "host_port": 21001, "client_port": 31000, "bytes_sent": 0}
+        access = [{"uri": "<BADREQ>", "status": 400, "transaction_id": "haproxy-htx-0",
+                   "spop_transaction_id": "-", "client_port": 31000, "http_major": 1}]
+        decisions, operations, native, agent, upstream = [], [], [], [], {}
         for index, role in enumerate(("target", "followup")):
             path = f"/h1-observer/{run}-{case}/{role}"
             transaction = f"{index + 1:08x}-0000-4000-8000-000000000001"
@@ -76,7 +79,7 @@ class H1ObserverProofTests(unittest.TestCase):
             "profile": "haproxy-spoe-spop-h1-observer", "evidence_kind": "preflight"})
         raw.update({"access.log": jsonl(access), "decision.jsonl": jsonl(decisions),
                     "native.log": ("\n".join(native) + "\n").encode(), "agent.log": ("\n".join(agent) + "\n").encode(),
-                    "client.json": encoded({"run_id": run, "case": case, "requests": operations}),
+                    "client.json": encoded({"run_id": run, "case": case, "requests": operations, "readiness": readiness}),
                     "upstream.json": encoded({"driver_error": None, "requests": upstream}), "roles.json": encoded(roles),
                     "cleanup.json": encoded({"verified": True, "tls_removed": True, "process_returncodes": {"agent": 0, "haproxy": 0},
                                              "forced_kill": False, "upstream_stopped": True, "listeners_closed": True, "socket_removed": True}),
@@ -95,6 +98,48 @@ class H1ObserverProofTests(unittest.TestCase):
                 self.assertTrue(result["same_transaction_companion_join"])
                 self.assertEqual(result["legitimate_followup_status"], 200)
                 self.assertEqual(result["first_byte_before_eos"], "NOT_MEASURED")
+
+    def test_only_the_recorded_zero_byte_readiness_row_is_admitted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase3"
+            run, raw = self.fixture("phase3", root)
+            access = [json.loads(line) for line in raw["access.log"].splitlines()]
+            controls = []
+            for key, value in (("uri", "/foreign"), ("status", 200), ("spop_transaction_id", "foreign"),
+                               ("transaction_id", "haproxy-htx-1"), ("client_port", 31002), ("http_major", 2), ("http_major", True)):
+                rows = [dict(row) for row in access]
+                rows[0][key] = value
+                controls.append({"access.log": jsonl(rows)})
+            controls += [{"access.log": jsonl(access + [access[0]])},
+                         {"access.log": jsonl(access[1:])},
+                         {"access.log": jsonl(access + [{**access[0], "uri": "/foreign"}])}]
+            for key, value in (("bytes_sent", 1), ("bytes_sent", False), ("host_port", 21002),
+                               ("client_port", 0), ("transport", "http_request")):
+                client = json.loads(raw["client.json"])
+                client["readiness"][key] = value
+                controls.append({"client.json": encoded(client)})
+            client = json.loads(raw["client.json"])
+            client["readiness"]["client_port"] = 31001
+            controls.append({"client.json": encoded(client), "access.log": jsonl([{**access[0], "client_port": 31001}] + access[1:])})
+            for index, changes in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase3", run, {**raw, **changes}, case_root=root)
+
+    def test_readiness_probe_records_the_original_socket_without_sending_bytes(self):
+        probe = mock.MagicMock()
+        probe.__enter__.return_value = probe
+        probe.getsockname.return_value = ("127.0.0.1", 31000)
+        original = {}
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=probe) as connect:
+            self.assertTrue(PROOF.record_readiness(21001, original))
+        self.assertEqual(original, {"transport": "tcp_connect_close", "host_port": 21001,
+                                    "client_port": 31000, "bytes_sent": 0})
+        connect.assert_called_once_with(("127.0.0.1", 21001), timeout=0.2)
+        probe.send.assert_not_called()
+        probe.sendall.assert_not_called()
+        probe.__exit__.assert_called_once()
+        with mock.patch.object(PROOF.socket, "create_connection", side_effect=ConnectionRefusedError):
+            self.assertFalse(PROOF.record_readiness(21001, {}))
 
     def test_foreign_duplicate_or_missing_original_owner_witnesses_fail(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -162,7 +207,7 @@ class H1ObserverProofTests(unittest.TestCase):
             controls = [{**raw, "upstream.json": encoded(upstream)}]
             access = [json.loads(line) for line in raw["access.log"].splitlines()]
             client = json.loads(raw["client.json"])
-            access[0]["client_port"] = client["requests"][0]["client_port"] = 65536
+            access[1]["client_port"] = client["requests"][0]["client_port"] = 65536
             controls.append({**raw, "access.log": jsonl(access), "client.json": encoded(client)})
             decisions = [json.loads(line) for line in raw["decision.jsonl"].splitlines()]
             controls.append({**raw, "decision.jsonl": jsonl(decisions + [{
@@ -256,7 +301,7 @@ class H1ObserverProofTests(unittest.TestCase):
             upstream["requests"]["/foreign"] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
             access = [json.loads(line) for line in raw["access.log"].splitlines()]
             client = json.loads(raw["client.json"])
-            access[0]["client_port"] = client["requests"][0]["client_port"] = 65536
+            access[1]["client_port"] = client["requests"][0]["client_port"] = 65536
             decisions = [json.loads(line) for line in raw["decision.jsonl"].splitlines()]
             decisions.append({"transaction_id": decisions[0]["transaction_id"], "rule_id": 0,
                               "status": "error", "event": "adapter_error", "error": "invalid_transaction_state"})
@@ -265,6 +310,15 @@ class H1ObserverProofTests(unittest.TestCase):
                         {"decision.jsonl": jsonl(decisions)},
                         {"agent.log": raw["agent.log"].replace(b"lease=11", b"lease=0")},
                         {"agent.log": raw["agent.log"].replace(b"lease=11", b"lease=18446744073709551616")}]
+            original_access = [json.loads(line) for line in raw["access.log"].splitlines()]
+            for key, value in (("uri", "/foreign"), ("spop_transaction_id", "foreign"), ("client_port", 31002)):
+                rows = [dict(row) for row in original_access]
+                rows[0][key] = value
+                controls.append({"access.log": jsonl(rows)})
+            controls.append({"access.log": jsonl(original_access + [original_access[0]])})
+            readiness_client = json.loads(raw["client.json"])
+            readiness_client["readiness"]["bytes_sent"] = 1
+            controls.append({"client.json": encoded(readiness_client)})
             for index, changes in enumerate(controls):
                 changed = {**raw, **changes}
                 for name, value in changed.items():

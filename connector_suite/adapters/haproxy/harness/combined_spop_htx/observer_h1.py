@@ -112,6 +112,25 @@ backend be_spoa
 """
 
 
+def validate_readiness(access, client, endpoints):
+    readiness = client["readiness"]
+    require(isinstance(readiness, dict)
+            and set(readiness) == {"transport", "host_port", "client_port", "bytes_sent"}
+            and readiness.get("transport") == "tcp_connect_close"
+            and type(readiness.get("host_port")) is int and readiness["host_port"] == endpoints["host"]
+            and type(readiness.get("client_port")) is int and 1 <= readiness["client_port"] <= 65535
+            and type(readiness.get("bytes_sent")) is int and readiness["bytes_sent"] == 0,
+            "original zero-byte H1 readiness connection missing")
+    require(all(type(access[0].get(key)) is int for key in ("status", "client_port", "http_major"))
+            and access[0] == {"uri": "<BADREQ>", "status": 400, "transaction_id": "haproxy-htx-0",
+                          "spop_transaction_id": "-", "client_port": readiness["client_port"], "http_major": 1},
+            "native H1 readiness connection mismatch")
+    access = access[1:]
+    require(all(row.get("client_port") != readiness["client_port"] for row in access),
+            "H1 readiness connection reused for a request")
+    return access
+
+
 def validate_case(case, run_id, raw, *, case_root):
     require(case in CASES, "unknown H1 observer case")
     evidence.validate_run_id(run_id)
@@ -139,7 +158,7 @@ def validate_case(case, run_id, raw, *, case_root):
                 for row in processes.values())
             and len({row["pid"] for row in processes.values()}) == 2,
             "invalid H1 native process identity")
-    require(upstream.get("driver_error") is None and len(access) == 2,
+    require(upstream.get("driver_error") is None and len(access) == 3,
             "upstream error or incomplete native H1 access")
     require(len(decisions) == 3
             and all(row.get("event") in (None, "phase3_intervention", "phase4_intervention")
@@ -161,8 +180,10 @@ def validate_case(case, run_id, raw, *, case_root):
             and raw["haproxy.cfg"].decode() == configuration(
                 case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"])),
             "effective H1 host/engine inputs mismatch")
-    require(client.get("run_id") == run_id and client.get("case") == case
+    require(set(client) == {"run_id", "case", "requests", "readiness"}
+            and client.get("run_id") == run_id and client.get("case") == case
             and len(client.get("requests", [])) == 2, "foreign H1 client operation")
+    access = validate_readiness(access, client, endpoints)
     selected = {}
     for index, role in enumerate(("target", "followup")):
         request = parse_message(raw[f"request-{index}.bin"], request=True)
@@ -406,6 +427,17 @@ def wait_for(predicate, processes, message):
         time.sleep(0.02)
 
 
+def record_readiness(port, original):
+    """Record the one successful zero-byte TCP probe and its native client port."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.2) as probe:
+            original.update(transport="tcp_connect_close", host_port=port,
+                            client_port=probe.getsockname()[1], bytes_sent=0)
+        return True
+    except OSError:
+        return False
+
+
 def run_case(args, case, root, socket_root):
     root.mkdir(mode=0o700)
     socket_root.mkdir(mode=0o700)
@@ -425,7 +457,7 @@ def run_case(args, case, root, socket_root):
     processes, client, error = [], None, None
     roles = {"profile": PROFILE, "run_id": args.run_id, "case": case, "processes": {},
              "endpoints": {"host": port, "agent": agent_port, "upstream": upstream.server_port, "socket": str(socket_path)}}
-    operations = []
+    operations, readiness = [], {}
     thread.start()
     try:
         (root / "rules.conf").write_text(rules(case))
@@ -442,7 +474,7 @@ def run_case(args, case, root, socket_root):
             processes.append((name, process))
             if name == "agent":
                 wait_for(socket_path.is_socket, processes, "H1 MRC1 listener missing")
-        wait_for(lambda: host.HOST.listener_open(port), processes, "H1 HAProxy listener missing")
+        wait_for(lambda: record_readiness(port, readiness), processes, "H1 HAProxy listener missing")
         for name, process in processes:
             info = host.HOST.process_info(process.pid)
             require(info is not None, "H1 native process disappeared")
@@ -491,7 +523,8 @@ def run_case(args, case, root, socket_root):
         write(root / "roles.json", roles)
         upstream.proof["driver_error"] = error or upstream.proof["driver_error"]
         write(root / "upstream.json", upstream.proof)
-        write(root / "client.json", {"run_id": args.run_id, "case": case, "requests": operations})
+        write(root / "client.json", {"run_id": args.run_id, "case": case, "requests": operations,
+                                     "readiness": readiness})
         if not socket_path.exists():
             socket_root.rmdir()
     require(error is None, error or "H1 host failed")

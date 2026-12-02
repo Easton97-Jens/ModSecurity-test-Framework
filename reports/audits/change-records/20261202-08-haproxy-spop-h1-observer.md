@@ -58,3 +58,10 @@ This bounded H1 proof covers P3 deny and P4 Safe plus legitimate followup after 
 ## Final diff and review status
 
 Changes remain in a separate Framework worktree based on the stated revision. Parent and MRTS are read-only. Independent review, exact local commit and validation results are handed to the coordinator in the external report; final integration and host evidence remain separate milestones.
+
+
+**Readiness contract follow-up.**
+
+The first real H1 run on Framework `ac47fe3159168ede0deca8e0344fcfd97cce0435` failed during P3 validation. The target403 and legitimate followup200 were observed, but the TCP readiness connect/close produced a third native access row: `<BADREQ>`400 with no SPOP identity. The old validator expected only two rows and stopped; P4 and retained-receipt validation did not execute. This is diagnostic evidence, not a complete host PASS.
+
+The driver now retains the single successful readiness socket's host/local ports and zero-byte transport fact in the original client artifact. The validator requires exactly that native readiness row followed by the two bound POST rows. It rejects missing, duplicate, foreign-port, request-bearing and SPOP-bearing rows, wrong probe transport/host/byte facts, and reuse of the readiness connection for a request. Fully resealed retained-run controls still fail semantic validation. No generic `<BADREQ>` row is discarded. The final follow-up commit requires fresh native manifests and a fresh complete host run; previous runtime observations do not qualify the new source revision.
