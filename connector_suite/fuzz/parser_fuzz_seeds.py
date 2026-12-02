@@ -79,9 +79,18 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
     directory = Path(argv[2])
-    directory.mkdir(parents=True, exist_ok=True)
-    for name, data in seeds(argv[1]).items():
-        (directory / name).write_bytes(data)
+    try:
+        selected = seeds(argv[1])
+    except ValueError as error:
+        print(f"parser_fuzz_seeds: {error}", file=sys.stderr)
+        return 2
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        for name, data in selected.items():
+            (directory / name).write_bytes(data)
+    except OSError as error:
+        print(f"parser_fuzz_seeds: cannot write seeds to {directory}: {error}", file=sys.stderr)
+        return 2
     return 0
 
 
