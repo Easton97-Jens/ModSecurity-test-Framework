@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import subprocess
+import shlex
 from pathlib import Path
 import tempfile
 import unittest
@@ -259,3 +260,46 @@ class HostruntimeReceiptTest(unittest.TestCase):
             port = listener.getsockname()[1]
             self.assertTrue(receipt.listener_owned(os.getpid(), port))
         self.assertFalse(receipt.listener_owned(os.getpid(), port))
+
+    def test_spop_receipt_success_cleans_once_and_failures_keep_exit_cleanup(self):
+        source = (test_root() / "connector_suite/adapters/haproxy/harness/run_haproxy_smoke.sh").read_text()
+        marker = '    if [ "$NO_CRS_HOSTRUNTIME_RECEIPT" = "1" ]; then'
+        corridor = marker + source.split(marker, 1)[1].split(
+            '    if [ "$HAPROXY_EVIDENCE_RECEIPT" = "1" ]; then', 1)[0]
+        exit_cleanup = 'cleanup_on_exit() {' + source.split('cleanup_on_exit() {', 1)[1].split(
+            'require_haproxy_evidence_sha() {', 1)[0]
+        for name, enabled, cleanup_fails, stopped_fails, helper_rc, expected_rc, expected_cleanup in (
+                ("success", "1", "0", "0", "0", 0, 1),
+                ("cleanup-failure", "1", "1", "0", "0", 1, 2),
+                ("stopped-failure", "1", "0", "1", "0", 1, 2),
+                ("receipt-failure", "1", "0", "0", "42", 42, 2),
+                ("ordinary-success", "0", "0", "0", "0", 0, 1)):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                count = root / "cleanup-count"
+                called = root / "receipt-called"
+                helper = root / "helper"
+                helper.write_text('#!/bin/sh\nprintf called > ' + shlex.quote(str(called)) +
+                                  '\nexit "$HELPER_RC"\n')
+                helper.chmod(0o700)
+                script = '\n'.join([
+                    'cleanup() {',
+                    '  count=0; [ ! -f "$COUNT_FILE" ] || count=$(cat "$COUNT_FILE")',
+                    '  count=$((count + 1)); printf "%s" "$count" > "$COUNT_FILE"',
+                    '  [ "$CLEANUP_FAILS" = 0 ] && [ "$count" -eq 1 ]',
+                    '}',
+                    'require_runtime_process_stopped() { [ "$STOPPED_FAILS" = 0 ]; }',
+                    'fail() { exit 1; }', exit_cleanup,
+                    'trap cleanup_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM",
+                    corridor, 'exit 0'])
+                env = {**os.environ, "COUNT_FILE": str(count), "CLEANUP_FAILS": cleanup_fails,
+                       "STOPPED_FAILS": stopped_fails, "HELPER_RC": helper_rc,
+                       "NO_CRS_HOSTRUNTIME_RECEIPT": enabled,
+                       "HAPROXY_PID": "101", "AGENT_PID": "102", "BACKEND_PID": "103",
+                       "PYTHON_BIN": str(helper), "NO_CRS_HOSTRUNTIME_ROOT": str(root),
+                       "LOG_DIR": str(root), "EXPECT_STATUS": "200"}
+                actual = subprocess.run(["sh", "-eu", "-c", script], env=env,
+                                        capture_output=True, text=True, check=False)
+                self.assertEqual(actual.returncode, expected_rc, actual.stderr)
+                self.assertEqual(int(count.read_text()), expected_cleanup)
+                self.assertEqual(called.exists(), name in {"success", "receipt-failure"})

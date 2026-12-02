@@ -1533,6 +1533,9 @@ if "$PYTHON_BIN" "$CASE_CLI" assert-status \
             --state "$LOG_DIR/no-crs-hostruntime-start.json" \
             --integration-mode spoe-spop-agent --result "$LOG_DIR/result.json" \
             --expected-status "$EXPECT_STATUS" --output "$LOG_DIR/no-crs-hostruntime-receipt.json"
+        # Cleanup was observed and the receipt completed. Do not reap those
+        # children a second time from EXIT; failure paths above keep the trap.
+        trap - EXIT INT TERM
     fi
     if [ "$HAPROXY_EVIDENCE_RECEIPT" = "1" ]; then
         if ! cleanup; then
