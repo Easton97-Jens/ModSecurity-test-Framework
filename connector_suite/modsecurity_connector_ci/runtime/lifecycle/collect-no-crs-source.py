@@ -20,6 +20,7 @@ import sys
 from typing import Any
 
 from modsecurity_test_framework.result_identity import RESULT_BINDING_FIELDS, validate_result_binding, validate_request_observation
+from modsecurity_test_framework import hostruntime_receipt as _HOSTRUNTIME
 
 
 from modsecurity_connector_ci.lib.runtime_path_utils import open_runtime_artifact_parent, prepare_verified_runtime_artifact_root, runtime_artifact_path, write_runtime_artifact_text_atomic
@@ -2620,6 +2621,53 @@ def write_collector_artifacts(
         )
 
 
+def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
+                                  objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Admit only the two actual allow/deny host receipts within this raw run."""
+    references: list[tuple[Path, str, Path]] = []
+    for row in source_case_rows(args.source_results_jsonl):
+        case_id = str(row.get("case") or row.get("name") or "")
+        if case_id not in CORE_CASES or row.get("status") != "pass":
+            continue
+        result_path = row.get("evidence_path")
+        if isinstance(result_path, str):
+            target = Path(result_path)
+            references.append((target.with_name("no-crs-hostruntime-receipt.json"), case_id, target))
+    mode = "spoe-spop-agent"
+    for value in objects:
+        reference = value.get("hostruntime_receipt_root")
+        if reference is None:
+            continue
+        if (value.get("integration_mode") != "native-htx-filter" or not isinstance(reference, str)
+                or len(reference) > 4096):
+            return []
+        mode = "native-htx-filter"
+        for directory, case_id in (("allow", "allow_without_marker"),
+                                   ("phase1_403", "deny_header_marker_403")):
+            parent = Path(reference) / directory
+            references.append((parent / "no-crs-hostruntime-receipt.json", case_id,
+                               parent / "client-probe.json"))
+    if not references or args.connector != "haproxy" or args.stage_rc != 0:
+        return []
+    try:
+        identity = _HOSTRUNTIME.identity_from_environment(mode)
+        receipts = []
+        for path, case_id, result_path in references:
+            receipt = json.loads(_HOSTRUNTIME.artifact(source_root, str(path)))
+            _HOSTRUNTIME.admit(receipt, source_root, identity)
+            if (receipt["case_id"] != case_id or receipt["observed_status"] != CORE_CASES[case_id]
+                    or source_root / receipt["result_path"] != result_path):
+                raise ValueError("hostruntime receipt case/result binding mismatch")
+            receipts.append(receipt)
+        if (len(receipts) != 2 or {row["case_id"] for row in receipts} != set(CORE_CASES)):
+            raise ValueError("hostruntime receipt selection is incomplete or ambiguous")
+        return receipts
+    except (OSError, ValueError, KeyError):
+        # Missing or invalid lifecycle proof must not turn a client smoke PASS
+        # into a six-dimensional host claim. The writer will retain BLOCKED.
+        return []
+
+
 def main() -> int:
     parser = collector_argument_parser()
     args = parser.parse_args()
@@ -2658,6 +2706,7 @@ def main() -> int:
         cases,
         events,
     )
+    payload["hostruntime_receipts"] = collected_hostruntime_receipts(args, source_root, objects)
     payload["executed_request_observations"] = request_observations
     payload["executed_request_observations_sha256"] = hashlib.sha256(
         json.dumps(request_observations, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()

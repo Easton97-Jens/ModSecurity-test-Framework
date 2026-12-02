@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a9bba76d854e8c521871955271d86d87eedf4ab41d429e912b00b343c31c7d79",
+  "inventory_sha256": "d3e47b9465d1d1a08438d80a9cf157b3a65c1e1999b3a501edc1443bc1f1b559",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8825,
+  "on_demand_definition_count": 8833,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6823,6 +6823,22 @@
       ],
       "source": "tests/test_hostruntime_preflight.py",
       "source_sha256": "286464a7bc79ea0580c4b697acd7563b3b338194d3ccecc31c79b2ee30a096d4"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_hostruntime_receipt.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_artifact_admission_rejects_tamper_and_link_escape",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_closed_receipt_rejects_foreign_missing_and_conflicting_observations",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_completion_requires_same_dead_process_and_successful_client_result",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_collector_requires_both_case_bound_receipts_and_current_artifacts",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_finalizer_projects_only_checked_receipts_into_writer",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_canonical_finalize_and_writer_recheck_receipt_projection",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_begin_observes_selected_process_config_and_owned_listener",
+        "modsecurity_connector_tests.test_hostruntime_receipt.HostruntimeReceiptTest.test_process_identity_and_socket_owner_are_observed_from_proc"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_hostruntime_receipt.py",
+      "source_sha256": "81d66302126a3b67364e04a4cd586d516eb0f3e7e17c96b19dc329e44ce8230e"
     },
     {
       "contains_selected_definitions": [],

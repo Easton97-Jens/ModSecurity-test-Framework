@@ -45,6 +45,7 @@ if str(FRAMEWORK_ROOT) in sys.path:
 sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
+from modsecurity_test_framework import hostruntime_receipt as _HOSTRUNTIME  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
 from nginx_migration_config_contracts import nginx_migration_config_contracts  # noqa: E402
@@ -8621,6 +8622,36 @@ def finalized_artifact_paths(manifest: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def finalized_hostruntime_evidence(
+    manifest: Mapping[str, Any], source_payloads: Sequence[Mapping[str, Any]],
+    records: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    """Project admitted real lifecycle receipts only for the checked core cases."""
+    receipts = []
+    for payload in source_payloads:
+        observed = payload.get("hostruntime_receipts", [])
+        if not isinstance(observed, list):
+            return None
+        receipts.extend(observed)
+    if len(receipts) != 2:
+        return None
+    try:
+        for receipt in receipts:
+            _HOSTRUNTIME.validate(receipt, manifest)
+        if {receipt["case_id"] for receipt in receipts} != {"allow_without_marker", "deny_header_marker_403"}:
+            return None
+        by_id = {record.get("case_id"): record for record in records}
+        for receipt in receipts:
+            record = by_id.get(receipt["case_id"], {})
+            if record.get("status") != "PASS" or record.get("actual_status") != receipt["observed_status"]:
+                return None
+    except (TypeError, ValueError, KeyError):
+        return None
+    return {**{field: manifest[field] for field in _HOSTRUNTIME.IDENTITY},
+            **{field: True for field in _HOSTRUNTIME.DIMENSIONS},
+            "receipt_sha256": sorted(_HOSTRUNTIME.digest(_HOSTRUNTIME.encoded(row)) for row in receipts)}
+
+
 def build_finalize_result(
     context: FinalizeContext,
     args: argparse.Namespace,
@@ -8754,9 +8785,11 @@ def finalize_run(args: argparse.Namespace) -> int:
         first_byte_evidence,
     )
     write_finalize_inventory(context, args, summary)
-    result_path = write_finalize_result(
-        context, build_finalize_result(context, args, summary, records),
-    )
+    result = build_finalize_result(context, args, summary, records)
+    hostruntime_evidence = finalized_hostruntime_evidence(context.manifest, source_payloads, records)
+    if hostruntime_evidence is not None:
+        result["hostruntime_evidence"] = hostruntime_evidence
+    result_path = write_finalize_result(context, result)
     errors = validate_run(
         context.run_dir, context.connector, context.capabilities, checks=FINALIZE_VALIDATION_CHECKS,
     )
@@ -10188,6 +10221,8 @@ def status_errors(run_dir: Path) -> list[str]:
         source_payloads = []
     record_errors, pass_ids = status_record_consistency_errors(result, records, source_payloads=source_payloads)
     errors.extend(record_errors)
+    if result.get("hostruntime_evidence") != finalized_hostruntime_evidence(manifest, source_payloads, records):
+        errors.append("hostruntime_evidence is inconsistent with retained lifecycle receipts")
     errors.extend(status_group_errors(result, records))
     errors.extend(status_source_failure_errors(result))
     if result.get("status") != manifest.get("status"):

@@ -272,6 +272,24 @@ run_case() {
         exit 1
     fi
 
+    if [ -n "${NO_CRS_HOSTRUNTIME_ROOT:-}" ]; then
+        receipt_case_id=
+        case "$case_name" in
+            allow) receipt_case_id=allow_without_marker ;;
+            phase1_403) receipt_case_id=deny_header_marker_403 ;;
+            *) ;;
+        esac
+        if [ -n "$receipt_case_id" ]; then
+            "$PYTHON_BIN" -m modsecurity_test_framework.hostruntime_receipt begin \
+                --runtime-root "$NO_CRS_HOSTRUNTIME_ROOT" \
+                --state "$case_root/no-crs-hostruntime-start.json" \
+                --integration-mode native-htx-filter --case-id "$receipt_case_id" \
+                --binary "$HAPROXY_BIN" --config "$config_file" --port "$listener_port" \
+                --config-artifact "$rules_file" \
+                --pid "$haproxy_pid" --pid "$upstream_pid"
+        fi
+    fi
+
     expected_log=
     case "$case_name" in
         allow)
@@ -657,5 +675,19 @@ fi
 cleanup
 upstream_pid=
 trap - EXIT HUP INT TERM
+if [ -n "${NO_CRS_HOSTRUNTIME_ROOT:-}" ]; then
+    for receipt_case in allow phase1_403; do
+        receipt_status=403
+        [ "$receipt_case" != allow ] || receipt_status=200
+        "$PYTHON_BIN" -m modsecurity_test_framework.hostruntime_receipt finish \
+            --runtime-root "$NO_CRS_HOSTRUNTIME_ROOT" \
+            --state "$RUNTIME_ROOT/cases/$receipt_case/no-crs-hostruntime-start.json" \
+            --integration-mode native-htx-filter \
+            --result "$RUNTIME_ROOT/cases/$receipt_case/client-probe.json" \
+            --expected-status "$receipt_status" \
+            --output "$RUNTIME_ROOT/cases/$receipt_case/no-crs-hostruntime-receipt.json"
+    done
+    printf 'hostruntime_receipt_root=%s\n' "$RUNTIME_ROOT/cases" >> "$SUMMARY"
+fi
 printf 'processes_stopped=yes\n' >> "$SUMMARY"
 printf 'haproxy_htx_runtime: pass (real-host precommit evidence, non-promoted) summary=%s\n' "$SUMMARY"

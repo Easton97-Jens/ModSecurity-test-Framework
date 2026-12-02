@@ -825,6 +825,7 @@ FIVE_CONNECTOR_PARENT_COMMIT="$FIVE_CONNECTOR_PARENT_COMMIT" \
 FIVE_CONNECTOR_FRAMEWORK_COMMIT="$FIVE_CONNECTOR_FRAMEWORK_COMMIT" \
 MSCONNECTOR_EXPECTED_RULE_ID="$EXPECTED_RULE_ID" \
 NO_CRS_RUN_ID="$NO_CRS_RUN_ID" \
+NO_CRS_HOSTRUNTIME_ROOT="$RAW_DIR" \
 sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh" "$connector" "$evidence_stage" \
     >"$LOG_DIR/stdout.log" 2>"$LOG_DIR/stderr.log"
 stage_rc=$?
