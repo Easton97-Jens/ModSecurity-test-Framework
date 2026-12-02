@@ -17,10 +17,13 @@ Traefik-H1-Diagnosen veröffentlichten keine dauerhaften Requestbeobachtungen,
 die der kanonische Collector akzeptiert. Dem klassischen MRC1-Observer fehlte
 ein eigener Full-Lifecycle-Einstieg. Native H2 benötigt explizite Enginekontrollen
 für MIME/Access/Limits und vorbereitete CRS-Identität statt eines festen Versionslabels.
+Der generische Hostruntime-Preflight wies außerdem das gepinnte statische
+Traefik-Binary ab, weil er den falschen Versionsbefehl und das statische
+`ldd`-Ergebnis als Fehler behandelte.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Framework-Traefik-Runner, H2-Testobserver, Auswahl/Katalog, Collector, Stager,
+Framework-Traefik-Runner, H2-Testobserver, Hostruntime-Preflight, Auswahl/Katalog, Collector, Stager,
 Lifecycle-Dispatch, fokussierte Tests und gepaarte Dokumentation. Die Evidenzgrenze
 bindet Clientresultate an Lauf, Quelle, Request und Transaktion und anschließend
 an reale strukturierte Hostevents. Parent-Produktquellen sind eine externe
@@ -57,14 +60,17 @@ hinzufügen und Native-/Composite-H2-Trennung erhalten. Optionale Native-H2-
 Policykontrollen dokumentieren effektive Engineregeln; Reject benötigt ein
 korreliertes tatsächliches Bodylimit-Ergebnis und Streamreset. Der CRS-Helfer
 prüft vorbereitete Quellen mit dem Repositoryprüfer und hasht expandierte Includes
-vor und nach Ausführung. Konfigurationsidentität allein belegt keinen Regeltreffer.
+vor und nach Ausführung. Der Preflight nutzt Traefiks `version`-Subkommando,
+verlangt einen erfolgreichen exakten Versionstreffer und verifiziert ein
+statisches ELF unabhängig vor Annahme der genauen statischen `ldd`-Diagnose.
+Konfigurationsidentität allein belegt keinen Regeltreffer.
 
 ## Geänderte Dateien und Tests
 
 Traefik `runtime_native_smoke.py`, `runtime_smoke.py`, Native-H2-Runner und
 C-Observer; Lifecycle-Collector/-Stager/-Launcher/-Profil-Dispatch; Katalogauswahl
 und Sentinelzeile; fokussierte Collector-, Staging-, Profil-, Modus-, MRC1-,
-CRS-Identitäts- und H2-Response-Policy-Tests. Gepaarte Guides und Variablenreferenzen
+CRS-Identitäts-, H2-Response-Policy- und Hostruntime-Preflight-Tests. Gepaarte Guides und Variablenreferenzen
 beschreiben die Nutzung. Öffentlicher Contract-Katalog und Spezialistenarchiv wurden aus ihren
 Quellverträgen regeneriert.
 
@@ -77,6 +83,7 @@ Quellverträgen regeneriert.
 | `update-test-archive.py --check` | 0 | Spezialistenarchiv stimmte mit erhaltenen Quelldefinitionen überein | Framework-Kandidat, 2026-12-02 |
 | Fokussierte Framework-Unittests | 0 | 148 Tests bestanden, drei erwartete Skips; zwei integrierte Traefik-Collectortests bestanden | Framework-Kandidat, 2026-12-02 |
 | `cc -std=c17 -Wall -Wextra -Werror -fsyntax-only` | 0 | Native-H2-Observer-Syntax mit Parent-Includepfaden bestanden | Framework-Kandidat, 2026-12-02 |
+| Hostruntime-Preflight-Unittestmodul | 0 | 33 Tests bestanden, einschließlich negativer Versions- und statischer ELF-Fälle | Framework-Folgekandidat, 2026-12-02 |
 
 ## Sicherheitsauswirkung
 

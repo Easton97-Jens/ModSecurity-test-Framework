@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8851,
+  "on_demand_definition_count": 8857,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6822,10 +6822,16 @@
         "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_make_target_has_no_raw_preflight_argument_sink",
         "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_make_target_keeps_hostruntime_override_in_one_shell_argument",
         "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_make_target_does_not_expand_make_syntax_from_environment",
-        "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_connector_wrappers_preserve_environment_make_syntax_as_data_in_dry_run"
+        "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_connector_wrappers_preserve_environment_make_syntax_as_data_in_dry_run",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_only_named_traefik_profiles_use_version_subcommand",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_static_elf_requires_explicit_profile_and_independent_header_proof",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_dynamic_loader_or_dynamic_data_cannot_pass_static_route",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_malformed_or_non_elf_cannot_use_ldd_text_to_pass",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_library_missing_and_other_ldd_failures_remain_blocked",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_exact_version_requires_success_and_complete_token"
       ],
       "source": "tests/test_hostruntime_preflight.py",
-      "source_sha256": "286464a7bc79ea0580c4b697acd7563b3b338194d3ccecc31c79b2ee30a096d4"
+      "source_sha256": "7f7c23f68b4ca97b792547bff4141dfa32a287d19282fb4ddfa10d6184575190"
     },
     {
       "contains_selected_definitions": [],

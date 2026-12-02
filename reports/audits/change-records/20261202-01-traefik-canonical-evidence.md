@@ -16,11 +16,13 @@
 Traefik H1 diagnostics did not publish durable per-request observations accepted
 by the canonical collector. The classic MRC1 observer also lacked its own
 full-lifecycle entry. Native H2 needs explicit engine MIME/access/limit controls
-and prepared CRS identity rather than a hardcoded version label.
+and prepared CRS identity rather than a hardcoded version label. The generic
+hostruntime preflight also rejected the pinned static Traefik binary because it
+used the wrong version command and treated the static `ldd` result as a failure.
 
 ## Affected components and security boundaries
 
-Framework Traefik runners, H2 test observer, selection/catalog, collector,
+Framework Traefik runners, H2 test observer, hostruntime preflight, selection/catalog, collector,
 stager, lifecycle dispatch, focused tests and paired documentation. The evidence
 boundary binds client results to run, source, request and transaction, then to
 real structured host events. Parent product source is an external dependency;
@@ -53,14 +55,17 @@ classic MRC1 full-lifecycle target and preserve Native and Composite H2 separati
 Optional Native H2 policy controls record effective engine rules; Reject needs a
 correlated actual body-limit result and stream reset. The CRS helper verifies the
 prepared source through the repository verifier and hashes expanded Includes before
-and after execution. Configuration identity alone does not prove a rule hit.
+and after execution. The preflight uses Traefik’s `version` subcommand, requires
+a successful exact version token, and verifies a static ELF independently before
+accepting the exact `ldd` static diagnostic. Configuration identity alone does
+not prove a rule hit.
 
 ## Changed files and tests
 
 Traefik `runtime_native_smoke.py`, `runtime_smoke.py`, Native H2 runner and C
 observer; lifecycle collector/stager/launcher/profile dispatch; catalog selection
 and sentinel row; focused collector, staging, profile, mode, MRC1, CRS identity
-and H2 response-policy tests. Paired guides and variable references describe usage.
+H2 response-policy and hostruntime-preflight tests. Paired guides and variable references describe usage.
 The public contract catalog and specialist archive were regenerated from their source contracts.
 
 ## Commands and results
@@ -72,6 +77,7 @@ The public contract catalog and specialist archive were regenerated from their s
 | `update-test-archive.py --check` | 0 | Specialist archive matched retained source definitions | Framework candidate, 2026-12-02 |
 | Focused Framework unittest modules | 0 | 148 tests passed, three expected skips; two integrated Traefik collector tests passed | Framework candidate, 2026-12-02 |
 | `cc -std=c17 -Wall -Wextra -Werror -fsyntax-only` | 0 | Native H2 observer syntax passed with Parent include paths | Framework candidate, 2026-12-02 |
+| Hostruntime preflight unit module | 0 | 33 tests passed, including version and static-ELF negative cases | Framework follow-up candidate, 2026-12-02 |
 
 ## Security impact
 
