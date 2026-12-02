@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-Sentinel-Lifecycle-Widersprüche (2026-12-02)](20261202-09-traefik-sentinel-conflicts.de.md)
 - [Private kanonische Traefik-Laufwurzeln (2026-12-02)](20261202-08-traefik-private-run-root.de.md)
 - [Traefik-H1-Auswahlregression (2026-12-02)](20261202-07-traefik-profile-assertions.de.md)
 - [Klassischer Traefik-MRC1-P4-Allow-Nachweis (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.de.md)

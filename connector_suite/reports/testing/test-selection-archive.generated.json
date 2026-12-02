@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8883,
+  "on_demand_definition_count": 8887,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12434,6 +12434,18 @@
       ],
       "source": "tests/test_traefik_runtime_smoke_security.py",
       "source_sha256": "37c855f26b5878187fcfab08cd8d8c5424192f23f24c057dff1c97d96cc5a658"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_sentinel_conflicts.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_sentinel_conflicts.TraefikSentinelConflictTest.test_clean_native_completion_and_foreign_failure_stay_distinct",
+        "modsecurity_connector_tests.test_traefik_sentinel_conflicts.TraefikSentinelConflictTest.test_disruptive_decisions_cannot_be_hidden_by_later_allow_cleanup",
+        "modsecurity_connector_tests.test_traefik_sentinel_conflicts.TraefikSentinelConflictTest.test_terminal_failure_cannot_be_hidden_by_allow_cleanup",
+        "modsecurity_connector_tests.test_traefik_sentinel_conflicts.TraefikSentinelConflictTest.test_collector_refuses_reproduced_disruptive_allow_witness"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_sentinel_conflicts.py",
+      "source_sha256": "451b8dd6d20fb8ec5df00b0cd8c235e8b30f028065a71ce814442705fcbf0d30"
     },
     {
       "contains_selected_definitions": [],

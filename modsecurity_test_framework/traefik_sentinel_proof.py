@@ -93,11 +93,27 @@ def verify_rule_closure(proof: dict, artifacts: dict[str, bytes]) -> None:
         raise ValueError("sentinel effective overlay differs from verified rule closure")
 
 
+def contradicts_allow(event: dict) -> bool:
+    # A later allow completion cannot erase a decision or technical failure
+    # already observed for this transaction, even if cleanup reports normal.
+    return (event.get("event") in {"engine_decision", "phase4_intervention",
+            "rule_block", "rule_redirect", "rule_rate_limit", "enforce",
+            "engine_timeout", "engine_unavailable", "invalid_engine_response",
+            "connector_error", "protocol_error", "client_cancel", "upstream_disconnect"}
+            or event.get("status") in {"blocked", "error"}
+            or any(event.get(name) not in (None, "", "none", "allow")
+                   for name in ("requested_action", "actual_action", "action"))
+            or any(event.get(name) is True for name in ("connection_aborted",
+                   "cancelled", "client_disconnected", "upstream_disconnected")))
+
+
 def verify_native_completion(row: dict, events: list[dict]) -> None:
     own = [event for event in events if event.get("transaction_id") == row["transaction_id"]]
     for event in own:
         if event.get("run_id") != row["run_id"] or event.get("integration_mode") != row["integration_mode"] or event.get("connector") != "traefik":
             raise ValueError("native sentinel event identity mismatch")
+        if contradicts_allow(event):
+            raise ValueError("native sentinel lifecycle contradicts non-disruptive allow")
     complete = [event for event in own if event.get("event") == "phase_complete" and event.get("phase") in {4, "response_body"}]
     cleanup = [event for event in own if event.get("event") == "transaction_cleanup"]
     if len(complete) != 1 or len(cleanup) != 1:
