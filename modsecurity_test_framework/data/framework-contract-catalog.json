@@ -7657,6 +7657,49 @@
       "catalogs": [
         "no-crs-baseline"
       ],
+      "display_name": "Traefik non-disruptive Phase-4 body sentinel",
+      "expectation": {
+        "conditions": [
+          {
+            "http_status": 200,
+            "kind": "http_status"
+          },
+          {
+            "kind": "rule_match",
+            "rule_ids": [
+              1100399
+            ]
+          }
+        ],
+        "kind": "compound"
+      },
+      "framework_test_id": "no-crs-baseline:traefik_phase4_allow_sentinel",
+      "phase": 4,
+      "profile": "no-crs-baseline",
+      "required_capabilities": [
+        "phase4",
+        "phase4_rule_evaluation",
+        "event_jsonl"
+      ],
+      "scenario_category": "full-lifecycle-late-intervention",
+      "sources": [
+        {
+          "kind": "no_crs_catalog",
+          "path": "tests/cases/no-crs-baseline/catalog.json"
+        }
+      ]
+    },
+    {
+      "applicability": {
+        "connector": null,
+        "declared_status": null,
+        "portable": null,
+        "requires_crs": false
+      },
+      "area": "no-crs-baseline",
+      "catalogs": [
+        "no-crs-baseline"
+      ],
       "display_name": "Clean up after transaction-begin failure",
       "expectation": {
         "http_status": 500,

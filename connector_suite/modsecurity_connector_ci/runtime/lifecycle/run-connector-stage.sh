@@ -390,6 +390,9 @@ PY
         ;;
     traefik:no_crs_baseline)
         if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
+            if [ "${FULL_LIFECYCLE_HOST_PROFILE:-}" = classic-mrc1-response-observer ]; then
+                run_remaining_connector runtime-smoke-traefik
+            fi
             # run_remaining_connector execs: this native local-plugin host
             # must not inherit forwardAuth compatibility evidence.
             run_remaining_connector runtime-smoke-traefik-native

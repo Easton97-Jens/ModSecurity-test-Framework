@@ -418,8 +418,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         self.assertIn("engineMode: uds", manifest)
         self.assertIn("engineSocketPath: /run/traefik-msconnector/engine.sock", manifest)
         self.assertNotIn("engineMode: passthrough", manifest)
-        self.assertIn("legacy `passthrough` configuration is", readme)
-        self.assertIn("Legacy-`passthrough`-Konfiguration", readme_de)
+        self.assertIn("Legacy `passthrough` is rejected.", readme)
+        self.assertIn("Legacy-`passthrough` wird abgewiesen.", readme_de)
         self.assertIn('ALLOWED_VALUES_TRAEFIK_ENGINE_MODE = "uds"', generator)
         engine_modes = [
             option

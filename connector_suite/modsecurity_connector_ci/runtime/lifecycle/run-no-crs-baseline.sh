@@ -329,6 +329,10 @@ expected_full_lifecycle_target() {
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     expected_profile=$(expected_full_lifecycle_profile "$connector")
     expected_target=$(expected_full_lifecycle_target "$connector")
+    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
+        expected_profile=classic-mrc1-response-observer
+        expected_target=full-lifecycle-traefik-mrc1
+    fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ]; then
         echo "FAIL: full-lifecycle $connector requires host profile $expected_profile; got ${FULL_LIFECYCLE_HOST_PROFILE:-unset}" >&2
         exit 1
@@ -358,6 +362,17 @@ if [ "$selection_profile" = apache_h1_v1 ]; then
     fi
     selection_downstream_protocol=http1
 fi
+case "$selection_profile" in
+    traefik_native_h1_v1|traefik_mrc1_h1_v1)
+        if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != traefik:full_lifecycle:no_crs_baseline ]; then
+            echo "FAIL: Traefik H1 selection requires Traefik full lifecycle" >&2
+            exit 1
+        fi
+        selection_downstream_protocol=http1
+        TRAEFIK_CANONICAL_OBSERVATIONS=1
+        export TRAEFIK_CANONICAL_OBSERVATIONS
+        ;;
+esac
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}
     nginx_protocol_profile=${NGINX_PROTOCOL_PROFILE:-h1}
@@ -758,6 +773,7 @@ if [ "$connector" = apache ]; then
 fi
 env \
 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
+CONNECTOR_REVISION="$CONNECTOR_REVISION" \
 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
 VERIFIED_RUN_ROOT="$CANONICAL_VERIFIED_RUN_ROOT" \
 VERIFIED_BUILD_ROOT="$STAGE_BUILD_ROOT" \

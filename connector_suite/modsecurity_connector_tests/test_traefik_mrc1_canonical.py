@@ -1,0 +1,68 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+from modsecurity_test_framework.connector_context import load_source, source_path
+
+runner = load_source(Path(__file__).parents[1] / "adapters/traefik/scripts/runtime_smoke.py")
+
+
+class MRC1CanonicalTests(unittest.TestCase):
+    def test_explicit_context_and_selected_request_are_preserved(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            with mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "TRAEFIK_MRC1_PHASE4_MODE": "safe", "NO_CRS_RUN_ID": "mrc1-run", "CONNECTOR_REVISION": "a" * 40}):
+                context = runner.canonical_mrc1_context(base, base / "logs/events.jsonl")
+            result = {"transaction_id": "mrc1-safe-p3-deny", "http_status": 403, "body_bytes": 0, "body_sha256": "b" * 64, "terminal": "complete_http_entity", "followup_status": 200, "followup_transaction_id": "mrc1-safe-p3-deny-followup", "followup_same_connection": True, "first_byte_before_upstream_eos": False}
+            runner.append_mrc1_observation(context, "p3-deny", result, 403)
+            row = json.loads((base / "probe-observations.jsonl").read_text())
+            self.assertEqual(row["case_id"], "deny_response_header_marker_403")
+            self.assertEqual(row["transaction_id"], result["transaction_id"])
+            self.assertEqual(row["integration_mode"], "forwardAuth")
+            self.assertEqual(row["source_revision"], "a" * 40)
+            self.assertNotIn("runtime_verified", row)
+            self.assertTrue(row["response_complete"])
+            self.assertTrue(row["followup_same_connection"])
+            self.assertEqual(row["followup_transaction_id"], result["followup_transaction_id"])
+            self.assertFalse(row["first_byte_before_response_end"])
+            runner.append_mrc1_observation(context, "p4-allow", result, 403)
+            rows = [json.loads(line) for line in (base / "probe-observations.jsonl").read_text().splitlines()]
+            self.assertEqual(rows[1]["case_id"], "traefik_phase4_allow_sentinel")
+            self.assertFalse(rows[1]["promotion_allowed"])
+
+    def test_missing_identity_and_reused_output_fail_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            with mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1"}, clear=True):
+                with self.assertRaises(ValueError):
+                    runner.canonical_mrc1_context(base, base / "events")
+            with mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "TRAEFIK_MRC1_PHASE4_MODE": "safe", "NO_CRS_RUN_ID": "run", "CONNECTOR_REVISION": "a" * 40}, clear=True):
+                runner.canonical_mrc1_context(base, base / "events")
+                with self.assertRaises(FileExistsError):
+                    runner.canonical_mrc1_context(base, base / "events")
+
+    def test_default_diagnostic_emits_no_canonical_context(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runner.canonical_mrc1_context(Path("unused"), Path("events")), {})
+
+    def test_explicit_mrc1_profile_and_dispatch_keep_classic_identity(self):
+        profiles = load_source(Path(__file__).parents[1] / "modsecurity_connector_ci/runtime/lifecycle/resolve-full-lifecycle-profile.py")
+        capabilities = {name: {"state": "not_implemented"} for name in profiles.IMPLEMENTED_NOT_ASSERTED["traefik"]}
+        capabilities["strict_post_commit_action"] = {"state": "not_implemented"}
+        result = profiles.effective_manifest({"connector": "traefik", "capabilities": capabilities}, "classic-mrc1-response-observer")
+        self.assertEqual(result["integration_mode"], "forwardAuth")
+        self.assertEqual(result["capabilities"]["strict_post_commit_action"]["state"], "not_implemented")
+        with self.assertRaises(ValueError):
+            profiles.effective_manifest({"connector": "traefik", "capabilities": capabilities}, "unknown-mrc1")
+        stage = (Path(__file__).parents[1] / "modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh").read_text()
+        self.assertIn('classic-mrc1-response-observer ]; then\n                run_remaining_connector runtime-smoke-traefik', stage)
+
+    def test_producer_completion_does_not_promote_missing_sentinel(self):
+        for status in ("PASS", "FAIL"):
+            payload = {"status": status}
+            runner.mark_mrc1_canonical_observation_state(payload, True)
+            self.assertEqual(payload["canonical_observations_produced"], status == "PASS")
+            self.assertFalse(payload["canonical_evidence"])
+            self.assertEqual(payload["canonical_evidence_reason"], "sentinel_structured_host_evidence_missing")

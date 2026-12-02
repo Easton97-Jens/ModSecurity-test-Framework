@@ -12,6 +12,7 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -25,6 +26,7 @@ from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runti
 
 TRAEFIK_RUNTIME_DIRECTORY = Path("traefik-runtime")
 TRAEFIK_ARTIFACTS = (
+    (Path("probe-observations.jsonl"), Path("traefik-source") / "probe-observations.jsonl", "Traefik client observations"),
     (Path("result.json"), Path("traefik-source") / "result.json", "Traefik result"),
     (
         Path("logs") / "events.jsonl",
@@ -92,6 +94,23 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
                 label,
             )
         )
+    # Relocation changes only the two fixed producer references, after all
+    # descriptor-validated moves succeeded. Caller-controlled paths are rejected.
+    observations = raw_root / "traefik-source/probe-observations.jsonl"
+    result = raw_root / "traefik-source/result.json"
+    if observations in staged:
+        rows = [json.loads(line) for line in observations.read_text().splitlines() if line.strip()]
+        expected_events = str(runtime_root / "logs/events.jsonl")
+        for row in rows:
+            if row.get("decision_log_path") != expected_events:
+                raise ValueError("Traefik observation references a foreign event stream")
+            row["decision_log_path"] = str(raw_root / "traefik-source/events.jsonl")
+        summary = json.loads(result.read_text())
+        if summary.get("probe_observations_path") != str(runtime_root / "probe-observations.jsonl"):
+            raise ValueError("Traefik summary references a foreign observation stream")
+        summary["probe_observations_path"] = str(observations)
+        observations.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
+        result.write_text(json.dumps(summary, sort_keys=True) + "\n")
     return tuple(staged)
 
 

@@ -1705,7 +1705,14 @@ def validate_selection_profile(
 
 DEFAULT_SELECTION_PROFILE = "full_catalog"
 APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
-SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE)
+TRAEFIK_NATIVE_H1_SELECTION_PROFILE = "traefik_native_h1_v1"
+TRAEFIK_MRC1_H1_SELECTION_PROFILE = "traefik_mrc1_h1_v1"
+TRAEFIK_H1_CASE_IDS = frozenset({
+    "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
+    "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
+})
+SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE,
+                      TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE)
 APACHE_H1_CASE_IDS = frozenset({
     "apache_phase4_off_sentinel", "apache_phase4_off_deny",
     "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
@@ -1734,6 +1741,11 @@ def validate_named_selection(
     artifact_profile: str, downstream_protocol: str,
 ) -> None:
     selection_profile({"selection_profile": profile})
+    if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE} and (
+        connector != "traefik" or evidence_stage != "no_crs_baseline"
+        or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE or downstream_protocol != "http1"
+    ):
+        raise ContractError("Traefik H1 selection requires Traefik full_lifecycle/no_crs_baseline over http1")
     if profile == APACHE_H1_SELECTION_PROFILE and (
         connector != "apache" or evidence_stage != "no_crs_baseline"
         or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE
@@ -1743,6 +1755,10 @@ def validate_named_selection(
 
 
 def validate_selection_host_profile(profile: str, host_profile: str) -> None:
+    expected = {TRAEFIK_NATIVE_H1_SELECTION_PROFILE: "native-middleware",
+                TRAEFIK_MRC1_H1_SELECTION_PROFILE: "classic-mrc1-response-observer"}.get(profile)
+    if expected is not None and host_profile != expected:
+        raise ContractError("Traefik selection requires its exact host profile")
     if profile == APACHE_H1_SELECTION_PROFILE and host_profile != "native-httpd-module":
         raise ContractError("apache_h1_v1 requires the native-httpd-module host profile")
 
@@ -1751,6 +1767,13 @@ def selected_catalog_cases(
     catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
 ) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
+    if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
+        ids = TRAEFIK_H1_CASE_IDS | ({"deny_with_alternative_status"}
+              if profile == TRAEFIK_NATIVE_H1_SELECTION_PROFILE else set())
+        selected = [case for case in cases if case["case_id"] in ids]
+        if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):
+            raise ContractError("catalog is missing a Traefik H1 obligation")
+        return selected
     if profile == APACHE_H1_SELECTION_PROFILE:
         selected = [case for case in cases if case["case_id"] in APACHE_H1_CASE_IDS]
         if (len(selected) != len(APACHE_H1_CASE_IDS)
@@ -7888,6 +7911,8 @@ def late_intervention_verified(
     cases = {"phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort"}
     if profile == APACHE_H1_SELECTION_PROFILE:
         cases = {"phase4_deny_after_commit_log_only_safe", "phase4_deny_after_commit_abort_strict"}
+    elif profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
+        cases = {"phase4_deny_after_commit_log_only_safe"}
     return bool(cases.intersection(pass_ids) and "late_intervention" in verified_capabilities)
 
 

@@ -13,6 +13,23 @@ profiles = load_source(source_path('ci/runtime/lifecycle/resolve-full-lifecycle-
 
 
 class FullLifecycleProfilesTest(unittest.TestCase):
+    def test_scoped_traefik_h1_selection_is_closed_and_profile_bound(self):
+        catalog_module = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        catalog = json.loads((test_root() / "tests/cases/no-crs-baseline/catalog.json").read_text())
+        for profile, host, count in (("traefik_native_h1_v1", "native-middleware", 6),
+                                     ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer", 5)):
+            catalog_module.validate_named_selection(profile, "traefik", "no_crs_baseline", "full_lifecycle", "http1")
+            catalog_module.validate_selection_host_profile(profile, host)
+            selected = catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", profile)
+            self.assertEqual(len(selected), count)
+            self.assertNotIn("traefik_phase4_allow_sentinel", {row["case_id"] for row in selected})
+            with self.assertRaises(catalog_module.ContractError):
+                catalog_module.validate_named_selection(profile, "traefik", "no_crs_baseline", "full_lifecycle", "h2")
+            with self.assertRaises(catalog_module.ContractError):
+                catalog_module.validate_selection_host_profile(profile, "other")
+        self.assertEqual(len(catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", "apache_h1_v1")),
+                         len(catalog_module.APACHE_H1_CASE_IDS))
+
     def capability_manifest(self, connector: str) -> dict[str, object]:
         return {
             "schema_version": 1,

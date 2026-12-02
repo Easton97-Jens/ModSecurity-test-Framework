@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Kanonische Traefik-Evidenz vorbereiten (2026-12-02)](20261202-01-traefik-canonical-evidence.de.md)
 - [Connector-Matrixprüfung isolieren (2026-11-30)](20261130-02-isolate-connector-matrix-checks.de.md)
 
 - [Historische Change Records archivieren (2026-11-29)](20261129-01-archive-historical-change-records.de.md)

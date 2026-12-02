@@ -278,7 +278,8 @@ def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, An
     expected_profile = PROFILE_BY_CONNECTOR.get(connector)
     if expected_profile is None:
         raise ValueError(f"unsupported connector: {connector!r}")
-    if profile != expected_profile:
+    mrc1 = connector == "traefik" and profile == "classic-mrc1-response-observer"
+    if profile != expected_profile and not mrc1:
         raise ValueError(
             f"invalid full-lifecycle profile {profile!r} for {connector}; "
             f"expected {expected_profile!r}"
@@ -286,6 +287,12 @@ def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, An
 
     output = deepcopy(dict(payload))
     metadata = PROFILE_METADATA[connector]
+    if mrc1:
+        metadata = {
+            "host_name": "Traefik classic forwardAuth with MRC1 response observer",
+            "integration_mode": "forwardAuth",
+            "reason": "The selected classic MRC1 observer enforces P3 before commit and records late P4 log-only; Strict is rejected before listeners.",
+        }
     output["host_name"] = metadata["host_name"]
     output["integration_mode"] = metadata["integration_mode"]
     output["full_lifecycle_profile"] = profile

@@ -194,6 +194,29 @@ blocked results still prevent a pass. The named core gate replaces the buffered
 rule-observation case with a native Strict abort at EOS and retains Safe, First
 Byte and lifecycle checks. Generic catalog prerequisites and promotion stay intact.
 
+The opt-in Traefik H1 selections are `traefik_native_h1_v1` for the
+`native-middleware` host profile and `traefik_mrc1_h1_v1` for
+`classic-mrc1-response-observer`. Both require Traefik `full_lifecycle`,
+`no_crs_baseline`, and downstream `http1`. They select Allow, P1 header deny,
+P2 body deny, P3 response-header deny, and Safe late P4 log-only; Native also
+selects the alternative HTTP status case, giving six and five obligations.
+Use `ON_DEMAND_TESTS=1 NO_CRS_SELECTION_PROFILE=traefik_native_h1_v1` with
+`full-lifecycle-traefik-native`; `full-lifecycle-traefik-mrc1` selects its own
+profile and Safe mode. These commands remain specialist runs outside the
+admitted default selection.
+
+The selected runners persist a `traefik_http_client_probe` JSONL row after each
+verified response, bound to run, Parent source revision, case, request and
+transaction. The fixed-path stager relocates the observation/event references;
+the collector requires matching identities and structured rule/phase events for
+event-backed claims. Partial traffic remains visible after a later failure.
+Summary fields alone do not promote capabilities. The positive P4 body sentinel
+has audit/wire diagnostics but lacks the required structured non-disruptive host
+event, so its row remains explicitly nonpromoting and outside the named core
+selections. A scoped core PASS cannot establish the complete Traefik catalog,
+H2 acceptance, or a nonempty P4 body deny before commit. The current progressive
+Native route commits before P4 at EOS; that precommit capability remains unqualified.
+
 An NGINX `full_lifecycle` selection and its matching `init` require the
 explicit downstream protocol (`http1`, `h2`, `h2c`, or `h3`). A case that
 requires another protocol is `NOT_APPLICABLE` to that run; a capable build or

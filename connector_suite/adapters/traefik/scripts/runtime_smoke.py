@@ -1058,12 +1058,80 @@ def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
         verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action, name == "p4-deny")
 
 
+MRC1_CANONICAL_CASES = {
+    "p1-allow": "allow_without_marker",
+    "p1-deny": "deny_header_marker_403",
+    "p2-deny": "deny_request_body_marker_403",
+    "p3-deny": "deny_response_header_marker_403",
+    "p4-deny": "phase4_deny_after_commit_log_only_safe",
+    "p4-allow": "traefik_phase4_allow_sentinel",
+}
+
+
+def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
+    """Require explicit provenance before the selected host sends any traffic."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return {}
+    if diagnostic_mode() != "safe":
+        raise ValueError("canonical MRC1 H1 selection requires explicit safe mode")
+    from modsecurity_test_framework.result_identity import validate_result_context
+    context = validate_result_context({
+        "run_id": os.environ.get("NO_CRS_RUN_ID"),
+        "source_revision": os.environ.get("CONNECTOR_REVISION"),
+        "case_id": "allow_without_marker",
+    })
+    path = result_root / "probe-observations.jsonl"
+    # Refuse reuse, including dangling symlinks, rather than inheriting rows.
+    with path.open("x", encoding="utf-8"):
+        pass
+    return {"run_id": context["run_id"], "source_revision": context["source_revision"],
+            "probe_observations_path": str(path), "integration_mode": "forwardAuth",
+            "decision_log_path": str(events)}
+
+
+def append_mrc1_observation(context: dict, name: str, result: dict, expected: int) -> None:
+    if not context or name not in MRC1_CANONICAL_CASES:
+        return
+    from modsecurity_test_framework.result_identity import validate_result_binding
+    identity = validate_result_binding({
+        "run_id": context["run_id"], "source_revision": context["source_revision"],
+        "case_id": MRC1_CANONICAL_CASES[name],
+        "request_id": result["transaction_id"], "transaction_id": result["transaction_id"],
+    })
+    row = {**identity, "evidence_type": "traefik_http_client_probe",
+           "integration_mode": "forwardAuth", "actual_status": result["http_status"],
+           "status": "PASS" if result["http_status"] == expected else "FAIL",
+           "live_executed": True, "decision_log_path": context["decision_log_path"],
+           "body_bytes": result["body_bytes"], "body_sha256": result["body_sha256"],
+           "response_complete": result.get("terminal") == "complete_http_entity",
+           "followup_status": result.get("followup_status"),
+           "followup_transaction_id": result.get("followup_transaction_id"),
+           "followup_same_connection": result.get("followup_same_connection") is True,
+           "first_byte_before_response_end": result.get("first_byte_before_upstream_eos") is True}
+    if name == "p4-allow":
+        # The diagnostic audit witness alone is not a structured P4 decision.
+        row["promotion_allowed"] = False
+    with Path(context["probe_observations_path"]).open("a", encoding="utf-8") as output:
+        output.write(json.dumps(row, sort_keys=True) + "\n")
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None:
+    """Record producer completion without claiming final canonical acceptance."""
+    payload["canonical_observations_produced"] = selected and payload["status"] == "PASS"
+    payload["canonical_evidence"] = False
+    if selected:
+        payload["canonical_evidence_reason"] = "sentinel_structured_host_evidence_missing"
+
+
 def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     mode = diagnostic_mode()
     assert mode is not None
     repo = connector_root()
     (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
     logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
+    canonical = canonical_mrc1_context(result_root, events)
     audit = logs / "native-audit.log"
     rules = configs / "diagnostic-rules.conf"
     rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
@@ -1081,7 +1149,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     processes = []
     results = {}
     handles = []
-    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode}
+    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode, **canonical}
     try:
         check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
         if check.returncode:
@@ -1099,8 +1167,9 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         wait_for_diagnostic_route(host_port)
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
-            probe_diagnostic_case(
+            result = probe_diagnostic_case(
                 host_port, mode, case, reached, release, upstream_state, results)
+            append_mrc1_observation(canonical, case[0], result, case[4])
         verify_diagnostic_evidence(audit, events, mode)
         payload.update(status="PASS", cases=results, native_rule_match_verified=True,
                        parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
@@ -1126,6 +1195,9 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes), "socket": not sock.exists(), "upstream": not thread.is_alive()}
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
+        # Final canonical acceptance belongs to the collector. The sentinel
+        # still lacks structured host evidence even when the real host passed.
+        mark_mrc1_canonical_observation_state(payload, bool(canonical))
         write_runtime_result(result_root, payload)
     return 0 if payload["status"] == "PASS" else 1
 

@@ -43,6 +43,38 @@ class StageTraefikRuntimeArtifactsTest(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(expected_result.stat().st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(expected_events.stat().st_mode), 0o600)
 
+    def test_observations_relocate_only_fixed_references(self):
+        import json
+        with tempfile.TemporaryDirectory(prefix="stage-traefik-observations-") as temporary:
+            parent = Path(temporary)
+            build = parent / "build"
+            runtime = build / "traefik-runtime"
+            (runtime / "logs").mkdir(parents=True)
+            (runtime / "logs/events.jsonl").write_text("{}\n")
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps({"decision_log_path": str(runtime / "logs/events.jsonl")}) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            raw = parent / "raw"
+            STAGER.stage_traefik_runtime_artifacts(build, raw)
+            summary = json.loads((raw / "traefik-source/result.json").read_text())
+            self.assertEqual(summary["probe_observations_path"], str(raw / "traefik-source/probe-observations.jsonl"))
+            row = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+            self.assertEqual(row["decision_log_path"], str(raw / "traefik-source/events.jsonl"))
+
+    def test_foreign_observation_event_reference_fails_closed(self):
+        import json
+        with tempfile.TemporaryDirectory(prefix="stage-traefik-foreign-") as temporary:
+            parent = Path(temporary)
+            build = parent / "build"
+            runtime = build / "traefik-runtime"
+            (runtime / "logs").mkdir(parents=True)
+            (runtime / "logs/events.jsonl").write_text("{}\n")
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps({"decision_log_path": str(parent / "foreign")}) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            with self.assertRaisesRegex(ValueError, "foreign event"):
+                STAGER.stage_traefik_runtime_artifacts(build, parent / "raw")
+
     def test_event_failure_after_result_move_fails_closed_before_collection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="stage-traefik-runtime-failure-") as temporary:
             parent = Path(temporary)
