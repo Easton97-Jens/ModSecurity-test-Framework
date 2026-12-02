@@ -35,6 +35,15 @@ RUNTIME_COMPONENT_TARGET=${RUNTIME_COMPONENT_TARGET:-shared}
 resolved_component_cache=$CONNECTOR_COMPONENT_CACHE
 requested_component_target=$RUNTIME_COMPONENT_TARGET
 
+# CRS acquisition belongs to this run; the shared component snapshot only
+# supplies its build toolchain and must not replace the prepared rule roots.
+requested_crs_runtime=${MSCONNECTOR_CRS_RUNTIME:-0}
+if [ "$requested_crs_runtime" = 1 ]; then
+    requested_crs_source_root=${SOURCE_ROOT:?SOURCE_ROOT is required for prepared CRS}
+    requested_crs_source_dir=${CRS_SOURCE_DIR:?CRS_SOURCE_DIR is required for prepared CRS}
+    requested_crs_runtime_dir=${CRS_RUNTIME_DIR:?CRS_RUNTIME_DIR is required for prepared CRS}
+fi
+
 export CONNECTOR_ROOT FRAMEWORK_ROOT VERIFIED_RUN_ROOT BUILD_ROOT CACHE_ROOT CONNECTOR_COMPONENT_CACHE TMP_ROOT
 export RUNTIME_REPORT_OUTPUT_ROOT RUNTIME_COMPONENT_TARGET
 
@@ -122,6 +131,12 @@ load_runtime_env() {
     VERIFIED_COMPONENT_CACHE=$resolved_component_cache
     RUNTIME_COMPONENT_ENV_SNAPSHOT=$runtime_env
     RUNTIME_COMPONENT_TARGET=$requested_component_target
+    if [ "$requested_crs_runtime" = 1 ]; then
+        SOURCE_ROOT=$requested_crs_source_root
+        CRS_SOURCE_DIR=$requested_crs_source_dir
+        CRS_RUNTIME_DIR=$requested_crs_runtime_dir
+        export SOURCE_ROOT CRS_SOURCE_DIR CRS_RUNTIME_DIR
+    fi
     export CACHE_ROOT VERIFIED_COMPONENT_CACHE CONNECTOR_COMPONENT_CACHE
     export RUNTIME_COMPONENT_ENV_SNAPSHOT RUNTIME_COMPONENT_TARGET
 }
