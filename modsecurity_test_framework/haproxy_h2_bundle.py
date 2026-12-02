@@ -207,7 +207,8 @@ def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
     require(roles.get("run_id") == run_id and roles.get("case") == case and roles.get("profile") == profile,
             "process role run/profile/case identity mismatch")
     if profile == "haproxy_htx_h2":
-        require(roles.get("master_uid") == 0 and roles.get("worker_uid") == 65534
+        require(type(roles.get("master_uid")) is int and type(roles.get("worker_uid")) is int
+                and roles["master_uid"] == 0 and roles["worker_uid"] == 65534
                 and type(roles.get("master_pid")) is int and type(roles.get("worker_pid")) is int
                 and roles["master_pid"] != roles["worker_pid"]
                 and all(str(roles.get(name, "")).isdigit() for name in ("master_starttime", "worker_starttime")),
@@ -216,7 +217,7 @@ def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
         processes = roles.get("processes", {})
         require(set(processes) == {"haproxy", "agent"}, "SPOP process roles missing")
         require(len({item.get("pid") for item in processes.values()}) == 2, "duplicated SPOP process owner")
-        require(all(type(item.get("pid")) is int and item["pid"] > 1 and item.get("uid") == os.geteuid()
+        require(all(type(item.get("pid")) is int and item["pid"] > 1 and type(item.get("uid")) is int and item["uid"] == os.geteuid()
                     and str(item.get("starttime", "")).isdigit() and item.get("state") != "Z" for item in processes.values()),
                 "observed SPOP process identity mismatch")
     _effective_inputs(raws, root, profile, case, run_id, framework, socket_root)
@@ -245,7 +246,8 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
                 "external H2 receipt seal mismatch")
     receipt = _json(raw)
     keys = {"schema_version", "profile", "integration_mode", "run_id", "runtime_root", "socket_root", "identities", "framework_source_sha256", "build_manifests", "report_sha256", "cases", "catalog_promotion"}
-    require(set(receipt) == keys and receipt["schema_version"] == SCHEMA_VERSION, "closed H2 receipt required")
+    require(set(receipt) == keys and type(receipt["schema_version"]) is int
+            and receipt["schema_version"] == SCHEMA_VERSION, "closed H2 receipt required")
     require(profile in PROFILES and receipt["profile"] == profile and receipt["integration_mode"] == PROFILES[profile]
             and RUN_ID.fullmatch(run_id) and ".." not in run_id and receipt["run_id"] == run_id,
             "H2 run/profile identity mismatch")

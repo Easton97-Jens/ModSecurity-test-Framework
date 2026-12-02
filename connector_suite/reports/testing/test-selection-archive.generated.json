@@ -6074,7 +6074,7 @@
         "modsecurity_connector_tests.test_haproxy_h2_bundle.H2BundleTests.test_duplicate_foreign_cases_and_json_fail_closed"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_h2_bundle.py",
-      "source_sha256": "a088ec1f20cf9b5d40c89c99d560a7132beff01c5f7e6180e0706be753c8b6f3"
+      "source_sha256": "c34e796cfa990a5a7caf4e44b10893561fec3c24431c6892ec7c2ccaccfd09c1"
     },
     {
       "contains_selected_definitions": [],

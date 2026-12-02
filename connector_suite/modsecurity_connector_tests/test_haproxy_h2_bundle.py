@@ -176,7 +176,7 @@ class H2BundleTests(unittest.TestCase):
     def test_run_profile_source_and_receipt_authority_cannot_be_substituted(self):
         root = self.fixture()
         original = (root / bundle.RECEIPT).read_bytes()
-        for key, bad in (("run_id", "foreign"), ("profile", "haproxy_spop_htx_h2"), ("runtime_root", str(root.parent)),
+        for key, bad in (("schema_version", True), ("run_id", "foreign"), ("profile", "haproxy_spop_htx_h2"), ("runtime_root", str(root.parent)),
                          ("catalog_promotion", "PASS"), ("framework_source_sha256", {}), ("unknown", True)):
             with self.subTest(key=key):
                 (root / bundle.RECEIPT).write_bytes(original)
@@ -195,6 +195,7 @@ class H2BundleTests(unittest.TestCase):
         mutations = (("wire.json", lambda value: value.update(alpn="http/1.1")),
                      ("cleanup.json", lambda value: value.update(verified=False)),
                      ("roles.json", lambda value: value.update(worker_uid=0)),
+                     ("roles.json", lambda value: value.update(master_uid=False)),
                      ("wire.json", lambda value: value["requests"][1].update(path="/foreign/target")))
         for name, mutate in mutations:
             with self.subTest(name=name):
