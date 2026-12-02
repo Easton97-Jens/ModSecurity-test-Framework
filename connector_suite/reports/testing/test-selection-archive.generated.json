@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "e0976405d60e3e9989129cfb9fc86b5e6cfc85eb484839ff8aa21acfc3d24239",
+  "inventory_sha256": "21b394785ace765b74c2e29b77162ecfc251dd6a76fd0d6eac388e0e2aa04ea6",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8905,
+  "on_demand_definition_count": 8919,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6825,13 +6825,14 @@
         "modsecurity_connector_tests.test_hostruntime_preflight.HostruntimePreflightTests.test_connector_wrappers_preserve_environment_make_syntax_as_data_in_dry_run",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_only_named_traefik_profiles_use_version_subcommand",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_static_elf_requires_explicit_profile_and_independent_header_proof",
+        "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_static_elf_read_refuses_foreign_traversed_symlink_and_nonregular_paths",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_dynamic_loader_or_dynamic_data_cannot_pass_static_route",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_malformed_or_non_elf_cannot_use_ldd_text_to_pass",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_library_missing_and_other_ldd_failures_remain_blocked",
         "modsecurity_connector_tests.test_hostruntime_preflight.TraefikStaticPreflightTests.test_exact_version_requires_success_and_complete_token"
       ],
       "source": "tests/test_hostruntime_preflight.py",
-      "source_sha256": "7f7c23f68b4ca97b792547bff4141dfa32a287d19282fb4ddfa10d6184575190"
+      "source_sha256": "76c8547f39d665382fc6dbf328074f8d67b61bacfa52a39d831377e0cfaa9e85"
     },
     {
       "contains_selected_definitions": [],
@@ -11679,10 +11680,13 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_crs_identity.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_traefik_crs_identity.CrsIdentityTests.test_closure_and_pin_are_actual_and_rehashed"
+        "modsecurity_connector_tests.test_traefik_crs_identity.CrsIdentityTests.test_closure_and_pin_are_actual_and_rehashed",
+        "modsecurity_connector_tests.test_traefik_crs_identity.CrsIdentityTests.test_explicit_external_source_and_runtime_roots_and_unsafe_paths",
+        "modsecurity_connector_tests.test_traefik_crs_identity.CrsIdentityTests.test_repeated_includes_read_each_unique_path_once",
+        "modsecurity_connector_tests.test_traefik_crs_identity.CrsIdentityTests.test_cycle_and_file_limit_are_rejected_before_another_content_read"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_crs_identity.py",
-      "source_sha256": "273afa2cb28ed0fc0450f520fbce75baff0946ce6c3d871db7eb4d0423dcf59a"
+      "source_sha256": "a46f681ea3f566228f5f33caaa75b731358077f06db2cd7550662fe35d36e910"
     },
     {
       "contains_selected_definitions": [],
@@ -12236,10 +12240,13 @@
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_default_diagnostic_emits_no_canonical_context",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_explicit_mrc1_profile_and_dispatch_keep_classic_identity",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_producer_completion_does_not_promote_missing_sentinel",
-        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_actual_mrc1_proof_is_persisted_only_after_native_lifecycle_join"
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_actual_mrc1_proof_is_persisted_only_after_native_lifecycle_join",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_sentinel_digest_waits_for_followup_native_cleanup",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_final_sentinel_capture_failure_cannot_promote_producer",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_stopped_writer_unterminated_event_tail_cannot_promote_producer"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_canonical.py",
-      "source_sha256": "af45c7f104a97d908272b8e74e6f7a73fbc228596d06c63a807bb5b0f056877e"
+      "source_sha256": "7c9eb6c990b6963b8f12c0e44746618e218a0a8f3a3e7f124d98751f8abc23ef"
     },
     {
       "contains_selected_definitions": [],
@@ -12250,10 +12257,14 @@
         "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_native_audit_rejects_wrong_transaction_or_rule",
         "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_p4_case_preserves_barrier_and_same_connection_followup",
         "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_case_failure_releases_upstream_and_closes_connection",
-        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_keepalive_failure_retains_completed_case_receipt"
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_keepalive_failure_retains_completed_case_receipt",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_readiness_keeps_client_open_until_native_cleanup",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_followup_waits_for_exact_normal_cleanup_and_preserves_socket",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_readiness_rejects_technical_cleanup_before_closing",
+        "modsecurity_connector_tests.test_traefik_mrc1_diagnostic.MRC1DiagnosticTests.test_live_events_waits_only_for_unterminated_final_record"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_diagnostic.py",
-      "source_sha256": "af5474f59cb834bcedce5ed618b5194a98d507cbc61aa784aa844ab7ed3be628"
+      "source_sha256": "d18e8d840646c0d567fe7f1bef131d348868f5b57de353bce4a9a34f5c1a3aed"
     },
     {
       "contains_selected_definitions": [],
@@ -12270,7 +12281,7 @@
         "modsecurity_connector_tests.test_traefik_mrc1_provenance.Mrc1CanonicalProvenanceTest.test_symlinked_parent_is_rejected_before_listener_selection"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_provenance.py",
-      "source_sha256": "4fa1d33afed564d0cb0bce3b5cf899965913d0bdff95e6bf1462ebd082701878"
+      "source_sha256": "672693478603bf51d91d20c794945a51a19ce2a3a2f55b13dca00b45c143e6d4"
     },
     {
       "contains_selected_definitions": [],
@@ -13896,6 +13907,17 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_common_transaction_timeout_vocabulary.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_common_transaction_timeout_vocabulary.CommonTransactionTimeoutVocabularyTests.test_exact_common_transaction_timeout_validates_without_mutation",
+        "modsecurity_test_framework.selftests.no_crs.test_common_transaction_timeout_vocabulary.CommonTransactionTimeoutVocabularyTests.test_unknown_transaction_timeout_stages_remain_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_common_transaction_timeout_vocabulary.CommonTransactionTimeoutVocabularyTests.test_source_error_still_fails_with_successful_client_case"
+      ],
+      "source": "framework/tests/no_crs/test_common_transaction_timeout_vocabulary.py",
+      "source_sha256": "de80eccb8914e254c9cec9a9cceff826fa71518304f12ecf6ff2e563624524ed"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_configtest_artifacts.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_configtest_artifacts.ConfigtestArtifactsTest.test_closed_retained_bundle_is_complete_without_http_or_event",
@@ -14596,7 +14618,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "50245573c1a9fa1c899661617b4725dbc8dfd2abb72c255eee43fb026932054b"
+      "source_sha256": "444a30d9d2c5f87064f6721eb7c716f66c6028e4e4007ae59a3cd6d07a80a907"
     },
     {
       "contains_selected_definitions": [
@@ -14691,7 +14713,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_traefik_request_ledger.TraefikRequestLedgerTests.test_observation_alone_does_not_promote_case_or_capability"
       ],
       "source": "framework/tests/no_crs/test_traefik_request_ledger.py",
-      "source_sha256": "5c573781a1e621fcf2c06c66025d6e0913283082cb05074b98ac379030d40983"
+      "source_sha256": "feee73822890fc79e5e48a1dd99138bcac3c23d343c36b3eee6f1171bfe5447b"
     },
     {
       "contains_selected_definitions": [],
