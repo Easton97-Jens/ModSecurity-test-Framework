@@ -559,6 +559,7 @@ RESET_BY_VALUES = {
 TIMEOUT_STAGES = {
     "engine", "request_body", "response_body", "upstream", "client_idle",
     "before_commit", "after_commit", "request_headers", "response_headers",
+    "transaction",
 }
 WRITE_RESULTS = {
     "completed", "short_write", "write_would_block", "engine_error", "host_error",
