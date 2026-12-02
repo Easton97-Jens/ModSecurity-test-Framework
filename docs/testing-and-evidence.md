@@ -405,6 +405,14 @@ empty directory or a dangling symlink, selects the normal checks.
 for the selected run. Explicit report generation and matrix freshness
 commands operate on newly generated outputs.
 
+The Connector quick-check action runs matrix generation and freshness checks
+in a temporary local clone of the exact Connector commit, using the already
+verified Framework checkout. It compares the generated files between runs,
+including files that are untracked in an archived checkout, and removes the
+temporary clone afterwards. Generation or freshness failures still fail the
+job. The subsequent quick checks run in the original checkout, so temporary
+matrix outputs do not change its archive status.
+
 ## Privacy and security
 
 Tests, normalizers, and report writers must keep request and response payloads

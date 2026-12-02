@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8814,
+  "on_demand_definition_count": 8825,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13078,7 +13078,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "dd534733308302410aab7950d340ce1fbf8215fc8e14b24682ac062723039b83"
+      "source_sha256": "897766ef8f8d705931390da1bf783ba128809c4e717992f2210db2904392496f"
     },
     {
       "contains_selected_definitions": [],
@@ -13167,6 +13167,25 @@
       ],
       "source": "framework/tests/ci_security/test_framework_ci_security_contract.py",
       "source_sha256": "c9b02c8dc57664e3484794b0534ab3bd7c3ed44f50a3499f7bb8dc9c3ca16e25"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/ci_security/test_isolated_test_matrix.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_generates_and_checks_untracked_reports_without_changing_inputs",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_generation_failure_is_not_reported_as_success",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_matrix_check_failure_is_preserved",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_untracked_report_drift_fails_even_when_make_checks_succeed",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_a_successful_no_output_generator_is_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_wrong_source_revision_is_rejected_before_generation",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_dirty_product_sources_are_not_silently_omitted",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_input_checkout_mutation_is_reported",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_temporary_output_inside_a_source_checkout_is_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_inherited_make_overrides_cannot_skip_generation",
+        "modsecurity_test_framework.selftests.ci_security.test_isolated_test_matrix.IsolatedTestMatrixTests.test_quick_action_runs_matrix_isolation_before_unchanged_quick_checks"
+      ],
+      "source": "framework/tests/ci_security/test_isolated_test_matrix.py",
+      "source_sha256": "0982bcdd846a2a6516962f11eb9fc0bac275dcd32b90e4cae3b63ca6acb1e4d4"
     },
     {
       "contains_selected_definitions": [],

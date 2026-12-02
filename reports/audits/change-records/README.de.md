@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Connector-Matrixprüfung isolieren (2026-11-30)](20261130-02-isolate-connector-matrix-checks.de.md)
+
 - [Historische Change Records archivieren (2026-11-29)](20261129-01-archive-historical-change-records.de.md)
 - [No-CRS-Sonar-Wartbarkeit (2026-10-03)](20261003-02-no-crs-sonar-maintainability.de.md)
 - [NGINX-Size-Configtest-Vertrag (2026-10-03)](20261003-01-nginx-size-configtest.de.md)
