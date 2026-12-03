@@ -7,7 +7,7 @@ import re
 
 REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 ACTION_PATH = ".github/actions/sonar-private"
-COMMIT = "b3bce01e1ce743f434caddf1ec78359d3a883334"
+COMMIT = "cd238a396b35dda496d3abd0c8a6fe8c82df1653"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"
 MAIN_SHA256 = "2b8305e66b147f54a4f5e77ee3c2e02ed5ab3a42e93a1dd509d50aace1916d90"
