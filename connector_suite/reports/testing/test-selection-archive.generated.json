@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "08b07b54d635330ff3a1a6dacc709f18281a8d8af5f5757664709ebc081687c3",
+  "inventory_sha256": "1f7b36b737dcade14f7d496d576ad5bda8fb6cdde7a8b732c3e3551ef0a65015",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9124,
+  "on_demand_definition_count": 9125,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14785,6 +14785,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_selected_input_invariant_rejects_all_null_and_foreign_bindings",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_real_runner_and_config_are_alternatives_not_fake_yaml",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_cli_plan_rejects_selected_case_without_declared_input_not_filtering",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_traefik_sentinel_is_inapplicable_to_nginx_and_retained_for_traefik",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_advisory_capability_only_plan_cannot_be_a_valid_runtime_manifest",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_h2_h3_only_cases_remain_not_applicable_on_http1",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_31_existing_execution_and_derived_contracts_are_explicit_not_fake_runners",
@@ -14793,7 +14794,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_runtime_manifest_and_fresh_plan_validation_do_not_accept_advisory_bypass"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_selection.py",
-      "source_sha256": "96c380d92874672be61878b8348603f2c14a54ef470a8326147343bbc2222f2c"
+      "source_sha256": "8e065231d18552030f87baa0987cd84a0faf09eac99cf9bb2ce909b71d1c2c42"
     },
     {
       "contains_selected_definitions": [],
