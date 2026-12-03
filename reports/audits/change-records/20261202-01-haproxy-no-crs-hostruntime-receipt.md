@@ -46,6 +46,12 @@ On Framework `d342fcf3bc7688608277dc016cff48b8a6272b32`, the Framework-owned int
 
 The broader master-affected 244-test run retained 14 failures, five errors and two skips. Eleven Traefik failures passed with a short external `RUNNER_TEMP`; five I12 path errors reproduced with clean master source; three NGINX/Python failures reproduced with current Parent `7c498c19`. These failures are not reported as a full-suite PASS. For this documentation consolidation, `rtk bypass make check-documentation PYTHON="$PYTHON"` passed (376 EN/DE pairs), `rtk bypass make test-change-record-contract PYTHON="$PYTHON"` passed 4/4 tests, and `rtk bypass git diff --check` exited 0. Here `$PYTHON` denotes the selected Framework-owned interpreter; exact executed commands/results are retained in external run `chat05-framework-cr-consolidation-20261203`.
 
+### Merge and Sonar follow-up on 2026-12-03
+
+Merge Framework master `4113b27fe30121cd7adf7c14d560cddb5e5ed3b1`, preserving both HAProxy receipt handling and the incoming Apache/B11 checks. Resolve the inventory conflict by retaining the PR's additional receipt source binding and regenerating source digests and the specialist archive; the selection remains 80 executions/100 cases. Replace the redundant dictionary comprehension in `haproxy_spop_h1_admission.py` with `dict` over the same iterable for Sonar `python:S7500`.
+
+With Framework Python 3.15.2, the six inventory-maintenance tests and eight H1 receipt-admission tests passed. Inventory/archive freshness, contract-catalog and Framework documentation checks passed. A broader local `make lint` stopped in three unchanged Git-provenance tests: the execution environment does not provide the required root-owned `/usr/bin/git` and could not clear a fixture's `core.worktree` configuration. This is not a full local lint PASS. RTK and local Sonar were omitted under the current explicit user waiver; hosted CI and SonarQube Cloud still require fresh results for the published commit. This follow-up adds no native runtime qualification.
+
 ## Security impact
 
 Containment, no-follow reads, bounded closed metadata, source/run/profile identity and writer gates are preserved. Records contain no config contents, request/response bodies, credentials or raw sensitive diagnostics. Cleanup uncertainty cannot become successful absence. Source-quality refactors preserve validation predicates; no product vulnerability remediation or native support follows solely from static checks.

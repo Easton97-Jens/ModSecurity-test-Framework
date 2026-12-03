@@ -922,8 +922,14 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
                 NO_CRS_RULES_FILE="$NO_CRS_RULES_FILE" \
                 FULL_LIFECYCLE_EVIDENCE_OUTPUT="$FIRST_BYTE_EVIDENCE" \
                 SKIP_RUNTIME_COMPONENT_PREPARE=1 \
-                sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh" "$connector" || native_first_byte_rc=$?
-                if [ "$native_first_byte_rc" -ne 0 ]; then
+                sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh" "$connector" \
+                    >"$LOG_DIR/native-first-byte.stdout.log" \
+                    2>"$LOG_DIR/native-first-byte.stderr.log" || native_first_byte_rc=$?
+                # Retain diagnostics through the same bounded sanitizer as the
+                # main stage, independent of the launcher's output channel.
+                cat "$LOG_DIR/native-first-byte.stdout.log" >> "$LOG_DIR/stdout.log"
+                cat "$LOG_DIR/native-first-byte.stderr.log" >> "$LOG_DIR/stderr.log"
+                if [ "$native_first_byte_rc" -ne 0 ] && [ "$stage_rc" -eq 0 ]; then
                     stage_rc=$native_first_byte_rc
                 fi
             fi
