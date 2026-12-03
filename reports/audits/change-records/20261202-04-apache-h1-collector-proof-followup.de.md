@@ -110,6 +110,6 @@ Frisches `full-lifecycle-apache`, kanonische Evidenzvalidierung und TLS-ALPN-H2-
 Dieser Bericht entsteht mit den lokalen Framework-Quelländerungen und bleibt an die genannten Prüfungen gebunden. Das EN/DE-Paar begleitet die Quell- und generierten Metadatenkorrekturen. Dokumentations- und Leerraumprüfungen sind in der externen Ausführungsevidenz des Tasks erhalten; der Bericht übernimmt keine Secrets, rohen Payloads oder ungeprüften Logs.
 
 
-## Integration des aktuellen Masters
+**Integration des aktuellen Masters:**
 
 Framework-Master `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be` ohne Umschreiben der PR-Historie zusammenführen. Die vorgelagerten Inventar-Szenarioattestierungen und Parser-Fuzzer erhalten, danach aktive Quellbindungen und Archiv regenerieren. Der gemeinsame native Aufzeichnungsvertrag umfasst 89 Quellen: Apache-Konfigurationsprobe und alle drei neuen vorgelagerten Parser-Fuzzer bleiben enthalten. Die Product-Fixture auf `361cdfca9b96a093cd7dbe2474de2b18ba26b199` pinnen; diese integriert den aktuellen Parent-Master und erhält den Apache-Resolver. Den Guard der privaten Diagnose-Action aktualisieren und die abgelöste Product-Fixture ausdrücklich ablehnen. Frische CI-, Cloud-0-neue-Issues-/Quality-Gate- und exakte Hostabnahme bleiben für die resultierenden Heads erforderlich.
