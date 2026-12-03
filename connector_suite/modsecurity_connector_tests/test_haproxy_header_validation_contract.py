@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Contracts for HAProxy request/response validation before libmodsecurity sinks."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 from pathlib import Path
 import subprocess
@@ -16,9 +17,7 @@ MAPPER = (source_path('connectors/haproxy/src/haproxy_modsecurity_mapper.c', roo
 BINDING = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text(
     encoding="utf-8"
 )
-SPOP_RUNTIME = (
-    source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-).read_text(encoding="utf-8")
+SPOP_RUNTIME = read_runtime_source(ROOT)
 
 
 class HaproxyHeaderValidationContractTests(unittest.TestCase):

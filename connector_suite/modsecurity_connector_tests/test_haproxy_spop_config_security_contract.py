@@ -1,5 +1,6 @@
 """Regression contracts for the SPOP production configuration boundary."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 import os
 from pathlib import Path
@@ -8,13 +9,7 @@ import tempfile
 import unittest
 
 
-SOURCE = (
-    connector_root()
-    / "connectors"
-    / "haproxy"
-    / "src"
-    / "haproxy_spop_diagnostic_runtime.c"
-).read_text(encoding="utf-8")
+SOURCE = read_runtime_source(connector_root())
 
 
 class HaproxySPOPConfigSecurityContractTests(unittest.TestCase):
