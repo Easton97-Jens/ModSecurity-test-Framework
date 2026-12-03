@@ -16,26 +16,24 @@ status: imported
 rules: |
   SecRuleEngine On
   SecResponseBodyAccess On
-  SecResponseBodyMimeType image/png text/html text/plain application/json
+  SecResponseBodyMimeType text/plain application/json
   SecRule RESPONSE_BODY "@contains HIT" \
     "id:920002,phase:4,deny,log,status:403,msg:'phase4 content type scope probe'"
 
 nginx:
-  files:
-    phase4-content-types.conf: |
-      application/json
   location_directives: |
     types { }
     default_type image/png;
     modsecurity_phase4_mode strict;
     modsecurity_phase4_log "@@NGINX_PHASE4_LOG@@";
-    modsecurity_phase4_content_types_file "@@NGINX_FILE:phase4-content-types.conf@@";
 
 request:
   method: GET
   path: /
 
 response:
+  headers:
+    Content-Type: image/png
   body: |
     HIT UNKNOWN
 
@@ -47,8 +45,10 @@ expect:
   phase4_log:
     required: true
     contains:
-      - '"event":"phase4_intervention"'
-      - '"actual_action":"log_only"'
-      - '"reason":"content_type_not_in_scope"'
+      - '"event":"phase4_completion"'
+      - '"phase":"response_body"'
+      - '"content_type":"image/png"'
+      - 'engine_retained_bytes=0;append_calls='
     not_contains:
+      - '"event":"phase4_intervention"'
       - HIT UNKNOWN

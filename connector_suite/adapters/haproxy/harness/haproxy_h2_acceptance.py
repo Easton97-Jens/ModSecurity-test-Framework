@@ -17,6 +17,7 @@ import threading
 import time
 
 from modsecurity_test_framework.connector_context import load_source
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
@@ -32,10 +33,11 @@ HOST_CONFIGURATION = 'haproxy.cfg'
 ACCESS_LOG = 'access.log'
 WIRE_EVIDENCE = 'wire.json'
 COMMON_EVIDENCE = 'common.jsonl'
-CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
 SCENARIOS = {"allow": "streaming", "phase1": "multiplex", "phase2": "phase2", "phase3": "phase3",
              "phase4_safe": "safe", "phase4_strict": "strict", "client_cancel": "client-cancel",
-             "upstream_reset": "upstream-reset"}
+             "upstream_reset": "upstream-reset", "phase4_off": "phase4-off",
+             "limit_reject": "limit-reject", "limit_high_control": "limit-high-control",
+             "limit_mime_control": "limit-mime-control"}
 
 
 def require(condition, message):
@@ -102,7 +104,11 @@ def admit_manifest(manifest, parent, framework, manifest_path):
     return binary
 
 
-def configuration(root, port, upstream, strict):
+def configuration(root, port, upstream, strict, *, phase4_mode=None):
+    mode = phase4_mode
+    if mode is None:
+        mode = "strict" if strict else "safe"
+    require(mode in ("safe", "strict", "off"), "unsupported native P4 mode")
     return f'''global
     log stdout format raw local0
     user nobody
@@ -117,7 +123,7 @@ defaults
 frontend h2_acceptance
     bind 127.0.0.1:{port} ssl crt {root}/tls.pem alpn h2 ssl-min-ver TLSv1.3
     log-format "{{\\"uri\\":\\"%HPO\\",\\"status\\":%ST,\\"transaction_id\\":\\"haproxy-htx-%rt\\",\\"client_port\\":%cp,\\"alpn\\":\\"%[ssl_fc_alpn]\\",\\"http_major\\":%[fc_http_major],\\"bytes\\":%B,\\"termination\\":\\"%tsc\\"}}"
-    filter modsecurity-htx rules-file {root}/rules.conf phase4-mode {"strict" if strict else "safe"} events-file {root}/common.jsonl
+    filter modsecurity-htx rules-file {root}/rules.conf phase4-mode {mode} events-file {root}/common.jsonl
     default_backend acceptance_upstream
 backend acceptance_upstream
     server upstream 127.0.0.1:{upstream}
@@ -164,6 +170,11 @@ def exercise(client, upstream, paths, scenario, root):
         require(not target.get("eos_sent") and not upstream.release.is_set() and 3 not in client.terminal,
                 "first-byte observation did not precede actual upstream EOS")
         upstream.proof["first_byte_before_eos"] = True
+        if scenario in ("phase4-off", "limit-reject", "limit-high-control", "limit-mime-control"):
+            data = next(row for row in client.records if row.get("type") == 0 and row.get("stream_id") == 3 and row.get("size", 0) > 0)
+            upstream.proof["first_byte_observation"] = {"stream_id": 3, "wire_data_monotonic_ns": data["monotonic_ns"],
+                "monotonic_ns": time.monotonic_ns(), "target_eos_held": True,
+                "target_eos_sent": bool(target.get("eos_sent")), "target_response_finished": bool(target.get("response_finished"))}
         if scenario == "client-cancel":
             client.socket.sendall(frame(3, 0, 3, (8).to_bytes(4, "big")))
             client.records.append({"type": "client_rst_stream", "stream_id": 3,
@@ -255,11 +266,13 @@ def validate_target_outcome(case, wire, upstream, selected):
     terminals = wire.get("terminal", {})
     expected = 403 if case in ("phase1", "phase2", "phase3") else 200
     require(selected["target"]["status"] == expected, "wrong target native status")
-    if case in ("allow", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset"):
+    if case in ("allow", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset") + EXTRA_CASES:
         require(upstream.get("first_byte_before_eos") is True, "full response buffering or missing barrier")
         require(isinstance(wire.get("body_bytes", {}).get("3"), int) and wire["body_bytes"]["3"] > 0,
                 "target wire payload missing before EOS")
-    if case in ("phase4_strict", "upstream_reset"):
+    if case == "limit_reject":
+        require(terminals.get("3", {}).get("type") == 3, "actual Reject target reset missing")
+    elif case in ("phase4_strict", "upstream_reset"):
         require(terminals.get("3", {}).get("type") == 3 and terminals["3"].get("reset_code", 0) > 0,
                 "actual target RST_STREAM missing")
     elif case == "client_cancel":
@@ -287,26 +300,113 @@ def validate_phase4_decisions(case, decisions, selected, native_text):
 
 def validate_rule_decisions(case, common, selected, sent, native_text):
     expected_rule = {"phase1": 1100001, "phase2": 1100101, "phase3": 1100201,
-                     "phase4_safe": 1100301, "phase4_strict": 1100301}.get(case)
+                     "phase4_safe": 1100301, "phase4_strict": 1100301, "phase4_off": 1100301}.get(case)
     if not expected_rule:
         return
     decisions = [row for row in common if row.get("transaction_id") == selected["target"]["transaction_id"]
                  and str(row.get("rule_id")) == str(expected_rule)]
     require(decisions, "native rule correlation missing")
     phase = {"phase1": "request_headers", "phase2": "request_body", "phase3": "response_headers",
-             "phase4_safe": "response_body", "phase4_strict": "response_body"}[case]
+             "phase4_safe": "response_body", "phase4_strict": "response_body", "phase4_off": "response_body"}[case]
     require(all(row.get("connector") == "haproxy" and row.get("integration_mode") == "native-htx"
                 and row.get("phase") == phase for row in decisions), "native phase/profile crossover")
     if case == "phase2":
         request = next(row for row in sent if row["stream_id"] == 3)
         require(request.get("body_bytes") == len(b"no-crs-request-body-marker"), "actual P2 body missing")
-    if case.startswith("phase4"):
+    if case == "phase4_off":
+        require(len(decisions) == 1 and decisions[0].get("eos_seen") is True
+                and decisions[0].get("response_committed") is True
+                and decisions[0].get("status") == "blocked"
+                and decisions[0].get("http_status") == 403
+                and decisions[0].get("reason") == "native_rule_intervention"
+                and decisions[0].get("late_intervention_mode") == "off"
+                and decisions[0].get("requested_action") == "deny"
+                and decisions[0].get("actual_action") == ""
+                and decisions[0].get("transport_result") == "not_observable", "Off lacks original engine decision")
+    elif case.startswith("phase4"):
         validate_phase4_decisions(case, decisions, selected, native_text)
+
+
+def validate_extra_upstream(case, wire, upstream):
+    if case not in EXTRA_CASES:
+        return
+    target_path = next(row["path"] for row in wire["requests"] if row["stream_id"] == 3)
+    metadata = upstream.get("paths", {}).get(target_path, {})
+    expected = expected_response_entity(case)
+    require(metadata.get("fixture_body_bytes") == len(expected)
+            and metadata.get("fixture_body_sha256") == hashlib.sha256(expected).hexdigest()
+            and metadata.get("fixture_content_type") == "text/plain", "original upstream fixture identity missing")
+    observation = upstream.get("first_byte_observation", {})
+    data = [row for row in wire["frames"] if row.get("type") == 0 and row.get("stream_id") == 3 and row.get("size", 0) > 0]
+    require(data and upstream.get("first_byte_before_eos") is True
+            and observation.get("stream_id") == 3 and observation.get("target_eos_held") is True
+            and observation.get("target_eos_sent") is False and observation.get("target_response_finished") is False,
+            "original paused first-byte observation missing")
+    first_ns = data[0].get("monotonic_ns", 0)
+    observed_ns = observation.get("monotonic_ns", 0)
+    written = metadata.get("first_chunk_write_started_monotonic", 0)
+    released = metadata.get("released_monotonic", 0)
+    require(type(first_ns) is int and type(observed_ns) is int
+            and 0 < written * 1_000_000_000 <= first_ns <= observed_ns <= released * 1_000_000_000
+            and observation.get("wire_data_monotonic_ns") == first_ns,
+            "original wire DATA/upstream release chronology mismatch")
+    require(not any(row.get("type") == 7 for row in wire["frames"]), "extra case closed the physical H2 connection")
+
+
+def validate_reject_decision(body_limits, transaction, native_text, *, companion, host_transaction):
+    require(len(body_limits) == 1 and body_limits[0].get("transaction_id") == transaction,
+            "one original target engine body-limit event required")
+    event = body_limits[0]
+    require(event.get("connector") == "haproxy" and event.get("phase") in (4, "response_body")
+            and str(event.get("rule_id", "")) in ("", "0")
+            and event.get("status") == "blocked" and event.get("requested_action") == "deny",
+            "Reject lacks native engine limit identity")
+    if not companion:
+        require(event.get("reason") == "response_body_limit_exceeded"
+                and event.get("http_status") == 403 and event.get("response_committed") is True,
+                "native HTX Reject lacks postcommit limit details")
+    stage = "response-companion body" if companion else "native response body failure"
+    witness = "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + (host_transaction or transaction)
+    require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
+            "Reject lacks a unique target native failure action")
+
+
+def validate_extra_decisions(case, decisions, transaction, native_text, *, companion=False, host_transaction=None):
+    if case not in EXTRA_CASES:
+        return
+    selected = [row for row in decisions if row.get("transaction_id") == transaction]
+    require(not any(row.get("status") == "error" or row.get("event") in ("adapter_error", "invalid_transaction_state")
+                    for row in decisions), "native technical error cannot prove an extra P4 case")
+    body_limits = [row for row in decisions if row.get("message_id") == "MSCONN_EVENT_BODY_LIMIT"]
+    if case == "limit_reject":
+        validate_reject_decision(body_limits, transaction, native_text,
+                                 companion=companion, host_transaction=host_transaction)
+    else:
+        require(not body_limits, "limit control/Off observed a native body limit")
+        require(not any(row.get("status") == "error" or row.get("event") == "adapter_error" for row in selected),
+                "technical error cannot prove a P4 control")
+        require("fail-closed postcommit" not in native_text, "control/Off unexpectedly failed closed")
+    if case in LIMIT_CASES:
+        require(not any(str(row.get("rule_id", "")) not in ("", "0", "None") for row in selected),
+                "marker-free limit case had a rule intervention")
+    if case == "phase4_off":
+        require("response-body late intervention observed" not in native_text
+                and "response-companion phase-4 intervention" not in native_text,
+                "Off unexpectedly applied a late host intervention")
+
+
+def extra_result(case, wire):
+    if case not in EXTRA_CASES:
+        return {}
+    return {"scope": "opt_in_h2_p4_modes", "effective_mode": phase4_mode(case),
+            "target_reset_code": wire.get("terminal", {}).get("3", {}).get("reset_code"),
+            "catalog_promotion": "not_performed"}
 
 
 def validate_case(case, wire, access, native_text, common, upstream, cleanup, run_id):
     require(case in CASES, "unknown case")
-    require(cleanup.get("verified") is True and cleanup.get("tls_removed") is True, "cleanup failed")
+    validate_runtime_cleanup(cleanup)
+    validate_response_wire(case, wire)
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True, "H2 TLS fallback")
     require(upstream.get("driver_error") is None, "upstream driver error")
     selected = select_native_transactions(case, access, native_text, run_id)
@@ -315,12 +415,14 @@ def validate_case(case, wire, access, native_text, common, upstream, cleanup, ru
     validate_upstream_proof(case, selected, upstream, native_text)
     validate_target_outcome(case, wire, upstream, selected)
     validate_rule_decisions(case, common, selected, sent, native_text)
+    validate_extra_upstream(case, wire, upstream)
+    validate_extra_decisions(case, common, selected["target"]["transaction_id"], native_text)
     require(all(row.get("transaction_id") in {v["transaction_id"] for v in selected.values()} for row in common),
             "foreign native decision")
     require(all(str(row.get("rule_id", "")) in ("", "0", "None") or row.get("transaction_id") == selected["target"]["transaction_id"]
                 for row in common), "rule crossed streams")
     return {"case_id": "haproxy_htx_h2_" + case, "run_id": run_id, "status": "PASS", "transactions": selected,
-            "actual_h2": True, "physical_connection_reused": True, "native_cleanup_count": 3}
+            "actual_h2": True, "physical_connection_reused": True, "native_cleanup_count": 3, **extra_result(case, wire)}
 
 
 def close_wire_client(client, error):
@@ -361,6 +463,9 @@ def finish_runtime(client, upstream, process, thread, thread_started, port, role
         thread.join(timeout=3)
     (root / TLS_COMBINED).unlink(missing_ok=True)
     cleanup = {"verified": bool(roles) and not (forced or children_forced or running or thread.is_alive() or HOST.listener_open(port)),
+               "process_returncodes": {"haproxy": process.returncode if process is not None else None},
+               "forced_kill": forced or children_forced,
+               "listeners_closed": not HOST.listener_open(port),
                "master_stopped": process is None or process.poll() is not None,
                "bound_workers_running": running, "upstream_stopped": not thread.is_alive(),
                "tls_removed": not any((root / name).exists() for name in (TLS_COMBINED, "tls.key", TLS_CERTIFICATE))}
@@ -391,15 +496,11 @@ def run_case(args, case, root):
     try:
         thread.start()
         thread_started = True
-        rules = (args.framework_root / "tests/rules/protocol-acceptance.conf").read_text()
-        if case == "phase1":
-            rules += '\nSecRule REQUEST_URI "@endsWith /target" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-        if case == "phase2":
-            rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
+        rules = rendered_rules(args.framework_root, case)
         (root / "rules.conf").write_text(rules)
         with STREAM.MODERN.tls_material(root):
             (root / TLS_COMBINED).write_bytes((root / "tls.key").read_bytes() + (root / TLS_CERTIFICATE).read_bytes())
-            (root / HOST_CONFIGURATION).write_text(configuration(root, port, upstream.server_port, case == "phase4_strict"))
+            (root / HOST_CONFIGURATION).write_text(configuration(root, port, upstream.server_port, case == "phase4_strict", phase4_mode=phase4_mode(case)))
             check = subprocess.run([str(args.haproxy), "-c", "-f", str(root / HOST_CONFIGURATION)],
                                    check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
             (root / "configtest.stdout").write_bytes(check.stdout)
@@ -415,6 +516,11 @@ def run_case(args, case, root):
                     roles = HOST.observed_owned_roles(process, HOST.process_info(process.pid),
                                                      [str(pid) for pid in handles], handles, port, "htx-" + case) or {}
                     time.sleep(0.02)
+                roles.update(run_id=args.run_id, case=case, profile="haproxy_htx_h2")
+                for role in ("master", "worker"):
+                    info = HOST.process_info(roles[role + "_pid"])
+                    require(info is not None, "native process identity vanished")
+                    roles[role + "_starttime"] = info[3]
                 client = WireClient(port, root / TLS_CERTIFICATE, root / WIRE_EVIDENCE)
                 exercise(client, upstream, paths, scenario, root)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -427,11 +533,7 @@ def run_case(args, case, root):
     common = (rows(root / COMMON_EVIDENCE) if (root / COMMON_EVIDENCE).exists()
               and read(root / COMMON_EVIDENCE).strip() else [])
     report = validate_case(case, load_json(read(root / WIRE_EVIDENCE)), access, read(root / NATIVE_LOG), common, upstream.proof, cleanup, args.run_id)
-    report["sha256"] = {name: digest(root / name) for name in
-                        (WIRE_EVIDENCE, ACCESS_LOG, NATIVE_LOG, HOST_CONFIGURATION, "rules.conf",
-                         "upstream.json", "roles.json", "cleanup.json")}
-    if (root / COMMON_EVIDENCE).exists():
-        report["sha256"][COMMON_EVIDENCE] = digest(root / COMMON_EVIDENCE)
+    report["sha256"] = case_evidence_hashes(root, "haproxy_htx_h2")
     write(root / "result.json", report)
     return report
 
@@ -458,13 +560,14 @@ def main():
     parser.add_argument("--runtime-root", required=True, type=Path)
     parser.add_argument("--build-manifest", required=True, type=Path)
     parser.add_argument("--case", choices=CASES, action="append")
+    parser.add_argument("--run-id", help="explicit external run binding; defaults to a fresh native ID")
     args = parser.parse_args()
     require(args.framework_root.resolve() == Path(__file__).resolve().parents[4], "executing Framework root mismatch")
     require(args.connector_root.resolve() == HOST.BASE.PARENT_ROOT.resolve(), "selected Parent context mismatch")
     manifest = load_json(read(args.build_manifest))
     args.haproxy = admit_manifest(manifest, args.connector_root, args.framework_root, args.build_manifest)
     root = prepare_private_runtime_root(args.runtime_root)
-    args.run_id = secrets.token_hex(12)
+    args.run_id = validate_run_id(args.run_id or secrets.token_hex(12))
     report = {"profile": "haproxy-native-htx", "status": "FAIL", "results": []}
     report["run_id"] = args.run_id
     report["parent_sha"] = canonical_revision(HOST.BASE.PARENT_ROOT.resolve(), "HEAD")
@@ -477,7 +580,7 @@ def main():
         "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py",
         "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py")}
     try:
-        selected = args.case or list(CASES)
+        selected = args.case or list(DEFAULT_CASES)
         require(len(selected) == len(set(selected)) and selected, "duplicate/empty selection")
         for case in selected:
             try:
@@ -492,6 +595,10 @@ def main():
         report["error"] = str(exc)
     finally:
         write(root / "report.json", report)
+    if report["status"] == "PASS":
+        produce_bundle(root, profile="haproxy_htx_h2", run_id=args.run_id,
+                       parent=args.connector_root, framework=args.framework_root,
+                       build_manifests={"haproxy": args.build_manifest})
     print(json.dumps(report))
     return 0 if report["status"] == "PASS" else 1
 

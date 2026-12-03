@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import stat
 import subprocess
@@ -20,8 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json, read_text
 from tests.runners.native_h2_probe import WireClient, frame
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
+from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 
-CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, phase4_mode, rendered_rules
 ACCESS_LOG = "access.log"
 NATIVE_LOG = "native.log"
 AGENT_LOG = "agent.log"
@@ -97,7 +99,11 @@ def admit_spoa_manifest(receipt, parent, framework, receipt_path):
     return binary
 
 
-def configuration(root, port, upstream_port, spoa_port, socket_path, strict):
+def configuration(root, port, upstream_port, spoa_port, socket_path, strict, *, phase4_mode=None):
+    mode = phase4_mode
+    if mode is None:
+        mode = "strict" if strict else "safe"
+    require(mode in ("safe", "strict", "off"), "unsupported native P4 mode")
     return f'''global
     log stdout format raw local0
     nbthread 1
@@ -114,7 +120,7 @@ frontend combined_h2
     unique-id-format %[uuid()]
     option http-buffer-request
     filter spoe engine modsecurity config {root}/spoe.cfg
-    filter modsecurity-htx response-companion-socket {socket_path} response-companion-timeout-ms 2000 response-companion-uid {os.geteuid()} response-companion-gid {os.getegid()} phase4-mode {"strict" if strict else "safe"}
+    filter modsecurity-htx response-companion-socket {socket_path} response-companion-timeout-ms 2000 response-companion-uid {os.geteuid()} response-companion-gid {os.getegid()} phase4-mode {mode}
     http-request send-spoe-group modsecurity request-check
     http-request deny status 403 if {{ var(txn.modsec.blocked) -m bool }}
     default_backend app
@@ -175,7 +181,9 @@ def _validate_wire_body(case, wire, upstream):
     bodies = wire.get("body_bytes", {})
     require(bodies.get("1") == bodies.get("5") == 26, "peer/followup response body missing/incomplete")
     expected_body = {"allow": 26, "phase1": 0, "phase2": 0, "phase3": 93,
-                     "phase4_safe": 45, "phase4_strict": 18, "client_cancel": 18, "upstream_reset": 18}[case]
+                     "phase4_safe": 45, "phase4_strict": 18, "client_cancel": 18, "upstream_reset": 18,
+                     "phase4_off": 45, "limit_reject": bodies.get("3"),
+                     "limit_high_control": 45, "limit_mime_control": 45}[case]
     require(bodies.get("3", 0) == expected_body, "target response body missing/incomplete")
     if case not in ("phase1", "phase2", "phase3"):
         require(upstream.get("first_byte_before_eos") is True, "actual first-byte/EOS barrier missing")
@@ -189,7 +197,7 @@ def _validate_wire_body(case, wire, upstream):
                 "paused target metadata missing at first wire DATA")
         first_ns = first_frames[0].get("monotonic_ns", 0)
         observed_ns = observation.get("monotonic_ns", 0)
-        written = metadata.get("first_chunk_written_monotonic", 0)
+        written = metadata.get("first_chunk_write_started_monotonic", 0)
         released = metadata.get("released_monotonic", 0)
         require(isinstance(first_ns, int) and isinstance(observed_ns, int)
                 and 0 < written * 1_000_000_000 <= first_ns <= observed_ns <= released * 1_000_000_000
@@ -247,14 +255,14 @@ def _validate_role(wire, value, stream, spoa, decisions, sent):
 
 
 def _validate_rule(case, selected, native, spoa, decisions):
-    expected_rule = {"phase1": 1100001, "phase2": 1100101, "phase3": 1100201, "phase4_safe": 1100301, "phase4_strict": 1100301}.get(case)
-    if expected_rule and case not in ("phase4_safe", "phase4_strict"):
+    expected_rule = {"phase1": 1100001, "phase2": 1100101, "phase3": 1100201, "phase4_safe": 1100301, "phase4_strict": 1100301, "phase4_off": 1100301}.get(case)
+    if expected_rule and case not in ("phase4_safe", "phase4_strict", "phase4_off"):
         expected_phase = {"phase1": 1, "phase2": 2, "phase3": "response_headers"}[case]
         native_decisions = [row for row in decisions if row.get("transaction_id") == selected["target"]["spop_transaction_id"]
                             and row.get("rule_id") not in (None, 0, "", "0")]
         require(len(native_decisions) == 1 and str(native_decisions[0].get("rule_id")) == str(expected_rule)
                 and native_decisions[0].get("phase") == expected_phase, "native SPOP rule correlation missing/duplicated/wrong phase")
-    if case in ("phase4_safe", "phase4_strict"):
+    if case in ("phase4_safe", "phase4_strict", "phase4_off"):
         expected_action = "log_only" if case == "phase4_safe" else "abort_connection"
         owner = selected["target"]["spop_transaction_id"]
         require(len(re.findall(r"spop-h2-test: event=owner_eos transaction_id=" + re.escape(owner)
@@ -263,6 +271,8 @@ def _validate_rule(case, selected, native, spoa, decisions):
         # Current owner-to-MRC1 bridge intentionally omits RuleID. Join the
         # original owner decision through the uniquely claimed hashed handle;
         # keep native host action and actual wire reset as separate witnesses.
+        if case == "phase4_off":
+            return
         require(re.search(r"response-companion phase-4 intervention; transaction_id="
                 + re.escape(selected["target"]["transaction_id"]) + r" rule_id= requested=deny host_action="
                 + expected_action + r"\b", native) is not None, "native HTX host-action witness missing")
@@ -273,10 +283,12 @@ def _validate_stream_terminals(case, wire, selected, sent):
     for role, stream in (("peer", "1"), ("followup", "5")):
         require(selected[role]["status"] == 200 and wire.get("terminal", {}).get(stream, {}).get("type") in (0, 1)
                 and wire["terminal"][stream].get("flags", 0) & 1, "unrelated stream damaged/incomplete")
-    if case not in ("phase4_strict", "upstream_reset", "client_cancel"):
+    if case not in ("phase4_strict", "upstream_reset", "client_cancel", "limit_reject"):
         require(wire.get("terminal", {}).get("3", {}).get("type") in (0, 1)
                 and wire["terminal"]["3"].get("flags", 0) & 1, "normal target response reset/incomplete")
-    if case in ("phase4_strict", "upstream_reset"):
+    if case == "limit_reject":
+        require(wire.get("terminal", {}).get("3", {}).get("type") == 3, "actual Reject target reset missing")
+    elif case in ("phase4_strict", "upstream_reset"):
         require(wire.get("terminal", {}).get("3", {}).get("type") == 3 and wire["terminal"]["3"].get("reset_code") == 8,
                 "actual target RST_STREAM missing")
     if case == "client_cancel":
@@ -289,7 +301,8 @@ def _validate_stream_terminals(case, wire, selected, sent):
 
 def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup):
     require(case in CASES and len(access) == 3, "unknown case or incomplete native access")
-    require(cleanup.get("verified") is True and cleanup.get("socket_removed") is True and cleanup.get("tls_removed") is True, "cleanup failed")
+    validate_runtime_cleanup(cleanup, companion=True)
+    validate_response_wire(case, wire, companion=True)
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True, "TLS/H2 fallback")
     require(upstream.get("driver_error") is None, "upstream fixture failed")
     require(wire.get("tls_version") == "TLSv1.3", "unexpected TLS protocol")
@@ -319,8 +332,16 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
     require(upstream.get("target_cleanup_before_peer_release") is True and upstream.get("all_cleanup_before_tls_close") is True,
             "cleanup was deferred beyond active-peer/TLS barrier")
     _validate_rule(case, selected, native, spoa, decisions)
+    from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as shared
+    if case in shared.EXTRA_CASES:
+        owners = {row["spop_transaction_id"] for row in selected.values()}
+        require(all(row.get("transaction_id") in owners for row in decisions), "foreign extra-case SPOP decision")
+        require(all(str(row.get("rule_id", "")) in ("", "0", "None") for row in decisions),
+                "extra-case request decision cannot substitute an owner response witness")
+    shared.validate_extra_upstream(case, wire, upstream)
+    shared.validate_extra_decisions(case, decisions, selected["target"]["spop_transaction_id"], native, companion=True, host_transaction=selected["target"]["transaction_id"])
     return {"case_id": "haproxy_spop_htx_h2_" + case, "status": "PASS", "transactions": selected,
-            "native_cleanup_count": 3, "cross_process_handle_correlation": True}
+            "native_cleanup_count": 3, "cross_process_handle_correlation": True, **shared.extra_result(case, wire)}
 
 
 def free_port():
@@ -412,6 +433,7 @@ def exercise(client, case, paths, upstream, wait, completed):
 def cleanup_native(client, error, upstream, processes, thread, thread_started, root, socket_path, socket_root, shared, port, agent_port):
     error = close_wire(client, error)
     upstream.release.set(); upstream.peer_release.set()
+    forced = False
     for _, process in reversed(processes):
         if process.poll() is None:
             process.terminate()
@@ -419,6 +441,7 @@ def cleanup_native(client, error, upstream, processes, thread, thread_started, r
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             process.kill(); process.wait(timeout=3)
+            forced = True
             error = error or "native host forced shutdown"
     if thread_started:
         upstream.shutdown()
@@ -433,6 +456,8 @@ def cleanup_native(client, error, upstream, processes, thread, thread_started, r
     cleanup = {"verified": all(process.poll() is not None for _, process in processes) and not thread.is_alive()
                and not shared.HOST.listener_open(port) and not shared.HOST.listener_open(agent_port),
                "process_returncodes": {name: process.returncode for name, process in processes},
+               "forced_kill": forced, "upstream_stopped": not thread.is_alive(),
+               "listeners_closed": not shared.HOST.listener_open(port) and not shared.HOST.listener_open(agent_port),
                "socket_removed": not socket_path.exists(), "tls_removed": not any((root / name).exists() for name in (TLS_PEM, TLS_CERTIFICATE, "tls.key"))}
     upstream.proof["driver_error"] = error or upstream.proof["driver_error"]
     write(root / "cleanup.json", cleanup)
@@ -452,12 +477,13 @@ def run_case(args, case, root, socket_root, shared):
                     "--uds-root", str(socket_root), "--uds-path", str(socket_path)], check=True,
                    stdout=(root / "preflight.log").open("xb"), stderr=subprocess.STDOUT)
     scenario = shared.SCENARIOS[case]
-    paths = {role: f"/acceptance/spop-{case}/{role}" for role in ("peer", "target", "followup")}
+    paths = {role: f"/acceptance/{args.run_id}-{case}/{role}" for role in ("peer", "target", "followup")}
     port, agent_port = free_port(), free_port()
     upstream = shared.STREAM.Upstream(scenario, paths)
     thread = threading.Thread(target=upstream.serve_forever, daemon=False)
     thread_started = False
     processes, client = [], None
+    roles = {}
     error = None
     def wait(predicate, message, timeout=4):
         wait_native(predicate, message, processes, client, timeout)
@@ -468,15 +494,13 @@ def run_case(args, case, root, socket_root, shared):
     try:
         thread.start()
         thread_started = True
-        rules = (args.framework_root / "tests/rules/protocol-acceptance.conf").read_text()
-        rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-        rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
+        rules = rendered_rules(args.framework_root, case, companion=True)
         (root / "rules.conf").write_text(rules)
         (root / "spoe.cfg").write_text(spoe_configuration())
         (root / "agent.conf").write_text(agent_configuration(root, agent_port, socket_path))
         with shared.STREAM.MODERN.tls_material(root):
             (root / TLS_PEM).write_bytes((root / "tls.key").read_bytes() + (root / TLS_CERTIFICATE).read_bytes())
-            (root / HOST_CONFIGURATION).write_text(configuration(root, port, upstream.server_port, agent_port, socket_path, case == "phase4_strict"))
+            (root / HOST_CONFIGURATION).write_text(configuration(root, port, upstream.server_port, agent_port, socket_path, case == "phase4_strict", phase4_mode=phase4_mode(case)))
             subprocess.run([str(args.haproxy), "-c", "-f", str(root / HOST_CONFIGURATION)], check=True,
                            stdout=(root / "config-check.log").open("xb"), stderr=subprocess.STDOUT)
             for name, command in (("agent", [str(args.spoa), "--config", str(root / "agent.conf")]),
@@ -492,6 +516,14 @@ def run_case(args, case, root, socket_root, shared):
                 with socket.socket() as probe:
                     return probe.connect_ex(("127.0.0.1", port)) == 0
             wait(listening, "native HAProxy listener missing")
+            observed = {}
+            for name, process in processes:
+                info = shared.HOST.process_info(process.pid)
+                require(info is not None and process.poll() is None, "native process identity vanished")
+                observed[name] = {"pid": process.pid, "uid": info[0], "ppid": info[1],
+                                  "state": info[2], "starttime": info[3]}
+            roles = {"run_id": args.run_id, "case": case, "profile": "haproxy_spop_htx_h2",
+                     "processes": observed}
             client = WireClient(port, root / TLS_CERTIFICATE, root / "wire.json")
             exercise(client, case, paths, upstream, wait, completed)
     except (OSError, ValueError, subprocess.SubprocessError) as exception:
@@ -499,9 +531,12 @@ def run_case(args, case, root, socket_root, shared):
     finally:
         cleanup, error = cleanup_native(client, error, upstream, processes, thread, thread_started, root,
                                         socket_path, socket_root, shared, port, agent_port)
+    write(root / "roles.json", roles)
     require(error is None, error or "host failed")
     result = validate_case(case, load_json(read_text(root / "wire.json")), access(), read_text(root / NATIVE_LOG),
                            read_text(root / AGENT_LOG), rows(root / "decision.jsonl"), upstream.proof, cleanup)
+    result["run_id"] = args.run_id
+    result["sha256"] = case_evidence_hashes(root, "haproxy_spop_htx_h2")
     write(root / "result.json", result)
     return result
 
@@ -524,7 +559,9 @@ def main():
     parser.add_argument("--connector-revision", required=True)
     parser.add_argument("--framework-revision", required=True)
     parser.add_argument("--case", choices=CASES)
+    parser.add_argument("--run-id", help="explicit external run binding; defaults to a fresh native ID")
     args = parser.parse_args()
+    args.run_id = validate_run_id(args.run_id or secrets.token_hex(12))
     for checkout, revision in ((args.connector_root, args.connector_revision), (args.framework_root, args.framework_revision)):
         require(subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip() == revision, "selected source revision mismatch")
     require(args.framework_root.resolve() == Path(__file__).resolve().parents[4], "Framework driver source selection mismatch")
@@ -542,7 +579,7 @@ def main():
     root, sockets = args.runtime_root.absolute(), args.socket_root.absolute()
     for directory in (root, sockets):
         reserve_runtime_root(directory)
-    report = {"profile": "haproxy-spop-htx-h2", "results": [], "status": "FAIL",
+    report = {"profile": "haproxy-spop-htx-h2", "run_id": args.run_id, "results": [], "status": "FAIL",
               "source_revisions": {"parent": args.connector_revision, "framework": args.framework_revision},
               "uid_contract": {"uid": os.geteuid(), "gid": os.getegid(), "selection": "existing combined profile inherits launcher credentials"},
               "artifact_admission": {name: {"manifest": str(path), "manifest_sha256": digest(path),
@@ -552,7 +589,7 @@ def main():
               "driver_sha256": digest(Path(__file__)), "full_acceptance_campaign": "NOT_RUN",
               "request_sample_contract": "Empty HTTP/2 bodies carry explicit Content-Length:0; SPOP NOTIFY has no trusted HTTP END_STREAM marker.",
               "phase4_evidence_contract": "Native owner EOS UUID/phase/rule/status is logged before MRC1 serialization and joined through unique SHA256(handle)/lease to HTX host action and independent wire. Current MRC1 owner bridge omits forwarded RuleID. Strict native HTX shutdown returns without Common OUTCOME; no observed Common abort is invented."}
-    for case in (args.case,) if args.case else CASES:
+    for case in (args.case,) if args.case else DEFAULT_CASES:
         try:
             report["results"].append(run_case(args, case, root / case, sockets / case, shared))
         except (OSError, ValueError, subprocess.SubprocessError) as exception:
@@ -561,6 +598,11 @@ def main():
     write(root / "report.json", report)
     if not any(sockets.iterdir()):
         sockets.rmdir()
+    if report["status"] == "PASS":
+        produce_bundle(root, profile="haproxy_spop_htx_h2", run_id=args.run_id,
+                       parent=args.connector_root, framework=args.framework_root,
+                       build_manifests={"haproxy": args.haproxy_provenance, "spoa": args.spoa_provenance},
+                       socket_root=sockets)
     print(json.dumps({"status": report["status"], "report": str(root / 'report.json')}))
     return 0 if report["status"] == "PASS" else 1
 

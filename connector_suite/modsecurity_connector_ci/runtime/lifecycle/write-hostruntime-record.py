@@ -4,7 +4,8 @@
 This writer is deliberately a projection, not a lifecycle runner.  It never
 starts a process and it never treats the presence of a log as proof of a
 successful host run.  PASS requires an explicit, boolean proof for every
-required lifecycle dimension in the final result.
+required lifecycle dimension, supplied explicitly or revalidated from the
+canonical NGINX startup case and its retained native artifacts.
 """
 
 from __future__ import annotations
@@ -452,6 +453,100 @@ def evidence_status(result: dict[str, Any]) -> tuple[dict[str, str], str | None]
     return statuses, None
 
 
+
+def canonical_nginx_startup_record(args: argparse.Namespace, result: dict[str, Any], baseline):
+    """Read the single manifest-bound startup row from the canonical run."""
+    run_dir = Path(args.result).parent
+    if Path(args.result).name != "result.json" or Path(args.manifest) != run_dir / MANIFEST_FILENAME:
+        raise ValueError("NGINX result and manifest paths must be canonical")
+    manifest = load_json_artifact(args.runtime_root, Path(args.manifest), "manifest")
+    for field in ("connector", "run_id", "connector_commit", "framework_commit",
+                  "artifact_profile", "integration_mode", "host_profile", "status"):
+        if manifest.get(field) != result.get(field):
+            raise ValueError("NGINX result and manifest identity differs")
+    validate_artifact_maps(args.runtime_root, run_dir, result, manifest,
+                           {Path(args.result), Path(args.manifest)})
+    case_path, relative = relative_declared_artifact(
+        args.runtime_root, run_dir, artifact_map(result, "result").get("case_results"),
+        "case results",
+    )
+    indexed = artifact_map(manifest, "manifest").get("case_results")
+    if (relative != "results.jsonl" or not isinstance(indexed, dict)
+            or indexed.get("path") != relative or indexed.get("state") != "produced"):
+        raise ValueError("NGINX case results lack their canonical manifest checksum")
+    content = read_runtime_artifact_text(args.runtime_root, case_path, "case results")
+    return unique_nginx_startup_case(content, result["run_id"], baseline)
+
+
+def unique_nginx_startup_case(content: str, run_id: str, baseline) -> dict[str, Any]:
+    """Reject absent, repeated, foreign or unexecuted startup observations."""
+    rows = [json.loads(line, object_pairs_hook=baseline.reject_duplicate_json_keys)
+            for line in content.splitlines() if line.strip()]
+    records = [row for row in rows if isinstance(row, dict)
+               and row.get("case_id") == "valid_rules_file"]
+    if len(records) != 1:
+        raise ValueError("NGINX startup case must occur exactly once")
+    record = records[0]
+    if (record.get("status") != "PASS" or record.get("live_executed") is not True
+            or record.get("run_id") != run_id):
+        raise ValueError("NGINX startup case lacks a matching live PASS")
+    return record
+
+
+def nginx_startup_evidence(
+    args: argparse.Namespace, result: dict[str, Any],
+) -> tuple[dict[str, str], str | None, dict[str, str]]:
+    """Qualify only the retained valid-rules host invocation, never the full matrix."""
+    from modsecurity_test_framework.connector_context import load_source, test_root
+
+    try:
+        witness = {
+            "case_id": "valid_rules_file",
+            "scope": "single_native_startup_case",
+            "run_id": safe_token(result.get("run_id"), "run_id"),
+        }
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py", fresh=False)
+        record = canonical_nginx_startup_record(args, result, baseline)
+        run_dir = Path(args.result).parent
+        receipt = record.get("configtest_receipt")
+        if not isinstance(receipt, dict):
+            raise ValueError("NGINX startup receipt is missing")
+        for field in ("native_parser_invocation", "native_startup_invocation"):
+            invocation = receipt.get(field)
+            if not isinstance(invocation, dict) or invocation.get("invoked") is not True:
+                raise ValueError("NGINX startup requires native process observations")
+        if receipt["native_startup_invocation"].get("readiness_observed") is not True:
+            raise ValueError("NGINX startup readiness is missing")
+        errors = baseline.pass_case_completeness_errors(
+            record, [], "nginx", "native-nginx-http-module", artifact_root=run_dir,
+        )
+        if errors:
+            raise ValueError("NGINX startup artifacts failed canonical validation")
+        mrts_sha = baseline.git_value(
+            baseline.FRAMEWORK_ROOT, "rev-parse", f"{receipt['framework_sha']}:tools/MRTS",
+        )
+        if baseline.configtest_run_identity_errors(record, result, mrts_sha):
+            raise ValueError("NGINX startup receipt source identity differs")
+        witness["connector_commit"] = receipt["parent_sha"]
+        witness["framework_commit"] = receipt["framework_sha"]
+        return dict.fromkeys(REQUIRED, "PASS"), None, witness
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, "invalid_nginx_startup_evidence", {}
+
+
+def canonical_nginx_evidence_requested(args: argparse.Namespace, result: dict[str, Any]) -> bool:
+    return (
+        "hostruntime_evidence" not in result and "evidence" not in result
+        and args.connector == result.get("connector") == "nginx"
+        and args.profile == result.get("host_profile") == "native-nginx-http-module"
+        and result.get("artifact_profile") == "full_lifecycle"
+        and result.get("integration_mode") == "native-nginx-http-module"
+        and isinstance(result.get("executed_targets"), list)
+        and "full-lifecycle-nginx" in result["executed_targets"]
+        and bool(args.manifest)
+    )
+
+
 def project(args: argparse.Namespace) -> dict[str, Any]:
     result = load_result(args.runtime_root, Path(args.result))
     # The finalizer's result may contain established, payload-free metadata
@@ -462,6 +557,10 @@ def project(args: argparse.Namespace) -> dict[str, Any]:
     profile = safe_token(args.profile, "profile")
     source_status = explicit_status(result.get("status"))
     statuses, reason = evidence_status(result)
+    witness: dict[str, str] = {}
+    if (source_status == "PASS" and reason == "missing_evidence_object"
+            and canonical_nginx_evidence_requested(args, result)):
+        statuses, reason, witness = nginx_startup_evidence(args, result)
     if source_status == "FAIL" and reason is not None and (
         reason.startswith("missing_") or reason.endswith(":BLOCKED") or reason.endswith(":NOT_RUN")
     ):
@@ -494,6 +593,8 @@ def project(args: argparse.Namespace) -> dict[str, Any]:
         "actual_version": optional_token(args.actual_version),
         "timestamp": args.timestamp or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     }
+    if witness:
+        record["evidence_witness"] = witness
     return record
 
 
@@ -530,6 +631,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.summary:
             summary = (f"status={record['status']}\nconnector={record['connector']}\n"
                        f"profile={record['profile']}\nreason={record['reason']}\n")
+            if "evidence_witness" in record:
+                witness = record["evidence_witness"]
+                summary += f"scope={witness['scope']}\ncase_id={witness['case_id']}\nrun_id={witness['run_id']}\n"
             write_runtime_artifact_text_atomic(
                 runtime_root, Path(args.summary), summary, "summary"
             )
