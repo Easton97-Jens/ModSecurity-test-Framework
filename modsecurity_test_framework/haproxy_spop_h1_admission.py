@@ -56,9 +56,10 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
             or result.get("active_inventory_promotion") != "not_performed"
             or [case.get("case_id") for case in actual] != expected):
         raise ValueError("SPOP H1 observer admission identity or cases differ")
-    measured = dict(
-        _measured_obligation(observer, case, record)
-        for case, record in zip(observer.CASES, actual))
+    measured = {}
+    for case, record in zip(observer.CASES, actual):
+        name, measurement = _measured_obligation(observer, case, record)
+        measured[name] = measurement
     return {
         "schema_version": 1, "selection_profile": SELECTION_PROFILE,
         "status": "NOT_EXECUTED", "result_scope": "observer_receipt_admission",

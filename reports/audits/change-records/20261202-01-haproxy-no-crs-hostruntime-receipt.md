@@ -52,6 +52,12 @@ Merge Framework master `4113b27fe30121cd7adf7c14d560cddb5e5ed3b1`, preserving bo
 
 With Framework Python 3.15.2, the six inventory-maintenance tests and eight H1 receipt-admission tests passed. Inventory/archive freshness, contract-catalog and Framework documentation checks passed. A broader local `make lint` stopped in three unchanged Git-provenance tests: the execution environment does not provide the required root-owned `/usr/bin/git` and could not clear a fixture's `core.worktree` configuration. This is not a full local lint PASS. RTK and local Sonar were omitted under the current explicit user waiver; hosted CI and SonarQube Cloud still require fresh results for the published commit. This follow-up adds no native runtime qualification.
 
+### S7494 follow-up after the published analysis
+
+Published head `d74fc4477550a8fab6006f34bced51e5a85f90f6` completed hosted CI with 13 successful and three skipped checks. SonarQube Cloud retained one new issue, `python:S7494`, on the `dict` constructor introduced for S7500. Replace that constructor with an explicit loop that evaluates each obligation once in the same order and preserves replacement of duplicate keys by the last measurement.
+
+With Framework Python 3.15.2, all eight existing H1 receipt-admission tests passed. Canonical inventory and specialist archive `--check` both passed without regeneration. Structural review found only one guard and one unnested loop in the changed projection, below the cognitive-complexity limit of 15; this is not a local Sonar result. Fresh hosted CI and SonarQube Cloud results for the new commit remain mandatory before merging.
+
 ## Security impact
 
 Containment, no-follow reads, bounded closed metadata, source/run/profile identity and writer gates are preserved. Records contain no config contents, request/response bodies, credentials or raw sensitive diagnostics. Cleanup uncertainty cannot become successful absence. Source-quality refactors preserve validation predicates; no product vulnerability remediation or native support follows solely from static checks.

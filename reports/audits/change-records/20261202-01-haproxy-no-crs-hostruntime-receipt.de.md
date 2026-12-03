@@ -52,6 +52,12 @@ Framework-master `4113b27fe30121cd7adf7c14d560cddb5e5ed3b1` wird zusammengeführ
 
 Mit Framework-Python 3.15.2 bestanden die sechs Inventarwartungstests und acht H1-Receipt-Aufnahmetests. Inventar-/Archivaktualität, Vertragskatalog und Framework-Dokumentationsprüfungen bestanden. Ein breiterer lokaler Lauf von `make lint` stoppte in drei unveränderten Git-Provenienztests: Die Ausführungsumgebung stellt das erforderliche root-eigene `/usr/bin/git` nicht bereit und konnte die `core.worktree`-Konfiguration einer Fixture nicht bereinigen. Dies ist kein vollständiges lokales Lint-PASS. RTK und lokales Sonar entfielen gemäß aktueller ausdrücklicher Nutzerfreigabe; gehostete CI und SonarQube Cloud benötigen weiterhin frische Ergebnisse für den veröffentlichten Commit. Dieser Nachtrag ergänzt keine native Runtime-Qualifizierung.
 
+### S7494-Nachtrag nach der veröffentlichten Analyse
+
+Der veröffentlichte Head `d74fc4477550a8fab6006f34bced51e5a85f90f6` schloss die gehostete CI mit 13 erfolgreichen und drei übersprungenen Checks ab. SonarQube Cloud behielt einen neuen Befund, `python:S7494`, am für S7500 eingeführten `dict`-Konstruktor. Dieser Konstruktor wird durch eine explizite Schleife ersetzt, die jede Pflicht einmal in derselben Reihenfolge auswertet und bei doppelten Schlüsseln weiterhin die letzte Messung übernimmt.
+
+Mit Framework-Python 3.15.2 bestanden alle acht vorhandenen H1-Receipt-Aufnahmetests. Die kanonischen Inventar- und Spezialistenarchivprüfungen mit `--check` bestanden ohne Neugenerierung. Die Strukturprüfung fand in der geänderten Projektion nur eine Vorbedingung und eine unverschachtelte Schleife, unter dem Grenzwert 15 für kognitive Komplexität; dies ist kein lokales Sonar-Ergebnis. Frische Ergebnisse der gehosteten CI und von SonarQube Cloud für den neuen Commit bleiben vor dem Merge Pflicht.
+
 ## Sicherheitsauswirkung
 
 Einschlussgrenzen, No-Follow-Lesezugriffe, begrenzte geschlossene Metadaten, Quell-/Lauf-/Profilidentität und Writer-Gates bleiben erhalten. Records enthalten keine Konfigurationsinhalte, Request-/Responsebodies, Credentials oder rohen sensiblen Diagnosen. Cleanup-Ungewissheit darf nicht zu erfolgreicher Abwesenheit werden. Quellqualitätsrefactorings erhalten Validierungsprädikate; statische Prüfungen allein belegen weder Produktlückenbehebung noch native Unterstützung.
