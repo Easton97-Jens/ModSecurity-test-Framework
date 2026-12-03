@@ -136,7 +136,7 @@
     "cases": {
       "type": "object",
       "minProperties": 1,
-      "maxProperties": 12,
+      "maxProperties": 14,
       "propertyNames": {
         "enum": [
           "allow",
@@ -150,7 +150,9 @@
           "phase4_off",
           "limit_reject",
           "limit_high_control",
-          "limit_mime_control"
+          "limit_mime_control",
+          "phase2_allow",
+          "phase4_allow_off"
         ]
       },
       "additionalProperties": {

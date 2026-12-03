@@ -115,7 +115,9 @@ class HaproxyBindingPhaseContractTests(unittest.TestCase):
         self.assertNotIn("common_config.request_body_limit", SOURCE)
         self.assertNotIn("contract.response_body_limit", SOURCE)
         self.assertNotIn("common_config.response_body_limit", SOURCE)
-        self.assertIn("capture_pending_body_intervention(transaction, decision, phase->phase)", SOURCE)
+        self.assertRegex(SOURCE, re.compile(
+            r"capture_pending_body_intervention\(transaction, decision, phase->phase,\s*0, phase->phase == 4\)",
+            re.DOTALL))
         self.assertIn("SIZE_MAX - (size_t)body_len", SOURCE)
 
 

@@ -76,7 +76,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
             uri = "/acceptance/spop-allow/" + role
             access.append({"uri": uri, "transaction_id": htx, "spop_transaction_id": transaction,
                            "status": 200, "http_major": 2, "alpn": "h2", "client_port": 12345})
-            sent.append({"stream_id": stream, "path": uri})
+            sent.append({"stream_id": stream, "path": uri, "phase1_marker": case == "phase1" and role == "target"})
             native.extend((f"modsecurity-htx-test: cleanup transaction_id={htx} native_released=1 companion_closed=1",
                            f"modsecurity-htx-test: claim transaction_id={htx} handle_sha256={handle_hash}"))
             agent.extend((f"spop-h2-test: event=cleanup transaction_id={transaction} native_cleanup_returned=1 contract_cleared=1",

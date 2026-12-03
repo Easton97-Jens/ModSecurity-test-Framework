@@ -24,14 +24,17 @@ LIMIT = 8 * 1024 * 1024
 TOTAL_LIMIT = 64 * 1024 * 1024
 DEFAULT_CASES = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
 EXTRA_CASES = ("phase4_off", "limit_reject", "limit_high_control", "limit_mime_control")
-CASES = DEFAULT_CASES + EXTRA_CASES
+MATRIX_CASES = ("phase2_allow", "phase4_allow_off")
+CASES = DEFAULT_CASES + EXTRA_CASES + MATRIX_CASES
+LEGITIMATE_POST = b"legitimate-request-body-control"
+P4_SENTINEL = b"no-crs-phase4-exec-sentinel"
 LIMIT_CASES = EXTRA_CASES[1:]
 LIMIT_TAIL = b"bounded-response-tail-00000"
 
 
 def phase4_mode(case):
     require(case in CASES, "unknown H2 mode case")
-    if case == "phase4_off":
+    if case in ("phase4_off", "phase4_allow_off"):
         return "off"
     if case == "phase4_strict":
         return "strict"
@@ -48,11 +51,11 @@ def rendered_rules(framework, case, *, companion=False):
         rules = rules.replace("SecResponseBodyMimeType text/plain", "SecResponseBodyMimeType " + mime)
         limit = 64 if case == "limit_high_control" else 32
         rules += f"\nSecResponseBodyLimit {limit}\nSecResponseBodyLimitAction Reject\n"
-    if companion:
+    if companion or case == "phase1":
         rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-    elif case == "phase1":
-        rules += '\nSecRule REQUEST_URI "@endsWith /target" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-    if companion or case == "phase2":
+    if case == "phase4_allow_off":
+        rules += '\nSecRule RESPONSE_BODY "@contains no-crs-phase4-exec-sentinel" "id:1100399,phase:4,pass,log,t:none"\n'
+    if companion or case in ("phase2", "phase2_allow"):
         rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
     return rules
 
@@ -169,11 +172,13 @@ def expected_response_entity(case, *, companion=False):
         return b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
     if case in ("phase4_safe", "phase4_off"):
         return prefix + b"no-crs-response-body-marker"
+    if case == "phase4_allow_off":
+        return prefix + P4_SENTINEL
     if case in LIMIT_CASES:
         return prefix + LIMIT_TAIL
     if case in ("phase4_strict", "client_cancel", "upstream_reset"):
         return prefix
-    require(case == "allow", "unknown H2 entity contract")
+    require(case in ("allow", "phase2_allow"), "unknown H2 entity contract")
     return prefix + b"complete"
 
 

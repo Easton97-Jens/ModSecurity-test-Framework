@@ -17,7 +17,8 @@ def complete_wire_fixture(wire, case="allow", *, companion=False):
     """Independent fixed synthetic entities and original terminal frame rows."""
     normal = b"acceptance-prefix-complete"
     denied = b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
-    target = {"allow": normal, "phase1": b"" if companion else denied,
+    target = {"allow": normal, "phase2_allow": normal,
+              "phase4_allow_off": b"acceptance-prefix-no-crs-phase4-exec-sentinel", "phase1": b"" if companion else denied,
               "phase2": b"" if companion else denied, "phase3": denied,
               "phase4_safe": b"acceptance-prefix-no-crs-response-body-marker",
               "phase4_off": b"acceptance-prefix-no-crs-response-body-marker",

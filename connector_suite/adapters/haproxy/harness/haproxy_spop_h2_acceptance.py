@@ -23,7 +23,7 @@ from tests.runners.native_h2_probe import WireClient, frame
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 
-from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, phase4_mode, rendered_rules
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, LEGITIMATE_POST, P4_SENTINEL, phase4_mode, rendered_rules
 ACCESS_LOG = "access.log"
 NATIVE_LOG = "native.log"
 AGENT_LOG = "agent.log"
@@ -183,7 +183,8 @@ def _validate_wire_body(case, wire, upstream):
     expected_body = {"allow": 26, "phase1": 0, "phase2": 0, "phase3": 93,
                      "phase4_safe": 45, "phase4_strict": 18, "client_cancel": 18, "upstream_reset": 18,
                      "phase4_off": 45, "limit_reject": bodies.get("3"),
-                     "limit_high_control": 45, "limit_mime_control": 45}[case]
+                     "limit_high_control": 45, "limit_mime_control": 45,
+                     "phase2_allow": 26, "phase4_allow_off": 18 + len(P4_SENTINEL)}[case]
     require(bodies.get("3", 0) == expected_body, "target response body missing/incomplete")
     if case not in ("phase1", "phase2", "phase3"):
         require(upstream.get("first_byte_before_eos") is True, "actual first-byte/EOS barrier missing")
@@ -340,6 +341,10 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
                 "extra-case request decision cannot substitute an owner response witness")
     shared.validate_extra_upstream(case, wire, upstream)
     shared.validate_extra_decisions(case, decisions, selected["target"]["spop_transaction_id"], native, companion=True, host_transaction=selected["target"]["transaction_id"])
+    if case == "phase1":
+        require(next(row for row in sent if row["stream_id"] == 3).get("phase1_marker") is True,
+                "P1 requires the original target header marker")
+    shared.validate_matrix_controls(case, wire, upstream, decisions, selected["target"]["spop_transaction_id"], native, companion=True)
     return {"case_id": "haproxy_spop_htx_h2_" + case, "status": "PASS", "transactions": selected,
             "native_cleanup_count": 3, "cross_process_handle_correlation": True, **shared.extra_result(case, wire)}
 
@@ -397,8 +402,8 @@ def exercise(client, case, paths, upstream, wait, completed):
     client.request(1, paths["peer"], "peer", headers=(("content-length", "0"),))
     wait(lambda: paths["peer"] in upstream.proof["paths"] and client.status.get(1) == 200,
          "allowed peer not active")
-    client.request(3, paths["target"], "target", body=b"no-crs-request-body-marker" if case == "phase2" else b"", phase1=case == "phase1",
-                   headers=() if case == "phase2" else (("content-length", "0"),))
+    client.request(3, paths["target"], "target", body=(b"no-crs-request-body-marker" if case == "phase2" else LEGITIMATE_POST if case == "phase2_allow" else b""),
+                   phase1=case == "phase1", headers=() if case in ("phase2", "phase2_allow") else (("content-length", "0"),))
     if case in ("phase1", "phase2", "phase3"):
         client.wait(lambda: 3 in client.terminal)
     else:

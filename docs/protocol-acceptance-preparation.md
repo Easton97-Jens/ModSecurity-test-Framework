@@ -200,6 +200,35 @@ late cleanup and writer failures. The registry's completeness checker rejects
 zero results, missing/duplicate/foreign IDs and every non-PASS terminal result;
 it supplements the independent host readers.
 
+### Additional HAProxy matrix controls
+
+The HAProxy drivers preserve their eight standard scenarios and four optional
+Off/Reject/high-limit/MIME controls. Two additional explicit source cases are
+`phase2_allow` and `phase4_allow_off`; these are outside the default selection.
+HTX P1 uses the header marker required by the HAProxy contract. The legitimate
+P2 POST must preserve its bounded request-body length and SHA-256 across the
+client and independent upstream receipt, including a later GET on a reused
+connection. The extra P4 Off case selects the non-disruptive pass/log sentinel
+rule 1100399 and requires its original native rule witness, the complete entity
+and healthy peer/follow-up. A configured rule or owner EOS without that original
+witness cannot qualify the case; the native sentinel evidence path still needs
+fresh host verification.
+
+SPOP native response-limit Reject uses a typed MRC1 v3 result. Its acceptance
+requires the original engine body-limit event with Reject outcome and coherent
+byte counters, a unique native typed host action, and a real target stream reset
+with healthy peer/follow-up. An old technical fail-closed log alone cannot prove
+a clean policy Reject. The Parent v3 implementation and matching rebuilt peers
+are prerequisites; the Framework validator does not create that product support.
+
+These additions are source and validation contracts. Fresh exact-revision
+builds, native runs for both HAProxy routes and retained original-bundle replay
+remain necessary. H2 bundles retain `catalog_promotion=not_performed` and the
+SPOP request-body contract remains `host_buffered`; neither a POST control nor a
+successful optional bundle establishes generic incremental P2 or complete
+canonical H2 acceptance. The named H1 canonical route has its own
+[original-receipt contract](testing/haproxy-spop-htx-h1-observer.md).
+
 ### Opt-in Native Traefik response-policy and CRS controls
 
 `traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` selects

@@ -1113,3 +1113,21 @@ func runIgnoredHostWriteFailure(t *testing.T, short, cancelFail bool) {
 		t.Fatalf("operations=%v, want no repeated body/EOS/cleanup %v", got, want)
 	}
 }
+
+// Typed native limits stay fail-closed until this route implements their host action.
+func TestProtocolV3RejectsOlderPeerAndUnsupportedNativeLimit(t *testing.T) {
+	payload := make([]byte, 12)
+	payload[0], payload[2] = opResponseEOS, decisionDeny
+	binary.BigEndian.PutUint16(payload[4:], 403)
+	for _, oldPeer := range []bool{true, false} {
+		frame := testResultFrame(payload)
+		if oldPeer {
+			frame[4] = 2
+		} else {
+			frame[15] = 1
+		}
+		if _, err := readResult(bufio.NewReader(bytes.NewReader(frame))); err == nil {
+			t.Fatalf("accepted incompatible peer or unsupported native Reject (oldPeer=%v)", oldPeer)
+		}
+	}
+}

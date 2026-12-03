@@ -48,11 +48,15 @@ def extra_fixture(case, companion=False):
     if case == "limit_reject":
         event = {"transaction_id": target, "connector": "haproxy", "message_id": "MSCONN_EVENT_BODY_LIMIT",
                  "phase": "response_body", "rule_id": "", "status": "blocked", "requested_action": "deny"}
-        if not companion:
+        if companion:
+            event.update(reason="ModSecurity rule requested an intervention", http_status=403,
+                         body_limit_outcome="reject", body_bytes_seen=45, body_bytes_inspected=45)
+            native += (f"\nmodsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id={access[1]['transaction_id']}"
+                       " requested=deny host_action=abort_connection body_limit=1\n")
+        else:
             event.update(reason="response_body_limit_exceeded", http_status=403, response_committed=True)
+            native += f"\nmodsecurity-htx: fail-closed postcommit native response body failure; transaction_id={access[1]['transaction_id']}\n"
         decisions.append(event)
-        stage = "response-companion body" if companion else "native response body failure"
-        native += f"\nmodsecurity-htx: fail-closed postcommit {stage}; transaction_id={access[1]['transaction_id']}\n"
         # Defined HTTP/2 code5 is a unit value, not a host-code assumption.
         wire["terminal"]["3"]["reset_code"] = 5
     return [case, wire, access, native, owner, decisions, upstream, cleanup] if companion else [case, wire, access, native, decisions, upstream, cleanup, "unit"]
@@ -65,6 +69,7 @@ def validate(values, companion=False):
 class H2ExtraModeTests(unittest.TestCase):
     def test_original_paused_upstream_writes_the_closed_synthetic_entities(self):
         for scenario, expected in (("phase4-off", b"acceptance-prefix-no-crs-response-body-marker"),
+                                   ("phase4-sentinel", b"acceptance-prefix-no-crs-phase4-exec-sentinel"),
                                    ("limit-reject", b"acceptance-prefix-bounded-response-tail-00000"),
                                    ("limit-high-control", b"acceptance-prefix-bounded-response-tail-00000"),
                                    ("limit-mime-control", b"acceptance-prefix-bounded-response-tail-00000")):
@@ -83,7 +88,7 @@ class H2ExtraModeTests(unittest.TestCase):
             metadata = {}
             handler.write_response("target", metadata)
             self.assertEqual(handler.wfile.getvalue(), expected)
-            self.assertEqual(headers["Content-Length"], "45")
+            self.assertEqual(headers["Content-Length"], str(len(expected)))
             self.assertEqual(metadata["fixture_body_sha256"], hashlib.sha256(expected).hexdigest())
             self.assertTrue(metadata["eos_sent"])
 
@@ -189,21 +194,23 @@ class H2ExtraModeTests(unittest.TestCase):
         for companion in (False, True):
             original = extra_fixture("limit_reject", companion)
             transaction = original[2][1]["transaction_id"]
-            stage = "response-companion body" if companion else "native response body failure"
-            witness = f"modsecurity-htx: fail-closed postcommit {stage}; transaction_id={transaction}"
+            stage = "native response body failure"
+            witness = (f"modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id={transaction}"
+                       " requested=deny host_action=abort_connection body_limit=1" if companion else
+                       f"modsecurity-htx: fail-closed postcommit {stage}; transaction_id={transaction}")
             self.assertEqual(original[3].count(witness), 1)
             mutations = {
                 "missing": lambda text: text.replace(witness, ""),
                 "duplicate": lambda text: text + witness + "\n",
                 "foreign_transaction": lambda text: text.replace(witness, witness.replace(transaction, "foreign")),
                 "transaction_suffix": lambda text: text.replace(witness, witness + "-foreign"),
-                "wrong_stage": lambda text: text.replace(witness, witness.replace(stage, "response body")),
+                "wrong_stage": lambda text: text.replace(witness, witness.replace("phase-4 native body-limit" if companion else stage, "response body")),
             }
             for name, mutate in mutations.items():
                 values = deepcopy(original)
                 values[3] = mutate(values[3])
                 with self.subTest(companion=companion, mutation=name), self.assertRaisesRegex(
-                        ValueError, "unique target native failure action"):
+                        ValueError, "unique.*target native.*action"):
                     validate(values, companion)
 
     def test_reject_requires_original_owner_limit_and_exact_target_native_action(self):
@@ -212,7 +219,7 @@ class H2ExtraModeTests(unittest.TestCase):
             for mutation in (lambda a: a[event_index][-1].update(transaction_id="foreign"),
                              lambda a: a[event_index][-1].update(message_id="MSCONN_EVENT_CONNECTOR_ERROR"),
                              lambda a: a[event_index][-1].update(rule_id="1100301"),
-                             lambda a: a.__setitem__(3, a[3].replace("postcommit", "unobserved")),
+                             lambda a: a.__setitem__(3, a[3].replace("body_limit=1", "body_limit=0") if companion else a[3].replace("postcommit", "unobserved")),
                              lambda a: a[1]["terminal"]["3"].update(reset_code=99),
                              lambda a: a[1]["terminal"]["3"].update(size=99)):
                 values = extra_fixture("limit_reject", companion); mutation(values)
@@ -296,3 +303,231 @@ class H2ExtraOriginalBundleTests(unittest.TestCase):
                 self.base.root = self.original_root / ("c" + str(self.fixture_index))
                 self.base.root.mkdir(mode=0o700)
                 # Manifest originals remain at their original admitted paths.
+
+
+class H2MatrixControlTests(unittest.TestCase):
+    def fixture(self, case, companion):
+        values = st.SPOPHTTP2AcceptanceTests().fixture() if companion else ht.ReaderContractTests().fixture()
+        values[0] = case
+        old = "/acceptance/spop-allow/" if companion else "/acceptance/unit-allow/"
+        new = "/acceptance/unit-" + case + "/"
+        upstream_index = 6 if companion else 5
+        for index in (1, 2, upstream_index):
+            values[index] = json.loads(json.dumps(values[index]).replace(old, new))
+        wire, access = values[1:3]
+        ht.complete_wire_fixture(wire, case, companion=companion)
+        wire["tls_version"] = "TLSv1.3"
+        target = access[1]["spop_transaction_id"] if companion else access[1]["transaction_id"]
+        upstream = values[upstream_index]
+        metadata = upstream["paths"][new + "target"]
+        mode = "spoe-spop-agent" if companion else "native-htx"
+        native_rows = values[5 if companion else 4]
+        for row in native_rows:
+            if row.get("transaction_id") == target:
+                row.update(connector="haproxy", integration_mode=mode, status="ok", phase="request_headers")
+        if case == "phase2_allow":
+            body = b"legitimate-request-body-control"
+            proof = {"method": "POST", "body_bytes": len(body), "body_sha256": hashlib.sha256(body).hexdigest()}
+            wire["requests"][1].update(proof)
+            metadata.update(proof)
+            native_rows.append({"transaction_id": target, "connector": "haproxy", "integration_mode": mode,
+                                "phase": "request_body", "status": "ok", "eos_seen": True,
+                                "body_bytes_seen": len(body), "body_bytes_inspected": len(body)})
+        else:
+            entity = b"acceptance-prefix-no-crs-phase4-exec-sentinel"
+            metadata.update(fixture_body_bytes=len(entity), fixture_body_sha256=hashlib.sha256(entity).hexdigest(),
+                            fixture_content_type="text/plain", first_chunk_write_started_monotonic=0.00000001,
+                            released_monotonic=0.00000003)
+            upstream["first_byte_observation"] = {"stream_id": 3, "wire_data_monotonic_ns": 20,
+                "monotonic_ns": 25, "target_eos_held": True, "target_eos_sent": False, "target_response_finished": False}
+            values[5 if companion else 4].append({"transaction_id": target, "connector": "haproxy",
+                "integration_mode": "spop-htx-response-companion" if companion else "native-htx",
+                "rule_id": "1100399", "phase": "response_body", "status": "ok", "eos_seen": True,
+                "requested_action": "log_only", "actual_action": ""})
+        return values
+
+    def test_exact_post_entity_and_nondisruptive_off_originals(self):
+        for companion in (False, True):
+            for case in ("phase2_allow", "phase4_allow_off"):
+                with self.subTest(companion=companion, case=case):
+                    self.assertEqual(validate(self.fixture(case, companion), companion)["status"], "PASS")
+
+    def test_post_rejects_missing_crossed_or_truncated_upstream_entity(self):
+        for companion in (False, True):
+            for key, wrong in (("method", "GET"), ("body_bytes", 0), ("body_bytes", True), ("body_sha256", "0" * 64)):
+                values = self.fixture("phase2_allow", companion)
+                upstream = values[6 if companion else 5]
+                upstream["paths"][values[1]["requests"][1]["path"]][key] = wrong
+                with self.subTest(companion=companion, key=key, wrong=wrong), self.assertRaises(ValueError):
+                    validate(values, companion)
+
+    def test_off_does_not_infer_engine_match_from_rules_or_owner_allow(self):
+        for companion in (False, True):
+            index = 5 if companion else 4
+            for mutate in (lambda rows: rows.pop(), lambda rows: rows[-1].update(transaction_id="foreign"),
+                           lambda rows: rows[-1].update(rule_id="1100301"), lambda rows: rows[-1].update(status="blocked"),
+                           lambda rows: rows[-1].update(eos_seen=False), lambda rows: rows.append(deepcopy(rows[-1]))):
+                values = self.fixture("phase4_allow_off", companion)
+                mutate(values[index])
+                with self.subTest(companion=companion, mutation=mutate), self.assertRaises(ValueError):
+                    validate(values, companion)
+
+    def test_rules_and_modes_keep_old_off_probe_and_new_sentinel_separate(self):
+        for companion in (False, True):
+            p1 = bundle.rendered_rules(test_root(), "phase1", companion=companion)
+            self.assertIn("REQUEST_HEADERS:X-Modsec-Smoke", p1)
+            self.assertNotIn("@endsWith /target", p1)
+            sentinel = bundle.rendered_rules(test_root(), "phase4_allow_off", companion=companion)
+            self.assertIn('id:1100399,phase:4,pass,log,t:none', sentinel)
+            self.assertIn("@contains no-crs-phase4-exec-sentinel", sentinel)
+            self.assertEqual(bundle.phase4_mode("phase4_allow_off"), "off")
+            self.assertNotIn("1100399", bundle.rendered_rules(test_root(), "phase4_off", companion=companion))
+        self.assertEqual(len(bundle.DEFAULT_CASES), 8)
+        self.assertEqual(len(bundle.EXTRA_CASES), 4)
+
+    def test_companion_reject_rejects_contradictory_native_limit_metadata(self):
+        changes = {"reason": "unrelated", "body_limit_outcome": "partial", "body_bytes_seen": 0,
+                   "body_bytes_inspected": 0, "http_status": 200}
+        for key, wrong in changes.items():
+            values = extra_fixture("limit_reject", True)
+            values[5][-1][key] = wrong
+            with self.subTest(key=key), self.assertRaises(ValueError):validate(values, True)
+        for action in ("body_limit=0", "host_action=log_only"):
+            values = extra_fixture("limit_reject", True)
+            values[3] = values[3].replace("body_limit=1" if action.startswith("body") else "host_action=abort_connection", action)
+            with self.subTest(action=action), self.assertRaises(ValueError):validate(values, True)
+
+    def test_post_handler_records_received_body_and_resets_keepalive_get(self):
+        from email.message import Message
+        import threading
+        handler = htx.STREAM.Handler.__new__(htx.STREAM.Handler)
+        handler.headers = Message();handler.headers["Content-Length"] = "31"
+        handler.rfile = io.BytesIO(b"legitimate-request-body-control")
+        handler.path = "/target"
+        handler.server = SimpleNamespace(paths={"target": "/target"}, lock=threading.Lock(),
+                                         proof={"paths": {}, "driver_error": None}, scenario="streaming")
+        handler.write_response = lambda name, row: None
+        handler.send_error = lambda status: self.fail("unexpected HTTP error " + str(status))
+        handler.do_POST()
+        first = handler.server.proof["paths"].pop("/target")
+        self.assertEqual(first["method"], "POST")
+        self.assertEqual(first["body_bytes"], 31)
+        self.assertEqual(first["body_sha256"], hashlib.sha256(b"legitimate-request-body-control").hexdigest())
+        handler.do_GET()
+        self.assertEqual(handler.server.proof["paths"]["/target"]["method"], "GET")
+        self.assertEqual(handler.server.proof["paths"]["/target"]["body_bytes"], 0)
+
+    def test_post_handler_refuses_ambiguous_or_incomplete_entities(self):
+        from email.message import Message
+        for lengths, transfer, body in (([], None, b""), (["1", "1"], None, b"a"), (["1"], "chunked", b"a"),
+                                         (["1025"], None, b""), (["2"], None, b"a"), (["-1"], None, b"")):
+            handler = htx.STREAM.Handler.__new__(htx.STREAM.Handler)
+            handler.headers = Message()
+            for length in lengths:handler.headers["Content-Length"] = length
+            if transfer:handler.headers["Transfer-Encoding"] = transfer
+            handler.rfile = io.BytesIO(body)
+            failures=[];handler.send_error = failures.append
+            handler.do_GET = lambda: self.fail("invalid POST reached response producer")
+            handler.do_POST()
+            self.assertEqual(len(failures), 1)
+            self.assertTrue(handler.close_connection)
+
+
+class H2ActualRequestEvidenceTests(unittest.TestCase):
+    def test_sent_header_marker_and_post_entity_match_retained_wire_metadata(self):
+        class Socket:
+            def __init__(self):self.packets = []
+            def sendall(self, packet):self.packets.append(packet)
+        client = htx.WireClient.__new__(htx.WireClient)
+        client.socket = Socket();client.port = 8443;client.sent = []
+        client.transaction_header = "x-acceptance-id"
+        client.request(3, "/target", "target", phase1=True)
+        marker = client.socket.packets[0]
+        self.assertEqual((marker[3], marker[4], int.from_bytes(marker[5:9], "big")), (1, 5, 3))
+        self.assertIn(b"x-modsec-smoke", marker[9:])
+        self.assertIn(b"block", marker[9:])
+        self.assertTrue(client.sent[0]["phase1_marker"])
+        body = b"legitimate-request-body-control"
+        client.request(5, "/control", "control", body=body)
+        headers, data = client.socket.packets[1:]
+        self.assertEqual((headers[3], headers[4]), (1, 4))
+        self.assertEqual((data[3], data[4], int.from_bytes(data[5:9], "big")), (0, 1, 5))
+        self.assertEqual(data[9:], body)
+        recorded = client.sent[1]
+        self.assertEqual(recorded["method"], "POST")
+        self.assertEqual(recorded["body_bytes"], len(data[9:]))
+        self.assertEqual(recorded["body_sha256"], hashlib.sha256(data[9:]).hexdigest())
+        self.assertFalse(recorded["phase1_marker"])
+
+
+class H2OffSentinelFailureControls(unittest.TestCase):
+    def test_foreign_profile_and_native_technical_records_cannot_prove_off(self):
+        fixture = H2MatrixControlTests()
+        for companion in (False, True):
+            index = 5 if companion else 4
+            for key, wrong in (("connector", "envoy"), ("integration_mode", "foreign")):
+                values = fixture.fixture("phase4_allow_off", companion)
+                values[index][-1][key] = wrong
+                with self.subTest(companion=companion, key=key), self.assertRaises(ValueError):
+                    validate(values, companion)
+            target = fixture.fixture("phase4_allow_off", companion)[index][-1]["transaction_id"]
+            failures = ({"status": "error", "event": "connector_error"},
+                        {"status": "ok", "message_id": "MSCONN_EVENT_CONNECTOR_ERROR"},
+                        {"status": "ok", "event": "invalid_transaction_state"},
+                        {"status": "blocked", "requested_action": "deny"},
+                        {"actual_action": "abort_connection"}, {"action": "deny"},
+                        {"connection_aborted": True}, {"cancelled": True},
+                        {"truncated": True}, {"late_intervention": True}, {"transport_result": "connection_aborted"},
+                        {"event": "body_limit"})
+            for failure in failures:
+                values = fixture.fixture("phase4_allow_off", companion)
+                values[index].append({"transaction_id": target, "connector": "haproxy",
+                                      "integration_mode": "spop-htx-response-companion" if companion else "native-htx",
+                                      "phase": "response_body", "status": "ok", **failure})
+                with self.subTest(companion=companion, failure=failure), self.assertRaises(ValueError):
+                    validate(values, companion)
+
+    def test_typed_reject_or_conflicting_host_action_cannot_coexist_with_off_sentinel(self):
+        for companion in (False, True):
+            for text in ("modsecurity-htx: response-companion phase-4 native body-limit intervention; requested=deny host_action=abort_connection body_limit=1",
+                         "modsecurity-htx: response-companion phase-4 intervention; host_action=log_only",
+                         "modsecurity-htx: fail-closed postcommit native response body failure"):
+                values = H2MatrixControlTests().fixture("phase4_allow_off", companion)
+                values[3] += "\n" + text + "\n"
+                with self.subTest(companion=companion, text=text), self.assertRaises(ValueError):
+                    validate(values, companion)
+
+
+class H2PostNativeBodyFailureControls(unittest.TestCase):
+    def test_upstream_post_does_not_replace_original_native_p2_evaluation(self):
+        for companion in (False, True):
+            index = 5 if companion else 4
+            for key, wrong in (("phase", "response_body"), ("transaction_id", "foreign"),
+                               ("connector", "envoy"), ("integration_mode", "foreign"),
+                               ("eos_seen", False), ("body_bytes_seen", 0), ("body_bytes_seen", True),
+                               ("body_bytes_inspected", 0), ("status", "error")):
+                values = H2MatrixControlTests().fixture("phase2_allow", companion)
+                values[index][-1][key] = wrong
+                with self.subTest(companion=companion, key=key), self.assertRaises(ValueError):
+                    validate(values, companion)
+            values = H2MatrixControlTests().fixture("phase2_allow", companion)
+            values[index].pop()
+            with self.subTest(companion=companion, missing=True), self.assertRaises(ValueError):
+                validate(values, companion)
+            values = H2MatrixControlTests().fixture("phase2_allow", companion)
+            values[index].append(deepcopy(values[index][-1]))
+            with self.subTest(companion=companion, duplicated=True), self.assertRaises(ValueError):
+                validate(values, companion)
+
+
+class H2NativeHealthyStatusTests(unittest.TestCase):
+    def test_only_common_ok_can_prove_a_healthy_native_control(self):
+        for companion in (False, True):
+            index = 5 if companion else 4
+            for case in ("phase2_allow", "phase4_allow_off"):
+                self.assertEqual(validate(H2MatrixControlTests().fixture(case, companion), companion)["status"], "PASS")
+                for status in ("passed", None, "blocked", "error", "unsupported", True):
+                    values = H2MatrixControlTests().fixture(case, companion)
+                    values[index][-1]["status"] = status
+                    with self.subTest(companion=companion, case=case, status=status), self.assertRaises(ValueError):
+                        validate(values, companion)

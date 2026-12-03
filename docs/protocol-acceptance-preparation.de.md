@@ -210,6 +210,38 @@ Nachweisdateien, spätes Cleanup und Writerfehler zurück. Die Registry-Prüfung
 weist null Ergebnisse, fehlende/doppelte/fremde IDs und jedes Ergebnis ohne
 PASS zurück; sie ergänzt die unabhängigen Hostleser.
 
+### Zusätzliche HAProxy-Matrixkontrollen
+
+Die HAProxy-Treiber erhalten ihre acht Standardszenarien und vier optionalen
+Off-/Reject-/High-Limit-/MIME-Kontrollen. Zwei zusätzliche ausdrückliche
+Quellfälle sind `phase2_allow` und `phase4_allow_off`; sie liegen außerhalb der
+Standardauswahl. HTX-P1 verwendet den vom HAProxy-Vertrag verlangten
+Headermarker. Der legitime P2-POST muss begrenzte Requestbody-Länge und SHA-256
+zwischen Client und unabhängigem Upstreamreceipt erhalten, einschließlich eines
+späteren GET auf wiederverwendeter Verbindung. Der zusätzliche P4-Off-Fall
+wählt die nichtdisruptive Pass-/Log-Sentinelregel 1100399 und verlangt ihren
+originalen nativen Regelzeugen, vollständige Entity und gesunden Peer-/Folgeverkehr.
+Eine konfigurierte Regel oder Owner-EOS ohne diesen Originalzeugen qualifiziert
+den Fall nicht; der native Sentinel-Evidenzpfad benötigt weiterhin frische
+Hostverifikation.
+
+Natives SPOP-Response-Limit-Reject verwendet ein typisiertes MRC1-v3-Ergebnis.
+Seine Abnahme verlangt das originale Engine-Body-Limit-Event mit Reject-Ausgang
+und stimmigen Bytezählern, eine eindeutige native typisierte Hostaktion und einen
+echten Zielstreamreset bei gesundem Peer-/Folgeverkehr. Ein alter technischer
+Fail-closed-Log allein belegt kein sauberes Policy-Reject. Die Parent-v3-
+Implementierung und passende neu gebaute Gegenstellen sind Voraussetzungen;
+der Framework-Validator erzeugt diese Produktunterstützung nicht.
+
+Diese Ergänzungen sind Quell- und Validierungsverträge. Frische Builds für genaue
+Revisionen, native Läufe beider HAProxy-Routen und Replay aufbewahrter
+Originalbundles bleiben erforderlich. H2-Bundles behalten
+`catalog_promotion=not_performed`; der SPOP-Requestbody-Vertrag bleibt
+`host_buffered`. Weder POST-Kontrolle noch erfolgreiches optionales Bundle
+belegen generisches inkrementelles P2 oder vollständige kanonische H2-Abnahme.
+Die benannte kanonische H1-Route besitzt ihren eigenen
+[Originalreceipt-Vertrag](testing/haproxy-spop-htx-h1-observer.de.md).
+
 ### Optionale Native-Traefik-Response-Policy- und CRS-Kontrollen
 
 `traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` wählt

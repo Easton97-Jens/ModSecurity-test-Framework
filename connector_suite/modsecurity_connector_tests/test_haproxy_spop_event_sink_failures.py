@@ -27,7 +27,8 @@ FUNCTIONS = (
     "open_agent_logs", "close_agent_owned_streams", "json_write_string",
     "safe_decision_name", "phase4_requested_action", "phase4_common_event_write",
     "safe_decision_reason_code", "decision_log_render_metadata", "decision_log_finish_staging",
-    "decision_log_stage_error_event", "decision_log_write", "decision_log_failed",
+    "decision_log_stage_error_event", "decision_log_write_observation", "decision_log_write",
+    "decision_log_write_request_complete", "decision_log_failed",
     "copy_spop_string", "copy_cstring", "runtime_init_decision", "set_response_phase_disabled_failure",
     "set_admission_failure", "ensure_notify_request_id", "notify_request_has_required_endpoints",
     "protocol_failure_requires_enforcement", "mode_enforces", "production_ack_enforces",
@@ -39,7 +40,7 @@ FUNCTIONS = (
 )
 STUBS = r'''
 static int ack_calls, abort_calls, finish_calls, store_calls, handoff_calls;
-static int fail_staging, fail_finish, finish_fault;
+static int fail_staging, fail_finish, finish_fault, snapshot_fault;
 static FILE *finish_sink;
 static ssize_t staging_allocation_failure(void *cookie, const char *data, size_t size) {
     (void)cookie; (void)data; (void)size;
@@ -76,6 +77,27 @@ int haproxy_modsecurity_transaction_begin_request_authorization(
         haproxy_modsecurity_engine *engine, const haproxy_modsecurity_request *request,
         haproxy_modsecurity_decision *decision, haproxy_modsecurity_transaction **out) {
     return haproxy_modsecurity_transaction_begin(engine, request, decision, out);
+}
+/* Controlled binding seam; genuine counter/EOS generation is covered by
+ * the real-engine NativeRequestBodyEvents fixture. */
+int haproxy_modsecurity_transaction_request_body_event(
+        const haproxy_modsecurity_transaction *transaction,
+        msconnector_event *event, msconnector_error *error) {
+    (void)transaction;
+    msconnector_event_init(event);
+    if (snapshot_fault == 3) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "native P2 incomplete", "fixture");
+        return 0;
+    }
+    event->meta.connector = "haproxy";
+    event->meta.transaction_id = snapshot_fault == 1 ? "foreign" : "private-fixture";
+    event->meta.integration_mode = snapshot_fault == 2 ? "native-htx" : "spoe-spop-agent";
+    event->decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+    event->flags.eos_seen = 1;
+    event->body.bytes_seen = 31U;
+    event->body.bytes_inspected = snapshot_fault == 4 ? 8U : 31U;
+    event->flags.body_truncated = snapshot_fault == 4;
+    return 1;
 }
 int haproxy_modsecurity_transaction_handoff_response_companion(
         haproxy_modsecurity_transaction *transaction) {
@@ -189,6 +211,10 @@ int main(int argc, char **argv) {
     }
     msconnector_error_init(&error);
     fail_staging = strcmp(argv[1], "stage-allocation") == 0;
+    snapshot_fault = strcmp(argv[1], "request-bad-correlation") == 0 ? 1 :
+        strcmp(argv[1], "request-bad-owner") == 0 ? 2 :
+        strcmp(argv[1], "request-incomplete") == 0 ? 3 :
+        strcmp(argv[1], "request-partial") == 0 ? 4 : 0;
     if (strncmp(argv[1], "open-", 5U) == 0) {
         strcpy(state.config.log_file, "-");
         snprintf(state.config.decision_log, sizeof(state.config.decision_log), "%s", argv[2]);
@@ -245,7 +271,7 @@ int main(int argc, char **argv) {
             again = first;
             size = ftell(file);
         } else {
-            if (strcmp(argv[1], "request-ownership") == 0 || fail_finish) {
+            if (strncmp(argv[1], "request-", 8U) == 0 || fail_finish) {
                 int processed = 0;
                 spop_ack_decision_origin origin = SPOP_ACK_FAILURE_DECISION;
                 const char *text = "pass";
@@ -291,7 +317,7 @@ int main(int argc, char **argv) {
                 }
                 clearerr(file);
             }
-            if (fail_finish && code == MSCONNECTOR_ERROR_NONE) {
+            if ((fail_finish || strcmp(argv[1], "request-success") == 0 || strcmp(argv[1], "request-partial") == 0) && code == MSCONNECTOR_ERROR_NONE) {
                 again = first;
             } else {
                 again = decision_log_write(&state, &request, &decision, 1, "deny");
@@ -417,6 +443,40 @@ class HaproxySpopEventSinkFailureTests(unittest.TestCase):
 
     def test_buffered_flush_failure_propagates_without_successful_fallback(self) -> None:
         self.assert_failure("flush")
+
+    def test_native_p2_snapshot_is_one_atomic_request_row_before_handoff(self) -> None:
+        result, path = self.case("request-success")
+        self.assertEqual((result["first"], result["code"], result["abort"]), (1, 0, 0))
+        self.assertEqual(result["handoff"], 2)
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(records), 1)
+        row = records[0]
+        self.assertEqual((row["connector"], row["integration_mode"], row["phase"]),
+                         ("haproxy", "spoe-spop-agent", 2))
+        self.assertEqual((row["status"], row["eos_seen"], row["body_bytes_seen"], row["body_bytes_inspected"]),
+                         ("ok", True, 31, 31))
+        self.assertNotIn("message_id", row)
+        self.assertNotIn("event", row)
+
+    def test_partial_native_p2_snapshot_preserves_allow_and_original_short_count(self) -> None:
+        result, path = self.case("request-partial")
+        self.assertEqual((result["first"], result["code"], result["abort"], result["handoff"]), (1, 0, 0, 2))
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["status"], rows[0]["body_bytes_seen"], rows[0]["body_bytes_inspected"], rows[0]["body_truncated"]),
+                         ("ok", 31, 8, True))
+        self.assertFalse(rows[0]["disruptive"])
+
+    def test_invalid_native_p2_snapshot_stops_before_handoff_and_ack(self) -> None:
+        for scenario in ("request-bad-correlation", "request-bad-owner", "request-incomplete"):
+            with self.subTest(scenario=scenario):
+                result, path = self.case(scenario)
+                self.assertEqual((result["first"], result["again"], result["abort"]), (0, 0, 1))
+                self.assertNotEqual(result["code"], 0)
+                self.assertEqual(result["retained_code"], result["code"])
+                self.assertEqual((result["handoff"], result["finish"], result["ack_calls"], result["caller"]),
+                                 (0, 0, 0, -1))
+                self.assertEqual(path.stat().st_size, 0)
 
     def test_request_finish_failure_emits_one_typed_terminal_event(self) -> None:
         result, path = self.case("finish-success")

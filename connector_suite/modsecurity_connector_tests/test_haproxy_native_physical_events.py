@@ -25,6 +25,7 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_write_optional_late_event",
             "haproxy_modsecurity_htx_is_optional_late_event",
             "haproxy_modsecurity_htx_record_event_failure",
+            "haproxy_modsecurity_htx_write_p4_matches_locked",
             "haproxy_modsecurity_htx_write_event",
             "haproxy_modsecurity_htx_error_phase",
             "haproxy_modsecurity_htx_append_data",
@@ -58,12 +59,48 @@ class NativePhysicalEvents(unittest.TestCase):
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
 static void ha_warning(const char *format, ...) { (void)format; }
 /* Product technical rendering is covered by existing binding tests. */
 int haproxy_modsecurity_error_event_write_checked(const haproxy_modsecurity_decision *d,
  const char *id, char *line, size_t size, msconnector_error *e) {
  (void)d; (void)id; (void)line; (void)size; (void)e; return 0;
+}
+/* Controlled binding seam: the real-engine fixture validates that this
+ * snapshot is available only after native P2 EOS. */
+static int p2_snapshot_valid;
+int haproxy_modsecurity_transaction_request_body_event(
+ const haproxy_modsecurity_transaction *tx, msconnector_event *event,
+ msconnector_error *error) {
+ (void)tx;
+ if (!p2_snapshot_valid) {
+   msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE, "incomplete P2", "fixture");
+   return 0;
+ }
+ msconnector_event_init(event);
+ event->meta.connector = "haproxy"; event->meta.integration_mode = "native-htx";
+ event->meta.transaction_id = "native-p2-original";
+ event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE"; event->meta.event = "phase_complete";
+ event->decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+ event->decision.status = MSCONNECTOR_STATUS_OK; event->decision.action = "allow";
+ event->flags.eos_seen = 1; event->body.bytes_seen = event->body.bytes_inspected = 31U;
+ return 1;
+}
+static int p4_fixture_matches;
+int haproxy_modsecurity_transaction_p4_match_event(
+ const haproxy_modsecurity_transaction *tx, size_t index, msconnector_event *event,
+ char *id, size_t capacity, msconnector_error *error) {
+ (void)tx; (void)error;
+ if (!p4_fixture_matches || index != 0U) { return 2; }
+ msconnector_event_init(event); snprintf(id, capacity, "1100399");
+ event->meta.connector = "haproxy"; event->meta.integration_mode = "native-htx";
+ event->meta.transaction_id = "native-p4-original";
+ event->meta.message_id = "MSCONN_EVENT_RULE_MATCHED"; event->meta.event = "rule_match";
+ event->decision.phase = MSCONNECTOR_PHASE_RESPONSE_BODY; event->decision.rule_id = id;
+ event->decision.status = MSCONNECTOR_STATUS_OK; event->decision.action = "allow";
+ event->decision.requested_action = "allow"; event->flags.eos_seen = 1;
+ return 1;
 }
 struct ist { char *ptr; size_t len; };
 typedef int (*haproxy_modsecurity_htx_append_body_chunk)(
@@ -238,7 +275,10 @@ int main(void) {
      assert(haproxy_modsecurity_htx_write_event(&recovered, &mandatory));
      assert(!recovered.lifecycle.fail_closed && cfg.events_error.code == MSCONNECTOR_ERROR_NONE);
      mandatory.disruptive = 0; mandatory.rule_id = 0;
+     p2_snapshot_valid = 1;
+     strcpy(recovered.lifecycle.transaction_id, "native-p2-original");
      assert(haproxy_modsecurity_htx_write_event(&recovered, &mandatory));
+     p2_snapshot_valid = 0;
      assert(!recovered.lifecycle.fail_closed && !ferror(cfg.events_file));
      sink_recovered = 0;
    } else {
@@ -298,6 +338,61 @@ int main(void) {
  assert(count == 32 && seen == 0xffffffffU);
  assert(msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
  assert(pthread_mutex_destroy(&cfg.events_lock) == 0);
+ for (int fault = 0; fault < 3; ++fault) {
+   struct haproxy_modsecurity_htx_filter_config p4cfg = {0};
+   struct haproxy_modsecurity_htx_filter_context p4ctx = {0};
+   haproxy_modsecurity_decision allow = {0}; allow.phase = 4; allow.status = 200;
+   p4cfg.events_path = "p4-configured"; p4cfg.events_file = fopen("p4-physical.jsonl", "w+");
+   assert(p4cfg.events_file != NULL && pthread_mutex_init(&p4cfg.events_lock, NULL) == 0);
+   p4cfg.events_lock_initialized = 1; p4ctx.config = &p4cfg;
+   strcpy(p4ctx.lifecycle.transaction_id, "native-p4-original");
+   p4_fixture_matches = fault != 1;
+   if (fault == 2) { assert(setvbuf(p4cfg.events_file, NULL, _IONBF, 0U) == 0 && close(fileno(p4cfg.events_file)) == 0); }
+   if (fault != 2) {
+     assert(haproxy_modsecurity_htx_write_event(&p4ctx, &allow) && !p4ctx.lifecycle.fail_closed);
+     rewind(p4cfg.events_file);
+     if (fault == 0) {
+       assert(fgets(line, sizeof(line), p4cfg.events_file) && strstr(line, "1100399") && strstr(line, "rule_match"));
+     }
+     assert(!fgets(line, sizeof(line), p4cfg.events_file));
+   } else {
+     assert(!haproxy_modsecurity_htx_write_event(&p4ctx, &allow) && p4ctx.lifecycle.fail_closed);
+     assert(!haproxy_modsecurity_htx_write_event(&p4ctx, &allow));
+   }
+   msconnector_error close_error; msconnector_error_init(&close_error);
+   (void)msconnector_event_file_close(&p4cfg.events_file, &close_error);
+   assert(pthread_mutex_destroy(&p4cfg.events_lock) == 0);
+ }
+ p4_fixture_matches = 0;
+ for (int fault = 0; fault < 4; ++fault) {
+   struct haproxy_modsecurity_htx_filter_config p2cfg = {0};
+   struct haproxy_modsecurity_htx_filter_context p2ctx = {0};
+   haproxy_modsecurity_decision allow = {0};
+   p2cfg.events_path = "p2-configured"; p2cfg.events_file = fopen("p2-physical.jsonl", "w+");
+   assert(p2cfg.events_file != NULL && pthread_mutex_init(&p2cfg.events_lock, NULL) == 0);
+   p2cfg.events_lock_initialized = 1; p2ctx.config = &p2cfg;
+   strcpy(p2ctx.lifecycle.transaction_id, fault == 2 ? "foreign" : "native-p2-original");
+   allow.phase = 2; allow.status = 200; strcpy(allow.action, "pass");
+   p2_snapshot_valid = fault != 1;
+   if (fault == 3) {
+     assert(setvbuf(p2cfg.events_file, NULL, _IONBF, 0U) == 0);
+     assert(close(fileno(p2cfg.events_file)) == 0);
+   }
+   if (fault == 0) {
+     assert(haproxy_modsecurity_htx_write_event(&p2ctx, &allow));
+     rewind(p2cfg.events_file); assert(fgets(line, sizeof(line), p2cfg.events_file));
+     assert(strstr(line, "\"phase\":\"request_body\"") && strstr(line, "\"eos_seen\":true"));
+     assert(strstr(line, "\"body_bytes_seen\":31") && strstr(line, "\"body_bytes_inspected\":31"));
+     assert(strstr(line, "\"status\":\"ok\"") && !fgets(line, sizeof(line), p2cfg.events_file));
+   } else {
+     assert(!haproxy_modsecurity_htx_write_event(&p2ctx, &allow));
+     assert(p2ctx.lifecycle.fail_closed && p2cfg.events_error.code != MSCONNECTOR_ERROR_NONE);
+     assert(!haproxy_modsecurity_htx_write_event(&p2ctx, &allow));
+   }
+   msconnector_error close_error; msconnector_error_init(&close_error);
+   (void)msconnector_event_file_close(&p2cfg.events_file, &close_error);
+   assert(pthread_mutex_destroy(&p2cfg.events_lock) == 0);
+ }
  return 0;
 }
 '''

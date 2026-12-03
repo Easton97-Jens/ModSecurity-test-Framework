@@ -1083,3 +1083,39 @@ func assertCrossTransportCapacityRejected(
 		t.Fatalf("cross-transport excess stream error = %v, want ResourceExhausted", err)
 	}
 }
+
+// v3 must reject old listeners before they can omit native Reject metadata.
+// This observer does not claim a host action for typed native limits.
+func TestProtocolV3RejectsOlderPeerAndUnsupportedNativeLimit(t *testing.T) {
+	for _, oldPeer := range []bool{true, false} {
+		left, right := net.Pipe()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			defer right.Close()
+			request := make([]byte, frameSize)
+			if _, err := io.ReadFull(right, request); err != nil {
+				return
+			}
+			frame := make([]byte, frameSize+12)
+			copy(frame, "MRC1")
+			frame[4], frame[5] = protocolVersion, resultOpcode
+			if oldPeer {
+				frame[4] = 2
+			}
+			binary.BigEndian.PutUint32(frame[8:], 12)
+			frame[12], frame[14] = opResponseEOS, decisionDeny
+			binary.BigEndian.PutUint16(frame[16:], 403)
+			if !oldPeer {
+				frame[15] = 1
+			}
+			_, _ = right.Write(frame)
+		}()
+		c := &client{conn: left, timeout: time.Second}
+		if _, err := c.call(opResponseEOS, nil); err == nil {
+			t.Fatalf("accepted incompatible peer or unsupported native Reject (oldPeer=%v)", oldPeer)
+		}
+		_ = left.Close()
+		<-done
+	}
+}

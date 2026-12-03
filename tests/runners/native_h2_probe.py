@@ -160,6 +160,7 @@ class WireClient:
             self.socket.sendall(frame(0, 1, stream, body))
         self.sent.append({"stream_id": stream, "path": path, "transaction_id": transaction,
                           "method": method or ("POST" if body else "GET"), "body_bytes": len(body),
+                          "body_sha256": hashlib.sha256(body).hexdigest(), "phase1_marker": phase1,
                           "monotonic_ns": time.monotonic_ns()})
 
     def _headers(self, kind, flags, stream, payload):

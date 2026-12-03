@@ -1,4 +1,4 @@
-"""Receipt admission reopens original H1 proof without lifecycle promotion."""
+"""Receipt admission reopens original H1 proof before canonical native mapping."""
 from __future__ import annotations
 
 import copy
@@ -59,19 +59,63 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
             root = Path(directory)
             ids, selected, _, _ = self.make_originals(root)
             result = self.admit(root, ids, selected, PROOF.PREPARED.digest(root / "h1-observer.json"))
-            self.assertEqual(result["status"], "NOT_EXECUTED")
-            self.assertEqual(result["canonical_import"], "NOT_EXECUTED")
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["canonical_import"], "PASS")
             self.assertEqual(result["producer_identity"], "test_only_observer")
             self.assertEqual(result["source_identities"], ids)
             self.assertEqual(set(result["measured_obligations"]), {
                 "phase1_deny_with_legitimate_control", "phase2_deny_with_legitimate_control",
                 "phase3_same_transaction_companion_join", "phase4_safe_same_transaction_companion_join",
-                "phase4_off_same_transaction_companion_join"})
-            self.assertEqual(set(result["pending_obligations"]), set(admission.PENDING_OBLIGATIONS))
-            self.assertTrue(all(value == "NOT_EXECUTED" for value in result["pending_obligations"].values()))
+                "phase4_off_same_transaction_companion_join",
+                "phase4_strict_same_transaction_companion_join", "phase4_reject_same_transaction_companion_join"})
+            self.assertEqual(result["pending_obligations"], {})
+            self.assertEqual(set(result["canonical_cases"]), set(admission.CANONICAL_CASES))
+            strict = result["canonical_cases"]["phase4_deny_after_commit_abort_strict"]
+            self.assertEqual(strict["native_event_fields"], [])
+            self.assertIs(strict["verified_evidence_fields"]["native_terminal_action"], True)
+            self.assertTrue(strict["verified_evidence_origins"]["native_terminal_action"]["artifact"].endswith("native.log"))
             self.assertIs(result["measured_obligations"]["phase4_safe_same_transaction_companion_join"]
                           ["first_byte_before_eos"], True)
             self.assertNotIn("first_byte_before_eos", result["pending_obligations"])
+
+    def test_alternate_native_contract_is_closed_and_requires_every_original_dimension(self):
+        catalog = json.loads((test_root() / "tests/cases/no-crs-baseline/catalog.json").read_bytes())
+        cases = {case["case_id"]: case for case in catalog["cases"]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, _, _ = self.make_originals(root)
+            result = self.admit(root, ids, selected, PROOF.PREPARED.digest(root / "h1-observer.json"))
+            for case_id, facts in result["canonical_cases"].items():
+                self.assertEqual(admission.canonical_case_contract_errors(case_id, facts, cases[case_id]), [])
+                for field in facts["verified_evidence_fields"]:
+                    changed = copy.deepcopy(facts)
+                    changed["verified_evidence_fields"][field] = False
+                    with self.subTest(case_id=case_id, missing=field):
+                        self.assertTrue(admission.canonical_case_contract_errors(case_id, changed, cases[case_id]))
+                changed_case = copy.deepcopy(cases[case_id])
+                changed_case["haproxy_spop_h1_invocation"]["source_role"] = "foreign"
+                self.assertTrue(admission.canonical_case_contract_errors(case_id, facts, changed_case))
+                changed_case = copy.deepcopy(cases[case_id])
+                changed_case["expected_result"] = "allow"
+                if case_id != "allow_without_marker":
+                    self.assertTrue(admission.canonical_case_contract_errors(case_id, facts, changed_case))
+
+    def test_resealed_terminal_wire_or_missing_native_action_cannot_be_imported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            for case in ("phase4_strict", "phase4_reject"):
+                raw = originals[case]
+                body, _, framing, declared = PROOF.terminal_entity(raw["response-0.bin"])
+                complete = raw["response-0.bin"] + (b"0\r\n\r\n" if framing == "chunked" else b"x" * (declared - len(body)))
+                client = json.loads(raw["client.json"])
+                client["requests"][0]["response_sha256"] = PROOF.digest(complete)
+                controls = [{"native.log": raw["native.log"].replace(b"abort_connection", b"log_only")},
+                            {"response-0.bin": complete, "client.json": encoded(client)}]
+                for changes in controls:
+                    sha = self.seal(root, receipt, {**originals, case: {**raw, **changes}})
+                    with self.subTest(case=case, changed=list(changes)), self.assertRaises(ValueError):
+                        self.admit(root, ids, selected, sha)
 
     def test_resealed_off_terminal_host_action_cannot_be_admitted(self):
         with tempfile.TemporaryDirectory() as directory:

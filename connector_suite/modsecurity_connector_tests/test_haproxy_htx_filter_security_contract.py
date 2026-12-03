@@ -3,7 +3,11 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -211,6 +215,211 @@ class HAProxyHTXFilterSecurityContractTest(unittest.TestCase):
         dispatch = _function_body("haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed")
         self.assertIn("haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx, stage);", dispatch)
 
+
+
+COMPANION_CLEANUP_PRELUDE = r"""
+#define _POSIX_C_SOURCE 200809L
+#include <assert.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+#include "common/runtime/response_companion_client.h"
+#include "msconnector/config.h"
+#include "msconnector/late_intervention.h"
+
+struct stream { struct { int status; } *txn; };
+struct filter { void *conf; };
+struct http_msg { void *chn; };
+struct haproxy_modsecurity_htx_filter_config { msconnector_config common_config; };
+struct haproxy_modsecurity_htx_filter_context {
+    struct { int disabled; int fail_closed; char transaction_id[64]; } lifecycle;
+    struct { int finished; int headers_seen; } response;
+    struct { msconnector_response_companion_client client; int terminal; int terminal_result; } companion;
+};
+#define FLT_CONF(filter) ((filter)->conf)
+static int clean_logs, technical_errors, aborts, unregisters;
+static void ha_warning(const char *format, ...) {
+    assert(strstr(format, "phase-4") != NULL);
+    ++clean_logs;
+}
+static msconnector_response_companion_cancel_cause
+haproxy_modsecurity_htx_companion_cancel_cause_from_error(const msconnector_error *error) {
+    (void)error;
+    return MSCONNECTOR_RESPONSE_COMPANION_CANCEL_CONNECTOR_ERROR;
+}
+"""
+
+COMPANION_CLEANUP_STUBS = r"""
+static void haproxy_modsecurity_htx_abort_context(struct haproxy_modsecurity_htx_filter_context *ctx) {
+    (void)haproxy_modsecurity_htx_companion_cancel_and_close(ctx, NULL);
+    ctx->lifecycle.disabled = 1;
+}
+static void haproxy_modsecurity_htx_abort_response_stream(struct stream *s) {
+    (void)s;
+    ++aborts;
+}
+static void unregister_data_filter(struct stream *s, void *channel, struct filter *filter) {
+    (void)s; (void)channel; (void)filter;
+    ++unregisters;
+}
+static void haproxy_modsecurity_htx_fail_closed_postcommit(struct stream *s,
+    struct haproxy_modsecurity_htx_filter_context *ctx, const char *stage) {
+    assert(strcmp(stage, "response-companion terminal cleanup") == 0);
+    ++technical_errors;
+    ctx->lifecycle.fail_closed = 1;
+    haproxy_modsecurity_htx_abort_context(ctx);
+    haproxy_modsecurity_htx_abort_response_stream(s);
+}
+static int haproxy_modsecurity_htx_companion_record_terminal_outcome(
+    struct haproxy_modsecurity_htx_filter_context *ctx, msconnector_decision_action action,
+    int status, int aborted, int record) {
+    (void)ctx; (void)action; (void)status; (void)aborted; (void)record;
+    assert(!"Strict/Reject must never fabricate OUTCOME");
+    return 0;
+}
+"""
+
+COMPANION_CLEANUP_FIXTURE = r"""
+struct peer { int fd; int failure; int native_limit; int releases; };
+static void write_all(int fd, const unsigned char *data, size_t size) {
+    while (size != 0U) {
+        ssize_t count = send(fd, data, size, MSG_NOSIGNAL);
+        assert(count > 0);
+        data += count; size -= (size_t)count;
+    }
+}
+static void read_frame(int fd, unsigned char opcode) {
+    unsigned char frame[12];
+    size_t offset = 0;
+    while (offset != sizeof(frame)) {
+        ssize_t count = recv(fd, frame + offset, sizeof(frame) - offset, 0);
+        assert(count > 0); offset += (size_t)count;
+    }
+    assert(memcmp(frame, "MRC1", 4) == 0);
+    assert(frame[4] == MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION);
+    assert(frame[5] == opcode && frame[8] == 0 && frame[9] == 0 && frame[10] == 0 && frame[11] == 0);
+}
+static void reply(struct peer *peer, unsigned char opcode) {
+    unsigned char frame[31] = {0};
+    int rule_size = opcode == 4 && !peer->native_limit ? 7 : 0;
+    memcpy(frame, "MRC1", 4);
+    frame[4] = MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION;
+    frame[5] = 128;
+    frame[11] = (unsigned char)(12 + rule_size);
+    frame[12] = opcode;
+    frame[14] = opcode == 4 ? MSCONNECTOR_DECISION_KIND_DENY : MSCONNECTOR_DECISION_KIND_ERROR;
+    if (opcode == 4) {
+        frame[15] = (unsigned char)peer->native_limit;
+        frame[16] = 1; frame[17] = 147; /* 403 */
+        frame[23] = (unsigned char)rule_size;
+        if (rule_size) memcpy(frame + 24, "1100301", 7);
+    } else if (peer->failure == 1) {
+        frame[13] = 1;
+        frame[19] = MSCONNECTOR_ERROR_INTERNAL;
+    }
+    write_all(peer->fd, frame, 24U + (size_t)rule_size);
+}
+static void *peer_main(void *argument) {
+    struct peer *peer = argument;
+    unsigned char extra;
+    read_frame(peer->fd, 4);
+    reply(peer, 4);
+    read_frame(peer->fd, 7);
+    ++peer->releases;
+    if (peer->failure == 2) {
+        const struct timespec delay = {0, 100000000L};
+        assert(nanosleep(&delay, NULL) == 0);
+    } else {
+        reply(peer, 7);
+    }
+    /* The EOS RELEASE is unique; no inferred OUTCOME, retry or CANCEL. */
+    assert(recv(peer->fd, &extra, 1, 0) == 0);
+    assert(close(peer->fd) == 0);
+    return NULL;
+}
+int main(void) {
+    for (int native_limit = 0; native_limit < 2; ++native_limit) {
+        for (int failure = 0; failure < 3; ++failure) {
+            int sockets[2];
+            pthread_t thread;
+            struct peer peer = {.failure = failure, .native_limit = native_limit};
+            struct haproxy_modsecurity_htx_filter_context ctx = {0};
+            struct haproxy_modsecurity_htx_filter_config config = {0};
+            struct filter filter = {.conf = &config};
+            struct stream stream = {0};
+            struct http_msg message = {0};
+            assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+            peer.fd = sockets[1];
+            ctx.companion.client.socket_fd = sockets[0];
+            ctx.companion.client.timeout_ms = failure == 2 ? 20U : 1000U;
+            ctx.companion.client.opened = ctx.companion.client.claimed = 1;
+            ctx.companion.client.response_headers = ctx.companion.client.committed = 1;
+            ctx.response.headers_seen = 1;
+            strcpy(ctx.lifecycle.transaction_id, "native-cleanup-test");
+            config.common_config.phase4_mode = native_limit ? MSCONNECTOR_PHASE4_MODE_SAFE : MSCONNECTOR_PHASE4_MODE_STRICT;
+            clean_logs = technical_errors = aborts = unregisters = 0;
+            assert(pthread_create(&thread, NULL, peer_main, &peer) == 0);
+            assert(haproxy_modsecurity_htx_finish_companion_response(&stream, &filter, &message, &ctx) == -1);
+            assert(pthread_join(thread, NULL) == 0);
+            assert(peer.releases == 1);
+            assert(ctx.companion.terminal == 1 && ctx.companion.terminal_result == (failure == 0));
+            assert(ctx.companion.client.closed && ctx.companion.client.socket_fd == -1);
+            assert(clean_logs == (failure == 0) && technical_errors == (failure != 0));
+            assert(ctx.lifecycle.fail_closed && aborts == 1 && unregisters == 1);
+        }
+    }
+    puts("Strict/Reject native EOS cleanup: PASS (success, RELEASE rejection, timeout)");
+    return 0;
+}
+"""
+
+class HAProxyCompanionTerminalCleanupTest(unittest.TestCase):
+    def test_strict_and_native_reject_require_successful_release(self) -> None:
+        compiler = shutil.which(os.environ.get("CC", "cc"))
+        self.assertIsNotNone(compiler, "C compiler required")
+        output_root = Path(os.environ["RUNNER_TEMP"])
+        output_root.mkdir(parents=True, exist_ok=True)
+        def definition(name: str) -> str:
+            # HTX definitions use a column-zero closing brace; comments can
+            # separate the next function from the source-contract regex.
+            return _function_body(name).split("\n}\n", 1)[0] + "\n}\n"
+        pieces = [COMPANION_CLEANUP_PRELUDE]
+        pieces.extend(definition(name) for name in (
+            "haproxy_modsecurity_htx_companion_result_reset",
+            "haproxy_modsecurity_htx_companion_cancel_and_close",
+        ))
+        pieces.append(COMPANION_CLEANUP_STUBS)
+        pieces.extend(definition(name) for name in (
+            "haproxy_modsecurity_htx_companion_result_is_forwardable",
+            "haproxy_modsecurity_htx_report_companion_intervention",
+            "haproxy_modsecurity_htx_finish_companion_response",
+        ))
+        pieces.append(COMPANION_CLEANUP_FIXTURE)
+        with tempfile.TemporaryDirectory(prefix="h1-cleanup-", dir=output_root) as directory:
+            temporary = Path(directory)
+            source = temporary / "cleanup.c"
+            binary = temporary / "cleanup"
+            source.write_text("\n".join(pieces), encoding="utf-8")
+            command = [compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
+                       "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                       "-I", str(ROOT), "-I", str(ROOT / "common/include"), str(source)]
+            command.extend(str(ROOT / path) for path in (
+                "common/runtime/response_companion_client.c", "common/src/error.c",
+                "common/src/decision.c", "common/src/decision_action.c",
+                "common/src/intervention.c", "common/src/block_statuses.c",
+                "common/src/http_status.c", "common/src/late_intervention.c",
+            ))
+            command.extend(["-o", str(binary)])
+            compiled = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            completed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertIn("Strict/Reject native EOS cleanup: PASS", completed.stdout)
 
 
 # Parent default discovery uses the one admitted active-case inventory.
