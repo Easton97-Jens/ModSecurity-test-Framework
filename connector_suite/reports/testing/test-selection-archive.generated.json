@@ -8770,7 +8770,7 @@
         "modsecurity_connector_tests.test_nginx_error_page_intervention.NginxErrorPageInterventionTests.test_native_error_remains_fail_closed_without_a_success_event"
       ],
       "source": "tests/test_nginx_error_page_intervention.py",
-      "source_sha256": "92c8fea2d750d4a46fd612a3b11f931ce85a3b0bff6313abb529680261473656"
+      "source_sha256": "58988ed966816081d206a91db759c118b242a6eb538192833ee7e4224714455e"
     },
     {
       "contains_selected_definitions": [],
@@ -9454,7 +9454,7 @@
         "modsecurity_connector_tests.test_nginx_p1_completion_source.P1CompletionSourceTests.test_missing_or_failed_request_sink_does_not_change_enforcement"
       ],
       "source": "tests/test_nginx_p1_completion_source.py",
-      "source_sha256": "b37159c4dd91335759852e1bd92520a363220880ba82a104271aa9b5961089b9"
+      "source_sha256": "c5b38272e437225d2dc82691eff98328997df6d5498f673492c66976bf047fe5"
     },
     {
       "contains_selected_definitions": [],

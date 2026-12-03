@@ -21,6 +21,7 @@ Two Framework checks reject this Parent:
 
 - `check-nginx-common-adoption.py` admits exactly one return before the mapper, the `500` for a missing context.
 - `test_nginx_request_native_results.py` compiles the real request-body functions against its own types. The fixture does not know the new members or the two new calls, so it fails to compile.
+- `test_nginx_p1_completion_source.py` and the B09 regression in `test_nginx_error_page_intervention.py` compile request functions as well. They miss the evidence member, the 431 macro and the completion seam.
 
 ## Affected components and security boundaries
 
@@ -46,7 +47,7 @@ The change touches the NGINX Common adoption check, its checker tests and the re
   - a different status value;
   - a second block;
   - a block after the mapper.
-- The fixture compiles against both Parent layouts. Its evidence cases run only when the Parent records the evidence.
+- The fixtures compile against both Parent layouts. The evidence cases run only when the Parent records the evidence.
 
 ## Alternatives considered
 
@@ -69,6 +70,8 @@ The change touches the NGINX Common adoption check, its checker tests and the re
 - `connector_suite/modsecurity_connector_ci/checks/connectors/nginx/check-nginx-common-adoption.py`
 - `connector_suite/modsecurity_connector_tests/test_nginx_common_adoption.py` (2 new tests, 7 rejection subtests)
 - `connector_suite/modsecurity_connector_tests/test_nginx_request_native_results.py` (3 new tests)
+- `connector_suite/modsecurity_connector_tests/test_nginx_p1_completion_source.py`: evidence member; the 431 macro is copied from the Parent's `access.c` when present
+- `connector_suite/modsecurity_connector_tests/test_nginx_error_page_intervention.py`: external completion seam for the B09 regression
 - `connector_suite/config/testing/active-cases.json`: source digest of the fixture test; `test-selection-archive.generated.json` regenerated.
 
 ## Commands and results

@@ -8,6 +8,7 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -53,6 +54,7 @@ typedef struct {
     char last_intervention_rule_id[64];
     ngx_str_t event_transaction_id;
     void *modsec_transaction;
+    struct { uint64_t append_calls; size_t bytes_retained; unsigned zero_append:1; } request_body_evidence;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method, *uri, *content_type; } ngx_http_modsecurity_event_request_metadata_t;
 typedef enum { MSCONNECTOR_NGINX_INTERVENTION_FAILURE, MSCONNECTOR_NGINX_INTERVENTION_BYPASS, MSCONNECTOR_NGINX_INTERVENTION_ACTIVE, MSCONNECTOR_NGINX_INTERVENTION_ALLOW } msconnector_nginx_intervention_disposition;
@@ -183,8 +185,13 @@ class P1CompletionSourceTests(unittest.TestCase):
             selections.append((access, "static void", "ngx_http_modsecurity_request_completion_log_event"))
         selections.append((access, "static ngx_int_t", "ngx_http_modsecurity_process_request_headers"))
         functions = "\n".join(kind + "\n" + function_definition(source, name) for source, kind, name in selections)
+        # The request error classifier may use access.c's own status macros.
+        macros = "".join(
+            line + "\n" for line in access.splitlines()
+            if re.match(r"#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE\s", line)
+        )
         fixture = directory / "p1.c"
-        fixture.write_text(PREAMBLE + PROVENANCE_SEAM + include + functions + MAIN)
+        fixture.write_text(PREAMBLE + macros + PROVENANCE_SEAM + include + functions + MAIN)
         cls.binary = directory / "p1"
         command = compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", str(native), "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), str(fixture)]
         command += [str(source_path('common/src', root=ROOT) / name) for name in ("transaction_state.c", "decision_action.c", "intervention.c", "block_statuses.c", "http_status.c", "late_intervention.c", "event.c", "event_jsonl.c", "json_escape.c", "status.c")]

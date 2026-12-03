@@ -565,6 +565,18 @@ static void ngx_http_modsecurity_request_completion_log_event(
     ++completion_calls;
     completion_native_result = result;
 }
+/* Optional native P2 completion evidence. A Parent without it never calls
+ * this seam, so it stays external to avoid an unused-function error. */
+void ngx_http_modsecurity_request_body_completion_log_event(
+    ngx_http_request_t *r, const ngx_http_modsecurity_ctx_t *ctx,
+    const ngx_http_modsecurity_conf_t *mcf, int native, int intervention)
+{
+    (void)r;
+    (void)ctx;
+    (void)mcf;
+    (void)native;
+    (void)intervention;
+}
 static int p2_result(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, ngx_http_modsecurity_conf_t *mcf)
 {

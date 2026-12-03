@@ -21,6 +21,7 @@ Zwei Framework-Prüfungen lehnen diesen Parent ab:
 
 - `check-nginx-common-adoption.py` lässt vor dem Mapper genau eine Rückgabe zu, nämlich `500` bei fehlendem Kontext.
 - `test_nginx_request_native_results.py` kompiliert die echten Request-Body-Funktionen gegen eigene Typen. Die Fixture kennt die neuen Member und die zwei neuen Aufrufe nicht und lässt sich deshalb nicht übersetzen.
+- `test_nginx_p1_completion_source.py` und die B09-Regression in `test_nginx_error_page_intervention.py` kompilieren ebenfalls Request-Funktionen. Ihnen fehlen das Evidenzfeld, das 431-Makro und die Abschluss-Nahtstelle.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
@@ -46,7 +47,7 @@ Die Änderung betrifft die NGINX-Common-Adoptionsprüfung, ihre Checker-Tests un
   - ein anderer Statuswert;
   - ein zweiter Block;
   - ein Block nach dem Mapper.
-- Die Fixture übersetzt mit beiden Parent-Ständen. Ihre Evidenzfälle laufen nur, wenn der Parent die Evidenz erfasst.
+- Die Fixtures übersetzen mit beiden Parent-Ständen. Die Evidenzfälle laufen nur, wenn der Parent die Evidenz erfasst.
 
 ## Untersuchte Alternativen
 
@@ -69,6 +70,8 @@ Die Änderung betrifft die NGINX-Common-Adoptionsprüfung, ihre Checker-Tests un
 - `connector_suite/modsecurity_connector_ci/checks/connectors/nginx/check-nginx-common-adoption.py`
 - `connector_suite/modsecurity_connector_tests/test_nginx_common_adoption.py` (2 neue Tests, 7 Ablehnungs-Subtests)
 - `connector_suite/modsecurity_connector_tests/test_nginx_request_native_results.py` (3 neue Tests)
+- `connector_suite/modsecurity_connector_tests/test_nginx_p1_completion_source.py`: Evidenzfeld; das 431-Makro wird aus `access.c` des Parents übernommen, falls vorhanden
+- `connector_suite/modsecurity_connector_tests/test_nginx_error_page_intervention.py`: externe Abschluss-Nahtstelle für die B09-Regression
 - `connector_suite/config/testing/active-cases.json`: Quell-Digest des Fixture-Tests; `test-selection-archive.generated.json` neu erzeugt.
 
 ## Befehle und Ergebnisse
