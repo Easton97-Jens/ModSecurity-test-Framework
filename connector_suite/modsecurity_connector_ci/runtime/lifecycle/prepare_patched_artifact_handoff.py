@@ -32,6 +32,8 @@ CONTRACT = {
 }
 CORE_MANIFEST_LABEL = "core manifest"
 HOST_MANIFEST_LABEL = "host manifest"
+PARENT_PATH_LABEL = "parent path"
+TRUSTED_STICKY_ANCESTOR_COMPONENTS = frozenset({("/", "tmp"), ("/", "var", "tmp")})
 
 
 class HandoffError(RuntimeError):
@@ -71,7 +73,9 @@ def single_component(value: str, label: str) -> str:
 def trusted_sticky_parent(candidate: Path, path: Path, details: os.stat_result) -> bool:
     """Allow only the root-owned operating-system temporary namespace parents."""
 
-    return (candidate != path and candidate in {Path("/tmp"), Path("/var/tmp")}
+    # Match the complete lexical ancestor identity; a basename or prefix match
+    # would admit arbitrary writable directories elsewhere in the tree.
+    return (candidate != path and candidate.parts in TRUSTED_STICKY_ANCESTOR_COMPONENTS
             and details.st_uid == 0 and bool(details.st_mode & stat.S_ISVTX))
 
 
@@ -117,10 +121,10 @@ def file_identity(details: os.stat_result) -> tuple[int, ...]:
 def open_parent(path: Path) -> int:
     """Walk parent directories by descriptors without following symlinks."""
 
-    path = absolute_path(path, "parent path")
+    path = absolute_path(path, PARENT_PATH_LABEL)
     descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
-        verify_path_component(Path("/"), path, os.fstat(descriptor), "parent path")
+        verify_path_component(Path("/"), path, os.fstat(descriptor), PARENT_PATH_LABEL)
         current = Path("/")
         for component in path.parent.parts[1:]:
             component = single_component(component, "parent path component")
@@ -128,7 +132,7 @@ def open_parent(path: Path) -> int:
             next_descriptor = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
                                       dir_fd=descriptor)
             try:
-                verify_path_component(current, path, os.fstat(next_descriptor), "parent path")
+                verify_path_component(current, path, os.fstat(next_descriptor), PARENT_PATH_LABEL)
             except BaseException:
                 os.close(next_descriptor)
                 raise

@@ -32,11 +32,11 @@ The Stock exporter writes a bounded review package with review.json, checksums.j
 
 ## Changed files and tests
 
-The two helpers and their focused test modules are under connector_suite; the paired Lighttpd build README explains invocation and limits. The generated specialist test archive was refreshed through its checked-in generator for the new on-demand definitions. On the integrated Framework worktree, 22 Stock tests and 16 patched handoff tests passed separately after path-hardening changes. The patched helper also validated an existing native build on the earlier exact Parent/Framework pair 7c498c19/3d7ac066, with all runtime and canonical flags false. This historical diagnostic does not establish a current-head host result.
+The two helpers and their focused test modules are under connector_suite; the paired Lighttpd build README explains invocation and limits. The generated specialist test archive was refreshed through its checked-in generator for the new on-demand definitions. On the integrated Framework worktree, 22 Stock tests and 18 patched handoff tests passed separately after path-hardening changes. The patched helper also validated an existing native build on the earlier exact Parent/Framework pair 7c498c19/3d7ac066, with all runtime and canonical flags false. This historical diagnostic does not establish a current-head host result.
 
 ## Commands and results
 
-The integrated Framework worktree ran the Stock review unittest module (22 tests, PASS) and patched handoff unittest module (16 tests, PASS). The checked-in test archive generator refreshed the retained on-demand definition list after CI detected stale generated output. A prior exact native build was accepted only for the patched diagnostic snapshot; no host was started.
+The integrated Framework worktree ran the Stock review unittest module (22 tests, PASS) and patched handoff unittest module (18 tests, PASS). The checked-in test archive generator refreshed the retained on-demand definition list after CI detected stale generated output. Full Framework lint and documentation checks passed on the prior PR head. A prior exact native build was accepted only for the patched diagnostic snapshot; no host was started.
 
 ## Security impact
 
@@ -48,7 +48,7 @@ No host is started by either helper. Stock still requires an independent operato
 
 ## Checks not run
 
-A positive Stock export on the new committed Parent/Framework pair, hosted CI and SonarCloud on a final PR head remain to be checked by the coordinating task. Local Sonar is suspended by user instruction; no complete local code-quality analysis is claimed. The helpers' same-UID input replacement limit is explicit.
+A positive Stock export on the new committed Parent/Framework pair, hosted CI and SonarCloud on a final PR head remain to be checked by the coordinating task. The restored Sonar SSH bridge was used for bundled Secrets scans; no complete local code-quality analysis is claimed. The helpers' same-UID input replacement limit is explicit.
 
 ## Limitations and residual risk
 
@@ -56,4 +56,4 @@ The independently issued Stock attestation and the protected patched P1–P4 run
 
 ## Final diff and review status
 
-Focused source and trust-boundary review found one nested-repository-root gap in the patched helper; it was corrected and its negative test passed. The first PR analysis exposed a stale generated archive and maintainability/path-sink findings; source and tests were revised without relaxing the private-path checks. The final paired diff, documentation checks and delivery status are retained by the coordinating task. No canonical Lighttpd acceptance or master integration is claimed here.
+Focused source and trust-boundary review found one nested-repository-root gap in the patched helper; it was corrected and its negative test passed. The first PR analysis exposed a stale generated archive and maintainability/path-sink findings. The second PR analysis left five new issues: two Stock path-traversal signals, two temporary-ancestor warnings and one duplicated label. The latter three prompted an exact-component sticky-ancestor policy and a shared label, with two new negative tests. Independent source review found no reachable CLI traversal through the two Stock sinks; those scanner issues remain open pending formal disposition. No private-path check was relaxed. The final paired diff, documentation checks and delivery status are retained by the coordinating task. No canonical Lighttpd acceptance or master integration is claimed here.

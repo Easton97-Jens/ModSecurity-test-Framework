@@ -32,11 +32,11 @@ Der Stock-Exporter schreibt ein begrenztes Prüfpaket aus review.json, checksums
 
 ## Geänderte Dateien und Tests
 
-Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das gepaarte Lighttpd-Build-README beschreibt Aufruf und Grenzen. Das generierte Spezialtestarchiv wurde über seinen geprüften Generator für die neuen On-Demand-Definitionen aktualisiert. Im integrierten Framework-Worktree bestanden nach den Pfadhärtungen 22 Stock- und 16 gepatchte Handoff-Tests getrennt. Der gepatchte Helfer validierte außerdem einen bestehenden nativen Build auf dem älteren exakten Parent-/Framework-Paar 7c498c19/3d7ac066; sämtliche Runtime- und Abnahmeflags blieben false. Diese historische Diagnose begründet keinen aktuellen Hostnachweis.
+Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das gepaarte Lighttpd-Build-README beschreibt Aufruf und Grenzen. Das generierte Spezialtestarchiv wurde über seinen geprüften Generator für die neuen On-Demand-Definitionen aktualisiert. Im integrierten Framework-Worktree bestanden nach den Pfadhärtungen 22 Stock- und 18 gepatchte Handoff-Tests getrennt. Der gepatchte Helfer validierte außerdem einen bestehenden nativen Build auf dem älteren exakten Parent-/Framework-Paar 7c498c19/3d7ac066; sämtliche Runtime- und Abnahmeflags blieben false. Diese historische Diagnose begründet keinen aktuellen Hostnachweis.
 
 ## Befehle und Ergebnisse
 
-Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (22 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (16 Tests, PASS). Der geprüfte Testarchiv-Generator aktualisierte nach dem CI-Befund die erhaltene On-Demand-Definitionsliste. Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
+Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (22 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (18 Tests, PASS). Der geprüfte Testarchiv-Generator aktualisierte nach dem CI-Befund die erhaltene On-Demand-Definitionsliste. Vollständiger Framework-Lint und Dokumentationsprüfungen bestanden auf dem vorigen PR-Head. Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
 
 ## Sicherheitsauswirkung
 
@@ -48,7 +48,7 @@ Keiner der Helfer startet einen Host. Stock braucht weiter eine unabhängige Bet
 
 ## Nicht ausgeführte Prüfungen
 
-Ein positiver Stock-Export auf dem neuen committeten Parent-/Framework-Paar, gehostete CI und SonarCloud auf dem endgültigen PR-Head sind noch durch die koordinierende Aufgabe zu prüfen. Lokales Sonar ist auf Nutzeranweisung ausgesetzt; eine vollständige lokale Codequalitätsanalyse wird nicht behauptet. Die Grenze gegen Artefaktaustausch durch denselben Benutzer bleibt ausdrücklich bestehen.
+Ein positiver Stock-Export auf dem neuen committeten Parent-/Framework-Paar, gehostete CI und SonarCloud auf dem endgültigen PR-Head sind noch durch die koordinierende Aufgabe zu prüfen. Die wiederhergestellte Sonar-SSH-Bridge wurde für gebündelte Secrets-Scans genutzt; eine vollständige lokale Codequalitätsanalyse wird nicht behauptet. Die Grenze gegen Artefaktaustausch durch denselben Benutzer bleibt ausdrücklich bestehen.
 
 ## Einschränkungen und Restrisiko
 
@@ -56,4 +56,4 @@ Die unabhängig ausgestellte Stock-Attestierung und der geschützte gepatchte P1
 
 ## Finaler Diff- und Review-Status
 
-Die fokussierte Quell- und Sicherheitsgrenzenprüfung fand eine Lücke bei verschachtelten Repositorywurzeln im gepatchten Helfer; sie wurde korrigiert, und der Negativtest bestand. Die erste PR-Analyse zeigte ein veraltetes generiertes Archiv sowie Wartbarkeits-/Pfad-Sink-Befunde; Quelle und Tests wurden ohne Lockerung der privaten Pfadprüfungen überarbeitet. Den finalen gepaarten Diff, Dokumentationsprüfungen und Lieferstatus hält die koordinierende Aufgabe fest. Eine kanonische Lighttpd-Abnahme oder Master-Integration wird hier nicht behauptet.
+Die fokussierte Quell- und Sicherheitsgrenzenprüfung fand eine Lücke bei verschachtelten Repositorywurzeln im gepatchten Helfer; sie wurde korrigiert, und der Negativtest bestand. Die erste PR-Analyse zeigte ein veraltetes generiertes Archiv sowie Wartbarkeits-/Pfad-Sink-Befunde. Die zweite PR-Analyse ließ fünf neue Issues offen: zwei Stock-Pfadtraversierungs-Signale, zwei Warnungen zu temporären Vorfahren und eine doppelte Bezeichnung. Die letzten drei führten zu einer exakten Komponentenprüfung für Sticky-Vorfahren und einer gemeinsamen Bezeichnung samt zwei neuen Negativtests. Eine unabhängige Quellprüfung fand keine erreichbare CLI-Traversierung durch die beiden Stock-Senken; die Scanner-Issues bleiben bis zur formalen Einordnung offen. Keine private Pfadprüfung wurde gelockert. Den finalen gepaarten Diff, Dokumentationsprüfungen und Lieferstatus hält die koordinierende Aufgabe fest. Eine kanonische Lighttpd-Abnahme oder Master-Integration wird hier nicht behauptet.

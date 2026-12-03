@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -218,6 +219,23 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
         for path in (Path("relative/output.json"), Path("/tmp/../tmp/output.json")):
             with self.subTest(path=path), self.assertRaisesRegex(handoff.HandoffError, "absolute path"):
                 handoff.open_parent(path)
+
+    def test_only_exact_root_owned_sticky_system_ancestors_are_trusted(self) -> None:
+        details = mock.Mock(st_uid=0, st_mode=stat.S_IFDIR | stat.S_ISVTX | 0o777)
+        for candidate in (Path("/tmp"), Path("/var/tmp")):
+            with self.subTest(candidate=candidate):
+                self.assertTrue(handoff.trusted_sticky_parent(candidate, candidate / "private/file", details))
+                self.assertFalse(handoff.trusted_sticky_parent(candidate, candidate, details))
+        for candidate in (Path("/tmp-other"), Path("/var/tmp/child"), Path("/other/tmp"), Path("tmp")):
+            with self.subTest(candidate=candidate):
+                self.assertFalse(handoff.trusted_sticky_parent(candidate, candidate / "file", details))
+
+    def test_system_ancestor_exception_requires_root_owner_and_sticky_bit(self) -> None:
+        for owner, mode in ((1000, stat.S_IFDIR | stat.S_ISVTX | 0o777),
+                            (0, stat.S_IFDIR | 0o777)):
+            details = mock.Mock(st_uid=owner, st_mode=mode)
+            with self.subTest(owner=owner, mode=mode), self.assertRaises(handoff.HandoffError):
+                handoff.verify_path_component(Path("/tmp"), Path("/tmp/private/file"), details, "artifact")
 
     def test_output_parent_swap_is_rejected(self) -> None:
         result = handoff.prepare_handoff(self.inputs)
