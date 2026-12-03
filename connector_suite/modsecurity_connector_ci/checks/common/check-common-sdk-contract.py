@@ -31,6 +31,14 @@ FORBIDDEN_INCLUDES = (
 )
 SERVER_TOKENS = ("nginx", "apache", "haproxy", "envoy", "traefik", "lighttpd")
 NON_INTEGRATION_TERMS = ("not integrate", "not imply", "future", "separately", "no connector")
+# A whole-line SPDX license identifier names a license (for example
+# Apache-2.0), not a server integration, so it is removed before the token
+# scan. Any other text on the line keeps the line in the scan.
+SPDX_LICENSE_LINE = re.compile(
+    r"^[ \t]*(?:/\*|\*|//|#)?[ \t]*SPDX-License-Identifier:[ \t]*[A-Za-z0-9.+-]+"
+    r"(?:[ \t]*\*/)?[ \t]*$",
+    re.MULTILINE,
+)
 SUCCESS_RETURN_LITERAL = "return 0"
 
 
@@ -152,10 +160,11 @@ for root in SEARCH_ROOTS:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
-        uncommented = text_without_comments(text).lower()
-        lowered = text.lower()
+        scan_text = SPDX_LICENSE_LINE.sub("", text)
+        uncommented = text_without_comments(scan_text).lower()
+        lowered = scan_text.lower()
         for token in FORBIDDEN_INCLUDES:
-            if token in lowered:
+            if token in text.lower():
                 fail(f"forbidden connector-specific include {token!r} in {path.relative_to(ROOT)}")
         for token in SERVER_TOKENS:
             if token in uncommented:
