@@ -2,11 +2,13 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import importlib.util
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = connector_root()
@@ -435,6 +437,162 @@ class HostRuntimeRecordTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as raised:
                 self.invoke_projection(root, result, manifest, output, summary)
             self.assertEqual(raised.exception.code, 2)
+
+
+class NginxHostRuntimeRecordTest(unittest.TestCase):
+    """Boundary fixtures exercise projection only, never produce runtime evidence."""
+
+    def fixture(self):
+        fixture_module = load_source(test_root() / "tests/no_crs/test_configtest_receipt.py")
+        fixture = fixture_module.ConfigtestReceiptTest()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        raw = fixture.with_native_startup()
+        record = fixture_module.no_crs.normalize_case_record(
+            raw, "nginx", fixture.cases, [], "native-nginx-http-module",
+            configtest_artifact_root=fixture.artifact_root,
+        )
+        self.assertEqual(record["status"], "PASS", record.get("reason"))
+        root = fixture.artifact_root
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        git_value = patch.object(baseline, "git_value", return_value="3" * 40)
+        git_value.start()
+        self.addCleanup(git_value.stop)
+        self.record = record
+        self.result = {
+            "connector": "nginx", "status": "PASS", "run_id": record["run_id"],
+            "connector_commit": "1" * 40, "framework_commit": "2" * 40,
+            "artifact_profile": "full_lifecycle", "integration_mode": "native-nginx-http-module",
+            "host_profile": "native-nginx-http-module", "executed_targets": ["full-lifecycle-nginx"],
+            "artifacts": {"case_results": "results.jsonl", "result": "result.json", "manifest": "manifest.json"},
+        }
+        self.args = argparse.Namespace(
+            result=str(root / "result.json"), manifest=str(root / "manifest.json"),
+            runtime_root=root, connector="nginx", profile="native-nginx-http-module",
+            runtime_lock_id=None, expected_version=None, actual_version=None, timestamp="2026-12-03T00:00:00Z",
+        )
+        self.save()
+        return root
+
+    def save(self, records=None):
+        root = self.args.runtime_root
+        (root / "results.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in (records if records is not None else [self.record]))
+        )
+        (root / "result.json").write_text(json.dumps(self.result))
+        manifest = {key: value for key, value in self.result.items() if key != "artifacts"}
+        manifest["artifacts"] = {
+            "case_results": {"path": "results.jsonl", "state": "produced",
+                             "sha256": hashlib.sha256((root / "results.jsonl").read_bytes()).hexdigest()},
+            "result": {"path": "result.json", "state": "produced",
+                       "sha256": hashlib.sha256((root / "result.json").read_bytes()).hexdigest()},
+            "manifest": {"path": "manifest.json", "state": "produced"},
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest))
+
+    def test_canonical_case_projects_each_dimension_with_its_scope(self):
+        self.fixture()
+        projected = writer.project(self.args)
+        self.assertEqual(projected["status"], "PASS", projected["reason"])
+        self.assertEqual(set(projected["evidence"].values()), {"PASS"})
+        self.assertEqual(projected["evidence_witness"], {
+            "scope": "single_native_startup_case", "case_id": "valid_rules_file",
+            "run_id": self.record["run_id"], "connector_commit": "1" * 40,
+            "framework_commit": "2" * 40,
+        })
+        root = self.args.runtime_root
+        self.assertEqual(writer.main([
+            "--result", self.args.result, "--manifest", self.args.manifest,
+            "--output", str(root / "hostruntime-record.json"),
+            "--summary", str(root / "hostruntime-summary.md"),
+            "--runtime-root", str(root), "--connector", "nginx",
+            "--profile", "native-nginx-http-module",
+        ]), 0)
+        self.assertIn("scope=single_native_startup_case", (root / "hostruntime-summary.md").read_text())
+        self.assertEqual(json.loads((root / "hostruntime-record.json").read_text())["status"], "PASS")
+
+    def test_missing_duplicate_foreign_and_nonlive_records_stay_blocked(self):
+        for change in ("missing", "duplicate", "foreign_run", "parent", "framework", "mrts", "nonlive"):
+            with self.subTest(change=change):
+                self.fixture()
+                rows = [self.record]
+                if change == "missing":
+                    rows = []
+                elif change == "duplicate":
+                    rows.append(self.record)
+                elif change == "foreign_run":
+                    self.record["run_id"] = "foreign"
+                elif change in {"parent", "framework", "mrts"}:
+                    self.record["configtest_receipt"][change + "_sha"] = "9" * 40
+                else:
+                    self.record["live_executed"] = False
+                self.save(rows)
+                self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+
+    def test_original_artifact_mutations_and_rehashed_invalid_cleanup_stay_blocked(self):
+        for name in ("nginx.conf", "request-result.json", "roles.json", "cleanup.json", "startup.stderr"):
+            with self.subTest(name=name):
+                root = self.fixture()
+                path = root / self.record["artifacts"]["configtest_dir"] / name
+                path.write_bytes(path.read_bytes() + b"changed")
+                self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+        root = self.fixture()
+        cleanup = root / self.record["artifacts"]["configtest_dir"] / "cleanup.json"
+        payload = json.loads(cleanup.read_text())
+        payload["listener_open"] = True
+        cleanup.write_text(json.dumps(payload))
+        self.record["configtest_receipt"]["cleanup_sha256"] = hashlib.sha256(cleanup.read_bytes()).hexdigest()
+        self.save()
+        self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+
+    def test_manifest_case_result_binding_is_required(self):
+        for change in ("missing", "wrong_path", "not_produced"):
+            with self.subTest(change=change):
+                root = self.fixture()
+                manifest = json.loads((root / "manifest.json").read_text())
+                if change == "missing":
+                    del manifest["artifacts"]["case_results"]
+                elif change == "wrong_path":
+                    (root / "alternate.jsonl").write_bytes((root / "results.jsonl").read_bytes())
+                    manifest["artifacts"]["case_results"]["path"] = "alternate.jsonl"
+                else:
+                    manifest["artifacts"]["case_results"] = {"state": "not_produced"}
+                (root / "manifest.json").write_text(json.dumps(manifest))
+                self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+
+    def test_incomplete_fail_and_malformed_targets_preserve_blocked_projection(self):
+        self.fixture()
+        self.result["status"] = "FAIL"
+        self.save([])
+        self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+        self.assertNotIn("evidence_witness", writer.project(self.args))
+        self.result["status"] = "PASS"
+        for value in (None, "full-lifecycle-nginx", 1):
+            self.result["executed_targets"] = value
+            self.save()
+            self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+        self.result["executed_targets"] = ["full-lifecycle-nginx"]
+        self.result["run_id"] = None
+        self.save()
+        self.assertEqual(writer.project(self.args)["status"], "BLOCKED")
+
+    def test_explicit_incomplete_evidence_and_unqualified_profiles_keep_existing_behavior(self):
+        self.fixture()
+        self.result["hostruntime_evidence"] = {"host_process_verified": True}
+        self.save()
+        projected = writer.project(self.args)
+        self.assertEqual(projected["status"], "BLOCKED")
+        self.assertNotIn("evidence_witness", projected)
+        for field in ("hostruntime_evidence", "evidence"):
+            self.result = {key: value for key, value in self.result.items()
+                           if key not in {"hostruntime_evidence", "evidence"}}
+            self.result[field] = None
+            self.save()
+            self.assertEqual(writer.project(self.args)["reason"], "missing_evidence_object")
+        del self.result["evidence"]
+        self.result["artifact_profile"] = "generic"
+        self.save()
+        self.assertEqual(writer.project(self.args)["reason"], "missing_evidence_object")
 
 
 

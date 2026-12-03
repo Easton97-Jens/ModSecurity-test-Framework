@@ -42,7 +42,11 @@ expect:
     required: true
     contains:
       - '"event":"phase4_intervention"'
+      - '"phase":"response_body"'
+      - '"requested_action":"deny"'
       - '"actual_action":"log_only"'
-      - '"reason":"mode_safe"'
+      - '"response_committed":true'
+      - '"visible_http_status":200'
+      - '"reason":"response_committed_safe"'
     not_contains:
       - Hello safe
