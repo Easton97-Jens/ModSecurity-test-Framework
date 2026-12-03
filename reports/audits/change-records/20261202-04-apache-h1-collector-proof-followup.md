@@ -108,3 +108,8 @@ Fresh `full-lifecycle-apache`, canonical evidence validation and TLS-ALPN H2 ori
 ## Final diff and review status
 
 This record is prepared with the local Framework source changes and remains bound to their stated checks. The EN/DE pair accompanies the source and generated-metadata corrections. Documentation and whitespace checks are retained in the task's external execution evidence; no secrets, raw payloads or unreviewed logs are copied into the record.
+
+
+## Current master integration
+
+Merge Framework master `3d7ac0666e924a1cb36118b3efa6a1e93e48c3be` into this PR without rewriting its history. Preserve the upstream inventory scenario attestations and parser fuzzers, then regenerate the active source bindings and archive. The combined native capture contract contains 89 sources: the Apache configuration probe and all three new upstream parser fuzzers remain included. Pin the Product fixture to `361cdfca9b96a093cd7dbe2474de2b18ba26b199`, which incorporates current Parent master and preserves the Apache resolver. Update the private diagnostic action guard and reject the retired Product fixture explicitly. Fresh CI, Cloud 0-new-Issue/Quality-Gate and exact-pair host acceptance remain required for the resulting heads.

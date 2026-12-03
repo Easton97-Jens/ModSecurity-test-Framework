@@ -30,15 +30,21 @@ def envelope(payload, kind=3):
 
 class HaproxyI12SpopWireTests(unittest.TestCase):
     def test_supplemental_identity_cannot_transfer_a_legacy_or_mistyped_original_id(self):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "supplemental-identity-cannot-transfer-a-le-0b05d4c2"
+        )
         spec = importlib.util.spec_from_file_location("i12_spop_host", PATH.with_name("i12_spop_host.py"))
         host = importlib.util.module_from_spec(spec)
         with mock.patch.dict("sys.modules", {"i12_spop_wire": WIRE, "i12_spop_cases": CASES}):
             spec.loader.exec_module(host)
-        for value in ("NEED-marker-at-payload-end", "NEED-request-marker-at-payload-end"):
-            identity = host.case_identity({"case": "p2-deny", "case_id": value})
-            self.assertEqual(identity["diagnostic_id"], "DIAG::haproxy-spop-request::p2-deny")
-            self.assertIsNone(identity["original_id"])
-            self.assertFalse(identity["original_obligation_eligible"])
+        for case_name, value in (("legacy-id", "NEED-marker-at-payload-end"),
+                                 ("mistyped-id", "NEED-request-marker-at-payload-end")):
+            with self.subTest(inventory_case_id=execution_id + "." + case_name):
+                identity = host.case_identity({"case": "p2-deny", "case_id": value})
+                self.assertEqual(identity["diagnostic_id"], "DIAG::haproxy-spop-request::p2-deny")
+                self.assertIsNone(identity["original_id"])
+                self.assertFalse(identity["original_obligation_eligible"])
 
     def test_real_signed_haproxy_body_length_and_version_are_preserved(self):
         # HAProxy's integer sample uses INT64, not string or unsigned coercion.
@@ -217,43 +223,70 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
                 {"connection": 1, "direction": "agent-host", "decoded": ack}]
 
     def test_orphan_and_non_fin_ack_cannot_pass_on_plausible_status(self):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "orphan-and-non-fin-ack-cannot-pass-on-plau-24fba296"
+        )
         expected = [{"ack_status": 200}]
         valid = self.valid_ack_rows()
-        self.assertEqual(HOST.ack_integrity_violations(valid, expected), [])
-        orphan = copy.deepcopy(valid[1:])
-        orphan[0]["decoded"].update(stream=9, frame=9, flags=0)
-        errors = HOST.ack_integrity_violations(orphan, expected)
-        self.assertIn("orphan-ack", errors)
-        self.assertIn("ack-envelope", errors)
+        with self.subTest(inventory_case_id=execution_id + ".valid-ack"):
+            self.assertEqual(HOST.ack_integrity_violations(valid, expected), [])
+        with self.subTest(inventory_case_id=execution_id + ".orphan-non-fin"):
+            orphan = copy.deepcopy(valid[1:])
+            orphan[0]["decoded"].update(stream=9, frame=9, flags=0)
+            errors = HOST.ack_integrity_violations(orphan, expected)
+            self.assertIn("orphan-ack", errors)
+            self.assertIn("ack-envelope", errors)
 
     def test_duplicate_extra_ack_and_notify_reentry_are_observation_failures(self):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "duplicate-extra-ack-and-notify-reentry-are-5f9c554e"
+        )
         expected = [{"ack_status": 200}]
         rows = self.valid_ack_rows()
-        errors = HOST.ack_integrity_violations(rows + [copy.deepcopy(rows[1])], expected)
-        self.assertIn("duplicate-ack-identity", errors)
-        self.assertIn("main-ack-count", errors)
-        errors = HOST.ack_integrity_violations([rows[0], copy.deepcopy(rows[0]), rows[1]], expected)
-        self.assertIn("duplicate-notify-identity", errors)
-        extra = copy.deepcopy(rows[1])
-        extra["decoded"]["stream"] = 2
-        errors = HOST.ack_integrity_violations(rows + [extra], expected)
-        self.assertIn("orphan-ack", errors)
-        self.assertIn("main-ack-count", errors)
+        with self.subTest(inventory_case_id=execution_id + ".duplicate-ack"):
+            errors = HOST.ack_integrity_violations(rows + [copy.deepcopy(rows[1])], expected)
+            self.assertIn("duplicate-ack-identity", errors)
+            self.assertIn("main-ack-count", errors)
+        with self.subTest(inventory_case_id=execution_id + ".notify-reentry"):
+            errors = HOST.ack_integrity_violations([rows[0], copy.deepcopy(rows[0]), rows[1]], expected)
+            self.assertIn("duplicate-notify-identity", errors)
+        with self.subTest(inventory_case_id=execution_id + ".extra-orphan"):
+            extra = copy.deepcopy(rows[1])
+            extra["decoded"]["stream"] = 2
+            errors = HOST.ack_integrity_violations(rows + [extra], expected)
+            self.assertIn("orphan-ack", errors)
+            self.assertIn("main-ack-count", errors)
 
     def test_ack_action_types_duplicates_scope_and_direction_are_checked(self):
-        for field, value, expected_error in (("tag", 8, "ack-status-type"), ("value", True, "ack-status-type"),
-                                               ("scope", 1, "ack-action-scope")):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "ack-action-types-duplicates-scope-and-dire-5b1e9002"
+        )
+        for case_name, field, value, expected_error in (
+            ("status-tag", "tag", 8, "ack-status-type"),
+            ("boolean-status", "value", True, "ack-status-type"),
+            ("wrong-scope", "scope", 1, "ack-action-scope"),
+        ):
+            with self.subTest(inventory_case_id=execution_id + "." + case_name):
+                rows = self.valid_ack_rows()
+                rows[1]["decoded"]["actions"][0][field] = value
+                self.assertIn(expected_error, HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
+        with self.subTest(inventory_case_id=execution_id + ".duplicate-action"):
             rows = self.valid_ack_rows()
-            rows[1]["decoded"]["actions"][0][field] = value
-            self.assertIn(expected_error, HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
-        rows = self.valid_ack_rows()
-        rows[1]["decoded"]["actions"].append(copy.deepcopy(rows[1]["decoded"]["actions"][0]))
-        self.assertIn("duplicate-ack-action", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
-        rows = self.valid_ack_rows()
-        rows[1]["direction"] = "host-agent"
-        self.assertIn("ack-direction", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
+            rows[1]["decoded"]["actions"].append(copy.deepcopy(rows[1]["decoded"]["actions"][0]))
+            self.assertIn("duplicate-ack-action", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
+        with self.subTest(inventory_case_id=execution_id + ".wrong-direction"):
+            rows = self.valid_ack_rows()
+            rows[1]["direction"] = "host-agent"
+            self.assertIn("ack-direction", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
 
     def test_actual_evaluator_rejects_orphan_ack_despite_correct_http_and_backend(self):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "actual-evaluator-rejects-orphan-ack-despit-132494db"
+        )
         expected = {"client_status": 200, "ack_status": 200, "ack_blocked": False,
                     "backend_requests": 1, "sample_inspection_claim": True}
         measurement = HOST.response_measurement(CASES.BACKEND_RESPONSE)
@@ -273,21 +306,30 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
             with mock.patch.object(HOST, "read_rows", side_effect=readings.__getitem__), mock.patch.object(HOST, "case_identity", return_value={}), mock.patch.object(HOST, "record") as record:
                 HOST.evaluate_original(selected)
             return record.call_args.args[1]
-        self.assertEqual(evaluate(frames)["observation_result"], "passed")
-        invalid = copy.deepcopy(frames)
-        invalid[1]["decoded"].update(stream=9, frame=9, flags=0)
-        result = evaluate(invalid)
-        self.assertEqual(result["observation_result"], "failed")
-        self.assertIn("orphan-ack", result["mismatches"])
-        self.assertIsNone(result["full_lifecycle_pass"])
+        with self.subTest(inventory_case_id=execution_id + ".valid-synthetic-observations"):
+            self.assertEqual(evaluate(frames)["observation_result"], "passed")
+        with self.subTest(inventory_case_id=execution_id + ".orphan-ack-rejected"):
+            invalid = copy.deepcopy(frames)
+            invalid[1]["decoded"].update(stream=9, frame=9, flags=0)
+            result = evaluate(invalid)
+            self.assertEqual(result["observation_result"], "failed")
+            self.assertIn("orphan-ack", result["mismatches"])
+            self.assertIsNone(result["full_lifecycle_pass"])
 
     def test_sample_claim_uses_observed_sample_and_unknown_notify_is_rejected(self):
+        execution_id = (
+            "offline.haproxy-ack-offline."
+            "sample-claim-uses-observed-sample-and-unkn-c80a7da5"
+        )
         rows = self.valid_ack_rows()
-        self.assertEqual(HOST.sample_claim_violations(rows, [{"sample_inspection_claim": True}]), [])
-        next(item for item in rows[0]["decoded"]["messages"][0]["arguments"] if item["name"] == "body_len")["value"] = 99
-        self.assertIn("finite-sample-claim-0", HOST.sample_claim_violations(rows, [{"sample_inspection_claim": True}]))
-        rows[0]["decoded"]["messages"][0]["name"] = "unknown-request"
-        self.assertIn("notify-envelope-or-direction", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
+        with self.subTest(inventory_case_id=execution_id + ".complete-observed-sample"):
+            self.assertEqual(HOST.sample_claim_violations(rows, [{"sample_inspection_claim": True}]), [])
+        with self.subTest(inventory_case_id=execution_id + ".incomplete-observed-sample"):
+            next(item for item in rows[0]["decoded"]["messages"][0]["arguments"] if item["name"] == "body_len")["value"] = 99
+            self.assertIn("finite-sample-claim-0", HOST.sample_claim_violations(rows, [{"sample_inspection_claim": True}]))
+        with self.subTest(inventory_case_id=execution_id + ".unknown-notify"):
+            rows[0]["decoded"]["messages"][0]["name"] = "unknown-request"
+            self.assertIn("notify-envelope-or-direction", HOST.ack_integrity_violations(rows, [{"ack_status": 200}]))
 
     def test_sealed_fixture_admission_rejects_writable_directories_not_only_files(self):
         with tempfile.TemporaryDirectory() as temporary:
