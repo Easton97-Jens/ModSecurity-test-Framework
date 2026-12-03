@@ -15,6 +15,8 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 - [Traefik hostruntime and closure contract (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.md)
 
+- [Lighttpd qualification prerequisites (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.md)
+
 - [Traefik run roots and physical EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.md)
 
 - [Traefik host artifact boundaries (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.md)
