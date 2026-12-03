@@ -45,10 +45,12 @@ UPSTREAM_FILE = 'upstream.json'
 HAPROXY_FILE = 'haproxy.cfg'
 AGENT_CONFIG_FILE = 'agent.conf'
 RECEIPT_FILE = 'h1-observer.json'
+DECISION_FILE = 'decision.jsonl'
+PREFLIGHT_STATUS_FILE = 'preflight/status.json'
 LEAVES = frozenset(("request-0.bin", "request-1.bin", "response-0.bin", "response-1.bin",
-                    CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, "decision.jsonl",
+                    CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, DECISION_FILE,
                     UPSTREAM_FILE, CLEANUP_FILE, ROLES_FILE, RULES_FILE, SPOE_FILE,
-                    AGENT_CONFIG_FILE, HAPROXY_FILE, "config-check.log", "preflight/status.json"))
+                    AGENT_CONFIG_FILE, HAPROXY_FILE, "config-check.log", PREFLIGHT_STATUS_FILE))
 SOURCES = ("observer_h1.py", "prepared_artifacts.py")
 require = evidence.require
 
@@ -106,7 +108,7 @@ def parse_incomplete_response(raw, *, terminal):
     require(b"transfer-encoding" not in fields and len(fields.get(b"content-length", [])) == 1,
             "one explicit terminal H1 Content-Length required")
     length = fields[b"content-length"][0]
-    require(re.fullmatch(rb"[1-9][0-9]{0,6}", length) is not None
+    require(re.fullmatch(rb"[1-9](?a:\d){0,6}", length) is not None
             and int(length) <= 1024 * 1024, "bounded terminal H1 entity required")
     require(0 < len(body) < int(length), "incomplete postcommit H1 entity required")
     return {"status": 200, "body": body, "body_sha256": digest(body),
@@ -342,7 +344,7 @@ def validate_case(case, run_id, raw, *, case_root):
     evidence.validate_run_id(run_id)
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw[ACCESS_FILE], access_log=True)
-    decisions = evidence._rows(raw["decision.jsonl"])
+    decisions = evidence._rows(raw[DECISION_FILE])
     native, agent = raw[NATIVE_FILE].decode(), raw[AGENT_LOG_FILE].decode()
     technical = r'"event"\s*:\s*"(?:connector_error|protocol_error|adapter_error)"|"status"\s*:\s*"error"'
     require(not any(re.search(technical, text) for text in (native, agent)),
@@ -350,7 +352,7 @@ def validate_case(case, run_id, raw, *, case_root):
     client, upstream = evidence._json(raw[CLIENT_FILE]), evidence._json(raw[UPSTREAM_FILE])
     cleanup, roles = evidence._json(raw[CLEANUP_FILE]), evidence._json(raw[ROLES_FILE])
     evidence.validate_runtime_cleanup(cleanup, companion=True)
-    preflight = evidence._json(raw["preflight/status.json"])
+    preflight = evidence._json(raw[PREFLIGHT_STATUS_FILE])
     require(preflight.get("status") == "PASS" and preflight.get("connector") == "haproxy"
             and preflight.get("profile") == "haproxy-spoe-spop-h1-observer"
             and preflight.get("evidence_kind") == "preflight", "H1 execution preflight missing")
@@ -422,7 +424,7 @@ def _request_envelope(case, run_id, raw, case_root):
     evidence.validate_run_id(run_id)
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw["access.log"], access_log=True)
-    decisions = evidence._rows(raw["decision.jsonl"])
+    decisions = evidence._rows(raw[DECISION_FILE])
     native, agent = raw["native.log"].decode(), raw["agent.log"].decode()
     technical = r'"event"\s*:\s*"(?:connector_error|protocol_error|adapter_error)"|"status"\s*:\s*"error"'
     require(not any(re.search(technical, text) for text in (native, agent)),
@@ -430,7 +432,7 @@ def _request_envelope(case, run_id, raw, case_root):
     client, upstream = evidence._json(raw["client.json"]), evidence._json(raw["upstream.json"])
     cleanup, roles = evidence._json(raw["cleanup.json"]), evidence._json(raw["roles.json"])
     evidence.validate_runtime_cleanup(cleanup, companion=True)
-    preflight = evidence._json(raw["preflight/status.json"])
+    preflight = evidence._json(raw[PREFLIGHT_STATUS_FILE])
     require(preflight.get("status") == "PASS" and preflight.get("connector") == "haproxy"
             and preflight.get("profile") == "haproxy-spoe-spop-h1-observer"
             and preflight.get("evidence_kind") == "preflight", "H1 execution preflight missing")
@@ -496,7 +498,7 @@ def _request_operation(case, role, index, raw, context):
     require(client["requests"][index] == {"path": paths[role], "client_port": value["client_port"],
             "request_sha256": digest(request), "response_sha256": digest(raw[f"response-{index}.bin"])},
             "original H1 wire/native client binding mismatch")
-    require(re.fullmatch(r"haproxy-htx-[0-9]+", value.get("transaction_id", "")) is not None
+    require(re.fullmatch(r"haproxy-htx-(?a:\d)+", value.get("transaction_id", "")) is not None
             and re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}",
                              value.get("spop_transaction_id", "")) is not None,
             "native transaction identity missing")
@@ -505,7 +507,8 @@ def _request_operation(case, role, index, raw, context):
     require(len(rows) == 1, "missing/duplicate original request decision")
     decision = rows[0]
     expected_phase = int(case[-1]) if role == "target" else 2
-    expected_rule = (1100001 if case == "phase1" else 1100101) if role == "target" else 0
+    target_rule = 1100001 if case == "phase1" else 1100101
+    expected_rule = target_rule if role == "target" else 0
     required = {"request_id": transaction, "phase": expected_phase, "modsecurity_processed": True,
                 "request_headers_seen": True, "request_body_seen": True, "live_executed": True,
                 "runtime_mode": "production", "disruptive": role == "target",
@@ -521,14 +524,14 @@ def _request_operation(case, role, index, raw, context):
 
 def _request_owner_witnesses(selected, native, agent):
     target, followup = (selected[role]["spop_transaction_id"] for role in ("target", "followup"))
-    handoffs = re.findall(r"spop-h2-test: event=handoff transaction_id=([^ \r\n]+) handle_sha256=([a-f0-9]{64}) lease=([0-9]+)(?=\r?\n|$)", agent)
+    handoffs = re.findall(r"spop-h2-test: event=handoff transaction_id=([^ \r\n]+) handle_sha256=([a-f0-9]{64}) lease=((?a:\d)+)(?=\r?\n|$)", agent)
     require(len(handoffs) == agent.count("spop-h2-test: event=handoff ") == 1
             and handoffs[0][0] == followup
-            and re.fullmatch(r"[1-9][0-9]{0,19}", handoffs[0][2]) is not None
+            and re.fullmatch(r"[1-9](?a:\d){0,19}", handoffs[0][2]) is not None
             and int(handoffs[0][2]) < 18446744073709551615,
             "early denial has foreign/duplicate response lease")
     _, handle, lease = handoffs[0]
-    claims = re.findall(r"spop-h2-test: event=claim transaction_id=none handle_sha256=([a-f0-9]{64}) lease=([0-9]+)(?=\r?\n|$)", agent)
+    claims = re.findall(r"spop-h2-test: event=claim transaction_id=none handle_sha256=([a-f0-9]{64}) lease=((?a:\d)+)(?=\r?\n|$)", agent)
     require(len(claims) == agent.count("spop-h2-test: event=claim ") == 1 and claims == [(handle, lease)],
             "foreign/duplicate H1 followup owner claim")
     native_claims = re.findall(r"modsecurity-htx-test: claim transaction_id=([^ ]+) handle_sha256=([a-f0-9]{64})(?=\r?\n|$)", native)
@@ -543,13 +546,13 @@ def _request_owner_witnesses(selected, native, agent):
     require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 1
             and native_cleanup == [(selected["followup"]["transaction_id"], "1", "1")],
             "foreign/contradictory native followup cleanup")
-    detached = re.findall(r"modsecurity-htx-test: context_detached host_stream_id=([0-9]+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
+    detached = re.findall(r"modsecurity-htx-test: context_detached host_stream_id=((?a:\d)+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
     expected_detached = {(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
                          (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")}
     require(len(detached) == native.count("modsecurity-htx-test: context_detached ") == 2
             and set(detached) == expected_detached,
             "foreign/contradictory early-denial context detach")
-    eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=([0-9]+) rule_id=([0-9]+) status=([0-9]+) disruptive=([01])(?=\r?\n|$)", agent)
+    eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d)+) rule_id=((?a:\d)+) status=((?a:\d)+) disruptive=([01])(?=\r?\n|$)", agent)
     require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == 1
             and eos == [(followup, "4", "0", "200", "0")],
             "foreign/duplicate original followup EOS")
@@ -870,7 +873,7 @@ def exchange_requests(port, case, paths, root, operations, upstream):
             if client is None:
                 client = H1Client(port)
             observation = {}
-            def observe_first_byte(value):
+            def observe_first_byte(value, observation=observation):
                 observation.update(value)
                 upstream.observe_first_byte(value)
             request, response = client.request(paths[role], case=case, role=role,

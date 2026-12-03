@@ -72,8 +72,9 @@ class NamedH1DispatchTests(unittest.TestCase):
         self.assertNotEqual(effective["integration_mode"], "native-htx-filter")
         self.assertEqual(effective["integration_mode"], contract.INTEGRATION_MODE)
         self.assertEqual(BASELINE.SPOP_H1_INTEGRATION_MODE, contract.INTEGRATION_MODE)
+        catalog = BASELINE.load_catalog()
         with self.assertRaises(BASELINE.ContractError):
-            BASELINE.select_cases("haproxy", source, BASELINE.load_catalog(), "no_crs_baseline", "generic", "http1", contract.SELECTION_PROFILE)
+            BASELINE.select_cases("haproxy", source, catalog, "no_crs_baseline", "generic", "http1", contract.SELECTION_PROFILE)
         self.assertTrue(all(value["state"] != "verified" for value in effective["capabilities"].values()))
         plan = BASELINE.select_cases("haproxy", effective, BASELINE.load_catalog(), "no_crs_baseline", "generic", "http1", contract.SELECTION_PROFILE)
         self.assertEqual({row["case_id"] for row in plan["cases"]}, BASELINE.SPOP_H1_CASE_IDS)

@@ -299,6 +299,17 @@ class H1ObserverProofTests(unittest.TestCase):
                 self.assertEqual(result["legitimate_followup_status"], 200)
                 self.assertEqual(result["first_byte_before_eos"], "NOT_MEASURED")
 
+    def test_request_transaction_identity_rejects_non_ascii_digits_before_owner_join(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase1"
+            run, raw = self.fixture("phase1", root)
+            context = PROOF._request_envelope("phase1", run, raw, root)
+            context["access"][0]["transaction_id"] = "haproxy-htx-\u0661"
+            with mock.patch.object(PROOF.owner, "_validate_response_owner") as join:
+                with self.assertRaisesRegex(ValueError, "native transaction identity"):
+                    PROOF._request_operation("phase1", "target", 0, raw, context)
+                join.assert_not_called()
+
     def test_request_denial_requires_original_input_phase_rule_and_processing(self):
         with tempfile.TemporaryDirectory() as directory:
             for case in PROOF.REQUEST_CASES:
@@ -762,8 +773,9 @@ class H1TerminalClientTests(unittest.TestCase):
                 self.collect(sock)
         self.assertTrue(sock.closed)
         sock = self.Socket([b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\ncombined-"])
+        observe_first_byte = mock.Mock(side_effect=ValueError("callback"))
         with self.assertRaisesRegex(ValueError, "callback"):
-            self.collect(sock, observe_first_byte=mock.Mock(side_effect=ValueError("callback")))
+            self.collect(sock, observe_first_byte=observe_first_byte)
         self.assertTrue(sock.closed)
 
     def test_missing_empty_complete_ambiguous_and_oversize_responses_are_rejected(self):
