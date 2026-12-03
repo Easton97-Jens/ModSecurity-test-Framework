@@ -251,4 +251,4 @@ diagnostic_actions:
   sonar-private:
     repository: Easton97-Jens/ModSecurity-test-Framework
     action_path: .github/actions/sonar-private
-    immutable_commit: 8492e9dd4d3a1ccedf33bd74da892b2867674c24
+    immutable_commit: b3bce01e1ce743f434caddf1ec78359d3a883334
