@@ -1710,6 +1710,24 @@ request_mapper_failure_propagation_pattern = re.compile(
     r'ctx->intervention_triggered\s*=\s*1;\s*'
     r'return\s+rc;\s*\}',
 )
+# Optional fixed HTTP/1 aggregate-limit classification before the Common
+# mapper copies the header list. Malformed entries keep the mapper failure
+# path; only the aggregate count/byte limit may answer 431.
+REQUEST_HEADER_LIMIT_STATUS = 'NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE'
+request_header_limit_rejection_pattern = re.compile(
+    r'if\s*\(\s*\(\s*r->http_version\s*==\s*NGX_HTTP_VERSION_10\s*\|\|\s*'
+    r'r->http_version\s*==\s*NGX_HTTP_VERSION_11\s*\)\s*&&\s*'
+    r'ngx_http_modsecurity_header_metrics_checked\s*\(\s*'
+    r'&r->headers_in\.headers\s*,\s*&header_count\s*,\s*&header_bytes\s*\)\s*'
+    r'==\s*NGX_MODSECURITY_HEADER_METRICS_LIMIT\s*\)\s*\{\s*'
+    r'ngx_log_error\s*\(\s*NGX_LOG_ERR\s*,\s*r->connection->log\s*,\s*0\s*,'
+    r'[^;{}]*\)\s*;\s*'
+    r'ctx->intervention_triggered\s*=\s*1;\s*'
+    r'return\s+' + REQUEST_HEADER_LIMIT_STATUS + r'\s*;\s*\}'
+)
+request_header_limit_status_definition_pattern = re.compile(
+    r'^[ \t]*#[ \t]*(?:define|undef)[ \t]+' + REQUEST_HEADER_LIMIT_STATUS
+    + r'\b(?P<value>.*)$', re.M)
 response_header_validation_rejection_pattern = re.compile(
     r'if\s*\(\s*ngx_http_modsecurity_validate_header\s*\(\s*'
     r'ctx\s*,\s*name\s*,\s*name_len\s*,\s*value\s*,\s*'
@@ -1742,6 +1760,13 @@ request_mapper_failure_propagations = c_direct_matches(
     request_initializer, request_mapper_failure_propagation_pattern)
 request_mapper_failure_propagations_unmasked = c_direct_matches(
     request_initializer_unmasked, request_mapper_failure_propagation_pattern)
+request_header_limit_rejections = c_direct_matches(
+    request_initializer_unmasked, request_header_limit_rejection_pattern)
+request_header_limit_status_definitions = [
+    match.group(0).strip()
+    for source in (access_c, common_h, mapper_h, mapper_c, module_c)
+    for match in request_header_limit_status_definition_pattern.finditer(source)
+]
 request_mapper_initializer_calls = list(re.finditer(
     r'ngx_http_modsecurity_validate_common_request_mapper\s*\(\s*r\s*\)',
     request_initializer))
@@ -1836,6 +1861,25 @@ request_initializer_pre_mapper_return_statements = [
     if request_mapper_failure_propagations_unmasked
     and statement.start() < request_mapper_failure_propagations_unmasked[0].start()
 ]
+# Either the original single 500 pre-mapper return, or that 500 followed by
+# exactly one fixed HTTP/1 aggregate-limit block returning a 431 macro.
+request_header_limit_classification_is_bounded = (
+    len(request_initializer_pre_mapper_return_statements) == 1
+    and not request_header_limit_rejections
+    and REQUEST_HEADER_LIMIT_STATUS not in request_initializer_unmasked
+) or (
+    len(request_initializer_pre_mapper_return_statements) == 2
+    and len(request_header_limit_rejections) == 1
+    and request_initializer_pre_mapper_return_statements[1].group(
+        'expression').strip() == REQUEST_HEADER_LIMIT_STATUS
+    and request_initializer_pre_mapper_return_statements[0].end()
+    <= request_header_limit_rejections[0].start()
+    <= request_initializer_pre_mapper_return_statements[1].start()
+    < request_header_limit_rejections[0].end()
+    and request_initializer_unmasked.count(REQUEST_HEADER_LIMIT_STATUS) == 1
+    and request_header_limit_status_definitions == [
+        '#define ' + REQUEST_HEADER_LIMIT_STATUS + ' 431']
+)
 response_header_return_occurrences = list(
     C_RETURN_STATEMENT.finditer(response_header_sink_unmasked))
 body_response_mapper_calls = list(
@@ -1999,7 +2043,7 @@ request_mapper_contract_is_fail_closed = (
     and len(request_mapper_failure_propagations) == 1
     and len(request_mapper_failure_propagations_unmasked) == 1
     and C_PREPROCESSOR_DIRECTIVE.search(request_initializer_unmasked) is None
-    and len(request_initializer_pre_mapper_return_statements) == 1
+    and request_header_limit_classification_is_bounded
     and request_initializer_pre_mapper_return_statements[0].group(
         'expression').strip() == 'NGX_HTTP_INTERNAL_SERVER_ERROR'
     and len(request_mapper_initializer_calls) == 1

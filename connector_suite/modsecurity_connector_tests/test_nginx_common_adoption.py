@@ -357,6 +357,46 @@ def use_direct_collection(repository: Path) -> None:
     path.write_text(source[:start] + source[end:], encoding="utf-8")
 
 
+REQUEST_MAPPER_MESSAGE = (
+    "NGINX request mapper validation fails closed before request-header initialization"
+)
+INITIALIZER_SIGNATURE = "static ngx_int_t\nngx_http_modsecurity_initialize_request"
+HEADER_LIMIT_MACRO = "#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE 431\n"
+HEADER_LIMIT_BLOCK = (
+    "    if ((r->http_version == NGX_HTTP_VERSION_10 ||\n"
+    "         r->http_version == NGX_HTTP_VERSION_11) &&\n"
+    "        ngx_http_modsecurity_header_metrics_checked(&r->headers_in.headers,\n"
+    "            &header_count, &header_bytes) == NGX_MODSECURITY_HEADER_METRICS_LIMIT) {\n"
+    "        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,\n"
+    "            \"ModSecurity: aggregate request header limit exceeded\");\n"
+    "        ctx->intervention_triggered = 1;\n"
+    "        return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;\n"
+    "    }\n"
+)
+MAPPER_PROPAGATION = "    rc = ngx_http_modsecurity_validate_common_request_mapper(r);\n"
+
+
+def ensure_header_limit_classification(repository: Path) -> Path:
+    """Use the Parent's reviewed 431 block, or add it to an older Parent."""
+    path = repository / "connectors" / "nginx" / "src" / "ngx_http_modsecurity_access.c"
+    source = path.read_text(encoding="utf-8")
+    if HEADER_LIMIT_BLOCK in source and HEADER_LIMIT_MACRO in source:
+        return path
+    if HEADER_LIMIT_MACRO in source or HEADER_LIMIT_BLOCK in source:
+        raise AssertionError("Parent contains only part of the 431 classification")
+    anchor = "\nstatic void ngx_http_modsecurity_request_intervention_log_event("
+    if source.count(anchor) != 1:
+        raise AssertionError("missing access.c declaration anchor")
+    path.write_text(
+        source.replace(anchor, "\n" + HEADER_LIMIT_MACRO + anchor, 1), encoding="utf-8"
+    )
+    replace_in_function(
+        path, INITIALIZER_SIGNATURE, MAPPER_PROPAGATION,
+        HEADER_LIMIT_BLOCK + "\n" + MAPPER_PROPAGATION,
+    )
+    return path
+
+
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     """Exercise semantic contracts against isolated inactive-branch decoys."""
 
@@ -662,6 +702,66 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
                     path = repository / "connectors/nginx/src/ngx_http_modsecurity_common.h"
                     replace_all_in_function(path, signature, old, new, 3 if "return" in old else 1)
                 self._assert_rejected(mutate, "NGINX strict JSONL projection and serialization retain the active ordered fail-closed pipeline")
+
+    def test_http1_aggregate_header_limit_classification_is_accepted(self) -> None:
+        result = self._run_checker(ensure_header_limit_classification)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"PASS: {REQUEST_MAPPER_MESSAGE}", result.stdout.splitlines())
+
+    def test_header_limit_classification_drift_is_rejected(self) -> None:
+        block_cases = (
+            ("success instead of 431", "return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;",
+             "return NGX_OK;"),
+            ("malformed entries answer 431", "== NGX_MODSECURITY_HEADER_METRICS_LIMIT",
+             "!= NGX_MODSECURITY_HEADER_METRICS_OK"),
+            ("missing terminal marker", "        ctx->intervention_triggered = 1;\n"
+             "        return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;",
+             "        return NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE;"),
+            ("HTTP/2 and HTTP/3 included", "(r->http_version == NGX_HTTP_VERSION_10 ||\n"
+             "         r->http_version == NGX_HTTP_VERSION_11) &&\n        ", ""),
+        )
+        for label, old, new in block_cases:
+            with self.subTest(label=label):
+                def mutate(repository: Path, old=old, new=new) -> None:
+                    path = ensure_header_limit_classification(repository)
+                    replace_in_function(path, INITIALIZER_SIGNATURE, old, new)
+
+                self._assert_rejected(mutate, REQUEST_MAPPER_MESSAGE)
+
+        def wrong_status(repository: Path) -> None:
+            path = ensure_header_limit_classification(repository)
+            source = path.read_text(encoding="utf-8")
+            path.write_text(
+                source.replace(HEADER_LIMIT_MACRO, HEADER_LIMIT_MACRO.replace("431", "200"), 1),
+                encoding="utf-8",
+            )
+
+        def duplicated_block(repository: Path) -> None:
+            path = ensure_header_limit_classification(repository)
+            replace_in_function(
+                path, INITIALIZER_SIGNATURE, MAPPER_PROPAGATION,
+                HEADER_LIMIT_BLOCK + "\n" + MAPPER_PROPAGATION,
+            )
+
+        def after_mapper(repository: Path) -> None:
+            path = ensure_header_limit_classification(repository)
+            replace_in_function(path, INITIALIZER_SIGNATURE, HEADER_LIMIT_BLOCK, "")
+            source = path.read_text(encoding="utf-8")
+            start, end = function_bounds(source, INITIALIZER_SIGNATURE)
+            body = source[start:end]
+            closing = body.index("        return rc;\n    }\n") + len("        return rc;\n    }\n")
+            path.write_text(
+                source[:start] + body[:closing] + "\n" + HEADER_LIMIT_BLOCK
+                + body[closing:] + source[end:],
+                encoding="utf-8",
+            )
+
+        for label, mutate in (("status is not 431", wrong_status),
+                              ("second classification", duplicated_block),
+                              ("classification after mapper", after_mapper)):
+            with self.subTest(label=label):
+                self._assert_rejected(mutate, REQUEST_MAPPER_MESSAGE)
 
     def test_inactive_mapper_validator_decoy_is_rejected(self) -> None:
         def mutate(repository: Path) -> None:
