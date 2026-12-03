@@ -27,7 +27,7 @@ jobs:
       FRAMEWORK_ROOT: ${{ github.workspace }}
       TEST_ROOT: ${{ github.workspace }}
       PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
-      CONNECTOR_REVISION: 050b50b7a5bf163738ce8ba652b3a4d0a6f0c08a
+      CONNECTOR_REVISION: b75bce10cd96229a02223517d8d92e6f48f7680e
       PYTHONSAFEPATH: "1"
       PYTHONNOUSERSITE: "1"
       PYTHONDONTWRITEBYTECODE: "1"
