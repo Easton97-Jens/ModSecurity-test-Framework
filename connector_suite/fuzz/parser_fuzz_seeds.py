@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Write the seed inputs of the connector parser fuzz targets (review item B10).
+"""Print the seed inputs of the connector parser fuzz targets (review item B10).
 
-Usage: parser_fuzz_seeds.py <target> <directory>
+Usage: parser_fuzz_seeds.py <target> --list
+       parser_fuzz_seeds.py <target> <seed-name>
+
+--list prints the seed names, one per line; a seed name prints that seed's
+bytes to stdout. The caller writes the files, so this tool never opens a path.
 
 Targets: http-authorization-request, traefik-engine-protocol,
 haproxy-spop-payload. Each seed is one valid input, so libFuzzer starts inside
@@ -12,7 +16,6 @@ from __future__ import annotations
 
 import struct
 import sys
-from pathlib import Path
 
 
 def _u16_text(value: str) -> bytes:
@@ -76,20 +79,24 @@ def seeds(target: str) -> dict[str, bytes]:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
-        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        print("usage: parser_fuzz_seeds.py <target> --list|<seed-name>", file=sys.stderr)
         return 2
-    directory = Path(argv[2])
     try:
         selected = seeds(argv[1])
     except ValueError as error:
         print(f"parser_fuzz_seeds: {error}", file=sys.stderr)
         return 2
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        for name, data in selected.items():
-            (directory / name).write_bytes(data)
+        if argv[2] == "--list":
+            sys.stdout.write("".join(f"{name}\n" for name in selected))
+        elif argv[2] in selected:
+            sys.stdout.buffer.write(selected[argv[2]])
+        else:
+            print(f"parser_fuzz_seeds: unknown seed for {argv[1]}: {argv[2]}", file=sys.stderr)
+            return 2
+        sys.stdout.flush()
     except OSError as error:
-        print(f"parser_fuzz_seeds: cannot write seeds to {directory}: {error}", file=sys.stderr)
+        print(f"parser_fuzz_seeds: cannot write to stdout: {error}", file=sys.stderr)
         return 2
     return 0
 

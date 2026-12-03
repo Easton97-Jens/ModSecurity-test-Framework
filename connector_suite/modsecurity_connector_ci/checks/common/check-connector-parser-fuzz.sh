@@ -75,7 +75,14 @@ run_target() {
     target=$1
     corpus="$OUT_DIR/corpus-$target"
     rm -rf "$corpus"
-    "$PYTHON" -I "$FUZZ_DIR/parser_fuzz_seeds.py" "$target" "$corpus"
+    mkdir -p "$corpus"
+    for seed in $("$PYTHON" -I "$FUZZ_DIR/parser_fuzz_seeds.py" "$target" --list); do
+        case "$seed" in
+            *[!a-z0-9-]*|'') blocked "unexpected seed name for $target: $seed" ;;
+            *) ;;
+        esac
+        "$PYTHON" -I "$FUZZ_DIR/parser_fuzz_seeds.py" "$target" "$seed" > "$corpus/$seed"
+    done
     (
         cd "$OUT_DIR"
         "$OUT_DIR/$target" \
