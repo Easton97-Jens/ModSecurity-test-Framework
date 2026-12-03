@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "fc66d1a1e91823092859761a2eb1a000fb4cd0bc62dae4d30d7a9a5553e40e51",
+  "inventory_sha256": "71844642ba3cf569388b63c1dbd50224687b5429b7fbe42be35c0055f9cd27d7",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1129,7 +1129,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
       "source": "framework/connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
-      "source_sha256": "95da9b82eefe90723d1202a19e2195f221eb40a4fc86f4a205d2b6f5034a3e38"
+      "source_sha256": "85c31b0fd9c4b4e9c15b598fe3e4282e62f14f0f2f5d7571ec3e6d7658614f47"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
@@ -4426,7 +4426,7 @@
         "modsecurity_connector_tests.test_apache_phase4_config_defaults.ApachePhase4ConfigDefaultsTests.test_merged_unset_configuration_uses_off_default"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_phase4_config_defaults.py",
-      "source_sha256": "b85d516966718c7a014cdbb5c89b7e61f76441b2f350be31285e48a7b8a22090"
+      "source_sha256": "54d2012540f147ea1e3307150c2d1fcca868aa9292be923b0fd3c06e48bcd3ae"
     },
     {
       "contains_selected_definitions": [],

@@ -89,9 +89,17 @@ The PR analysis stopped before scanning because the closed native recipe invento
 
 The 21 offline Sonar analysis-contract tests passed after the inventory repair. The new probe also produced a nonempty object through the existing analysis compiler arguments with C17 and `-Wall -Wextra -Werror` against the selected Product headers. These are local preparation checks; the complete hosted compile capture and Cloud analysis remain required for the eventual PR head. Local Sonar scans remain suspended by the user.
 
+**Cloud finding corrections:**
+
+The hosted analysis on Framework `5aaf7931bff9ca46aca29692dc8881f5dc0ebfc5` completed after all 86 native sources compiled and reported six new Issues: one bug and five code smells, with Quality Gate ERROR. Four findings affected the Apache configuration probe (`c:S954`, `c:S5000`, and two `c:S1659`); the collector exceeded the cognitive-complexity limit (`python:S3776`), and the shell case selector used a positional parameter directly (`shell:S7679`). These are observed results for that revision; the corrections below require another hosted analysis.
+
+The configuration probe now includes the real APR pool header before Apache's configuration header, obtains the APR flags through `apr-1-config`, compares all 14 named configuration members instead of structure padding, and declares each configuration snapshot separately. The five focused regression tests retain all nine default/inheritance scenarios; mutation checks reject changes to each of the 14 members. All 86 native sources compiled again with the existing strict capture recipe. The collector extracts only its existing reserved-client-field check into a helper, preserving the Apache Off source-revision/protocol exception and the same error text; 29 Apache Off tests, 59 identity/migration tests and 512 old/new behavior comparisons passed. The shell selector assigns its case path to a named POSIX shell variable before passing it to Python; eight harness tests and both shell syntax checks passed. These checks do not replace native H1/H2 acceptance.
+
+The separate canonical-pin test format correction consists of two CI-requested line wraps and the generator-owned archive digest. Its Python AST is unchanged; 14 focused tests, the maintenance generator and active 100-case admission passed. Local Ruff was unavailable, so the next CI must verify formatting. Inventory and archive changes are produced by the maintained native generators. Local Sonar scans remain suspended; no new-head Cloud 0-Issue or successful Quality Gate result is claimed here.
+
 ## Checks not run
 
-The earlier record preparation ran documentation checks only; this recipe follow-up also ran the offline analysis-contract tests and a native object compile noted above. It adds no new native host run, complete H1/H2 acceptance, sanitizer build or hosted CI/Cloud analysis. Local Sonar scans remain suspended by explicit user instruction. Applicable PR CI and SonarQube Cloud checks must evaluate the eventual PR head independently.
+The earlier record preparation ran documentation checks only; the follow-ups also ran the offline analysis-contract, native object and focused regression checks noted above. The hosted Cloud analysis on Framework `5aaf7931bff9ca46aca29692dc8881f5dc0ebfc5` reported the six findings above. The subsequent corrections add no completed native H1/H2 acceptance, sanitizer build or new-head hosted CI/Cloud result. Local Sonar scans remain suspended by explicit user instruction. Applicable PR CI and SonarQube Cloud checks must evaluate the eventual PR head independently.
 
 ## Limitations and residual risk
 
@@ -99,4 +107,4 @@ Fresh `full-lifecycle-apache`, canonical evidence validation and TLS-ALPN H2 ori
 
 ## Final diff and review status
 
-This record is prepared with the local Framework source changes and remains bound to their stated checks. The documentation commit contains only the EN/DE pair. Documentation, whitespace and staged-diff checks are recorded in the task's `change-record-plan.md`; no secrets, raw payloads or unreviewed logs are copied into the record.
+This record is prepared with the local Framework source changes and remains bound to their stated checks. The EN/DE pair accompanies the source and generated-metadata corrections. Documentation and whitespace checks are retained in the task's external execution evidence; no secrets, raw payloads or unreviewed logs are copied into the record.

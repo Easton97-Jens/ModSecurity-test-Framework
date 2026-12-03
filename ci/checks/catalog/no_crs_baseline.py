@@ -9417,14 +9417,19 @@ def client_case_identity_errors(record: Mapping[str, Any], label: str) -> list[s
         if record.get("visible_http_status") != record.get("actual_status"):
             errors.append(f"{label}: client observation visible response differs from its actual response")
     else:
-        fields = {"request_observation", "runtime_verified", "promotion_allowed", "request_id",
-                  "transaction_id", "source_revision", "evidence_identity"}.intersection(record)
-        if (fields == {"source_revision"} and is_apache_off_case(record)
-                and not apache_off_protocol_errors(record, None, (), "http1")):
-            fields.clear()
-        if fields:
-            errors.append(f"{label}: client observation fields require the explicit identity mode")
+        errors.extend(host_case_client_identity_errors(record, label))
     return errors
+
+
+def host_case_client_identity_errors(record: Mapping[str, Any], label: str) -> list[str]:
+    fields = {"request_observation", "runtime_verified", "promotion_allowed", "request_id",
+              "transaction_id", "source_revision", "evidence_identity"}.intersection(record)
+    if (fields == {"source_revision"} and is_apache_off_case(record)
+            and not apache_off_protocol_errors(record, None, (), "http1")):
+        fields.clear()
+    if fields:
+        return [f"{label}: client observation fields require the explicit identity mode"]
+    return []
 
 
 def client_case_source_errors(record: Mapping[str, Any]) -> list[str]:

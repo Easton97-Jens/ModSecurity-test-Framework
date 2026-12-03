@@ -311,13 +311,14 @@ write_case_result() {
 }
 
 selected_case_id() {
+    selected_case_path=$1
     "$PYTHON_BIN" -c '
 import sys
 
 from modsecurity_test_framework.runners.runner_core import load_case, runtime_case_id
 
 print(runtime_case_id(load_case(sys.argv[1]), sys.argv[1]))
-' "$1"
+' "$selected_case_path"
 }
 
 run_all_cases() {

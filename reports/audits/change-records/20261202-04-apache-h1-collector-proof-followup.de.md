@@ -89,9 +89,17 @@ Die PR-Analyse stoppte vor dem Scan, weil das geschlossene native Rezeptinventar
 
 Die 21 Offline-Sonar-Analysevertragstests bestanden nach der Inventarkorrektur. Die neue Probe erzeugte außerdem mit den vorhandenen Analysecompilerargumenten, C17 und `-Wall -Wextra -Werror` gegen die ausgewählten Product-Header eine nicht leere Objektdatei. Dies sind lokale Vorbereitungsprüfungen; vollständige gehostete Compile-Aufzeichnung und Cloud-Analyse bleiben für den späteren PR-Head erforderlich. Lokale Sonar-Scans bleiben auf Nutzeranweisung ausgesetzt.
 
+**Korrekturen der Cloud-Befunde:**
+
+Die gehostete Analyse auf Framework `5aaf7931bff9ca46aca29692dc8881f5dc0ebfc5` wurde nach erfolgreicher Kompilierung aller 86 nativen Quellen abgeschlossen und meldete sechs neue Issues: einen Bug und fünf Code Smells, mit Quality Gate ERROR. Vier Befunde betrafen die Apache-Konfigurationsprobe (`c:S954`, `c:S5000` und zweimal `c:S1659`); der Collector überschritt die Grenze der kognitiven Komplexität (`python:S3776`), und der Shell-Fallselektor verwendete einen Positionsparameter direkt (`shell:S7679`). Dies sind beobachtete Ergebnisse dieser Revision; die folgenden Korrekturen benötigen eine weitere gehostete Analyse.
+
+Die Konfigurationsprobe bindet nun den echten APR-Poolheader vor dem Apache-Konfigurationsheader ein, bezieht die APR-Flags über `apr-1-config`, vergleicht alle 14 benannten Konfigurationsfelder anstelle von Strukturpadding und deklariert jeden Konfigurationssnapshot einzeln. Die fünf fokussierten Regressionstests erhalten alle neun Default-/Vererbungsszenarien; Mutationsprüfungen weisen Änderungen an jedem der 14 Felder zurück. Alle 86 nativen Quellen kompilierten erneut mit dem bestehenden strengen Aufzeichnungsrezept. Der Collector zieht ausschließlich seine vorhandene Prüfung reservierter Clientfelder in einen Helfer und erhält die Apache-Off-Ausnahme für Quellrevision/Protokoll sowie denselben Fehlertext; 29 Apache-Off-Tests, 59 Identitäts-/Migrationstests und 512 Vergleiche des alten und neuen Verhaltens bestanden. Der Shell-Selektor weist seinen Fallpfad einer benannten POSIX-Shellvariablen zu, bevor er ihn an Python übergibt; acht Harness-Tests und beide Shellsyntaxprüfungen bestanden. Diese Prüfungen ersetzen keine native H1/H2-Abnahme.
+
+Die separate Formatkorrektur des kanonischen Pin-Tests besteht aus zwei von CI geforderten Zeilenumbrüchen und dem generatorverwalteten Archivdigest. Ihr Python-AST ist unverändert; 14 fokussierte Tests, der Wartungsgenerator und die Zulassung der 100 aktiven Fälle bestanden. Ruff war lokal nicht verfügbar, daher muss die nächste CI die Formatierung prüfen. Inventar- und Archivänderungen entstehen durch die gepflegten nativen Generatoren. Lokale Sonar-Scans bleiben ausgesetzt; dieser Bericht behauptet weder Cloud 0 Issues noch ein erfolgreiches Quality Gate für den neuen Head.
+
 ## Nicht ausgeführte Prüfungen
 
-Die frühere Berichtserstellung führte nur Dokumentationsprüfungen aus; diese Rezeptkorrektur führte zusätzlich die oben genannten Offline-Vertragstests und einen nativen Objektcompile aus. Sie ergänzt keinen neuen nativen Hostlauf, keine vollständige H1/H2-Abnahme, keinen Sanitizer-Build und keine gehostete CI-/Cloud-Analyse. Lokale Sonar-Scans bleiben auf ausdrückliche Nutzeranweisung ausgesetzt. Anwendbare PR-CI- und SonarQube-Cloud-Prüfungen müssen den späteren PR-Head unabhängig auswerten.
+Die frühere Berichtserstellung führte nur Dokumentationsprüfungen aus; die Folgekorrekturen führten zusätzlich die oben genannten Offline-Vertrags-, nativen Objekt- und fokussierten Regressionsprüfungen aus. Die gehostete Cloud-Analyse auf Framework `5aaf7931bff9ca46aca29692dc8881f5dc0ebfc5` meldete die sechs genannten Befunde. Die anschließenden Korrekturen ergänzen keine abgeschlossene native H1/H2-Abnahme, keinen Sanitizer-Build und kein gehostetes CI-/Cloud-Ergebnis für den neuen Head. Lokale Sonar-Scans bleiben auf ausdrückliche Nutzeranweisung ausgesetzt. Anwendbare PR-CI- und SonarQube-Cloud-Prüfungen müssen den späteren PR-Head unabhängig auswerten.
 
 ## Einschränkungen und Restrisiko
 
@@ -99,4 +107,4 @@ Frisches `full-lifecycle-apache`, kanonische Evidenzvalidierung und TLS-ALPN-H2-
 
 ## Finaler Diff- und Review-Status
 
-Dieser Bericht entsteht mit den lokalen Framework-Quelländerungen und bleibt an die genannten Prüfungen gebunden. Der Dokumentationscommit enthält nur das EN/DE-Paar. Dokumentations-, Leerraum- und Staged-Diffprüfungen stehen im Task-`change-record-plan.md`; der Bericht übernimmt keine Secrets, rohen Payloads oder ungeprüften Logs.
+Dieser Bericht entsteht mit den lokalen Framework-Quelländerungen und bleibt an die genannten Prüfungen gebunden. Das EN/DE-Paar begleitet die Quell- und generierten Metadatenkorrekturen. Dokumentations- und Leerraumprüfungen sind in der externen Ausführungsevidenz des Tasks erhalten; der Bericht übernimmt keine Secrets, rohen Payloads oder ungeprüften Logs.

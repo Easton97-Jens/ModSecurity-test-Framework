@@ -2,26 +2,42 @@
  * No Apache runtime or APR operation is simulated by this bounded probe. */
 #include <stdio.h>
 #include <string.h>
-
-/* msc_config.h declares pool-taking APIs; this probe invokes none of them. */
-typedef struct apr_pool_t apr_pool_t;
+#include <apr_pools.h>
 #include "msc_config.h"
 
 static int unchanged(const msconnector_config *config,
-    const unsigned char *before)
+    const msconnector_config *before)
 {
-    return memcmp(config, before, sizeof(*config)) == 0;
+    const int members_unchanged[] = {
+        config->enable == before->enable,
+        config->use_error_log == before->use_error_log,
+        config->rules_inline == before->rules_inline,
+        config->rules_file == before->rules_file,
+        config->rules_remote_key == before->rules_remote_key,
+        config->rules_remote_url == before->rules_remote_url,
+        config->transaction_id == before->transaction_id,
+        config->transaction_id_expr == before->transaction_id_expr,
+        config->phase4_mode == before->phase4_mode,
+        config->phase4_log_path == before->phase4_log_path,
+        config->late_intervention_timeout_ms == before->late_intervention_timeout_ms,
+        config->default_block_status == before->default_block_status,
+        config->default_error_status == before->default_error_status,
+        config->unsupported_status == before->unsupported_status
+    };
+    for (size_t i = 0; i < sizeof(members_unchanged) / sizeof(members_unchanged[0]); ++i) {
+        if (!members_unchanged[i]) return 0;
+    }
+    return 1;
 }
 
 static int check_unmerged_default(void)
 {
     msconnector_config config = {0};
     msconnector_config_init(&config);
-    unsigned char before[sizeof(config)];
-    memcpy(before, &config, sizeof(config));
+    const msconnector_config before = config;
     return config.phase4_mode == MSCONNECTOR_PHASE4_MODE_UNSET
         && msc_config_effective_phase4_mode(&config) == MSCONNECTOR_PHASE4_MODE_OFF
-        && unchanged(&config, before);
+        && unchanged(&config, &before);
 }
 
 static int check_explicit_modes(void)
@@ -34,10 +50,9 @@ static int check_explicit_modes(void)
         msconnector_config config = {0};
         msconnector_config_init(&config);
         config.phase4_mode = modes[i];
-        unsigned char before[sizeof(config)];
-        memcpy(before, &config, sizeof(config));
+        const msconnector_config before = config;
         if (msc_config_effective_phase4_mode(&config) != modes[i]
-            || !unchanged(&config, before)) return 0;
+            || !unchanged(&config, &before)) return 0;
     }
     return 1;
 }
@@ -46,24 +61,24 @@ static int check_merge(enum msconnector_phase4_mode parent_mode,
     enum msconnector_phase4_mode child_mode,
     enum msconnector_phase4_mode expected)
 {
-    msconnector_config parent = {0}, child = {0}, merged = {0};
+    msconnector_config parent = {0};
+    msconnector_config child = {0};
+    msconnector_config merged = {0};
     msconnector_config_init(&parent);
     msconnector_config_init(&child);
     parent.phase4_mode = parent_mode;
     child.phase4_mode = child_mode;
-    unsigned char parent_before[sizeof(parent)], child_before[sizeof(child)];
-    memcpy(parent_before, &parent, sizeof(parent));
-    memcpy(child_before, &child, sizeof(child));
+    const msconnector_config parent_before = parent;
+    const msconnector_config child_before = child;
     /* Resolve the child first: eager defaulting here would destroy inheritance. */
     (void)msc_config_effective_phase4_mode(&child);
     if (!msconnector_config_merge(&merged, &parent, &child)) return 0;
-    unsigned char merged_before[sizeof(merged)];
-    memcpy(merged_before, &merged, sizeof(merged));
+    const msconnector_config merged_before = merged;
     return merged.phase4_mode == expected
         && msc_config_effective_phase4_mode(&merged) == expected
-        && unchanged(&parent, parent_before)
-        && unchanged(&child, child_before)
-        && unchanged(&merged, merged_before);
+        && unchanged(&parent, &parent_before)
+        && unchanged(&child, &child_before)
+        && unchanged(&merged, &merged_before);
 }
 
 int main(int argc, char **argv)

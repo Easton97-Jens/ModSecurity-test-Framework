@@ -17,13 +17,27 @@ class ApachePhase4ConfigDefaultsTests(unittest.TestCase):
     def setUpClass(cls):
         root = connector_root()
         compiler = shlex.split(os.environ.get("CC", "cc"))
-        if not compiler or shutil.which(compiler[0]) is None:
-            raise RuntimeError("a real C compiler is required for the config regression")
+        apr = shutil.which("apr-1-config")
+        if not compiler or shutil.which(compiler[0]) is None or apr is None:
+            raise RuntimeError(
+                "a real C compiler and APR development files are required "
+                "for the config regression"
+            )
+        apr_flags = shlex.split(
+            subprocess.run(
+                [apr, "--includes", "--cppflags", "--cflags"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout
+        )
         temporary = tempfile.TemporaryDirectory(prefix="apache-phase4-config-")
         cls.addClassCleanup(temporary.cleanup)
         cls.binary = Path(temporary.name) / "phase4-config"
         probe = test_root() / "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c"
         command = [*compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                   *apr_flags,
                    "-I", str(root / "common/include"),
                    "-I", str(root / "connectors/apache/src"),
                    str(probe), str(root / "common/src/config.c"),
