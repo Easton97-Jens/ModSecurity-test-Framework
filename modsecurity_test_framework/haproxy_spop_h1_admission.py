@@ -20,7 +20,6 @@ INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
 EXECUTED_TARGET = "on-demand-haproxy-spop-htx-h1"
 PENDING_OBLIGATIONS = (
     "phase4_strict",
-    "phase4_off",
     "phase4_reject",
 )
 RECEIPT_SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -72,7 +71,7 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
 def _measured_obligation(observer, case, record):
     if (record.get("status") != "PASS"
             or record.get("legitimate_followup_status") != 200
-            or (record.get("first_byte_before_eos") is not True if case == "phase4_safe"
+            or (record.get("first_byte_before_eos") is not True if case in ("phase4_safe", "phase4_off")
                 else record.get("first_byte_before_eos") != "NOT_MEASURED")
             or record.get("generic_catalog_promotion") != "not_performed"):
         raise ValueError("SPOP H1 observer obligation is incomplete")
@@ -90,6 +89,9 @@ def _measured_obligation(observer, case, record):
             raise ValueError("SPOP H1 original request denial control is incomplete")
     elif record.get("same_transaction_companion_join") is not True:
         raise ValueError("SPOP H1 response companion join is incomplete")
+    if case == "phase4_off" and (record.get("effective_phase4_mode") != "off"
+                                  or record.get("same_tcp_connection") is not True):
+        raise ValueError("SPOP H1 Off mode or followup connection identity is incomplete")
     obligation = case + ("_deny_with_legitimate_control" if request_control
                          else "_same_transaction_companion_join")
     measurement = {
@@ -100,8 +102,10 @@ def _measured_obligation(observer, case, record):
     }
     if request_control:
         measurement.update(required)
-    if case == "phase4_safe":
+    if case in ("phase4_safe", "phase4_off"):
         measurement["first_byte_before_eos"] = True
+    if case == "phase4_off":
+        measurement["effective_phase4_mode"] = "off"
     return obligation, measurement
 
 REFERENCE_FIELDS = frozenset(("schema_version", "selection_profile", "bundle_root", "producer_root",

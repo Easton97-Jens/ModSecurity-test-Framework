@@ -65,17 +65,19 @@ class H1ObserverProofTests(unittest.TestCase):
                 decision = {"transaction_id": transaction, "http_status": 403, "requested_action": "deny",
                             "rule_id": "1100201" if case == "phase3" else "1100301",
                             "phase": "response_headers" if case == "phase3" else "response_body"}
-                if case == "phase4_safe":
+                if case in ("phase4_safe", "phase4_off"):
                     decision.update(actual_action="log_only", visible_http_status=200, original_http_status=200,
                                     headers_sent=True, body_started=True, response_committed=True, eos_seen=True,
                                     connection_aborted=False, body_bytes_seen=len(PROOF.RESPONSE),
                                     body_bytes_inspected=len(PROOF.RESPONSE))
                     agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=1100301 status=403 disruptive=1")
-                    native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action=log_only")
+                    if case == "phase4_safe":
+                        native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action=log_only")
                 else:
                     decision.update(actual_action="deny", original_http_status=200, visible_http_status=403,
                                     headers_sent=False, response_committed=False, transport_result="http_status")
-                decisions.append(decision)
+                if case != "phase4_off":
+                    decisions.append(decision)
             elif not early:
                 agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=200 disruptive=0")
             operations.append({"path": path, "client_port": client_port,
@@ -84,7 +86,7 @@ class H1ObserverProofTests(unittest.TestCase):
             if not early:
                 upstream[path] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
         first_byte = None
-        if case == "phase4_safe":
+        if case in ("phase4_safe", "phase4_off"):
             observation = {"path": operations[0]["path"], "client_port": operations[0]["client_port"],
                            "observed_ns": 200, "body_bytes": len(PROOF.FIRST_PREFIX),
                            "body_sha256": PROOF.digest(PROOF.FIRST_PREFIX)}
@@ -102,12 +104,62 @@ class H1ObserverProofTests(unittest.TestCase):
                                              "forced_kill": False, "upstream_stopped": True, "listeners_closed": True, "socket_removed": True}),
                     "rules.conf": PROOF.rules(case).encode(), "spoe.cfg": PROOF.owner.spoe_configuration().encode(),
                     "agent.conf": PROOF.owner.agent_configuration(root, 21002, Path(roles["endpoints"]["socket"])).encode(),
-                    "haproxy.cfg": PROOF.configuration(root, 21001, 21003, 21002, Path(roles["endpoints"]["socket"])).encode()})
+                    "haproxy.cfg": PROOF.configuration(root, 21001, 21003, 21002, Path(roles["endpoints"]["socket"]), case=case).encode()})
         if first_byte is not None:
             record = json.loads(raw["upstream.json"])
             record["first_byte"] = first_byte
             raw["upstream.json"] = encoded(record)
         return run, raw
+
+    def test_off_proves_owner_deny_without_terminal_host_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_off"
+            run, raw = self.fixture("phase4_off", root)
+            result = PROOF.validate_case("phase4_off", run, raw, case_root=root)
+            self.assertEqual(result["effective_phase4_mode"], "off")
+            self.assertTrue(result["first_byte_before_eos"])
+            self.assertTrue(result["same_tcp_connection"])
+            controls = [
+                {"haproxy.cfg": raw["haproxy.cfg"].replace(b"phase4-mode off", b"phase4-mode safe")},
+                {"native.log": raw["native.log"] + b"response-companion phase-4 intervention; transaction_id=haproxy-htx-1 host_action=log_only\n"},
+                {"native.log": raw["native.log"] + b"modsecurity-htx: fail-closed postcommit foreign\n"},
+                {"agent.log": raw["agent.log"].replace(b"rule_id=1100301", b"rule_id=0")},
+                {"agent.log": raw["agent.log"] + b"spop-h2-test: event=owner_eos transaction_id=foreign phase=4 rule_id=1100301 status=403 disruptive=1\n"},
+                {"response-0.bin": raw["response-0.bin"][:-1]},
+            ]
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_off", run, {**raw, **changed}, case_root=root)
+
+    def test_off_resealed_control_requires_complete_body_same_connection_and_first_byte(self):
+        import copy
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_off"
+            run, raw = self.fixture("phase4_off", root)
+            client = json.loads(raw["client.json"])
+            access = [json.loads(row) for row in raw["access.log"].splitlines()]
+            changed_client, changed_access = copy.deepcopy(client), copy.deepcopy(access)
+            changed_client["requests"][1]["client_port"] = 31002
+            changed_access[2]["client_port"] = 31002
+            body = raw["response-0.bin"].replace(PROOF.RESPONSE, b"x" * len(PROOF.RESPONSE))
+            body_client = copy.deepcopy(client)
+            body_client["requests"][0]["response_sha256"] = PROOF.digest(body)
+            upstream = json.loads(raw["upstream.json"])
+            upstream["first_byte"]["release_ns"] = 200
+            cleanup = json.loads(raw["cleanup.json"])
+            cleanup["socket_removed"] = False
+            target_eos = next(row for row in raw["agent.log"].splitlines(keepends=True)
+                              if b"event=owner_eos" in row and b"rule_id=1100301" in row)
+            controls = [
+                {"client.json": encoded(changed_client), "access.log": jsonl(changed_access)},
+                {"client.json": encoded(body_client), "response-0.bin": body},
+                {"upstream.json": encoded(upstream)},
+                {"cleanup.json": encoded(cleanup)},
+                {"agent.log": raw["agent.log"] + target_eos},
+            ]
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_off", run, {**raw, **changed}, case_root=root)
 
     def test_original_h1_target_and_followup_join_in_both_response_phases(self):
         with tempfile.TemporaryDirectory() as directory:

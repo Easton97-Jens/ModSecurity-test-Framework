@@ -26,7 +26,7 @@ from connector_suite.adapters.haproxy.harness import haproxy_spop_h2_acceptance 
 
 PREPARED = load_source(Path(__file__).with_name("prepared_artifacts.py"))
 REQUEST_CASES = ("phase1", "phase2")
-CASES = (*REQUEST_CASES, "phase3", "phase4_safe")
+CASES = (*REQUEST_CASES, "phase3", "phase4_safe", "phase4_off")
 REQUEST_MARKER = b"no-crs-request-body-marker"
 BODY = b"bounded-h1-request"
 RESPONSE = b"combined-response-body\n"
@@ -102,7 +102,8 @@ def rules(case):
             'SecRule RESPONSE_BODY "@contains combined-response-body" "id:1100301,phase:4,deny,status:403,log,t:none"\n')
 
 
-def configuration(root, port, upstream, agent_port, socket_path):
+def configuration(root, port, upstream, agent_port, socket_path, *, case=None):
+    mode = "off" if case == "phase4_off" else "safe"
     return f"""global
     log stdout format raw local0
     nbthread 1
@@ -119,7 +120,7 @@ frontend combined_h1_observer
     unique-id-format %[uuid()]
     option http-buffer-request
     filter spoe engine modsecurity config {root}/spoe.cfg
-    filter modsecurity-htx response-companion-socket {socket_path} response-companion-timeout-ms 2000 response-companion-uid {os.geteuid()} response-companion-gid {os.getegid()} phase4-mode safe
+    filter modsecurity-htx response-companion-socket {socket_path} response-companion-timeout-ms 2000 response-companion-uid {os.geteuid()} response-companion-gid {os.getegid()} phase4-mode {mode}
     http-request send-spoe-group modsecurity request-check
     http-request deny status 403 if {{ var(txn.modsec.blocked) -m bool }}
     default_backend app
@@ -175,7 +176,7 @@ def validate_inputs(raw, case, case_root, roles):
             and raw[AGENT_CONFIG_FILE].decode() == owner.agent_configuration(
                 case_root, endpoints["agent"], Path(endpoints["socket"]))
             and raw[HAPROXY_FILE].decode() == configuration(
-                case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"])),
+                case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"]), case=case),
             "effective H1 host/engine inputs mismatch")
     return endpoints
 
@@ -193,7 +194,7 @@ def validate_operation(raw, index, role, paths, access, client, case, upstream):
     expected_operation = {"path": paths[role], "client_port": value["client_port"],
                           "request_sha256": digest(raw[f"request-{index}.bin"]),
                           "response_sha256": digest(raw[f"response-{index}.bin"])}
-    if case == "phase4_safe" and role == "target":
+    if case in ("phase4_safe", "phase4_off") and role == "target":
         expected_operation["first_byte"] = validate_first_byte(
             operation.get("first_byte"), upstream.get("first_byte"), paths[role], value["client_port"])
     require(operation == expected_operation, "original H1 wire/native client binding mismatch")
@@ -275,26 +276,34 @@ def validate_intervention(case, selected, native, agent, decisions):
     owner._validate_rule(case, selected, native, agent, decisions)
     target = selected["target"]["spop_transaction_id"]
     interventions = [row for row in decisions if row.get("rule_id") not in (None, 0, "", "0")]
-    require(len(interventions) == 1 and interventions[0].get("transaction_id") == target
-            and str(interventions[0].get("rule_id")) == ("1100201" if case == "phase3" else "1100301")
-            and interventions[0].get("http_status") == 403
-            and interventions[0].get("requested_action") == "deny", "original owner intervention mismatch")
-    if case == "phase4_safe":
-        required = {"phase": "response_body", "actual_action": "log_only", "visible_http_status": 200,
-                    "original_http_status": 200, "headers_sent": True, "body_started": True,
-                    "response_committed": True, "eos_seen": True, "connection_aborted": False,
-                    "body_bytes_seen": len(RESPONSE), "body_bytes_inspected": len(RESPONSE)}
-        require(all(type(interventions[0].get(key)) is type(value) and interventions[0].get(key) == value
-                    for key, value in required.items()), "incomplete original Safe EOS decision")
+    if case == "phase4_off":
+        require(len({row["client_port"] for row in selected.values()}) == 1,
+                "Off legitimate followup replaced the original H1 connection")
+        require(not interventions, "Off unexpectedly recorded an intervention outcome")
+        require("response-companion phase-4 intervention;" not in native
+                and "fail-closed postcommit" not in native,
+                "Off unexpectedly applied a terminal host action")
     else:
-        required = {"actual_action": "deny", "original_http_status": 200, "visible_http_status": 403,
-                    "headers_sent": False, "response_committed": False, "transport_result": "http_status"}
-        require(all(type(interventions[0].get(key)) is type(value) and interventions[0].get(key) == value
-                    for key, value in required.items()), "incomplete original precommit P3 decision")
+        require(len(interventions) == 1 and interventions[0].get("transaction_id") == target
+                and str(interventions[0].get("rule_id")) == ("1100201" if case == "phase3" else "1100301")
+                and interventions[0].get("http_status") == 403
+                and interventions[0].get("requested_action") == "deny", "original owner intervention mismatch")
+        if case == "phase4_safe":
+            required = {"phase": "response_body", "actual_action": "log_only", "visible_http_status": 200,
+                        "original_http_status": 200, "headers_sent": True, "body_started": True,
+                        "response_committed": True, "eos_seen": True, "connection_aborted": False,
+                        "body_bytes_seen": len(RESPONSE), "body_bytes_inspected": len(RESPONSE)}
+            require(all(type(interventions[0].get(key)) is type(value) and interventions[0].get(key) == value
+                        for key, value in required.items()), "incomplete original Safe EOS decision")
+        else:
+            required = {"actual_action": "deny", "original_http_status": 200, "visible_http_status": 403,
+                        "headers_sent": False, "response_committed": False, "transport_result": "http_status"}
+            require(all(type(interventions[0].get(key)) is type(value) and interventions[0].get(key) == value
+                        for key, value in required.items()), "incomplete original precommit P3 decision")
     eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d+)) rule_id=((?a:\d+)) status=((?a:\d+)) disruptive=([01])(?=\r?\n|$)", agent)
     followup = selected["followup"]["spop_transaction_id"]
     expected_eos = {(followup, "4", "0", "200", "0")}
-    if case == "phase4_safe":
+    if case in ("phase4_safe", "phase4_off"):
         expected_eos.add((target, "4", "1100301", "403", "1"))
     require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == len(expected_eos)
             and set(eos) == expected_eos, "foreign/duplicate original EOS decision")
@@ -324,7 +333,7 @@ def validate_case(case, run_id, raw, *, case_root):
     validate_process_identity(roles)
     require(upstream.get("driver_error") is None and len(access) == 3,
             "upstream error or incomplete native H1 access")
-    require(len(decisions) == 3
+    require(len(decisions) == (2 if case == "phase4_off" else 3)
             and all(row.get("event") in (None, "phase3_intervention", "phase4_intervention")
                     and row.get("status") in (None, "", "blocked")
                     and not any(row.get(key) for key in ("error", "error_code", "technical_cause", "debug_failure"))
@@ -349,7 +358,8 @@ def validate_case(case, run_id, raw, *, case_root):
             "legitimate_followup_status": 200,
             "same_tcp_connection": len({row["client_port"] for row in selected.values()}) == 1,
             "request_body_contract": "host_buffered",
-            "first_byte_before_eos": True if case == "phase4_safe" else "NOT_MEASURED",
+            "first_byte_before_eos": True if case in ("phase4_safe", "phase4_off") else "NOT_MEASURED",
+            "effective_phase4_mode": "off" if case == "phase4_off" else "safe",
             "generic_catalog_promotion": "not_performed"}
 
 
@@ -419,7 +429,7 @@ def _request_envelope(case, run_id, raw, case_root):
             and raw["agent.conf"].decode() == owner.agent_configuration(
                 case_root, endpoints["agent"], Path(endpoints["socket"]))
             and raw["haproxy.cfg"].decode() == configuration(
-                case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"])),
+                case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"]), case=case),
             "effective H1 host/engine inputs mismatch")
     require(len(access) == 3 and set(client) == {"run_id", "case", "requests", "readiness"}
             and client.get("run_id") == run_id and client.get("case") == case
@@ -655,7 +665,7 @@ class Upstream(ThreadingHTTPServer):
 
     def observe_first_byte(self, observation):
         with self.lock:
-            require(self.case == "phase4_safe" and observation["path"] == self.paths["target"]
+            require(self.case in ("phase4_safe", "phase4_off") and observation["path"] == self.paths["target"]
                     and "client_observation" not in self.proof.get("first_byte", {}),
                     "unexpected or duplicate First Byte callback")
             self.proof["first_byte"]["client_observation"] = observation
@@ -695,7 +705,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Modsec-Upstream", "block" if target and state.case == "phase3" else "allow")
         self.end_headers()
         try:
-            if target and state.case == "phase4_safe":
+            if target and state.case in ("phase4_safe", "phase4_off"):
                 with state.lock:
                     state.proof["first_byte"] = {"path": self.path,
                         "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
@@ -744,7 +754,7 @@ def start_native_processes(args, case, root, upstream, roles, processes):
     (root / RULES_FILE).write_text(rules(case))
     (root / SPOE_FILE).write_text(owner.spoe_configuration())
     (root / AGENT_CONFIG_FILE).write_text(owner.agent_configuration(root, agent_port, socket_path))
-    (root / HAPROXY_FILE).write_text(configuration(root, port, upstream.server_port, agent_port, socket_path))
+    (root / HAPROXY_FILE).write_text(configuration(root, port, upstream.server_port, agent_port, socket_path, case=case))
     subprocess.run([str(args.haproxy), "-c", "-f", str(root / HAPROXY_FILE)], check=True,
                    stdout=(root / "config-check.log").open("xb"), stderr=subprocess.STDOUT)
     for name, command in (("agent", [str(args.spoa), "--config", str(root / AGENT_CONFIG_FILE)]),
@@ -789,7 +799,7 @@ def exchange_requests(port, case, paths, root, operations, upstream):
                 observation.update(value)
                 upstream.observe_first_byte(value)
             request, response = client.request(paths[role], case=case, role=role,
-                observe_first_byte=observe_first_byte if case == "phase4_safe" and role == "target" else None)
+                observe_first_byte=observe_first_byte if case in ("phase4_safe", "phase4_off") and role == "target" else None)
             (root / f"request-{index}.bin").write_bytes(request)
             (root / f"response-{index}.bin").write_bytes(response)
             operation = {"path": paths[role], "client_port": client.port,

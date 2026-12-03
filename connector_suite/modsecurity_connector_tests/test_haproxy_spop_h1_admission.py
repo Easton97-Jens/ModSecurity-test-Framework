@@ -65,12 +65,47 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
             self.assertEqual(result["source_identities"], ids)
             self.assertEqual(set(result["measured_obligations"]), {
                 "phase1_deny_with_legitimate_control", "phase2_deny_with_legitimate_control",
-                "phase3_same_transaction_companion_join", "phase4_safe_same_transaction_companion_join"})
+                "phase3_same_transaction_companion_join", "phase4_safe_same_transaction_companion_join",
+                "phase4_off_same_transaction_companion_join"})
             self.assertEqual(set(result["pending_obligations"]), set(admission.PENDING_OBLIGATIONS))
             self.assertTrue(all(value == "NOT_EXECUTED" for value in result["pending_obligations"].values()))
             self.assertIs(result["measured_obligations"]["phase4_safe_same_transaction_companion_join"]
                           ["first_byte_before_eos"], True)
             self.assertNotIn("first_byte_before_eos", result["pending_obligations"])
+
+    def test_resealed_off_terminal_host_action_cannot_be_admitted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            original = originals["phase4_off"]["native.log"]
+            originals["phase4_off"]["native.log"] = original + b"response-companion phase-4 intervention; transaction_id=haproxy-htx-1 host_action=abort_connection\n"
+            sha = self.seal(root, receipt, originals)
+            with self.assertRaisesRegex(ValueError, "terminal host action"):
+                self.admit(root, ids, selected, sha)
+
+    def test_resealed_off_mode_cannot_borrow_safe_outcome_or_another_followup_connection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            raw = originals["phase4_off"]
+            fixture = fixtures.H1ObserverProofTests()
+            _, safe = fixture.fixture("phase4_safe", root / "phase4_safe")
+            decisions = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+            decisions.append(next(json.loads(row) for row in safe["decision.jsonl"].splitlines()
+                                  if json.loads(row).get("rule_id") == "1100301"))
+            client = json.loads(raw["client.json"])
+            access = [json.loads(row) for row in raw["access.log"].splitlines()]
+            client["requests"][1]["client_port"] = 31002
+            access[2]["client_port"] = 31002
+            controls = [
+                {"decision.jsonl": b"".join(encoded(row) for row in decisions)},
+                {"client.json": encoded(client), "access.log": fixtures.jsonl(access)},
+                {"agent.log": raw["agent.log"].replace(b"rule_id=1100301", b"rule_id=0")},
+            ]
+            for index, changes in enumerate(controls):
+                sha = self.seal(root, receipt, {**originals, "phase4_off": {**raw, **changes}})
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    self.admit(root, ids, selected, sha)
 
     def test_resealed_request_denial_without_matching_engine_or_upstream_absence_fails(self):
         with tempfile.TemporaryDirectory() as directory:
