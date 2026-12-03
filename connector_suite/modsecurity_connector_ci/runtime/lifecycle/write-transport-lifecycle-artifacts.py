@@ -32,6 +32,19 @@ CONNECTOR_INTEGRATION_MODES = {
     "traefik": "native-traefik-middleware",
     "lighttpd": "patched-native-lighttpd",
 }
+
+def effective_integration_mode(connector: str, host_profile: str = "default") -> str:
+    """Resolve closed host identity even when no native event was produced."""
+    native_profile = {"traefik": "native-middleware", "lighttpd": "patched-native"}.get(
+        connector, CONNECTOR_INTEGRATION_MODES[connector]
+    )
+    if connector == "traefik" and host_profile == "classic-mrc1-response-observer":
+        return "forwardAuth"
+    if host_profile not in {"default", native_profile}:
+        raise ValueError("host profile does not match transport connector")
+    return CONNECTOR_INTEGRATION_MODES[connector]
+
+
 CANONICAL_PROTOCOLS = {"http1", "h2", "h2c", "h3"}
 CANONICAL_TRANSPORT_RESULTS = {
     "completed",
@@ -393,8 +406,8 @@ def barrier_record(
     return {name: value for name, value in output.items() if value is not None}
 
 
-def build_artifacts(connector: str, run_id: str, events: list[dict[str, Any]]) -> tuple[dict[str, object], dict[str, object], list[dict[str, object]], dict[str, int]]:
-    integration_mode = CONNECTOR_INTEGRATION_MODES[connector]
+def build_artifacts(connector: str, run_id: str, events: list[dict[str, Any]], host_profile: str = "default") -> tuple[dict[str, object], dict[str, object], list[dict[str, object]], dict[str, int]]:
+    integration_mode = effective_integration_mode(connector, host_profile)
     observations = [record for event in events if (record := observation_from_event(event)) is not None]
     transactions: dict[tuple[str, str], dict[str, object]] = {}
     for event in events:
@@ -558,6 +571,7 @@ def write_effective_config(
     runtime_root: Path,
     config_source_root: Path | None = None,
     framework_root: Path | None = None,
+    host_profile: str = "default",
 ) -> None:
     output_dir = runtime_artifact_path(
         runtime_root,
@@ -574,7 +588,7 @@ def write_effective_config(
     write_json(runtime_root, output_dir / "manifest.json", {
         "schema_version": 1,
         "connector": connector,
-        "integration_mode": CONNECTOR_INTEGRATION_MODES[connector],
+        "integration_mode": effective_integration_mode(connector, host_profile),
         "run_id": run_id,
         "files": files,
     }, "effective configuration manifest")
@@ -584,6 +598,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connector", required=True, choices=tuple(CONNECTOR_INTEGRATION_MODES))
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--host-profile", default="default")
     parser.add_argument("--events", type=Path)
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--effective-config-dir", type=Path)
@@ -592,6 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--framework-root", type=Path)
     parser.add_argument("--runtime-root", type=Path)
     args = parser.parse_args(argv)
+    effective_integration_mode(args.connector, args.host_profile)
     runtime_root = prepare_verified_runtime_artifact_root(args.runtime_root)
     run_id = bounded_token(args.run_id, maximum=256)
     if run_id is None:
@@ -613,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         output_dir = ensure_safe_runtime_directory(output_dir)
         events = load_events(events_path)
-        observations, lifecycle, barriers, counters = build_artifacts(args.connector, run_id, events)
+        observations, lifecycle, barriers, counters = build_artifacts(args.connector, run_id, events, args.host_profile)
         write_json(
             runtime_root,
             output_dir / "transport-observations.json",
@@ -653,6 +669,7 @@ def main(argv: list[str] | None = None) -> int:
             runtime_root,
             config_source_root,
             framework_root,
+            args.host_profile,
         )
     return 0
 

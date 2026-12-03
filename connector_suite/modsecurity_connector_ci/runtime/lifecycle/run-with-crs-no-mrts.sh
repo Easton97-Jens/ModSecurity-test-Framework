@@ -33,6 +33,10 @@ SOURCE_ROOT=$RUNTIME_ROOT/crs-source
 CRS_RUNTIME_DIR=$BUILD_ROOT/crs
 RULE_PREAMBLE=$CRS_RUNTIME_DIR/modsecurity-crs-preamble.conf
 ENGINE_RULES=$RUNTIME_ROOT/engine-rules.conf
+if [ "$CONNECTOR" = traefik ]; then
+    # Traefik hashes the complete Include closure inside the prepared CRS roots.
+    ENGINE_RULES=$CRS_RUNTIME_DIR/engine-rules.conf
+fi
 LISTENER_BASELINE=$RUNTIME_ROOT/listener-baseline.txt
 PROCESS_BASELINE=$RUNTIME_ROOT/process-baseline.json
 NORMALIZER=$SCRIPT_DIR/normalize-with-crs-no-mrts.py
@@ -106,8 +110,10 @@ done
     sh "$FRAMEWORK_ROOT/ci/provisioning/prepare-crs.sh"
 )
 SOURCE_ROOT="$RUNTIME_ROOT/crs-fresh-source"
+CRS_SOURCE_DIR="$SOURCE_ROOT/coreruleset"
 CRS_RUNTIME_DIR="$BUILD_ROOT/crs"
 RULE_PREAMBLE="$CRS_RUNTIME_DIR/modsecurity-crs-preamble.conf"
+export SOURCE_ROOT CRS_SOURCE_DIR CRS_RUNTIME_DIR
 
 # Check the canonical fixture before any connector process starts.
 "$PYTHON" "$FRAMEWORK_ROOT/ci/checks/catalog/five_connectors_with_crs_no_mrts.py" \

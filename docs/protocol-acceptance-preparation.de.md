@@ -170,8 +170,9 @@ beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen expli
 benannt werden. Wiederholte Ausführungen sind keine zusätzlichen eindeutigen Fälle.
 
 `--help` jedes Adapters über RTK im oben beschriebenen expliziten Quellkontext
-prüfen. Apache akzeptiert eine vollständige `--case-id`; die übrigen Adapter
-akzeptieren ein Szenario über `--case`. Envoy Strict benötigt
+prüfen. Apache akzeptiert eine vollständige `--case-id`. Der Native-Traefik-Adapter
+verlangt `--mode off|safe|strict` und führt die feste Auswahl dieses Modus aus;
+die übrigen Adapter akzeptieren ein Szenario über `--case`. Envoy Strict benötigt
 `--late-action-policy strict --case phase4_strict`; seine Vorgabe führt die
 sieben Safe-Szenarien aus. Jeder Adapter verlangt explizite externe Laufzeit-
 und zugelassene Binär-/Buildeingaben. Die HAProxy-Buildhelfer
@@ -208,6 +209,31 @@ doppelte, fremde oder falsch zugeordnete Nachweise, fehlerhaftes JSON, unsichere
 Nachweisdateien, spätes Cleanup und Writerfehler zurück. Die Registry-Prüfung
 weist null Ergebnisse, fehlende/doppelte/fremde IDs und jedes Ergebnis ohne
 PASS zurück; sie ergänzt die unabhängigen Hostleser.
+
+### Optionale Native-Traefik-Response-Policy- und CRS-Kontrollen
+
+`traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` wählt
+eine Response-Policy-Kontrolle. `POLICY` ist `mime-selected`, `mime-excluded`,
+`access-off`, `limit-under`, `limit-at`, `limit-partial` oder `limit-reject`;
+`baseline` behält die normale Modusauswahl. Die effektiven Regeln dokumentieren
+`SecResponseBodyAccess`, MIME-Auswahl, Limit und Limitaktion. Ausschluss oder
+partielle Inspektion verlangt das Ausbleiben des Sentinels und beweist keine
+P4-Regelausführung. Reject benötigt zusätzlich die tatsächliche Bodylimit-Ursache
+der Engine und den Reset des betroffenen Streams; Safe-Log-only-Evidenz reicht
+nicht für PASS.
+
+CRS-Kontrollen verlangen alle drei absoluten vorbereiteten Eingaben:
+`--crs-entry`, `--crs-source-root` und `--crs-runtime-root`, zusammen mit
+`--mode safe` und `--response-policy baseline`. Der Repository-Provenanceprüfer
+und expandierte Includehashes binden tatsächliche vorbereitete CRS-Version und
+Konfiguration vor und nach dem Lauf. Die getrennten Allow-/SQLi-Kontrollen
+decken Requestregeln ab; `crs_bypass` ist eine SQL-Syntaxvariante in
+Kleinschreibung, die weiterhin blockiert werden muss. Sein Umfang ist diese
+konkrete Requestvariante. Das Receipt lässt volle P4-CRS-Abdeckung explizit
+unverifiziert. Diese Flags bereiten zusätzliche Hostausführungen vor; lokale
+Vertragstests oder Konfigurationsidentität begründen keine Hostabnahme. Jeder Lauf
+verlangt weiterhin die normalen expliziten Parent-/Framework-, Laufzeit- und
+Binär-/Buildeingaben aus `--help`.
 
 ## Bewiesene H2-Resetursache und versionierte Korrektur
 

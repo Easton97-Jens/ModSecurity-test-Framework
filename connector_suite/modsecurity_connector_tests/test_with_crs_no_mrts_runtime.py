@@ -71,6 +71,200 @@ def read_json(path: Path) -> dict[str, object]:
 
 
 class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
+    def run_remaining_snapshot(self, root: Path, *, crs_runtime: bool = True,
+                               cache_matches: bool = True, target_matches: bool = True,
+                               missing_source: str = "") -> subprocess.CompletedProcess[str]:
+        """Run the actual dispatcher with a fixture toolchain and no host/build."""
+        framework = root / "framework"
+        common = framework / "ci/lib/common.sh"
+        private_file(common, "assert_safe_runtime_path() { :; }\n"
+                     "assert_not_system_path_for_write() { :; }\n"
+                     "traefik_build_paths() { :; }\n")
+        include = root / "include"
+        private_file(include / "modsecurity/modsecurity.h", "fixture header\n")
+        library = root / "lib"
+        library.mkdir()
+        cache = root / "cache"
+        report = root / "reports"
+        snapshot = report / "runtime-env.sh"
+        snapshot_cache = str(cache) if cache_matches else str(root / "foreign-cache")
+        snapshot_target = "shared" if target_matches else "nginx"
+        private_file(snapshot,
+                     f'export RUNTIME_COMPONENT_ENV_SNAPSHOT_TARGET={snapshot_target}\n'
+                     f'export RUNTIME_COMPONENT_ENV_SNAPSHOT_CACHE="{snapshot_cache}"\n'
+                     f'export MODSECURITY_INCLUDE_DIR="{include}"\n'
+                     f'export MODSECURITY_LIB_DIR="{library}"\n'
+                     f'export SOURCE_ROOT="{cache}/sources"\n'
+                     f'export CRS_SOURCE_DIR="{cache}/sources/coreruleset"\n'
+                     f'export CRS_RUNTIME_DIR="{cache}/crs"\n')
+        fake_make = root / "bin/make"
+        private_file(fake_make, '#!/bin/sh\nprintf "%s\\n" "$SOURCE_ROOT" "$CRS_SOURCE_DIR" "$CRS_RUNTIME_DIR"\n')
+        fake_make.chmod(0o700)
+        runner = source_path('ci/runtime/lifecycle/run-remaining-connector-target.sh', root=ROOT)
+        environment = {**os.environ, "TEST_ROOT": str(framework), "CONNECTOR_ROOT": str(root),
+                       "VERIFIED_RUN_ROOT": str(root / "run"), "BUILD_ROOT": str(root / "build"),
+                       "TMP_ROOT": str(root / "tmp"), "RUNTIME_REPORT_OUTPUT_ROOT": str(report),
+                       "CONNECTOR_COMPONENT_CACHE": str(cache), "RUNTIME_COMPONENT_TARGET": "shared",
+                       "RUNTIME_COMPONENT_ENV_SNAPSHOT": str(snapshot), "PYTHON": sys.executable,
+                       "PATH": str(fake_make.parent) + os.pathsep + os.environ["PATH"],
+                       "MSCONNECTOR_CRS_RUNTIME": "1" if crs_runtime else "0",
+                       "SOURCE_ROOT": str(root / "fresh"),
+                       "CRS_SOURCE_DIR": str(root / "fresh/coreruleset"),
+                       "CRS_RUNTIME_DIR": str(root / "prepared")}
+        if missing_source == "missing":
+            environment.pop("CRS_SOURCE_DIR")
+        elif missing_source == "empty":
+            environment["CRS_SOURCE_DIR"] = ""
+        return subprocess.run(["sh", str(runner), "traefik", "check-config"],
+                              env=environment, text=True, capture_output=True, check=False)
+
+    def test_remaining_snapshot_preserves_fresh_crs_run_roots(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-snapshot-") as temporary:
+            root = Path(temporary)
+            result = self.run_remaining_snapshot(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(),
+                             [str(root / "fresh"), str(root / "fresh/coreruleset"), str(root / "prepared")])
+
+    def test_non_crs_dispatch_keeps_component_snapshot_source_defaults(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-snapshot-defaults-") as temporary:
+            root = Path(temporary)
+            result = self.run_remaining_snapshot(root, crs_runtime=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(),
+                             [str(root / "cache/sources"), str(root / "cache/sources/coreruleset"),
+                              str(root / "cache/crs")])
+
+    def test_fresh_crs_roots_do_not_bypass_component_snapshot_cache_binding(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-snapshot-cache-") as temporary:
+            result = self.run_remaining_snapshot(Path(temporary), cache_matches=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("runtime environment snapshot cache mismatch", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_fresh_crs_roots_do_not_bypass_component_snapshot_target_binding(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-snapshot-target-") as temporary:
+            result = self.run_remaining_snapshot(Path(temporary), target_matches=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("runtime environment snapshot target mismatch", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_prepared_crs_refuses_a_missing_explicit_source(self) -> None:
+        for value in ("missing", "empty"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory(prefix="crs-snapshot-missing-") as temporary:
+                result = self.run_remaining_snapshot(Path(temporary), missing_source=value)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("CRS_SOURCE_DIR is required for prepared CRS", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_fresh_crs_caller_exports_the_prepared_roots(self) -> None:
+        source = RUNNER_PATH.read_text(encoding="utf-8")
+        assignments = source[source.index('SOURCE_ROOT="$RUNTIME_ROOT/crs-fresh-source"\n'):
+                             source.index("# Check the canonical fixture")]
+        for ambient in (False, True):
+            with self.subTest(ambient=ambient), tempfile.TemporaryDirectory(prefix="crs-caller-roots-") as temporary:
+                root = Path(temporary)
+                environment = {**os.environ, "RUNTIME_ROOT": str(root / "run"), "BUILD_ROOT": str(root / "build")}
+                for name in ("SOURCE_ROOT", "CRS_SOURCE_DIR", "CRS_RUNTIME_DIR"):
+                    environment.pop(name, None)
+                if ambient:
+                    environment.update(SOURCE_ROOT="/ambient/source", CRS_SOURCE_DIR="/ambient/crs",
+                                       CRS_RUNTIME_DIR="/ambient/runtime")
+                result = subprocess.run(
+                    ["sh", "-eu", "-c", assignments +
+                     "sh -c 'printf \"%s\\n\" \"$SOURCE_ROOT\" \"$CRS_SOURCE_DIR\" \"$CRS_RUNTIME_DIR\"'"],
+                    env=environment, text=True, capture_output=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(),
+                                 [str(root / "run/crs-fresh-source"), str(root / "run/crs-fresh-source/coreruleset"),
+                                  str(root / "build/crs")])
+
+    def generate_engine_rules(self, root: Path, connector: str) -> subprocess.CompletedProcess[str]:
+        """Execute the runner's actual path selection and exclusive writer."""
+        source = RUNNER_PATH.read_text(encoding="utf-8")
+        assignments = source[source.index("SOURCE_ROOT=$RUNTIME_ROOT/crs-source\n"):
+                             source.index("LISTENER_BASELINE=$RUNTIME_ROOT/listener-baseline.txt\n")]
+        writer = source[source.index("umask 077\n"):
+                        source.index("MSCONNECTOR_RULES_FILE=$ENGINE_RULES\n")]
+        runtime = root / "run"
+        build = root / "build"
+        runtime.mkdir(exist_ok=True)
+        (build / "crs").mkdir(parents=True, exist_ok=True)
+        return subprocess.run(
+            ["sh", "-eu", "-c", assignments + writer + 'printf "%s\\n" "$ENGINE_RULES"\n'],
+            env={**os.environ, "CONNECTOR": connector, "RUNTIME_ROOT": str(runtime),
+                 "BUILD_ROOT": str(build), "PYTHON": sys.executable},
+            text=True, capture_output=True, check=False,
+        )
+
+    def test_traefik_generated_wrapper_is_inside_prepared_crs_identity(self) -> None:
+        from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity
+        with tempfile.TemporaryDirectory(prefix="crs-traefik-wrapper-") as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            runtime = root / "build/crs"
+            source.mkdir()
+            runtime.mkdir(parents=True)
+            framework = root / "framework"
+            (framework / "ci/lib").mkdir(parents=True)
+            private_file(framework / "ci/lib/common.sh",
+                         'CRS_RELEASE_TAG="v4.30.0"\nCRS_APPROVED_COMMIT="' + "a" * 40
+                         + '"\nCRS_APPROVED_REPO_URL="https://github.com/coreruleset/coreruleset.git"\n')
+            rule = source / "rules/rule.conf"
+            private_file(rule, "SecRuleEngine On\n")
+            preamble = runtime / "modsecurity-crs-preamble.conf"
+            private_file(preamble, f'Include "{rule}"\n')
+            result = self.generate_engine_rules(root, "traefik")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            wrapper = Path(result.stdout.strip())
+            self.assertEqual(wrapper, runtime / "engine-rules.conf")
+            self.assertEqual(stat.S_IMODE(wrapper.stat().st_mode), 0o600)
+            kwargs = dict(framework_root=framework, source_root=source, runtime_root=runtime)
+            with mock.patch("modsecurity_test_framework.traefik_crs_identity.subprocess.run",
+                            return_value=SimpleNamespace(returncode=0)):
+                receipt = prepared_crs_identity(wrapper, **kwargs)
+                self.assertEqual([item["path"] for item in receipt["files"]],
+                                 [str(wrapper), str(preamble), str(rule)])
+                self.assertFalse(receipt["runtime_verified"])
+                foreign = root / "foreign.conf"
+                private_file(foreign, "SecRuleEngine Off\n")
+                private_file(preamble, f'Include "{foreign}"\n')
+                with self.assertRaisesRegex(ValueError, "escapes"):
+                    prepared_crs_identity(wrapper, **kwargs)
+                preamble.unlink()
+                preamble.symlink_to(rule)
+                with self.assertRaises(ValueError):
+                    prepared_crs_identity(wrapper, **kwargs)
+
+    def test_engine_wrapper_selection_preserves_other_connectors_and_refuses_reuse(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="crs-wrapper-selection-") as temporary:
+            root = Path(temporary)
+            for connector in ("envoy", "lighttpd"):
+                with self.subTest(connector=connector):
+                    case_root = root / connector
+                    case_root.mkdir()
+                    result = self.generate_engine_rules(case_root, connector)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(Path(result.stdout.strip()), case_root / "run/engine-rules.conf")
+            traefik = root / "traefik"
+            traefik.mkdir()
+            first = self.generate_engine_rules(traefik, "traefik")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            wrapper = Path(first.stdout.strip())
+            before = wrapper.read_bytes()
+            reused = self.generate_engine_rules(traefik, "traefik")
+            self.assertNotEqual(reused.returncode, 0)
+            self.assertIn("refusing to overwrite engine rules", reused.stderr)
+            self.assertEqual(wrapper.read_bytes(), before)
+            wrapper.unlink()
+            target = traefik / "foreign.conf"
+            private_file(target, "preserve\n")
+            wrapper.symlink_to(target)
+            linked = self.generate_engine_rules(traefik, "traefik")
+            self.assertNotEqual(linked.returncode, 0)
+            self.assertIn("refusing to overwrite engine rules", linked.stderr)
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve\n")
+
     def run_upload_preparer(
         self, root: Path, connector: str, run_id: str, parent_sha: str, outcome: str
     ) -> subprocess.CompletedProcess[str]:

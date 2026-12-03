@@ -36,6 +36,9 @@ OBSERVER_MODULE = "github.com/Easton97-Jens/ModSecurity-conector/connectors/trae
 FORWARDAUTH_P2_BODY_LIMIT = 4096
 PLAIN_TEXT_CONTENT_TYPE = "text/plain"
 DIAGNOSTIC_CLEAN_PATH = "/clean"
+MRC1_PROVENANCE_SELECTION = "traefik_mrc1_h1_v1"
+MRC1_PROVENANCE_SOCKET_NAME = "provenance.sock"
+TRUSTED_RESERVATION_HEADER = "X-Msconnector-Trusted-Reservation"
 
 
 class TrustedExecutable:
@@ -420,7 +423,43 @@ def write_concrete_service_config(
     return write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, "\n".join(lines) + "\n")
 
 
-def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -> str:
+def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
+                   *, provenance_socket: Path | None = None,
+                   run_id: str | None = None) -> str:
+    """Use the supported outer/auth/inner chain only for a selected host run.
+
+    The transport case identifies this multi-request H1 selection. Individual
+    catalog cases remain bound by request/transaction IDs and client receipts.
+    No HTTP header supplies run or transport-case provenance.
+    """
+    if (provenance_socket is None) != (run_id is None):
+        raise ValueError("MRC1 provenance socket and run ID must be set together")
+    provenance = provenance_socket is not None
+    if provenance and (not isinstance(run_id, str) or
+                       re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", run_id) is None):
+        raise ValueError("MRC1 trusted run ID must be a bounded ASCII token")
+    if provenance and (not provenance_socket.is_absolute() or
+                       provenance_socket.parent != companion_socket.parent):
+        raise ValueError("MRC1 provenance socket must be an absolute sibling")
+    if provenance and any(ord(c) < 0x20 or ord(c) == 0x7f
+                          for c in str(provenance_socket)):
+        raise ValueError("MRC1 provenance socket path contains control characters")
+    chain = ("      - modsecurity-response-observer\n"
+             "      - modsecurity-forwardauth\n"
+             "      - modsecurity-response-observer-confirm" if provenance else
+             "      - modsecurity-forwardauth\n"
+             "      - modsecurity-response-observer")
+    reservation = (f"        - {TRUSTED_RESERVATION_HEADER}\n" if provenance else "")
+    response_capacity = "        maxResponseBodySize: 32768\n" if provenance else ""
+    outer = (f"          provenanceSocketPath: {json.dumps(str(provenance_socket))}\n"
+             f"          runID: {json.dumps(run_id)}\n"
+             f"          transportCaseID: {MRC1_PROVENANCE_SELECTION}\n" if provenance else "")
+    inner = ("    modsecurity-response-observer-confirm:\n"
+             "      plugin:\n"
+             "        modsecurityResponseObserver:\n"
+             f"          socketPath: {json.dumps(str(companion_socket))}\n"
+             "          timeoutMillis: 5000\n"
+             "          confirmProvenance: true\n" if provenance else "")
     return f"""http:
   routers:
     smoke:
@@ -428,8 +467,7 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -
       - web
       rule: PathPrefix(`/`)
       middlewares:
-      - modsecurity-forwardauth
-      - modsecurity-response-observer
+{chain}
       service: upstream
   middlewares:
     modsecurity-forwardauth:
@@ -440,19 +478,19 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path) -
         # Keep the logical forwardAuth P2 contract explicit and bounded.
         forwardBody: true
         maxBodySize: 4096
-        authRequestHeaders:
+{response_capacity}        authRequestHeaders:
         - X-Modsec-Smoke
         - X-Request-Id
         - Content-Type
         - Content-Length
-        authResponseHeaders:
+{reservation}        authResponseHeaders:
         - X-Msconnector-Response-Handle
     modsecurity-response-observer:
       plugin:
         modsecurityResponseObserver:
           socketPath: {companion_socket}
           timeoutMillis: 5000
-  services:
+{outer}{inner}  services:
     upstream:
       loadBalancer:
         servers:
@@ -566,6 +604,60 @@ def wait_for_private_socket(path: Path, process: subprocess.Popen[bytes]) -> Non
             raise RuntimeError(f"companion socket ownership/mode is unsafe: {path}")
         return
     raise RuntimeError(f"response companion socket did not become ready: {path}")
+
+
+def mrc1_provenance_socket(companion_socket: Path) -> Path:
+    """Select a new sibling listener inside the service-owned 0700 directory."""
+    parent = companion_socket.parent
+    assert_no_symlink_components(parent)
+    state = parent.lstat()
+    if (not stat.S_ISDIR(state.st_mode) or stat.S_IMODE(state.st_mode) != 0o700 or
+            (state.st_uid, state.st_gid) != (os.geteuid(), os.getegid())):
+        raise MissingDependency("MRC1 provenance parent must be service-owned mode 0700")
+    assert_path_ancestors_are_safe(parent, "MRC1 provenance socket")
+    selected = parent / MRC1_PROVENANCE_SOCKET_NAME
+    if len(os.fsencode(str(selected))) > 107:
+        raise MissingDependency("MRC1 provenance socket path is too long")
+    if selected.exists() or selected.is_symlink():
+        raise MissingDependency("MRC1 provenance socket must not already exist")
+    return selected
+
+
+def mrc1_service_environment(companion_socket: Path,
+                             provenance_socket: Path | None) -> dict[str, str]:
+    """Keep inherited listener settings out of ordinary/default runs."""
+    environment = os.environ.copy()
+    environment["MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET"] = str(companion_socket)
+    environment.pop("MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET", None)
+    if provenance_socket is not None:
+        environment["MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET"] = str(provenance_socket)
+    return environment
+
+
+def mrc1_provenance_socket_receipt(path: Path) -> dict:
+    """Attest the actual MTP1 listener without opening a capability session."""
+    assert_no_symlink_components(path.parent)
+    assert_path_ancestors_are_safe(path.parent, "MRC1 provenance socket")
+    parent = path.parent.lstat()
+    state = path.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or stat.S_IMODE(parent.st_mode) != 0o700 or
+            (parent.st_uid, parent.st_gid) != (os.geteuid(), os.getegid()) or
+            not stat.S_ISSOCK(state.st_mode) or stat.S_IMODE(state.st_mode) != 0o600 or
+            (state.st_uid, state.st_gid) != (os.geteuid(), os.getegid())):
+        raise RuntimeError("MRC1 provenance listener identity or mode is unsafe")
+    return {"path": str(path), "mode": 0o600, "parent_mode": 0o700,
+            "uid": state.st_uid, "gid": state.st_gid,
+            "device": state.st_dev, "inode": state.st_ino,
+            "parent_device": parent.st_dev, "parent_inode": parent.st_ino,
+            "observed_by": "lstat", "connected": False}
+
+
+def mrc1_socket_cleanup(companion_socket: Path, provenance_socket: Path | None) -> dict:
+    """Retained listener entries, including dangling aliases, fail cleanup."""
+    paths = {"socket": companion_socket}
+    if provenance_socket is not None:
+        paths["provenance_socket"] = provenance_socket
+    return {name: not (path.exists() or path.is_symlink()) for name, path in paths.items()}
 
 
 def stage_response_observer(source: Path, runtime_root: Path) -> None:
@@ -930,6 +1022,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
             else:
                 tail = b"mrc1-clean-tail\n"
             response = prefix + tail
+            state[identity].update(response_bytes=len(response), response_sha256=hashlib.sha256(response).hexdigest())
             self.send_response(200)
             self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
             self.send_header("Content-Length", str(len(response)))
@@ -937,6 +1030,8 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
                 self.send_header("X-Modsec-Upstream", "block")
             self.end_headers()
             if self.path.startswith("/p4-"):
+                state[identity].update(barrier_reached=True, eos_released=False, response_finished=False,
+                                       first_chunk_size=len(prefix))
                 reached.set()
                 self.wfile.write(response[:len(prefix)])
                 self.wfile.flush()
@@ -946,6 +1041,7 @@ def diagnostic_upstream(state: dict, reached: threading.Event, release: threadin
                 self.wfile.write(response[len(prefix):])
             else:
                 self.wfile.write(response)
+            state[identity]["response_finished"] = True
     return Handler
 
 
@@ -955,7 +1051,38 @@ def diagnostic_audit_match(path: Path, identity: str, rule: str) -> None:
         raise RuntimeError("missing transaction-bound native rule match")
 
 
-def wait_for_diagnostic_route(host_port: int) -> None:
+def read_mrc1_live_events(path: Path, *, final: bool = False) -> list[dict]:
+    """Tolerate a pending live record; require complete JSONL after writers stop."""
+    content = path.read_text()
+    lines = content.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        if final:
+            raise ValueError("unterminated final MRC1 event record")
+        lines.pop()
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def wait_for_mrc1_allow_completion(events: Path | None, identity: str, run_id: str | None) -> list[dict]:
+    if events is None:
+        return []
+    from modsecurity_test_framework.traefik_sentinel_proof import contradicts_allow, verify_native_completion
+    row = {"run_id": run_id, "transaction_id": identity, "integration_mode": "forwardAuth"}
+    deadline = time.monotonic() + 3
+    while True:
+        records = read_mrc1_live_events(events)
+        own = [event for event in records if event.get("transaction_id") == identity]
+        if any(contradicts_allow(event) for event in own):
+            raise ValueError("MRC1 allow lifecycle contains a technical or disruptive outcome")
+        try:
+            verify_native_completion(row, records)
+            return records
+        except ValueError:
+            if any(event.get("event") == "transaction_cleanup" for event in own) or time.monotonic() >= deadline:
+                raise
+            time.sleep(.02)
+
+
+def wait_for_diagnostic_route(host_port: int, events: Path | None = None, run_id: str | None = None) -> None:
     """Poll the file-provider route with distinct bounded requests."""
     for attempt in range(100):
         connection = http.client.HTTPConnection("127.0.0.1", host_port, timeout=3)
@@ -965,6 +1092,8 @@ def wait_for_diagnostic_route(host_port: int) -> None:
             response = connection.getresponse()
             status = response.status
             response.read()
+            if status == 200:
+                wait_for_mrc1_allow_completion(events, f"ready-{attempt}", run_id)
         finally:
             connection.close()
         if status == 200:
@@ -984,11 +1113,31 @@ def diagnostic_cases():
             ("p4-allow", "/p4-allow", b"clean", {}, 200))
 
 
-def read_diagnostic_response(response, path, identity, reached, release, upstream_state):
+def capture_mrc1_barrier(first, identity, release, upstream_state, run_id):
+    """Snapshot only the matching controlled upstream before releasing its EOS."""
+    snapshot = upstream_state.get(identity, {}).copy()
+    if (snapshot.get("barrier_reached") is not True or release.is_set()
+            or snapshot.get("eos_released") is not False
+            or snapshot.get("response_finished") is not False
+            or type(snapshot.get("first_chunk_size")) is not int or snapshot["first_chunk_size"] < 1):
+        raise RuntimeError("first-byte upstream identity or pause is missing")
+    return {
+        "run_id": run_id, "transaction_id": identity,
+        "client_first_byte_received": bool(first), "first_chunk_size": snapshot["first_chunk_size"],
+        "upstream_paused": not release.is_set(),
+        "upstream_eos_sent_at_first_byte": snapshot["eos_released"],
+        "upstream_response_finished_at_first_byte": snapshot["response_finished"],
+    }
+
+
+def read_diagnostic_response(response, path, identity, reached, release, upstream_state,
+                             barriers=None, run_id=None):
     first = response.read(1)
     if path.startswith("/p4-"):
         if not reached.wait(3) or upstream_state.get(identity, {}).get("eos_released") or not first:
             raise RuntimeError("client prefix did not precede upstream EOS")
+        if barriers is not None:
+            barriers[identity] = capture_mrc1_barrier(first, identity, release, upstream_state, run_id)
         release.set()
     return first + response.read()
 
@@ -1002,7 +1151,7 @@ def verify_diagnostic_response(name, identity, response, data, expected, upstrea
         raise RuntimeError("P3 denial exposed original entity")
 
 
-def diagnostic_followup(connection, identity):
+def diagnostic_followup(connection, identity, events=None, run_id=None):
     original_socket = connection.sock
     followup = identity + "-followup"
     connection.request("POST", DIAGNOSTIC_CLEAN_PATH, body=b"control", headers={
@@ -1011,11 +1160,13 @@ def diagnostic_followup(connection, identity):
     control_body = control.read()
     if control.status != 200 or not control_body:
         raise RuntimeError("follow-up failed")
+    wait_for_mrc1_allow_completion(events, followup, run_id)
     return {"followup_status": control.status, "followup_transaction_id": followup,
-            "followup_same_connection": original_socket is not None and connection.sock is original_socket}
+            "followup_same_connection": original_socket is not None and connection.sock is original_socket,
+            "followup_body_bytes": len(control_body)}
 
 
-def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None):
+def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_state, results=None, events=None, run_id=None, barriers=None):
     name, path, body, extra, expected = case
     identity = f"mrc1-{mode}-{name}"
     reached.clear()
@@ -1025,13 +1176,21 @@ def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_stat
         connection.request("POST", path, body=body, headers={
             "Content-Type": PLAIN_TEXT_CONTENT_TYPE, "X-Request-Id": identity, **extra})
         response = connection.getresponse()
-        data = read_diagnostic_response(response, path, identity, reached, release, upstream_state)
+        data = read_diagnostic_response(
+            response, path, identity, reached, release, upstream_state, barriers, run_id)
         verify_diagnostic_response(name, identity, response, data, expected, upstream_state)
         result = {"transaction_id": identity, "http_status": response.status,
                   "body_bytes": len(data), "body_sha256": hashlib.sha256(data).hexdigest(),
                   "terminal": "complete_http_entity", "upstream_request": identity in upstream_state,
-                  "first_byte_before_upstream_eos": path.startswith("/p4-")}
-        result.update(diagnostic_followup(connection, identity))
+                  "first_byte_before_upstream_eos": path.startswith("/p4-"),
+                  "upstream_body_bytes": upstream_state.get(identity, {}).get("response_bytes"),
+                  "upstream_body_sha256": upstream_state.get(identity, {}).get("response_sha256"),
+                  "phase4_mode": mode, "sentinel": name == "p4-allow"}
+        result.update(diagnostic_followup(connection, identity, events, run_id))
+        result["followup_connection_reused"] = result["followup_same_connection"]
+        if name == "p4-allow" and (len(data) != upstream_state.get(identity, {}).get("response_bytes")
+                or hashlib.sha256(data).hexdigest() != upstream_state[identity].get("response_sha256")):
+            raise RuntimeError("MRC1 sentinel entity differs from controlled upstream")
         if results is not None:
             results[name] = result
         if path.startswith("/p4-") and not result["followup_same_connection"]:
@@ -1058,16 +1217,238 @@ def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
         verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action, name == "p4-deny")
 
 
+MRC1_CANONICAL_CASES = {
+    "p1-allow": "allow_without_marker",
+    "p1-deny": "deny_header_marker_403",
+    "p2-deny": "deny_request_body_marker_403",
+    "p3-deny": "deny_response_header_marker_403",
+    "p4-deny": "phase4_deny_after_commit_log_only_safe",
+    "p4-allow": "traefik_phase4_allow_sentinel",
+}
+
+
+def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
+    """Require explicit provenance before the selected host sends any traffic."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return {}
+    if diagnostic_mode() != "safe":
+        raise ValueError("canonical MRC1 H1 selection requires explicit safe mode")
+    from modsecurity_test_framework.result_identity import validate_result_context
+    context = validate_result_context({
+        "run_id": os.environ.get("NO_CRS_RUN_ID"),
+        "source_revision": os.environ.get("CONNECTOR_REVISION"),
+        "case_id": "allow_without_marker",
+    })
+    path = result_root / "probe-observations.jsonl"
+    # Refuse reuse, including dangling symlinks, rather than inheriting rows.
+    path.open("x", encoding="utf-8").close()
+    return {"run_id": context["run_id"], "source_revision": context["source_revision"],
+            "probe_observations_path": str(path), "integration_mode": "forwardAuth",
+            "decision_log_path": str(events)}
+
+
+def append_mrc1_observation(context: dict, name: str, result: dict, expected: int) -> None:
+    if not context or name not in MRC1_CANONICAL_CASES:
+        return
+    from modsecurity_test_framework.result_identity import validate_result_binding
+    identity = validate_result_binding({
+        "run_id": context["run_id"], "source_revision": context["source_revision"],
+        "case_id": MRC1_CANONICAL_CASES[name],
+        "request_id": result["transaction_id"], "transaction_id": result["transaction_id"],
+    })
+    row = {**identity, "evidence_type": "traefik_http_client_probe",
+           "integration_mode": "forwardAuth", "actual_status": result["http_status"],
+           "status": "PASS" if result["http_status"] == expected else "FAIL",
+           "live_executed": True, "decision_log_path": context["decision_log_path"],
+           "body_bytes": result["body_bytes"], "body_sha256": result["body_sha256"],
+           "response_complete": result.get("terminal") == "complete_http_entity",
+           "followup_status": result.get("followup_status"),
+           "followup_transaction_id": result.get("followup_transaction_id"),
+           "followup_same_connection": result.get("followup_same_connection") is True,
+           "first_byte_before_response_end": result.get("first_byte_before_upstream_eos") is True}
+    if name == "p4-allow":
+        from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest, verify
+        row["promotion_allowed"] = False
+        row["diagnostic_wire_observation"] = result
+        logs = Path(context["decision_log_path"]).parent
+        wait_for_mrc1_allow_completion(
+            Path(context["decision_log_path"]), row["transaction_id"], row["run_id"])
+        events = wait_for_mrc1_allow_completion(
+            Path(context["decision_log_path"]), result["followup_transaction_id"], row["run_id"])
+        row["native_sentinel_proof"] = {
+            "version": 1, **{key: row[key] for key in ("run_id", "source_revision", "request_id", "transaction_id")},
+            "loaded_base_rules": context["loaded_base_rules"],
+            "loaded_audit_path": str(logs / FILES["audit"]),
+            "files": {key: str(logs / leaf) for key, leaf in FILES.items()},
+            "hashes": {key: digest((logs / leaf).read_bytes()) for key, leaf in FILES.items()}}
+        verify(row, logs.parent, events)
+        row["promotion_allowed"] = True
+    with Path(context["probe_observations_path"]).open("a", encoding="utf-8") as output:
+        output.write(json.dumps(row, sort_keys=True) + "\n")
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def finalize_mrc1_sentinel_observation(context: dict, payload: dict, results: dict) -> None:
+    """Called after the host and audit writers stop, so the digest stays final."""
+    if not context or payload["status"] != "PASS" or "p4-allow" not in results:
+        return
+    try:
+        read_mrc1_live_events(Path(context["decision_log_path"]), final=True)
+        append_mrc1_observation(context, "p4-allow", results["p4-allow"], 200)
+    except Exception as exc:
+        payload.update(status="FAIL", error=str(exc))
+
+
+def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None:
+    """Record producer completion without claiming final canonical acceptance."""
+    payload["canonical_observations_produced"] = selected and payload["status"] == "PASS"
+    payload["canonical_evidence"] = False
+    if selected:
+        payload["canonical_evidence_reason"] = "collector_acceptance_pending"
+
+
+def resolve_mrc1_first_byte_output(context: dict) -> Path | None:
+    """Accept only the fixed fresh artifact in the canonical private run root."""
+    if not context:
+        return None
+    text = os.environ.get("FULL_LIFECYCLE_EVIDENCE_OUTPUT", "")
+    root_text = os.environ.get("TRAEFIK_FIRST_BYTE_EVIDENCE_ROOT", "")
+    if not text or not root_text:
+        raise MissingDependency("canonical MRC1 requires explicit first-byte output and root")
+    root = require_trusted_runtime_root(Path(root_text), "MRC1 first-byte root", connector_root())
+    if stat.S_IMODE(root.lstat().st_mode) != 0o700:
+        raise MissingDependency("MRC1 first-byte root must be private mode0700")
+    output = Path(text)
+    if output != root / "first-byte-evidence.json":
+        raise MissingDependency("MRC1 first-byte output must be the fixed canonical artifact")
+    if output.exists() or output.is_symlink():
+        raise MissingDependency("MRC1 first-byte output must not already exist")
+    return output
+
+
+def verified_mrc1_barrier(context: dict, barriers: dict) -> dict:
+    """Require the actual pre-release snapshot for this run and sentinel."""
+    identity = "mrc1-safe-p4-allow"
+    barrier = barriers.get(identity, {})
+    if (barrier.get("transaction_id") != identity or barrier.get("run_id") != context["run_id"]
+            or barrier.get("client_first_byte_received") is not True
+            or type(barrier.get("first_chunk_size")) is not int or barrier["first_chunk_size"] < 1
+            or barrier.get("upstream_paused") is not True
+            or barrier.get("upstream_eos_sent_at_first_byte") is not False
+            or barrier.get("upstream_response_finished_at_first_byte") is not False):
+        raise ValueError("missing or inconsistent MRC1 real-host first-byte barrier")
+    return barrier
+
+
+def mrc1_first_byte_host_proof(context: dict, barriers: dict) -> tuple[dict, dict]:
+    """Join the in-memory pre-EOS snapshot to a completed native sentinel."""
+    from modsecurity_test_framework.traefik_sentinel_proof import verify
+    identity = "mrc1-safe-p4-allow"
+    barrier = verified_mrc1_barrier(context, barriers)
+    rows = [json.loads(line) for line in Path(context["probe_observations_path"]).read_text().splitlines()]
+    selected = [row for row in rows if row.get("case_id") == "traefik_phase4_allow_sentinel"]
+    if len(selected) != 1:
+        raise ValueError("MRC1 first-byte proof requires one native sentinel observation")
+    row = selected[0]
+    if any(row.get(name) != expected for name, expected in (
+            ("run_id", context["run_id"]), ("source_revision", context["source_revision"]),
+            ("transaction_id", identity), ("integration_mode", "forwardAuth"))):
+        raise ValueError("MRC1 first-byte sentinel identity mismatch")
+    events = read_mrc1_live_events(Path(context["decision_log_path"]), final=True)
+    verify(row, Path(context["decision_log_path"]).parent.parent, events)
+    phase4 = next(event for event in events if event.get("transaction_id") == identity
+                  and event.get("event") == "phase_complete" and event.get("phase") in {4, "response_body"})
+    total = row["diagnostic_wire_observation"]["body_bytes"]
+    if (phase4.get("response_committed") is not True or phase4.get("headers_sent") is not True
+            or any(type(phase4.get(name)) is not int or phase4[name] != total
+                   for name in ("body_bytes_seen", "body_bytes_inspected"))
+            or total <= barrier["first_chunk_size"]):
+        raise ValueError("MRC1 first-byte native response counters or commit mismatch")
+    return barrier, phase4
+
+
+def write_mrc1_first_byte_evidence(context: dict, payload: dict, barriers: dict,
+                                  output: Path | None) -> None:
+    """Publish after writers stop; counters describe final native P4 totals."""
+    if not context or payload["status"] != "PASS":
+        return
+    try:
+        if output is None:
+            raise ValueError("canonical MRC1 first-byte output is missing")
+        if any(payload.get("cleanup", {}).get(name) is not True
+               for name in ("processes", "upstream", "socket", "provenance_socket")):
+            raise ValueError("MRC1 first-byte proof requires completed host cleanup")
+        barrier, phase4 = mrc1_first_byte_host_proof(context, barriers)
+        evidence = {
+            "schema_version": 1, "evidence_type": "synchronized_first_byte",
+            "evidence_origin": "real_host", "promotion_eligible": True,
+            "client_first_byte_received": barrier["client_first_byte_received"],
+            "first_byte_before_response_end": barrier["upstream_paused"],
+            "first_chunk_size": barrier["first_chunk_size"],
+            "upstream_paused": barrier["upstream_paused"],
+            "upstream_eos_sent_at_first_byte": barrier["upstream_eos_sent_at_first_byte"],
+            "upstream_response_finished_at_first_byte": barrier["upstream_response_finished_at_first_byte"],
+            "response_committed": phase4["response_committed"],
+            "body_bytes_seen": phase4["body_bytes_seen"],
+            "body_bytes_inspected": phase4["body_bytes_inspected"],
+            # A client body byte while this response's upstream is paused
+            # before EOS excludes full-entity holdback on the observed path.
+            "no_full_response_buffering": True, "connector_owned_full_response_buffer": False,
+            "transport_protocol": "http1", "body_payload_persisted": False, "outcome": "PASS",
+        }
+        if resolve_mrc1_first_byte_output(context) != output:
+            raise ValueError("MRC1 first-byte output changed during host execution")
+        directory = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            descriptor = os.open(output.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                 0o600, dir_fd=directory)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(evidence, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            os.close(directory)
+    except Exception as exc:
+        payload.update(status="FAIL", error=str(exc))
+
+
+def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
+                                    provenance_socket):
+    """Start the authorization service and host while preserving eager provenance."""
+    for label, command, cwd, env, port in launches:
+        handle = (logs / (label + ".log")).open("wb")
+        handles.append(handle)
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
+        processes.append(process)
+        wait_for_tcp(port, process, label)
+        if label == "service" and provenance_socket is not None:
+            # Provenance starts eagerly; the companion starts on the first
+            # allowed authorization and is checked after route readiness.
+            wait_for_private_socket(provenance_socket, process)
+            payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
+
+
 def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     mode = diagnostic_mode()
     assert mode is not None
     repo = connector_root()
     (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
     logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
-    audit = logs / "native-audit.log"
-    rules = configs / "diagnostic-rules.conf"
-    rules.write_text(f'Include {json.dumps(str(base_rules))}\nSecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
+    canonical = canonical_mrc1_context(result_root, events)
+    first_byte_output = resolve_mrc1_first_byte_output(canonical)
+    barriers: dict = {}
+    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
+    from modsecurity_test_framework.traefik_sentinel_proof import FILES
+    audit = logs / (FILES["audit"] if canonical else "native-audit.log")
+    rules = logs / FILES["overlay"] if canonical else configs / "diagnostic-rules.conf"
+    rules.write_text(f'Include {json.dumps(str(base_rules))}\n'
+                     "SecResponseBodyAccess On\nSecResponseBodyMimeType text/plain\n"
+                     f'SecAuditEngine On\nSecAuditLogType Serial\nSecAuditLogParts H\nSecAuditLog {json.dumps(str(audit))}\n'
                      + sentinel_audit_overlay(base_rules))
+    if canonical:
+        (logs / FILES["rules"]).write_bytes(base_rules.read_bytes())
+        canonical["loaded_base_rules"] = str(base_rules)
     text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
     text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
     service_config.write_text(text)
@@ -1077,30 +1458,36 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     thread = threading.Thread(target=upstream.serve_forever, daemon=True)
     thread.start()
     auth_port, host_port = free_port(), free_port()
-    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock,
+                                     provenance_socket=provenance_socket,
+                                     run_id=canonical.get("run_id")).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
     processes = []
     results = {}
     handles = []
-    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode}
+    payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode, **canonical}
+    if canonical:
+        payload.update(observer_mode="trusted-provenance",
+                       transport_case_id=MRC1_PROVENANCE_SELECTION,
+                       transport_case_scope="multi_request_h1_selection",
+                       connection_reuse_requires_client_probe=True)
     try:
         check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
         if check.returncode:
             raise RuntimeError("MRC1 config check rejected diagnostic configuration")
-        for label, command, cwd, env in (
+        launches = (
             ("service", connector.arguments("--serve", "--config", str(service_config), "--listen", f"127.0.0.1:{auth_port}"), repo,
-             {**os.environ, "MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET": str(sock)}),
-            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy()),
-        ):
-            handle = (logs / (label + ".log")).open("wb")
-            handles.append(handle)
-            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
-            processes.append(process)
-            wait_for_tcp(auth_port if label == "service" else host_port, process, label)
-        wait_for_diagnostic_route(host_port)
+             mrc1_service_environment(sock, provenance_socket), auth_port),
+            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"), result_root, os.environ.copy(), host_port),
+        )
+        start_mrc1_diagnostic_processes(
+            launches, logs, processes, handles, payload, provenance_socket)
+        wait_for_diagnostic_route(host_port, events, canonical.get("run_id"))
         wait_for_private_socket(sock, processes[0])
         for case in diagnostic_cases():
-            probe_diagnostic_case(
-                host_port, mode, case, reached, release, upstream_state, results)
+            result = probe_diagnostic_case(
+                host_port, mode, case, reached, release, upstream_state, results, events, canonical.get("run_id"), barriers)
+            if case[0] != "p4-allow":
+                append_mrc1_observation(canonical, case[0], result, case[4])
         verify_diagnostic_evidence(audit, events, mode)
         payload.update(status="PASS", cases=results, native_rule_match_verified=True,
                        parent_base_revision=os.environ.get("CONNECTOR_REVISION"), framework_base_revision=os.environ.get("FRAMEWORK_REVISION"),
@@ -1123,9 +1510,16 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         thread.join(timeout=3)
         for handle in handles:
             handle.close()
-        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes), "socket": not sock.exists(), "upstream": not thread.is_alive()}
+        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes),
+                              "upstream": not thread.is_alive(),
+                              **mrc1_socket_cleanup(sock, provenance_socket)}
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
+        finalize_mrc1_sentinel_observation(canonical, payload, results)
+        write_mrc1_first_byte_evidence(canonical, payload, barriers, first_byte_output)
+        # Final canonical acceptance belongs to the collector, which rechecks
+        # the supplementary audit proof against staged native lifecycle events.
+        mark_mrc1_canonical_observation_state(payload, bool(canonical))
         write_runtime_result(result_root, payload)
     return 0 if payload["status"] == "PASS" else 1
 
