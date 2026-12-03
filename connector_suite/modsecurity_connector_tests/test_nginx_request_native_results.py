@@ -77,6 +77,11 @@ typedef struct {
     int native_event_phase_active;
     int intervention_triggered;
     int request_body_processed;
+    struct {
+        uint64_t append_calls;
+        size_t bytes_retained;
+        unsigned zero_append:1;
+    } request_body_evidence;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { off_t size; int regular; } ngx_file_info_t;
 enum { NGX_OK = 0, NGX_ERROR = -1, NGX_DECLINED = -5,
@@ -143,6 +148,19 @@ static int msc_append_request_body(void *transaction, const unsigned char *data,
 static int msc_process_request_body(void *transaction) {
     (void)transaction; ++phase_calls; return phase_result;
 }
+/* Optional native P2 evidence seams. A Parent without that evidence never
+ * calls them, so they stay external to avoid unused-function errors. */
+static size_t retained_length = 3;
+static int body_completion_events;
+size_t msc_get_request_body_length(void *transaction) {
+    (void)transaction; return retained_length;
+}
+void ngx_http_modsecurity_request_body_completion_log_event(ngx_http_request_t *request,
+        const ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *config,
+        int native_result, ngx_int_t intervention_result) {
+    (void)request; (void)ctx; (void)config; (void)native_result;
+    (void)intervention_result; ++body_completion_events;
+}
 static int ngx_http_modsecurity_process_intervention(void *transaction,
         ngx_http_request_t *request, int early) {
     (void)transaction; (void)request; (void)early; return 0;
@@ -189,6 +207,7 @@ int main(int argc, char **argv) {
         result = ngx_http_modsecurity_append_request_chunk(&request, &ctx, NULL, 1);
     } else {
         if (strcmp(argv[1], "empty") == 0) { body.bufs = NULL; }
+        if (strcmp(argv[1], "retained-prefix") == 0) { retained_length = 2; }
         if (strcmp(argv[1], "terminal-empty") == 0) {
             control.last_buf = 1;
             body.bufs = &control_chain;
@@ -220,10 +239,15 @@ int main(int argc, char **argv) {
     }
     printf("{\"result\":%d,\"append_calls\":%d,\"phase_calls\":%d,"
            "\"file_calls\":%d,\"completions\":%d,\"processed\":%d,"
-           "\"terminal\":%d,\"native_active\":%d,\"bytes_seen\":%zu}\n",
+           "\"terminal\":%d,\"native_active\":%d,\"bytes_seen\":%zu,"
+           "\"evidence_appends\":%llu,\"zero_append\":%d,\"retained\":%zu,"
+           "\"body_completion_events\":%d}\n",
            result, append_calls, phase_calls, file_calls, completion_calls,
            ctx.request_body_processed, ctx.intervention_triggered,
-           ctx.native_event_phase_active, ctx.request_body_bytes_seen);
+           ctx.native_event_phase_active, ctx.request_body_bytes_seen,
+           (unsigned long long)ctx.request_body_evidence.append_calls,
+           (int)ctx.request_body_evidence.zero_append,
+           ctx.request_body_evidence.bytes_retained, body_completion_events);
     return 0;
 }
 '''
@@ -376,6 +400,39 @@ class NginxRequestNativeResultsTests(unittest.TestCase):
         self.assertEqual(result["result"], 500)
         self.assertEqual(result["append_calls"], 0)
         self.assertEqual(result["phase_calls"], 0)
+
+    def _require_native_body_evidence(self) -> None:
+        source = ACCESS.read_text(encoding="utf-8")
+        if "request_body_evidence" not in source:
+            self.skipTest("Parent does not record native P2 body evidence")
+
+    def test_successful_append_records_native_body_evidence(self) -> None:
+        self._require_native_body_evidence()
+        result = self.run_case("memory", append=1)
+        self.assertEqual(result["result"], -5)
+        self.assertEqual(result["evidence_appends"], 1)
+        self.assertEqual(result["zero_append"], 0)
+        self.assertEqual(result["retained"], 3)
+        self.assertEqual(result["body_completion_events"], 1)
+
+    def test_zero_append_and_retained_prefix_are_recorded(self) -> None:
+        self._require_native_body_evidence()
+        zero = self.run_case("memory", append=0)
+        self.assertEqual(zero["result"], -5)
+        self.assertEqual(zero["evidence_appends"], 1)
+        self.assertEqual(zero["zero_append"], 1)
+        self.assertEqual(zero["body_completion_events"], 1)
+        prefix = self.run_case("retained-prefix", append=0)
+        self.assertEqual(prefix["retained"], 2)
+        self.assertEqual(prefix["bytes_seen"], 3)
+
+    def test_failed_body_phase_emits_no_completion_evidence(self) -> None:
+        self._require_native_body_evidence()
+        for mode, append, phase in (("memory", -1, 1), ("terminal-empty", 1, 0)):
+            with self.subTest(mode=mode, append=append, phase=phase):
+                result = self.run_case(mode, append=append, phase=phase)
+                self.assertEqual(result["result"], 500)
+                self.assertEqual(result["body_completion_events"], 0)
 
     def test_phase_one_checks_native_result_before_canonical_completion(self) -> None:
         source = ACCESS.read_text(encoding="utf-8")
