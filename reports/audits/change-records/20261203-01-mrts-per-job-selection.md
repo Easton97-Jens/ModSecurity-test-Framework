@@ -45,6 +45,8 @@ to support native MRTS runs with larger inventories.
 - `tests/security_regression/test_mrts_result_integrity.py` covers the limits,
   isolated selections, malformed evidence, and missing observations.
 - `docs/mrts-preparation.md` and its German companion document both commands.
+- `connector_suite/reports/testing/test-selection-archive.generated.json` records
+  the two new on-demand test definitions and their source digest.
 
 ## Commands and results
 
@@ -52,6 +54,7 @@ to support native MRTS runs with larger inventories.
 | --- | --- |
 | `python -m unittest discover -s tests/security_regression -p test_mrts_result_integrity.py` | 25 passed |
 | Pinned MRTS package | Selected four expanded cases and rejected the full unfiltered directory |
+| Inventory and archive generator checks | Passed after regenerating the specialist archive. The active inventory was unchanged. |
 
 ## Security impact
 

@@ -48,6 +48,8 @@ Inventaren.
 - `tests/security_regression/test_mrts_result_integrity.py` deckt Grenzen,
   getrennte Auswahlen, ungültige Evidenz und fehlende Beobachtungen ab.
 - `docs/mrts-preparation.de.md` und die englische Begleitdatei erklären beide Aufrufe.
+- `connector_suite/reports/testing/test-selection-archive.generated.json` erfasst
+  die zwei neuen Testdefinitionen für Läufe auf Abruf und ihren Quelldigest.
 
 ## Befehle und Ergebnisse
 
@@ -55,6 +57,7 @@ Inventaren.
 | --- | --- |
 | `python -m unittest discover -s tests/security_regression -p test_mrts_result_integrity.py` | 25 bestanden |
 | Gepinntes MRTS-Paket | Vier aufgelöste Fälle ausgewählt und das vollständige ungefilterte Verzeichnis abgelehnt |
+| Inventar- und Archivgeneratorprüfung | Nach der Neugenerierung des Spezialtestarchivs bestanden. Das aktive Inventar blieb unverändert. |
 
 ## Sicherheitsauswirkung
 

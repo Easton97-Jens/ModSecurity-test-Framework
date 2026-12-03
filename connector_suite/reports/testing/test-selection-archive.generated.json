@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8951,
+  "on_demand_definition_count": 8953,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15484,7 +15484,9 @@
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_invalid_scalar_result_fields_fail_visibly",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_unexpected_success_is_not_selected_pass",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_complete_explicit_results_have_unique_case_outcomes",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_job_selection_counts_expanded_cases_in_each_directory",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_summary_totals_do_not_supply_missing_case_results",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_job_summary_lists_only_selected_ids_and_observed_statuses",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_writer_and_report_preserve_complete_explicit_pass",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_zero_exit_with_skips_and_missing_results_writes_incomplete",
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_report_rejects_claimed_pass_with_missing_structured_results",
@@ -15503,7 +15505,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_mrts_result_integrity.MRTSResultIntegrityTests.test_cli_uses_exported_build_root_and_rejects_external_output"
       ],
       "source": "framework/tests/security_regression/test_mrts_result_integrity.py",
-      "source_sha256": "b92f2206c49ff6619b1a517830eeac3438d5b4e2df10b85327d23e0c2ca50a85"
+      "source_sha256": "83aa803f5bd5e82997d1779b0f7f6dd2c4d48ed958d71a5184526091b4bac2fe"
     },
     {
       "contains_selected_definitions": [],
