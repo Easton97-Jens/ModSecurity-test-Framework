@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
 from pathlib import Path
 import unittest
@@ -28,7 +29,7 @@ class NativeRequestBodyLimitAdapterContractTests(unittest.TestCase):
         cls.nginx = NGINX.read_text(encoding="utf-8")
         cls.nginx_access = NGINX_ACCESS.read_text(encoding="utf-8")
         cls.haproxy = HAPROXY.read_text(encoding="utf-8")
-        cls.haproxy_spop = HAPROXY_SPOP.read_text(encoding="utf-8")
+        cls.haproxy_spop = expand_runtime_text(HAPROXY_SPOP)
 
     def test_apache_classifies_before_rule_id_correlation(self) -> None:
         collector = function_definition(self.apache, "process_intervention")

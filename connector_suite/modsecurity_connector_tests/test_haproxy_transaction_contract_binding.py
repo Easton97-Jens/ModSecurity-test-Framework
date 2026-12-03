@@ -1,5 +1,6 @@
 """Focused source contract checks for the HAProxy transaction adapter."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 import os
 import shutil
@@ -218,13 +219,7 @@ def test_finish_reports_incomplete_contract_before_cleanup() -> None:
 
 
 def test_spop_missing_response_correlation_is_terminal_error() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     missing_branch = spop_source[spop_source.index(
         "transaction = transaction_cache_take(state, request->request_id);") :
         spop_source.index("    if (request->http_metadata.is_response_body)", spop_source.index(
@@ -235,13 +230,7 @@ def test_spop_missing_response_correlation_is_terminal_error() -> None:
 
 
 def test_spop_request_id_parser_validates_length_delimited_bytes_before_copy() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     parser_start = spop_source.index("/* Correlation identifiers are not display strings")
     parser_end = spop_source.index("static int read_typed_uint32_value(", parser_start)
     parser = spop_source[parser_start:parser_end]
@@ -271,13 +260,7 @@ def test_spop_request_id_parser_validates_length_delimited_bytes_before_copy() -
 
 
 def test_spop_response_body_chunks_do_not_finalize_without_transport_eos() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     response_start = spop_source.index(
         "static void process_production_response_notify("
     )
@@ -292,13 +275,7 @@ def test_spop_response_body_chunks_do_not_finalize_without_transport_eos() -> No
 
 
 def test_spop_pending_response_cache_aborts_on_expiry_eviction_and_shutdown() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     expiry_start = spop_source.index("static void transaction_cache_expire(")
     expiry_end = spop_source.index(
         "static int transaction_cache_store(", expiry_start
@@ -321,13 +298,7 @@ def test_spop_pending_response_cache_aborts_on_expiry_eviction_and_shutdown() ->
 
 
 def test_spop_rejects_response_body_activation_without_the_native_htx_eos_bridge() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     validation_start = spop_source.index("static int validate_production_config(")
     validation_end = spop_source.index(
         "static int run_production_agent_command(", validation_start
@@ -341,13 +312,7 @@ def test_spop_rejects_response_body_activation_without_the_native_htx_eos_bridge
 
 
 def test_spop_native_htx_companion_requires_explicit_private_bridge() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     assert '"response-companion", response_companion' in spop_source
     assert '"native-htx"' in spop_source
     validation_start = spop_source.index("static int validate_production_config(")
@@ -370,13 +335,7 @@ def test_spop_native_htx_companion_requires_explicit_private_bridge() -> None:
 
 def test_spop_handoff_requires_a_live_common_response_listener() -> None:
     """Ownership reaches the backend only after Common recovers its listener."""
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     request_start = spop_source.index("static void process_production_request_notify(")
     request_end = spop_source.index("static int process_production_notify(", request_start)
     request_path = spop_source[request_start:request_end]
@@ -393,13 +352,7 @@ def test_spop_handoff_requires_a_live_common_response_listener() -> None:
 
 
 def test_spop_rejects_p3_only_none_activation_and_admits_the_p4_capable_bridge() -> None:
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     validation_start = spop_source.index("static int validate_production_config(")
     validation_end = spop_source.index(
         "static int run_production_agent_command(", validation_start
@@ -439,13 +392,7 @@ def test_htx_companion_registers_request_data_filter_for_p2_and_eos() -> None:
 
 def test_spop_failed_release_propagates_native_consumption_before_error() -> None:
     """A failed native finish still owns cleanup; a later FAIL must not abort it."""
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     dispatch = function_definition(spop_source, "spop_response_companion_owner_dispatch")
     assert "*transaction_consumed = 0;" in dispatch
     consumed = dispatch.index("*transaction_consumed = result.transaction_consumed;")
@@ -533,13 +480,7 @@ def test_spop_terminal_timeout_finalizers_have_exactly_once_cleanup_regressions(
 
 def test_spop_response_bridge_owns_decision_text_through_the_transport_callback() -> None:
     """Native stack text must be copied into MRC1 session storage before return."""
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     decision_start = spop_source.index("static int copy_bridge_native_decision_text")
     decision_end = spop_source.index(
         "static void run_spop_bridge_native_operation", decision_start
@@ -659,13 +600,7 @@ class DelayedOwnerLifetimeTest(unittest.TestCase):
 
 def test_spop_stop_failure_exits_without_releasing_worker_owned_state() -> None:
     """Incomplete transport cleanup must terminate before stack state unwinds."""
-    spop_source = (
-        connector_root()
-        / "connectors"
-        / "haproxy"
-        / "src"
-        / "haproxy_spop_diagnostic_runtime.c"
-    ).read_text(encoding="utf-8")
+    spop_source = read_runtime_source(connector_root())
     start = spop_source.index("static int destroy_agent_runtime(")
     end = spop_source.index("static int run_agent_server(", start)
     cleanup = spop_source[start:end]

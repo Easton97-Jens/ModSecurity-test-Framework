@@ -1,5 +1,6 @@
 """Focused contracts for HAProxy SPOP peer failure and admission handling."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 from pathlib import Path
 import unittest
@@ -10,9 +11,7 @@ from modsecurity_connector_tests._haproxy_spop_contract_helpers import (
 
 
 ROOT = connector_root()
-SOURCE = (
-    source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-).read_text(encoding="utf-8")
+SOURCE = read_runtime_source(ROOT)
 NATIVE_SOURCE = read_spop_native_self_test_source(ROOT)
 
 

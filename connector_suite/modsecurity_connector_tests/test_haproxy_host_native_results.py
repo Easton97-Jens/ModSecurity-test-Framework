@@ -1,5 +1,6 @@
 """Compiled HTX host-control and SPOP owner bridge regression seams."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 import os
 from pathlib import Path
 import shlex
@@ -241,7 +242,7 @@ int main(void) {
         with tempfile.TemporaryDirectory(prefix="haproxy-host-native-", dir=parent) as temporary:
             directory = Path(temporary)
             htx = (source_path('connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c', root=ROOT)).read_text()
-            spop = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+            spop = read_runtime_source(ROOT)
             binding = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text()
             functions = [function_definition(binding, name) for name in ("contract_phase_from_decision", "haproxy_modsecurity_error_event_write_checked", "haproxy_modsecurity_error_event_write")]
             functions += [function_definition(htx, name) for name in ("haproxy_modsecurity_htx_abort_context", "haproxy_modsecurity_htx_finish_context", "haproxy_modsecurity_htx_error_phase", "haproxy_modsecurity_htx_report_error", "haproxy_modsecurity_htx_fail_closed_precommit", "haproxy_modsecurity_htx_fail_closed_postcommit")]

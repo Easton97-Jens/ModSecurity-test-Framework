@@ -5,6 +5,7 @@ import importlib.util
 import io
 from pathlib import Path
 import tarfile
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -91,6 +92,22 @@ class CurrentCaptureTests(unittest.TestCase):
         changed_call = call.replace("response_phases_enabled", "changed").encode()
         with self.assertRaisesRegex(ValueError, "anchor changed or is ambiguous"):
             CAPTURE.port_spop(before_bytes, observed_bytes, changed_call)
+
+    def test_split_spop_runtime_is_ported_as_one_inlined_file(self):
+        checked = []
+        tool = SimpleNamespace(plain=lambda path: checked.append(path.name) or path.read_bytes())
+        with tempfile.TemporaryDirectory(dir=CAPTURE.STORAGE) as directory:
+            runtime = Path(directory) / "haproxy_spop_diagnostic_runtime.c"
+            runtime.write_text('#include <stdio.h>\n#include "haproxy_spop_runtime_types.h"\nint main(void);\n')
+            runtime.with_name("haproxy_spop_runtime_types.h").write_text("static int types;\n")
+            self.assertEqual(CAPTURE.flattened_runtime(tool, runtime),
+                             b"#include <stdio.h>\nstatic int types;\nint main(void);\n")
+            self.assertEqual(checked, [runtime.name, "haproxy_spop_runtime_types.h"])
+            runtime.with_name("haproxy_spop_runtime_types.h").unlink()
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                CAPTURE.flattened_runtime(tool, runtime)
+            runtime.write_text("int main(void);\n")
+            self.assertEqual(CAPTURE.flattened_runtime(tool, runtime), b"int main(void);\n")
 
     @staticmethod
     def release_archive_bytes(payload):

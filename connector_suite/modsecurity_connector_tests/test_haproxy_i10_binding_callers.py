@@ -1,5 +1,6 @@
 """Full HAProxy binding compilation, real Common FSM, controlled native API."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 from pathlib import Path
 import os
 import re
@@ -115,7 +116,7 @@ int verify_native_request_body_fixture(void) {
             runtime_path = temp / "runtime.c"
             if spop:
                 runtime_path.write_text(runtime_source if runtime_source is not None else
-                    (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text())
+                    read_runtime_source(ROOT))
                 with runtime_path.open("a") as stream:
                     stream.write("\n" + MATERIALIZER["spop_fixture_helper"]() + "\n")
             fixture_source = fixture_source.replace('"PRODUCT_RUNTIME"', '"' + str(runtime_path) + '"')
@@ -156,7 +157,7 @@ int verify_native_request_body_fixture(void) {
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_request_authorization_and_native_version_negative_controls(self):
-        runtime = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+        runtime = read_runtime_source(ROOT)
         old = "haproxy_modsecurity_transaction_begin_request_authorization("
         self.assertIn(old, runtime)
         result = self.run_caller(BINDING.read_text(), spop=True,
@@ -184,7 +185,7 @@ int verify_native_request_body_fixture(void) {
 
     def test_owner_event_boundary_mutations_are_detected(self):
         binding = BINDING.read_text()
-        runtime = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+        runtime = read_runtime_source(ROOT)
         mutations = [
             (binding.replace("(msconnector_decision_is_disruptive(requested) &&\n             requested->http_status != transaction->response_companion.native_response_status) ||", ""), runtime),
             (binding.replace("(int)requested->phase != transaction->contract.last_completed_phase ||", ""), runtime),
@@ -236,7 +237,7 @@ int verify_native_request_body_fixture(void) {
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_spop_native_response_phase_conversion_negative_controls(self):
-        source = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+        source = read_runtime_source(ROOT)
         assignment = "context->decision.phase = bridge_phase_from_native_decision(native_decision->phase);"
         self.assertEqual(source.count(assignment), 2)
         mutations = {
@@ -256,7 +257,7 @@ int verify_native_request_body_fixture(void) {
                 self.assertIn("context.decision.phase == expected_phases[phase]", result.stderr)
 
     def test_spop_failure_reason_negative_control(self):
-        source = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+        source = read_runtime_source(ROOT)
         old = 'runtime_init_decision(decision, retained_phase, "deny", 503, retained_reason);'
         self.assertIn(old, source)
         result = self.run_caller(BINDING.read_text(), spop=True,
@@ -265,7 +266,7 @@ int verify_native_request_body_fixture(void) {
         self.assertNotEqual(result.returncode, 0, "borrowed failure reason regression survived")
 
     def test_spop_request_negative_controls(self):
-        source = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+        source = read_runtime_source(ROOT)
         mutations = {
             "native-failure-cause-lost": ("return MSCONNECTOR_ERROR_MODSECURITY_FAILURE;", "return MSCONNECTOR_ERROR_PHASE_SEQUENCE;"),
             "header-failure-cause-lost": ("case MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE: return MSCONNECTOR_ERROR_MODSECURITY_FAILURE;", "case MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE: return MSCONNECTOR_ERROR_PHASE_SEQUENCE;"),

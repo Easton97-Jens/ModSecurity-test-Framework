@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_file_containing
 
 import os
 from pathlib import Path
@@ -85,7 +86,7 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
     def test_predicted_pre_ack_action_is_rejected_despite_comment(self) -> None:
         def mutate(mapper: Path) -> None:
             runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
-            replace_once(runtime, 'actual_action = "";', 'actual_action = "deny";')
+            replace_once(runtime_file_containing(runtime, 'actual_action = "";'), 'actual_action = "";', 'actual_action = "deny";')
             with runtime.open("a", encoding="utf-8") as source:
                 source.write('\n/* actual_action = ""; */\n')
 
@@ -98,7 +99,7 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
         def mutate(mapper: Path) -> None:
             runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
             guard = 'JSON_FIELD_STRING("transport_result", "not_observable");'
-            replace_once(runtime, guard,
+            replace_once(runtime_file_containing(runtime, guard), guard,
                          'JSON_FIELD_STRING("transport_result", "status_returned");')
             with runtime.open("a", encoding="utf-8") as source:
                 source.write(f'\n/* {guard} */\n')
@@ -113,7 +114,7 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
             runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
             call = ("decision_log_render_metadata(file, state, request, decision,\n"
                     "        modsecurity_processed, decision_text, phase4_disruptive);")
-            replace_once(runtime, call, "/* renderer omitted */")
+            replace_once(runtime_file_containing(runtime, call), call, "/* renderer omitted */")
             with runtime.open("a", encoding="utf-8") as source:
                 source.write(f"\n/* {call} */\nstatic void foreign_renderer_decoy(void) {{\n{call}\n}}\n")
 
@@ -126,7 +127,7 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
         def mutate(mapper: Path) -> None:
             runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
             action = 'phase4_requested_action(decision, decision_text), "",'
-            replace_once(runtime, action, action.replace('""', '"deny"'))
+            replace_once(runtime_file_containing(runtime, action), action, action.replace('""', '"deny"'))
             with runtime.open("a", encoding="utf-8") as source:
                 source.write(f"\n/* {action} */\n")
 
