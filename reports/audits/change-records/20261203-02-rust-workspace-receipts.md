@@ -76,4 +76,4 @@ The Parent worktree was dirty at the tested revision; the receipt records this. 
 
 ## Final diff and review status
 
-Changes remain uncommitted in the Framework task worktree. Four Rust adapter tests, six execution-receipt tests, eleven isolated core tests, and four change-record contract tests passed. The full Cargo lane and map generator were blocked as recorded; `git diff --check` and the required Secrets scan passed after the records were added. No PR exists.
+Implementation commit: `9191dd61017e973e9b822dfbb7a9fc0700601d9f` on `easton97-jens-framework-rust-inventory`. Four Rust adapter tests, six execution-receipt tests, eleven isolated core tests, and four change-record contract tests passed. The full Cargo lane and map generator were blocked as recorded; `git diff --check` and the required Secrets scan passed after the records were added. No PR exists.

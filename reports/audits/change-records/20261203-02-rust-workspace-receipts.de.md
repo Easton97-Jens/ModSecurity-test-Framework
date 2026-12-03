@@ -76,4 +76,4 @@ Der Parent-Worktree war bei der getesteten Revision verändert; der Beleg hält 
 
 ## Finaler Diff- und Review-Status
 
-Die Änderungen sind im Framework-Task-Worktree uncommittet. Vier Rust-Adaptertests, sechs Ausführungsbelegtests, elf isolierte Core-Tests und vier Change-Record-Vertragstests bestanden. Der vollständige Cargo-Lauf und der Map-Generator wurden wie dokumentiert blockiert; `git diff --check` und der erforderliche Secrets-Scan bestanden nach dem Hinzufügen der Records. Es gibt keinen PR.
+Implementierungscommit: `9191dd61017e973e9b822dfbb7a9fc0700601d9f` auf `easton97-jens-framework-rust-inventory`. Vier Rust-Adaptertests, sechs Ausführungsbelegtests, elf isolierte Core-Tests und vier Change-Record-Vertragstests bestanden. Der vollständige Cargo-Lauf und der Map-Generator wurden wie dokumentiert blockiert; `git diff --check` und der erforderliche Secrets-Scan bestanden nach dem Hinzufügen der Records. Es gibt keinen PR.
