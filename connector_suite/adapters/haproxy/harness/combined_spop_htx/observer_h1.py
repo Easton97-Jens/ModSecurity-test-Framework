@@ -25,7 +25,9 @@ from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as ho
 from connector_suite.adapters.haproxy.harness import haproxy_spop_h2_acceptance as owner
 
 PREPARED = load_source(Path(__file__).with_name("prepared_artifacts.py"))
-CASES = ("phase3", "phase4_safe")
+REQUEST_CASES = ("phase1", "phase2")
+CASES = (*REQUEST_CASES, "phase3", "phase4_safe")
+REQUEST_MARKER = b"no-crs-request-body-marker"
 BODY = b"bounded-h1-request"
 RESPONSE = b"combined-response-body\n"
 FOLLOWUP = b"legitimate-h1-followup\n"
@@ -60,7 +62,7 @@ def write(path, value):
         output.write("\n")
 
 
-def parse_message(raw, *, request=False):
+def parse_message(raw, *, request=False, expected_body=BODY):
     require(isinstance(raw, bytes) and len(raw) <= 1024 * 1024 and b"\r\n\r\n" in raw,
             "bounded complete original H1 message required")
     headers, body = raw.split(b"\r\n\r\n", 1)
@@ -77,7 +79,7 @@ def parse_message(raw, *, request=False):
             "H1 body incomplete or has trailing data")
     if request:
         match = re.fullmatch(r"POST (/[^ ]*) HTTP/1\.1", lines[0])
-        require(match is not None and body == BODY, "original bounded POST body missing")
+        require(match is not None and body == expected_body, "original bounded POST body missing")
         return {"path": match[1], "body_sha256": digest(body)}
     match = re.fullmatch(r"HTTP/1\.[01] ((?a:\d{3})) [^\r\n]*", lines[0])
     require(match is not None, "invalid original H1 status line")
@@ -87,6 +89,12 @@ def parse_message(raw, *, request=False):
 
 def rules(case):
     require(case in CASES, "unknown H1 rules")
+    if case in REQUEST_CASES:
+        predicate = ('SecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
+                     if case == "phase1" else
+                     'SecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n')
+        return ("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
+                "SecResponseBodyMimeType text/plain\nSecResponseBodyLimit 1048576\nSecResponseBodyLimitAction Reject\n" + predicate)
     return ("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
             "SecResponseBodyMimeType text/plain\nSecResponseBodyLimit 1048576\nSecResponseBodyLimitAction Reject\n"
             'SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq block" "id:1100201,phase:3,deny,status:403,log,t:none"\n'
@@ -290,6 +298,8 @@ def validate_intervention(case, selected, native, agent, decisions):
 
 def validate_case(case, run_id, raw, *, case_root):
     require(case in CASES, "unknown H1 observer case")
+    if case in REQUEST_CASES:
+        return validate_request_case(case, run_id, raw, case_root=case_root)
     evidence.validate_run_id(run_id)
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw[ACCESS_FILE], access_log=True)
@@ -334,6 +344,164 @@ def validate_case(case, run_id, raw, *, case_root):
             "same_transaction_companion_join": True, "transactions": selected,
             "legitimate_followup_status": 200,
             "same_tcp_connection": len({row["client_port"] for row in selected.values()}) == 1,
+            "request_body_contract": "host_buffered", "first_byte_before_eos": "NOT_MEASURED",
+            "generic_catalog_promotion": "not_performed"}
+
+
+def _request_envelope(case, run_id, raw, case_root):
+    require(case in REQUEST_CASES, "unknown H1 request-control case")
+    evidence.validate_run_id(run_id)
+    require(set(raw) == LEAVES, "closed H1 original evidence set required")
+    access = evidence._rows(raw["access.log"], access_log=True)
+    decisions = evidence._rows(raw["decision.jsonl"])
+    native, agent = raw["native.log"].decode(), raw["agent.log"].decode()
+    technical = r'"event"\s*:\s*"(?:connector_error|protocol_error|adapter_error)"|"status"\s*:\s*"error"'
+    require(not any(re.search(technical, text) for text in (native, agent)),
+            "technical native observer event")
+    client, upstream = evidence._json(raw["client.json"]), evidence._json(raw["upstream.json"])
+    cleanup, roles = evidence._json(raw["cleanup.json"]), evidence._json(raw["roles.json"])
+    evidence.validate_runtime_cleanup(cleanup, companion=True)
+    preflight = evidence._json(raw["preflight/status.json"])
+    require(preflight.get("status") == "PASS" and preflight.get("connector") == "haproxy"
+            and preflight.get("profile") == "haproxy-spoe-spop-h1-observer"
+            and preflight.get("evidence_kind") == "preflight", "H1 execution preflight missing")
+    require(roles.get("run_id") == run_id and roles.get("case") == case
+            and roles.get("profile") == PROFILE, "foreign H1 process roles")
+    processes = roles.get("processes", {})
+    require(set(processes) == {"agent", "haproxy"}
+            and all(type(row.get("pid")) is int and row["pid"] > 1
+                    and type(row.get("uid")) is int and row["uid"] == os.geteuid()
+                    and evidence._positive_process_starttime(row.get("starttime"))
+                    for row in processes.values())
+            and len({row["pid"] for row in processes.values()}) == 2,
+            "invalid H1 native process identity")
+    endpoints = roles.get("endpoints", {})
+    require(set(endpoints) == {"host", "agent", "upstream", "socket"}
+            and all(type(endpoints[key]) is int and 1024 <= endpoints[key] <= 65535
+                    for key in ("host", "agent", "upstream"))
+            and len({endpoints[key] for key in ("host", "agent", "upstream")}) == 3,
+            "invalid H1 endpoint identity")
+    require(raw["rules.conf"].decode() == rules(case)
+            and raw["spoe.cfg"].decode() == owner.spoe_configuration()
+            and raw["agent.conf"].decode() == owner.agent_configuration(
+                case_root, endpoints["agent"], Path(endpoints["socket"]))
+            and raw["haproxy.cfg"].decode() == configuration(
+                case_root, endpoints["host"], endpoints["upstream"], endpoints["agent"], Path(endpoints["socket"])),
+            "effective H1 host/engine inputs mismatch")
+    require(len(access) == 3 and set(client) == {"run_id", "case", "requests", "readiness"}
+            and client.get("run_id") == run_id and client.get("case") == case
+            and len(client.get("requests", [])) == 2, "foreign H1 client operation")
+    access = validate_readiness(access, client, endpoints)
+    paths = {role: f"/h1-observer/{run_id}-{case}/{role}" for role in ("target", "followup")}
+    require(upstream.get("driver_error") is None
+            and set(upstream.get("requests", {})) == {paths["followup"]},
+            "denied target reached upstream or legitimate upstream control missing")
+    followup_upstream = upstream["requests"][paths["followup"]]
+    require(followup_upstream == {"count": 1, "method": "POST", "body_sha256": digest(BODY), "status": 200},
+            "original legitimate upstream control mismatch")
+    require(len(decisions) == 2 and all(row.get("event") is None
+            and row.get("status") in (None, "")
+            and not any(row.get(key) for key in ("error", "error_code", "technical_cause", "debug_failure"))
+            for row in decisions), "foreign/technical request-control decision")
+    return {"access": access, "decisions": decisions, "native": native, "agent": agent,
+            "client": client, "paths": paths}
+
+
+def _request_operation(case, role, index, raw, context):
+    access, decisions = context["access"], context["decisions"]
+    native, agent, client, paths = (context[key] for key in ("native", "agent", "client", "paths"))
+    request = raw[f"request-{index}.bin"]
+    require(request == request_message(paths[role], case=case, role=role),
+            "original H1 request-control input differs")
+    parse_message(request, request=True, expected_body=request_body(case, role))
+    response = parse_message(raw[f"response-{index}.bin"])
+    candidates = [row for row in access if row.get("uri") == paths[role]]
+    require(len(candidates) == 1, "missing/duplicate H1 native request")
+    value = candidates[0]
+    expected_status = 403 if role == "target" else 200
+    require(type(value.get("http_major")) is int and value["http_major"] == 1
+            and type(value.get("client_port")) is int
+            and 1 <= value["client_port"] <= 65535
+            and response["status"] == value.get("status") == expected_status,
+            "H1 request-control wire/native identity or status mismatch")
+    require(client["requests"][index] == {"path": paths[role], "client_port": value["client_port"],
+            "request_sha256": digest(request), "response_sha256": digest(raw[f"response-{index}.bin"])},
+            "original H1 wire/native client binding mismatch")
+    require(re.fullmatch(r"haproxy-htx-[0-9]+", value.get("transaction_id", "")) is not None
+            and re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}",
+                             value.get("spop_transaction_id", "")) is not None,
+            "native transaction identity missing")
+    transaction = value["spop_transaction_id"]
+    rows = [row for row in decisions if row.get("transaction_id") == transaction]
+    require(len(rows) == 1, "missing/duplicate original request decision")
+    decision = rows[0]
+    expected_phase = int(case[-1]) if role == "target" else 2
+    expected_rule = (1100001 if case == "phase1" else 1100101) if role == "target" else 0
+    required = {"request_id": transaction, "phase": expected_phase, "modsecurity_processed": True,
+                "request_headers_seen": True, "request_body_seen": True, "live_executed": True,
+                "runtime_mode": "production", "disruptive": role == "target",
+                "http_status": expected_status, "decision": "deny" if role == "target" else "pass",
+                "rule_id": expected_rule}
+    require(all(type(decision.get(key)) is type(expected) and decision.get(key) == expected
+                for key, expected in required.items()), "original H1 request phase/rule/decision mismatch")
+    owner._validate_response_owner(case, role, value, native, agent)
+    if role == "followup":
+        require(response["body"] == FOLLOWUP, "legitimate H1 followup response incomplete or changed")
+    return value
+
+
+def _request_owner_witnesses(selected, native, agent):
+    target, followup = (selected[role]["spop_transaction_id"] for role in ("target", "followup"))
+    handoffs = re.findall(r"spop-h2-test: event=handoff transaction_id=([^ \r\n]+) handle_sha256=([a-f0-9]{64}) lease=([0-9]+)(?=\r?\n|$)", agent)
+    require(len(handoffs) == agent.count("spop-h2-test: event=handoff ") == 1
+            and handoffs[0][0] == followup
+            and re.fullmatch(r"[1-9][0-9]{0,19}", handoffs[0][2]) is not None
+            and int(handoffs[0][2]) < 18446744073709551615,
+            "early denial has foreign/duplicate response lease")
+    _, handle, lease = handoffs[0]
+    claims = re.findall(r"spop-h2-test: event=claim transaction_id=none handle_sha256=([a-f0-9]{64}) lease=([0-9]+)(?=\r?\n|$)", agent)
+    require(len(claims) == agent.count("spop-h2-test: event=claim ") == 1 and claims == [(handle, lease)],
+            "foreign/duplicate H1 followup owner claim")
+    native_claims = re.findall(r"modsecurity-htx-test: claim transaction_id=([^ ]+) handle_sha256=([a-f0-9]{64})(?=\r?\n|$)", native)
+    require(len(native_claims) == native.count("modsecurity-htx-test: claim ") == 1
+            and native_claims == [(selected["followup"]["transaction_id"], handle)],
+            "foreign/duplicate H1 followup native claim")
+    owner_cleanup = re.findall(r"spop-h2-test: event=cleanup transaction_id=([^ ]+) native_cleanup_returned=([01]) contract_cleared=([01])(?=\r?\n|$)", agent)
+    require(len(owner_cleanup) == agent.count("spop-h2-test: event=cleanup ") == 2
+            and set(owner_cleanup) == {(target, "1", "1"), (followup, "1", "1")},
+            "foreign/contradictory SPOP cleanup")
+    native_cleanup = re.findall(r"modsecurity-htx-test: cleanup transaction_id=([^ ]+) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
+    require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 1
+            and native_cleanup == [(selected["followup"]["transaction_id"], "1", "1")],
+            "foreign/contradictory native followup cleanup")
+    detached = re.findall(r"modsecurity-htx-test: context_detached host_stream_id=([0-9]+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
+    expected_detached = {(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
+                         (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")}
+    require(len(detached) == native.count("modsecurity-htx-test: context_detached ") == 2
+            and set(detached) == expected_detached,
+            "foreign/contradictory early-denial context detach")
+    eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=([0-9]+) rule_id=([0-9]+) status=([0-9]+) disruptive=([01])(?=\r?\n|$)", agent)
+    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == 1
+            and eos == [(followup, "4", "0", "200", "0")],
+            "foreign/duplicate original followup EOS")
+
+
+def validate_request_case(case, run_id, raw, *, case_root):
+    """Prove early denial without manufacturing a response-owner target lease."""
+    context = _request_envelope(case, run_id, raw, case_root)
+    selected = {role: _request_operation(case, role, index, raw, context)
+                for index, role in enumerate(("target", "followup"))}
+    require(len({row["transaction_id"] for row in selected.values()}) == 2
+            and len({row["spop_transaction_id"] for row in selected.values()}) == 2
+            and len({row["client_port"] for row in selected.values()}) == 2,
+            "request-control native transaction or transport reused")
+    _request_owner_witnesses(selected, context["native"], context["agent"])
+    return {"case_id": PROFILE + "_" + case, "status": "PASS", "run_id": run_id,
+            "request_deny_with_legitimate_control": True, "same_transaction_companion_join": False,
+            "legitimate_followup_companion_join": True, "transactions": selected,
+            "target_phase": int(case[-1]), "target_rule_id": 1100001 if case == "phase1" else 1100101,
+            "target_upstream_absent": True, "target_response_lease_absent": True,
+            "legitimate_followup_status": 200, "same_tcp_connection": False,
             "request_body_contract": "host_buffered", "first_byte_before_eos": "NOT_MEASURED",
             "generic_catalog_promotion": "not_performed"}
 
@@ -389,16 +557,26 @@ def validate_run(root, *, parent, framework, run_id, expected_receipt_sha256=Non
             "producer_identity": "test_only_observer", "active_inventory_promotion": "not_performed"}
 
 
+def request_body(case, role):
+    return REQUEST_MARKER if case == "phase2" and role == "target" else BODY
+
+
+def request_message(path, *, case=None, role=None):
+    body = request_body(case, role)
+    marker = "X-Modsec-Smoke: block\r\n" if case == "phase1" and role == "target" else ""
+    return (f"POST {path} HTTP/1.1\r\nHost: localhost\r\n"
+            "Content-Type: application/x-www-form-urlencoded\r\n" + marker
+            + f"Content-Length: {len(body)}\r\nConnection: keep-alive\r\n\r\n").encode() + body
+
+
 class H1Client:
     def __init__(self, port):
         self.socket = socket.create_connection(("127.0.0.1", port), timeout=5)
         self.socket.settimeout(5)
         self.port = self.socket.getsockname()[1]
 
-    def request(self, path):
-        request = (f"POST {path} HTTP/1.1\r\nHost: localhost\r\n"
-                   "Content-Type: application/x-www-form-urlencoded\r\n"
-                   f"Content-Length: {len(BODY)}\r\nConnection: keep-alive\r\n\r\n").encode() + BODY
+    def request(self, path, *, case=None, role=None):
+        request = request_message(path, case=case, role=role)
         self.socket.sendall(request)
         raw = bytearray()
         while b"\r\n\r\n" not in raw:
@@ -538,12 +716,12 @@ def exchange_requests(port, case, paths, root, operations):
         for index, role in enumerate(("target", "followup")):
             if client is None:
                 client = H1Client(port)
-            request, response = client.request(paths[role])
+            request, response = client.request(paths[role], case=case, role=role)
             (root / f"request-{index}.bin").write_bytes(request)
             (root / f"response-{index}.bin").write_bytes(response)
             operations.append({"path": paths[role], "client_port": client.port,
                                "request_sha256": digest(request), "response_sha256": digest(response)})
-            if case == "phase3":
+            if case in (*REQUEST_CASES, "phase3"):
                 client.close()
                 client = None
     finally:

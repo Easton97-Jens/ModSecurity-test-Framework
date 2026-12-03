@@ -64,9 +64,29 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
             self.assertEqual(result["producer_identity"], "test_only_observer")
             self.assertEqual(result["source_identities"], ids)
             self.assertEqual(set(result["measured_obligations"]), {
+                "phase1_deny_with_legitimate_control", "phase2_deny_with_legitimate_control",
                 "phase3_same_transaction_companion_join", "phase4_safe_same_transaction_companion_join"})
             self.assertEqual(set(result["pending_obligations"]), set(admission.PENDING_OBLIGATIONS))
             self.assertTrue(all(value == "NOT_EXECUTED" for value in result["pending_obligations"].values()))
+
+    def test_resealed_request_denial_without_matching_engine_or_upstream_absence_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            for case in PROOF.REQUEST_CASES:
+                raw = originals[case]
+                decisions = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                decisions[0]["rule_id"] = 1100999
+                upstream = json.loads(raw["upstream.json"])
+                path = f"/h1-observer/unit-h1-observer-{case}/target"
+                upstream["requests"][path] = {"count": 1, "method": "POST", "status": 200,
+                                               "body_sha256": PROOF.digest(PROOF.request_body(case, "target"))}
+                for name, value in (("decision.jsonl", b"".join(encoded(row) for row in decisions)),
+                                    ("upstream.json", encoded(upstream))):
+                    changed = {**originals, case: {**raw, name: value}}
+                    sha = self.seal(root, receipt, changed)
+                    with self.subTest(case=case, changed=name), self.assertRaises(ValueError):
+                        self.admit(root, ids, selected, sha)
 
     def test_explicit_profile_hash_and_framework_are_required(self):
         with tempfile.TemporaryDirectory() as directory:

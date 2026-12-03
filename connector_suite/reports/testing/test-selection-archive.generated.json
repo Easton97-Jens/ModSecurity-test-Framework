@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8911,
+  "on_demand_definition_count": 8916,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6675,12 +6675,13 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_valid_originals_preserve_measured_and_missing_obligations",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_request_denial_without_matching_engine_or_upstream_absence_fails",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_explicit_profile_hash_and_framework_are_required",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_foreign_transaction_handle_lease_rule_and_cleanup_fail",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_source_mismatch_and_changed_original_hash_fail"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
-      "source_sha256": "66e5ce5e44d105d6fca44fcd82fdf8434738d2d492a9051b6bfbf964e2c3d5c6"
+      "source_sha256": "87aa2b12cfdee1f72e7bc4c8a40a64941ce1a7f052c95ef844fd29d27838733e"
     },
     {
       "contains_selected_definitions": [],
@@ -6700,6 +6701,10 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_original_h1_target_and_followup_join_in_both_response_phases",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_original_request_phase_denials_have_independent_legitimate_followups",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_request_denial_requires_original_input_phase_rule_and_processing",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_early_request_denial_cannot_borrow_a_response_lease_or_upstream_pass",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_request_denial_needs_complete_independent_control_and_cleanup",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_only_the_recorded_zero_byte_readiness_row_is_admitted",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_readiness_probe_records_the_original_socket_without_sending_bytes",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_request_exchange_closes_client_when_original_response_fails",
@@ -6714,7 +6719,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_observer_admission_preserves_original_manifests_and_current_revisions"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
-      "source_sha256": "683e6708eb72a2ff05045530c98efbfcc3aea36bd3b3db5f6c902c13d6f199e0"
+      "source_sha256": "acb504688936783636e491adbda832bdf3e67c522c3b3da43680906c228f68e7"
     },
     {
       "contains_selected_definitions": [],

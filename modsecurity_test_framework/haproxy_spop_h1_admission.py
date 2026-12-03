@@ -19,8 +19,6 @@ HOST_PROFILE = "spop-htx-h1-test-observer"
 INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
 EXECUTED_TARGET = "on-demand-haproxy-spop-htx-h1"
 PENDING_OBLIGATIONS = (
-    "phase1_deny_with_legitimate_control",
-    "phase2_deny_with_legitimate_control",
     "phase4_strict",
     "phase4_off",
     "phase4_reject",
@@ -58,20 +56,8 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
             or result.get("active_inventory_promotion") != "not_performed"
             or [case.get("case_id") for case in actual] != expected):
         raise ValueError("SPOP H1 observer admission identity or cases differ")
-    measured = {}
-    for case, record in zip(observer.CASES, actual):
-        if (record.get("status") != "PASS"
-                or record.get("same_transaction_companion_join") is not True
-                or record.get("legitimate_followup_status") != 200
-                or record.get("first_byte_before_eos") != "NOT_MEASURED"
-                or record.get("generic_catalog_promotion") != "not_performed"):
-            raise ValueError("SPOP H1 observer obligation is incomplete")
-        measured[case + "_same_transaction_companion_join"] = {
-            "status": "PASS", "original_case_id": record["case_id"],
-            "transactions": record["transactions"],
-            "same_tcp_connection": record["same_tcp_connection"],
-            "legitimate_followup_status": record["legitimate_followup_status"],
-        }
+    measured = dict(_measured_obligation(observer, case, record)
+                    for case, record in zip(observer.CASES, actual))
     return {
         "schema_version": 1, "selection_profile": SELECTION_PROFILE,
         "status": "NOT_EXECUTED", "result_scope": "observer_receipt_admission",
@@ -83,6 +69,38 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
         "canonical_import": "NOT_EXECUTED", "active_inventory_promotion": "not_performed",
     }
 
+
+def _measured_obligation(observer, case, record):
+    if (record.get("status") != "PASS"
+            or record.get("legitimate_followup_status") != 200
+            or record.get("first_byte_before_eos") != "NOT_MEASURED"
+            or record.get("generic_catalog_promotion") != "not_performed"):
+        raise ValueError("SPOP H1 observer obligation is incomplete")
+    request_control = case in observer.REQUEST_CASES
+    if request_control:
+        required = {"request_deny_with_legitimate_control": True,
+                    "same_transaction_companion_join": False,
+                    "legitimate_followup_companion_join": True,
+                    "target_phase": int(case[-1]),
+                    "target_rule_id": 1100001 if case == "phase1" else 1100101,
+                    "target_upstream_absent": True, "target_response_lease_absent": True,
+                    "same_tcp_connection": False}
+        if any(type(record.get(key)) is not type(value) or record.get(key) != value
+               for key, value in required.items()):
+            raise ValueError("SPOP H1 original request denial control is incomplete")
+    elif record.get("same_transaction_companion_join") is not True:
+        raise ValueError("SPOP H1 response companion join is incomplete")
+    obligation = case + ("_deny_with_legitimate_control" if request_control
+                         else "_same_transaction_companion_join")
+    measurement = {
+        "status": "PASS", "original_case_id": record["case_id"],
+        "transactions": record["transactions"],
+        "same_tcp_connection": record["same_tcp_connection"],
+        "legitimate_followup_status": record["legitimate_followup_status"],
+    }
+    if request_control:
+        measurement.update(required)
+    return obligation, measurement
 
 REFERENCE_FIELDS = frozenset(("schema_version", "selection_profile", "bundle_root", "producer_root",
                               "run_id", "receipt_sha256", "source_identities", "status",
