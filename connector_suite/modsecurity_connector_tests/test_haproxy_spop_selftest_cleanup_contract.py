@@ -12,6 +12,7 @@ import unittest
 
 ROOT = connector_root()
 SOURCE = source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
+SELF_TEST = test_root() / "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc"
 
 
 class HAProxySPOPSelfTestCleanupContractTests(unittest.TestCase):
@@ -82,6 +83,7 @@ class HAProxySPOPSelfTestCleanupContractTests(unittest.TestCase):
 #define main haproxy_spop_diagnostic_runtime_program_main
 #include "__SOURCE__"
 #undef main
+#include "__SELF_TEST__"
 
 #include <assert.h>
 #include <fcntl.h>
@@ -90,6 +92,7 @@ class HAProxySPOPSelfTestCleanupContractTests(unittest.TestCase):
 #include <unistd.h>
 
 int main(void) {
+    (void)run_runtime_self_test_command;
     const char *ready = "__READY__";
     const char *pid = "__PID__";
     const char *port = "__PORT__";
@@ -117,6 +120,7 @@ int main(void) {
             root = Path(temporary_directory)
             paths = {
                 "__SOURCE__": SOURCE.as_posix(),
+                "__SELF_TEST__": SELF_TEST.as_posix(),
                 "__READY__": (root / "spop-diagnostic-runtime.ready").as_posix(),
                 "__PID__": (root / "spop-diagnostic-runtime.pid").as_posix(),
                 "__PORT__": (root / "spop-diagnostic-runtime.port").as_posix(),
@@ -140,6 +144,7 @@ int main(void) {
 #define main haproxy_spop_diagnostic_runtime_program_main
 #include "__SOURCE__"
 #undef main
+#include "__SELF_TEST__"
 
 #include <assert.h>
 static void write_sentinel(const char *path, const char *text) {
@@ -159,6 +164,7 @@ static void assert_contents(const char *path, const char *expected) {
 }
 
 int main(void) {
+    (void)run_runtime_self_test_command;
     const char *root = "__ROOT__";
     char ready[4096];
     char pid_path[4096];
@@ -210,6 +216,7 @@ int main(void) {
             root = Path(temporary_directory)
             paths = {
                 "__SOURCE__": SOURCE.as_posix(),
+                "__SELF_TEST__": SELF_TEST.as_posix(),
                 "__ROOT__": (root / "shared-tmp").as_posix(),
             }
             for marker, value in paths.items():
@@ -224,11 +231,13 @@ int main(void) {
 #define main haproxy_spop_diagnostic_runtime_program_main
 #include "__SOURCE__"
 #undef main
+#include "__SELF_TEST__"
 
 #include <assert.h>
 #include <sys/stat.h>
 
 int main(void) {
+    (void)run_runtime_self_test_command;
     const char *root = "__ROOT__";
     char ready[4096];
     char pid_path[4096];
@@ -272,6 +281,7 @@ int main(void) {
             log_path = root / "cleanup.log"
             paths = {
                 "__SOURCE__": SOURCE.as_posix(),
+                "__SELF_TEST__": SELF_TEST.as_posix(),
                 "__ROOT__": (root / "metadata").as_posix(),
                 "__LOG__": log_path.as_posix(),
                 "__LOG_TEXT__": "self-test metadata cleanup FAILED",
@@ -284,7 +294,7 @@ int main(void) {
             self.compile_and_run_harness(root, harness, binary)
 
     def test_run_self_test_has_cleanup_after_child_waits_on_success_and_errors(self) -> None:
-        source = expand_runtime_text(SOURCE)
+        source = SELF_TEST.read_text(encoding="utf-8")
         run_self_test = source.split("static int run_self_test", 1)[1].split(
             "typedef struct legacy_server_config", 1
         )[0]

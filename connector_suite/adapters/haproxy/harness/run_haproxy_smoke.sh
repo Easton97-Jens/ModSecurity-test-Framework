@@ -48,6 +48,7 @@ HAPROXY_EVIDENCE_RECEIPT_PROJECTOR="${HAPROXY_EVIDENCE_RECEIPT_PROJECTOR:-}"
 CASE_RESULT_RUN_ID="${NO_CRS_RUN_ID:-}"
 CASE_REQUEST_WINDOW=
 CASE_REQUEST_COMPLETE=0
+NO_CRS_HOSTRUNTIME_RECEIPT=0
 BACKEND_PID=
 AGENT_PID=
 HAPROXY_PID=
@@ -1463,6 +1464,26 @@ start_backend
 start_agent
 start_haproxy
 
+# Observe the No-CRS host itself. This receipt is independent of the fixed
+# CRS workflow receipt and is written only after this real case and cleanup.
+if [ -n "${NO_CRS_HOSTRUNTIME_ROOT:-}" ] && [ -n "$CASE_RESULT_RUN_ID" ] && \
+   [ "$MODSECURITY_TEST_VARIANT" = no-crs ] && \
+   [ "$MSCONNECTOR_SMOKE_STAGE" = minimal_runtime_smoke ]; then
+    case "$CASE_NAME" in
+        allow_without_marker|deny_header_marker_403)
+            "$PYTHON_BIN" -m modsecurity_test_framework.hostruntime_receipt begin \
+                --runtime-root "$NO_CRS_HOSTRUNTIME_ROOT" \
+                --state "$LOG_DIR/no-crs-hostruntime-start.json" \
+                --integration-mode spoe-spop-agent --case-id "$CASE_NAME" \
+                --binary "$HAPROXY_BIN" --config "$HAPROXY_CFG" --port "$PORT" \
+                --config-artifact "$RULES_FILE" --config-artifact "$SPOE_CFG" \
+                --pid "$HAPROXY_PID" --pid "$AGENT_PID" --pid "$BACKEND_PID"
+            NO_CRS_HOSTRUNTIME_RECEIPT=1
+            ;;
+        *) ;;
+    esac
+fi
+
 if [ "$MSCONNECTOR_SMOKE_STAGE" = "start_smoke" ]; then
     sleep 1
     kill -0 "$BACKEND_PID" >/dev/null 2>&1 || fail "backend exited during request-free start smoke"
@@ -1501,6 +1522,20 @@ if "$PYTHON_BIN" "$CASE_CLI" assert-status \
     --status-file "$STATUS_FILE" > "$LOG_DIR/case-assert.log" 2>&1; then
     if ! write_case_result "$TEST_CASE" pass "$http_status" "$LOG_DIR/result.json"; then
         fail "failed to write HAProxy successful case result"
+    fi
+    if [ "$NO_CRS_HOSTRUNTIME_RECEIPT" = "1" ]; then
+        cleanup || fail "No-CRS hostruntime cleanup did not complete"
+        require_runtime_process_stopped haproxy "$HAPROXY_PID" || fail "No-CRS HAProxy cleanup is unverified"
+        require_runtime_process_stopped spoa "$AGENT_PID" || fail "No-CRS SPOA cleanup is unverified"
+        require_runtime_process_stopped backend "$BACKEND_PID" || fail "No-CRS backend cleanup is unverified"
+        "$PYTHON_BIN" -m modsecurity_test_framework.hostruntime_receipt finish \
+            --runtime-root "$NO_CRS_HOSTRUNTIME_ROOT" \
+            --state "$LOG_DIR/no-crs-hostruntime-start.json" \
+            --integration-mode spoe-spop-agent --result "$LOG_DIR/result.json" \
+            --expected-status "$EXPECT_STATUS" --output "$LOG_DIR/no-crs-hostruntime-receipt.json"
+        # Cleanup was observed and the receipt completed. Do not reap those
+        # children a second time from EXIT; failure paths above keep the trap.
+        trap - EXIT INT TERM
     fi
     if [ "$HAPROXY_EVIDENCE_RECEIPT" = "1" ]; then
         if ! cleanup; then

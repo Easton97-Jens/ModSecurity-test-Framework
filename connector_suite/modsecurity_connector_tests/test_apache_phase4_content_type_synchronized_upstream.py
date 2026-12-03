@@ -3,10 +3,15 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
+import json
 import os
 from pathlib import Path
+import socket
+import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 
 
@@ -47,6 +52,79 @@ class ApachePhase4ContentTypeSynchronizedUpstreamTest(unittest.TestCase):
         self.assertEqual(release, self._control_root / "release.json")
         self.assertEqual(paused, self._control_root / "paused.json")
         self.assertEqual(evidence, self._control_root / "evidence.json")
+
+    def cli_arguments(self, marker: str | None) -> list[str]:
+        args = [sys.executable, "-P", str(TARGET), "--serve",
+                "--control-root", str(self._control_root),
+                "--ready-file", str(self._control_root / "ready.json"),
+                "--paused-file", str(self._control_root / "paused.json"),
+                "--release-file", str(self._control_root / "release.json"),
+                "--server-evidence-file", str(self._control_root / "evidence.json"),
+                "--content-type", "application/vnd.apache-phase4+json", "--timeout", "5"]
+        if marker is not None:
+            args.extend(("--body-marker", marker))
+        return args
+
+    def test_cli_preserves_marker_mime_pause_and_original_wire(self) -> None:
+        for marker in (None, "no-crs-response-body-marker", "no-crs-phase4-exec-sentinel"):
+            with self.subTest(marker=marker):
+                for path in self._control_root.iterdir():
+                    path.unlink()
+                process = subprocess.Popen(self.cli_arguments(marker), stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE, text=True)
+                try:
+                    ready = self._control_root / "ready.json"
+                    deadline = time.monotonic() + 5
+                    while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertTrue(ready.exists(), process.communicate(timeout=1) if process.poll() is not None else "ready timeout")
+                    address = json.loads(ready.read_text())
+                    with socket.create_connection((address["upstream_host"], address["upstream_port"]), timeout=5) as client:
+                        client.sendall(b"GET /mime-control HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                        wire = b""
+                        first = b"first-byte-prefix"
+                        while self._module.FRAMEWORK_HELPER.SynchronizedStreamingUpstream._chunk(first) not in wire:
+                            chunk = client.recv(4096)
+                            self.assertTrue(chunk)
+                            wire += chunk
+                        paused = self._control_root / "paused.json"
+                        while not paused.exists() and time.monotonic() < deadline:
+                            time.sleep(.01)
+                        pause_record = json.loads(paused.read_text())
+                        self.assertTrue(pause_record["upstream_paused"])
+                        self.assertFalse(pause_record["upstream_eos_sent"])
+                        self.assertNotIn((marker or "no-crs-response-body-marker").encode(), wire)
+                        self.assertFalse(wire.endswith(b"0\r\n\r\n"))
+                        (self._control_root / "release.json").write_text("release\n")
+                        while chunk := client.recv(4096):
+                            wire += chunk
+                    stdout, stderr = process.communicate(timeout=5)
+                    self.assertEqual(process.returncode, 0, stdout + stderr)
+                    expected_marker = (marker or "no-crs-response-body-marker").encode()
+                    expected_body = (self._module.FRAMEWORK_HELPER.SynchronizedStreamingUpstream._chunk(first)
+                                     + self._module.FRAMEWORK_HELPER.SynchronizedStreamingUpstream._chunk(expected_marker)
+                                     + b"0\r\n\r\n")
+                    headers, body = wire.split(b"\r\n\r\n", 1)
+                    self.assertIn(b"Content-Type: application/vnd.apache-phase4+json\r\n", headers + b"\r\n")
+                    self.assertEqual(body, expected_body)
+                    evidence = json.loads((self._control_root / "evidence.json").read_text())
+                    self.assertTrue(evidence["upstream_paused"])
+                    self.assertTrue(evidence["upstream_eos_sent"])
+                    self.assertFalse(evidence["body_payload_persisted"])
+                    with socket.socket() as probe:
+                        probe.settimeout(.2)
+                        self.assertNotEqual(probe.connect_ex((address["upstream_host"], address["upstream_port"])), 0)
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+                        process.communicate(timeout=5)
+
+    def test_cli_rejects_unregistered_marker_before_publishing_listener(self) -> None:
+        completed = subprocess.run(self.cli_arguments("unregistered-body"), capture_output=True,
+                                   text=True, timeout=5, check=False)
+        self.assertEqual(completed.returncode, 2)
+        self.assertIn("invalid choice", completed.stderr)
+        self.assertEqual(list(self._control_root.iterdir()), [])
 
     def test_control_paths_reject_a_file_outside_the_control_root(self) -> None:
         outside = Path(self._temporary_directory.name) / "outside-release.json"

@@ -1,5 +1,6 @@
 """Fail-closed contracts for the opt-in native HTX H2 observer and reader."""
 import io
+import hashlib
 import copy
 from pathlib import Path
 import tarfile
@@ -10,6 +11,57 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 
 BUILDER = load_source(test_root() / "ci/provisioning/prepare-haproxy-h2-test-build.py")
 from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as reader
+
+
+def complete_wire_fixture(wire, case="allow", *, companion=False):
+    """Independent fixed synthetic entities and original terminal frame rows."""
+    normal = b"acceptance-prefix-complete"
+    denied = b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
+    target = {"allow": normal, "phase1": b"" if companion else denied,
+              "phase2": b"" if companion else denied, "phase3": denied,
+              "phase4_safe": b"acceptance-prefix-no-crs-response-body-marker",
+              "phase4_off": b"acceptance-prefix-no-crs-response-body-marker",
+              "limit_reject": b"acceptance-prefix-",
+              "limit_high_control": b"acceptance-prefix-bounded-response-tail-00000",
+              "limit_mime_control": b"acceptance-prefix-bounded-response-tail-00000",
+              "phase4_strict": b"acceptance-prefix-", "client_cancel": b"acceptance-prefix-",
+              "upstream_reset": b"acceptance-prefix-"}[case]
+    entities = {1: normal, 3: target, 5: normal}
+    wire["body_bytes"] = {str(stream): len(body) for stream, body in entities.items()}
+    wire["body_sha256"] = {str(stream): hashlib.sha256(body).hexdigest() for stream, body in entities.items()}
+    frames, terminals = [], {}
+    if target:
+        prefix_size = 18 if case not in ("phase1", "phase2", "phase3") else len(target)
+        first = {"type": 0, "stream_id": 3, "flags": 0, "size": prefix_size, "monotonic_ns": 20}
+        frames.append(first)
+        if case in ("phase4_strict", "upstream_reset", "limit_reject"):
+            end = {"type": 3, "stream_id": 3, "flags": 0, "size": 4, "reset_code": 8, "monotonic_ns": 40}
+            frames.append(end);terminals["3"] = end
+        elif case == "client_cancel":
+            frames.append({"type": "client_rst_stream", "stream_id": 3, "reset_code": 8, "monotonic_ns": 30})
+        elif len(target) == prefix_size:
+            first["flags"] = 1;terminals["3"] = first
+        else:
+            end = {"type": 0, "stream_id": 3, "flags": 1, "size": len(target)-prefix_size, "monotonic_ns": 40}
+            frames.append(end);terminals["3"] = end
+    else:
+        end = {"type": 1, "stream_id": 3, "flags": 5, "size": 8, "monotonic_ns": 20}
+        frames.append(end);terminals["3"] = end
+    for stream, timestamp in ((1, 50), (5, 60)):
+        end = {"type": 0, "stream_id": stream, "flags": 1, "size": len(normal), "monotonic_ns": timestamp}
+        frames.append(end);terminals[str(stream)] = end
+    wire["frames"], wire["terminal"] = frames, terminals
+    return wire
+
+
+def cleanup_fixture(*, companion=False):
+    value = {"verified": True, "tls_removed": True, "upstream_stopped": True,
+             "listeners_closed": True, "forced_kill": False, "process_returncodes": {"haproxy": -15}}
+    if companion:
+        value.update(socket_removed=True);value["process_returncodes"]["agent"] = 0
+    else:
+        value.update(master_stopped=True, bound_workers_running=False)
+    return value
 
 
 class ObserverContractTests(unittest.TestCase):
@@ -119,7 +171,8 @@ class ReaderContractTests(unittest.TestCase):
                              for stream, row in zip((1, 3, 5), access)],
                 "status": {str(n): 200 for n in (1, 3, 5)},
                 "terminal": {str(n): {"type": 0} for n in (1, 3, 5)}}
-        return ["allow", wire, access, native, [], upstream, {"verified": True, "tls_removed": True}, "unit"]
+        complete_wire_fixture(wire)
+        return ["allow", wire, access, native, [], upstream, cleanup_fixture(), "unit"]
 
     def test_complete_contract(self):
         self.assertEqual(reader.validate_case(*self.fixture())["status"], "PASS")
