@@ -684,3 +684,134 @@ class H1IncompleteResponseTests(unittest.TestCase):
             with self.subTest(terminal=terminal):
                 with self.assertRaises(ValueError):
                     PROOF.parse_incomplete_response(header+b"\r\nx", terminal=terminal)
+
+
+class H1TerminalClientTests(unittest.TestCase):
+    class Socket:
+        def __init__(self, chunks, port=32001, send_error=None):
+            self.chunks, self.port, self.send_error = list(chunks), port, send_error
+            self.closed, self.sent, self.timeouts = False, [], []
+
+        def settimeout(self, value):
+            self.timeouts.append(value)
+
+        def getsockname(self):
+            return ("127.0.0.1", self.port)
+
+        def sendall(self, value):
+            if self.send_error:
+                raise self.send_error
+            self.sent.append(value)
+
+        def recv(self, size):
+            value = self.chunks.pop(0)
+            if isinstance(value, Exception):
+                raise value
+            if len(value) > size:
+                self.chunks.insert(0, value[size:])
+                value = value[:size]
+            return value
+
+        def close(self):
+            self.closed = True
+
+    def collect(self, sock, **kwargs):
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=sock):
+            client = PROOF.H1Client(21001)
+        return client.request_incomplete("/h1-observer/unit-phase4_strict/target",
+            case="phase4_strict", role="target", **kwargs)
+
+    def test_fragmented_peer_eof_and_reset_bind_original_target_and_retire_connection(self):
+        header = b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\n"
+        for terminal, tail in (("peer_eof", b""), ("connection_reset", ConnectionResetError())):
+            with self.subTest(terminal=terminal):
+                sock = self.Socket([header[:8], header[8:]+b"combined-", b"body", tail])
+                seen = []
+                request, response, result = self.collect(sock, observe_first_byte=seen.append)
+                self.assertEqual(result["terminal"], terminal)
+                self.assertEqual(result["client_port"], 32001)
+                self.assertEqual(result["run_id"], "unit")
+                self.assertEqual(result["case"], "phase4_strict")
+                self.assertEqual(result["role"], "target")
+                self.assertEqual(result["path"], "/h1-observer/unit-phase4_strict/target")
+                self.assertEqual(result["request_sha256"], PROOF.digest(request))
+                self.assertEqual(result["response_sha256"], PROOF.digest(response))
+                self.assertEqual(result["received_body_bytes"], 13)
+                self.assertFalse(result["intervention_verified"])
+                self.assertFalse(result["complete"])
+                self.assertNotIn("body", result)
+                self.assertEqual(len(seen), 1)
+                self.assertEqual(seen[0]["body_bytes"], len(b"combined-"))
+                self.assertEqual(seen[0]["path"], result["path"])
+                self.assertEqual(seen[0]["client_port"], result["client_port"])
+                self.assertTrue(sock.closed)
+
+    def test_send_reset_timeout_and_unrelated_receive_errors_are_not_peer_terminal(self):
+        for sock, error in ((self.Socket([], send_error=ConnectionResetError()), ConnectionResetError),
+                            (self.Socket([TimeoutError()]), TimeoutError),
+                            (self.Socket([OSError("read failure")]), OSError)):
+            with self.subTest(error=error):
+                with self.assertRaises(error):
+                    self.collect(sock)
+                self.assertTrue(sock.closed)
+
+    def test_local_deadline_and_callback_failure_close_without_terminal_result(self):
+        sock = self.Socket([])
+        with mock.patch.object(PROOF.time, "monotonic", side_effect=[10, 16]):
+            with self.assertRaisesRegex(ValueError, "deadline"):
+                self.collect(sock)
+        self.assertTrue(sock.closed)
+        sock = self.Socket([b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\ncombined-"])
+        with self.assertRaisesRegex(ValueError, "callback"):
+            self.collect(sock, observe_first_byte=mock.Mock(side_effect=ValueError("callback")))
+        self.assertTrue(sock.closed)
+
+    def test_missing_empty_complete_ambiguous_and_oversize_responses_are_rejected(self):
+        header = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n"
+        for raw in (b"", b"HTTP/1.1 200", header+b"\r\n", header+b"\r\n12345",
+                    header+b"Content-Length: 5\r\n\r\nx", header+b"\r\n"+b"x"*1048577):
+            with self.subTest(size=len(raw)):
+                sock = self.Socket([raw, b""])
+                with self.assertRaises(ValueError):
+                    self.collect(sock)
+                self.assertTrue(sock.closed)
+
+    def test_legitimate_followup_is_a_separate_complete_client_operation(self):
+        target = self.Socket([b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\ncombined-", b""])
+        _, _, result = self.collect(target)
+        self.assertTrue(target.closed)
+        followup = self.Socket([b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc"], port=32002)
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=followup):
+            client = PROOF.H1Client(21001)
+        try:
+            request, response = client.request("/h1-observer/unit-phase4_strict/followup")
+            self.assertEqual(PROOF.parse_message(response)["body"], b"abc")
+            self.assertNotEqual(client.port, result["client_port"])
+            self.assertIn(b"/followup HTTP/1.1", request)
+        finally:
+            client.close()
+        self.assertTrue(followup.closed)
+
+    def test_terminal_operation_rejects_foreign_or_followup_identity_before_send(self):
+        for path, case, role in (("/h1-observer/unit-phase4_strict/followup", "phase4_strict", "target"),
+                                 ("/h1-observer/unit-phase4_strict/target", "phase4_reject", "target"),
+                                 ("/h1-observer/unit-phase4_strict/target", "phase4_strict", "followup"),
+                                 ("/h1-observer/unit-phase4_safe/target", "phase4_safe", "target")):
+            sock = self.Socket([])
+            with mock.patch.object(PROOF.socket, "create_connection", return_value=sock):
+                client = PROOF.H1Client(21001)
+            with self.assertRaises(ValueError):
+                client.request_incomplete(path, case=case, role=role)
+            self.assertEqual(sock.sent, [])
+            self.assertTrue(sock.closed)
+
+    def test_explicit_reject_target_uses_the_same_observation_only_boundary(self):
+        sock = self.Socket([b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\ncombined-", ConnectionResetError()])
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=sock):
+            client = PROOF.H1Client(21001)
+        _, _, result = client.request_incomplete("/h1-observer/unit-phase4_reject/target",
+            case="phase4_reject", role="target")
+        self.assertEqual(result["case"], "phase4_reject")
+        self.assertEqual(result["terminal"], "connection_reset")
+        self.assertFalse(result["intervention_verified"])
+        self.assertTrue(sock.closed)

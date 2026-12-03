@@ -674,6 +674,55 @@ class H1Client:
         parse_message(response)
         return request, response
 
+    def request_incomplete(self, path, *, case=None, role=None, observe_first_byte=None):
+        """Collect one original peer-terminated entity, then retire its connection.
+
+        This explicit operation records transport observations only. Native action
+        witnesses and a separate fresh-connection follow-up remain required.
+        """
+        raw, observed = bytearray(), False
+        deadline = time.monotonic() + 5
+        try:
+            require(case in ("phase4_strict", "phase4_reject") and role == "target",
+                    "explicit H1 terminal target required")
+            match = re.fullmatch(r"/h1-observer/([A-Za-z0-9][A-Za-z0-9._-]*)-" + case + r"/target", path)
+            require(match is not None, "H1 terminal target identity mismatch")
+            request = request_message(path, case=case, role=role)
+            # A send failure cannot establish a peer terminal for a response.
+            self.socket.sendall(request)
+            while True:
+                remaining = deadline - time.monotonic()
+                require(remaining > 0, "H1 terminal response deadline exceeded")
+                self.socket.settimeout(remaining)
+                try:
+                    data = self.socket.recv(min(65536, 1024 * 1024 + 1 - len(raw)))
+                except ConnectionResetError:
+                    terminal = "connection_reset"
+                    break
+                if not data:
+                    terminal = "peer_eof"
+                    break
+                raw.extend(data)
+                require(len(raw) <= 1024 * 1024, "bounded H1 terminal response exceeded")
+                if b"\r\n\r\n" in raw:
+                    body = bytes(raw).split(b"\r\n\r\n", 1)[1]
+                    if len(body) >= len(FIRST_PREFIX) and not observed and observe_first_byte is not None:
+                        observed = True
+                        observe_first_byte({"path": path, "client_port": self.port,
+                            "observed_ns": time.monotonic_ns(), "body_bytes": len(body),
+                            "body_sha256": digest(body)})
+            response = bytes(raw)
+            parsed = parse_incomplete_response(response, terminal=terminal)
+            observation = {key: value for key, value in parsed.items() if key != "body"}
+            observation.update({"run_id": match[1], "case": case, "role": role,
+                "path": path, "client_port": self.port,
+                "request_sha256": digest(request), "response_sha256": digest(response)})
+            return request, response, observation
+        finally:
+            # Even a failed/complete/ambiguous observation cannot be reused as a
+            # legitimate follow-up on this terminated or uncertain connection.
+            self.close()
+
     def close(self):
         self.socket.close()
 

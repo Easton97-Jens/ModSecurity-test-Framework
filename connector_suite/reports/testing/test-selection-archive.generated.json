@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8927,
+  "on_demand_definition_count": 8934,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6727,10 +6727,17 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_ambiguous_h1_lengths_and_extra_bytes_fail",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_observer_admission_preserves_original_manifests_and_current_revisions",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1IncompleteResponseTests.test_terminal_parser_keeps_eof_and_reset_distinct_without_intervention_claim",
-        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1IncompleteResponseTests.test_terminal_parser_rejects_ambiguous_malformed_or_complete_entities"
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1IncompleteResponseTests.test_terminal_parser_rejects_ambiguous_malformed_or_complete_entities",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_fragmented_peer_eof_and_reset_bind_original_target_and_retire_connection",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_send_reset_timeout_and_unrelated_receive_errors_are_not_peer_terminal",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_local_deadline_and_callback_failure_close_without_terminal_result",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_missing_empty_complete_ambiguous_and_oversize_responses_are_rejected",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_legitimate_followup_is_a_separate_complete_client_operation",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_terminal_operation_rejects_foreign_or_followup_identity_before_send",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_explicit_reject_target_uses_the_same_observation_only_boundary"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
-      "source_sha256": "3dbc308709e0729c03cb63496563ca46139f3ba512a4a5a33a226f7d52661b41"
+      "source_sha256": "0ebc2af1f19fbc90a20836e0b55a97402b4f087df0364b6fda15e61c3c3465e7"
     },
     {
       "contains_selected_definitions": [],
