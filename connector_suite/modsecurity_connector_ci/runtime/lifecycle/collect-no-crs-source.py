@@ -29,6 +29,7 @@ from modsecurity_connector_ci.lib.first_byte_binding import event_digest, verify
 from modsecurity_connector_ci.runtime.lifecycle import nginx_native_collection as _NATIVE_COLLECTION
 
 
+TRANSACTION_ID_PATTERN = r"[A-Za-z0-9._-]{1,127}"
 CORE_CASES = {"allow_without_marker": 200, "deny_header_marker_403": 403}
 CONFIGTEST_RECEIPT_FIELDS = {
     "schema_version", "case_id", "connector", "operation", "run_id", "integration_mode",
@@ -2164,7 +2165,7 @@ def bind_native_htx_phase3_summary_identity(
     if (
         summary.get("integration_mode") != "native-htx-filter"
         or not isinstance(transaction_id, str)
-        or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
+        or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction_id)
     ):
         raise ValueError("selected native HTX summary requires its native transaction identity")
     record["transaction_ids"] = [transaction_id]
@@ -2244,7 +2245,7 @@ def haproxy_safe_p4_summary_alias(
     transaction_id = decision["transaction_id"]
     if (decision["run_id"] != expected_run_id
             or not isinstance(transaction_id, str)
-            or re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id) is None):
+            or re.fullmatch(TRANSACTION_ID_PATTERN, transaction_id) is None):
         return None
     return {**safe[0], "case_id": "phase4_deny_after_commit_log_only",
             "transaction_ids": [transaction_id],
@@ -2520,7 +2521,7 @@ def envoy_ext_proc_outcome_cases(
         if (
             case_id in existing_ids
             or not isinstance(transaction, str)
-            or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction)
+            or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction)
             or scalar_int(summary.get(prefix + "_status")) != status
         ):
             continue
