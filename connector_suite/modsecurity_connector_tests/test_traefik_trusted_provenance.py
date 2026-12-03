@@ -317,8 +317,11 @@ except (ConnectionResetError, BrokenPipeError):
     pass
 s.close()
 '''
-        for gid, uid in ((65534, 0), (0, 65534)):
-            with self.subTest(gid=gid, uid=uid):
+        for case_id, gid, uid in (
+            ("traefik.foreign-peer.foreign-gid", 65534, 0),
+            ("traefik.foreign-peer.foreign-uid", 0, 65534),
+        ):
+            with self.subTest(gid=gid, uid=uid, inventory_case_id=case_id):
                 result = subprocess.run([sys.executable, "-I", "-c", script,
                     str(self.path), str(gid), str(uid)], capture_output=True, text=True, timeout=5)
                 if result.returncode == 77:

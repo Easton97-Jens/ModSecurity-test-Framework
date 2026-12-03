@@ -1117,8 +1117,10 @@ class RootLauncherContractTests(unittest.TestCase):
                 modes,
             )
         self.assertEqual(set(writes), LAUNCHER.ROOT_EVIDENCE_FILES)
-        self.assertTrue(writes["on.jsonl"][1])
-        self.assertFalse(writes["off.jsonl"][0]["callback_observed"])
+        with self.subTest(inventory_case_id="offline.nginx-publish-allowlist.mode-on"):
+            self.assertTrue(writes["on.jsonl"][1])
+        with self.subTest(inventory_case_id="offline.nginx-publish-allowlist.mode-off"):
+            self.assertFalse(writes["off.jsonl"][0]["callback_observed"])
         self.assertEqual(writes["runtime.json"][0]["tested_pr_head"], HEAD)
         self.assertEqual(writes["runtime.json"][0]["tested_pr_base"], BASE)
 
