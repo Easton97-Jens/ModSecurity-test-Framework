@@ -1,4 +1,4 @@
-# Observed HAProxy No-CRS host lifecycle receipts
+# HAProxy receipts, bounded H1/H2 acceptance and retained observers
 
 **Language:** English | [Deutsch](20261202-01-haproxy-no-crs-hostruntime-receipt.de.md)
 
@@ -7,54 +7,61 @@
 | Field | Value |
 | --- | --- |
 | Change ID | 20261202-01-haproxy-no-crs-hostruntime-receipt |
-| UTC date | 2026-12-02 |
-| Framework base revision | `8d5e7025f1ab0c07d91f58c61a69b5eca29a6654` |
-| Issue or pull request | Local follow-up; no PR created |
+| UTC date | 2026-12-03 |
+| Framework base revision | `5e2dfc171db9b382b40ca764aff9ff19c7bcd256` |
+| Issue or pull request | [Framework PR #220](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/220) |
 
 ## Motivation and problem statement
 
-The canonical No-CRS finalizer supplied no six-dimensional Hostruntime evidence object. The separate writer therefore correctly reported `BLOCKED/missing_evidence_object` even when the minimal allow/deny case result passed. Existing capabilities, a client status or the fixed CRS workflow receipt cannot establish all six required observations.
+The No-CRS finalizer lacked observed Hostruntime receipts, while several HAProxy H1/H2 probes lacked original-artifact admission, explicit scope or retained revalidation. A client status, capability declaration or projected PASS cannot establish the host lifecycle or a native intervention. This record covers the final Framework PR, including its later source and validation follow-ups.
 
 ## Affected components and security boundaries
 
-Framework-owned HAProxy SPOE/SPOP minimal-smoke and native HTX harnesses, the shared No-CRS collector/finalizer and closed result schema. The new helper owns the boundary between actual process/config/listener observations and retained metadata. Parent product sources and MRTS are external and unchanged.
+Framework-owned HAProxy SPOE/SPOP and native HTX harnesses; No-CRS collector, finalizer, schemas and writer admission; original H2 bundles; the combined SPOP/HTX H1 observer; catalog and generated source bindings. Parent product code, its Framework gitlink and MRTS are separate external boundaries. The forward merge preserves the master-owned B11 runtime reader and its Change Record.
 
 ## Acceptance criteria
 
-The producer must observe a live selected host executable loading the selected configuration, a successful native configuration check and ownership/readiness of its listener. Successful case evaluation and cleanup of the same process identities complete the receipt. Collector admission binds private raw artifacts, run, source revisions, mode and core case. Finalization requires exactly the allow and deny receipts with matching normalized PASS cases. Missing, foreign, modified or ambiguous receipts cannot supply the evidence object; canonical readback detects a changed projection.
+Hostruntime admission requires the selected live host/configuration, native config check, owned ready listener, successful core case and cleanup of the same captured process identities. Receipts bind contained original artifacts, source revisions, run, mode and case; missing, modified, crossed or ambiguous evidence fails admission. Optional H1/H2 observations must retain their measured scope, original wire/event joins and independent controls. Canonical status and default selection cannot be promoted by these optional observations.
 
 ## Alternatives considered
 
-Copying `evidence_stages` or capability declarations would certify unobserved lifecycle stages. Aliasing the CRS-only receipt would cross its fixed workflow/case boundary. The separate No-CRS receipt is produced at the actual host operations and retains only bounded metadata and digests.
+Copying stage flags, aliasing CRS receipts or trusting projected summaries would bypass observation and source identity. Broad lifecycle aliases would overstate partial SPOP owner/HTX joins. The implementation therefore uses closed receipts, retained originals and explicit pending obligations. The PR updates one EN/DE Change Record instead of retaining a new report for each implementation slice.
 
 ## Implementation decision
 
-The helper captures PID/start-time/executable digests, verifies the host command's config argument, runs the native `-c -f` check, identifies the host-owned listening socket and connects over loopback. Completion requires the real successful case artifact and absence of the captured process identities after harness cleanup. The canonical runner supplies the exact private raw root. The collector reads contained receipt/config/result artifacts, verifies digests and case identity, then carries the checked metadata through its source artifact. The finalizer validates identity and core case outcomes, exposes the optional closed `hostruntime_evidence` object and rechecks its digest projection against retained source receipts. Existing writer gates and aggregate result status are unchanged. The authoritative active inventory adds the new shared module as an explicit source dependency; ordinal migration preserves every prior source reference and the same 80 executions/100 cases.
+- No-CRS Hostruntime receipts observe executable/PID/start-time, configuration loading/check, listener ownership/readiness, real core results and cleanup. Collector/finalizer transport reopens contained artifacts, validates hashes and identities, and checks the retained projection. The helper is imported only for receipt-bearing finalization, preserving catalog-only consumers.
+- The selected HTX lowercase-header case binds the actual client request fingerprint to a distinct native transaction. P4 Safe exact reuse and the five opt-in HTX H1 P4 probes validate their own original client, upstream, follow-up, cleanup and native decision evidence. MIME controls select the intended MIME once; failed earlier fixtures remain failures in external evidence.
+- H2 drivers produce closed original bundles with fixed revision selectors, source maps and run/case hashes. Extra Off, Reject, high-limit and MIME controls remain bounded optional routes. Reject requires an incomplete prefix, target reset and the native action actually emitted by the selected adapter; peer/follow-up integrity and chronology remain mandatory. A publication-start timestamp handles a writer-flush/client-DATA interleaving without relaxing the held-tail barrier.
+- The named `on-demand-haproxy-spop-htx-h1` route runs five original observer cases: P1 deny, P2 deny, P3 deny, Safe and Off. It retains original leaves, receipts and build manifests, reopens them through collection/finalization and `validate --check all`, and keeps a conservative availability overlay. Safe/Off First Byte observations bind client prefix arrival before held upstream tail release. Off requires the complete entity and a legitimate same-connection follow-up.
+- Strict/Reject have incomplete-response parser and socket-client prerequisites with `intervention_verified=false`; the five-case dispatcher does not invoke them. Mode-specific original terminal-action evidence, follow-up controls and receipts remain pending. The named observer remains `NOT_EXECUTED` with zero canonical PASS.
+- Generated inventory/archive/catalog bindings reflect the final sources. Existing default selection remains 80 executions/100 cases. The SPOP cleanup self-test checks the Framework-owned preserved self-test while production checks use the B11 runtime include reader.
 
 ## Changed files and tests
 
-`modsecurity_test_framework/hostruntime_receipt.py`; the two HAProxy harnesses; `run-no-crs-baseline.sh`; `collect-no-crs-source.py`; `ci/checks/catalog/no_crs_baseline.py`; `result.schema.json`; eight focused receipt tests; paired records and native generated bindings/archive. Tests cover live process/socket observation, config/listener rejection, complete cleanup, failed client result, artifact digest and symlink rejection, foreign/missing/duplicate evidence and actual canonical finalizer-to-writer projection/readback. Synthetic fixtures make no host runtime qualification claim.
+Main implementation groups are `modsecurity_test_framework/{hostruntime_receipt,haproxy_h2_bundle,haproxy_spop_h1_admission}.py`; HAProxy harnesses including `combined_spop_htx/observer_h1.py`; No-CRS lifecycle collection/dispatch/finalization; closed H2 and observer schemas; the No-CRS catalog; paired observer documentation; generated source bindings/archive/catalog. Focused tests cover live process/socket observations, foreign or damaged receipts, original/retained joins, exact reuse, First Byte barriers, complete and incomplete H1 framing, native H2 actions and dispatch/admission boundaries. Synthetic/process/socket tests establish their specific contracts only.
 
 ## Commands and results
 
-The Framework-owned interpreter and explicit source roots were used. Focused receipt/writer/HTX-helper/collector selection: 109 registered tests, 106 passed, 3 existing Gitlink-context skips, exit 0 in 14.696 seconds. Three modified shell scripts pass `sh -n`; `git diff --check` passes. Exact commands/results are retained under external run ID `chat05-hostruntime-20261202`; four affected canonical regressions also passed. Native inventory binding apply/check, archive generation/check and complete Framework documentation checks passed; inventory-source migration preserved all old references and the 80/100 selection.
+On Framework `d342fcf3bc7688608277dc016cff48b8a6272b32`, the Framework-owned interpreter executed the eleven-module H1/H2/B11/current-capture/self-test selection: **126/126 PASS**, exit 0. Exact `rtk bypass ... -m unittest ... -v` arguments and results are in external run `chat05-framework-master-forward-20261203/b11-focused-tests.json` and its log. Native inventory binding `--check`, archive `--check`, contract-catalog `--check`, `make check-documentation` and `git diff --check` all exited 0 on that source. Preservation checks retained the master execution/case/selector semantics at 80/100 and the incoming master-only sources.
+
+The broader master-affected 244-test run retained 14 failures, five errors and two skips. Eleven Traefik failures passed with a short external `RUNNER_TEMP`; five I12 path errors reproduced with clean master source; three NGINX/Python failures reproduced with current Parent `7c498c19`. These failures are not reported as a full-suite PASS. For this documentation consolidation, `rtk bypass make check-documentation PYTHON=/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python` passed (376 EN/DE pairs), `rtk bypass make test-change-record-contract PYTHON=/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python` passed 4/4 tests, and `rtk bypass git diff --check` exited 0. Exact commands/results are retained in external run `chat05-framework-cr-consolidation-20261203`.
 
 ## Security impact
 
-Receipt admission preserves containment, no-follow artifact reads, bounded closed metadata, source/run/profile identity and existing writer validation. It does not record config contents, command lines, client bodies or native diagnostics. No runtime gate or promotion control is weakened. This is evidence transport work; no product vulnerability remediation is claimed.
+Containment, no-follow reads, bounded closed metadata, source/run/profile identity and writer gates are preserved. Records contain no config contents, request/response bodies, credentials or raw sensitive diagnostics. Cleanup uncertainty cannot become successful absence. Source-quality refactors preserve validation predicates; no product vulnerability remediation or native support follows solely from static checks.
 
 ## Documentation and runtime evidence
 
-This record has a complete German companion. No fresh host build or runtime run was collected on this receipt branch. Unit/process/socket and synthetic finalizer tests prove their specific contracts only. Actual canonical minimal SPOE/SPOP and native HTX runs remain required before claiming that this implementation closes the live Hostruntime gap.
+The EN/DE observer guide and this pair describe the same scope. Earlier source-bound host evidence remains external: No-CRS core allow/deny and the named observer round trip were measured on earlier pairs; the observer retained canonical `NOT_EXECUTED`/zero PASS. H2 attempt 2 on earlier Framework `27ca` observed four HTX extra cases PASS, then the outer host wrapper failed because its child PATH lacked `rtk`; SPOP extras and the aggregate bundle were not produced. Those original failures are preserved. No fresh native host qualification exists for the forward-merged source `d342fcf3` or this documentation update.
 
 ## Checks not run
 
-Heavy host builds/runtime, full `test-active` and CRS were not run by this worker because the coordinating task runs the existing current-pair P3 host separately. Local Sonar scan/hooks were omitted under the user's explicit instruction. No GitHub push, CI or Cloud analysis has evaluated this local branch.
+This documentation consolidation runs no host build/runtime or full `test-active`; source files are unchanged. Fresh merged-pair H2/SPOP acceptance and full active-suite qualification remain open. Local Sonar scans/hooks are omitted under the user's explicit waiver. Published earlier PR heads have their own CI/Cloud evidence; CI and applicable Cloud gates with zero new OPEN/CONFIRMED issues must be checked anew for the eventual published head.
 
 ## Limitations and residual risk
 
-The new receipt currently covers HAProxy No-CRS core allow/deny only. Other connectors, CRS workflow evidence and broader full-lifecycle case acceptance keep their own contracts. A native full-lifecycle aggregate can still be `NOT_EXECUTED` while its two core lifecycle receipts are valid; the writer must preserve the source result status. Host validation and independent final diff review remain required for delivery.
+Hostruntime receipts cover the No-CRS core allow/deny contract. Other connectors, CRS and broader lifecycle acceptance keep their own contracts. Host-buffered SPOP P2 sampling cannot fulfill generic incremental `h2_phase2_deny`. H2 bundles retain `catalog_promotion=not_performed`; the named H1 observer remains `test_only_observer`, `NOT_EXECUTED` and zero canonical PASS. Strict/Reject original action/receipt dispatch and historical fixture questions remain open. Earlier PASS observations cannot qualify new source pairs.
 
 ## Final diff and review status
 
-The source/test/schema diff is task-owned and scoped to Framework. No Parent gitlink, MRTS file or delivery history was changed. The local worktree is retained for coordinating review and real host validation; no push, PR or merge is claimed.
+The consolidation retains this single task-owned EN/DE pair and removes 22 redundant task-added pairs, preserving master-owned reports including B11. No implementation, generated artifact, Parent gitlink or MRTS file is changed by the consolidation. Prior independent source review found no new semantic blocker; final publication review, current-head CI/Cloud and integration verification remain required. No merge is claimed by this record.
