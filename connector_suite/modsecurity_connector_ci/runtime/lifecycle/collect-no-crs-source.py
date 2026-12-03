@@ -2351,14 +2351,11 @@ def source_objects_from_arguments(args: argparse.Namespace) -> list[dict[str, An
     return objects
 
 
-def envoy_ext_proc_outcome_cases(
-    objects: list[dict[str, Any]],
-    cases: list[dict[str, Any]],
-    evidence: dict[str, Any],
-) -> list[dict[str, Any]]:
-    """Bind the existing Envoy client probes to their exact host interventions."""
+def _verified_envoy_ext_proc_summary(
+    objects: list[dict[str, Any]], evidence: dict[str, Any],
+) -> dict[str, Any] | None:
     if evidence["event_metadata_verified"] is not True:
-        return []
+        return None
     summaries = [
         row for row in objects
         if row.get("connector") == "envoy" and row.get("integration_mode") == "ext_proc"
@@ -2367,9 +2364,47 @@ def envoy_ext_proc_outcome_cases(
         and row.get("run_id") and row.get("source_revision")
         and row.get("probe_observations_path")
     ]
-    if len(summaries) != 1:
+    return summaries[0] if len(summaries) == 1 else None
+
+
+def _envoy_ext_proc_client_matches(
+    prefix: str,
+    cases: list[dict[str, Any]],
+    matching: list[dict[str, Any]],
+    summary: dict[str, Any],
+    transaction: str,
+    expected: dict[str, Any],
+) -> list[dict[str, Any]]:
+    run_id = summary["run_id"]
+    status = expected["visible_http_status"]
+    if prefix == "phase3_deny":
+        return [
+            row for row in cases
+            if row.get("case_id") == "deny_response_header_marker_403"
+            and row.get("request_id") == transaction and row.get("transaction_ids") == [transaction]
+            and row.get("run_id") == run_id and row.get("source_revision") == summary["source_revision"]
+            and row.get("status") == "PASS" and row.get("promotion_allowed") is True
+            and row.get("event_metadata_verified") is True
+            and row.get("live_executed") is True and row.get("actual_status") == status
+        ]
+    return [
+        event for event in matching
+        if event.get("event") == "phase4_first_byte_barrier"
+        and event.get("run_id") == run_id and event.get("rule_id") == expected["rule_id"]
+        and event.get("first_byte_before_response_end") is True
+        and event.get("eos_seen") is True and event.get("visible_http_status") == status
+    ]
+
+
+def envoy_ext_proc_outcome_cases(
+    objects: list[dict[str, Any]],
+    cases: list[dict[str, Any]],
+    evidence: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Bind the existing Envoy client probes to their exact host interventions."""
+    summary = _verified_envoy_ext_proc_summary(objects, evidence)
+    if summary is None:
         return []
-    summary = summaries[0]
     run_id = summary["run_id"]
     mode = summary["integration_mode"]
     existing_ids = {row["case_id"] for row in cases}
@@ -2413,24 +2448,9 @@ def envoy_ext_proc_outcome_cases(
         if len(interventions) != 1 or any(interventions[0].get(key) != value
                                          for key, value in expected.items()):
             continue
-        if prefix == "phase3_deny":
-            client_matches = [
-                row for row in cases
-                if row.get("case_id") == "deny_response_header_marker_403"
-                and row.get("request_id") == transaction and row.get("transaction_ids") == [transaction]
-                and row.get("run_id") == run_id and row.get("source_revision") == summary["source_revision"]
-                and row.get("status") == "PASS" and row.get("promotion_allowed") is True
-                and row.get("event_metadata_verified") is True
-                and row.get("live_executed") is True and row.get("actual_status") == status
-            ]
-        else:
-            client_matches = [
-                event for event in matching
-                if event.get("event") == "phase4_first_byte_barrier"
-                and event.get("run_id") == run_id and event.get("rule_id") == expected["rule_id"]
-                and event.get("first_byte_before_response_end") is True
-                and event.get("eos_seen") is True and event.get("visible_http_status") == status
-            ]
+        client_matches = _envoy_ext_proc_client_matches(
+            prefix, cases, matching, summary, transaction, expected,
+        )
         if len(client_matches) != 1:
             continue
         observations.append({

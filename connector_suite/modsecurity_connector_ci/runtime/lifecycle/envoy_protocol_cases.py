@@ -73,21 +73,9 @@ def validate_phase1_bundle(root, case, run_id, parent_revision, framework_revisi
     return proof
 
 
-def validate_bundle(
-    root: Path,
-    case: dict[str, Any],
-    run_id: str,
-    parent_revision: str,
-    framework_revision: str,
-    expected_sha256: dict[str, str],
-) -> dict[str, Any]:
-    """Validate a declared catalog claim against reopened Envoy observations."""
+def open_transport_bundle(root, case, run_id, parent_revision, framework_revision, expected_sha256):
     case_id = case["case_id"]
     request = case["request"]
-    if case_id in phase1_probe_cases():
-        return validate_phase1_bundle(
-            root, case, run_id, parent_revision, framework_revision, expected_sha256,
-        )
     if case_id in H2_CASES:
         from connector_suite.adapters.envoy.harness.envoy_h2_lifecycle_evidence import validate_bundle as validate_h2
 
@@ -119,6 +107,26 @@ def validate_bundle(
             proof["actual_status"] = proof["operation_exit_code"]
     else:
         raise ValueError("catalog case has no declared Envoy transport probe")
+    return proof, rule_id, phase, result
+
+
+def validate_bundle(
+    root: Path,
+    case: dict[str, Any],
+    run_id: str,
+    parent_revision: str,
+    framework_revision: str,
+    expected_sha256: dict[str, str],
+) -> dict[str, Any]:
+    """Validate a declared catalog claim against reopened Envoy observations."""
+    case_id = case["case_id"]
+    if case_id in phase1_probe_cases():
+        return validate_phase1_bundle(
+            root, case, run_id, parent_revision, framework_revision, expected_sha256,
+        )
+    proof, rule_id, phase, result = open_transport_bundle(
+        root, case, run_id, parent_revision, framework_revision, expected_sha256,
+    )
     expected = case.get("expected_status")
     if (case["expected_result"] != result or case["expected_rule_id"] != rule_id
             or case["phase"] != phase

@@ -16,6 +16,9 @@ from connector_suite.adapters.envoy.harness import envoy_h2_acceptance as native
 
 TRANSACTION_HEADER = "x-modsec-transaction-id"
 TRANSACTION_ID = "no-crs-tx-0001"
+WIRE_FILE = "wire.json"
+PHASE1_RULES_FILE = "phase1-rules.conf"
+H1_ALPN = "http/1.1"
 CASES = {
     "transaction_id_present": (
         "/no-crs/transaction-id", ((TRANSACTION_HEADER, TRANSACTION_ID),), 1100003, "allow_with_event",
@@ -44,14 +47,14 @@ SecRule REQUEST_HEADERS:X-No-Crs-Empty "@rx ^$" "id:1100503,phase:1,pass,log,t:n
 SecRule REQUEST_HEADERS:X-No-Crs-Duplicate "@rx ^one(?:, ?two)?$" "id:1100504,phase:1,pass,log,t:none,chain"
     SecRule REQUEST_HEADERS:X-No-Crs-Duplicate "@rx ^(?:one, ?)?two$" "t:none"
 """
-FILES = ("wire.json", "audit.jsonl", "completion.jsonl", "common.conf", "host.yaml",
-         "phase1-rules.conf", "service.json", "report.json")
+FILES = (WIRE_FILE, "audit.jsonl", "completion.jsonl", "common.conf", "host.yaml",
+         PHASE1_RULES_FILE, "service.json", "report.json")
 LIMIT = 4 * 1024 * 1024
 
 
 def probe(root, port, cert, run_id):
     context = ssl.create_default_context(cafile=str(cert))
-    context.set_alpn_protocols(["http/1.1"])
+    context.set_alpn_protocols([H1_ALPN])
     rows = []
     for case_id, (path, headers, _, _) in CASES.items():
         with closing(http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=5)) as client:
@@ -66,7 +69,7 @@ def probe(root, port, cert, run_id):
             rows.append({"case_id": case_id, "path": path, "alpn": alpn,
                          "sent_transaction_header": any(name == TRANSACTION_HEADER for name, _ in headers),
                          "http_status": result["status"], "complete": result["terminal"] == "end_of_message"})
-    native.write_json(root / "wire.json", {"run_id": run_id, "requests": rows})
+    native.write_json(root / WIRE_FILE, {"run_id": run_id, "requests": rows})
 
 
 def sealed_files(root, expected_sha256):
@@ -109,15 +112,15 @@ def validate_case(root, case_id, *, run_id, parent_revision, framework_revision,
                    "P1 transaction header configuration is missing")
     service_config = native.load_json(raws["service.json"].decode())
     native.require(service_config.get("transaction_id_header") == TRANSACTION_HEADER
-                   and RULES in raws["phase1-rules.conf"].decode()
-                   and "SecAuditLogParts AHZ" in raws["phase1-rules.conf"].decode().splitlines(),
+                   and RULES in raws[PHASE1_RULES_FILE].decode()
+                   and "SecAuditLogParts AHZ" in raws[PHASE1_RULES_FILE].decode().splitlines(),
                    "P1 rules or service configuration differ from the fixture")
     path, headers, rule_id, result = CASES[case_id]
-    wire = native.load_json(raws["wire.json"].decode())
+    wire = native.load_json(raws[WIRE_FILE].decode())
     native.require(wire.get("run_id") == run_id, "P1 client run differs")
     relevant = [row for row in wire["requests"] if row.get("case_id") == case_id]
     expected_wire = {
-        "case_id": case_id, "path": path, "alpn": "http/1.1", "http_status": 200, "complete": True,
+        "case_id": case_id, "path": path, "alpn": H1_ALPN, "http_status": 200, "complete": True,
         "sent_transaction_header": any(name == TRANSACTION_HEADER for name, _ in headers),
     }
     native.require(relevant == [expected_wire], "P1 client did not prove the exact case")
@@ -144,7 +147,7 @@ def validate_case(root, case_id, *, run_id, parent_revision, framework_revision,
         "raws": raws, "sha256": hashes, "event": matching[0],
         "facts": {"rule_id": rule_id, "phase": 1, "requested_protocol": "http1",
                   "downstream_protocol": "http1", "negotiated_protocol": "http1",
-                  "alpn": "http/1.1", "transport": "tls_tcp", "fallback_used": False},
+                  "alpn": H1_ALPN, "transport": "tls_tcp", "fallback_used": False},
         "transaction_id": tx, "actual_status": 200, "observed_result": result,
     }
 
@@ -164,20 +167,20 @@ def main():
         env = native.prepare_environment(args, root, report)
         native.require(strict.digest(args.envoy) == args.host_sha256, "Envoy digest mismatch")
         rules = args.rules.read_text(encoding="utf-8")
-        args.rules = root / "phase1-rules.conf"
+        args.rules = root / PHASE1_RULES_FILE
         args.rules.write_text(f"{rules}\n{RULES}\nSecAuditEngine On\nSecAuditLogType Serial\n"
                               f"SecAuditLogFormat JSON\nSecAuditLogParts AHZ\nSecAuditLog {root / 'audit.jsonl'}\n")
         cert, key = native.prepare_tls(root)
         native.start_fixture(state, cert, key, root)
         listen, service, admin = (native.free_port() for _ in range(3))
         state.ports.extend((listen, service, admin))
-        command, child_env, host = strict.configure(
+        command, child_env, host, host_env = strict.configure(
             args, root, env, (listen, service, admin, state.fixture.server_port),
             transaction_id_header=TRANSACTION_HEADER,
         )
         native.start_process(state.processes, root, "service", command, child_env)
         native.wait_host_listener(service, state.processes)
-        native.start_process(state.processes, root, "envoy", host, env)
+        native.start_process(state.processes, root, "envoy", host, host_env)
         native.wait_host_listener(listen, state.processes)
         probe(root, listen, cert, args.run_id)
         native.flush_native_writers(state.processes)

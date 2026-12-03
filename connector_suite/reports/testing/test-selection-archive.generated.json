@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "5c5ff9fed685fc758df2ce2d657d2c1a21439cfb81e066e8d6a760329cb47304",
+  "inventory_sha256": "f15b061c70e1e1f5484afc9829447c46d32ea5330c1761cbfbde6c14e41d0c1a",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8965,
+  "on_demand_definition_count": 8966,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5235,10 +5235,11 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_exact_fixture_requests_are_required",
         "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_header_and_body_sections_are_rejected",
-        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyPhase1DispatchTests.test_h2_phase1_keeps_the_h2_bundle"
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyPhase1DispatchTests.test_h2_phase1_keeps_the_h2_bundle",
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyProvisionedHostTests.test_only_the_provisioned_host_is_selected"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
-      "source_sha256": "a918fba2538be0656e1979b563fc01dd3d05d8ef0398a4dcb11d3cdd5c692edd"
+      "source_sha256": "64af26f2e0110d07b475e040e8b910b132a90b8f75b42f3c804f3fa9024422c8"
     },
     {
       "contains_selected_definitions": [],

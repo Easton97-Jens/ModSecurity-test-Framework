@@ -80,6 +80,22 @@ def bundle_hashes(args, root, protocol, native_case):
     return envoy_h1_sequence_lifecycle.validate_bundle(root, scenario=native_case, **identity)["sha256"]
 
 
+def attach_case_bundle(row, args, root, hashes, phase1_catalog):
+    if phase1_catalog is not None:
+        try:
+            envoy_protocol_cases.validate_phase1_bundle(
+                root, phase1_catalog[row["case_id"]], args.run_id, args.parent_revision,
+                args.framework_revision, hashes,
+            )
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            row.update(status="FAIL", reason=str(error))
+            return
+    row.update(
+        protocol_bundle=str(root), protocol_bundle_sha256=hashes,
+        protocol_source_revisions={"parent": args.parent_revision, "framework": args.framework_revision},
+    )
+
+
 def run_group(args, protocol, native_case, case_ids, envoy_sha256, phase1_catalog):
     root = args.runtime_root / f"{protocol}-{native_case}"
     command = native_command(args, root, protocol, native_case, envoy_sha256)
@@ -102,21 +118,11 @@ def run_group(args, protocol, native_case, case_ids, envoy_sha256, phase1_catalo
             "live_executed": status == 0, "promotion_allowed": False,
             "reason": reason,
         })
-    if hashes is not None:
-        for row in rows:
-            if protocol == "http1" and native_case == "phase1":
-                try:
-                    envoy_protocol_cases.validate_phase1_bundle(
-                        root, phase1_catalog[row["case_id"]], args.run_id, args.parent_revision,
-                        args.framework_revision, hashes,
-                    )
-                except (OSError, ValueError, TypeError, KeyError) as error:
-                    row.update(status="FAIL", reason=str(error))
-                    continue
-            row.update(
-                protocol_bundle=str(root), protocol_bundle_sha256=hashes,
-                protocol_source_revisions={"parent": args.parent_revision, "framework": args.framework_revision},
-            )
+    if hashes is None:
+        return rows
+    catalog = phase1_catalog if (protocol, native_case) == ("http1", "phase1") else None
+    for row in rows:
+        attach_case_bundle(row, args, root, hashes, catalog)
     return rows
 
 

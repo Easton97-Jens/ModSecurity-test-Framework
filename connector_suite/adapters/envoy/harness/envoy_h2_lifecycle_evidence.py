@@ -49,6 +49,60 @@ def _cleanup(report: dict) -> None:
                    "native H2 cleanup evidence failed")
 
 
+def _validate_report(report, hashes, case, parent_revision, framework_revision, run_id):
+    native.require(isinstance(report, dict) and report.get("status") == "PASS"
+                   and report.get("profile") == "envoy-ext-proc-h2", "native H2 run did not pass")
+    native.require(report.get("source_revisions") ==
+                   {"parent": parent_revision, "framework": framework_revision},
+                   "native H2 source identity mismatch")
+    native.require(run_id is None or report.get("lifecycle_run_id") == run_id,
+                   "native H2 run identity mismatch")
+    actual_run_id = report.get("lifecycle_run_id")
+    native.require(actual_run_id is None or re.fullmatch(r"[A-Za-z0-9._-]{1,64}", actual_run_id),
+                   "invalid captured lifecycle identity")
+    policy = "strict" if case == "phase4_strict" else "safe"
+    native.require(report.get("late_action_policy") == policy, "native H2 policy mismatch")
+    _cleanup(report)
+    for name in ("common.conf", "envoy.yaml"):
+        bound = [value for path, value in report.get("artifact_hashes", {}).items()
+                 if Path(path).name == name]
+        native.require(bound == [hashes[name]], "native H2 configuration digest mismatch")
+    return actual_run_id, policy
+
+
+def _observed_facts(case, wire, result, target, target_eos, policy):
+    terminal = wire["terminal"]["3"]
+    target_native = result["transactions"]["target"]["native"]
+    action, transport_result = {
+        "phase4_strict": ("stream_reset", "stream_reset"),
+        "phase4_safe": ("log_only", "log_only"),
+    }.get(case, ("deny", "http_status"))
+    return {
+        "requested_protocol": "h2", "downstream_protocol": "h2", "negotiated_protocol": wire["alpn"],
+        "transport": "tls_tcp", "alpn": wire["alpn"], "fallback_used": False,
+        "stream_id": 3, "connection_id": str(target_native["connection_id"]),
+        "native_stream_id": str(target_native["stream_id"]),
+        "transaction_id": target, "actual_status": wire["status"]["3"],
+        "stream_reset": terminal.get("type") == 3,
+        "stream_reset_code": terminal.get("reset_code") if terminal.get("type") == 3 else None,
+        "response_completed": terminal.get("type") in (0, 1) and bool(terminal.get("flags", 0) & 1),
+        "peer_healthy": True, "followup_healthy": True,
+        "actual_action": action,
+        "late_intervention": case.startswith("phase4"),
+        "late_intervention_mode": policy if case.startswith("phase4") else None,
+        "reset_by": "strict_intervention" if case == "phase4_strict" else None,
+        "transport_result": transport_result,
+        "headers_sent": case.startswith("phase4"),
+        "response_committed": case.startswith("phase4"),
+        "original_http_status": 200 if case in ("phase3", "phase4_safe", "phase4_strict") else None,
+        "visible_http_status": wire["status"]["3"],
+        "connection_aborted": False,
+        "upstream_eos_observed": bool(target_eos),
+        "cleanup_reason": "strict_abort" if case == "phase4_strict" else "normal",
+    }
+
+
+
 def validate_bundle(
     root: Path,
     *,
@@ -72,23 +126,9 @@ def validate_bundle(
     hashes = digest_files(raws)
     native.require(dict(expected_sha256) == hashes, "retained H2 evidence digest mismatch")
     report = native.load_json(raws["report.json"].decode("utf-8"))
-    native.require(isinstance(report, dict) and report.get("status") == "PASS"
-                   and report.get("profile") == "envoy-ext-proc-h2", "native H2 run did not pass")
-    native.require(report.get("source_revisions") ==
-                   {"parent": parent_revision, "framework": framework_revision},
-                   "native H2 source identity mismatch")
-    native.require(run_id is None or report.get("lifecycle_run_id") == run_id,
-                   "native H2 run identity mismatch")
-    actual_run_id = report.get("lifecycle_run_id")
-    native.require(actual_run_id is None or re.fullmatch(r"[A-Za-z0-9._-]{1,64}", actual_run_id),
-                   "invalid captured lifecycle identity")
-    policy = "strict" if case == "phase4_strict" else "safe"
-    native.require(report.get("late_action_policy") == policy, "native H2 policy mismatch")
-    _cleanup(report)
-    for name in ("common.conf", "envoy.yaml"):
-        bound = [value for path, value in report.get("artifact_hashes", {}).items()
-                 if Path(path).name == name]
-        native.require(bound == [hashes[name]], "native H2 configuration digest mismatch")
+    actual_run_id, policy = _validate_report(
+        report, hashes, case, parent_revision, framework_revision, run_id,
+    )
     wire = native.load_json(raws[f"wire-{case}.json"].decode("utf-8"))
     access = _records(raws["access.jsonl"])
     completion = _records(raws["completion.jsonl"])
@@ -113,33 +153,7 @@ def validate_bundle(
                    "foreign upstream fixture transaction")
     if case.startswith("phase4"):
         native.require(len(target_eos) == 1, "phase4 upstream EOS not observed")
-    terminal = wire["terminal"]["3"]
-    target_native = result["transactions"]["target"]["native"]
-    facts = {
-        "requested_protocol": "h2", "downstream_protocol": "h2", "negotiated_protocol": wire["alpn"],
-        "transport": "tls_tcp", "alpn": wire["alpn"], "fallback_used": False,
-        "stream_id": 3, "connection_id": str(target_native["connection_id"]),
-        "native_stream_id": str(target_native["stream_id"]),
-        "transaction_id": target, "actual_status": wire["status"]["3"],
-        "stream_reset": terminal.get("type") == 3,
-        "stream_reset_code": terminal.get("reset_code") if terminal.get("type") == 3 else None,
-        "response_completed": terminal.get("type") in (0, 1) and bool(terminal.get("flags", 0) & 1),
-        "peer_healthy": True, "followup_healthy": True,
-        "actual_action": "stream_reset" if case == "phase4_strict" else
-                         ("log_only" if case == "phase4_safe" else "deny"),
-        "late_intervention": case.startswith("phase4"),
-        "late_intervention_mode": policy if case.startswith("phase4") else None,
-        "reset_by": "strict_intervention" if case == "phase4_strict" else None,
-        "transport_result": "stream_reset" if case == "phase4_strict" else
-                            ("log_only" if case == "phase4_safe" else "http_status"),
-        "headers_sent": case.startswith("phase4"),
-        "response_committed": case.startswith("phase4"),
-        "original_http_status": 200 if case in ("phase3", "phase4_safe", "phase4_strict") else None,
-        "visible_http_status": wire["status"]["3"],
-        "connection_aborted": False,
-        "upstream_eos_observed": bool(target_eos),
-        "cleanup_reason": "strict_abort" if case == "phase4_strict" else "normal",
-    }
+    facts = _observed_facts(case, wire, result, target, target_eos, policy)
     return {"actual_status": wire["status"]["3"], "transaction_id": target,
             "event": decisions[0], "upstream": upstream, "case": case, "run_id": actual_run_id, "wire": wire, "native": matching,
             "access": access, "completion": completion, "raws": raws, "raw_files": raws,

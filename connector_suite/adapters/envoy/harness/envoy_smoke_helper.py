@@ -36,6 +36,10 @@ COMMON_EVENT_LOG_LABEL = "Common event log"
 NOFOLLOW_WRITE_ERROR = "safe runtime artifact writes require O_NOFOLLOW"
 LOOPBACK_TLS_CERTIFICATE_LABEL = "loopback TLS certificate"
 LOOPBACK_TLS_PRIVATE_KEY_LABEL = "loopback TLS private key"
+PHASE4_UPSTREAM_PAUSE_LABEL = "upstream phase-4 pause record"
+PHASE4_UPSTREAM_COMPLETION_LABEL = "upstream phase-4 completion record"
+PHASE4_BARRIER_RELEASE_LABEL = "phase-4 barrier release"
+UNKNOWN_FIXTURE_PROFILE_ERROR = "unknown Envoy fixture profile"
 
 
 class Phase4HandlerLifecycle:
@@ -332,7 +336,7 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
                 "upstream_paused": True,
                 "upstream_eos_sent": False,
                 "body_payload_persisted": False,
-            }, "upstream phase-4 pause record")
+            }, PHASE4_UPSTREAM_PAUSE_LABEL)
             wait_for_release(self.runtime_root, paths["release"], self.phase4_barrier_timeout_seconds)
             self._write_chunk(later_chunk)
             self.wfile.write(b"0\r\n\r\n")
@@ -343,7 +347,7 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
                 "first_chunk_size": len(first_chunk),
                 "upstream_eos_sent": True,
                 "body_payload_persisted": False,
-            }, "upstream phase-4 completion record")
+            }, PHASE4_UPSTREAM_COMPLETION_LABEL)
         except (BrokenPipeError, ConnectionResetError):
             # A failed client is not a successful barrier observation.  Leave
             # the completed record absent so the probe rejects the run.
@@ -394,7 +398,7 @@ def wait_for_release(root: Path, path: Path, timeout: float) -> None:
         if time.monotonic() >= deadline:
             raise TimeoutError("timed out waiting for phase-4 barrier release")
         time.sleep(0.01)
-    read_runtime_text(root, path, "phase-4 barrier release")
+    read_runtime_text(root, path, PHASE4_BARRIER_RELEASE_LABEL)
 
 
 def serve_upstream(
@@ -425,7 +429,7 @@ def serve_upstream(
 
     selected_fixture_profile = fixture_profile
     if selected_fixture_profile not in {"baseline", "vectors"}:
-        raise ValueError("unknown Envoy fixture profile")
+        raise ValueError(UNKNOWN_FIXTURE_PROFILE_ERROR)
 
     class DelayedUpstreamHandler(UpstreamHandler):
         fixture_profile = selected_fixture_profile
@@ -985,19 +989,19 @@ def _observe_phase4_marker_split(
         if response.status != 200 or first != first_part:
             raise RuntimeError("phase-4 split first response part differs from the fixture")
         paused = _wait_for_json_object(
-            root, paths["paused"], timeout=timeout, label="upstream phase-4 pause record",
+            root, paths["paused"], timeout=timeout, label=PHASE4_UPSTREAM_PAUSE_LABEL,
         )
         _validate_phase4_pause_record(paused)
         if paused["first_chunk_size"] != len(first_part):
             raise RuntimeError("phase-4 split pause size differs from the observed first part")
-        create_runtime_marker(root, paths["release"], "phase-4 barrier release")
+        create_runtime_marker(root, paths["release"], PHASE4_BARRIER_RELEASE_LABEL)
         final = response.read(len(final_part) + 1)
         if final != final_part or not response.isclosed():
             raise RuntimeError("phase-4 split response did not complete with the expected final part")
     finally:
         connection.close()
     completed = _wait_for_json_object(
-        root, paths["completed"], timeout=timeout, label="upstream phase-4 completion record",
+        root, paths["completed"], timeout=timeout, label=PHASE4_UPSTREAM_COMPLETION_LABEL,
     )
     _validate_phase4_completion_record(completed)
     if completed["first_chunk_size"] != len(first_part):
@@ -1050,7 +1054,7 @@ def phase4_first_byte(
         raise ValueError("phase-4 barrier paths must be fresh before probing")
     headers = parse_headers(header)
     if fixture_profile not in {"baseline", "vectors"}:
-        raise ValueError("unknown Envoy fixture profile")
+        raise ValueError(UNKNOWN_FIXTURE_PROFILE_ERROR)
     if fixture_profile == "baseline":
         return _observe_phase4_marker_split(
             root, tls_certificate, host, port, path, headers, paths, timeout,
@@ -1070,17 +1074,17 @@ def phase4_first_byte(
         tls_connection.sendall(request)
         status, first_chunk_size = _read_chunked_first_body(tls_connection, timeout=timeout)
         paused = _wait_for_json_object(
-            root, paths["paused"], timeout=timeout, label="upstream phase-4 pause record"
+            root, paths["paused"], timeout=timeout, label=PHASE4_UPSTREAM_PAUSE_LABEL
         )
         _validate_phase4_pause_record(paused)
         try:
-            create_runtime_marker(root, paths["release"], "phase-4 barrier release")
+            create_runtime_marker(root, paths["release"], PHASE4_BARRIER_RELEASE_LABEL)
         except FileExistsError as exc:
             raise RuntimeError("phase-4 barrier release was already present") from exc
         _drain_response(tls_connection, timeout=timeout)
 
     completed = _wait_for_json_object(
-        root, paths["completed"], timeout=timeout, label="upstream phase-4 completion record"
+        root, paths["completed"], timeout=timeout, label=PHASE4_UPSTREAM_COMPLETION_LABEL
     )
     _validate_phase4_completion_record(completed)
     return {
@@ -1428,7 +1432,7 @@ def write_phase4_first_byte_evidence(
         runtime_artifact(root, observation_path, "phase-4 first-byte observation"),
     )
     if fixture_profile not in {"baseline", "vectors"}:
-        raise ValueError("unknown Envoy fixture profile")
+        raise ValueError(UNKNOWN_FIXTURE_PROFILE_ERROR)
     expected_rule = "1100301" if fixture_profile == "baseline" else "1104002"
     expected_status = 403 if fixture_profile == "baseline" else 451
     source = _phase4_safe_event(_load_jsonl(root, event_path), transaction_id=transaction, rule_id_expected=expected_rule)
