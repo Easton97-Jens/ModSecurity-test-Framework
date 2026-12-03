@@ -265,6 +265,92 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             with self.subTest(case_id=case_id):
                 self.assertEqual(records[case_id]["observed_rule_ids"], [1100301])
 
+    def test_envoy_outcomes_require_client_run_and_native_intervention(self) -> None:
+        summary = {
+            "status": "PASS", "cleanup_status": "PASS", "processes_stopped": "yes",
+            "connector": "envoy", "integration_mode": "ext_proc", "run_id": "envoy-test",
+            "source_revision": "a" * 40, "probe_observations_path": "/private/probes.jsonl",
+            "phase3_deny_status": 403, "phase3_deny_transaction_id": "p3",
+            "phase4_safe_status": 200, "phase4_safe_transaction_id": "p4",
+        }
+        client = {
+            "case_id": "deny_response_header_marker_403", "request_id": "p3",
+            "transaction_ids": ["p3"], "run_id": "envoy-test", "source_revision": "a" * 40,
+            "status": "PASS", "promotion_allowed": True, "event_metadata_verified": True,
+            "live_executed": True, "actual_status": 403,
+        }
+        identity = {"connector": "envoy", "integration_mode": "ext_proc"}
+        p3 = {
+            **identity, "transaction_id": "p3", "event": "phase3_intervention", "phase": 3,
+            "rule_id": 1100201, "http_status": 403, "original_http_status": 200,
+            "visible_http_status": 403, "requested_action": "deny", "actual_action": "deny",
+            "headers_sent": False, "response_committed": False, "connection_aborted": False,
+            "transport_result": "http_status",
+        }
+        p4 = {
+            **identity, "transaction_id": "p4", "event": "phase4_intervention", "phase": 4,
+            "rule_id": 1100301, "http_status": 403, "original_http_status": 200,
+            "visible_http_status": 200, "requested_action": "deny", "actual_action": "log_only",
+            "headers_sent": True, "response_committed": True, "connection_aborted": False,
+            "late_intervention": True, "late_intervention_mode": "safe", "transport_result": "log_only",
+        }
+        barrier = {
+            **identity, "transaction_id": "p4", "event": "phase4_first_byte_barrier",
+            "run_id": "envoy-test", "rule_id": 1100301, "visible_http_status": 200,
+            "first_byte_before_response_end": True, "eos_seen": True,
+        }
+
+        def collect(summary, client, events):
+            evidence = {"event_metadata_verified": True, "records": events}
+            return {
+                row["case_id"]: row["transaction_ids"]
+                for row in collector.envoy_ext_proc_outcome_cases([summary], [client], evidence)
+            }
+
+        before_commit = {"phase3_deny_before_commit": ["p3"]}
+        log_only = {"phase4_deny_after_commit_log_only": ["p4"]}
+        self.assertEqual(collect(summary, client, [p3, p4, barrier]), before_commit | log_only)
+        self.assertEqual(collect(summary, {**client, "request_id": "other"}, [p3, p4, barrier]), log_only)
+        self.assertEqual(collect(summary, client, [{**p3, "headers_sent": True}, p4, barrier]), log_only)
+        self.assertEqual(collect(summary, client, [p3, p4, {**barrier, "run_id": "other"}]), before_commit)
+        self.assertEqual(collect(summary, client, [p3, p4, {**p4, "actual_action": "deny"}, barrier]),
+                         before_commit)
+        self.assertEqual(collect({**summary, "cleanup_status": "FAIL"}, client, [p3, p4, barrier]), {})
+        split_summary = {**summary, "phase4_marker_split_across_chunks_status": 200}
+        split_barrier = {**barrier, "marker_split_across_chunks": True, "end_of_stream_evaluation": True}
+        self.assertIsNone(collector.event_record_violation(split_barrier, "native barrier"))
+        self.assertIs(collector.sanitized_event(split_barrier)["marker_split_across_chunks"], True)
+        self.assertEqual(collect(split_summary, client, [p3, p4, split_barrier]),
+                         before_commit | log_only | {"phase4_marker_split_across_chunks": ["p4"]})
+        self.assertEqual(collect(split_summary, client, [p3, p4, barrier]), before_commit | log_only)
+
+    def test_envoy_phase3_status_reuse_requires_the_host_intervention(self) -> None:
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        target = next(
+            case for case in baseline.catalog_cases(baseline.load_catalog())
+            if case["case_id"] == "phase3_original_and_visible_status"
+        )
+        base = {"transaction_ids": ["phase3"], "integration_mode": "ext_proc"}
+        event = {
+            "connector": "envoy", "integration_mode": "ext_proc", "event": "phase3_intervention",
+            "message_id": "P3", "transaction_id": "phase3", "rule_id": 1100201, "phase": 3,
+            "status": "blocked", "http_status": 403, "requested_action": "deny",
+            "actual_action": "deny", "original_http_status": 200, "visible_http_status": 403,
+            "headers_sent": False, "response_committed": False, "connection_aborted": False,
+            "transport_result": "http_status",
+        }
+        decision = {**event, "event": "engine_decision"}
+        self.assertEqual(
+            baseline.exact_reuse_event(base, target, [decision, event], "envoy", "run", "ext_proc"),
+            event,
+        )
+        self.assertIsNone(
+            baseline.exact_reuse_event(base, target, [decision], "envoy", "run", "ext_proc")
+        )
+        self.assertIsNone(
+            baseline.exact_reuse_event(base, target, [event, event], "envoy", "run", "ext_proc")
+        )
+
     def test_selected_native_htx_phase3_summary_requires_its_own_identity(self) -> None:
         summary = {
             "status": "PASS", "integration_mode": "native-htx-filter",

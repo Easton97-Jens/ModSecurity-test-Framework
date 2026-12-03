@@ -63,6 +63,7 @@ PHASE4_BARRIER_TRANSACTION_ID=envoy-ext-proc-phase4-safe
 PHASE4_ONLY_TRANSACTION_ID=envoy-ext-proc-phase4-only
 PHASE2_BODY_LIMIT_TRANSACTION_ID=envoy-ext-proc-phase2-body-limit
 PHASE3_REDIRECT_TRANSACTION_ID=envoy-ext-proc-phase3-redirect
+PHASE3_DENY_TRANSACTION_ID=envoy-ext-proc-phase3-deny
 READINESS_TRANSACTION_ID=envoy-ext-proc-readiness-1
 ALLOW_TRANSACTION_ID=envoy-ext-proc-allow-1
 CRS_RUNTIME=${MSCONNECTOR_CRS_RUNTIME:-0}
@@ -841,6 +842,48 @@ if [ "$phase1_deny_status" != "403" ]; then
     exit 1
 fi
 
+phase1_alternative_status=NOT_EXECUTED
+phase1_redirect_status=NOT_EXECUTED
+if [ "$fixture_profile" = baseline ]; then
+    if ! phase1_alternative_status=$("$PYTHON_BIN" "$HELPER" probe \
+        --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
+        --url "https://127.0.0.1:$listen_port/no-crs/alternative-status" \
+        --header "X-Request-Id: envoy-ext-proc-phase1-alternative" \
+        --header "X-Modsec-Smoke: alternative-status"); then
+        echo "envoy_ext_proc_runtime: FAIL - phase-1 alternative-status probe could not be completed" >&2
+        exit 1
+    fi
+    if [ "$phase1_alternative_status" != "429" ]; then
+        echo "envoy_ext_proc_runtime: FAIL - phase-1 alternative status returned $phase1_alternative_status, expected 429" >&2
+        exit 1
+    fi
+    if ! phase1_case_insensitive_status=$("$PYTHON_BIN" "$HELPER" probe \
+        --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
+        --url "https://127.0.0.1:$listen_port/no-crs/headers/case" --preserve-header-case \
+        --header "X-Request-Id: envoy-ext-proc-phase1-header-case" \
+        --header "x-modsec-smoke: block"); then
+        echo "envoy_ext_proc_runtime: FAIL - case-insensitive header probe could not be completed" >&2
+        exit 1
+    fi
+    if [ "$phase1_case_insensitive_status" != "403" ]; then
+        echo "envoy_ext_proc_runtime: FAIL - case-insensitive header returned $phase1_case_insensitive_status, expected 403" >&2
+        exit 1
+    fi
+    if ! phase1_redirect_status=$("$PYTHON_BIN" "$HELPER" probe \
+        --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
+        --url "https://127.0.0.1:$listen_port/no-crs/redirect" --no-redirect \
+        --header "X-Request-Id: envoy-ext-proc-phase1-redirect" \
+        --header "X-Modsec-Smoke: redirect" \
+        --require-response-header "Location: https://no-crs.invalid/redirect"); then
+        echo "envoy_ext_proc_runtime: FAIL - phase-1 redirect probe could not be completed" >&2
+        exit 1
+    fi
+    if [ "$phase1_redirect_status" != "302" ]; then
+        echo "envoy_ext_proc_runtime: FAIL - phase-1 redirect returned $phase1_redirect_status, expected 302" >&2
+        exit 1
+    fi
+fi
+
 if ! phase2_deny_status=$("$PYTHON_BIN" "$HELPER" probe \
     --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
     --url "https://127.0.0.1:$listen_port/vector/p2" --method POST \
@@ -878,7 +921,7 @@ fi
 if ! phase3_deny_status=$("$PYTHON_BIN" "$HELPER" probe \
     --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
     --url "https://127.0.0.1:$listen_port/vector/p3" \
-    --header "X-Request-Id: envoy-ext-proc-phase3-deny"); then
+    --header "X-Request-Id: $PHASE3_DENY_TRANSACTION_ID"); then
     echo "envoy_ext_proc_runtime: FAIL - phase-3 deny probe could not be completed" >&2
     exit 1
 fi
@@ -917,7 +960,7 @@ if ! phase4_barrier_observation=$("$PYTHON_BIN" "$HELPER" phase4-first-byte \
     --host 127.0.0.1 --port "$listen_port" --path /vector/p4-safe \
     --header "X-Request-Id: $PHASE4_BARRIER_TRANSACTION_ID" \
     --barrier-dir "$PHASE4_BARRIER_DIR" --timeout "$PHASE4_BARRIER_TIMEOUT" \
-    --output "$PHASE4_BARRIER_OBSERVATION"); then
+    --fixture-profile "$fixture_profile" --output "$PHASE4_BARRIER_OBSERVATION"); then
     echo "envoy_ext_proc_runtime: FAIL - phase-4 synchronized first-byte probe could not be completed" >&2
     exit 1
 fi
@@ -1056,7 +1099,7 @@ fi
 if [ -n "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" ]; then
     if ! phase4_barrier_binding=$("$PYTHON_BIN" "$HELPER" write-phase4-first-byte-evidence \
         --runtime-root "$RUNTIME_ROOT" \
-        --event-log "$COMMON_EVENT_LOG_PATH" \
+        --event-log "$COMMON_EVENT_LOG_PATH" --completion-log "$COMPLETION_LOG_PATH" \
         --observation "$PHASE4_BARRIER_OBSERVATION" \
         --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" --fixture-profile "$fixture_profile" \
         --evidence-output "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" \
@@ -1067,7 +1110,7 @@ if [ -n "$FULL_LIFECYCLE_EVIDENCE_OUTPUT" ]; then
 else
     if ! phase4_barrier_binding=$("$PYTHON_BIN" "$HELPER" write-phase4-first-byte-evidence \
         --runtime-root "$RUNTIME_ROOT" \
-        --event-log "$COMMON_EVENT_LOG_PATH" \
+        --event-log "$COMMON_EVENT_LOG_PATH" --completion-log "$COMPLETION_LOG_PATH" \
         --observation "$PHASE4_BARRIER_OBSERVATION" \
         --transaction-id "$PHASE4_BARRIER_TRANSACTION_ID" --fixture-profile "$fixture_profile" \
         --run-id "${NO_CRS_RUN_ID:-}"); then
@@ -1257,16 +1300,23 @@ PY
     printf 'allowed_request_status=%s\n' "$allowed_status"
     printf 'streamed_request_status=%s\n' "$streamed_status"
     printf 'phase1_deny_status=%s\n' "$phase1_deny_status"
+    printf 'phase1_alternative_status_client_status=%s\n' "$phase1_alternative_status"
+    printf 'phase1_redirect_status=%s\n' "$phase1_redirect_status"
     printf 'phase2_deny_status=%s\n' "$phase2_deny_status"
     printf 'phase2_body_limit_status=%s\n' "$phase2_body_limit_status"
     if [ "$fixture_profile" = vectors ]; then printf 'phase2_body_limit_upstream_reached=false\n'; fi
     printf 'phase3_deny_status=%s\n' "$phase3_deny_status"
+    printf 'phase3_deny_transaction_id=%s\n' "$PHASE3_DENY_TRANSACTION_ID"
     printf 'phase3_redirect_status=%s\n' "$phase3_redirect_status"
     printf 'phase4_only_status=%s\n' "$phase4_only_status"
     printf 'phase4_only_completion=PASS\n'
     printf 'phase4_rule_observed_status=%s\n' "$phase4_safe_status"
     printf 'phase4_safe_status=%s\n' "$phase4_safe_status"
+    printf 'phase4_safe_transaction_id=%s\n' "$PHASE4_BARRIER_TRANSACTION_ID"
     printf 'phase4_end_of_stream_evaluation_status=%s\n' "$phase4_safe_status"
+    if [ "$fixture_profile" = baseline ]; then
+        printf 'phase4_marker_split_across_chunks_status=%s\n' "$phase4_safe_status"
+    fi
     printf 'phase4_first_byte_before_response_end_status=%s\n' "$phase4_safe_status"
     printf 'phase4_no_full_response_buffering_status=%s\n' "$phase4_safe_status"
     printf 'phase4_first_byte_followup_status=%s\n' "$phase4_followup_status"

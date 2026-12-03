@@ -2742,8 +2742,13 @@ def phase4_event_matches_outcome(event: Mapping[str, Any], expected_result: str)
         # satisfy the dedicated EOS case merely because it shares phase/rule
         # metadata with a later verified barrier event.
         return phase4_end_of_stream_matches(event)
+    if expected_result == "marker_split_across_chunks":
+        return (
+            event.get("marker_split_across_chunks") is True
+            and event.get("end_of_stream_evaluation") is True
+        )
     if expected_result in {
-        "rule_observed", "event_contains_original_status", "marker_split_across_chunks",
+        "rule_observed", "event_contains_original_status",
         "content_type_in_scope",
         "content_type_in_scope_with_charset", "content_type_out_of_scope",
         "content_type_missing", "response_body_at_limit",
@@ -5619,6 +5624,8 @@ def normalize_case_record(
 
 def verified_protocol_record_proof(raw, case, connector, artifact_root):
     """Require declared source authority before reopening original protocol evidence."""
+    if connector == "envoy":
+        return verified_envoy_protocol_proof(raw, case, artifact_root)
     from tests.runners import nginx_protocol as protocol
     if connector != "nginx" or protocol.invocation(case) is None or artifact_root is None:
         raise ValueError("protocol evidence requires declared NGINX operation and artifact authority")
@@ -5641,25 +5648,56 @@ def verified_protocol_record_proof(raw, case, connector, artifact_root):
     return protocol.validate_bundle(root, case_id=case["case_id"], run_id=raw["run_id"], identities=identities)
 
 
+def verified_envoy_protocol_proof(raw, case, artifact_root):
+    from modsecurity_connector_ci.runtime.lifecycle import envoy_protocol_cases
+
+    if (artifact_root is None or raw.get("status") != "PASS" or raw.get("live_executed") is not True
+            or raw.get("integration_mode") != "ext_proc"):
+        raise ValueError("Envoy evidence requires an executed ext_proc probe and explicit artifact authority")
+    root = Path(raw["protocol_bundle"])
+    root = root if root.is_absolute() else artifact_root / root
+    if root == artifact_root or not root.is_relative_to(artifact_root) or root.resolve() != root:
+        raise ValueError("Envoy bundle escaped explicit artifact authority")
+    identities = raw["protocol_source_revisions"]
+    if (artifact_root / MANIFEST_FILE_NAME).is_file():
+        manifest = load_json(artifact_root / MANIFEST_FILE_NAME)
+        if (manifest.get("run_id") != raw["run_id"] or manifest.get("connector") != "envoy"
+                or identities != {"parent": manifest.get("connector_commit"),
+                                  "framework": manifest.get("framework_commit")}):
+            raise ValueError("Envoy bundle differs from canonical source or run identity")
+    proof = envoy_protocol_cases.validate_bundle(
+        root, case, raw["run_id"], identities["parent"], identities["framework"],
+        raw["protocol_bundle_sha256"],
+    )
+    return {**proof, "observed_result": case["expected_result"], "matching_events": [proof["event"]],
+            "transaction_ids": [proof["transaction_id"]]}
+
+
 def normalize_protocol_record(raw, case, connector, artifact_root):
     """Verify independent host facts without adding them to native events."""
     from tests.runners import nginx_protocol as protocol
     status, reason, proof = "FAIL", "protocol evidence not validated", None
+    mode = "ext_proc" if connector == "envoy" else protocol.MODE
     try:
         proof = verified_protocol_record_proof(raw, case, connector, artifact_root)
-        status, reason = "PASS", "verified unchanged native witness plus independent client/access/QUIC evidence"
+        status, reason = "PASS", "verified native decision and independent client/host evidence"
     except (OSError, ValueError, TypeError, KeyError) as exc:
         reason = str(exc)
     native = proof["matching_events"] if proof else []
     fields = set().union(*(set(event) for event in native)) if native else set()
     host = dict(proof["facts"], run_id=raw["run_id"], transport_case_id=case["case_id"],
-                integration_mode=protocol.MODE) if proof else {}
+                integration_mode=mode) if proof else {}
     semantics = dict.fromkeys(PHASE4_SEMANTIC_FIELDS)
     if native:
         semantics, _ = semantic_runtime_fields({}, native[0])
+    if connector == "envoy":
+        # Set only the fields of the case-result schema. The original bundle
+        # retains the other client and lifecycle facts used by revalidation.
+        report_fields = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
+        host = {key: value for key, value in host.items() if key in report_fields}
     # Explicitly named mapped fields are independently verified host facts;
     # observed_event_fields lists only fields present in original native bytes.
-    details = {"run_id": raw.get("run_id"), "integration_mode": protocol.MODE,
+    details = {"run_id": raw.get("run_id"), "integration_mode": mode,
                "observed_result": proof["observed_result"] if proof else None,
                "expected_status": case.get("expected_status"), "actual_status": proof["actual_status"] if proof else None,
                "expected_rule_id": case.get("expected_rule_id"),
@@ -5670,9 +5708,15 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
                "semantic_values": semantics}
     record = build_normalized_case_record(dict(raw, reason=reason), case, connector, case["case_id"], status, details)
     record.update(host)
-    record.update(protocol_bundle=raw["protocol_bundle"], protocol_receipt_sha256=raw.get("protocol_receipt_sha256"),
+    record.update(protocol_bundle=raw["protocol_bundle"],
                   protocol_evidence_mapping={"host_fields": sorted(host), "native_fields": sorted(fields),
-                                             "source": "unchanged native-events.jsonl; client.json; access.jsonl; quic.json"})
+                                             "source": "retained Envoy client/native bundle" if connector == "envoy"
+                                             else "unchanged native-events.jsonl; client.json; access.jsonl; quic.json"})
+    if connector == "envoy":
+        record.update(protocol_bundle_sha256=raw["protocol_bundle_sha256"],
+                      protocol_source_revisions=raw["protocol_source_revisions"])
+    else:
+        record["protocol_receipt_sha256"] = raw.get("protocol_receipt_sha256")
     return record
 
 
@@ -6383,6 +6427,16 @@ def exact_reuse_event(
     rule_id = optional_int(target_case.get("expected_rule_id"))
     phase = optional_int(target_case.get("phase"))
     expected_mode = integration_mode or str(base.get("integration_mode") or "")
+    # Envoy publishes both the engine decision and the response-header host
+    # intervention. Only the latter establishes the original and visible
+    # statuses for a client-observed pre-commit deny.
+    envoy_host_event = None
+    if connector == "envoy" and expected_mode == "ext_proc":
+        envoy_host_event = {
+            "deny": "phase1_intervention",
+            "phase3_original_and_visible_status": "phase3_intervention",
+            "event_has_no_response_body_payload": "phase4_intervention",
+        }.get(target_case.get("case_id"))
     matches = [
         event for event in events
         if event_transaction_ids(event) == [transaction]
@@ -6391,6 +6445,7 @@ def exact_reuse_event(
         and event.get("connector") == connector
         and event.get("run_id") in {None, run_id}
         and event.get("integration_mode") == expected_mode
+        and (envoy_host_event is None or event.get("event") == envoy_host_event)
         and not canonical_event_errors(
             event, connector=connector, integration_mode=expected_mode,
         )
@@ -6509,9 +6564,12 @@ def resolve_deprecated_alias(
     if not target_id:
         return
     target = deprecated_alias_record(records, positions, target_id)
-    if target is not None and target.get("evidence_identity") == "request_bound":
-        # The completed nonce belongs to the original case, not another
-        # catalog identity. An alias must not add a second observed request.
+    if target is not None and (
+        target.get("evidence_identity") == "request_bound"
+        or (target.get("connector") == "envoy" and "protocol_bundle" in target)
+    ):
+        # An independently verified transport case has its own request
+        # contract. Reopen its bundle for every explicitly supported row.
         return
     alias_index = positions.get(alias_id)
     alias = records[alias_index] if alias_index is not None else None
@@ -7362,7 +7420,7 @@ def bind_case_protocol_provenance(
             continue
         case = case_by_id.get(str(record.get("case_id") or ""))
         if "protocol_bundle" in record:
-            context_errors.extend(protocol_record_errors(record, case or {}, "nginx", artifact_root))
+            context_errors.extend(protocol_record_errors(record, case or {}, str(manifest.get("connector")), artifact_root))
             mark_protocol_provenance_invalid(record, context_errors)
             continue
         matching_event = matching_protocol_event(
@@ -7992,6 +8050,8 @@ def normalized_finalize_case_record(
 
 
 def retain_finalize_protocol_bundle(context, raw):
+    if context.connector == "envoy":
+        return retain_finalize_envoy_protocol(context, raw)
     from tests.runners import nginx_protocol as protocol
     source = Path(raw["protocol_bundle"])
     authority = context.configtest_source_roots.get(id(raw))
@@ -8019,6 +8079,39 @@ def retain_finalize_protocol_bundle(context, raw):
     normalized["protocol_bundle"] = relative
     normalized["artifacts"] = {"native_protocol_dir": relative}
     return normalized
+
+
+def retain_finalize_envoy_protocol(context, raw):
+    from modsecurity_connector_ci.runtime.lifecycle import envoy_protocol_cases
+
+    source = Path(raw["protocol_bundle"])
+    authority = context.configtest_source_roots.get(id(raw))
+    case = context.case_by_id.get(raw.get("case_id"), {})
+    if (context.artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE
+            or raw.get("case_id") not in selected_case_ids_from_plan(context.plan)
+            or authority is None or not source.is_absolute() or not source.is_relative_to(authority)):
+        raise ContractError("Envoy bundle requires a selected case and a bounded full-lifecycle source")
+    manifest = context.manifest
+    identities = {"parent": manifest.get("connector_commit"), "framework": manifest.get("framework_commit")}
+    if raw.get("protocol_source_revisions") != identities or raw.get("run_id") != manifest.get("run_id"):
+        raise ContractError("Envoy bundle differs from canonical source or run identity")
+    try:
+        proof = verified_envoy_protocol_proof(raw, case, authority)
+        relative = "inventory/native-protocol/" + case["case_id"]
+        destination = context.run_dir / relative
+        if destination.exists():
+            raise ValueError("duplicate retained Envoy protocol bundle")
+        for leaf, original in proof["raws"].items():
+            copy_artifact(source / leaf, destination / leaf, maximum_bytes=envoy_protocol_cases.BUNDLE_LIMIT)
+            (destination / leaf).chmod(0o600)
+            digest = hashlib.sha256(original).hexdigest()
+            if sha256_file(destination / leaf) != digest:
+                raise ValueError("Envoy protocol evidence changed during retention")
+            key = "native_protocol_" + case["case_id"] + "_" + leaf.replace(".", "_")
+            manifest["artifacts"][key] = artifact_entry(relative + "/" + leaf, "produced", sha256=digest)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise ContractError("Envoy protocol retention failed: " + str(exc)) from exc
+    return {**raw, "protocol_bundle": relative, "artifacts": {"native_protocol_dir": relative}}
 
 
 def require_selected_native_operation_record(
@@ -8201,7 +8294,7 @@ def validate_protocol_client_record(
         return
     case = case_by_id.get(str(record.get("case_id") or ""))
     if "protocol_bundle" in record:
-        mark_protocol_client_evidence_invalid(record, protocol_record_errors(record, case or {}, "nginx", native_protocol_root))
+        mark_protocol_client_evidence_invalid(record, protocol_record_errors(record, case or {}, str(record.get("connector")), native_protocol_root))
         return
     try:
         protocol = record_protocol_profile(record, case)
@@ -10418,7 +10511,7 @@ def protocol_client_errors(run_dir: Path) -> list[str]:
     native_protocol_records = [(record, profile) for record, profile in modern_records if "protocol_bundle" in record]
     for record, _ in native_protocol_records:
         errors.extend(f"{record['case_id']}: {error}" for error in protocol_record_errors(
-            record, case_by_id.get(record["case_id"], {}), "nginx", run_dir))
+            record, case_by_id.get(record["case_id"], {}), str(record.get("connector")), run_dir))
     modern_records = [(record, profile) for record, profile in modern_records if "protocol_bundle" not in record]
     if not modern_records:
         return errors

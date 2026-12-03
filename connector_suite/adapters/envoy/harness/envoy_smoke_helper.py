@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import http.server
 import json
@@ -28,6 +29,7 @@ P2_BODY_LIMIT_PATH = "/vector/p2-body-limit"
 P2_BODY_LIMIT_UPSTREAM_MARKER = "upstream-p2-body-limit.reached"
 P3_REDIRECT_PATH = "/vector/p3-redirect"
 PHASE4_MARKER_PATH = "/vector/p4-safe"
+PHASE4_BASELINE_SPLIT = (b"no-crs-response-", b"body-marker")
 TEXT_PLAIN_CONTENT_TYPE = "text/plain"
 LOOPBACK_HOST = "127.0.0.1"
 COMMON_EVENT_LOG_LABEL = "Common event log"
@@ -303,18 +305,19 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
     def _answer_phase4_barrier(self) -> None:
         """Serve a controlled P4 body without persisting either body chunk.
 
-        The first chunk is intentionally harmless.  The canonical P4 marker
-        follows only after the downstream client has read a body chunk while
-        the upstream has published its paused/EOS-false control record and
-        created the release file.  The JSON controls contain state and sizes
-        only; they never contain either fixture payload.
+        The baseline marker spans the first and released response chunks.
+        The client reads the first part while the upstream publishes its
+        paused/EOS-false control record. The vector fixture retains its
+        harmless prefix followed by its marker. Controls retain sizes only.
         """
         assert self.phase4_barrier_dir is not None
         assert self.runtime_root is not None
         paths = phase4_barrier_paths(self.runtime_root, self.phase4_barrier_dir)
-        first_chunk = b"envoy-first-byte-prefix\n"
-        later_chunk = (b"no-crs-response-body-marker" if self.fixture_profile == "baseline"
-                       else b"p4-safe-response-msconnector-p4-safe")
+        if self.fixture_profile == "baseline":
+            first_chunk, later_chunk = PHASE4_BASELINE_SPLIT
+        else:
+            first_chunk = b"envoy-first-byte-prefix\n"
+            later_chunk = b"p4-safe-response-msconnector-p4-safe"
         self.send_response(200)
         self.send_header("content-type", TEXT_PLAIN_CONTENT_TYPE)
         self.send_header("transfer-encoding", "chunked")
@@ -555,6 +558,9 @@ def _probe_observation_identity(root, url, observation):
     case_ids = {
         "/allowed": "allow_without_marker",
         "/vector/p1": "deny_header_marker_403",
+        "/no-crs/alternative-status": "deny_with_alternative_status",
+        "/no-crs/redirect": "redirect_if_supported",
+        "/no-crs/headers/case": "case_insensitive_header_name",
         "/vector/p2": "deny_request_body_marker_403",
         "/vector/p3": "deny_response_header_marker_403",
         "/vector/p3-redirect": "phase3_redirect_before_commit",
@@ -624,6 +630,30 @@ def _probe_response_observation(
     return observation, forbidden_observed, required_mismatch
 
 
+class HeaderCaseHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, original_header_names, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.original_header_names = original_header_names
+
+    def putheader(self, header, *values):
+        original_name = self.original_header_names.get(header.lower(), header)
+        super().putheader(original_name, *values)
+
+
+class HeaderCaseHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, context, headers):
+        super().__init__(context=context)
+        self.original_header_names = {name.lower(): name for name in headers}
+
+    def https_open(self, request):
+        def connection(host, **kwargs):
+            return HeaderCaseHTTPSConnection(
+                host, original_header_names=self.original_header_names, **kwargs,
+            )
+
+        return self.do_open(connection, request, context=self._context)
+
+
 def probe(
     runtime_root: str,
     tls_certificate: str,
@@ -635,6 +665,7 @@ def probe(
     evidence_path: str | None = None,
     forbid_response_header: list[str] | None = None,
     require_response_header: list[str] | None = None,
+    preserve_header_case: bool = False,
 ) -> int:
     root = verified_runtime_root(runtime_root)
     headers = parse_headers(header)
@@ -644,11 +675,13 @@ def probe(
     request = urllib.request.Request(
         checked_loopback_https_url(url), data=body, headers=headers, method=method
     )
-    handlers: list[object] = [
-        urllib.request.HTTPSHandler(
-            context=trusted_loopback_tls_context(root, tls_certificate)
-        ),
-    ]
+    context = trusted_loopback_tls_context(root, tls_certificate)
+    handler = (
+        HeaderCaseHTTPSHandler(context, headers)
+        if preserve_header_case
+        else urllib.request.HTTPSHandler(context=context)
+    )
+    handlers: list[object] = [handler]
     if no_redirect:
         handlers.append(NoRedirect())
     read_error = False
@@ -929,6 +962,69 @@ def _validate_phase4_completion_record(completed: dict[str, Any]) -> None:
     _nonnegative_int(completed.get("first_chunk_size"), field="completed first_chunk_size")
 
 
+def _observe_phase4_marker_split(
+    root: Path,
+    tls_certificate: str,
+    host: str,
+    port: int,
+    path: str,
+    headers: dict[str, str],
+    paths: dict[str, Path],
+    timeout: float,
+) -> dict[str, int | bool | str]:
+    """Read both fixed marker parts while the upstream barrier separates them."""
+    first_part, final_part = PHASE4_BASELINE_SPLIT
+    connection = http.client.HTTPSConnection(
+        host, port, timeout=timeout,
+        context=trusted_loopback_tls_context(root, tls_certificate),
+    )
+    try:
+        connection.request("GET", path, headers={**headers, "Connection": "close"})
+        response = connection.getresponse()
+        first = response.read(len(first_part))
+        if response.status != 200 or first != first_part:
+            raise RuntimeError("phase-4 split first response part differs from the fixture")
+        paused = _wait_for_json_object(
+            root, paths["paused"], timeout=timeout, label="upstream phase-4 pause record",
+        )
+        _validate_phase4_pause_record(paused)
+        if paused["first_chunk_size"] != len(first_part):
+            raise RuntimeError("phase-4 split pause size differs from the observed first part")
+        create_runtime_marker(root, paths["release"], "phase-4 barrier release")
+        final = response.read(len(final_part) + 1)
+        if final != final_part or not response.isclosed():
+            raise RuntimeError("phase-4 split response did not complete with the expected final part")
+    finally:
+        connection.close()
+    completed = _wait_for_json_object(
+        root, paths["completed"], timeout=timeout, label="upstream phase-4 completion record",
+    )
+    _validate_phase4_completion_record(completed)
+    if completed["first_chunk_size"] != len(first_part):
+        raise RuntimeError("phase-4 split completion size differs from the first part")
+    return {
+        "schema_version": 1,
+        "evidence_type": "envoy_phase4_first_byte_observation",
+        "http_status": 200,
+        "request_id": next((value for name, value in headers.items()
+                            if name.lower() == "x-request-id"), ""),
+        "client_first_byte_received": True,
+        "first_byte_before_response_end": True,
+        "first_chunk_size": len(first),
+        "upstream_paused": True,
+        "upstream_eos_sent_at_first_byte": False,
+        "upstream_response_finished_at_first_byte": False,
+        "upstream_eos_sent_after_release": True,
+        "marker_split_across_chunks": True,
+        "response_body_completed": True,
+        "response_bytes": len(first) + len(final),
+        "response_sha256": hashlib.sha256(first + final).hexdigest(),
+        "body_payload_persisted": False,
+        "transport_protocol": "http1",
+        "outcome": "PASS",
+    }
+
+
 def phase4_first_byte(
     runtime_root: str,
     tls_certificate: str,
@@ -938,6 +1034,7 @@ def phase4_first_byte(
     header: list[str],
     barrier_dir: str,
     timeout: float,
+    fixture_profile: str = "vectors",
 ) -> dict[str, int | bool | str]:
     """Observe one downstream byte while the controlled upstream has no EOS."""
     root = verified_runtime_root(runtime_root)
@@ -952,6 +1049,12 @@ def phase4_first_byte(
     if any(path_value.exists() for path_value in paths.values()):
         raise ValueError("phase-4 barrier paths must be fresh before probing")
     headers = parse_headers(header)
+    if fixture_profile not in {"baseline", "vectors"}:
+        raise ValueError("unknown Envoy fixture profile")
+    if fixture_profile == "baseline":
+        return _observe_phase4_marker_split(
+            root, tls_certificate, host, port, path, headers, paths, timeout,
+        )
     request_lines = [f"GET {path} HTTP/1.1", f"Host: {host}", "Connection: close"]
     request_lines.extend(f"{name}: {value}" for name, value in headers.items())
     try:
@@ -1251,10 +1354,58 @@ def _append_phase4_barrier_event(
         "first_byte_before_response_end",
         "upstream_eos_sent_at_first_byte",
         "no_full_response_buffering",
+        "marker_split_across_chunks",
     ):
-        if existing.get(field) != barrier_event[field]:
+        if existing.get(field) != barrier_event.get(field):
             raise ValueError("existing phase-4 first-byte barrier event is not causally bound")
     return False
+
+
+def _phase4_marker_split_verified(
+    root: Path,
+    observation: dict[str, Any],
+    source: dict[str, Any],
+    completion_log: str | None,
+    transaction: str,
+) -> None:
+    """Bind the client entity to its native stream completion and rule decision."""
+    body = b"".join(PHASE4_BASELINE_SPLIT)
+    expected = {
+        "request_id": transaction,
+        "marker_split_across_chunks": True,
+        "response_body_completed": True,
+        "first_chunk_size": len(PHASE4_BASELINE_SPLIT[0]),
+        "response_bytes": len(body),
+        "response_sha256": hashlib.sha256(body).hexdigest(),
+    }
+    if any(observation.get(field) != value for field, value in expected.items()):
+        raise ValueError("phase-4 split client observation does not match the transaction and fixture")
+    if not completion_log:
+        raise ValueError("phase-4 split proof requires the native completion log")
+    completions = [
+        row for row in _load_jsonl(
+            root, runtime_artifact(root, completion_log, "completion log"),
+        )
+        if row.get("transaction_id") == transaction
+    ]
+    expected_completion = {
+        "event": "ext_proc_stream_complete",
+        "integration_mode": "ext_proc",
+        "evaluation_mode": "common_libmodsecurity_nonpromoted",
+        "rule_evaluation": "libmodsecurity",
+        "close_reason": "response_end_of_stream",
+        "late_action": "log_only",
+        "response_body_bytes": len(body),
+    }
+    if len(completions) != 1 or any(
+        completions[0].get(field) != value for field, value in expected_completion.items()
+    ):
+        raise ValueError("phase-4 split proof has no exact native end-of-stream completion")
+    chunks = _nonnegative_int(completions[0].get("response_body_chunks"), field="response_body_chunks")
+    if chunks < 2:
+        raise ValueError("phase-4 split native stream did not receive multiple body chunks")
+    if any(source.get(field) != len(body) for field in ("body_bytes_seen", "body_bytes_inspected")):
+        raise ValueError("phase-4 split Common body counters differ from the observed entity")
 
 
 def write_phase4_first_byte_evidence(
@@ -1266,6 +1417,7 @@ def write_phase4_first_byte_evidence(
     evidence_output: str | None = None,
     run_id: str | None = None,
     fixture_profile: str = "vectors",
+    completion_log: str | None = None,
 ) -> dict[str, object]:
     """Bind the controlled first-byte observation to the real Common P4 event."""
     root = verified_runtime_root(runtime_root)
@@ -1298,6 +1450,11 @@ def write_phase4_first_byte_evidence(
     )
     if source_http_status != expected_status or original_http_status != 200 or visible_http_status != 200:
         raise ValueError("Common P4 safe event has unexpected status metadata")
+    split_observed = observation.get("marker_split_across_chunks") is True
+    if split_observed:
+        if fixture_profile != "baseline":
+            raise ValueError("phase-4 split marker requires the baseline fixture")
+        _phase4_marker_split_verified(root, observation, source, completion_log, transaction)
     normalized_run_id = (
         _bounded_token(run_id, field="run_id", maximum=256) if run_id else None
     )
@@ -1359,6 +1516,8 @@ def write_phase4_first_byte_evidence(
         "transport_case_id": "phase4_first_byte_before_response_end",
         "barrier_id": "envoy-ext-proc-p4-first-byte",
     }
+    if split_observed:
+        barrier_event["marker_split_across_chunks"] = True
     if normalized_run_id is not None:
         barrier_event["run_id"] = normalized_run_id
     if evidence_output:
@@ -1400,6 +1559,7 @@ def parse_args() -> argparse.Namespace:
     request.add_argument("--method", default="GET")
     request.add_argument("--data")
     request.add_argument("--no-redirect", action="store_true")
+    request.add_argument("--preserve-header-case", action="store_true")
     request.add_argument("--evidence-path")
     request.add_argument("--forbid-response-header", action="append", default=[])
     request.add_argument("--require-response-header", action="append", default=[])
@@ -1420,6 +1580,7 @@ def parse_args() -> argparse.Namespace:
     phase4.add_argument("--barrier-dir", required=True)
     phase4.add_argument("--timeout", default=10.0, type=float)
     phase4.add_argument("--output")
+    phase4.add_argument("--fixture-profile", choices=("vectors", "baseline"), default="vectors")
     finalize = subparsers.add_parser("write-phase4-first-byte-evidence")
     finalize.add_argument("--runtime-root", required=True)
     finalize.add_argument("--event-log", required=True)
@@ -1428,6 +1589,7 @@ def parse_args() -> argparse.Namespace:
     finalize.add_argument("--evidence-output")
     finalize.add_argument("--run-id")
     finalize.add_argument("--fixture-profile", choices=("vectors", "baseline"), default="vectors")
+    finalize.add_argument("--completion-log")
     allow_event = subparsers.add_parser("write-allow-event")
     allow_event.add_argument("--runtime-root", required=True)
     allow_event.add_argument("--event-log", required=True)
@@ -1483,6 +1645,7 @@ def _probe_command(args: argparse.Namespace) -> int:
         args.evidence_path,
         args.forbid_response_header,
         args.require_response_header,
+        args.preserve_header_case,
     )
 
 
@@ -1504,6 +1667,7 @@ def _phase4_first_byte_command(args: argparse.Namespace) -> int:
         args.header,
         args.barrier_dir,
         args.timeout,
+        args.fixture_profile,
     )
     if args.output:
         write_json_atomic(
@@ -1525,6 +1689,7 @@ def _phase4_evidence_command(args: argparse.Namespace) -> int:
         evidence_output=args.evidence_output,
         run_id=args.run_id,
         fixture_profile=args.fixture_profile,
+        completion_log=args.completion_log,
     )
     print(json.dumps(result, sort_keys=True))
     return 0
