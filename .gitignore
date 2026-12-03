@@ -11,3 +11,5 @@ __pycache__/
 /tests/mrts/native/
 /tests/mrts/**/native-results/
 /tests/mrts/**/native-logs/
+# Local state of the CTO Toolkit editor plugin; never part of the Framework.
+/.cto-toolkit/

@@ -325,7 +325,12 @@ class PythonVersionContractTest(unittest.TestCase):
                 self.assertEqual(not errors, valid, errors)
 
     def test_expected_inventory_tracks_normal_and_candidate_jobs(self) -> None:
-        self.assertEqual(len(CHECKER.EXPECTED_NORMAL_PYTHON_JOBS), 47)
+        self.assertEqual(len(CHECKER.EXPECTED_NORMAL_PYTHON_JOBS), 49)
+        for identity in (
+            CHECKER.JobIdentity("common-runtime-concurrency.yml", "runtime-concurrency"),
+            CHECKER.JobIdentity("fuzz-common.yml", "connector-parser-fuzz"),
+        ):
+            self.assertIn(identity, CHECKER.EXPECTED_NORMAL_PYTHON_JOBS)
         self.assertIn(
             CHECKER.JobIdentity("ci-security-workflow-lint.yml", "apr-util-provenance"),
             CHECKER.EXPECTED_NORMAL_PYTHON_JOBS,
