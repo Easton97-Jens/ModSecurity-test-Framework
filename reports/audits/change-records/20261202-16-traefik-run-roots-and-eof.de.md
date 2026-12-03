@@ -45,17 +45,25 @@ Befehle liefen über RTK mit dem vorhandenen Frameworkinterpreter `$PYTHON` und 
 
 In diesem Integrationstask endeten `update-inventory-bindings.py --apply` und `update-test-archive.py` über denselben Interpreter mit Exit 0. Native `--check`-Verifikation, `rtk bypass make check-documentation test-change-record-contract` mit explizitem externem `BUILD_ROOT`/`PYTHON` und `rtk bypass git diff --check` sind im externen Validierungsbeleg `t07-resume-20261202/final-bindings-docs/` erfasst. Beide Generatorchecks endeten mit Exit 0; Dokumentationschecks bestanden 394 Sprachpaare und 2335 Pfadreferenzen, und alle vier Change-Record-Vertragstests bestanden. Der erste Dokumentationsversuch wies einen lokalen Interpreterpfad zurück; der Record verwendet nun `$PYTHON`, und der korrigierte vollständige Lauf endete mit Exit 0.
 
+Der erste gehostete Lint auf Integrationsrevision `8617f586` zeigte drei Fehler in öffentlichen Contract-API-Tests: Der strikte No-CRS-Zähler erwartete nach Ergänzung von `traefik_phase4_allow_sentinel` noch 168 statt 169 und der zusammengeführte Katalog 354 statt 355 Fälle. Die Fortschreibung behält exakte Zähler und ergänzt explizite Mitgliedschaftsprüfungen für diesen Fall in externer CLI, No-CRS- und zusammengeführtem Katalog. Die Zählungsanpassung selbst ändert nur Testerwartungen und fügt keinen Fall hinzu oder entfernt einen.
+
 ## Sicherheitsauswirkung
 
 Dies repariert Evidenz-/Orchestrierungskorrektheit; ein ausnutzbarer Kontrollbruch wurde nicht nachgewiesen. Der alte CRS-Pfad scheitert geschlossen an der Provenienzprüfung. Der Fix erhält diesen Verifier und die Snapshotvalidierung. EOF-Abschluss verlangt weiterhin tatsächliches Peerclose und erzeugt keinen weiteren Request oder keine weitere Transaktion. Unabhängige lesende Quellreviews fanden keinen konkreten Sicherheitsblocker; fokussierte Tests sind von einem frischen Hostergebnis getrennt.
 
 ## Dokumentation und Runtime-Evidenz
 
-Gepaarter Record und Indizes dokumentieren diese Framework-Änderungen. Bewahrte Fehlversuche behalten ihre tatsächliche Quellrevision. Dieser Task behauptet kein Native-H1- oder H1-CRS-Host-PASS nach den Fixes und führt keinen Host aus.
+Gepaarter Record und Indizes dokumentieren diese Framework-Änderungen. Bewahrte Fehlversuche behalten ihre tatsächliche Quellrevision. Der koordinierende Task bewahrt Native-H1- und H1-CRS-Hostbelege, die an `8617f586` gebunden sind; dieser Record überträgt sie nicht auf den später synchronisierten Head.
+
+## Nacharbeit zu gehosteten Code-Smells und Basissync
+
+Die SonarCloud-Analyse des Framework-PR #222 auf `8617f586` meldete S1192 für drei gleiche physische EOF-Fehlermeldungen und S1854 für ein MRC1-Completion-Warteergebnis, das der folgende Warteaufruf überschreibt. Der EOF-Text liegt jetzt in einer Modulkonstante; der erste Warteaufruf bleibt wegen seiner Abschlusswirkung erhalten, und nur das zweite Ergebnis wird `events` zugewiesen. Damit bleiben die physische EOF-Prüfung und beide Transaktions-Wartepunkte bestehen. Vier gezielte EOF-Tests und die kanonische MRC1-Suite bestanden zusammen mit 13/13; Syntax- und Diffprüfungen bestanden. Die zwei geänderten Skript-Digests wurden mit dem nativen Inventargenerator erneuert, anschließend das Archiv nativ regeneriert.
+
+Ein normaler Framework-Masterabgleich erhält die neuen Upstream-Ausführungsidentitäten und erneuert die zusammengeführten Inventarbindungen. Der öffentliche Katalogzählungsfix behält die expliziten Mitgliedschaftsprüfungen des Sentinel-Falls. Gehostete CI und SonarCloud müssen auf dem endgültigen PR-Head erneut laufen; die zwei früheren Befunde werden vor dieser Analyse nicht als geschlossen gemeldet.
 
 ## Nicht ausgeführte Prüfungen
 
-Frische kanonische Native-H1-/CRS-Wiederholungen und gehostete aktuelle Head-CI/SonarCloud stehen im koordinierenden Task aus. Gehostetes Ziel bleiben bestandene aktuelle Head-Gates, null neue offene/bestätigte Issues und null neue Hotspots. Lokale Sonar-CLI/Hooks sind gemäß Nutzeranweisung ausgesetzt; ein lokaler Secrets-PASS wird nicht behauptet.
+Frische kanonische Native-H1-/CRS-Wiederholungen auf dem synchronisierten Quellpaar und gehostete aktuelle Head-CI/SonarCloud stehen im koordinierenden Task aus. Gehostetes Ziel bleiben bestandene aktuelle Head-Gates, null neue offene/bestätigte Issues und null neue Hotspots. Lokale Sonar-CLI/Hooks sind gemäß Nutzeranweisung ausgesetzt; ein lokaler Secrets-PASS wird nicht behauptet.
 
 ## Einschränkungen und Restrisiko
 

@@ -45,17 +45,25 @@ Commands run through RTK with the existing Framework interpreter `$PYTHON` and e
 
 In this integration task, `update-inventory-bindings.py --apply` and `update-test-archive.py` exited 0 through the same interpreter. Native `--check` verification, `rtk bypass make check-documentation test-change-record-contract` with explicit external `BUILD_ROOT`/`PYTHON`, and `rtk bypass git diff --check` are recorded in the external `t07-resume-20261202/final-bindings-docs/` validation receipt. Both generator checks exited 0; documentation checks passed 394 bilingual pairs and 2335 path references, and all four Change Record contract tests passed. The first documentation attempt rejected a local interpreter path; the record now uses `$PYTHON` and the corrected full run exited 0.
 
+The first hosted lint on integrated revision `8617f586` exposed three public contract API test failures: the strict No-CRS count still expected 168 instead of 169, and the merged catalog expected 354 instead of 355 after adding `traefik_phase4_allow_sentinel`. The follow-up retains exact counts and adds explicit membership assertions for that case in the external CLI, No-CRS and merged catalogs. The count adjustment itself changes only test expectations and does not add or remove a case.
+
 ## Security impact
 
 This repairs evidence/orchestration correctness; no exploitable control break was established. The old CRS path fails closed at provenance verification. The fix preserves that verifier and snapshot validation. EOF completion still requires actual peer close and does not create another request or transaction. Read-only independent source reviews found no concrete security blocker; focused tests are distinct from a fresh host result.
 
 ## Documentation and runtime evidence
 
-The paired record and indexes document these Framework changes. The retained failed attempts keep their actual source revision. No post-fix Native-H1 or H1-CRS host PASS is claimed by this task, which runs no host.
+The paired record and indexes document these Framework changes. The retained failed attempts keep their actual source revision. The coordinating task separately retains the Native-H1 and H1-CRS host receipts bound to `8617f586`; this record does not promote them to the later synchronized head.
+
+## Hosted code-smell and base-sync follow-up
+
+The SonarCloud analysis of Framework PR #222 at `8617f586` reported S1192 for three identical physical-EOF diagnostics and S1854 for an MRC1 completion-wait result overwritten by the subsequent follow-up wait. The EOF text is now one module constant; the first wait still executes for its completion effect, and only the second result is assigned to `events`. This preserves the physical EOF gate and both transaction waits. Four targeted EOF tests and the MRC1 canonical suite passed together, 13/13; syntax and diff checks passed. The two changed script digests were refreshed through the native inventory generator, followed by native archive regeneration.
+
+A normal Framework master sync preserves the new upstream execution identities and refreshes the merged inventory bindings. The public contract count fix keeps the explicit sentinel membership checks. Hosted CI and SonarCloud must be repeated on the final PR head; the earlier two findings are not reported as closed until that analysis completes.
 
 ## Checks not run
 
-Fresh canonical Native-H1/CRS retakes and hosted current-head CI/SonarCloud are pending in the coordinating task. The hosted target remains successful current-head gates, zero new open/confirmed issues and zero new hotspots. Local Sonar CLI/hooks are suspended by the user's instruction; no local Secrets PASS is claimed.
+Fresh canonical Native-H1/CRS retakes on the synchronized source pair and hosted current-head CI/SonarCloud are pending in the coordinating task. The hosted target remains successful current-head gates, zero new open/confirmed issues and zero new hotspots. Local Sonar CLI/hooks are suspended by the user's instruction; no local Secrets PASS is claimed.
 
 ## Limitations and residual risk
 
