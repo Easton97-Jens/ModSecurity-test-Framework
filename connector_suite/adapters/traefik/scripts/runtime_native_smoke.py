@@ -85,6 +85,7 @@ TRAEFIK_STDOUT_LOG_FILENAME = "traefik.stdout.log"
 # a long canonical run root into an engine-start failure.
 ENGINE_SOCKET_PATH_MAX_BYTES = 100
 TRANSPORT_OBSERVATION_MAX_BODY_BYTES = 64 << 10
+RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE = "native response did not reach physical socket EOF"
 PHASE4_MODE_ENV = "TRAEFIK_NATIVE_PHASE4_MODE"
 PROBE_OBSERVATIONS_NAME = "probe-observations.jsonl"
 P4_SENTINEL_RULE_ID = "1100399"
@@ -869,9 +870,9 @@ def receive_response_socket_eof(completion_socket: socket.socket) -> None:
     try:
         extra = completion_socket.recv(1)
     except TimeoutError as exc:
-        raise ResponseSocketEOFTimeout("native response did not reach physical socket EOF") from exc
+        raise ResponseSocketEOFTimeout(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE) from exc
     except OSError as exc:
-        raise RuntimeError("native response did not reach physical socket EOF") from exc
+        raise RuntimeError(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE) from exc
     if extra:
         raise RuntimeError("native response carried bytes beyond its declared body")
 
@@ -889,7 +890,7 @@ def require_response_socket_eof(
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise ResponseSocketEOFTimeout("native response did not reach physical socket EOF")
+                raise ResponseSocketEOFTimeout(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE)
             completion_socket.settimeout(
                 remaining if original_timeout is None else min(original_timeout, remaining)
             )

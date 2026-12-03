@@ -1271,7 +1271,7 @@ def append_mrc1_observation(context: dict, name: str, result: dict, expected: in
         row["promotion_allowed"] = False
         row["diagnostic_wire_observation"] = result
         logs = Path(context["decision_log_path"]).parent
-        events = wait_for_mrc1_allow_completion(
+        wait_for_mrc1_allow_completion(
             Path(context["decision_log_path"]), row["transaction_id"], row["run_id"])
         events = wait_for_mrc1_allow_completion(
             Path(context["decision_log_path"]), result["followup_transaction_id"], row["run_id"])
