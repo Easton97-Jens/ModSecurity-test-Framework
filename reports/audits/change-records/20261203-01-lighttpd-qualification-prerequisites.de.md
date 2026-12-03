@@ -38,6 +38,18 @@ Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das ge
 
 Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (23 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (18 Tests, PASS). Der geprüfte Testarchiv-Generator aktualisierte nach dem CI-Befund die erhaltene On-Demand-Definitionsliste. Vollständiger Framework-Lint und Dokumentationsprüfungen bestanden auf dem vorigen PR-Head. Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
 
+### Nacharbeit zur Master-Integration
+
+Der PR enthält jetzt Framework-Master
+`41550612021f2141d1c7b7a400299dd12a5a9e23`. Der einzige Mergekonflikt lag im
+generierten Spezialtestarchiv, das mit dem kanonischen Generator neu erzeugt
+wurde. Das aktive Inventar ist mit dieser Master-Revision identisch; an beiden
+Lighttpd-Hilfsprogrammen war keine Quellkorrektur nötig. Alle 41 gezielten Tests
+bestanden erneut unter Python 3.15.2, ebenso die Inventar-/Archiv- und
+Framework-Vertragskatalogprüfungen. Das vorhandene Sonar-Ergebnis war null;
+für diesen integrierten Head bleibt eine neue Cloud-Analyse erforderlich.
+Der Nutzer hat lokales RTK und lokalen Sonar für die Nacharbeit ausgenommen.
+
 ## Sicherheitsauswirkung
 
 Die Exporte verwerfen Symlinks, Hardlinks, unsicher beschreibbare Vorfahren, falsche Quellidentität und manipulierte Artefakte. Die gepatchte Root-Prüfung verlangt ausdrücklich, dass beide übergebenen Verzeichnisse Git-Repositorywurzeln sind. Dadurch sinkt das Risiko einer falschen Zuordnung von Prüfeingaben; die Prüfungen machen Dateien desselben Benutzers nicht unveränderlich und ersetzen keine unabhängige Betreiberprüfung.

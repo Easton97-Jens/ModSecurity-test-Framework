@@ -38,6 +38,18 @@ The two helpers and their focused test modules are under connector_suite; the pa
 
 The integrated Framework worktree ran the Stock review unittest module (23 tests, PASS) and patched handoff unittest module (18 tests, PASS). The checked-in test archive generator refreshed the retained on-demand definition list after CI detected stale generated output. Full Framework lint and documentation checks passed on the prior PR head. A prior exact native build was accepted only for the patched diagnostic snapshot; no host was started.
 
+### Master integration follow-up
+
+The PR now incorporates Framework master
+`41550612021f2141d1c7b7a400299dd12a5a9e23`. The only merge conflict was the
+generated specialist archive, which was rebuilt with the canonical generator.
+The active inventory exactly matches that master revision; neither Lighttpd
+helper required a source correction. All 41 focused tests passed again under
+Python 3.15.2, and the inventory/archive and Framework contract-catalog checks
+passed. The existing Sonar result was zero; a fresh Cloud analysis is still
+required for this integrated head. Local RTK and local Sonar were waived by the
+user for the remediation.
+
 ## Security impact
 
 The exporters reject symlinks, hardlinks, unsafe writable ancestry, mismatched source identity and manipulated artifacts. The patched root check explicitly requires both supplied directories to be Git repository roots. These checks reduce accidental or malicious attribution of review inputs; they do not make same-UID files immutable or replace independent operator review.

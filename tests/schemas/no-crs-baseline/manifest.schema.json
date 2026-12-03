@@ -10,7 +10,7 @@
     "connector": {"enum": ["apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"]},
     "run_id": {"type": "string", "minLength": 1},
     "evidence_stage": {"enum": ["minimal_runtime_smoke", "no_crs_baseline"]},
-    "selection_profile": {"type": "string", "enum": ["full_catalog", "apache_h1_v1", "traefik_native_h1_v1", "traefik_mrc1_h1_v1"]},
+    "selection_profile": {"type": "string", "enum": ["full_catalog", "apache_h1_v1", "haproxy_spop_h1_observer_v1", "traefik_native_h1_v1", "traefik_mrc1_h1_v1"]},
     "artifact_profile": {"enum": ["generic", "full_lifecycle"]},
     "ruleset": {"const": "no-crs-baseline"},
     "status": {"enum": ["PASS", "FAIL", "BLOCKED", "UNSUPPORTED", "NOT_APPLICABLE", "NOT_EXECUTED"]},

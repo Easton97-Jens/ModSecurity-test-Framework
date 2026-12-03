@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bounded SPOP H1 observer receipt transport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "selection_profile",
+    "bundle_root",
+    "producer_root",
+    "run_id",
+    "receipt_sha256",
+    "source_identities",
+    "status",
+    "producer_identity",
+    "canonical_import"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "selection_profile": {
+      "const": "haproxy_spop_h1_observer_v1"
+    },
+    "bundle_root": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+$|^inventory/spop-h1-observer$"
+    },
+    "producer_root": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_identities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent_sha",
+        "framework_sha",
+        "mrts_sha",
+        "parent_framework_gitlink"
+      ],
+      "properties": {
+        "parent_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "framework_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "mrts_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "parent_framework_gitlink": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "status": {
+      "const": "NOT_EXECUTED"
+    },
+    "producer_identity": {
+      "const": "test_only_observer"
+    },
+    "canonical_import": {
+      "const": "NOT_EXECUTED"
+    }
+  }
+}

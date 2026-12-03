@@ -1564,6 +1564,32 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertNotIn("response_committed", evidence)
         self.assertNotIn("response_body", evidence)
 
+    def test_unexecuted_apache_off_rows_need_no_run_or_source_binding(self) -> None:
+        for case_id, expected in (("apache_phase4_off_sentinel", "apache_off_sentinel"),
+                                  ("apache_phase4_off_deny", "apache_off_deny")):
+            for status in ("NOT_EXECUTED", "BLOCKED", "UNSUPPORTED", "NOT_APPLICABLE"):
+                with self.subTest(case_id=case_id, status=status):
+                    record = {"case_id": case_id, "connector": "apache", "expected_result": expected,
+                              "status": status, "live_executed": False}
+                    result, _ = no_crs.status_record_facts([record])
+                    result.update(run_id="canonical-run", connector_commit="a" * 40)
+                    self.assertEqual(no_crs.status_record_consistency_errors(result, [record])[0], [])
+
+    def test_claimed_apache_off_evidence_requires_canonical_run_and_source(self) -> None:
+        message = "Apache off proof differs from the canonical run or source revision"
+        for case_id, expected in (("apache_phase4_off_sentinel", "apache_off_sentinel"),
+                                  ("apache_phase4_off_deny", "apache_off_deny")):
+            for claim in ({"status": "PASS"}, {"live_executed": True}, {"apache_off_proof": {}}):
+                for binding in ({}, {"run_id": "foreign-run", "source_revision": "a" * 40},
+                                {"run_id": "canonical-run", "source_revision": "b" * 40}):
+                    with self.subTest(case_id=case_id, claim=claim, binding=binding):
+                        record = {"case_id": case_id, "connector": "apache", "expected_result": expected,
+                                  "status": "NOT_EXECUTED", "live_executed": False, **claim, **binding}
+                        result, _ = no_crs.status_record_facts([record])
+                        result.update(run_id="canonical-run", connector_commit="a" * 40)
+                        errors, _ = no_crs.status_record_consistency_errors(result, [record])
+                        self.assertIn(message, errors)
+
     def test_explicit_off_mode_survives_phase4_metadata_projection(self) -> None:
         for field in ("late_intervention_mode", "phase4_mode"):
             with self.subTest(field=field):

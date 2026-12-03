@@ -996,6 +996,12 @@ full-lifecycle-nginx: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-nginx-http-module FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-nginx sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh nginx no_crs_baseline
 
+# Test-only SPOP/HTX observer with retained originals; never a full-lifecycle alias.
+.PHONY: on-demand-haproxy-spop-htx-h1
+on-demand-haproxy-spop-htx-h1: check-framework
+	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error explicit ON_DEMAND_TESTS=1 authorization is required))
+	NO_CRS_ARTIFACT_PROFILE=generic NO_CRS_SELECTION_PROFILE=haproxy_spop_h1_observer_v1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh haproxy no_crs_baseline
+
 full-lifecycle-haproxy-htx: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-htx-filter FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-haproxy-htx sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh haproxy no_crs_baseline

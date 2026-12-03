@@ -32,6 +32,18 @@ FULL_LIFECYCLE_HOST_PROFILE=${FULL_LIFECYCLE_HOST_PROFILE:-}
 FULL_LIFECYCLE_EXECUTED_TARGET=${FULL_LIFECYCLE_EXECUTED_TARGET:-}
 EXPECTED_RULE_ID=1100001
 
+case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1) ;;
+    *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
+esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
+    [ "$connector:$evidence_stage" = haproxy:no_crs_baseline ] || {
+        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
+    }
+    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" run
+fi
+
 # Native operation authority is a separate explicit source/build boundary.
 # This helper runs only after canonical init has preserved the required rows.
 prepare_nginx_native_authority() {
@@ -849,6 +861,7 @@ FIVE_CONNECTOR_PARENT_COMMIT="$FIVE_CONNECTOR_PARENT_COMMIT" \
 FIVE_CONNECTOR_FRAMEWORK_COMMIT="$FIVE_CONNECTOR_FRAMEWORK_COMMIT" \
 MSCONNECTOR_EXPECTED_RULE_ID="$EXPECTED_RULE_ID" \
 NO_CRS_RUN_ID="$NO_CRS_RUN_ID" \
+NO_CRS_HOSTRUNTIME_ROOT="$RAW_DIR" \
 sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh" "$connector" "$evidence_stage" \
     >"$LOG_DIR/stdout.log" 2>"$LOG_DIR/stderr.log"
 stage_rc=$?
@@ -909,8 +922,14 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
                 NO_CRS_RULES_FILE="$NO_CRS_RULES_FILE" \
                 FULL_LIFECYCLE_EVIDENCE_OUTPUT="$FIRST_BYTE_EVIDENCE" \
                 SKIP_RUNTIME_COMPONENT_PREPARE=1 \
-                sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh" "$connector" || native_first_byte_rc=$?
-                if [ "$native_first_byte_rc" -ne 0 ]; then
+                sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh" "$connector" \
+                    >"$LOG_DIR/native-first-byte.stdout.log" \
+                    2>"$LOG_DIR/native-first-byte.stderr.log" || native_first_byte_rc=$?
+                # Retain diagnostics through the same bounded sanitizer as the
+                # main stage, independent of the launcher's output channel.
+                cat "$LOG_DIR/native-first-byte.stdout.log" >> "$LOG_DIR/stdout.log"
+                cat "$LOG_DIR/native-first-byte.stderr.log" >> "$LOG_DIR/stderr.log"
+                if [ "$native_first_byte_rc" -ne 0 ] && [ "$stage_rc" -eq 0 ]; then
                     stage_rc=$native_first_byte_rc
                 fi
             fi

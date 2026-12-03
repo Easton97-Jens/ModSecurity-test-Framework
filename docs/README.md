@@ -9,6 +9,7 @@
 | Run connector tests | [Test suite](connector-test-suite.md) and [connector integration](connector-integration.md) |
 | Define or select test cases | [Catalog and cases](catalog-and-cases.md) and [framework contract API](framework-contract-api.md) |
 | Interpret results | [Testing and evidence](testing-and-evidence.md) |
+| Run the on-demand SPOP/HTX H1 observer | [Prepared observer and retained receipt](testing/haproxy-spop-htx-h1-observer.md) |
 | Understand ownership and data flow | [Architecture](architecture.md) |
 | Develop or review changes | [Development](development.md) and [change traceability](change-traceability.md) |
 | Maintain CI trust and security | [CI security tooling](security/ci-security-tooling.md) and [GitHub Actions workflow security](github-actions-workflow-security.md) |
