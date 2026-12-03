@@ -1,6 +1,6 @@
 # On-demand HAProxy-SPOP/HTX-H1-Observer
 
-**Sprache:** Deutsch | [English](haproxy-spop-htx-h1-observer.md)
+**Sprache:** [English](haproxy-spop-htx-h1-observer.md) | Deutsch
 
 `make on-demand-haproxy-spop-htx-h1 ON_DEMAND_TESTS=1` wählt die benannte Route `haproxy_spop_h1_observer_v1`. Sie führt den vorhandenen H1-Testobserver mit ausdrücklich vorbereiteten nativen HTX- und SPOP-Observer-Builds aus, nimmt das Originalreceipt auf, kopiert es durch Rohcollector und kanonischen Finalizer und führt danach `validate --check all` aus. Das gewählte Hostprofil ist `spop-htx-h1-test-observer`; die Artefakthülle ist `generic`.
 
