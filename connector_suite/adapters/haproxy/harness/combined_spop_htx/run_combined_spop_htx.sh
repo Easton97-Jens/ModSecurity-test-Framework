@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local-only combined HAProxy SPOE/SPOP -> native-HTX MRC1 v2 contract proof.
+# Local-only combined HAProxy SPOE/SPOP -> native-HTX MRC1 v2 host checks.
 #
 # This harness deliberately has no default build, runtime, socket, or port
 # paths.  A caller must provide a fresh child of a task-owned external root
@@ -369,7 +369,7 @@ curl_post() {
     printf '%s' "$status"
 }
 
-assert_p2_evidence() {
+assert_request_p2_evidence() {
     decision_log=$1
     "$PYTHON_BIN" - "$decision_log" <<'PY'
 import json
@@ -385,8 +385,15 @@ if not any(
     and record.get("request_body_seen") is True
     for record in records
 ):
-    raise SystemExit("missing P1/P2 SPOP decision evidence")
+    raise SystemExit("missing request-only P2 SPOP decision evidence")
 PY
+}
+
+write_measurement_summary() {
+    # Ordinary binaries do not emit the original handoff handle/lease and
+    # successful HTX claim witnesses. A P2 row or a response status cannot
+    # establish that both processes used the same native transaction.
+    printf 'owner=combined_spop_htx\nresult=PASS\nresult_scope=host_measurements_only\nchecks=request-only-p2,p3-deny-status,p4-safe-host-action,client-cancel,ttl-expiry,missing-correlation,connection-reuse\nlifecycle_result=NOT_EXECUTED\ncompanion_transaction_join=NOT_EXECUTED\ncompanion_transaction_join_reason=missing-original-handoff-handle-lease-and-htx-claim-witnesses\n' >"$EVIDENCE_ROOT/summary.txt"
 }
 
 assert_no_unexpected_technical_events() {
@@ -414,7 +421,7 @@ run_case() {
     observed_status=$(curl_post "$case_name" "$endpoint")
     assert_status "$observed_status" "$expected_status" "$case_name"
     if [ "$send_spoe" = yes ]; then
-        assert_p2_evidence "$RUN_ROOT/cases/$case_name/decision.jsonl"
+        assert_request_p2_evidence "$RUN_ROOT/cases/$case_name/decision.jsonl"
         assert_no_unexpected_technical_events "$RUN_ROOT/cases/$case_name"
     fi
 }
@@ -488,7 +495,7 @@ PY
     then
         die "HTTP/1.1 connection-reuse proof failed"
     fi
-    assert_p2_evidence "$case_root/decision.jsonl"
+    assert_request_p2_evidence "$case_root/decision.jsonl"
     assert_no_unexpected_technical_events "$case_root"
     if ! grep -Fq 'host_action=log_only' "$case_root/haproxy.stderr.log"; then
         die "connection-reuse case did not record the P4 safe/log-only host action"
@@ -511,7 +518,7 @@ run_cancel_case() {
     cancel_status=$?
     set -e
     [ "$cancel_status" -eq 28 ] || die "client cancel expected curl status 28, observed $cancel_status"
-    assert_p2_evidence "$case_root/decision.jsonl"
+    assert_request_p2_evidence "$case_root/decision.jsonl"
 }
 
 run_ttl_case() {
@@ -535,7 +542,7 @@ run_ttl_case() {
     [ "$ttl_curl_status" -eq 18 ] || die "TTL expiry expected curl status 18, observed $ttl_curl_status"
     assert_status "$status" 200 "$case_name"
     [ -f "$case_root/client.headers" ] || die "TTL expiry did not return response headers before truncation"
-    assert_p2_evidence "$case_root/decision.jsonl"
+    assert_request_p2_evidence "$case_root/decision.jsonl"
     if ! grep -Fq 'fail-closed postcommit response-companion body' "$case_root/haproxy.stderr.log"; then
         die "TTL expiry did not reach the postcommit fail-closed response-companion path"
     fi
@@ -720,6 +727,6 @@ for normal_case in p3-deny p4-safe connection-reuse; do
     assert_no_unexpected_technical_events "$RUN_ROOT/cases/$normal_case"
 done
 
-printf 'owner=combined_spop_htx\nresult=PASS\nchecks=p1-p2-ack-handle,p3-deny,p4-safe-eos,client-cancel,ttl-expiry,missing-correlation,connection-reuse\n' >"$EVIDENCE_ROOT/summary.txt"
+write_measurement_summary
 run_result=PASS
-printf '%s\n' "combined_spop_htx: PASS - evidence retained under $EVIDENCE_ROOT" >&2
+printf '%s\n' "combined_spop_htx: PASS host measurements; companion lifecycle NOT_EXECUTED - evidence retained under $EVIDENCE_ROOT" >&2

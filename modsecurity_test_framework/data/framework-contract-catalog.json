@@ -259,12 +259,27 @@
       ],
       "display_name": "Match a request header name case-insensitively",
       "expectation": {
-        "action": "deny",
-        "http_status": 403,
-        "kind": "intervention",
-        "rule_ids": [
-          1100001
-        ]
+        "conditions": [
+          {
+            "action": "deny",
+            "http_status": 403,
+            "kind": "intervention",
+            "rule_ids": [
+              1100001
+            ]
+          },
+          {
+            "fields": [
+              "connector",
+              "transaction_id",
+              "rule_id",
+              "phase",
+              "status"
+            ],
+            "kind": "event"
+          }
+        ],
+        "kind": "compound"
       },
       "framework_test_id": "no-crs-baseline:case_insensitive_header_name",
       "phase": 1,

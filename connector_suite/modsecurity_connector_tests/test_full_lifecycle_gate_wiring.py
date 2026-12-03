@@ -1,19 +1,19 @@
-"""Static Parent Makefile contracts for Phase-4 evidence promotion gates."""
+"""Framework-owned Phase-4 gates and their Parent Make delegation."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root
 
 import re
-from pathlib import Path
 import unittest
 
 
 ROOT = connector_root()
+MAKEFILE = test_root() / "connector_suite/connector.mk"
 
 
 class FullLifecycleGateWiringTest(unittest.TestCase):
     def target_body(self, name: str) -> str:
-        makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        makefile = MAKEFILE.read_text(encoding="utf-8")
         match = re.search(
             rf"^{re.escape(name)}:.*?(?=^\S|\Z)",
             makefile,
@@ -23,7 +23,9 @@ class FullLifecycleGateWiringTest(unittest.TestCase):
         return match.group(0)
 
     def test_strict_phase4_targets_invoke_parent_identity_checks(self) -> None:
-        makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        parent_makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn('-f "$(TEST_ROOT)/connector_suite/connector.mk"', parent_makefile)
+        makefile = MAKEFILE.read_text(encoding="utf-8")
         self.assertIn("define RUN_PARENT_FULL_LIFECYCLE_EVIDENCE_CHECK", makefile)
         macro = makefile.split(
             "define RUN_STRICT_FULL_LIFECYCLE_EVIDENCE_CHECK\n", 1

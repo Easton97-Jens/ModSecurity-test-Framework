@@ -86,6 +86,26 @@ def validate(root: Path | str, haproxy: str, spoa: str, provenance: str,
             "verified_production_inputs": len(required)}
 
 
+def validate_observer_pair(parent: Path, framework: Path, haproxy_manifest: Path,
+                           spoa_manifest: Path) -> dict:
+    """Admit the original test observer manifests for an explicit H1 test."""
+    from modsecurity_test_framework import haproxy_h2_bundle as bundle
+    parent = canonical_source_root(parent)
+    if framework != test_root() or framework.resolve(strict=True) != framework:
+        raise ValueError("Framework observer validator checkout mismatch")
+    identities = bundle.source_identities(parent, framework)
+    manifests = {name: {"path": str(canonical_file(str(path))),
+                        "sha256": digest(path)}
+                 for name, path in (("haproxy", haproxy_manifest), ("spoa", spoa_manifest))}
+    admitted = bundle._admit_artifacts(manifests, parent, framework, identities)
+    if (admitted["haproxy"]["modsecurity_library"] != admitted["spoa"]["modsecurity_library"]
+            or admitted["haproxy"]["modsecurity_library_sha256"] != admitted["spoa"]["modsecurity_library_sha256"]):
+        raise ValueError("observer pair uses different native libraries")
+    return {"producer_identity": "test_only_observer", "source_identities": identities,
+            "build_manifests": manifests,
+            "binaries": {name: value["binary"] for name, value in admitted.items()}}
+
+
 if __name__ == "__main__":
     try:
         print(json.dumps(validate(sys.argv[1], *sys.argv[2:]), sort_keys=True))
