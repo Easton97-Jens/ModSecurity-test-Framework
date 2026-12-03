@@ -4,6 +4,9 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
+import copy
+import os
+from unittest import mock
 import importlib.util
 import json
 import sys
@@ -26,6 +29,160 @@ COLLECTOR = load_collector()
 
 
 class CollectNoCrsSourceHelpersTest(unittest.TestCase):
+    def hostruntime_source(self):
+        evidence = {name: True for name in COLLECTOR.HOSTRUNTIME_EVIDENCE_FIELDS}
+        observations = {
+            "schema_version": 1, "run_id": "hostruntime-run", "source_revision": "a" * 40,
+            "framework_revision": "b" * 40, "integration_mode": "native-traefik-middleware",
+            "host_profile": "native-middleware", "selection_profile": "traefik_native_h1_v1",
+            "artifact_profile": "full_lifecycle", "phase4_mode": "safe", "transport_protocol": "http1",
+            "process": {"host": {"pid": 1234, "observed_alive": True},
+                        "engine": {"pid": 1235, "observed_alive": True}},
+            "config": {"plugin_loaded": True, "effective_config_sha256": {
+                "static": "c" * 64, "dynamic": "d" * 64, "engine": "e" * 64}},
+            "readiness": {"host_port_ready": True, "engine_socket_ready": True},
+            "interaction": {"upstream_requests": 3, "request_body_bytes": 12, "response_chunks": 2},
+            "result": {"host_outcome_events": 6, "client_observations_verified": True},
+            "cleanup": {"processes": True, "upstream_thread": True, "socket": True,
+                        "workspaces": True, "verified": True},
+        }
+        return {"hostruntime_evidence": evidence, "hostruntime_observations": observations}
+
+    def hostruntime_environment(self):
+        return mock.patch.dict(os.environ, {
+            "NO_CRS_RUN_ID": "hostruntime-run", "CONNECTOR_REVISION": "a" * 40,
+            "FRAMEWORK_REVISION": "b" * 40, "FULL_LIFECYCLE_HOST_PROFILE": "native-middleware",
+            "NO_CRS_ARTIFACT_PROFILE": "full_lifecycle",
+        })
+
+    def test_hostruntime_projection_retains_only_bound_lifecycle_metadata(self) -> None:
+        source = self.hostruntime_source()
+        source["unrelated_raw_path"] = "/private/source"
+        with self.hostruntime_environment():
+            projected = COLLECTOR.project_hostruntime_source("traefik", [source])
+        self.assertEqual(projected["hostruntime_evidence"], source["hostruntime_evidence"])
+        self.assertEqual(projected["hostruntime_observations"], source["hostruntime_observations"])
+        self.assertNotIn("unrelated_raw_path", projected)
+        self.assertEqual(COLLECTOR.project_hostruntime_source("traefik", []), {})
+        projected["hostruntime_evidence"]["cleanup_verified"] = False
+        self.assertTrue(source["hostruntime_evidence"]["cleanup_verified"])
+
+    def mrc1_hostruntime_source(self):
+        source = self.hostruntime_source()
+        observations = source["hostruntime_observations"]
+        observations.update(
+            integration_mode="forwardAuth", host_profile="classic-mrc1-response-observer",
+            selection_profile="traefik_mrc1_h1_v1",
+            process={"host": {"pid": 1234, "observed_alive": True},
+                     "service": {"pid": 1235, "observed_alive": True}, "upstream_thread_alive": True},
+            config={"check_exit_code": 0, "service_sha256": "c" * 64,
+                    "dynamic_sha256": "d" * 64, "rules_sha256": "e" * 64},
+            readiness={"route_verified": True, "companion_socket_verified": True,
+                       "provenance_socket_verified": True},
+            interaction={"case_ids": ["allow_without_marker"], "transaction_ids": ["tx-1"],
+                         "completed_case_count": 1, "expected_case_count": 1},
+            result={"native_rule_match_verified": True, "sentinel_observation_verified": True,
+                    "first_byte_verified": True, "identity_verified": True, "status": "PASS"},
+            cleanup={"processes": True, "upstream": True, "socket": True,
+                     "provenance_socket": True, "verified": True},
+        )
+        return source
+
+    def test_hostruntime_projection_retains_mrc1_and_incomplete_evidence(self) -> None:
+        source = self.mrc1_hostruntime_source()
+        observations = source["hostruntime_observations"]
+        observations["cleanup"].update(provenance_socket=False, verified=False)
+        source["hostruntime_evidence"]["cleanup_verified"] = False
+        source["hostruntime_evidence"]["result_verified"] = False
+        with self.hostruntime_environment(), mock.patch.dict(os.environ, {
+            "FULL_LIFECYCLE_HOST_PROFILE": "classic-mrc1-response-observer",
+        }):
+            projected = COLLECTOR.project_hostruntime_source("traefik", [source])
+        self.assertFalse(projected["hostruntime_evidence"]["cleanup_verified"])
+        self.assertFalse(projected["hostruntime_evidence"]["result_verified"])
+        self.assertEqual(projected["hostruntime_observations"]["cleanup"], observations["cleanup"])
+
+    def test_hostruntime_projection_rejects_each_missing_variant_observation(self) -> None:
+        for source in (self.hostruntime_source(), self.mrc1_hostruntime_source()):
+            profile = source["hostruntime_observations"]["host_profile"]
+            with self.hostruntime_environment(), mock.patch.dict(os.environ, {
+                "FULL_LIFECYCLE_HOST_PROFILE": profile,
+            }):
+                self.assertIn("hostruntime_evidence", COLLECTOR.project_hostruntime_source("traefik", [source]))
+                for dimension, detail in source["hostruntime_observations"].items():
+                    if dimension not in COLLECTOR.HOSTRUNTIME_DETAIL_FIELDS[profile]:
+                        continue
+                    for field in detail:
+                        changed = copy.deepcopy(source)
+                        del changed["hostruntime_observations"][dimension][field]
+                        with self.subTest(profile=profile, dimension=dimension, field=field), self.assertRaises(ValueError):
+                            COLLECTOR.project_hostruntime_source("traefik", [changed])
+
+    def test_hostruntime_projection_rejects_positive_claims_with_contradictory_details(self) -> None:
+        mutations = {
+            "native-middleware": (
+                ("process", "host", {"pid": 1234, "observed_alive": False}),
+                ("process", "engine", {"pid": 1235, "observed_alive": False}),
+                ("config", "plugin_loaded", False), ("readiness", "engine_socket_ready", False),
+                ("interaction", "upstream_requests", 0), ("interaction", "request_body_bytes", 0),
+                ("interaction", "response_chunks", 0), ("result", "host_outcome_events", 0),
+                ("result", "client_observations_verified", False), ("cleanup", "workspaces", False),
+            ),
+            "classic-mrc1-response-observer": (
+                ("process", "service", {"pid": 1235, "observed_alive": False}),
+                ("process", "upstream_thread_alive", False), ("config", "check_exit_code", 1),
+                ("readiness", "route_verified", False), ("interaction", "completed_case_count", 0),
+                ("interaction", "expected_case_count", 0), ("result", "status", "FAIL"),
+                ("result", "first_byte_verified", False), ("result", "identity_verified", False),
+            ),
+        }
+        for source in (self.hostruntime_source(), self.mrc1_hostruntime_source()):
+            profile = source["hostruntime_observations"]["host_profile"]
+            with self.hostruntime_environment(), mock.patch.dict(os.environ, {
+                "FULL_LIFECYCLE_HOST_PROFILE": profile,
+            }):
+                for dimension, field, value in mutations[profile]:
+                    changed = copy.deepcopy(source)
+                    changed["hostruntime_observations"][dimension][field] = value
+                    with self.subTest(profile=profile, dimension=dimension, field=field), self.assertRaises(ValueError):
+                        COLLECTOR.project_hostruntime_source("traefik", [changed])
+
+    def test_hostruntime_projection_rejects_missing_duplicate_or_unbound_sources(self) -> None:
+        source = self.hostruntime_source()
+        with self.hostruntime_environment():
+            for connector, sources in (("envoy", [source]), ("traefik", [source, source])):
+                with self.subTest(connector=connector, count=len(sources)), self.assertRaises(ValueError):
+                    COLLECTOR.project_hostruntime_source(connector, sources)
+            for name in ("run_id", "source_revision", "framework_revision", "host_profile",
+                         "selection_profile", "integration_mode", "transport_protocol"):
+                changed = copy.deepcopy(source)
+                changed["hostruntime_observations"][name] = "foreign"
+                with self.subTest(field=name), self.assertRaises(ValueError):
+                    COLLECTOR.project_hostruntime_source("traefik", [changed])
+            changed = copy.deepcopy(source)
+            changed["hostruntime_evidence"]["cleanup_verified"] = "PASS"
+            with self.assertRaises(ValueError):
+                COLLECTOR.project_hostruntime_source("traefik", [changed])
+
+    def test_hostruntime_projection_rejects_unsafe_and_incomplete_details(self) -> None:
+        source = self.hostruntime_source()
+        mutations = (
+            ("config", {"password": "hidden"}), ("interaction", {"case_ids": ["../outside"]}),
+            ("process", {"host": {"pid": True, "observed_alive": True}}),
+            ("cleanup", {"processes": False, "verified": True}),
+            ("result", {}), ("readiness", {"host_port_ready": "true"}),
+        )
+        with self.hostruntime_environment():
+            for dimension, detail in mutations:
+                changed = copy.deepcopy(source)
+                changed["hostruntime_observations"][dimension] = detail
+                with self.subTest(dimension=dimension), self.assertRaises(ValueError):
+                    COLLECTOR.project_hostruntime_source("traefik", [changed])
+            changed = copy.deepcopy(source)
+            changed["hostruntime_observations"]["source_path"] = "/private/source"
+            with self.assertRaises(ValueError):
+                COLLECTOR.project_hostruntime_source("traefik", [changed])
+
     def test_catalog_uses_the_explicit_framework_root_without_path_aliases(self) -> None:
         with tempfile.TemporaryDirectory(prefix="no-crs-catalog-root-") as temporary:
             root = Path(temporary)

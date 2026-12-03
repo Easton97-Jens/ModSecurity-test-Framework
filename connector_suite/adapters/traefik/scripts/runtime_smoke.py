@@ -37,6 +37,7 @@ FORWARDAUTH_P2_BODY_LIMIT = 4096
 PLAIN_TEXT_CONTENT_TYPE = "text/plain"
 DIAGNOSTIC_CLEAN_PATH = "/clean"
 MRC1_PROVENANCE_SELECTION = "traefik_mrc1_h1_v1"
+MRC1_HOST_PROFILE = "classic-mrc1-response-observer"
 MRC1_PROVENANCE_SOCKET_NAME = "provenance.sock"
 TRUSTED_RESERVATION_HEADER = "X-Msconnector-Trusted-Reservation"
 
@@ -1233,6 +1234,8 @@ def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
         return {}
     if diagnostic_mode() != "safe":
         raise ValueError("canonical MRC1 H1 selection requires explicit safe mode")
+    if os.environ.get("FULL_LIFECYCLE_HOST_PROFILE") != MRC1_HOST_PROFILE:
+        raise ValueError("canonical MRC1 requires the explicit classic host profile")
     from modsecurity_test_framework.result_identity import validate_result_context
     context = validate_result_context({
         "run_id": os.environ.get("NO_CRS_RUN_ID"),
@@ -1244,7 +1247,10 @@ def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
     path.open("x", encoding="utf-8").close()
     return {"run_id": context["run_id"], "source_revision": context["source_revision"],
             "probe_observations_path": str(path), "integration_mode": "forwardAuth",
-            "decision_log_path": str(events)}
+            "decision_log_path": str(events),
+            "framework_revision": os.environ.get("FRAMEWORK_REVISION"),
+            "host_profile": os.environ["FULL_LIFECYCLE_HOST_PROFILE"],
+            "selection_profile": MRC1_PROVENANCE_SELECTION}
 
 
 def append_mrc1_observation(context: dict, name: str, result: dict, expected: int) -> None:
@@ -1289,15 +1295,17 @@ def append_mrc1_observation(context: dict, name: str, result: dict, expected: in
         os.fsync(output.fileno())
 
 
-def finalize_mrc1_sentinel_observation(context: dict, payload: dict, results: dict) -> None:
+def finalize_mrc1_sentinel_observation(context: dict, payload: dict, results: dict) -> bool:
     """Called after the host and audit writers stop, so the digest stays final."""
     if not context or payload["status"] != "PASS" or "p4-allow" not in results:
-        return
+        return False
     try:
         read_mrc1_live_events(Path(context["decision_log_path"]), final=True)
         append_mrc1_observation(context, "p4-allow", results["p4-allow"], 200)
+        return True
     except Exception as exc:
         payload.update(status="FAIL", error=str(exc))
+        return False
 
 
 def mark_mrc1_canonical_observation_state(payload: dict, selected: bool) -> None:
@@ -1413,6 +1421,69 @@ def write_mrc1_first_byte_evidence(context: dict, payload: dict, barriers: dict,
         payload.update(status="FAIL", error=str(exc))
 
 
+def initialize_mrc1_hostruntime_observations(context: dict, mode: str) -> dict:
+    """Keep the explicit canonical identity beside actual lifecycle observations."""
+    if not context:
+        return {}
+    fields = ("run_id", "source_revision", "framework_revision", "integration_mode",
+              "host_profile", "selection_profile")
+    return {"schema_version": 1, **{name: context.get(name) for name in fields},
+            "artifact_profile": "full_lifecycle", "phase4_mode": mode,
+            "transport_protocol": "http1", "process": {},
+            "config": {}, "readiness": {}, "interaction": {}, "result": {}}
+
+
+def finalize_mrc1_hostruntime_evidence(payload: dict, observations: dict,
+                                      results: dict, sentinel_verified: bool,
+                                      first_byte_output: Path | None) -> None:
+    """Publish lifecycle flags only after all host writers and resources stop."""
+    if not observations:
+        return
+    process = observations["process"]
+    process_verified = (all(process.get(name, {}).get("observed_alive") is True
+                            for name in ("service", "host"))
+                        and process.get("upstream_thread_alive") is True)
+    readiness = observations["readiness"]
+    readiness_verified = all(readiness.get(name) is True for name in
+                             ("route_verified", "companion_socket_verified", "provenance_socket_verified"))
+    expected = {case[0]: case[4] for case in diagnostic_cases() if case[0] in MRC1_CANONICAL_CASES}
+    selected = {name: results[name] for name in MRC1_CANONICAL_CASES if name in results}
+    interaction_verified = set(selected) == set(expected) and all(
+        row.get("http_status") == expected[name]
+        and row.get("terminal") == "complete_http_entity"
+        and row.get("transaction_id") == f"mrc1-{observations['phase4_mode']}-{name}"
+        for name, row in selected.items())
+    observations["interaction"] = {
+        "case_ids": [MRC1_CANONICAL_CASES[name] for name in selected],
+        "transaction_ids": [row.get("transaction_id") for row in selected.values()],
+        "completed_case_count": len(selected), "expected_case_count": len(expected)}
+    cleanup = payload.get("cleanup", {})
+    cleanup_verified = bool(cleanup) and all(value is True for value in cleanup.values())
+    observations["cleanup"] = {**cleanup, "verified": cleanup_verified}
+    first_byte_verified = (first_byte_output is not None and first_byte_output.is_file()
+                           and not first_byte_output.is_symlink() and payload["status"] == "PASS")
+    identity_verified = (all(isinstance(observations.get(field), str) and observations[field]
+                             for field in ("run_id", "source_revision", "framework_revision"))
+                         and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?",
+                                          observations.get("framework_revision") or "") is not None
+                         and observations.get("host_profile") == MRC1_HOST_PROFILE
+                         and observations.get("selection_profile") == MRC1_PROVENANCE_SELECTION)
+    config_loaded = observations["config"].get("check_exit_code") == 0 and readiness_verified
+    evidence = {"host_process_verified": process_verified, "config_loaded": config_loaded,
+                "readiness_verified": readiness_verified, "interaction_verified": interaction_verified,
+                "cleanup_verified": cleanup_verified}
+    result_verified = (payload["status"] == "PASS" and payload.get("native_rule_match_verified") is True
+                       and sentinel_verified is True and first_byte_verified and identity_verified
+                       and all(evidence.values()))
+    evidence["result_verified"] = result_verified
+    observations["result"] = {"native_rule_match_verified": payload.get("native_rule_match_verified") is True,
+                              "sentinel_observation_verified": sentinel_verified is True,
+                              "first_byte_verified": first_byte_verified,
+                              "identity_verified": identity_verified, "status": "PASS" if result_verified else "FAIL"}
+    payload["hostruntime_observations"] = observations
+    payload["hostruntime_evidence"] = evidence
+
+
 def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
                                     provenance_socket):
     """Start the authorization service and host while preserving eager provenance."""
@@ -1422,23 +1493,88 @@ def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT)
         processes.append(process)
         wait_for_tcp(port, process, label)
+        observations = payload.get("hostruntime_observations")
+        if observations is not None:
+            observations["process"][label] = {"pid": process.pid, "observed_alive": process.poll() is None}
         if label == "service" and provenance_socket is not None:
             # Provenance starts eagerly; the companion starts on the first
             # allowed authorization and is checked after route readiness.
             wait_for_private_socket(provenance_socket, process)
             payload["provenance_socket_before"] = mrc1_provenance_socket_receipt(provenance_socket)
+            if observations is not None:
+                observations["readiness"]["provenance_socket_verified"] = True
 
 
-def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
-    mode = diagnostic_mode()
-    assert mode is not None
-    repo = connector_root()
-    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
-    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
-    canonical = canonical_mrc1_context(result_root, events)
-    first_byte_output = resolve_mrc1_first_byte_output(canonical)
-    barriers: dict = {}
-    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
+
+def cleanup_mrc1_diagnostic_sockets(sock, provenance_socket) -> dict:
+    try:
+        return mrc1_socket_cleanup(sock, provenance_socket)
+    except Exception:
+        sockets = {"socket": False}
+        if provenance_socket is not None:
+            sockets["provenance_socket"] = False
+        return sockets
+
+
+def cleanup_mrc1_diagnostic(release, processes, upstream, thread, handles,
+                            sock, provenance_socket, upstream_started: bool) -> dict:
+    """Retain failed dimensions while attempting all independent teardown steps."""
+    process_ok = True
+    upstream_ok = True
+    try:
+        release.set()
+    except Exception:
+        upstream_ok = False
+    for process in reversed(processes):
+        try:
+            stop_process(process)
+            process_ok = process.poll() is not None and process_ok
+        except Exception:
+            process_ok = False
+    actions = ([upstream.shutdown] if upstream_started else []) + [upstream.server_close]
+    if upstream_started:
+        actions.append(lambda: thread.join(timeout=3))
+    for action in actions:
+        try:
+            action()
+        except Exception:
+            upstream_ok = False
+    try:
+        upstream_ok = not thread.is_alive() and upstream_ok
+    except Exception:
+        upstream_ok = False
+    for handle in handles:
+        try:
+            handle.close()
+        except Exception:
+            process_ok = False
+    sockets = cleanup_mrc1_diagnostic_sockets(sock, provenance_socket)
+    return {"processes": process_ok, "upstream": upstream_ok, **sockets}
+
+
+
+def write_mrc1_final_result(result_root, canonical, payload, observations, results,
+                            barriers, first_byte_output) -> None:
+    """Persist a failed receipt if supplementary post-cleanup proof work fails."""
+    try:
+        sentinel_verified = finalize_mrc1_sentinel_observation(canonical, payload, results)
+        write_mrc1_first_byte_evidence(canonical, payload, barriers, first_byte_output)
+        finalize_mrc1_hostruntime_evidence(
+            payload, observations, results, sentinel_verified, first_byte_output)
+        # The collector owns canonical acceptance after all supplementary checks.
+        mark_mrc1_canonical_observation_state(payload, bool(canonical))
+    except Exception as exc:
+        payload.update(status="FAIL", error=f"MRC1 finalization failed: {type(exc).__name__}",
+                       canonical_observations_produced=False, canonical_evidence=False,
+                       canonical_evidence_reason="post_cleanup_finalization_failed")
+        payload.pop("hostruntime_evidence", None)
+        payload.pop("hostruntime_observations", None)
+    write_runtime_result(result_root, payload)
+
+
+def prepare_mrc1_diagnostic_rules(canonical, logs, configs, base_rules, service_config,
+                                  mode) -> tuple[Path, Path]:
+    """Write the diagnostic overlay and bind it into the service configuration."""
     from modsecurity_test_framework.traefik_sentinel_proof import FILES
     audit = logs / (FILES["audit"] if canonical else "native-audit.log")
     rules = logs / FILES["overlay"] if canonical else configs / "diagnostic-rules.conf"
@@ -1452,26 +1588,53 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
     text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
     service_config.write_text(text)
+    return audit, rules
+
+
+def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
+    mode = diagnostic_mode()
+    assert mode is not None
+    repo = connector_root()
+    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
+    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
+    canonical = canonical_mrc1_context(result_root, events)
+    first_byte_output = resolve_mrc1_first_byte_output(canonical)
+    barriers: dict = {}
+    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
+    audit, rules = prepare_mrc1_diagnostic_rules(
+        canonical, logs, configs, base_rules, service_config, mode)
     reached, release = threading.Event(), threading.Event()
     upstream_state: dict = {}
     upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), diagnostic_upstream(upstream_state, reached, release))
     thread = threading.Thread(target=upstream.serve_forever, daemon=True)
-    thread.start()
-    auth_port, host_port = free_port(), free_port()
-    dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock,
-                                     provenance_socket=provenance_socket,
-                                     run_id=canonical.get("run_id")).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+    upstream_started = False
     processes = []
     results = {}
     handles = []
     payload = {"status": "FAIL", "canonical_evidence": False, "adapter": "classic-mrc1-response-observer", "phase4_mode": mode, **canonical}
+    observations = initialize_mrc1_hostruntime_observations(canonical, mode)
+    if observations:
+        payload["hostruntime_observations"] = observations
     if canonical:
         payload.update(observer_mode="trusted-provenance",
                        transport_case_id=MRC1_PROVENANCE_SELECTION,
                        transport_case_scope="multi_request_h1_selection",
                        connection_reuse_requires_client_probe=True)
     try:
+        thread.start()
+        upstream_started = True
+        auth_port, host_port = free_port(), free_port()
+        dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock,
+                                         provenance_socket=provenance_socket,
+                                         run_id=canonical.get("run_id")).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+        if observations:
+            observations["process"]["upstream_thread_alive"] = thread.is_alive()
+            observations["config"] = {"service_sha256": hashlib.sha256(service_config.read_bytes()).hexdigest(),
+                                       "dynamic_sha256": hashlib.sha256(dynamic.read_bytes()).hexdigest(),
+                                       "rules_sha256": hashlib.sha256(rules.read_bytes()).hexdigest()}
         check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)), capture_output=True)
+        if observations:
+            observations["config"]["check_exit_code"] = check.returncode
         if check.returncode:
             raise RuntimeError("MRC1 config check rejected diagnostic configuration")
         launches = (
@@ -1483,6 +1646,8 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
             launches, logs, processes, handles, payload, provenance_socket)
         wait_for_diagnostic_route(host_port, events, canonical.get("run_id"))
         wait_for_private_socket(sock, processes[0])
+        if observations:
+            observations["readiness"].update(route_verified=True, companion_socket_verified=True)
         for case in diagnostic_cases():
             result = probe_diagnostic_case(
                 host_port, mode, case, reached, release, upstream_state, results, events, canonical.get("run_id"), barriers)
@@ -1502,25 +1667,12 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     except Exception as exc:
         payload.update(error=str(exc), cases=results)
     finally:
-        release.set()
-        for process in reversed(processes):
-            stop_process(process)
-        upstream.shutdown()
-        upstream.server_close()
-        thread.join(timeout=3)
-        for handle in handles:
-            handle.close()
-        payload["cleanup"] = {"processes": all(p.poll() is not None for p in processes),
-                              "upstream": not thread.is_alive(),
-                              **mrc1_socket_cleanup(sock, provenance_socket)}
+        payload["cleanup"] = cleanup_mrc1_diagnostic(
+            release, processes, upstream, thread, handles, sock, provenance_socket, upstream_started)
         if not all(payload["cleanup"].values()):
             payload["status"] = "FAIL"
-        finalize_mrc1_sentinel_observation(canonical, payload, results)
-        write_mrc1_first_byte_evidence(canonical, payload, barriers, first_byte_output)
-        # Final canonical acceptance belongs to the collector, which rechecks
-        # the supplementary audit proof against staged native lifecycle events.
-        mark_mrc1_canonical_observation_state(payload, bool(canonical))
-        write_runtime_result(result_root, payload)
+        write_mrc1_final_result(result_root, canonical, payload, observations, results,
+                                barriers, first_byte_output)
     return 0 if payload["status"] == "PASS" else 1
 
 

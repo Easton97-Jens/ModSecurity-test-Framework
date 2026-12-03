@@ -358,6 +358,211 @@ class NoCrsBaselineTest(unittest.TestCase):
             self.assertTrue(any("protocol client artifact is missing" in error for error in errors))
             self.assertTrue(any("artifact directory is missing" in error for error in errors))
 
+    def test_traefik_hostruntime_projection_is_bound_and_fail_closed(self) -> None:
+        context = mock.Mock()
+        context.connector = "traefik"
+        context.artifact_profile = "full_lifecycle"
+        context.host_profile = "native-middleware"
+        context.plan = {
+            "selection_profile": "traefik_native_h1_v1",
+            "downstream_protocol": "http1",
+        }
+        context.manifest = {
+            "run_id": "hostruntime-run",
+            "connector_commit": "a" * 40,
+            "framework_commit": "b" * 40,
+            "integration_mode": "native-traefik-middleware",
+        }
+        evidence = {name: True for name in no_crs.HOSTRUNTIME_EVIDENCE_FIELDS}
+        observations = {
+            "schema_version": 1,
+            "run_id": context.manifest["run_id"],
+            "source_revision": context.manifest["connector_commit"],
+            "framework_revision": context.manifest["framework_commit"],
+            "integration_mode": context.manifest["integration_mode"],
+            "host_profile": context.host_profile,
+            "selection_profile": context.plan["selection_profile"],
+            "artifact_profile": context.artifact_profile,
+            "phase4_mode": "safe",
+            "transport_protocol": "http1",
+            "process": {"host": {"pid": 1234, "observed_alive": True},
+                        "engine": {"pid": 1235, "observed_alive": True}},
+            "config": {"plugin_loaded": True, "effective_config_sha256": {
+                "static": "c" * 64, "dynamic": "d" * 64, "engine": "e" * 64}},
+            "readiness": {"host_port_ready": True, "engine_socket_ready": True},
+            "interaction": {"upstream_requests": 3, "request_body_bytes": 12, "response_chunks": 2},
+            "result": {"host_outcome_events": 6, "client_observations_verified": True},
+            "cleanup": {"processes": True, "upstream_thread": True, "socket": True,
+                        "workspaces": True, "verified": True},
+        }
+        source = {
+            "hostruntime_evidence": evidence,
+            "hostruntime_observations": observations,
+        }
+        self.assertIsNone(no_crs.project_traefik_hostruntime_evidence(context, []))
+        self.assertEqual(
+            no_crs.project_traefik_hostruntime_evidence(context, [source]), evidence,
+        )
+        mutations = (
+            ("process", "host", {"pid": 1234, "observed_alive": False}),
+            ("config", "plugin_loaded", False), ("readiness", "host_port_ready", False),
+            ("interaction", "upstream_requests", 0), ("result", "host_outcome_events", 0),
+            ("cleanup", "workspaces", False),
+        )
+        for dimension, field, value in mutations:
+            changed_observations = dict(observations)
+            changed_observations[dimension] = dict(observations[dimension], **{field: value})
+            with self.subTest(dimension=dimension), self.assertRaises(no_crs.ContractError):
+                no_crs.project_traefik_hostruntime_evidence(context, [
+                    dict(source, hostruntime_observations=changed_observations),
+                ])
+        incomplete = dict(source, hostruntime_evidence=dict(evidence, result_verified=False))
+        self.assertFalse(no_crs.project_traefik_hostruntime_evidence(context, [incomplete])["result_verified"])
+        for field in ("unexpected", "phase4_mode"):
+            changed_observations = dict(observations, **{field: "foreign"})
+            with self.subTest(field=field), self.assertRaises(no_crs.ContractError):
+                no_crs.project_traefik_hostruntime_evidence(context, [
+                    dict(source, hostruntime_observations=changed_observations),
+                ])
+        for field in ("run_id", "source_revision", "framework_revision", "host_profile",
+                      "selection_profile", "integration_mode", "transport_protocol"):
+            with self.subTest(field=field):
+                changed = dict(source, hostruntime_observations=dict(observations, **{field: "foreign"}))
+                with self.assertRaises(no_crs.ContractError):
+                    no_crs.project_traefik_hostruntime_evidence(context, [changed])
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.project_traefik_hostruntime_evidence(context, [source, source])
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.project_traefik_hostruntime_evidence(context, [
+                dict(source, hostruntime_evidence={"cleanup_verified": True}),
+            ])
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.project_traefik_hostruntime_evidence(context, [
+                dict(source, hostruntime_observations=dict(observations, cleanup={"verified": False})),
+            ])
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.project_traefik_hostruntime_evidence(context, [
+                dict(source, hostruntime_observations=dict(observations, cleanup={"process_stopped": False, "verified": True})),
+            ])
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.project_traefik_hostruntime_evidence(context, [
+                dict(source, hostruntime_observations=dict(observations, interaction={})),
+            ])
+
+    def test_traefik_mrc1_hostruntime_direct_projection_rechecks_observations(self) -> None:
+        context = mock.Mock()
+        context.connector = "traefik"
+        context.artifact_profile = "full_lifecycle"
+        context.host_profile = "classic-mrc1-response-observer"
+        context.plan = {"selection_profile": "traefik_mrc1_h1_v1", "downstream_protocol": "http1"}
+        context.manifest = {"run_id": "hostruntime-mrc1", "connector_commit": "a" * 40,
+                            "framework_commit": "b" * 40, "integration_mode": "forwardAuth"}
+        evidence = {name: True for name in no_crs.HOSTRUNTIME_EVIDENCE_FIELDS}
+        observations = {
+            "schema_version": 1, "run_id": "hostruntime-mrc1", "source_revision": "a" * 40,
+            "framework_revision": "b" * 40, "integration_mode": "forwardAuth",
+            "host_profile": context.host_profile, "selection_profile": "traefik_mrc1_h1_v1",
+            "artifact_profile": "full_lifecycle", "phase4_mode": "safe", "transport_protocol": "http1",
+            "process": {"host": {"pid": 1234, "observed_alive": True},
+                        "service": {"pid": 1235, "observed_alive": True}, "upstream_thread_alive": True},
+            "config": {"check_exit_code": 0, "service_sha256": "c" * 64,
+                       "dynamic_sha256": "d" * 64, "rules_sha256": "e" * 64},
+            "readiness": {"route_verified": True, "companion_socket_verified": True,
+                          "provenance_socket_verified": True},
+            "interaction": {"case_ids": ["allow_without_marker"], "transaction_ids": ["tx-1"],
+                            "completed_case_count": 1, "expected_case_count": 1},
+            "result": {"native_rule_match_verified": True, "sentinel_observation_verified": True,
+                       "first_byte_verified": True, "identity_verified": True, "status": "PASS"},
+            "cleanup": {"processes": True, "upstream": True, "socket": True,
+                        "provenance_socket": True, "verified": True},
+        }
+        source = {"hostruntime_evidence": evidence, "hostruntime_observations": observations}
+        self.assertEqual(no_crs.project_traefik_hostruntime_evidence(context, [source]), evidence)
+        mutations = (
+            ("process", "upstream_thread_alive", False), ("config", "check_exit_code", 1),
+            ("readiness", "route_verified", False), ("interaction", "completed_case_count", 0),
+            ("interaction", "case_ids", ["../outside"]), ("result", "status", "FAIL"),
+            ("result", "first_byte_verified", False), ("cleanup", "socket", False),
+        )
+        for dimension, field, value in mutations:
+            changed_observations = dict(observations)
+            changed_observations[dimension] = dict(observations[dimension], **{field: value})
+            with self.subTest(dimension=dimension, field=field), self.assertRaises(no_crs.ContractError):
+                no_crs.project_traefik_hostruntime_evidence(context, [
+                    dict(source, hostruntime_observations=changed_observations),
+                ])
+        changed_observations = dict(observations, result=dict(observations["result"], status="FAIL"))
+        projected = no_crs.project_traefik_hostruntime_evidence(context, [dict(
+            source, hostruntime_observations=changed_observations,
+            hostruntime_evidence=dict(evidence, result_verified=False),
+        )])
+        self.assertFalse(projected["result_verified"])
+
+    def test_traefik_hostruntime_canonical_schema_and_status_roundtrip(self) -> None:
+        from modsecurity_connector_tests.test_collect_no_crs_source_helpers import CollectNoCrsSourceHelpersTest
+
+        source = CollectNoCrsSourceHelpersTest().hostruntime_source()
+        source.update(connector="traefik", status="NOT_EXECUTED", started=False, requests_sent=False)
+        with tempfile.TemporaryDirectory(prefix="traefik-hostruntime-roundtrip-") as temporary:
+            root = Path(temporary)
+            connector_root = root / "connector"
+            connector_root.mkdir()
+            capability_path = root / "capabilities.json"
+            capability_path.write_text(json.dumps(manifest(
+                "traefik", integration_mode="native-traefik-middleware",
+            )), encoding="utf-8")
+            source_path = root / "source.json"
+            source_path.write_text(json.dumps(source), encoding="utf-8")
+            artifact_args = []
+            for name in ("source-events", "stdout-log", "stderr-log", "host-log"):
+                path = root / (name + ".log")
+                path.write_text("", encoding="utf-8")
+                artifact_args.extend(("--" + name, str(path)))
+            first_byte_path = root / "first-byte-evidence.json"
+            write_evidence(first_byte_path, {
+                "schema_version": 1, "evidence_type": "synchronized_first_byte",
+                "evidence_origin": "synthetic_harness", "promotion_eligible": False,
+                "client_first_byte_received": True, "first_byte_before_response_end": True,
+                "first_chunk_size": 1, "upstream_paused": True,
+                "upstream_eos_sent_at_first_byte": False, "upstream_response_finished_at_first_byte": False,
+                "response_committed": True, "body_bytes_seen": None, "body_bytes_inspected": None,
+                "no_full_response_buffering": None, "connector_owned_full_response_buffer": None,
+                "transport_protocol": "http1", "body_payload_persisted": False, "outcome": "PASS",
+            }, control_root=root)
+            run_dir = root / "evidence/traefik/hostruntime-run"
+            with mock.patch.object(no_crs, "git_worktree_clean", return_value=True), \
+                    mock.patch.object(no_crs, "git_value", side_effect=lambda path, *args:
+                                      "b" * 40 if path == no_crs.FRAMEWORK_ROOT else "a" * 40):
+                self.assertEqual(no_crs.main([
+                    "init", "--connector", "traefik", "--capabilities", str(capability_path),
+                    "--run-dir", str(run_dir), "--run-id", "hostruntime-run", "--host-version", "3.6.1",
+                    "--artifact-profile", "full_lifecycle", "--host-profile", "native-middleware",
+                    "--evidence-stage", "no_crs_baseline", "--downstream-protocol", "http1",
+                    "--selection-profile", "traefik_native_h1_v1", "--connector-commit", "a" * 40,
+                    "--framework-commit", "b" * 40,
+                    "--connector-root", str(connector_root),
+                ]), 0)
+                self.assertEqual(no_crs.main([
+                    "finalize", "--run-dir", str(run_dir), "--capabilities", str(capability_path),
+                    "--source-result", str(source_path), "--stage-rc", "0", "--host-version", "3.6.1",
+                    "--first-byte-evidence", str(first_byte_path), *artifact_args,
+                    "--connector-root", str(connector_root),
+                ]), 0)
+            capabilities = no_crs.load_capability_manifest(capability_path, "traefik")
+            result_path = run_dir / "result.json"
+            result = no_crs.load_json(result_path)
+            self.assertEqual(result["hostruntime_evidence"], source["hostruntime_evidence"])
+            self.assertEqual(no_crs.schema_errors(run_dir, "traefik", capabilities), [])
+            self.assertEqual(no_crs.status_errors(run_dir), [])
+            result["hostruntime_evidence"]["cleanup_verified"] = False
+            no_crs.write_json(result_path, result)
+            self.assertEqual(no_crs.schema_errors(run_dir, "traefik", capabilities), [])
+            self.assertIn("hostruntime_evidence is inconsistent with retained lifecycle receipts",
+                          no_crs.status_errors(run_dir))
+            result["hostruntime_evidence"]["unexpected"] = True
+            no_crs.write_json(result_path, result)
+            self.assertTrue(no_crs.schema_errors(run_dir, "traefik", capabilities))
+
     def test_finalizer_validation_includes_protocol_client_evidence(self) -> None:
         self.assertEqual(
             no_crs.FINALIZE_VALIDATION_CHECKS,

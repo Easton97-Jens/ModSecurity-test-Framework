@@ -34,7 +34,7 @@ PROTOCOL_ROOT = CI_ROOT / "checks" / "protocol"
 FILESYSTEM_ROOT = Path("/")
 SHARED_TEMPORARY_ROOT = FILESYSTEM_ROOT / "tmp"
 SOURCE_ROOT = FILESYSTEM_ROOT / "src"
-for path in (CATALOG_ROOT, PROTOCOL_ROOT, RUNNER_ROOT, CI_ROOT / "lib"):
+for path in (CATALOG_ROOT, PROTOCOL_ROOT, RUNNER_ROOT, CI_ROOT / "lib", FRAMEWORK_ROOT / "connector_suite"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
@@ -46,6 +46,7 @@ sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
+from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import validate_hostruntime_source  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
 from nginx_migration_config_contracts import nginx_migration_config_contracts  # noqa: E402
 
@@ -8892,6 +8893,62 @@ def finalized_artifact_paths(manifest: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+HOSTRUNTIME_EVIDENCE_FIELDS = (
+    "host_process_verified", "config_loaded", "readiness_verified",
+    "interaction_verified", "result_verified", "cleanup_verified",
+)
+
+
+def project_traefik_hostruntime_evidence(
+    context: FinalizeContext,
+    source_payloads: Sequence[Mapping[str, Any]],
+) -> dict[str, bool] | None:
+    return checked_traefik_hostruntime_evidence(
+        context.manifest, context.plan, source_payloads,
+        connector=context.connector, artifact_profile=context.artifact_profile,
+        host_profile=context.host_profile,
+    )
+
+
+def checked_traefik_hostruntime_evidence(
+    manifest: Mapping[str, Any], plan: Mapping[str, Any],
+    source_payloads: Sequence[Mapping[str, Any]], *,
+    connector: str, artifact_profile: str, host_profile: str,
+) -> dict[str, bool] | None:
+    """Promote one observed, run-bound Traefik host lifecycle into the result.
+
+    Source artifacts retain detailed observations. The canonical result contains
+    only the six bounded booleans consumed by the hostruntime record writer.
+    """
+    candidates = [
+        source for source in source_payloads
+        if "hostruntime_evidence" in source or "hostruntime_observations" in source
+    ]
+    if not candidates:
+        return None
+    if connector != "traefik" or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE:
+        raise ContractError("hostruntime evidence requires Traefik full_lifecycle")
+    if len(candidates) != 1:
+        raise ContractError("hostruntime evidence requires exactly one producer source")
+    expected_identity = {
+        "schema_version": 1,
+        "run_id": manifest["run_id"],
+        "source_revision": manifest["connector_commit"],
+        "framework_revision": manifest["framework_commit"],
+        "integration_mode": manifest["integration_mode"],
+        "host_profile": host_profile,
+        "selection_profile": selection_profile(plan),
+        "artifact_profile": artifact_profile,
+        "transport_protocol": plan["downstream_protocol"],
+        "phase4_mode": "safe",
+    }
+    try:
+        projected = validate_hostruntime_source(dict(candidates[0]), expected_identity)
+    except ValueError as exc:
+        raise ContractError(str(exc)) from exc
+    return projected["hostruntime_evidence"]
+
+
 def finalized_hostruntime_evidence(
     manifest: Mapping[str, Any], source_payloads: Sequence[Mapping[str, Any]],
     records: Sequence[Mapping[str, Any]],
@@ -8931,9 +8988,11 @@ def build_finalize_result(
     args: argparse.Namespace,
     summary: FinalizeSummary,
     records: Sequence[Mapping[str, Any]],
+    source_payloads: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     declared_capabilities = context.capabilities.get("capabilities", {})
-    return {
+    hostruntime_evidence = project_traefik_hostruntime_evidence(context, source_payloads)
+    result = {
         "schema_version": 1,
         "status_model": STATUS_MODEL,
         "connector": context.connector,
@@ -9009,6 +9068,9 @@ def build_finalize_result(
         "started_at": args.started_at or context.manifest["started_at"],
         "ended_at": args.ended_at or utc_now(),
     }
+    if hostruntime_evidence is not None:
+        result["hostruntime_evidence"] = hostruntime_evidence
+    return result
 
 
 def write_finalize_result(
@@ -9058,8 +9120,8 @@ def finalize_run(args: argparse.Namespace) -> int:
         events,
         first_byte_evidence,
     )
+    result = build_finalize_result(context, args, summary, records, source_payloads)
     write_finalize_inventory(context, args, summary)
-    result = build_finalize_result(context, args, summary, records)
     if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE and result["status"] == "PASS":
         raise ContractError("named SPOP H1 observer cannot promote canonical lifecycle PASS")
     if context.spop_h1_observer_reference is not None:
@@ -10528,6 +10590,22 @@ def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
     return errors
 
 
+def status_hostruntime_errors(result, manifest, plan, source_payloads, records) -> list[str]:
+    try:
+        if manifest.get("connector") == "traefik":
+            expected = checked_traefik_hostruntime_evidence(
+                manifest, plan, source_payloads, connector="traefik",
+                artifact_profile=manifest["artifact_profile"], host_profile=manifest["host_profile"],
+            )
+        else:
+            expected = finalized_hostruntime_evidence(manifest, source_payloads, records)
+    except (ContractError, KeyError, TypeError) as exc:
+        return ["hostruntime retained proof: " + str(exc)]
+    if result.get("hostruntime_evidence") != expected:
+        return ["hostruntime_evidence is inconsistent with retained lifecycle receipts"]
+    return []
+
+
 def status_errors(run_dir: Path) -> list[str]:
     result = load_json(run_dir / RESULT_FILE_NAME)
     manifest = load_json(run_dir / MANIFEST_FILE_NAME)
@@ -10560,8 +10638,7 @@ def status_errors(run_dir: Path) -> list[str]:
         source_payloads = []
     record_errors, pass_ids = status_record_consistency_errors(result, records, source_payloads=source_payloads)
     errors.extend(record_errors)
-    if result.get("hostruntime_evidence") != finalized_hostruntime_evidence(manifest, source_payloads, records):
-        errors.append("hostruntime_evidence is inconsistent with retained lifecycle receipts")
+    errors.extend(status_hostruntime_errors(result, manifest, plan, source_payloads, records))
     errors.extend(status_group_errors(result, records))
     errors.extend(status_source_failure_errors(result))
     if result.get("status") != manifest.get("status"):
