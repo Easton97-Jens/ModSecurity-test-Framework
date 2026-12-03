@@ -172,6 +172,95 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         runner.require_response_socket_eof(left)
 
+    def test_completion_timeout_waits_for_fin_on_same_request(self) -> None:
+        body_sent = threading.Event()
+        eof_timeout = threading.Event()
+        requests = []
+        owned = []
+        original_require_eof = runner.require_response_socket_eof
+
+        class TimeoutOnceSocket:
+            def __init__(self, sock):
+                self.sock = sock
+                self.calls = 0
+
+            def gettimeout(self):
+                return self.sock.gettimeout()
+
+            def settimeout(self, value):
+                self.sock.settimeout(value)
+
+            def recv(self, amount):
+                self.calls += 1
+                if self.calls == 1:
+                    eof_timeout.set()
+                    raise TimeoutError("one physical-close wait expired")
+                return self.sock.recv(amount)
+
+        def observe_eof(sock, *, deadline):
+            proxy = TimeoutOnceSocket(sock)
+            owned.append(proxy)
+            original_require_eof(proxy, deadline=deadline)
+
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(3)
+
+            def serve():
+                peer, _ = listener.accept()
+                with peer:
+                    peer.settimeout(3)
+                    request = b""
+                    while b"\r\n\r\n" not in request:
+                        request += peer.recv(4096)
+                    requests.append(request)
+                    peer.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc")
+                    body_sent.set()
+                    self.assertTrue(eof_timeout.wait(3))
+                    peer.shutdown(socket.SHUT_WR)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                server = pool.submit(serve)
+                with mock.patch.object(runner, "require_response_socket_eof", side_effect=observe_eof):
+                    client = pool.submit(
+                        runner.request_through_traefik,
+                        listener.getsockname()[1], b"", "timeout-then-fin", 200,
+                    )
+                    self.assertTrue(body_sent.wait(3))
+                    self.assertEqual(client.result(timeout=3), (200, 3))
+                server.result(timeout=3)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(len(owned), 1)
+        self.assertEqual(owned[0].calls, 2)
+        self.assertEqual(owned[0].sock.fileno(), -1)
+
+    def test_completion_timeout_remains_bounded_by_request_deadline(self) -> None:
+        completion = mock.Mock()
+        completion.gettimeout.return_value = 2
+        completion.recv.side_effect = TimeoutError("peer remains open")
+        with mock.patch.object(runner.time, "monotonic", side_effect=[10, 11, 12, 15]):
+            with self.assertRaises(runner.ResponseSocketEOFTimeout) as raised:
+                runner.require_response_socket_eof(completion, deadline=15)
+        self.assertIsInstance(raised.exception.__cause__, TimeoutError)
+        self.assertEqual(completion.recv.call_count, 2)
+        self.assertEqual(completion.settimeout.call_args_list, [mock.call(2), mock.call(2), mock.call(2)])
+
+    def test_completion_deadline_does_not_retry_extra_tail_or_reset(self) -> None:
+        for extra in (b"extra", ConnectionResetError("peer reset")):
+            with self.subTest(extra=type(extra).__name__):
+                completion = mock.Mock()
+                completion.gettimeout.return_value = 2
+                if isinstance(extra, Exception):
+                    completion.recv.side_effect = extra
+                else:
+                    completion.recv.return_value = extra
+                with mock.patch.object(runner.time, "monotonic", return_value=10):
+                    with self.assertRaises(RuntimeError) as raised:
+                        runner.require_response_socket_eof(completion, deadline=15)
+                self.assertNotIsInstance(raised.exception, runner.ResponseSocketEOFTimeout)
+                completion.recv.assert_called_once_with(1)
+
     def test_completion_duplicate_closes_when_response_setup_fails(self) -> None:
         owned = []
         original_dup = socket.socket.dup
@@ -418,8 +507,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         self.assertIn("engineMode: uds", manifest)
         self.assertIn("engineSocketPath: /run/traefik-msconnector/engine.sock", manifest)
         self.assertNotIn("engineMode: passthrough", manifest)
-        self.assertIn("legacy `passthrough` configuration is", readme)
-        self.assertIn("Legacy-`passthrough`-Konfiguration", readme_de)
+        self.assertIn("Legacy `passthrough` is rejected.", readme)
+        self.assertIn("Legacy-`passthrough` wird abgewiesen.", readme_de)
         self.assertIn('ALLOWED_VALUES_TRAEFIK_ENGINE_MODE = "uds"', generator)
         engine_modes = [
             option
@@ -1333,6 +1422,18 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         self.assertIn("traefik-crs-run-one", first.allow)
         self.assertIn("traefik-crs-run-two", second.allow)
 
+
+
+class NativeCanonicalRunIdentityTest(unittest.TestCase):
+    def test_operator_run_id_is_passed_only_for_canonical_native_execution(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runner.canonical_engine_run_arguments(), [])
+        with mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": "task-run-1"}, clear=True):
+            self.assertEqual(runner.canonical_engine_run_arguments(), ["--run-id", "task-run-1"])
+        for value in ("", "bad/run", "bad value"):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": value}, clear=True):
+                with self.assertRaises(RuntimeError):
+                    runner.canonical_engine_run_arguments()
 
 
 # Parent default discovery uses the one admitted active-case inventory.

@@ -39,6 +39,78 @@ class SelectedScopeStatusTest(unittest.TestCase):
     def record(case_id: str, status: str) -> dict[str, object]:
         return {"case_id": case_id, "status": status, "live_executed": status == "PASS"}
 
+    def test_published_output_schemas_admit_exact_named_traefik_profiles(self) -> None:
+        for name in ("result", "manifest", "inventory"):
+            schema = no_crs.load_json(
+                ROOT / f"tests/schemas/no-crs-baseline/{name}.schema.json"
+            )
+            selection = schema["properties"]["selection_profile"]
+            for profile in ("full_catalog", "apache_h1_v1",
+                            "traefik_native_h1_v1", "traefik_mrc1_h1_v1"):
+                with self.subTest(schema=name, profile=profile):
+                    self.assertEqual(no_crs.json_schema_errors(profile, selection), [])
+            for profile in ("traefik_native_h1_v2", "traefik_mrc1_h1", "", None):
+                with self.subTest(schema=name, invalid_profile=profile):
+                    self.assertTrue(no_crs.json_schema_errors(profile, selection))
+
+    def test_named_traefik_blocked_finalize_preserves_output_schema_validity(self) -> None:
+        for profile, host_profile in (
+            ("traefik_native_h1_v1", "native-middleware"),
+            ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer"),
+        ):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(
+                prefix="traefik-selection-schema-"
+            ) as temporary:
+                root = Path(temporary)
+                capabilities = self.capability_manifest()
+                capabilities.update(connector="traefik", host_name="traefik",
+                                    integration_mode="native-traefik-middleware")
+                capability_path = root / "capabilities.json"
+                no_crs.write_json(capability_path, capabilities)
+                run_dir = root / "evidence" / "traefik" / profile
+                self.assertEqual(no_crs.main([
+                    "init", "--connector", "traefik", "--capabilities", str(capability_path),
+                    "--run-dir", str(run_dir), "--run-id", profile,
+                    "--artifact-profile", "full_lifecycle", "--host-profile", host_profile,
+                    "--downstream-protocol", "http1",
+                    "--selection-profile", profile,
+                ]), 0)
+                # Failed runs still require explicit host artifact inputs; empty
+                # fixture files carry no runtime assertion.
+                empty_log = root / "empty.log"
+                empty_log.write_text("", encoding="utf-8")
+                first_byte = root / "first-byte.json"
+                no_crs.write_json(first_byte, {
+                    "schema_version": 1, "evidence_type": "synchronized_first_byte",
+                    "evidence_origin": "synthetic_harness", "transport_protocol": "http1",
+                    "body_payload_persisted": False, "outcome": "FAIL",
+                    "promotion_eligible": False, "client_first_byte_received": False,
+                    "first_byte_before_response_end": False, "first_chunk_size": 0,
+                    "response_committed": False, "upstream_paused": False,
+                    "upstream_eos_sent_at_first_byte": False,
+                    "upstream_response_finished_at_first_byte": False,
+                    "body_bytes_inspected": None, "body_bytes_seen": None,
+                    "connector_owned_full_response_buffer": None,
+                    "no_full_response_buffering": None,
+                })
+                self.assertEqual(no_crs.main([
+                    "finalize", "--run-dir", str(run_dir),
+                    "--capabilities", str(capability_path), "--stage-rc", "77",
+                    "--source-events", str(empty_log), "--stdout-log", str(empty_log),
+                    "--stderr-log", str(empty_log), "--host-log", str(empty_log),
+                    "--first-byte-evidence", str(first_byte),
+                ]), 0)
+                for name, relative in (("result", "result.json"),
+                                       ("manifest", "manifest.json"),
+                                       ("inventory", "inventory/run.json")):
+                    payload = no_crs.load_json(run_dir / relative)
+                    schema = no_crs.load_json(
+                        ROOT / f"tests/schemas/no-crs-baseline/{name}.schema.json"
+                    )
+                    self.assertEqual(payload["selection_profile"], profile)
+                    self.assertEqual(no_crs.json_schema_errors(payload, schema), [])
+                self.assertEqual(no_crs.load_json(run_dir / "result.json")["status"], "BLOCKED")
+
     def test_out_of_scope_not_executed_does_not_block_selected_pass(self) -> None:
         records = [
             self.record("selected", "PASS"),

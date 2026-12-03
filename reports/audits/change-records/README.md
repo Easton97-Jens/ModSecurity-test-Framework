@@ -13,6 +13,24 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Traefik run roots and physical EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.md)
+
+- [Traefik host artifact boundaries (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.md)
+- [Traefik quality and completion follow-up (2026-12-02)](20261202-14-traefik-quality-and-completion.md)
+- [Traefik staged host version (2026-12-02)](20261202-13-traefik-host-version.md)
+- [Traefik MRC1 startup order (2026-12-02)](20261202-12-traefik-mrc1-startup-order.md)
+- [Traefik request observation ledger (2026-12-02)](20261202-11-traefik-request-ledger.md)
+- [Traefik classic MRC1 stage binding (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.md)
+
+- [Traefik sentinel lifecycle conflicts (2026-12-02)](20261202-09-traefik-sentinel-conflicts.md)
+- [Private Traefik canonical run roots (2026-12-02)](20261202-08-traefik-private-run-root.md)
+- [Traefik H1 selection regression assertions (2026-12-02)](20261202-07-traefik-profile-assertions.md)
+- [Classic Traefik MRC1 P4 allow proof (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.md)
+- [Traefik selection output schemas (2026-12-02)](20261202-05-traefik-selection-schemas.md)
+- [Native Traefik P4 allow proof (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.md)
+- [Traefik H2 response policy fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.md)
+- [Traefik MRC1 trusted provenance (2026-12-02)](20261202-02-traefik-mrc1-provenance.md)
+- [Traefik canonical evidence preparation (2026-12-02)](20261202-01-traefik-canonical-evidence.md)
 - [Isolate Connector matrix verification (2026-11-30)](20261130-02-isolate-connector-matrix-checks.md)
 - [Archive historical Change Records (2026-11-29)](20261129-01-archive-historical-change-records.md)
 - [No-CRS Sonar maintainability (2026-10-03)](20261003-02-no-crs-sonar-maintainability.md)

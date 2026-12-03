@@ -136,7 +136,23 @@ führen kein MRTS aus und begründen keinen Connector-Runtime-PASS.
 | `CAPABILITIES_FILE` | Manifest für Auswahl und Validierung. | Nein | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Vorhandene aufzuzeichnende Stage. | Nein | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Vorhandenes Artefakt-Layoutprofil. | Nein | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Feste benannte Katalogauswahl; das native Apache-Lifecycle-Ziel setzt `apache_h1_v1` und HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
+| `NO_CRS_SELECTION_PROFILE` | Feste Auswahl: `full_catalog`, `apache_h1_v1`, `traefik_native_h1_v1` oder `traefik_mrc1_h1_v1`; benannte Hostprofile binden HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
+
+Die benannten Traefik-Auswahlen verlangen `CONNECTOR=traefik`,
+`EVIDENCE_STAGE=no_crs_baseline`, `NO_CRS_ARTIFACT_PROFILE=full_lifecycle`
+und Downstream `http1`; Native bindet `native-middleware`, MRC1
+`classic-mrc1-response-observer`. Sie enthalten sieben bzw. fünf Kernpflichten.
+
+`TRAEFIK_CANONICAL_OBSERVATIONS=1` aktiviert dauerhafte typisierte Beobachtungen
+pro Request im ausgewählten Traefik-Hostrunner. Der Lifecycle-Launcher setzt den
+Wert für beide benannten H1-Auswahlen; `full-lifecycle-traefik-mrc1` setzt auch
+Safe. Der Wert steuert die Evidenzerzeugung und ändert weder Produktdurchsetzung
+noch erteilt er kanonische Abnahme. Jede Zeile benötigt weiterhin aktuelle
+Lauf-/Quellidentität und Collectorvalidierung. Native übergibt zusätzlich `--run-id`
+an die passende Parent-Engine und verlangt native P4-Vervollständigung/Cleanup
+sowie einen festen Audit-/Regelnachweis für den positiven P4-Allow-Sentinel.
+Ältere Parents ohne diese Option werden abgewiesen. Der positive MRC1-Sentinel
+bleibt diagnostisch.
 
 Aufrufer oder Makefile setzen diese Werte für eine plan/init/finalize-Sequenz.
 Sie verändern Auswahl- und Validierungspfade, niemals Connector-Runtime-Semantik.

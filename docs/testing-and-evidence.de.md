@@ -210,6 +210,39 @@ Regelbeobachtungsfall durch einen nativen Strict-Abbruch bei EOS und behält Saf
 First-Byte- und Lifecycle-Prüfungen. Generische Katalogvoraussetzungen und Promotion
 bleiben erhalten.
 
+Die optionalen Traefik-H1-Auswahlen sind `traefik_native_h1_v1` für das
+Hostprofil `native-middleware` und `traefik_mrc1_h1_v1` für
+`classic-mrc1-response-observer`. Beide verlangen Traefik `full_lifecycle`,
+`no_crs_baseline` und Downstream `http1`. Sie wählen Allow, P1-Header-Deny,
+P2-Body-Deny, P3-Response-Header-Deny, spätes P4-Log-only in Safe und den positiven
+P4-Body-Sentinel; Native wählt zusätzlich den alternativen HTTP-Statusfall,
+also sieben bzw. sechs Pflichten.
+`ON_DEMAND_TESTS=1 NO_CRS_SELECTION_PROFILE=traefik_native_h1_v1` zusammen mit
+`full-lifecycle-traefik-native` verwenden; `full-lifecycle-traefik-mrc1` wählt
+sein eigenes Profil und Safe. Diese Befehle bleiben Spezialistenläufe außerhalb
+der zugelassenen Standardauswahl.
+
+Die ausgewählten Runner speichern nach jeder verifizierten Antwort eine
+`traefik_http_client_probe`-JSONL-Zeile mit Bindung an Lauf, Parent-Quellrevision,
+Fall, Request und Transaktion. Der Stager verlagert die festen Beobachtungs-/
+Eventreferenzen; der Collector verlangt passende Identitäten und strukturierte
+Regel-/Phasenevents für eventgestützte Aussagen. Teiltraffic bleibt nach einem
+späteren Fehler sichtbar. Summaryfelder allein promovieren keine Fähigkeiten.
+Native übergibt die ausgewählte Lauf-ID über die operatorseitige Engineoption
+`--run-id`. Dies verlangt die passende Parent-Implementierung dieser Option;
+ältere Parents werden abgewiesen. Für den positiven P4-Sentinel müssen feste
+Audit-/Basisregel-/Overlay-Snapshots mit Hashes genau einen Audittreffer an native
+P4-Vervollständigung und normales Cleanup desselben Laufs und derselben Transaktion
+binden. Hinzu kommen vollständige echte Cliententity und Keepalive-Folgerequest.
+Die ergänzende Projektion `native_audit_rule_match` kennzeichnet ihren Auditursprung
+und bewahrt die nativen Events. Klassisches MRC1 verwendet für denselben Lifecycle-Join
+seine private MTP1-Provenienzreservierung mit Observerbestätigung; die vollständige
+Cliententity muss zusätzlich dem Digest des kontrollierten Upstreams entsprechen.
+Ein profilgebundener Kern-PASS belegt weder den vollständigen Traefik-Katalog noch
+H2-Abnahme oder
+ein P4-Body-Deny vor Commit mit nicht leerem Body. Der aktuelle progressive
+Native-Pfad committet vor P4 bei EOS; diese Precommit-Fähigkeit bleibt unqualifiziert.
+
 Für NGINX `full_lifecycle` benötigen `select` und das dazugehörige `init`
 ein explizites Downstream-Protokoll (`http1`, `h2`, `h2c` oder `h3`). Ein Fall,
 der ein anderes Protokoll verlangt, ist für diesen Lauf `NOT_APPLICABLE`;

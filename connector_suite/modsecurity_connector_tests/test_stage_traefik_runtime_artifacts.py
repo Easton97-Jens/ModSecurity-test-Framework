@@ -43,6 +43,87 @@ class StageTraefikRuntimeArtifactsTest(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(expected_result.stat().st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(expected_events.stat().st_mode), 0o600)
 
+    def test_observations_relocate_only_fixed_references(self):
+        import json
+        with tempfile.TemporaryDirectory(prefix="stage-traefik-observations-") as temporary:
+            parent = Path(temporary)
+            build = parent / "build"
+            runtime = build / "traefik-runtime"
+            (runtime / "logs").mkdir(parents=True)
+            (runtime / "logs/events.jsonl").write_text("{}\n")
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps({"decision_log_path": str(runtime / "logs/events.jsonl")}) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            raw = parent / "raw"
+            STAGER.stage_traefik_runtime_artifacts(build, raw)
+            summary = json.loads((raw / "traefik-source/result.json").read_text())
+            self.assertEqual(summary["probe_observations_path"], str(raw / "traefik-source/probe-observations.jsonl"))
+            row = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+            self.assertEqual(row["decision_log_path"], str(raw / "traefik-source/events.jsonl"))
+
+    def test_sentinel_artifacts_relocate_with_hashes_and_real_event_join(self):
+        import json
+        from modsecurity_connector_tests.test_traefik_canonical_collection import TraefikSentinelProofTest
+        from modsecurity_test_framework.traefik_sentinel_proof import verify, FILES
+        for foreign in (False, True):
+            with self.subTest(foreign=foreign), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                runtime = root / "build/traefik-runtime"
+                logs = runtime / "logs"
+                logs.mkdir(parents=True)
+                row, events = TraefikSentinelProofTest().fixture(logs)
+                row["decision_log_path"] = str(logs / "events.jsonl")
+                (logs / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+                if foreign:
+                    row["native_sentinel_proof"]["files"]["audit"] = str(root / "foreign")
+                observations = runtime / "probe-observations.jsonl"
+                observations.write_text(json.dumps(row) + "\n")
+                (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+                raw = root / "raw"
+                if foreign:
+                    with self.assertRaisesRegex(ValueError, "foreign artifact"):
+                        STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+                    continue
+                STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+                relocated = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+                for name, leaf in FILES.items():
+                    self.assertEqual(relocated["native_sentinel_proof"]["files"][name], str(raw / "traefik-source" / leaf))
+                self.assertEqual(verify(relocated, raw, events)["rule_id"], "1100399")
+
+    def test_mrc1_sentinel_relocation_preserves_classic_adapter_identity(self):
+        import json
+        from modsecurity_connector_tests.test_traefik_canonical_collection import MRC1SentinelProofTest
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = root / "build/traefik-runtime"
+            logs = runtime / "logs"
+            logs.mkdir(parents=True)
+            row, events = MRC1SentinelProofTest().fixture(logs)
+            row["decision_log_path"] = str(logs / "events.jsonl")
+            (logs / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps(row) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            raw = root / "raw"
+            STAGER.stage_traefik_runtime_artifacts(root / "build", raw)
+            relocated = json.loads((raw / "traefik-source/probe-observations.jsonl").read_text())
+            self.assertEqual(verify(relocated, raw, events)["integration_mode"], "forwardAuth")
+
+    def test_foreign_observation_event_reference_fails_closed(self):
+        import json
+        with tempfile.TemporaryDirectory(prefix="stage-traefik-foreign-") as temporary:
+            parent = Path(temporary)
+            build = parent / "build"
+            runtime = build / "traefik-runtime"
+            (runtime / "logs").mkdir(parents=True)
+            (runtime / "logs/events.jsonl").write_text("{}\n")
+            observations = runtime / "probe-observations.jsonl"
+            observations.write_text(json.dumps({"decision_log_path": str(parent / "foreign")}) + "\n")
+            (runtime / "result.json").write_text(json.dumps({"probe_observations_path": str(observations)}))
+            with self.assertRaisesRegex(ValueError, "foreign event"):
+                STAGER.stage_traefik_runtime_artifacts(build, parent / "raw")
+
     def test_event_failure_after_result_move_fails_closed_before_collection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="stage-traefik-runtime-failure-") as temporary:
             parent = Path(temporary)

@@ -15,6 +15,23 @@ runner = load_source(source_path("connectors/traefik/scripts/runtime_native_smok
 
 
 class TraefikNativePhase4ModesTest(unittest.TestCase):
+    def test_failure_retains_first_verified_durable_request(self):
+        import json
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.dict(os.environ, {
+                "TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": "native-test",
+                "CONNECTOR_REVISION": "a" * 40}):
+            root = Path(temporary)
+            artifacts = SimpleNamespace(result_path=root / "result.json", event_path=root / "events.jsonl")
+            runner.append_native_client_observation(artifacts, "allow_without_marker", "first-request", 200)
+            runner.write_native_failure(artifacts.result_path, "RuntimeError", "host_runtime_failed", True)
+            summary = json.loads(artifacts.result_path.read_text())
+            rows = [json.loads(line) for line in Path(summary["probe_observations_path"]).read_text().splitlines()]
+            self.assertEqual(summary["status"], "FAIL")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["transaction_id"], "first-request")
+            self.assertEqual(rows[0]["actual_status"], 200)
+
     def test_sentinel_overlay_reuses_compatible_base_rule_with_audit(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             rules = Path(temporary) / "base.conf"

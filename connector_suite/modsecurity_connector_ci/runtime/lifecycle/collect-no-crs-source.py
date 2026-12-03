@@ -1971,6 +1971,14 @@ def case_row_observations(
     runtime_records = row_runtime_records(
         row, decision_path, allowed_source_root, consumed_event_paths, connector
     )
+    if case_id == "traefik_phase4_allow_sentinel":
+        from modsecurity_test_framework.traefik_sentinel_proof import verify
+        if connector != "traefik" or allowed_source_root is None:
+            raise ValueError("native sentinel requires explicit Traefik source authority")
+        witness = verify(row, allowed_source_root, runtime_records)
+        if consumed_event_paths is not None:
+            consumed_event_paths.append(Path(row["native_sentinel_proof"]["files"]["audit"]))
+        runtime_records = [*runtime_records, witness]
     observed_rule_ids = row_rule_ids(row, runtime_records)
     canonical_records = [sanitized_event(record) for record in runtime_records]
     fallback_events = audit_fallback_events(
@@ -2158,13 +2166,33 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
     return records
 
 
+def _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases):
+    validate_result_binding(row)
+    if (type(row.get("actual_status")) is not int
+            or not 100 <= row["actual_status"] <= 599
+            or row.get("status") not in {"PASS", "FAIL"}
+            or row.get("live_executed") is not True
+            or row.get("integration_mode") != summary.get("integration_mode")
+            or row.get("integration_mode") not in {"native-traefik-middleware", "forwardAuth"}):
+        raise ValueError("invalid Traefik client observation")
+    if row["request_id"] in seen_requests or row["case_id"] in seen_cases:
+        raise ValueError("duplicate Traefik request or case observation")
+    seen_requests.add(row["request_id"])
+    seen_cases.add(row["case_id"])
+
+
 def _append_native_probe_observations(path, summary, rows):
+    seen_requests = {row.get("request_id") for row in rows}
+    seen_cases = {row.get("case_id") for row in rows if row.get("case_id")}
     for row in load_jsonl(path):
-        if row.get("evidence_type") != "envoy_http_client_probe":
+        kind = row.get("evidence_type")
+        if kind not in {"envoy_http_client_probe", "traefik_http_client_probe"}:
             continue
         for field in ("run_id", "source_revision"):
             if not summary.get(field) or row.get(field) != summary[field]:
                 raise ValueError(f"native probe/summary identity mismatch: {field}")
+        if kind == "traefik_http_client_probe":
+            _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases)
         rows.append(row)
 
 
@@ -2186,7 +2214,10 @@ def native_probe_observations(objects: list[dict[str, Any]], source_root: Path) 
 
 def native_probe_rows(objects: list[dict[str, Any]], source_root: Path) -> list[dict[str, Any]]:
     """Select catalog rows while retaining auxiliary traffic in the source view."""
-    return [row for row in native_probe_observations(objects, source_root) if row.get("case_id")]
+    return [row for row in native_probe_observations(objects, source_root)
+            if row.get("case_id") and not (
+                row.get("evidence_type") == "traefik_http_client_probe"
+                and row.get("promotion_allowed") is False)]
 
 
 def nonpromoted_host_success(objects: list[dict[str, Any]]) -> bool:

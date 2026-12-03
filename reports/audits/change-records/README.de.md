@@ -16,6 +16,24 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-Runroots und physisches EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.de.md)
+
+- [Traefik-Hostartefaktgrenzen (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.de.md)
+- [Traefik Qualitäts- und Abschlusskorrekturen (2026-12-02)](20261202-14-traefik-quality-and-completion.de.md)
+- [Gestagte Traefik-Hostversion (2026-12-02)](20261202-13-traefik-host-version.de.md)
+- [Traefik-MRC1-Startreihenfolge (2026-12-02)](20261202-12-traefik-mrc1-startup-order.de.md)
+- [Traefik-Request-Beobachtungsledger (2026-12-02)](20261202-11-traefik-request-ledger.de.md)
+- [Klassische Traefik-MRC1-Stagebindung (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.de.md)
+
+- [Traefik-Sentinel-Lifecycle-Widersprüche (2026-12-02)](20261202-09-traefik-sentinel-conflicts.de.md)
+- [Private kanonische Traefik-Laufwurzeln (2026-12-02)](20261202-08-traefik-private-run-root.de.md)
+- [Traefik-H1-Auswahlregression (2026-12-02)](20261202-07-traefik-profile-assertions.de.md)
+- [Klassischer Traefik-MRC1-P4-Allow-Nachweis (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.de.md)
+- [Traefik-Auswahlschemas (2026-12-02)](20261202-05-traefik-selection-schemas.de.md)
+- [Nativer Traefik-P4-Allow-Nachweis (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.de.md)
+- [Traefik-H2-Responsepolicy-Fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.de.md)
+- [Vertrauenswürdige Traefik-MRC1-Provenienz (2026-12-02)](20261202-02-traefik-mrc1-provenance.de.md)
+- [Kanonische Traefik-Evidenz vorbereiten (2026-12-02)](20261202-01-traefik-canonical-evidence.de.md)
 - [Connector-Matrixprüfung isolieren (2026-11-30)](20261130-02-isolate-connector-matrix-checks.de.md)
 
 - [Historische Change Records archivieren (2026-11-29)](20261129-01-archive-historical-change-records.de.md)

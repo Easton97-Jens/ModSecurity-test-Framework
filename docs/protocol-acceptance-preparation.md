@@ -162,8 +162,9 @@ catalogs; their driver contracts and traffic variants must be stated explicitly.
 Repeated executions are not additional unique cases.
 
 Inspect each adapter's `--help` through RTK in the explicit source context
-above. Apache accepts one full `--case-id`; the other adapters accept a scenario
-through `--case`. Envoy Strict requires
+above. Apache accepts one full `--case-id`. The Native Traefik adapter requires
+`--mode off|safe|strict` and runs that mode's fixed selection; the remaining
+adapters accept a scenario through `--case`. Envoy Strict requires
 `--late-action-policy strict --case phase4_strict`; its default selection runs
 the seven Safe-policy scenarios. Each adapter requires explicit external
 runtime and admitted binary/build inputs. The HAProxy build helpers
@@ -198,6 +199,29 @@ duplicate, foreign or mismatched evidence, malformed JSON, unsafe evidence files
 late cleanup and writer failures. The registry's completeness checker rejects
 zero results, missing/duplicate/foreign IDs and every non-PASS terminal result;
 it supplements the independent host readers.
+
+### Opt-in Native Traefik response-policy and CRS controls
+
+`traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` selects
+one response-policy control. `POLICY` is `mime-selected`, `mime-excluded`,
+`access-off`, `limit-under`, `limit-at`, `limit-partial`, or `limit-reject`;
+`baseline` retains the ordinary mode selection. The effective rules record
+`SecResponseBodyAccess`, MIME selection, limit and limit action. Exclusion or
+partial inspection requires absence of the sentinel and does not prove P4 rule
+execution. Reject additionally requires the real engine body-limit cause and
+affected-stream reset; it cannot pass from Safe log-only evidence.
+
+CRS controls require all three absolute prepared inputs: `--crs-entry`,
+`--crs-source-root`, and `--crs-runtime-root`, together with `--mode safe` and
+`--response-policy baseline`. The repository provenance verifier and expanded
+Include hashes bind the actual prepared CRS version/configuration before and
+after the run. The separate Allow/SQLi controls cover request rules; `crs_bypass`
+is a lowercase SQL-syntax variant that must still be denied. Its scope is that
+specific request variant. The receipt explicitly leaves full P4 CRS coverage
+unverified. These flags
+prepare additional host executions; local contract tests or configuration
+identity do not establish host acceptance. Each run still requires the normal
+explicit Parent/Framework, runtime and binary/build inputs from `--help`.
 
 ## Proven H2 reset cause and versioned correction
 
