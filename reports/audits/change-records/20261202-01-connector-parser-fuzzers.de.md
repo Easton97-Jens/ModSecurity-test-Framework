@@ -56,7 +56,7 @@ bereits tut.
 ## Implementierungsentscheidung
 
 Die Traefik- und SPOP-Quellen enthalten `main()`; ihre Builds benennen es mit
-`-Dmain=…` um. Die Seeds erzeugt `parser_fuzz_seeds.py` zur Laufzeit
+`-Dmain=…` um. Die Seeds erzeugt `parser_fuzz_seeds.py` zur Laufzeit; es gibt nur Seed-Namen oder Seed-Bytes auf stdout aus, und der Runner schreibt die Korpusdateien nach Prüfung jedes Namens (Folgeänderung zu SonarCloud `pythonsecurity:S8707`)
 (Big-Endian-u16-Framing für Traefik, SPOP-Varints und typisierte Werte), sodass
 das Repository keinen binären Korpus enthält. Das RSS-Limit beträgt 2048 MiB,
 weil die Targets libModSecurity unter ASan linken.

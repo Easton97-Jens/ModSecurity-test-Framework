@@ -54,7 +54,7 @@ unchanged, as `runtime_parallel_transactions_probe.c` already does.
 ## Implementation decision
 
 The Traefik and SPOP sources contain `main()`; their builds rename it with
-`-Dmain=…`. Seeds come from `parser_fuzz_seeds.py` at run time (big-endian
+`-Dmain=…`. Seeds come from `parser_fuzz_seeds.py` at run time; it only prints seed names or seed bytes to stdout, and the runner writes the corpus files after checking each name (SonarCloud `pythonsecurity:S8707` follow-up) (big-endian
 u16 framing for Traefik, SPOP varints and typed values), so the repository
 holds no binary corpus. The RSS limit is 2048 MiB because the targets link
 libModSecurity under ASan.

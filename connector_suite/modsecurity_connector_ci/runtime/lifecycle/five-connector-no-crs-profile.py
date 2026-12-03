@@ -36,6 +36,16 @@ ROWS: tuple[dict[str, str], ...] = (
 )
 ROW_BY_CONNECTOR = {row["connector"]: row for row in ROWS}
 
+UNAVAILABLE_PHASE4_STATES = frozenset({"not_implemented", "unsupported_by_host_model"})
+# A lane whose evidence scope never reaches the response-body host path cannot
+# exercise Phase 4. An implemented but unasserted Phase-4 path, such as one
+# that needs a patched host, therefore leaves such a lane not_applicable. Any
+# asserted or exercised Phase-4 state still requires the row to be requalified.
+UNASSERTED_PHASE4_STATES = frozenset({"implemented_not_asserted"})
+NO_RESPONSE_BODY_EVIDENCE_SCOPES = frozenset({
+    "no-native-body-host-path", "no-response-body-host-path", "no-response-host-path",
+})
+
 
 def fail(message: str) -> ValueError:
     return ValueError(message)
@@ -82,12 +92,21 @@ def verify_connector(connector: str) -> dict[str, str]:
         raise fail(f"unsupported profile protocol: {row['protocol']}")
     phase4 = capabilities_value.get("phase4")
     phase4_state = phase4.get("state") if isinstance(phase4, dict) else None
-    if row["phase4_mode"] == "safe":
-        if phase4_state in {"not_implemented", "unsupported_by_host_model", None}:
+    if not phase4_state_matches_row(row, phase4_state):
+        if row["phase4_mode"] == "safe":
             raise fail("safe row requires a capability manifest Phase-4 path")
-    elif phase4_state not in {"not_implemented", "unsupported_by_host_model"}:
         raise fail("not_applicable row requires an unavailable Phase-4 manifest state")
     return row
+
+
+def phase4_state_matches_row(row: Mapping[str, str], phase4_state: object) -> bool:
+    """Return whether the manifest Phase-4 state supports the row's Phase-4 label."""
+    if row["phase4_mode"] == "safe":
+        return phase4_state not in {"not_implemented", "unsupported_by_host_model", None}
+    if phase4_state in UNAVAILABLE_PHASE4_STATES:
+        return True
+    return (phase4_state in UNASSERTED_PHASE4_STATES
+            and row["evidence_scope"] in NO_RESPONSE_BODY_EVIDENCE_SCOPES)
 
 
 def verify_row(values: Mapping[str, str]) -> dict[str, str]:
