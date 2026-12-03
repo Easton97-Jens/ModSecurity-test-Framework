@@ -1,5 +1,6 @@
 """Regression contracts for lossless and reject-before-transaction SPOP targets."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
 from pathlib import Path
 import subprocess
@@ -9,7 +10,7 @@ import unittest
 
 SOURCE_PATH = source_path("connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c")
 HARNESS_PATH = source_path("tests/haproxy_spop_request_target_test.c")
-SOURCE = SOURCE_PATH.read_text(encoding="utf-8")
+SOURCE = expand_runtime_text(SOURCE_PATH)
 HARNESS = HARNESS_PATH.read_text(encoding="utf-8")
 
 

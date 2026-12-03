@@ -76,10 +76,20 @@ static int validate_common_mapped_request'''
 
 
 
-def observe_runtime(source):
-    anchor = """        context->success = haproxy_modsecurity_transaction_finish_response_body(
+RUNTIME_OBSERVER_ANCHOR = """        context->success = haproxy_modsecurity_transaction_finish_response_body(
             context->transaction, native_decision) == 0;
         break;"""
+
+
+def runtime_observer_source(source_directory):
+    """Name the SPOP runtime file (main file or private part) that holds the anchor."""
+    from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_file_containing
+    return runtime_file_containing(source_directory / "haproxy_spop_diagnostic_runtime.c",
+                                   RUNTIME_OBSERVER_ANCHOR).name
+
+
+def observe_runtime(source):
+    anchor = RUNTIME_OBSERVER_ANCHOR
     observed = """        context->success = haproxy_modsecurity_transaction_finish_response_body(
             context->transaction, native_decision) == 0;
         if (context->success) {
@@ -119,9 +129,10 @@ def main():
     shutil.copytree(parent / "connectors/haproxy", materialized)
     before = {str(path.relative_to(materialized)): digest(path) for path in sorted(materialized.rglob("*"))
               if path.is_file() and not path.is_symlink()}
+    runtime_name = runtime_observer_source(materialized / "src")
     for name, observer in (("haproxy_spop_response_companion_backend.c", observe_backend),
                             ("haproxy_modsecurity_binding.c", observe_binding),
-                            ("haproxy_spop_diagnostic_runtime.c", observe_runtime)):
+                            (runtime_name, observe_runtime)):
         path = materialized / "src" / name
         path.write_text(observer(path.read_text()))
     parent_revision = subprocess.check_output(["git", "-C", str(parent), "rev-parse", "HEAD"], text=True).strip()
@@ -141,7 +152,7 @@ def main():
     receipt = {"test_only_observer": True, "parent_sha": parent_revision, "framework_sha": framework_revision,
                "observer_source_sha256": digest(Path(__file__)), "production_source_sha256": before,
                "observed_source_sha256": {str(path.relative_to(materialized)): digest(path) for path in
-                    (materialized / 'src/haproxy_spop_response_companion_backend.c', materialized / 'src/haproxy_modsecurity_binding.c', materialized / 'src/haproxy_spop_diagnostic_runtime.c')},
+                    (materialized / 'src/haproxy_spop_response_companion_backend.c', materialized / 'src/haproxy_modsecurity_binding.c', materialized / 'src' / runtime_name)},
                "binary": str(binary), "binary_sha256": digest(binary), "native_command": command,
                "modsecurity_library": str(prefix / "lib/libmodsecurity.so.3.0.17"),
                "modsecurity_library_sha256": digest(prefix / "lib/libmodsecurity.so.3.0.17"),
