@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8991,
+  "on_demand_definition_count": 8992,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2276,12 +2276,13 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_host_provenance_tampering_is_rejected",
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_sdk_symlink_is_rejected",
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_cannot_overwrite_existing_directory",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_leaf_is_owned_by_the_exporter",
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_traversal_and_unsafe_leaf_are_rejected",
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_parent_swap_is_rejected",
         "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.CleanPairTest.test_dirty_and_mismatched_checkouts_are_rejected"
       ],
       "source": "framework/connector_suite/adapters/lighttpd/tests/test_stock_artifact_review.py",
-      "source_sha256": "e45f2322b140299d6007d64a6e6a65c1b0c3ed4915aaa50097cb9962e3865fcb"
+      "source_sha256": "2f0383801bb737c048a77362e9bc698901dc0148737f29d71dd778f824902eb4"
     },
     {
       "contains_selected_definitions": [],

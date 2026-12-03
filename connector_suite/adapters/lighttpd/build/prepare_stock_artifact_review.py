@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 
 from modsecurity_test_framework.connector_context import connector_root, framework_revision, test_root
@@ -17,6 +16,7 @@ REVIEW_NAME = "review.json"
 CHECKSUMS_NAME = "checksums.json"
 README_NAME = "README.md"
 COMPLETE_NAME = "complete.json"
+REVIEW_DIRECTORY_NAME = "stock-review"
 
 
 def review_file_sha256(path: Path, label: str) -> str:
@@ -191,9 +191,9 @@ def verify_review_package(output: Path) -> dict[str, object]:
 
 def write_review(output: Path, review: dict[str, object]) -> None:
     if (not output.is_absolute() or ".." in output.parts or
-            re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", output.name, re.ASCII) is None or
+            output.name != REVIEW_DIRECTORY_NAME or
             output.exists() or output.is_symlink()):
-        raise RuntimeError("review output must be a new absolute directory")
+        raise RuntimeError(f"review output must be a new absolute directory named {REVIEW_DIRECTORY_NAME}")
     stock.private_directory(output.parent, "Stock review output parent")
     parent_identity = output.parent.lstat()
     checksums = review["checksums"]
@@ -210,8 +210,8 @@ def write_review(output: Path, review: dict[str, object]) -> None:
         if (opened_parent.st_dev, opened_parent.st_ino, opened_parent.st_uid, opened_parent.st_mode) != (
                 parent_identity.st_dev, parent_identity.st_ino, parent_identity.st_uid, parent_identity.st_mode):
             raise RuntimeError("Stock review output parent changed before creation")
-        os.mkdir(output.name, mode=0o700, dir_fd=parent_fd)
-        directory_fd = os.open(output.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+        os.mkdir(REVIEW_DIRECTORY_NAME, mode=0o700, dir_fd=parent_fd)
+        directory_fd = os.open(REVIEW_DIRECTORY_NAME, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
                                dir_fd=parent_fd)
     finally:
         os.close(parent_fd)

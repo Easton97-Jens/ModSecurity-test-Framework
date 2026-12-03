@@ -91,7 +91,7 @@ class StockArtifactReviewTest(unittest.TestCase):
 
     def test_export_is_review_material_and_cannot_be_used_as_attestation(self):
         document = self.collect()
-        destination = self.root / "review"
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
         review.write_review(destination, document)
         self.assertEqual(set(path.name for path in destination.iterdir()), {
             "README.md", "review.json", "checksums.json", "complete.json"})
@@ -171,7 +171,7 @@ class StockArtifactReviewTest(unittest.TestCase):
                     alias.unlink()
 
     def test_interrupted_export_is_incomplete_without_final_marker(self):
-        destination = self.root / "interrupted"
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
         original = review.write_document
         selected = self.collect()
 
@@ -189,7 +189,7 @@ class StockArtifactReviewTest(unittest.TestCase):
             review.verify_review_package(destination)
 
     def test_completed_package_tampering_is_rejected(self):
-        destination = self.root / "tampered"
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
         review.write_review(destination, self.collect())
         readme = destination / "README.md"
         readme.chmod(0o600)
@@ -198,7 +198,7 @@ class StockArtifactReviewTest(unittest.TestCase):
             review.verify_review_package(destination)
 
     def test_truncated_completion_marker_is_rejected(self):
-        destination = self.root / "truncated-marker"
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
         review.write_review(destination, self.collect())
         marker = destination / "complete.json"
         marker.chmod(0o600)
@@ -208,7 +208,7 @@ class StockArtifactReviewTest(unittest.TestCase):
 
     def test_output_cannot_overlap_artifact_root(self):
         self.sidecar.parent.chmod(0o700)
-        destination = self.sidecar.parent / "review"
+        destination = self.sidecar.parent / review.REVIEW_DIRECTORY_NAME
         selected = self.collect()
         with self.assertRaisesRegex(RuntimeError, "outside source and artifact roots"):
             review.write_review(destination, selected)
@@ -226,18 +226,28 @@ class StockArtifactReviewTest(unittest.TestCase):
 
     def test_output_cannot_overwrite_existing_directory(self):
         selected = self.collect()
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
+        destination.mkdir(mode=0o700)
         with self.assertRaisesRegex(RuntimeError, "new absolute directory"):
-            review.write_review(self.root, selected)
+            review.write_review(destination, selected)
+
+    def test_output_leaf_is_owned_by_the_exporter(self):
+        selected = self.collect()
+        destination = self.root / "caller-selected-name"
+        with self.assertRaisesRegex(RuntimeError, "named stock-review"):
+            review.write_review(destination, selected)
+        self.assertFalse(destination.exists())
+        self.assertFalse((self.root / review.REVIEW_DIRECTORY_NAME).exists())
 
     def test_output_traversal_and_unsafe_leaf_are_rejected(self):
         selected = self.collect()
-        for output in (self.root / "../escape", self.root / "bad name"):
+        for output in (self.root / ".." / review.REVIEW_DIRECTORY_NAME, self.root / "bad name"):
             with self.subTest(output=output), self.assertRaisesRegex(RuntimeError, "new absolute directory"):
                 review.write_review(output, selected)
 
     def test_output_parent_swap_is_rejected(self):
         selected = self.collect()
-        destination = self.root / "selected"
+        destination = self.root / review.REVIEW_DIRECTORY_NAME
         other = self.root / "other"
         other.mkdir(mode=0o700)
         with mock.patch.object(review, "open_review_parent",
@@ -245,7 +255,7 @@ class StockArtifactReviewTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "parent changed"):
                 review.write_review(destination, selected)
         self.assertFalse(destination.exists())
-        self.assertFalse((other / "selected").exists())
+        self.assertFalse((other / review.REVIEW_DIRECTORY_NAME).exists())
 
 
 class CleanPairTest(unittest.TestCase):

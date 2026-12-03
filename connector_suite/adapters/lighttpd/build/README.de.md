@@ -29,13 +29,13 @@ ON_DEMAND_TESTS=1 python -P -m connector_suite.adapters.lighttpd.build.prepare_s
   --stock-module-dir /external/stock/modules \
   --test-manifest /external/private-test-output/stock-sidecar-test-artifact.manifest \
   --sdk-library /external/sdk/lib/libmodsecurity.so.3.0.17 \
-  --output-root /external/private-review/selected-tuple
+  --output-root /external/private-review/selected-tuple/stock-review
 ```
 
 Denselben Framework-Interpreter und dieselbe reine Source-Umgebung verwenden, mit explizitem `CONNECTOR_ROOT`, `CONNECTOR_REVISION`, `TEST_ROOT` und `FRAMEWORK_REVISION`. Beide Checkouts müssen sauber sein; der Parent-Gitlink muss diese Framework-Revision auswählen. Den tatsächlich vom Smoke-Build ausgegebenen Testmanifest-Pfad und die aufgelöste SDK-Bibliotheksdatei des Produktbuilds angeben. Stock-Host und Module benötigen ihre vorhandene native Quell-/Binärprovenienz.
 
 Die Ausgabe muss ein neues absolutes Verzeichnis außerhalb beider Quellcheckouts und aller ausgewählten Artefaktwurzeln sein; sein vorhandenes Elternverzeichnis muss ausschließlich dem Aufrufer zugänglich sein. Eingabepfade lehnen Symlinks, unsichere beschreibbare Vorfahren und Hardlink-Aliase ab. Der Exporter prüft native Manifeste, Quell- und SDK-Digests, Stock-Modul-/Staticfile-Linkage und das ausgewählte saubere Revisionspaar. Er startet keinen Host.
-Der letzte Name des Ausgabeverzeichnisses ist auf 1–128 ASCII-Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche beschränkt und muss mit einem Buchstaben oder einer Ziffer beginnen. Der Exporter öffnet den Elternpfad und schreibt feste Paketdateinamen über Verzeichnisdeskriptoren ohne Symlink-Verfolgung.
+Der letzte Name des Ausgabeverzeichnisses muss `stock-review` sein. Der Aufrufer wählt das vorhandene private Elternverzeichnis; der Exporter besitzt den festen Kindnamen und schreibt feste Paketdateinamen über Verzeichnisdeskriptoren ohne Symlink-Verfolgung. Für einen neuen Versuch ein neues privates Elternverzeichnis wählen.
 
 Das Paket enthält `review.json`, `checksums.json`, `README.md` und den abschließend geschriebenen Marker `complete.json`. `verify_review_package()` verwirft fehlende Marker, veränderte Dokument-Digests und widersprüchliche Abnahmeangaben. Ein unterbrochenes Paket verwerfen und in ein neues Verzeichnis exportieren. Das JSON beschreibt die fünfzehn erwarteten Felder; ein unabhängiger Betreiber muss die Artefakte prüfen und seine eigene externe Attestierungsdatei außerhalb von Stock-Host-, Sidecar- und Runtime-Wurzeln bereitstellen. Das Prüfmaterial kann nicht als diese Attestierung übergeben werden. Nach Änderungen an Quellen, Revisionen, SDK oder Artefakten neu erzeugen.
 
