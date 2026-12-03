@@ -106,7 +106,7 @@ def _hostruntime_detail(profile: str, dimension: str, value: Any) -> dict[str, A
                  "expected_case_count", "host_outcome_events", "check_exit_code"):
         validators[name] = _hostruntime_counter
     if dimension == "process":
-        validators.update({name: _hostruntime_process for name in ("host", "engine", "service")})
+        validators.update(dict.fromkeys(("host", "engine", "service"), _hostruntime_process))
     return {name: validators.get(name, _hostruntime_boolean)(item) for name, item in value.items()}
 
 
@@ -144,8 +144,7 @@ def _hostruntime_observed_dimensions(observations: dict[str, Any]) -> dict[str, 
     }
 
 
-def validate_hostruntime_source(source: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
-    """Validate producer observations against an independently supplied run identity."""
+def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
     profile = expected.get("host_profile")
     if profile not in HOSTRUNTIME_PROFILES:
         raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
@@ -162,6 +161,11 @@ def validate_hostruntime_source(source: dict[str, Any], expected: dict[str, Any]
             or expected.get("phase4_mode") != "safe"
             or expected.get("transport_protocol") != "http1"):
         raise ValueError("hostruntime canonical execution identity is incomplete or inconsistent")
+
+
+def validate_hostruntime_source(source: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
+    """Validate producer observations against an independently supplied run identity."""
+    _validate_hostruntime_identity(expected)
     evidence = source.get("hostruntime_evidence")
     observations = source.get("hostruntime_observations")
     if (not isinstance(evidence, dict) or set(evidence) != HOSTRUNTIME_EVIDENCE_FIELDS

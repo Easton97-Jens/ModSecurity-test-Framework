@@ -51,6 +51,7 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/active_header_case.c",
     "connector_suite/modsecurity_connector_tests/apache_header_semantics_probe.c",
     "connector_suite/modsecurity_connector_tests/apache_i12_mapper_probe.c",
+    "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
     "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
     "connector_suite/modsecurity_connector_tests/engine_response_limit_test.c",
     "connector_suite/modsecurity_connector_tests/event_json_query_redaction_test.c",

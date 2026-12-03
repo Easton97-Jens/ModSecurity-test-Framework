@@ -1506,6 +1506,16 @@ def start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload,
 
 
 
+def cleanup_mrc1_diagnostic_sockets(sock, provenance_socket) -> dict:
+    try:
+        return mrc1_socket_cleanup(sock, provenance_socket)
+    except Exception:
+        sockets = {"socket": False}
+        if provenance_socket is not None:
+            sockets["provenance_socket"] = False
+        return sockets
+
+
 def cleanup_mrc1_diagnostic(release, processes, upstream, thread, handles,
                             sock, provenance_socket, upstream_started: bool) -> dict:
     """Retain failed dimensions while attempting all independent teardown steps."""
@@ -1538,12 +1548,7 @@ def cleanup_mrc1_diagnostic(release, processes, upstream, thread, handles,
             handle.close()
         except Exception:
             process_ok = False
-    try:
-        sockets = mrc1_socket_cleanup(sock, provenance_socket)
-    except Exception:
-        sockets = {"socket": False}
-        if provenance_socket is not None:
-            sockets["provenance_socket"] = False
+    sockets = cleanup_mrc1_diagnostic_sockets(sock, provenance_socket)
     return {"processes": process_ok, "upstream": upstream_ok, **sockets}
 
 
@@ -1567,16 +1572,9 @@ def write_mrc1_final_result(result_root, canonical, payload, observations, resul
     write_runtime_result(result_root, payload)
 
 
-def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
-    mode = diagnostic_mode()
-    assert mode is not None
-    repo = connector_root()
-    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
-    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
-    canonical = canonical_mrc1_context(result_root, events)
-    first_byte_output = resolve_mrc1_first_byte_output(canonical)
-    barriers: dict = {}
-    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
+def prepare_mrc1_diagnostic_rules(canonical, logs, configs, base_rules, service_config,
+                                  mode) -> tuple[Path, Path]:
+    """Write the diagnostic overlay and bind it into the service configuration."""
     from modsecurity_test_framework.traefik_sentinel_proof import FILES
     audit = logs / (FILES["audit"] if canonical else "native-audit.log")
     rules = logs / FILES["overlay"] if canonical else configs / "diagnostic-rules.conf"
@@ -1590,6 +1588,21 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
     text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
     service_config.write_text(text)
+    return audit, rules
+
+
+def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
+    mode = diagnostic_mode()
+    assert mode is not None
+    repo = connector_root()
+    (_build, connector, host, result_root, _rule, _response, template, base_rules) = prepare_smoke_inputs(args, repo)
+    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, base_rules)
+    canonical = canonical_mrc1_context(result_root, events)
+    first_byte_output = resolve_mrc1_first_byte_output(canonical)
+    barriers: dict = {}
+    provenance_socket = mrc1_provenance_socket(sock) if canonical else None
+    audit, rules = prepare_mrc1_diagnostic_rules(
+        canonical, logs, configs, base_rules, service_config, mode)
     reached, release = threading.Event(), threading.Event()
     upstream_state: dict = {}
     upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), diagnostic_upstream(upstream_state, reached, release))

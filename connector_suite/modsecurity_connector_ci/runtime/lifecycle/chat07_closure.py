@@ -77,10 +77,12 @@ def open_artifact_root(root: Path) -> int:
     descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for part in root.parts[1:]:
+            if re.fullmatch(r"(?!\.{1,2}\Z)[^/\x00]+", part) is None:
+                raise ClosureError("artifact root contains an unsafe component")
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
             os.close(descriptor)
             descriptor = child
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         os.close(descriptor)
         raise ClosureError("artifact root contains an unsafe component") from exc
     return descriptor
@@ -118,6 +120,18 @@ def read_artifact(root: Path, relative: Any, digest: Any) -> dict[str, Any]:
     return dict(require_object(result, "artifact"))
 
 
+def validate_obligation_mapping(row: Mapping[str, Any]) -> None:
+    if row.get("mapping_state") not in ("reviewed", "unresolved"):
+        raise ClosureError("invalid producer mapping state")
+    if row["mapping_state"] == "reviewed" and not TOKEN.fullmatch(str(row.get("producer_case_id") or "")):
+        raise ClosureError("reviewed producer mapping is missing")
+    proofs = row.get("required_proofs")
+    if not isinstance(proofs, list) or not proofs or len(set(proofs)) != len(proofs):
+        raise ClosureError("obligation proof set is invalid")
+    if any(not isinstance(kind, str) or not TOKEN.fullmatch(kind) for kind in proofs):
+        raise ClosureError("obligation proof kind is invalid")
+
+
 def registry_obligations(registry: Mapping[str, Any]) -> dict[tuple[str, ...], Mapping[str, Any]]:
     if registry.get("schema_version") != 1 or registry.get("scope") != "chat07-full-closure":
         raise ClosureError("unsupported Chat07 obligation registry")
@@ -132,15 +146,7 @@ def registry_obligations(registry: Mapping[str, Any]) -> dict[tuple[str, ...], M
         key = identity({name: row.get(name) for name in IDENTITY_FIELDS})
         if key in expected:
             raise ClosureError("duplicate registry obligation")
-        if row.get("mapping_state") not in ("reviewed", "unresolved"):
-            raise ClosureError("invalid producer mapping state")
-        if row["mapping_state"] == "reviewed" and not TOKEN.fullmatch(str(row.get("producer_case_id") or "")):
-            raise ClosureError("reviewed producer mapping is missing")
-        proofs = row.get("required_proofs")
-        if not isinstance(proofs, list) or not proofs or len(set(proofs)) != len(proofs):
-            raise ClosureError("obligation proof set is invalid")
-        if any(not isinstance(kind, str) or not TOKEN.fullmatch(kind) for kind in proofs):
-            raise ClosureError("obligation proof kind is invalid")
+        validate_obligation_mapping(row)
         expected[key] = row
     return expected
 

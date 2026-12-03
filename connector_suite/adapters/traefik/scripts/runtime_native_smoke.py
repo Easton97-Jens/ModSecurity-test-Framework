@@ -1816,6 +1816,30 @@ def cleanup_staged_runtime_workspaces(
     return True
 
 
+def cleanup_failed_native_upstream(upstream, upstream_thread) -> bool:
+    """Attempt every upstream cleanup step after incomplete native setup."""
+    cleanup_ok = True
+    actions = []
+    thread_started = upstream_thread is not None and upstream_thread.ident is not None
+    if upstream is not None:
+        if thread_started:
+            actions.append(upstream.shutdown)
+        actions.append(upstream.server_close)
+    if thread_started:
+        actions.append(lambda: upstream_thread.join(timeout=3))
+    for action in actions:
+        try:
+            action()
+        except Exception:
+            cleanup_ok = False
+    if thread_started:
+        try:
+            cleanup_ok = not upstream_thread.is_alive() and cleanup_ok
+        except Exception:
+            cleanup_ok = False
+    return cleanup_ok
+
+
 def start_native_runtime_setup(
     inputs: NativeRuntimeInputs, artifacts: NativeRuntimeArtifacts
 ) -> NativeRuntimeSetup:
@@ -1860,25 +1884,7 @@ def start_native_runtime_setup(
             state=state,
         )
     except Exception as exc:
-        cleanup_ok = True
-        actions = []
-        thread_started = upstream_thread is not None and upstream_thread.ident is not None
-        if upstream is not None:
-            if thread_started:
-                actions.append(upstream.shutdown)
-            actions.append(upstream.server_close)
-        if thread_started:
-            actions.append(lambda: upstream_thread.join(timeout=3))
-        for action in actions:
-            try:
-                action()
-            except Exception:
-                cleanup_ok = False
-        if thread_started:
-            try:
-                cleanup_ok = not upstream_thread.is_alive() and cleanup_ok
-            except Exception:
-                cleanup_ok = False
+        cleanup_ok = cleanup_failed_native_upstream(upstream, upstream_thread)
         try:
             cleanup_ok = remove_private_engine_socket_dir(
                 engine_socket_dir, inputs.engine_socket_parent) and cleanup_ok
@@ -2698,6 +2704,56 @@ def native_hostruntime_lifecycle(
     }
 
 
+def record_native_cleanup(artifacts, outcome: int, cleanup) -> int:
+    (traefik_stopped, engine_stopped, upstream_stopped,
+     socket_cleanup_ok, workspace_cleanup_ok) = cleanup
+    if (not traefik_stopped or not engine_stopped or not upstream_stopped
+            or not socket_cleanup_ok or not workspace_cleanup_ok):
+        write_native_failure(
+            artifacts.result_path,
+            "",
+            "host_runtime_cleanup_incomplete",
+            False,
+        )
+        print("FAIL: Traefik native local-plugin cleanup was refused", file=sys.stderr)
+        return 1
+    if outcome == 0 and PHASE4_MODE_ENV in os.environ:
+        receipt = json.loads(artifacts.result_path.read_text(encoding="utf-8"))
+        receipt["cleanup"] = {
+            "processes": receipt["processes_stopped"],
+            "upstream_thread": upstream_stopped,
+            "socket": socket_cleanup_ok,
+            "workspaces": workspace_cleanup_ok,
+        }
+        write_json(artifacts.result_path, receipt)
+    return outcome
+
+
+def finalize_native_runtime_result(inputs, artifacts, outcome: int, pending_success,
+                                   lifecycle, stopped_before_cleanup: bool, cleanup) -> int:
+    """Publish canonical success only after every cleanup dimension is verified."""
+    if outcome != 0 or pending_success is None:
+        return outcome
+    (traefik_stopped, engine_stopped, upstream_stopped,
+     socket_cleanup_ok, workspace_cleanup_ok) = cleanup
+    if lifecycle is not None:
+        lifecycle["cleanup"] = {
+            "processes": stopped_before_cleanup and traefik_stopped and engine_stopped,
+            "upstream_thread": upstream_stopped, "socket": socket_cleanup_ok,
+            "workspaces": workspace_cleanup_ok,
+        }
+        lifecycle["cleanup"]["verified"] = all(lifecycle["cleanup"].values())
+        lifecycle["evidence"]["cleanup_verified"] = lifecycle["cleanup"]["verified"]
+    try:
+        write_native_success(inputs, artifacts, *pending_success, stopped_before_cleanup, lifecycle)
+    except Exception as exc:
+        write_native_failure(artifacts.result_path, type(exc).__name__,
+                             "host_runtime_finalization_failed", stopped_before_cleanup,
+                             native_failure_origin(exc))
+        return 1
+    return outcome
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -2750,45 +2806,10 @@ def run() -> int:
         )
         print(f"FAIL: Traefik native local-plugin host: {type(exc).__name__} at {origin}", file=sys.stderr)
     finally:
-        (final_traefik_stopped, final_engine_stopped, upstream_stopped,
-         socket_cleanup_ok, workspace_cleanup_ok) = cleanup_native_runtime(
-             inputs, artifacts, setup, processes)
-        if (not final_traefik_stopped or not final_engine_stopped or not upstream_stopped
-                or not socket_cleanup_ok or not workspace_cleanup_ok):
-            write_native_failure(
-                artifacts.result_path,
-                "",
-                "host_runtime_cleanup_incomplete",
-                False,
-            )
-            print("FAIL: Traefik native local-plugin cleanup was refused", file=sys.stderr)
-            outcome = 1
-        elif outcome == 0 and PHASE4_MODE_ENV in os.environ:
-            receipt = json.loads(artifacts.result_path.read_text(encoding="utf-8"))
-            receipt["cleanup"] = {
-                "processes": receipt["processes_stopped"],
-                "upstream_thread": upstream_stopped,
-                "socket": socket_cleanup_ok,
-                "workspaces": workspace_cleanup_ok,
-            }
-            write_json(artifacts.result_path, receipt)
-    if outcome == 0 and pending_success is not None:
-        if lifecycle is not None:
-            lifecycle["cleanup"] = {
-                "processes": stopped_before_cleanup and final_traefik_stopped and final_engine_stopped,
-                "upstream_thread": upstream_stopped, "socket": socket_cleanup_ok,
-                "workspaces": workspace_cleanup_ok,
-            }
-            lifecycle["cleanup"]["verified"] = all(lifecycle["cleanup"].values())
-            lifecycle["evidence"]["cleanup_verified"] = lifecycle["cleanup"]["verified"]
-        try:
-            write_native_success(inputs, artifacts, *pending_success, stopped_before_cleanup, lifecycle)
-        except Exception as exc:
-            write_native_failure(artifacts.result_path, type(exc).__name__,
-                                 "host_runtime_finalization_failed", stopped_before_cleanup,
-                                 native_failure_origin(exc))
-            outcome = 1
-    return outcome
+        cleanup = cleanup_native_runtime(inputs, artifacts, setup, processes)
+        outcome = record_native_cleanup(artifacts, outcome, cleanup)
+    return finalize_native_runtime_result(
+        inputs, artifacts, outcome, pending_success, lifecycle, stopped_before_cleanup, cleanup)
 
 
 def main() -> int:

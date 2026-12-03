@@ -2,6 +2,7 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +14,34 @@ SCRIPT = source_path('ci/runtime/lifecycle/run-native-first-byte.sh', root=ROOT)
 
 
 class FirstByteShellEnvironmentTests(unittest.TestCase):
+    def test_lifecycle_captures_first_byte_output_and_preserves_prior_stage_failure(self):
+        lifecycle = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT).read_text()
+        start = lifecycle.index("                native_first_byte_rc=0")
+        end = lifecycle.index("\n            fi", start)
+        block = lifecycle[start:end]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            script = root / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-native-first-byte.sh"
+            script.parent.mkdir(parents=True)
+            script.write_text('echo first-byte-out\necho first-byte-error >&2\nexit 23\n')
+            environment = dict(os.environ)
+            for name in re.findall(r"\$([A-Z][A-Z_0-9]*)", block):
+                environment[name] = str(root)
+            environment.update(TEST_ROOT=str(root), LOG_DIR=str(root), connector="apache")
+            for prior, expected in ((0, 23), (2, 2)):
+                with self.subTest(prior=prior):
+                    runner = f"set -eu\nstage_rc={prior}\n" + block + '\nprintf "%s" "$stage_rc" > "$LOG_DIR/observed-exit"\n'
+                    completed = subprocess.run(["sh", "-c", runner], env=environment,
+                                               capture_output=True, text=True, check=False)
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    self.assertEqual(completed.stdout, "")
+                    self.assertEqual(completed.stderr, "")
+                    self.assertEqual((root / "observed-exit").read_text(), str(expected))
+                    self.assertEqual((root / "native-first-byte.stdout.log").read_text(), "first-byte-out\n")
+                    self.assertEqual((root / "native-first-byte.stderr.log").read_text(), "first-byte-error\n")
+                    self.assertIn("first-byte-out", (root / "stdout.log").read_text())
+                    self.assertIn("first-byte-error", (root / "stderr.log").read_text())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

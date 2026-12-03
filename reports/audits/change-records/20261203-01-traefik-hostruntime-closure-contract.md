@@ -197,3 +197,49 @@ a separate Parent-owned change and does not deliver this Framework work. The
 local checks listed above passed at their recorded milestone. Subsequent edits
 require reconciliation, final Secrets/diff/documentation checks, final commit
 binding, and current-head CI/SonarCloud and host acceptance.
+
+### PR #232 CI and Sonar follow-up
+
+The CRS synchronization fixture now copies `connector_suite/` with the other
+Framework sources, so the shared hostruntime validator is available in its
+isolated checkout. Existing registry, identity, setup cleanup, result
+finalization, and diagnostic rule preparation blocks are separated to address
+the reported cognitive-complexity findings. The reported dictionary construction
+and assertion forms are corrected without changing their decisions.
+
+Chat07 root traversal now explicitly admits each POSIX directory component before
+opening it. Slash, NUL, and traversal components are rejected; spaces, Unicode,
+and literal backslashes remain supported. Descriptor cleanup also covers
+`ValueError`: the preceding code leaked its current directory descriptor when a
+NUL-containing root reached `os.open`. Three focused regressions cover valid
+names, traversal/symlink rejection, and closure of every opened descriptor after
+malformed input. Existing no-follow descriptor traversal remains in place.
+
+Under Python 3.15.2, all 13 Chat07 tests, the corrected CRS fixture tests, and
+both direct Native/MRC1 hostruntime projection tests passed. The first focused
+123-test run had three failures and one error in three unchanged Native tests;
+the same results reproduced against the original runner source. They depend on
+local Unix-socket permission, directory identity, and shared-temporary-directory
+permission behavior. A subsequent 43-test run had two Unix-socket permission
+errors; its remaining tests passed. These runs are not full-suite PASS claims.
+
+The user waived local RTK and local Sonar for this remediation. Fresh hosted CI
+and SonarCloud checks remain required for the resulting PR head. No new host
+runtime evidence or completed Chat07 closure is claimed.
+
+### Master integration verification
+
+Framework master `4113b27f` is integrated into this follow-up. The canonical
+generators reconcile the inventory and archive while preserving all 80 active
+executions and 100 selected cases. Master's Apache off-proof validation and
+first-byte diagnostic capture remain intact alongside the PR's Native/MRC1
+hostruntime projection. Eight existing source bindings receive refreshed hashes.
+
+The merged tree passed 41 focused tests under Python 3.15.2, covering Chat07 root
+validation and descriptor cleanup, Native/MRC1 cleanup and projection, Apache
+off-proof identity, inventory maintenance, first-byte diagnostic capture and
+exit precedence, and the CRS synchronization fixture. Both canonical generated
+file checks, the 169-case no-CRS catalog check, the Framework contract catalog
+check, shell syntax validation, and all four documentation checks passed. These
+local checks do not replace the required current-head hosted CI and SonarCloud
+gates or establish new hostruntime evidence.

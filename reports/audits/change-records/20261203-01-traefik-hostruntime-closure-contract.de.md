@@ -207,3 +207,55 @@ Framework-Arbeit nicht aus. Die oben genannten lokalen Prüfungen bestanden zum
 dokumentierten Meilenstein. Spätere Änderungen erfordern Abgleich, abschließende
 Secrets-/Diff-/Dokumentationsprüfungen, Bindung des finalen Commits sowie
 CI-/SonarCloud- und Hostabnahme auf dem aktuellen Head.
+
+### CI- und Sonar-Nacharbeit für PR #232
+
+Die CRS-Synchronisationsfixture kopiert jetzt `connector_suite/` zusammen mit den
+übrigen Framework-Quellen. Damit ist der gemeinsame Hostruntime-Validator auch
+im isolierten Checkout verfügbar. Bestehende Blöcke für Register, Identität,
+Setup-Cleanup, Ergebnisabschluss und Diagnoseregeln sind aufgeteilt, um die
+gemeldete kognitive Komplexität zu reduzieren. Die gemeldeten Dictionary- und
+Assertion-Formen sind ohne Änderung ihrer Entscheidungen korrigiert.
+
+Die Chat07-Root-Traversierung prüft jetzt jede POSIX-Verzeichniskomponente vor
+dem Öffnen ausdrücklich. Slash, NUL und Traversierungskomponenten werden
+abgewiesen; Leerzeichen, Unicode und wörtliche Backslashes bleiben unterstützt.
+Der Descriptor-Cleanup behandelt auch `ValueError`: Im bisherigen Code blieb
+der aktuelle Verzeichnisdescriptor offen, wenn ein Root mit NUL-Zeichen
+`os.open` erreichte. Drei gezielte Regressionstests prüfen gültige Namen,
+Traversierungs-/Symlink-Abweisung und die Schließung aller geöffneten
+Descriptoren nach ungültiger Eingabe. Die bestehende Descriptor-Traversierung
+ohne Symlink-Folgen bleibt erhalten.
+
+Unter Python 3.15.2 bestanden alle 13 Chat07-Tests, die korrigierten
+CRS-Fixturetests und beide direkten Native-/MRC1-Hostruntime-Projektionstests.
+Der erste gezielte Lauf mit 123 Tests meldete drei Fehlschläge und einen Fehler
+in drei unveränderten Native-Tests; dieselben Ergebnisse reproduzierten sich
+mit dem ursprünglichen Runner-Code. Sie hängen von lokalen Unix-Socket-Rechten,
+Verzeichnisidentität und den Rechten gemeinsamer temporärer Verzeichnisse ab.
+Ein anschließender Lauf mit 43 Tests meldete zwei Unix-Socket-Berechtigungsfehler;
+die übrigen Tests bestanden. Diese Läufe sind keine vollständige Suite-PASS-Aussage.
+
+Der Nutzer hat lokales RTK und lokalen Sonar für diese Nacharbeit ausgenommen.
+Frische gehostete CI- und SonarCloud-Prüfungen bleiben für den resultierenden
+PR-Head erforderlich. Es werden weder neue Hostruntime-Evidenz noch ein
+abgeschlossener Chat07-Vollabschluss behauptet.
+
+### Prüfung der master-Integration
+
+Framework-master `4113b27f` ist in diese Nacharbeit integriert. Die kanonischen
+Generatoren gleichen Inventar und Archiv ab und erhalten dabei alle 80 aktiven
+Ausführungen und 100 ausgewählten Fälle. Die Apache-Off-Proof-Validierung und
+First-Byte-Diagnoseerfassung aus master bleiben gemeinsam mit der
+Native-/MRC1-Hostruntime-Projektion des PR erhalten. Acht bestehende
+Quellbindungen erhalten aktualisierte Hashes.
+
+Der zusammengeführte Stand bestand 41 gezielte Tests unter Python 3.15.2 für
+Chat07-Root-Validierung und Descriptor-Cleanup, Native-/MRC1-Cleanup und
+Projektion, Apache-Off-Proof-Identität, Inventarpflege, First-Byte-Diagnoseerfassung
+und Exit-Priorität sowie die CRS-Synchronisationsfixture. Beide Prüfungen der
+kanonisch generierten Dateien, die Prüfung des No-CRS-Katalogs mit 169 Fällen,
+die Framework-Vertragskatalogprüfung, Shell-Syntaxprüfung und alle vier
+Dokumentationsprüfungen bestanden. Diese lokalen Prüfungen ersetzen weder die
+geforderten gehosteten CI- und SonarCloud-Gates auf dem aktuellen Head noch
+belegen sie neue Hostruntime-Evidenz.

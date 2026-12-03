@@ -4,15 +4,18 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
     "chat07_closure", ROOT / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/chat07_closure.py",
 )
-assert SPEC is not None and SPEC.loader is not None
+assert SPEC is not None
+assert SPEC.loader is not None
 closure = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(closure)
 
@@ -119,6 +122,40 @@ class Chat07ClosureTest(unittest.TestCase):
         (self.root / "host-link.json").symlink_to(self.root / "host.json")
         self.assertTrue(any("bounded root" in error for error in self.result()["errors"]))
 
+    def test_artifact_root_preserves_valid_posix_component_names(self) -> None:
+        root = self.root / r"artifact roots Prüfung \ literal"
+        root.mkdir()
+        raw = b'{"proof":"retained"}'
+        (root / "proof.json").write_bytes(raw)
+        self.assertEqual(
+            closure.read_artifact(root, "proof.json", hashlib.sha256(raw).hexdigest()),
+            {"proof": "retained"},
+        )
+
+    def test_artifact_root_rejects_traversal_and_symlink_components(self) -> None:
+        alias = self.root / "alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        for root in (Path("relative"), self.root / "..", alias, alias / "child"):
+            with self.subTest(root=root), self.assertRaises(closure.ClosureError):
+                closure.open_artifact_root(root)
+
+    def test_artifact_root_rejects_nul_and_closes_opened_descriptors(self) -> None:
+        descriptors = []
+        open_directory = os.open
+
+        def track_open(*args, **kwargs):
+            descriptor = open_directory(*args, **kwargs)
+            descriptors.append(descriptor)
+            return descriptor
+
+        with mock.patch.object(closure.os, "open", side_effect=track_open):
+            with self.assertRaisesRegex(closure.ClosureError, "unsafe component"):
+                closure.open_artifact_root(self.root / "bad\x00name")
+        self.assertTrue(descriptors)
+        for descriptor in descriptors:
+            with self.assertRaises(OSError):
+                os.fstat(descriptor)
+
     def test_structural_disposition_needs_registered_condition_and_receipts(self) -> None:
         self.row["status"] = "NOT_APPLICABLE"
         self.row["disposition"] = {"condition": self.obligation["structural_condition"], "verified": True}
@@ -138,7 +175,7 @@ class Chat07ClosureTest(unittest.TestCase):
         self.assertEqual(len(obligations), len(registry["obligations"]))
         self.assertTrue(all(row["mapping_state"] == "unresolved" for row in obligations.values()))
         variants = {row["implementation_variant"] for row in obligations.values()}
-        self.assertTrue({"native-uds", "classic-mrc1-response-observer", "msc2-composite"} <= variants)
+        self.assertLessEqual({"native-uds", "classic-mrc1-response-observer", "msc2-composite"}, variants)
         self.assertTrue(all(row["downstream_protocol"] != "h3" for row in obligations.values()))
 
     def test_c_api_invariants_require_contract_evidence(self) -> None:
