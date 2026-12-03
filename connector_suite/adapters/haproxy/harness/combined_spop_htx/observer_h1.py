@@ -31,6 +31,7 @@ REQUEST_MARKER = b"no-crs-request-body-marker"
 BODY = b"bounded-h1-request"
 RESPONSE = b"combined-response-body\n"
 FOLLOWUP = b"legitimate-h1-followup\n"
+FIRST_PREFIX = b"combined-"
 PROFILE = "haproxy_spop_htx_h1_observer"
 CLIENT_FILE = 'client.json'
 ACCESS_FILE = 'access.log'
@@ -179,7 +180,7 @@ def validate_inputs(raw, case, case_root, roles):
     return endpoints
 
 
-def validate_operation(raw, index, role, paths, access, client):
+def validate_operation(raw, index, role, paths, access, client, case, upstream):
     request = parse_message(raw[f"request-{index}.bin"], request=True)
     response = parse_message(raw[f"response-{index}.bin"])
     require(request["path"] == paths[role], "original request belongs to another operation")
@@ -189,10 +190,13 @@ def validate_operation(raw, index, role, paths, access, client):
     require(value.get("http_major") == 1 and type(value.get("client_port")) is int
             and 1 <= value["client_port"] <= 65535, "native H1 client identity missing")
     operation = client["requests"][index]
-    require(operation == {"path": paths[role], "client_port": value["client_port"],
+    expected_operation = {"path": paths[role], "client_port": value["client_port"],
                           "request_sha256": digest(raw[f"request-{index}.bin"]),
-                          "response_sha256": digest(raw[f"response-{index}.bin"])},
-            "original H1 wire/native client binding mismatch")
+                          "response_sha256": digest(raw[f"response-{index}.bin"])}
+    if case == "phase4_safe" and role == "target":
+        expected_operation["first_byte"] = validate_first_byte(
+            operation.get("first_byte"), upstream.get("first_byte"), paths[role], value["client_port"])
+    require(operation == expected_operation, "original H1 wire/native client binding mismatch")
     require(re.fullmatch(r"haproxy-htx-(?a:\d+)", value.get("transaction_id", "")) is not None
             and re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", value.get("spop_transaction_id", "")) is not None,
             "native transaction identity missing")
@@ -334,7 +338,7 @@ def validate_case(case, run_id, raw, *, case_root):
     access = validate_readiness(access, client, endpoints)
     selected = {}
     for index, role in enumerate(("target", "followup")):
-        value, response = validate_operation(raw, index, role, paths, access, client)
+        value, response = validate_operation(raw, index, role, paths, access, client, case, upstream)
         validate_request_owner(value, decisions, case, role, native, agent)
         validate_response(value, response, case, role, upstream, paths)
         selected[role] = value
@@ -344,8 +348,37 @@ def validate_case(case, run_id, raw, *, case_root):
             "same_transaction_companion_join": True, "transactions": selected,
             "legitimate_followup_status": 200,
             "same_tcp_connection": len({row["client_port"] for row in selected.values()}) == 1,
-            "request_body_contract": "host_buffered", "first_byte_before_eos": "NOT_MEASURED",
+            "request_body_contract": "host_buffered",
+            "first_byte_before_eos": True if case == "phase4_safe" else "NOT_MEASURED",
             "generic_catalog_promotion": "not_performed"}
+
+
+def validate_first_byte(observation, upstream, path, client_port):
+    """Reopen the original target prefix and the independent upstream barrier."""
+    fields = {"path", "client_port", "observed_ns", "body_bytes", "body_sha256"}
+    require(isinstance(observation, dict) and set(observation) == fields
+            and observation.get("path") == path
+            and type(observation.get("client_port")) is int
+            and observation["client_port"] == client_port
+            and type(observation.get("body_bytes")) is int
+            and observation["body_bytes"] == len(FIRST_PREFIX)
+            and observation.get("body_sha256") == digest(FIRST_PREFIX),
+            "original target First Byte observation missing or foreign")
+    require(isinstance(upstream, dict)
+            and set(upstream) == {"path", "prefix_sha256", "prefix_bytes", "prefix_sent_ns",
+                                 "client_observation", "release_ns", "eos_sent_ns"}
+            and upstream.get("path") == path
+            and type(upstream.get("prefix_bytes")) is int
+            and upstream["prefix_bytes"] == len(FIRST_PREFIX)
+            and upstream.get("prefix_sha256") == digest(FIRST_PREFIX)
+            and upstream.get("client_observation") == observation,
+            "original upstream First Byte barrier missing or foreign")
+    times = (upstream["prefix_sent_ns"], observation["observed_ns"],
+             upstream["release_ns"], upstream["eos_sent_ns"])
+    require(all(type(value) is int and value > 0 for value in times)
+            and times[0] <= times[1] < times[2] <= times[3],
+            "First Byte was not observed before upstream release/EOS")
+    return observation
 
 
 def _request_envelope(case, run_id, raw, case_root):
@@ -575,7 +608,7 @@ class H1Client:
         self.socket.settimeout(5)
         self.port = self.socket.getsockname()[1]
 
-    def request(self, path, *, case=None, role=None):
+    def request(self, path, *, case=None, role=None, observe_first_byte=None):
         request = request_message(path, case=case, role=role)
         self.socket.sendall(request)
         raw = bytearray()
@@ -587,10 +620,20 @@ class H1Client:
         lengths = re.findall(rb"(?im)^content-length: *((?a:\d+))\r?$", headers)
         require(len(lengths) == 1 and int(lengths[0]) <= 1024 * 1024, "bounded H1 response length missing")
         length = int(lengths[0])
+        observed = False
+        def observe():
+            nonlocal observed
+            if len(body) >= len(FIRST_PREFIX) and not observed and observe_first_byte is not None:
+                observed = True
+                observe_first_byte({"path": path, "client_port": self.port,
+                                    "observed_ns": time.monotonic_ns(), "body_bytes": len(body),
+                                    "body_sha256": digest(body)})
+        observe()
         while len(body) < length:
             data = self.socket.recv(min(65536, length - len(body)))
             require(data, "H1 response closed before declared entity")
             body += data
+            observe()
         response = headers + b"\r\n\r\n" + body
         parse_message(response)
         return request, response
@@ -607,7 +650,17 @@ class Upstream(ThreadingHTTPServer):
         self.case, self.paths = case, paths
         self.proof = {"driver_error": None, "requests": {}}
         self.lock = threading.Lock()
+        self.release_tail = threading.Event()
         super().__init__(("127.0.0.1", 0), Handler)
+
+    def observe_first_byte(self, observation):
+        with self.lock:
+            require(self.case == "phase4_safe" and observation["path"] == self.paths["target"]
+                    and "client_observation" not in self.proof.get("first_byte", {}),
+                    "unexpected or duplicate First Byte callback")
+            self.proof["first_byte"]["client_observation"] = observation
+            self.proof["first_byte"]["release_ns"] = time.monotonic_ns()
+        self.release_tail.set()
 
     def get_request(self):
         connection, address = super().get_request()
@@ -642,8 +695,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Modsec-Upstream", "block" if target and state.case == "phase3" else "allow")
         self.end_headers()
         try:
-            self.wfile.write(response)
-            self.wfile.flush()
+            if target and state.case == "phase4_safe":
+                with state.lock:
+                    state.proof["first_byte"] = {"path": self.path,
+                        "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
+                        "prefix_sent_ns": time.monotonic_ns()}
+                self.wfile.write(FIRST_PREFIX)
+                self.wfile.flush()
+                if not state.release_tail.wait(timeout=4):
+                    state.proof["driver_error"] = "client did not observe prefix before EOS release"
+                    return
+                self.wfile.write(response[len(FIRST_PREFIX):])
+                self.wfile.flush()
+                with state.lock:
+                    state.proof["first_byte"]["eos_sent_ns"] = time.monotonic_ns()
+            else:
+                self.wfile.write(response)
+                self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             if not target or state.case != "phase3":
                 state.proof["driver_error"] = "unexpected upstream disconnect"
@@ -710,17 +778,25 @@ def stop_native_processes(processes):
     return forced
 
 
-def exchange_requests(port, case, paths, root, operations):
+def exchange_requests(port, case, paths, root, operations, upstream):
     client = None
     try:
         for index, role in enumerate(("target", "followup")):
             if client is None:
                 client = H1Client(port)
-            request, response = client.request(paths[role], case=case, role=role)
+            observation = {}
+            def observe_first_byte(value):
+                observation.update(value)
+                upstream.observe_first_byte(value)
+            request, response = client.request(paths[role], case=case, role=role,
+                observe_first_byte=observe_first_byte if case == "phase4_safe" and role == "target" else None)
             (root / f"request-{index}.bin").write_bytes(request)
             (root / f"response-{index}.bin").write_bytes(response)
-            operations.append({"path": paths[role], "client_port": client.port,
-                               "request_sha256": digest(request), "response_sha256": digest(response)})
+            operation = {"path": paths[role], "client_port": client.port,
+                         "request_sha256": digest(request), "response_sha256": digest(response)}
+            if observation:
+                operation["first_byte"] = observation
+            operations.append(operation)
             if case in (*REQUEST_CASES, "phase3"):
                 client.close()
                 client = None
@@ -754,7 +830,7 @@ def run_case(args, case, root, socket_root):
         start_native_processes(args, case, root, upstream, roles, processes)
         wait_for(lambda: record_readiness(port, readiness), processes, "H1 HAProxy listener missing")
         record_process_roles(processes, roles)
-        exchange_requests(port, case, paths, root, operations)
+        exchange_requests(port, case, paths, root, operations, upstream)
         wait_for(lambda: all(owner.native_completed(root, case, role) for role in ("target", "followup")),
                  processes, "H1 same-transaction native cleanup missing")
     except (OSError, ValueError, subprocess.SubprocessError) as exception:

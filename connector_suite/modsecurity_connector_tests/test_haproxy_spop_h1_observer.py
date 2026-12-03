@@ -83,6 +83,15 @@ class H1ObserverProofTests(unittest.TestCase):
                                "response_sha256": PROOF.digest(raw[f"response-{index}.bin"])})
             if not early:
                 upstream[path] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
+        first_byte = None
+        if case == "phase4_safe":
+            observation = {"path": operations[0]["path"], "client_port": operations[0]["client_port"],
+                           "observed_ns": 200, "body_bytes": len(PROOF.FIRST_PREFIX),
+                           "body_sha256": PROOF.digest(PROOF.FIRST_PREFIX)}
+            operations[0]["first_byte"] = observation
+            first_byte = {"path": observation["path"], "prefix_bytes": len(PROOF.FIRST_PREFIX),
+                          "prefix_sha256": PROOF.digest(PROOF.FIRST_PREFIX), "prefix_sent_ns": 100,
+                          "client_observation": observation, "release_ns": 300, "eos_sent_ns": 400}
         raw["preflight/status.json"] = encoded({"status": "PASS", "connector": "haproxy",
             "profile": "haproxy-spoe-spop-h1-observer", "evidence_kind": "preflight"})
         raw.update({"access.log": jsonl(access), "decision.jsonl": jsonl(decisions),
@@ -94,6 +103,10 @@ class H1ObserverProofTests(unittest.TestCase):
                     "rules.conf": PROOF.rules(case).encode(), "spoe.cfg": PROOF.owner.spoe_configuration().encode(),
                     "agent.conf": PROOF.owner.agent_configuration(root, 21002, Path(roles["endpoints"]["socket"])).encode(),
                     "haproxy.cfg": PROOF.configuration(root, 21001, 21003, 21002, Path(roles["endpoints"]["socket"])).encode()})
+        if first_byte is not None:
+            record = json.loads(raw["upstream.json"])
+            record["first_byte"] = first_byte
+            raw["upstream.json"] = encoded(record)
         return run, raw
 
     def test_original_h1_target_and_followup_join_in_both_response_phases(self):
@@ -105,7 +118,118 @@ class H1ObserverProofTests(unittest.TestCase):
                 self.assertEqual(result["status"], "PASS")
                 self.assertTrue(result["same_transaction_companion_join"])
                 self.assertEqual(result["legitimate_followup_status"], 200)
-                self.assertEqual(result["first_byte_before_eos"], "NOT_MEASURED")
+                self.assertEqual(result["first_byte_before_eos"], True if case == "phase4_safe" else "NOT_MEASURED")
+
+    def test_first_byte_requires_original_target_prefix_before_upstream_release(self):
+        import copy
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_safe"
+            run, raw = self.fixture("phase4_safe", root)
+            original_client = json.loads(raw["client.json"])
+            original_upstream = json.loads(raw["upstream.json"])
+            controls = []
+            for key, value in (("observed_ns", 300), ("observed_ns", True), ("observed_ns", 99),
+                               ("path", "/foreign"), ("client_port", 31002),
+                               ("body_bytes", 0), ("body_bytes", True), ("body_sha256", "0" * 64)):
+                client, upstream = copy.deepcopy(original_client), copy.deepcopy(original_upstream)
+                client["requests"][0]["first_byte"][key] = value
+                upstream["first_byte"]["client_observation"] = client["requests"][0]["first_byte"]
+                controls.append({"client.json": encoded(client), "upstream.json": encoded(upstream)})
+            for key, value in (("release_ns", 200), ("release_ns", 401), ("eos_sent_ns", 299),
+                               ("prefix_sent_ns", 201), ("prefix_bytes", 0),
+                               ("path", "/foreign"), ("prefix_sha256", "0" * 64)):
+                upstream = copy.deepcopy(original_upstream)
+                upstream["first_byte"][key] = value
+                controls.append({"upstream.json": encoded(upstream)})
+            upstream = copy.deepcopy(original_upstream)
+            upstream["first_byte"]["client_observation"]["observed_ns"] = 199
+            controls.append({"upstream.json": encoded(upstream)})
+            upstream = copy.deepcopy(original_upstream)
+            del upstream["first_byte"]
+            controls.append({"upstream.json": encoded(upstream)})
+            client = copy.deepcopy(original_client)
+            del client["requests"][0]["first_byte"]
+            controls.append({"client.json": encoded(client)})
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_safe", run, {**raw, **changed}, case_root=root)
+
+    def test_client_observes_prefix_before_receiving_the_tail_once(self):
+        connection = mock.Mock()
+        connection.getsockname.return_value = ("127.0.0.1", 31001)
+        header = f"HTTP/1.1 200 OK\r\nContent-Length: {len(PROOF.RESPONSE)}\r\n\r\n".encode()
+        observed = []
+        def receive(_limit):
+            if not receive.started:
+                receive.started = True
+                return header + PROOF.FIRST_PREFIX
+            self.assertEqual(len(observed), 1)
+            return PROOF.RESPONSE[len(PROOF.FIRST_PREFIX):]
+        receive.started = False
+        connection.recv.side_effect = receive
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=connection):
+            client = PROOF.H1Client(21001)
+            _, response = client.request("/target", observe_first_byte=observed.append)
+        self.assertEqual(PROOF.parse_message(response)["body"], PROOF.RESPONSE)
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(observed[0]["body_bytes"], len(PROOF.FIRST_PREFIX))
+        self.assertEqual(observed[0]["body_sha256"], PROOF.digest(PROOF.FIRST_PREFIX))
+
+    def test_fragmented_prefix_is_accumulated_before_releasing_upstream(self):
+        connection = mock.Mock()
+        connection.getsockname.return_value = ("127.0.0.1", 31001)
+        header = f"HTTP/1.1 200 OK\r\nContent-Length: {len(PROOF.RESPONSE)}\r\n\r\n".encode()
+        pieces = iter((header, PROOF.FIRST_PREFIX[:3], PROOF.FIRST_PREFIX[3:],
+                       PROOF.RESPONSE[len(PROOF.FIRST_PREFIX):]))
+        observed, calls = [], []
+        def receive(_limit):
+            value = next(pieces)
+            if value == PROOF.RESPONSE[len(PROOF.FIRST_PREFIX):]:
+                self.assertEqual(len(observed), 1)
+            else:
+                self.assertEqual(len(observed), 0)
+            calls.append(value)
+            return value
+        connection.recv.side_effect = receive
+        with mock.patch.object(PROOF.socket, "create_connection", return_value=connection):
+            client = PROOF.H1Client(21001)
+            _, response = client.request("/target", observe_first_byte=observed.append)
+        self.assertEqual(PROOF.parse_message(response)["body"], PROOF.RESPONSE)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(observed[0]["body_bytes"], len(PROOF.FIRST_PREFIX))
+
+    def test_upstream_tail_is_released_only_by_the_original_prefix_callback(self):
+        import threading
+        paths = {"target": "/target", "followup": "/followup"}
+        upstream = PROOF.Upstream("phase4_safe", paths)
+        thread = threading.Thread(target=upstream.serve_forever)
+        client = None
+        thread.start()
+        try:
+            client = PROOF.H1Client(upstream.server_port)
+            observed = []
+            def release(value):
+                self.assertFalse(upstream.release_tail.is_set())
+                self.assertNotIn("eos_sent_ns", upstream.proof["first_byte"])
+                observed.append(value)
+                upstream.observe_first_byte(value)
+            _, response = client.request(paths["target"], observe_first_byte=release)
+            self.assertEqual(PROOF.parse_message(response)["body"], PROOF.RESPONSE)
+            client.close()
+            client = None
+        finally:
+            if client:
+                client.close()
+            upstream.shutdown()
+            upstream.server_close()
+            thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(PROOF.validate_first_byte(observed[0], upstream.proof["first_byte"],
+                                                 paths["target"], observed[0]["client_port"]), observed[0])
+        with self.assertRaises(ValueError):
+            upstream.observe_first_byte(observed[0])
 
     def test_original_request_phase_denials_have_independent_legitimate_followups(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -238,7 +362,7 @@ class H1ObserverProofTests(unittest.TestCase):
         paths = {"target": "/target", "followup": "/followup"}
         root = Path("unused-on-request-failure")
         with mock.patch.object(PROOF, "H1Client", return_value=client), self.assertRaises(OSError):
-            PROOF.exchange_requests(21001, "phase4_safe", paths, root, operations)
+            PROOF.exchange_requests(21001, "phase4_safe", paths, root, operations, mock.Mock())
         client.close.assert_called_once_with()
         self.assertEqual(operations, [])
 

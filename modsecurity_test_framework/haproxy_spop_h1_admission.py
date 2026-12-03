@@ -22,7 +22,6 @@ PENDING_OBLIGATIONS = (
     "phase4_strict",
     "phase4_off",
     "phase4_reject",
-    "first_byte_before_eos",
 )
 RECEIPT_SHA256 = re.compile(r"[0-9a-f]{64}")
 OBSERVER_RELATIVE = Path("connector_suite/adapters/haproxy/harness/combined_spop_htx/observer_h1.py")
@@ -73,7 +72,8 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
 def _measured_obligation(observer, case, record):
     if (record.get("status") != "PASS"
             or record.get("legitimate_followup_status") != 200
-            or record.get("first_byte_before_eos") != "NOT_MEASURED"
+            or (record.get("first_byte_before_eos") is not True if case == "phase4_safe"
+                else record.get("first_byte_before_eos") != "NOT_MEASURED")
             or record.get("generic_catalog_promotion") != "not_performed"):
         raise ValueError("SPOP H1 observer obligation is incomplete")
     request_control = case in observer.REQUEST_CASES
@@ -100,6 +100,8 @@ def _measured_obligation(observer, case, record):
     }
     if request_control:
         measurement.update(required)
+    if case == "phase4_safe":
+        measurement["first_byte_before_eos"] = True
     return obligation, measurement
 
 REFERENCE_FIELDS = frozenset(("schema_version", "selection_profile", "bundle_root", "producer_root",

@@ -68,6 +68,9 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
                 "phase3_same_transaction_companion_join", "phase4_safe_same_transaction_companion_join"})
             self.assertEqual(set(result["pending_obligations"]), set(admission.PENDING_OBLIGATIONS))
             self.assertTrue(all(value == "NOT_EXECUTED" for value in result["pending_obligations"].values()))
+            self.assertIs(result["measured_obligations"]["phase4_safe_same_transaction_companion_join"]
+                          ["first_byte_before_eos"], True)
+            self.assertNotIn("first_byte_before_eos", result["pending_obligations"])
 
     def test_resealed_request_denial_without_matching_engine_or_upstream_absence_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -87,6 +90,19 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
                     sha = self.seal(root, receipt, changed)
                     with self.subTest(case=case, changed=name), self.assertRaises(ValueError):
                         self.admit(root, ids, selected, sha)
+
+    def test_resealed_first_byte_projection_cannot_replace_the_original_barrier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            raw = originals["phase4_safe"]
+            upstream = json.loads(raw["upstream.json"])
+            upstream["first_byte"]["release_ns"] = 200
+            upstream["first_byte"]["first_byte_before_eos"] = True
+            changed = {**originals, "phase4_safe": {**raw, "upstream.json": encoded(upstream)}}
+            sha = self.seal(root, receipt, changed)
+            with self.assertRaises(ValueError):
+                self.admit(root, ids, selected, sha)
 
     def test_explicit_profile_hash_and_framework_are_required(self):
         with tempfile.TemporaryDirectory() as directory:
