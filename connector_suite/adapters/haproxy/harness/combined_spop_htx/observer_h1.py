@@ -88,6 +88,32 @@ def parse_message(raw, *, request=False, expected_body=BODY):
 
 
 
+def parse_incomplete_response(raw, *, terminal):
+    """Describe a bounded postcommit H1 entity; this grants no intervention PASS."""
+    require(terminal in ("peer_eof", "connection_reset"), "observed H1 peer terminal required")
+    require(isinstance(raw, bytes) and len(raw) <= 1024 * 1024
+            and b"\r\n\r\n" in raw, "bounded original H1 response headers required")
+    headers, body = raw.split(b"\r\n\r\n", 1)
+    lines = headers.split(b"\r\n")
+    require(re.fullmatch(rb"HTTP/1\.[01] 200 [\x20-\x7e\x80-\xff]*", lines[0]) is not None,
+            "postcommit original HTTP 200 required")
+    fields = {}
+    for line in lines[1:]:
+        require(re.fullmatch(rb"[!#$%&'*+.^_`|~0-9A-Za-z-]+:[\t\x20-\x7e\x80-\xff]*", line)
+                is not None, "invalid original H1 terminal header")
+        name, value = line.split(b":", 1)
+        fields.setdefault(name.lower(), []).append(value.strip(b" \t"))
+    require(b"transfer-encoding" not in fields and len(fields.get(b"content-length", [])) == 1,
+            "one explicit terminal H1 Content-Length required")
+    length = fields[b"content-length"][0]
+    require(re.fullmatch(rb"[1-9][0-9]{0,6}", length) is not None
+            and int(length) <= 1024 * 1024, "bounded terminal H1 entity required")
+    require(0 < len(body) < int(length), "incomplete postcommit H1 entity required")
+    return {"status": 200, "body": body, "body_sha256": digest(body),
+            "received_body_bytes": len(body), "declared_body_bytes": int(length),
+            "terminal": terminal, "complete": False, "intervention_verified": False}
+
+
 def rules(case):
     require(case in CASES, "unknown H1 rules")
     if case in REQUEST_CASES:

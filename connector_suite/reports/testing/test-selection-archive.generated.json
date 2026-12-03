@@ -1362,7 +1362,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8925,
+  "on_demand_definition_count": 8927,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6725,10 +6725,12 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_retained_run_reopens_originals_and_rejects_resealed_semantic_corruption",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_fully_resealed_foreign_operation_port_and_technical_event_fail",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_ambiguous_h1_lengths_and_extra_bytes_fail",
-        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_observer_admission_preserves_original_manifests_and_current_revisions"
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_observer_admission_preserves_original_manifests_and_current_revisions",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1IncompleteResponseTests.test_terminal_parser_keeps_eof_and_reset_distinct_without_intervention_claim",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1IncompleteResponseTests.test_terminal_parser_rejects_ambiguous_malformed_or_complete_entities"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
-      "source_sha256": "9ec14dc15d5f9e4e00c71446841335d2b3cb343bbf014c03dfa07be0ddd3f0f4"
+      "source_sha256": "3dbc308709e0729c03cb63496563ca46139f3ba512a4a5a33a226f7d52661b41"
     },
     {
       "contains_selected_definitions": [],

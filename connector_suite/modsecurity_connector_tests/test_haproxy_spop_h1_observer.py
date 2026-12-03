@@ -652,3 +652,35 @@ class H1ObserverProofTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class H1IncompleteResponseTests(unittest.TestCase):
+    def test_terminal_parser_keeps_eof_and_reset_distinct_without_intervention_claim(self):
+        raw = b"HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\nfirst bytes"
+        for terminal in ("peer_eof", "connection_reset"):
+            with self.subTest(terminal=terminal):
+                result = PROOF.parse_incomplete_response(raw, terminal=terminal)
+                self.assertEqual(result["terminal"], terminal)
+                self.assertEqual(result["received_body_bytes"], 11)
+                self.assertEqual(result["declared_body_bytes"], 45)
+                self.assertFalse(result["complete"])
+                self.assertFalse(result["intervention_verified"])
+                with self.assertRaises(ValueError):
+                    PROOF.parse_message(raw)
+
+    def test_terminal_parser_rejects_ambiguous_malformed_or_complete_entities(self):
+        header = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n"
+        corruptions = [header+b"\r\n", header+b"\r\n12345", header+b"\r\n123456",
+            header+b"content-length: 5\r\n\r\nx", header+b"Transfer-Encoding: chunked\r\n\r\nx",
+            header+b" folded: value\r\n\r\nx", header+b"Bad Name: value\r\n\r\nx",
+            header+b"Bad: nul\x00\r\n\r\nx", header.replace(b": 5", b": +5")+b"\r\nx",
+            header.replace(b": 5", b": 05")+b"\r\nx", header.replace(b": 5", b": 1048577")+b"\r\nx",
+            header.replace(b"200", b"403")+b"\r\nx", b"HTTP/1.1 200 OK\r\n", b"x"*1048577]
+        for raw in corruptions:
+            with self.subTest(raw=raw[:90]):
+                with self.assertRaises(ValueError):
+                    PROOF.parse_incomplete_response(raw, terminal="peer_eof")
+        for terminal in ("timeout", "local_cancel", "", None):
+            with self.subTest(terminal=terminal):
+                with self.assertRaises(ValueError):
+                    PROOF.parse_incomplete_response(header+b"\r\nx", terminal=terminal)
