@@ -104,7 +104,7 @@ def run_group(args, protocol, native_case, case_ids, envoy_sha256, phase1_catalo
         })
     if hashes is not None:
         for row in rows:
-            if native_case == "phase1":
+            if protocol == "http1" and native_case == "phase1":
                 try:
                     envoy_protocol_cases.validate_phase1_bundle(
                         root, phase1_catalog[row["case_id"]], args.run_id, args.parent_revision,

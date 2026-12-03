@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8964,
+  "on_demand_definition_count": 8965,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5234,10 +5234,11 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_exact_fixture_requests_are_required",
-        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_header_and_body_sections_are_rejected"
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_header_and_body_sections_are_rejected",
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyPhase1DispatchTests.test_h2_phase1_keeps_the_h2_bundle"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
-      "source_sha256": "ab109f383ca9f0d0b02a1ead302138953a07c22a9a049d674ac2e6f0b4031572"
+      "source_sha256": "a918fba2538be0656e1979b563fc01dd3d05d8ef0398a4dcb11d3cdd5c692edd"
     },
     {
       "contains_selected_definitions": [],

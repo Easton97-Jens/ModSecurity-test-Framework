@@ -1,7 +1,12 @@
 """Contract tests for the private Envoy P1 audit reader."""
 
+import importlib.util
 import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from connector_suite.adapters.envoy.harness import envoy_h1_phase1_lifecycle as phase1
 
@@ -32,6 +37,25 @@ class EnvoyH1Phase1AuditTests(unittest.TestCase):
                     rows[0]["transaction"][section][field] = {}
                     with self.assertRaisesRegex(ValueError, "unexpected or ambiguous"):
                         phase1.audit_rows(self.encode(rows))
+
+
+class EnvoyPhase1DispatchTests(unittest.TestCase):
+    def test_h2_phase1_keeps_the_h2_bundle(self):
+        suite = Path(__file__).resolve().parents[1]
+        script = suite / "modsecurity_connector_ci/runtime/lifecycle/run-envoy-protocol-cases.py"
+        spec = importlib.util.spec_from_file_location("envoy_protocol_driver", script)
+        driver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(driver)
+        with tempfile.TemporaryDirectory() as work:
+            args = SimpleNamespace(runtime_root=Path(work), run_id="run",
+                                   parent_revision="parent", framework_revision="framework")
+            with (patch.object(driver, "native_command", return_value=[]),
+                  patch.object(driver.subprocess, "run", return_value=SimpleNamespace(returncode=0)),
+                  patch.object(driver, "bundle_hashes", return_value={"wire-phase1.json": "digest"})):
+                rows = driver.run_group(args, "h2", "phase1", ["h2_phase1_deny"], "digest", {})
+            self.assertEqual(rows[0]["status"], "PASS")
+            self.assertTrue(rows[0]["live_executed"])
+            self.assertEqual(rows[0]["protocol_bundle_sha256"], {"wire-phase1.json": "digest"})
 
 
 if __name__ == "__main__":
