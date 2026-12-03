@@ -529,7 +529,7 @@ def nginx_startup_evidence(
             raise ValueError("NGINX startup receipt source identity differs")
         witness["connector_commit"] = receipt["parent_sha"]
         witness["framework_commit"] = receipt["framework_sha"]
-        return {name: "PASS" for name in REQUIRED}, None, witness
+        return dict.fromkeys(REQUIRED, "PASS"), None, witness
     except (OSError, ValueError, KeyError, TypeError):
         return {}, "invalid_nginx_startup_evidence", {}
 
