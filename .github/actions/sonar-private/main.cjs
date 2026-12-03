@@ -21,7 +21,7 @@ const SNAKE_ENGINE = 'org.snakeyaml.engine.v2.exceptions.YamlEngineException: ';
 const SNAKE_CLASSIC = 'org.yaml.snakeyaml.error.YAMLException: ';
 const MAX_COUNTER = 2147483647;
 const SHA = /^[a-f0-9]{40}$/;
-const FIXTURE = 'd4d06a833d710fc15ebf01095945474f8bd49864';
+const FIXTURE = '9fb3b786949cb0be92cdec9b49c2dfba3ae34d01';
 const ENV_KEYS = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'RUNNER_TEMP',
   'RUNNER_TOOL_CACHE', 'RUNNER_OS', 'RUNNER_ARCH', 'CI', 'GITHUB_ACTIONS',
   'GITHUB_ACTION', 'GITHUB_WORKSPACE', 'GITHUB_EVENT_NAME', 'GITHUB_EVENT_PATH',
