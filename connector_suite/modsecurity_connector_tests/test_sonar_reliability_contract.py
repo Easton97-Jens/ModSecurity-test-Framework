@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 import os
 import shutil
@@ -376,15 +377,11 @@ int main(void)
         self.assertNotIn("msc_process_request_body(transaction", main)
 
     def test_haproxy_startup_diagnostics_guard_the_standard_error_stream(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         self.assertGreaterEqual(source.count("if (stderr != NULL)"), 2)
 
     def test_haproxy_append_bytes_checks_the_source_extent_before_copying(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         append_bytes = source[
             source.index("static int append_bytes")
             : source.index("static int append_uint32")
@@ -432,9 +429,7 @@ int main(void)
         self.assertIn('return "Internal connector error";', descriptions)
 
     def test_haproxy_accept_loop_retries_only_interrupted_accepts(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         accept_loop_start = source.index("static int accept_loop(")
         accept_loop_end = source.index(
             "\n}\n\nstatic int client_expect_frame", accept_loop_start
@@ -513,9 +508,7 @@ int main(void)
         )
 
     def test_haproxy_legacy_spop_path_has_bounded_timeout(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         self.assertIn("#define SPOP_LEGACY_TIMEOUT_MS 2000U", source)
         handle_start = source.index("static int handle_connection(")
         handle_end = source.index(
@@ -544,9 +537,7 @@ int main(void)
         )
 
     def test_haproxy_transaction_cache_config_is_bounded_before_calloc(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         self.assertIn("#define SPOP_DEFAULT_MAX_TRANSACTIONS 4096U", source)
         self.assertIn("#define SPOP_MAX_TRANSACTIONS 4096U", source)
         self.assertIn("#define SPOP_MAX_TRANSACTION_SLOTS_TOTAL 65536U", source)
@@ -576,9 +567,7 @@ int main(void)
         self.assertIn("SPOP_DEFAULT_MAX_TRANSACTIONS", cache)
 
     def test_haproxy_append_string_preflights_payload_before_mutating_the_frame(self) -> None:
-        source = (
-            source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-        ).read_text(encoding="utf-8")
+        source = read_runtime_source(ROOT)
         varint_encoded_length = source[
             source.index("static size_t varint_encoded_length")
             : source.index("static int append_varint")

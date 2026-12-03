@@ -76,7 +76,7 @@ def admit_spoa_manifest(receipt, parent, framework, receipt_path):
     spec.loader.exec_module(builder)
     for name, transform in (("haproxy_spop_response_companion_backend.c", builder.observe_backend),
                              ("haproxy_modsecurity_binding.c", builder.observe_binding),
-                             ("haproxy_spop_diagnostic_runtime.c", builder.observe_runtime)):
+                             (builder.runtime_observer_source(source_root / "src"), builder.observe_runtime)):
         key = "src/" + name
         expected_observed = hashlib.sha256(transform((source_root / key).read_text()).encode()).hexdigest()
         require(receipt.get("observed_source_sha256", {}).get(key) == expected_observed

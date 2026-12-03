@@ -227,6 +227,19 @@ def copy_current(source, target):
     (target / MARKER).write_text(json.dumps(marker, indent=2) + "\n")
 
 
+def flattened_runtime(tool, path):
+    """Return the SPOP runtime with its private parts inlined.
+
+    Historical captures patch the runtime as one file. The current Parent may
+    split it into ordered private parts, so the port works on the inlined text
+    and writes it back as one self-contained file in the disposable copy.
+    """
+    from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, runtime_part_paths
+    for source in runtime_part_paths(path):
+        tool.plain(source)
+    return expand_runtime_text(path).encode()
+
+
 def port_target(name, before, after, current):
     if before is None:
         if current is not None:
@@ -246,6 +259,8 @@ def port_profile(tool, registry, source, target, profile, output):
     for name, entry in registry.manifest["profiles"][profile]["source_targets"].items():
         path = target / tool.relative(name)
         current = tool.plain(path) if path.exists() else None
+        if name == SPOP and current is not None:
+            current = flattened_runtime(tool, path)
         before = registry.content(entry["before_sha256"]) if entry["before_sha256"] else None
         after = registry.content(entry["sha256"])
         result = port_target(name, before, after, current)

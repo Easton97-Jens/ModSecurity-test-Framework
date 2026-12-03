@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, read_runtime_source
 from pathlib import Path
 import re
 import sys
@@ -8,8 +9,9 @@ paths = [p for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*') if
 text = '\n'.join(p.read_text(errors='ignore') for p in paths)
 binding = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text()
 mapper = (source_path('connectors/haproxy/src/haproxy_modsecurity_mapper.c', root=ROOT)).read_text()
-runtime_text = '\n'.join(p.read_text(errors='ignore') for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*.c') if p.name != 'haproxy_modsecurity_mapper.c')
-spop_runtime = (source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)).read_text()
+runtime_text = '\n'.join(expand_runtime_text(p) if p.name == 'haproxy_spop_diagnostic_runtime.c' else p.read_text(errors='ignore')
+                         for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*.c') if p.name != 'haproxy_modsecurity_mapper.c')
+spop_runtime = read_runtime_source(ROOT)
 haproxy_harness = (source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)).read_text()
 
 

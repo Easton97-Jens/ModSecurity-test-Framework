@@ -1,5 +1,6 @@
 """Compiled regression for SPOP self-test metadata cleanup."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
 from pathlib import Path
 import os
@@ -50,7 +51,7 @@ class HAProxySPOPSelfTestCleanupContractTests(unittest.TestCase):
         self.assertEqual(run_result.returncode, 0, run_result.stderr)
 
     def test_runtime_owns_decision_log_lock_for_complete_records(self) -> None:
-        source = SOURCE.read_text(encoding="utf-8")
+        source = expand_runtime_text(SOURCE)
         self.assertIn("pthread_mutex_t decision_log_lock;", source)
         self.assertIn("pthread_mutex_init(&state.decision_log_lock, 0)", source)
         self.assertIn("pthread_mutex_lock(&state->decision_log_lock)", source)

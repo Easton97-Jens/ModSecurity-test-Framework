@@ -6,6 +6,7 @@ HAProxy host claim. The sink lives in a private 0700 temporary directory.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
 import json
 import os
@@ -325,7 +326,7 @@ class HaproxySpopEventSinkFailureTests(unittest.TestCase):
         cls.addClassCleanup(temporary.cleanup)
         cls.directory = Path(temporary.name)
         os.chmod(cls.directory, 0o700)
-        source = SOURCE.read_text(encoding="utf-8")
+        source = expand_runtime_text(SOURCE)
         preamble = "#define _GNU_SOURCE\n" + source[:source.index("static volatile sig_atomic_t stop_requested")]
         types = source[source.index("typedef enum spop_ack_decision_origin"):source.index("static void run_spop_production_task(void *opaque);")]
         # production_ack_enforces is provided through the real extracted definition.
