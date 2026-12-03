@@ -47,6 +47,14 @@ The writer checks the manifest and artifact hashes, binds run and source identit
 
 Commands use the Framework interpreter and explicit Framework/Parent sources through RTK. The private verification log retains the output.
 
+### Integration against the current master
+
+The PR228 head was confirmed read-only as `0acb35d5d7352b1ca01b19eddd7c4e70be0a027b`. The integrated branch now incorporates master `129978ea1d4ad8a44d2fe939a7ee283f935210bb`; only the generated specialist archive conflicted and was regenerated from the combined sources. The writer and existing test/fixture sources remain byte-identical to the original PR head. Inventory bindings passed their maintenance check without regeneration.
+
+On the preceding candidate with identical writer/fixture sources, the six NGINX projection methods stopped under Framework Python 3.15.2 during fixture setup with 19 failures because their valid-rules artifacts require UID 0 while this environment uses UID 1000. The representative test failed identically with the original PR's canonical validator loaded; the ownership-validator function is unchanged. The ten MIME/content-type tests yielded nine passes and one missing-directory error at the hardcoded external analysis directory. That one method passed when a local harness relocated only its temporary fixture directory to the authorized `TMP_ROOT`, without changing assertions or security checks. This is not a full unmodified-suite PASS, and no ownership check was changed or simulated.
+
+The current integrated tree passes canonical inventory/archive, Framework contract-catalog, documentation and diff checks. No new native host qualification is claimed. RTK and local Sonar are omitted under the explicit task waiver. Fresh SonarQube Cloud zero-issue analysis remains required on the published head; visible failed checks and repository-enforced gates remain blockers. Parent product code, its Framework gitlink and MRTS remain unchanged.
+
 ## Security impact
 
 Missing native process observations, foreign revisions and corrupted or inconsistent artifacts prevent projection.

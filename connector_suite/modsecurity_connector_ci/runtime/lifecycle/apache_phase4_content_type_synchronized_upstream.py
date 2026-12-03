@@ -192,7 +192,8 @@ def serve_with_control_files(args: argparse.Namespace) -> None:
     deadline = time.monotonic() + timeout
     with ContentTypedSynchronizedStreamingUpstream(
         content_type=args.content_type, host=args.listen_host,
-        port=args.listen_port, timeout=timeout
+        port=args.listen_port, timeout=timeout,
+        later_chunk=args.body_marker.encode("utf-8"),
     ) as upstream:
         address = upstream.address
         write_control_json(
@@ -246,6 +247,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--paused-file")
     parser.add_argument("--release-file")
     parser.add_argument("--server-evidence-file")
+    parser.add_argument(
+        "--body-marker",
+        choices=("no-crs-response-body-marker", "no-crs-phase4-exec-sentinel"),
+        default="no-crs-response-body-marker",
+    )
     parser.add_argument("--content-type", default=os.environ.get(
         "APACHE_PHASE4_SYNC_CONTENT_TYPE", "application/vnd.apache-phase4+json"
     ))

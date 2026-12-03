@@ -106,7 +106,7 @@ int main(int argc, char **argv) {
     service.profile=&profile; service.connection_timeout_ms=15000UL;
     assert(msconnector_runtime_create("lighttpd", config_path, &service.runtime, error_text, sizeof(error_text)));
     assert(msconnector_runtime_set_transaction_profile(service.runtime,profile.transaction_profile));
-    TEST_REQUIRE(pthread_mutex_init(&service.runtime_lock,NULL)==0);
+    TEST_REQUIRE(pthread_mutex_init(&service.callback_lock,NULL)==0);
     service.request_limits.total_header_limit = msconnector_runtime_total_header_limit(service.runtime);
     service.request_limits.header_count_limit = msconnector_runtime_header_count_limit(service.runtime);
     msconnector_runtime_request_contract(service.runtime, &service.request_limits.mapper_contract);
@@ -129,7 +129,7 @@ int main(int argc, char **argv) {
         msconnector_runtime_transaction_destroy(&retained);
     }
     msconnector_runtime_destroy(&service.runtime);
-    TEST_REQUIRE(pthread_mutex_destroy(&service.runtime_lock)==0);
+    TEST_REQUIRE(pthread_mutex_destroy(&service.callback_lock)==0);
     puts("genuine HTTP authorization stream PASS: full byte accounting, P2 before handoff, no duplicate prefix");
     return 0;
 }

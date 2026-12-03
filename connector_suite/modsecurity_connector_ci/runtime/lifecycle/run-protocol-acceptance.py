@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -83,6 +84,15 @@ class Upstream(ThreadingHTTPServer):
         return connection, address
 
 
+def response_tail(name, scenario):
+    if name == "target":
+        if scenario in {"safe", "strict", "phase4-off"}:
+            return b"no-crs-response-body-marker"
+        if scenario in {"limit-reject", "limit-high-control", "limit-mime-control"}:
+            return b"bounded-response-tail-00000"
+    return b"complete"
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -101,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.write_response(name, row)
         except (BrokenPipeError, ConnectionResetError) as exc:
-            if name == "target" and state.scenario in {"client-cancel", "strict", "phase3"}:
+            if name == "target" and state.scenario in {"client-cancel", "strict", "phase3", "limit-reject"}:
                 row["expected_disconnect"] = type(exc).__name__
             else:
                 row["write_error"] = type(exc).__name__
@@ -113,8 +123,10 @@ class Handler(BaseHTTPRequestHandler):
     def write_response(self, name, row):
         state = self.server
         first = b"acceptance-prefix-"
-        tail = (b"no-crs-response-body-marker" if name == "target" and
-                state.scenario in {"safe", "strict"} else b"complete")
+        tail = response_tail(name, state.scenario)
+        if state.scenario in {"phase4-off", "limit-reject", "limit-high-control", "limit-mime-control"}:
+            row.update(fixture_body_bytes=len(first + tail), fixture_body_sha256=hashlib.sha256(first + tail).hexdigest(),
+                       fixture_content_type="text/plain")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(len(first) + len(tail)))
@@ -124,6 +136,10 @@ class Handler(BaseHTTPRequestHandler):
         # Peer remains active until independently observed target data/reset.
         if name == "peer" and not state.peer_release.wait(10):
             raise TimeoutError("peer barrier was not released by target observation")
+        # A client can receive DATA while write/flush is still returning.
+        # Record the publication lower bound before the first write; retain
+        # the separate completion stamp without ordering it before the client.
+        row["first_chunk_write_started_monotonic"] = time.monotonic()
         self.wfile.write(first)
         self.wfile.flush()
         row["first_chunk_written_monotonic"] = time.monotonic()
