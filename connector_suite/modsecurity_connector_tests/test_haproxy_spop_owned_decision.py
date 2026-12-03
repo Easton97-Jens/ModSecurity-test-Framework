@@ -1,5 +1,6 @@
 """Actual Common decision ownership boundary followed by the HA SPOP copy."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 from pathlib import Path
 import hashlib
 import json
@@ -125,7 +126,7 @@ def complete_function(source, name):
 
 class SPOPDecisionOwnership(unittest.TestCase):
     def run_boundary(self, runtime=None, sanitizers=False):
-        runtime = RUNTIME.read_text() if runtime is None else runtime
+        runtime = expand_runtime_text(RUNTIME) if runtime is None else runtime
         transport = TRANSPORT.read_text()
         constants = "\n".join(re.findall(r"^#define RESPONSE_COMPANION_MAX_(?:RULE_ID|REDIRECT|DECISION_TEXT) .*", transport, re.M))
         fields = transport.split("    msconnector_decision latest_decision;",1)[1].split("    int claimed;",1)[0]
@@ -164,7 +165,7 @@ class SPOPDecisionOwnership(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_value_and_ownership_mutations_are_detected(self):
-        source=RUNTIME.read_text()
+        source=expand_runtime_text(RUNTIME)
         mutations={
             "log-pointer-alias": ("source->intervention.log_message == NULL", "source->intervention.log_message != source->reason"),
             "url-pointer-alias": ("source->intervention.redirect_url == NULL ||", "source->intervention.redirect_url != source->redirect_url ||"),

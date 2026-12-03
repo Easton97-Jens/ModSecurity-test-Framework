@@ -1,5 +1,6 @@
 """Regression contracts for stateful HAProxy SPOP response processing."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 from pathlib import Path
 import unittest
@@ -8,9 +9,7 @@ from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 ROOT = connector_root()
-SOURCE = (
-    source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
-).read_text(encoding="utf-8")
+SOURCE = read_runtime_source(ROOT)
 HARNESS = (
     source_path('connectors/haproxy/harness/run_haproxy_spop_cache_miss.sh', root=ROOT)
 ).read_text(encoding="utf-8")
