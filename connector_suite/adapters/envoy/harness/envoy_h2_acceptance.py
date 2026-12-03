@@ -13,6 +13,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import ssl
@@ -201,13 +202,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_POST = do_GET
 
 
-def validate_wire_request(case, wire, ids):
+def transaction_identifier(case, role, lifecycle_run_id=None):
+    prefix = f"{lifecycle_run_id}-" if lifecycle_run_id else ""
+    return f"{prefix}envoy-h2-{case}-{role}"
+
+
+def target_path(case, lifecycle_run_id=None):
+    if lifecycle_run_id and case == "phase1":
+        return "/no-crs/deny"
+    return f"/{case}/target"
+
+
+def validate_wire_request(case, wire, ids, lifecycle_run_id=None):
     requests = wire.get("requests", [])
     require(len(requests) == 3 and {row.get("stream_id") for row in requests} == {1, 3, 5}, "missing/duplicate actual wire requests")
     for role, stream in (("peer", 1), ("target", 3), ("followup", 5)):
         request = next(row for row in requests if row["stream_id"] == stream)
         size = 26 if role == "target" and case in ("phase2", "phase2_allow") else 0
-        require(request.get("transaction_id") == ids[role] and request.get("path") == f"/{case}/{role}"
+        require(request.get("transaction_id") == ids[role] and request.get("path") == (target_path(case, lifecycle_run_id) if role == "target" else f"/{case}/{role}")
                 and request.get("body_bytes") == size and request.get("method") == ("POST" if size else "GET"),
                 "wire request entity/identity mismatch")
     bodies = wire.get("body_bytes", {})
@@ -325,12 +337,12 @@ def validate_case_action(case, wire, selected, barriers):
         require(selected["target"]["native"]["details"] == "msconnector-ext-proc-late-decision", "Strict native action correlation missing")
 
 
-def validate_case(case: str, wire: dict, access: list[dict], completion: list[dict], common: list[dict]) -> dict:
+def validate_case(case: str, wire: dict, access: list[dict], completion: list[dict], common: list[dict], lifecycle_run_id=None) -> dict:
     require(case in (*CASES, STRICT_CASE, *EXTRA_CASES), "unknown opt-in case")
     require(wire.get("alpn") == "h2" and wire.get("tls_verified") is True
             and wire.get("tls_version") == "TLSv1.3", "independent TLS/H2 proof missing")
-    ids = {role: f"envoy-h2-{case}-{role}" for role in ("peer", "target", "followup")}
-    validate_wire_request(case, wire, ids)
+    ids = {role: transaction_identifier(case, role, lifecycle_run_id) for role in ("peer", "target", "followup")}
+    validate_wire_request(case, wire, ids, lifecycle_run_id)
     validate_body_digests(case, wire)
     selected = select_native_records(case, access, completion, ids)
     validate_native_identity(case, wire, selected)
@@ -340,7 +352,7 @@ def validate_case(case: str, wire: dict, access: list[dict], completion: list[di
     return {"case_id": f"envoy_h2_{case}", "status": "PASS", "transactions": selected}
 
 
-def wait_target_completion(client, root, case):
+def wait_target_completion(client, root, case, lifecycle_run_id=None):
     deadline = time.monotonic() + 3
     while True:
         require(time.monotonic() < deadline, "target native cleanup did not finish while peer remained active")
@@ -348,25 +360,25 @@ def wait_target_completion(client, root, case):
             records = read_records(root / COMPLETION_LOG)
         except (FileNotFoundError, json.JSONDecodeError):
             records = []
-        target = [record for record in records if record.get("transaction_id") == f"envoy-h2-{case}-target"]
+        target = [record for record in records if record.get("transaction_id") == transaction_identifier(case, "target", lifecycle_run_id)]
         require(len(target) <= 1, "duplicate target cleanup")
         if target:
             break
         client.poll()
 
 
-def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str) -> None:
+def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str, lifecycle_run_id=None) -> None:
     for event in (fixture.peer_release, fixture.target_release, fixture.peer_started, fixture.target_paused):
         event.clear()
     client = WireClient(port, ca, root / f"wire-{case}.json")
     try:
-        client.request(1, f"/{case}/peer", f"envoy-h2-{case}-peer")
+        client.request(1, f"/{case}/peer", transaction_identifier(case, "peer", lifecycle_run_id))
         client.wait(lambda: client.bytes.get(1, 0) > 0 and fixture.peer_started.is_set())
         body = {
             "phase2": b"no-crs-request-body-marker",
             "phase2_allow": P2_ALLOW_BODY,
         }.get(case, b"")
-        client.request(3, f"/{case}/target", f"envoy-h2-{case}-target", body, case == "phase1")
+        client.request(3, target_path(case, lifecycle_run_id), transaction_identifier(case, "target", lifecycle_run_id), body, case == "phase1")
         if case in HELD_CASES:
             client.wait(lambda: client.bytes.get(3, 0) > 0 and fixture.target_paused.is_set())
             require(3 not in client.terminal and 1 not in client.terminal, "first byte/EOS barrier failed")
@@ -381,14 +393,14 @@ def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str) -> No
         if case != "client_cancel":
             client.wait(lambda: 3 in client.terminal)
         require(1 not in client.terminal, "held peer ended before target terminal")
-        wait_target_completion(client, root, case)
+        wait_target_completion(client, root, case, lifecycle_run_id)
         require(1 not in client.terminal and not fixture.peer_release.is_set(), "peer released before target cleanup")
-        client.records.append({"type": "native_completion_observed", "transaction_id": f"envoy-h2-{case}-target",
+        client.records.append({"type": "native_completion_observed", "transaction_id": transaction_identifier(case, "target", lifecycle_run_id),
                                "peer_held": True, "target_eos_held": not fixture.target_release.is_set(), "monotonic_ns": time.monotonic_ns()})
         fixture.target_release.set()
         fixture.peer_release.set()
         client.wait(lambda: 1 in client.terminal)
-        client.request(5, f"/{case}/followup", f"envoy-h2-{case}-followup")
+        client.request(5, f"/{case}/followup", transaction_identifier(case, "followup", lifecycle_run_id))
         client.wait(lambda: 5 in client.terminal)
     finally:
         fixture.target_release.set()
@@ -434,7 +446,10 @@ def parse_arguments():
     parser.add_argument("--framework-revision", required=True)
     parser.add_argument("--late-action-policy", choices=("off", "safe", "strict"), default="safe")
     parser.add_argument("--case", choices=(*CASES, STRICT_CASE, *EXTRA_CASES))
+    parser.add_argument("--lifecycle-run-id")
     args = parser.parse_args()
+    require(args.lifecycle_run_id is None or re.fullmatch(r"[A-Za-z0-9._-]{1,64}", args.lifecycle_run_id),
+            "invalid lifecycle run identity")
     cases = CASES
     if args.late_action_policy == "off":
         cases = ("phase4_off",)
@@ -576,18 +591,18 @@ def flush_native_writers(processes):
         require(process.returncode == 0, "host writer/shutdown failed")
 
 
-def collect_results(cases, root, access_log):
+def collect_results(cases, root, access_log, lifecycle_run_id=None):
     results = []
     access, completions, common = read_records(access_log), read_records(root / COMPLETION_LOG), read_records(root / "common.jsonl")
-    expected_ids = {f"envoy-h2-{case}-{role}" for case in cases for role in ("peer", "target", "followup")}
+    expected_ids = {transaction_identifier(case, role, lifecycle_run_id) for case in cases for role in ("peer", "target", "followup")}
     require(len(access) == len(completions) == len(expected_ids), "native result count mismatch")
     require({record.get("transaction_id") for record in access} == expected_ids, "foreign or missing native transaction")
     require({record.get("transaction_id") for record in completions} == expected_ids, "foreign or missing completion")
     require(all(record.get("transaction_id") in expected_ids for record in common), "foreign Common transaction")
     for case in cases:
         if case == "phase4_off":
-            validate_passive_sentinel(root, f"envoy-h2-{case}-target", case)
-        results.append(validate_case(case, load_json(read_text(root / f"wire-{case}.json")), access, completions, common))
+            validate_passive_sentinel(root, transaction_identifier(case, "target", lifecycle_run_id), case)
+        results.append(validate_case(case, load_json(read_text(root / f"wire-{case}.json")), access, completions, common, lifecycle_run_id))
     return results
 
 
@@ -656,6 +671,8 @@ def main() -> int:
     root = private_runtime_root(args.runtime_root)
     state = SimpleNamespace(processes=[], ports=[], fixture=None, thread=None)
     report = {"profile": "envoy-ext-proc-h2", "results": [], "status": "FAIL", "cleanup": "NOT_RUN"}
+    if args.lifecycle_run_id:
+        report["lifecycle_run_id"] = args.lifecycle_run_id
     try:
         env = prepare_environment(args, root, report)
         cert, key = prepare_tls(root)
@@ -666,10 +683,10 @@ def main() -> int:
         start_hosts(args, root, env, config, runtime, service_port, state.processes)
         wait_host_listener(listen, state.processes)
         for case in cases:
-            exercise(listen, cert, root, state.fixture, case)
+            exercise(listen, cert, root, state.fixture, case, args.lifecycle_run_id)
         # Reaping the actual host writers remains the native log-flush barrier.
         flush_native_writers(state.processes)
-        report["results"] = collect_results(cases, root, access_log)
+        report["results"] = collect_results(cases, root, access_log, args.lifecycle_run_id)
         report["status"] = "PASS"
         report["late_action_policy"] = args.late_action_policy
         report["artifact_hashes"] = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()

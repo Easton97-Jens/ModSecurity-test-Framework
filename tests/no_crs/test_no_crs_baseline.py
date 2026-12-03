@@ -1248,6 +1248,26 @@ class NoCrsBaselineTest(unittest.TestCase):
             ),
         )
 
+    def test_marker_split_case_chooses_event_with_split_and_eos(self) -> None:
+        case = next(
+            item for item in no_crs.catalog_cases(no_crs.load_catalog())
+            if item["case_id"] == "phase4_marker_split_across_chunks"
+        )
+        decision = self.phase4_event(
+            transaction_id="tx-split",
+            requested_action="deny",
+            actual_action="log_only",
+            late_intervention=True,
+            late_intervention_mode="safe",
+        )
+        eos_only = dict(decision, end_of_stream_evaluation=True)
+        split_eos = dict(eos_only, marker_split_across_chunks=True)
+        self.assertIs(
+            split_eos,
+            no_crs.event_for_case([decision, eos_only, split_eos], 1100301, case, ["tx-split"]),
+        )
+        self.assertFalse(no_crs.phase4_event_matches_outcome(eos_only, case["expected_result"]))
+
     def test_synchronized_upstream_emits_payload_free_barrier_evidence(self) -> None:
         with tempfile.TemporaryDirectory(prefix="first-byte-probe-") as temporary:
             root = Path(temporary)

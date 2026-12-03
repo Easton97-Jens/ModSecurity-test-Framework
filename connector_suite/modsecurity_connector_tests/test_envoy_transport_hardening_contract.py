@@ -297,6 +297,84 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 helper.runtime_artifact(root, escaped_parent / "probe.json", "probe evidence output")
 
+    def test_phase1_probes_bind_distinct_catalog_cases_to_their_raw_transactions(self) -> None:
+        helper = load_helper()
+        probes = (
+            ("/no-crs/alternative-status", "deny_with_alternative_status", "alternative", 429),
+            ("/no-crs/redirect", "redirect_if_supported", "redirect", 302),
+            ("/no-crs/headers/case", "case_insensitive_header_name", "case", 403),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            events = root / "events.jsonl"
+            events.write_text(
+                "".join(json.dumps({"transaction_id": request_id}) + "\n"
+                        for _, _, request_id, _ in probes),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"COMMON_EVENT_LOG_PATH": str(events)}):
+                for path, case_id, request_id, status in probes:
+                    with self.subTest(case_id=case_id):
+                        observation = {
+                            "request_id": request_id, "run_id": "phase1-probe-test",
+                            "source_revision": "a" * 40, "actual_status": status,
+                        }
+                        helper._probe_observation_identity(
+                            root, "https://127.0.0.1:18080" + path, observation,
+                        )
+                        self.assertEqual(observation["case_id"], case_id)
+                        self.assertEqual(observation["transaction_ids"], [request_id])
+                        self.assertTrue(observation["promotion_allowed"])
+                        self.assertEqual(observation["decision_log_path"], str(events))
+                observation = {
+                    "request_id": "absent", "run_id": "phase1-probe-test",
+                    "source_revision": "a" * 40, "actual_status": 429,
+                }
+                helper._probe_observation_identity(
+                    root, "https://127.0.0.1:18080/no-crs/alternative-status", observation,
+                )
+                self.assertFalse(observation["promotion_allowed"])
+                self.assertNotIn("transaction_ids", observation)
+
+    def test_probe_preserves_explicit_header_case_on_the_tls_wire(self) -> None:
+        helper = load_helper()
+        received_names = []
+
+        class HeaderCaseHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                received_names.extend(name for name, _ in self.headers.raw_items())
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, _format, *args):
+                pass
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), HeaderCaseHandler)
+            certificate = configure_loopback_tls(server, root)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                helper.probe(
+                    str(root), str(certificate),
+                    f"https://127.0.0.1:{server.server_port}/no-crs/headers/case",
+                    ["x-modsec-smoke: block", "X-Request-Id: case-probe"],
+                    "GET", None, False, preserve_header_case=True,
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
+            self.assertIn("x-modsec-smoke", received_names)
+            self.assertNotIn("X-Modsec-Smoke", received_names)
+            observations = [json.loads(row) for row in
+                            (root / "probe-observations.jsonl").read_text().splitlines()]
+            self.assertEqual(len(observations), 1)
+            self.assertEqual(observations[0]["actual_status"], 403)
+            self.assertEqual(observations[0]["case_id"], "case_insensitive_header_name")
+
     def test_probe_rejects_a_forbidden_response_header_without_retaining_its_value(self) -> None:
         helper = load_helper()
         with tempfile.TemporaryDirectory() as temporary:
@@ -505,7 +583,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             thread.join(timeout=2)
 
         source = HELPER_PATH.read_text(encoding="utf-8")
-        self.assertIn('else b"p4-safe-response-msconnector-p4-safe"', source)
+        self.assertIn('later_chunk = b"p4-safe-response-msconnector-p4-safe"', source)
         self.assertNotIn('later_chunk = b"no-crs-response-body-marker\\n"', source)
         self.assertEqual(
             source.count('self.send_header("content-type", TEXT_PLAIN_CONTENT_TYPE)'), 3,
@@ -610,6 +688,12 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             thread.join(timeout=2)
 
     def test_phase4_barrier_confirms_first_byte_before_upstream_eos(self) -> None:
+        self.check_phase4_barrier("vectors")
+
+    def test_baseline_phase4_marker_spans_the_paused_response_chunks(self) -> None:
+        self.check_phase4_barrier("baseline")
+
+    def check_phase4_barrier(self, fixture_profile: str) -> None:
         helper = load_helper()
         with tempfile.TemporaryDirectory() as temporary:
             barrier_dir = Path(temporary) / "phase4-barrier"
@@ -620,6 +704,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
 
             BarrierHandler.phase4_barrier_dir = barrier_dir
             BarrierHandler.runtime_root = root
+            BarrierHandler.fixture_profile = fixture_profile
             server = helper.Phase4TrackingHTTPServer(("127.0.0.1", 0), BarrierHandler)
             certificate = configure_loopback_tls(server, root)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -634,6 +719,7 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
                     ["X-Request-Id: phase4-first-byte-test"],
                     str(barrier_dir),
                     2.0,
+                    fixture_profile,
                 )
             finally:
                 server.shutdown()
@@ -650,6 +736,18 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             self.assertFalse(observation["upstream_response_finished_at_first_byte"])
             self.assertTrue(observation["upstream_eos_sent_after_release"])
             self.assertFalse(observation["body_payload_persisted"])
+            if fixture_profile == "baseline":
+                self.assertEqual(observation["request_id"], "phase4-first-byte-test")
+                self.assertTrue(observation["marker_split_across_chunks"])
+                self.assertTrue(observation["response_body_completed"])
+                self.assertEqual(observation["first_chunk_size"], 16)
+                self.assertEqual(observation["response_bytes"], 27)
+                self.assertEqual(
+                    observation["response_sha256"],
+                    "b186cc3103543b398e617165a51528ccae430b063105434b29a0b01aea28c9ee",
+                )
+            else:
+                self.assertNotIn("marker_split_across_chunks", observation)
 
             paused = json.loads((barrier_dir / "upstream-paused.json").read_text(encoding="utf-8"))
             completed = json.loads(
@@ -661,6 +759,77 @@ class EnvoyTransportHardeningContractTest(unittest.TestCase):
             self.assertNotIn("no-crs-response-body-marker", json.dumps(observation))
             self.assertNotIn("no-crs-response-body-marker", json.dumps(paused))
             self.assertNotIn("no-crs-response-body-marker", json.dumps(completed))
+
+    def test_phase4_split_evidence_requires_its_native_completion(self) -> None:
+        helper = load_helper()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            observation_path = root / "observation.json"
+            events = root / "events.jsonl"
+            completion = root / "completion.jsonl"
+            transaction = "split-response"
+            observation = {
+                "schema_version": 1, "evidence_type": "envoy_phase4_first_byte_observation",
+                "http_status": 200, "request_id": transaction, "client_first_byte_received": True,
+                "first_byte_before_response_end": True, "first_chunk_size": 16,
+                "upstream_paused": True, "upstream_eos_sent_at_first_byte": False,
+                "upstream_response_finished_at_first_byte": False, "upstream_eos_sent_after_release": True,
+                "marker_split_across_chunks": True, "response_body_completed": True, "response_bytes": 27,
+                "response_sha256": "b186cc3103543b398e617165a51528ccae430b063105434b29a0b01aea28c9ee",
+                "body_payload_persisted": False, "transport_protocol": "http1", "outcome": "PASS",
+            }
+            native = {
+                "connector": "envoy", "integration_mode": "ext_proc", "event": "phase4_intervention",
+                "transaction_id": transaction, "rule_id": "1100301", "phase": "response_body",
+                "requested_action": "deny", "actual_action": "log_only", "late_intervention": True,
+                "late_intervention_mode": "safe", "headers_sent": True, "body_started": True,
+                "response_committed": True, "connection_aborted": False, "transport_result": "log_only",
+                "http_status": 403, "original_http_status": 200, "visible_http_status": 200,
+                "body_bytes_seen": 27, "body_bytes_inspected": 27,
+            }
+            completed = {
+                "event": "ext_proc_stream_complete", "integration_mode": "ext_proc",
+                "transaction_id": transaction, "evaluation_mode": "common_libmodsecurity_nonpromoted",
+                "rule_evaluation": "libmodsecurity", "late_action": "log_only",
+                "close_reason": "response_end_of_stream", "response_body_bytes": 27,
+                "response_body_chunks": 3,
+            }
+
+            def write_evidence(observed=observation, source=native, finished=None):
+                observation_path.write_text(json.dumps(observed))
+                events.write_text(json.dumps(source) + "\n")
+                rows = [completed] if finished is None else finished
+                completion.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                return helper.write_phase4_first_byte_evidence(
+                    runtime_root=str(root), event_log=str(events), observation_path=str(observation_path),
+                    transaction_id=transaction, fixture_profile="baseline",
+                    completion_log=str(completion), run_id="split-test",
+                )
+
+            self.assertTrue(write_evidence()["event_appended"])
+            barrier = json.loads(events.read_text().splitlines()[-1])
+            self.assertTrue(barrier["marker_split_across_chunks"])
+            self.assertTrue(barrier["eos_seen"])
+            self.assertEqual(barrier["body_bytes_inspected"], 27)
+            for observed in (
+                {**observation, "request_id": "other"},
+                {**observation, "response_body_completed": False},
+                {**observation, "response_bytes": 28},
+                {**observation, "response_sha256": "0" * 64},
+            ):
+                with self.subTest(observed=observed), self.assertRaises(ValueError):
+                    write_evidence(observed=observed)
+            for rows in (
+                [],
+                [completed, completed],
+                [{**completed, "transaction_id": "other"}],
+                [{**completed, "response_body_chunks": 1}],
+                [{**completed, "close_reason": "grpc_context_canceled_unattributed"}],
+            ):
+                with self.subTest(rows=rows), self.assertRaises(ValueError):
+                    write_evidence(finished=rows)
+            with self.assertRaisesRegex(ValueError, "body counters"):
+                write_evidence(source={**native, "body_bytes_inspected": 15})
 
     def test_phase4_lifecycle_waits_for_exceptional_handler_exit(self) -> None:
         helper = load_helper()

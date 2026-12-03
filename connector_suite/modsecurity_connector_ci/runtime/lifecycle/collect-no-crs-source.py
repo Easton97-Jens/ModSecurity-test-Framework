@@ -36,6 +36,7 @@ from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import (
 )
 
 
+TRANSACTION_ID_PATTERN = r"[A-Za-z0-9._-]{1,127}"
 CORE_CASES = {"allow_without_marker": 200, "deny_header_marker_403": 403}
 CONFIGTEST_RECEIPT_FIELDS = {
     "schema_version", "case_id", "connector", "operation", "run_id", "integration_mode",
@@ -276,6 +277,7 @@ APPROVED_RAW_EVENT_KEYS = {
     "event_truncated",
     "eos_seen",
     "end_of_stream_evaluation",
+    "marker_split_across_chunks",
     "evaluation_mode",
     "expected_status",
     "headers_sent",
@@ -425,7 +427,7 @@ BOOLEAN_METADATA_FIELDS = {
     "truncated", "late_intervention", "headers_sent", "body_started",
     "connection_aborted", "connection_reused", "quic_connection_id_present",
     "fallback_used", "stream_reset", "client_disconnected", "upstream_disconnected",
-    "cancelled", "eos_seen", "end_of_stream_evaluation", "host_survived",
+    "cancelled", "eos_seen", "end_of_stream_evaluation", "marker_split_across_chunks", "host_survived",
     "transaction_started", "transaction_finished", "transaction_destroyed",
     "request_body_finished", "response_body_finished", "intentional_abort",
     "client_disconnect", "upstream_disconnect", "timeout", "response_committed",
@@ -961,6 +963,7 @@ def sanitized_event(record: dict[str, Any]) -> dict[str, Any]:
         "cleanup_reason": ("cleanup_reason",),
         "eos_seen": ("eos_seen",),
         "end_of_stream_evaluation": ("end_of_stream_evaluation",),
+        "marker_split_across_chunks": ("marker_split_across_chunks",),
         "client_result": ("client_result",),
         "host_survived": ("host_survived",),
         "followup_request_result": ("followup_request_result",),
@@ -2169,7 +2172,7 @@ def bind_native_htx_phase3_summary_identity(
     if (
         summary.get("integration_mode") != "native-htx-filter"
         or not isinstance(transaction_id, str)
-        or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
+        or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction_id)
     ):
         raise ValueError("selected native HTX summary requires its native transaction identity")
     record["transaction_ids"] = [transaction_id]
@@ -2249,7 +2252,7 @@ def haproxy_safe_p4_summary_alias(
     transaction_id = decision["transaction_id"]
     if (decision["run_id"] != expected_run_id
             or not isinstance(transaction_id, str)
-            or re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id) is None):
+            or re.fullmatch(TRANSACTION_ID_PATTERN, transaction_id) is None):
         return None
     return {**safe[0], "case_id": "phase4_deny_after_commit_log_only",
             "transaction_ids": [transaction_id],
@@ -2442,6 +2445,131 @@ def source_objects_from_arguments(args: argparse.Namespace) -> list[dict[str, An
     return objects
 
 
+def _verified_envoy_ext_proc_summary(
+    objects: list[dict[str, Any]], evidence: dict[str, Any],
+) -> dict[str, Any] | None:
+    if evidence["event_metadata_verified"] is not True:
+        return None
+    summaries = [
+        row for row in objects
+        if row.get("connector") == "envoy" and row.get("integration_mode") == "ext_proc"
+        and row.get("status") == row.get("cleanup_status") == "PASS"
+        and row.get("processes_stopped") == "yes"
+        and row.get("run_id") and row.get("source_revision")
+        and row.get("probe_observations_path")
+    ]
+    return summaries[0] if len(summaries) == 1 else None
+
+
+def _envoy_ext_proc_client_matches(
+    prefix: str,
+    cases: list[dict[str, Any]],
+    matching: list[dict[str, Any]],
+    summary: dict[str, Any],
+    transaction: str,
+    expected: dict[str, Any],
+) -> list[dict[str, Any]]:
+    run_id = summary["run_id"]
+    status = expected["visible_http_status"]
+    if prefix == "phase3_deny":
+        return [
+            row for row in cases
+            if row.get("case_id") == "deny_response_header_marker_403"
+            and row.get("request_id") == transaction and row.get("transaction_ids") == [transaction]
+            and row.get("run_id") == run_id and row.get("source_revision") == summary["source_revision"]
+            and row.get("status") == "PASS" and row.get("promotion_allowed") is True
+            and row.get("event_metadata_verified") is True
+            and row.get("live_executed") is True and row.get("actual_status") == status
+        ]
+    return [
+        event for event in matching
+        if event.get("event") == "phase4_first_byte_barrier"
+        and event.get("run_id") == run_id and event.get("rule_id") == expected["rule_id"]
+        and event.get("first_byte_before_response_end") is True
+        and event.get("eos_seen") is True and event.get("visible_http_status") == status
+    ]
+
+
+def envoy_ext_proc_outcome_cases(
+    objects: list[dict[str, Any]],
+    cases: list[dict[str, Any]],
+    evidence: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Bind the existing Envoy client probes to their exact host interventions."""
+    summary = _verified_envoy_ext_proc_summary(objects, evidence)
+    if summary is None:
+        return []
+    run_id = summary["run_id"]
+    mode = summary["integration_mode"]
+    existing_ids = {row["case_id"] for row in cases}
+    records = evidence["records"]
+    phase3 = {
+        "event": "phase3_intervention", "phase": 3, "rule_id": 1100201,
+        "http_status": 403, "original_http_status": 200, "visible_http_status": 403,
+        "requested_action": "deny", "actual_action": "deny", "headers_sent": False,
+        "response_committed": False, "connection_aborted": False,
+        "transport_result": "http_status",
+    }
+    phase4 = {
+        "event": "phase4_intervention", "phase": 4, "rule_id": 1100301,
+        "http_status": 403, "original_http_status": 200, "visible_http_status": 200,
+        "requested_action": "deny", "actual_action": "log_only", "headers_sent": True,
+        "response_committed": True, "connection_aborted": False,
+        "late_intervention": True, "late_intervention_mode": "safe",
+        "transport_result": "log_only",
+    }
+    outcomes = (
+        ("phase3_deny_before_commit", "phase3_deny", 403, phase3),
+        ("phase4_deny_after_commit_log_only", "phase4_safe", 200, phase4),
+    )
+    observations = []
+    for case_id, prefix, status, expected in outcomes:
+        transaction = summary.get(prefix + "_transaction_id")
+        if (
+            case_id in existing_ids
+            or not isinstance(transaction, str)
+            or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction)
+            or scalar_int(summary.get(prefix + "_status")) != status
+        ):
+            continue
+        matching = [
+            event for event in records
+            if event.get("connector") == "envoy" and event.get("integration_mode") == mode
+            and event.get("run_id") in (None, run_id)
+            and event.get("transaction_id") == transaction
+        ]
+        interventions = [event for event in matching if event.get("event") == expected["event"]]
+        if len(interventions) != 1 or any(interventions[0].get(key) != value
+                                         for key, value in expected.items()):
+            continue
+        client_matches = _envoy_ext_proc_client_matches(
+            prefix, cases, matching, summary, transaction, expected,
+        )
+        if len(client_matches) != 1:
+            continue
+        observations.append({
+            "case_id": case_id, "status": "PASS", "actual_status": status,
+            "live_executed": True, "run_id": run_id, "integration_mode": mode,
+            "source_revision": summary["source_revision"],
+            "observed_rule_ids": [expected["rule_id"]], "transaction_ids": [transaction],
+            "event_metadata_verified": True, "promotion_allowed": False,
+            "reason": "reused Envoy client observation and matching native intervention",
+        })
+        if (
+            prefix == "phase4_safe"
+            and "phase4_marker_split_across_chunks" not in existing_ids
+            and scalar_int(summary.get("phase4_marker_split_across_chunks_status")) == status
+            and client_matches[0].get("marker_split_across_chunks") is True
+            and client_matches[0].get("end_of_stream_evaluation") is True
+        ):
+            observations.append({
+                **observations[-1],
+                "case_id": "phase4_marker_split_across_chunks",
+                "reason": "observed split marker, paused client barrier and matched native P4 decision",
+            })
+    return observations
+
+
 def collector_cases_and_events(
     args: argparse.Namespace, source_root: Path, objects: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[Path], list[Path]]:
@@ -2487,6 +2615,8 @@ def collector_cases_and_events(
         if any(path == native_root or native_root in path.parents
                for path in [*source_events, *consumed_event_paths]):
             raise ValueError('native bundle raw events cannot enter generic collection or scrubbing')
+    if args.connector == "envoy":
+        cases.extend(envoy_ext_proc_outcome_cases(objects, cases, events))
     return (
         unique_case_observations(cases),
         events,

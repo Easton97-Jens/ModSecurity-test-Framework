@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "205d9be4bd2b1742ca63dd4ec78c9e156b62238bd67774e1d1d5e8c6ffd59864",
+  "inventory_sha256": "08473cb8f5420d28ea9b8089bafc294cc3b7d23c0ca595728165db44604ad8e1",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9174,
+  "on_demand_definition_count": 9189,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4994,6 +4994,8 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_explicit_terminal_statuses_keep_their_existing_precedence",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_strict_abort_case_rejects_later_technical_failures",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_rule_engine_summary_keeps_explicit_case_evidence",
+        "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_envoy_outcomes_require_client_run_and_native_intervention",
+        "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_envoy_phase3_status_reuse_requires_the_host_intervention",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_selected_native_htx_phase3_summary_requires_its_own_identity",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_lowercase_header_normalization_rejects_foreign_rule_or_transaction",
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_selected_native_htx_phase3_binds_before_exact_status_reuse",
@@ -5039,7 +5041,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_first_byte_log_stays_under_connector_run_root"
       ],
       "source": "tests/test_collect_no_crs_source.py",
-      "source_sha256": "f1df924f525641145ea3494a02c99ee747789d7549f18185e8f0eb23fd14ad9c"
+      "source_sha256": "2788e3ba48c01e57076476c2dfed46438e20aab5fe2e1b650641fd45c3bd66ab"
     },
     {
       "contains_selected_definitions": [],
@@ -5313,6 +5315,18 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_exact_fixture_requests_are_required",
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyH1Phase1AuditTests.test_header_and_body_sections_are_rejected",
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyPhase1DispatchTests.test_h2_phase1_keeps_the_h2_bundle",
+        "modsecurity_connector_tests.test_envoy_h1_phase1_lifecycle.EnvoyProvisionedHostTests.test_only_the_provisioned_host_is_selected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
+      "source_sha256": "64af26f2e0110d07b475e040e8b910b132a90b8f75b42f3c804f3fa9024422c8"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_upstream_reads_legitimate_streamed_and_buffered_entities",
@@ -5335,6 +5349,18 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
       "source_sha256": "6f7b39ccaab5b2e15c1c7d811e3d0d60f374cf5f9ab08fe751823ea31dd24178"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h2_lifecycle_evidence.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h2_lifecycle_evidence.EnvoyH2LifecycleEvidenceTests.test_scoped_run_reopens_native_join_and_returns_original_bytes",
+        "modsecurity_connector_tests.test_envoy_h2_lifecycle_evidence.EnvoyH2LifecycleEvidenceTests.test_seal_rejects_mutation_and_wrong_run_or_source",
+        "modsecurity_connector_tests.test_envoy_h2_lifecycle_evidence.EnvoyH2LifecycleEvidenceTests.test_cleanup_and_duplicate_decision_fail_even_with_resealed_bytes",
+        "modsecurity_connector_tests.test_envoy_h2_lifecycle_evidence.EnvoyH2LifecycleEvidenceTests.test_symlink_leaf_is_rejected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h2_lifecycle_evidence.py",
+      "source_sha256": "c0c06445f312a5b0d3fac044795747f801169ce0f18df237d865155dbe93121c"
     },
     {
       "contains_selected_definitions": [],
@@ -5393,6 +5419,8 @@
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_client_cancel_waits_for_one_real_body_byte_then_closes",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_client_cancel_rejects_non_ascii_wire_headers",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_requires_verified_loopback_tls_and_root_confined_evidence",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase1_probes_bind_distinct_catalog_cases_to_their_raw_transactions",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_preserves_explicit_header_case_on_the_tls_wire",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_rejects_a_forbidden_response_header_without_retaining_its_value",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_requires_exact_response_header_without_retaining_its_value",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_rejects_duplicate_required_response_header_without_retaining_values",
@@ -5402,6 +5430,8 @@
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_response_phase_smoke_target_selects_companion_rules_without_changing_default",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_response_phase_fixture_matches_companion_p3_and_p4_rules_only",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_barrier_confirms_first_byte_before_upstream_eos",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_baseline_phase4_marker_spans_the_paused_response_chunks",
+        "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_split_evidence_requires_its_native_completion",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_lifecycle_waits_for_exceptional_handler_exit",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_phase4_first_byte_evidence_binds_to_the_common_safe_event",
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_baseline_phase4_first_byte_evidence_binds_to_its_actual_rule",
@@ -5418,7 +5448,7 @@
         "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_runtime_uses_an_unambiguous_allow_transaction"
       ],
       "source": "tests/test_envoy_transport_hardening_contract.py",
-      "source_sha256": "15e2736e31e10307ce59a76d987520c3f09e10d03fca9b7460fdae30ce0e9708"
+      "source_sha256": "8c44a2da1527d13f95875f7a876dc82937e6eaf2250f0e8316dc90ef16f9307d"
     },
     {
       "contains_selected_definitions": [],
@@ -14938,6 +14968,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_full_lifecycle_first_byte_proof_requires_a_causal_barrier_event",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_first_byte_cases_choose_the_barrier_event_after_an_ordinary_phase4_event",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_end_of_stream_case_chooses_the_causal_eos_event",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_marker_split_case_chooses_event_with_split_and_eos",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_synchronized_upstream_emits_payload_free_barrier_evidence",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_synthetic_first_byte_evidence_cannot_promote_cases",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_control_file_port_validation_prevents_invalid_loopback_connections",
@@ -15011,7 +15042,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "1923baf8101c53624bcbf531a882b25e1a6b9de060998792ac3b86cb802a615e"
+      "source_sha256": "3767f96ac7b300dd7f1e2afa0f920e737abce68b5c6fa1c2572552526b7870f1"
     },
     {
       "contains_selected_definitions": [

@@ -552,7 +552,7 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
             FULL_LIFECYCLE_STAGE_REASON="native HTX host runs real libmodsecurity P1--P4 with a host-buffered P2 classification, end-of-stream Phase-4 evaluation, and a safe HTTP/1.1 first-byte barrier"
             ;;
         envoy)
-            FULL_LIFECYCLE_STAGE_REASON="native ext_proc host streams through Common/libmodsecurity with P1/P2/P3 and safe P4 host outcomes; strict post-commit reset remains not executed"
+            FULL_LIFECYCLE_STAGE_REASON="native ext_proc baseline covers P1 through P4; additional transport and lifecycle cases require their own reopened host observations"
             ;;
         traefik)
             FULL_LIFECYCLE_STAGE_REASON="native Traefik middleware reaches a persistent local Common/libmodsecurity UDS service with P1/P2/P3 and safe P4 host outcomes; strict post-commit reset remains not executed"
@@ -1366,6 +1366,23 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ] && [ "$stage_rc" -eq 0 ]; the
     done
 fi
 
+envoy_protocol_results=
+if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE" = envoy:full_lifecycle:ext_proc ] &&
+    [ "$cleanup_status" = passed ] &&
+    [ -x "$host_binary" ] && [ -x "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" ]; then
+    envoy_protocol_root=$RAW_DIR/envoy-protocol
+    parent_revision=$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)
+    framework_revision=$(git -C "$FRAMEWORK_ROOT" rev-parse HEAD)
+    "$PYTHON" -P "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-envoy-protocol-cases.py" \
+        --connector-root "$CONNECTOR_ROOT" --framework-root "$FRAMEWORK_ROOT" \
+        --runtime-root "$envoy_protocol_root" --envoy "$host_binary" \
+        --service "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" \
+        --rules "$NO_CRS_RULES_FILE" --plan "$PLAN" --run-id "$NO_CRS_RUN_ID" \
+        --parent-revision "$parent_revision" --framework-revision "$framework_revision"
+    envoy_protocol_results=$envoy_protocol_root/results.jsonl
+    ended_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+fi
+
 set -- \
     finalize \
     --run-dir "$RUN_DIR" \
@@ -1381,6 +1398,9 @@ set -- \
     --libmodsecurity-version "$libmodsecurity_version" \
     --started-at "$started_at" \
     --ended-at "$ended_at"
+if [ -n "$envoy_protocol_results" ]; then
+    set -- "$@" --source-results-jsonl "$envoy_protocol_results"
+fi
 if [ "$five_connector_profile_enabled" -eq 1 ]; then
     set -- "$@" --source-log "five_connector_profile_receipt=$FIVE_CONNECTOR_PROFILE_RECEIPT"
 fi
