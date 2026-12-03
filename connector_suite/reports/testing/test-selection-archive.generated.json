@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "6200e734b9770e132c58f63ad440745db2565d13650c8e22c9cde54ef4194af4",
+  "inventory_sha256": "9f358610f41b860d866639ea6a059683020f7c76df5812e5da658d2ff690166f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -15924,10 +15924,10 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.WorkflowMappingValueRegressionTests.test_advanced_mapping_values_are_rejected_without_rejecting_long_comments",
         "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.GeneratedReportPathRedactionRegressionTests.test_home_root_paths_use_one_portable_reference",
-        "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.CommonShellStatusRegressionTests.test_modsecurity_git_wrapper_propagates_stubbed_statuses"
+        "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.CommonShellStatusRegressionTests.test_modsecurity_git_wrapper_ignores_caller_git_function"
       ],
       "source": "framework/tests/security_regression/test_sonarcloud_utility_wave_regressions.py",
-      "source_sha256": "24177d34cdf1b54a6c3f9f16d75905d7b4d2e6b7359f0c825134c5003d7d3802"
+      "source_sha256": "03605e4ec2d559dc2f6847b2eb9d0129487710466a6aebedf0122d97a4e7c246"
     },
     {
       "contains_selected_definitions": [],
