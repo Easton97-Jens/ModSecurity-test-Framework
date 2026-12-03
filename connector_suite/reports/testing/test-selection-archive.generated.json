@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ec5e891c7d289f0073e0ab00aefb3a0ce02f390b0ca69c12357ca2aadaa21316",
+  "inventory_sha256": "5301d22ba66734f40a02b314c803deebf5b431aecdd30f53f1165f5e7f215e56",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1020,6 +1020,21 @@
       "framework_path": "connector_suite/fuzz/common_http_headers_fuzz.c",
       "source": "fuzz/common_http_headers_fuzz.c",
       "source_sha256": "43d0d1218380030e2202910b163ef443d8d2c68a57025adae3115a18e5c13be1"
+    },
+    {
+      "framework_path": "connector_suite/fuzz/haproxy_spop_payload_fuzz.c",
+      "source": "framework/connector_suite/fuzz/haproxy_spop_payload_fuzz.c",
+      "source_sha256": "ec30050c4b797d5cec4f26d6e925a830d752afcf558495cf9fdeef714cddbb1f"
+    },
+    {
+      "framework_path": "connector_suite/fuzz/http_authorization_request_fuzz.c",
+      "source": "framework/connector_suite/fuzz/http_authorization_request_fuzz.c",
+      "source_sha256": "9fcf53dac06352687e718fd233641606508c62463c75fbdae3625cee9d933d83"
+    },
+    {
+      "framework_path": "connector_suite/fuzz/traefik_engine_protocol_fuzz.c",
+      "source": "framework/connector_suite/fuzz/traefik_engine_protocol_fuzz.c",
+      "source_sha256": "fccb8cad22c3273d934a35d04c268e6be227e5093741d4c76be63ede639caaa9"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/common/http_authorization_service_timeout_smoke.c",

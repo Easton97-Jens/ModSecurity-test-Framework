@@ -603,6 +603,22 @@ def compile_unit(
             ):
                 runtime = capture.product / "common/runtime/msconnector_runtime.c"
                 arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
+            parser_fuzz = {
+                "http_authorization_request_fuzz.c": (
+                    "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
+                "traefik_engine_protocol_fuzz.c": (
+                    "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
+                    "traefik_engine_service_main_unused"),
+                "haproxy_spop_payload_fuzz.c": (
+                    "SPOP_SOURCE", "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+                    "haproxy_spoa_runtime_main_unused"),
+            }.get(source.name) if source.parent == capture.suite / "fuzz" else None
+            if parser_fuzz is not None:
+                macro, product_source, renamed_main = parser_fuzz
+                defines = [f'-D{macro}="{capture.product / product_source}"']
+                if renamed_main is not None:
+                    defines.append(f"-Dmain={renamed_main}")
+                arguments[:0] = defines
             if (
                 source
                 == capture.suite
