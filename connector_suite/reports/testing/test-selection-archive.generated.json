@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8951,
+  "on_demand_definition_count": 8957,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6898,10 +6898,16 @@
         "modsecurity_connector_tests.test_hostruntime_record.HostRuntimeRecordTest.test_manifest_projection_rejects_artifact_outside_run_directory",
         "modsecurity_connector_tests.test_hostruntime_record.HostRuntimeRecordTest.test_manifest_projection_rejects_symlink_and_nonregular_artifacts",
         "modsecurity_connector_tests.test_hostruntime_record.HostRuntimeRecordTest.test_manifest_projection_rejects_hash_mismatch",
-        "modsecurity_connector_tests.test_hostruntime_record.HostRuntimeRecordTest.test_manifest_projection_rejects_stale_result_checksum_before_mutation"
+        "modsecurity_connector_tests.test_hostruntime_record.HostRuntimeRecordTest.test_manifest_projection_rejects_stale_result_checksum_before_mutation",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_canonical_case_projects_each_dimension_with_its_scope",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_missing_duplicate_foreign_and_nonlive_records_stay_blocked",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_original_artifact_mutations_and_rehashed_invalid_cleanup_stay_blocked",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_manifest_case_result_binding_is_required",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_incomplete_fail_and_malformed_targets_preserve_blocked_projection",
+        "modsecurity_connector_tests.test_hostruntime_record.NginxHostRuntimeRecordTest.test_explicit_incomplete_evidence_and_unqualified_profiles_keep_existing_behavior"
       ],
       "source": "tests/test_hostruntime_record.py",
-      "source_sha256": "3910b7a708695b6e7febf1ca24f539b8770de2bac3ee2865adcd2f08150c2e3f"
+      "source_sha256": "1450eb4972667f1a1f5ca0555985b4c422fc530e1cf49fde4f2f8f03876d9e8b"
     },
     {
       "contains_selected_definitions": [],
