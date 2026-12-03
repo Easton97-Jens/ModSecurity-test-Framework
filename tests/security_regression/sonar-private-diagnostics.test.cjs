@@ -102,9 +102,9 @@ test('Framework original arguments accept; scope injection rejects', () => {
   const expected = args + ' -Dsonar.log.level=DEBUG -Dsonar.verbose=true';
   assert.equal(api.validateArguments(args, '/private', revision), expected);
   const env = {'INPUT_OWNER-MODE': 'framework', GITHUB_REPOSITORY: 'Easton97-Jens/ModSecurity-test-Framework',
-    CONNECTOR_REVISION: '361cdfca9b96a093cd7dbe2474de2b18ba26b199', SONAR_USER_HOME: '/private/framework-sonar-cache', INPUT_ARGS: args};
+    CONNECTOR_REVISION: 'd4d06a833d710fc15ebf01095945474f8bd49864', SONAR_USER_HOME: '/private/framework-sonar-cache', INPUT_ARGS: args};
   assert.equal(api.profileArguments(env, '/private', revision).args, expected);
-  for (const fixture of ['eef14ff1a99fb3d18e05f991d581115581861731', 'ad4b6b62073a647a1d9497525224836b8f06affa', 'cfd5e49cada3fc793ef50993147e3796a0907443', 'master', 'a'.repeat(40)]) {
+  for (const fixture of ['5e74f798601182d689e8b6c8567a299b155222b2', '361cdfca9b96a093cd7dbe2474de2b18ba26b199', 'eef14ff1a99fb3d18e05f991d581115581861731', 'ad4b6b62073a647a1d9497525224836b8f06affa', 'cfd5e49cada3fc793ef50993147e3796a0907443', 'master', 'a'.repeat(40)]) {
     assert.throws(() => api.profileArguments({...env, CONNECTOR_REVISION: fixture}, '/private', revision));
   }
   for (const bad of [args + ' -Dsonar.exclusions=**', args.replace(revision, 'master'), args.replace('compile_commands.json', 'partial.json'),
