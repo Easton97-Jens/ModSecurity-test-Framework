@@ -1377,7 +1377,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 8951,
+  "on_demand_definition_count": 8989,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2252,6 +2252,36 @@
       ],
       "source": "connectors/lighttpd/tests/test_response_splice_hook.py",
       "source_sha256": "0d169db4d28912b413c3ae705551933c0a2769dc8dacf489109ab6b958c3e555"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/lighttpd/tests/test_stock_artifact_review.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_export_is_review_material_and_cannot_be_used_as_attestation",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_stale_parent_manifest_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_stale_framework_manifest_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_sidecar_digest_tampering_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_sdk_digest_tampering_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_source_digest_tampering_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_source_change_during_review_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_clean_pair_change_during_review_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_missing_manifest_field_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_symlink_artifact_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_writable_artifact_ancestry_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_hardlinked_inputs_are_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_interrupted_export_is_incomplete_without_final_marker",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_completed_package_tampering_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_truncated_completion_marker_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_cannot_overlap_artifact_root",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_host_provenance_tampering_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_sdk_symlink_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_cannot_overwrite_existing_directory",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_traversal_and_unsafe_leaf_are_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.StockArtifactReviewTest.test_output_parent_swap_is_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_artifact_review.CleanPairTest.test_dirty_and_mismatched_checkouts_are_rejected"
+      ],
+      "source": "framework/connector_suite/adapters/lighttpd/tests/test_stock_artifact_review.py",
+      "source_sha256": "e45f2322b140299d6007d64a6e6a65c1b0c3ed4915aaa50097cb9962e3865fcb"
     },
     {
       "contains_selected_definitions": [],
@@ -10037,6 +10067,30 @@
       ],
       "source": "tests/test_p1_p4_vector_catalog.py",
       "source_sha256": "6e531c3b62ea30ad221f740c97bc6c718041382587bf26478242cf99259c5399"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_patched_lighttpd_artifact_handoff.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_valid_native_manifest_snapshot_is_diagnostic_and_never_starts_host",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_stale_parent_and_framework_revisions_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_parent_gitlink_mismatch_is_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_dirty_source_is_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_nested_source_roots_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_artifact_digest_tamper_is_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_selected_sdk_digest_is_required_and_checked",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_symlink_ancestor_is_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_symlink_and_hardlink_artifacts_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_writable_ancestry_and_special_permissions_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_manifest_duplicate_missing_and_abi_changes_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_wrong_sdk_directory_or_escaped_native_paths_are_rejected",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_oversized_manifest_is_rejected_before_parse",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_output_must_be_new_private_and_outside_input_roots",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_parent_descriptor_walk_rejects_traversal",
+        "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_output_parent_swap_is_rejected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_patched_lighttpd_artifact_handoff.py",
+      "source_sha256": "233077e7e9b7e29de5ba96dc81205075931453e61ea90e1841f6d0f421d2a3ff"
     },
     {
       "contains_selected_definitions": [],

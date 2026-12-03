@@ -28,15 +28,15 @@ Ein automatisches Ausstellen der Betreiber-Attestierung oder die Behandlung des 
 
 ## Implementierungsentscheidung
 
-Der Stock-Exporter schreibt ein begrenztes Prüfpaket aus review.json, checksums.json, README.md und dem abschließenden Marker complete.json; sein Verifier verwirft fehlende oder veränderte Dokumente. Der gepatchte Helfer validiert native Core-, Host-, Modul-, Proxy- und ausgewählte SDK-Eingaben und schreibt ein ausdrücklich nur diagnostisches JSON-Dokument an einen neuen privaten Ort. Er startet keinen Host und ruft den geschützten Supervisor nicht auf.
+Der Stock-Exporter schreibt ein begrenztes Prüfpaket aus review.json, checksums.json, README.md und dem abschließenden Marker complete.json; sein Verifier verwirft fehlende oder veränderte Dokumente. Die Ausgabeerstellung nutzt jetzt einen validierten letzten Pfadteil, Verzeichnisdeskriptoren ohne Symlink-Verfolgung, einen Identitätsvergleich des geöffneten Elternverzeichnisses und feste exklusive Dokumentnamen. Der gepatchte Helfer validiert native Core-, Host-, Modul-, Proxy- und ausgewählte SDK-Eingaben und schreibt ein ausdrücklich nur diagnostisches JSON-Dokument an einen neuen privaten Ort. Er prüft jeden geöffneten Vorfahrendeskriptor und die Identität des Ausgabe-Elternverzeichnisses vor der exklusiven Erstellung. Keiner der Helfer startet einen Host oder ruft den geschützten Supervisor auf.
 
 ## Geänderte Dateien und Tests
 
-Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das gepaarte Lighttpd-Build-README beschreibt Aufruf und Grenzen. Im integrierten Framework-Worktree bestanden 20 Stock- und 14 gepatchte Handoff-Tests. Der gepatchte Helfer validierte außerdem einen bestehenden nativen Build auf dem älteren exakten Parent-/Framework-Paar 7c498c19/3d7ac066; sämtliche Runtime- und Abnahmeflags blieben false. Diese historische Diagnose begründet keinen aktuellen Hostnachweis.
+Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das gepaarte Lighttpd-Build-README beschreibt Aufruf und Grenzen. Das generierte Spezialtestarchiv wurde über seinen geprüften Generator für die neuen On-Demand-Definitionen aktualisiert. Im integrierten Framework-Worktree bestanden nach den Pfadhärtungen 22 Stock- und 16 gepatchte Handoff-Tests getrennt. Der gepatchte Helfer validierte außerdem einen bestehenden nativen Build auf dem älteren exakten Parent-/Framework-Paar 7c498c19/3d7ac066; sämtliche Runtime- und Abnahmeflags blieben false. Diese historische Diagnose begründet keinen aktuellen Hostnachweis.
 
 ## Befehle und Ergebnisse
 
-Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (20 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (14 Tests, PASS). Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
+Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (22 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (16 Tests, PASS). Der geprüfte Testarchiv-Generator aktualisierte nach dem CI-Befund die erhaltene On-Demand-Definitionsliste. Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
 
 ## Sicherheitsauswirkung
 
@@ -56,4 +56,4 @@ Die unabhängig ausgestellte Stock-Attestierung und der geschützte gepatchte P1
 
 ## Finaler Diff- und Review-Status
 
-Die fokussierte Quell- und Sicherheitsgrenzenprüfung fand eine Lücke bei verschachtelten Repositorywurzeln im gepatchten Helfer; sie wurde korrigiert, und der neue Negativtest bestand. Den finalen gepaarten Diff, Dokumentationsprüfungen und Lieferstatus hält die koordinierende Aufgabe fest. Eine kanonische Lighttpd-Abnahme oder Master-Integration wird hier nicht behauptet.
+Die fokussierte Quell- und Sicherheitsgrenzenprüfung fand eine Lücke bei verschachtelten Repositorywurzeln im gepatchten Helfer; sie wurde korrigiert, und der Negativtest bestand. Die erste PR-Analyse zeigte ein veraltetes generiertes Archiv sowie Wartbarkeits-/Pfad-Sink-Befunde; Quelle und Tests wurden ohne Lockerung der privaten Pfadprüfungen überarbeitet. Den finalen gepaarten Diff, Dokumentationsprüfungen und Lieferstatus hält die koordinierende Aufgabe fest. Eine kanonische Lighttpd-Abnahme oder Master-Integration wird hier nicht behauptet.

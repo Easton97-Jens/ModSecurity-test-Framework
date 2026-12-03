@@ -173,15 +173,16 @@ class StockArtifactReviewTest(unittest.TestCase):
     def test_interrupted_export_is_incomplete_without_final_marker(self):
         destination = self.root / "interrupted"
         original = review.write_document
+        selected = self.collect()
 
-        def interrupted(path, content):
-            if path.name == "checksums.json":
+        def interrupted(directory_fd, name, content):
+            if name == review.CHECKSUMS_NAME:
                 raise OSError("simulated interrupted write")
-            original(path, content)
+            original(directory_fd, name, content)
 
         with mock.patch.object(review, "write_document", side_effect=interrupted):
             with self.assertRaisesRegex(OSError, "interrupted write"):
-                review.write_review(destination, self.collect())
+                review.write_review(destination, selected)
         self.assertTrue((destination / "review.json").exists())
         self.assertFalse((destination / "complete.json").exists())
         with self.assertRaisesRegex(RuntimeError, "incomplete"):
@@ -207,8 +208,10 @@ class StockArtifactReviewTest(unittest.TestCase):
 
     def test_output_cannot_overlap_artifact_root(self):
         self.sidecar.parent.chmod(0o700)
+        destination = self.sidecar.parent / "review"
+        selected = self.collect()
         with self.assertRaisesRegex(RuntimeError, "outside source and artifact roots"):
-            review.write_review(self.sidecar.parent / "review", self.collect())
+            review.write_review(destination, selected)
 
     def test_host_provenance_tampering_is_rejected(self):
         self.binary.write_bytes(b"changed host")
@@ -222,8 +225,27 @@ class StockArtifactReviewTest(unittest.TestCase):
             review.collect_review(self.sidecar, self.binary, self.modules, self.manifest, alias)
 
     def test_output_cannot_overwrite_existing_directory(self):
+        selected = self.collect()
         with self.assertRaisesRegex(RuntimeError, "new absolute directory"):
-            review.write_review(self.root, self.collect())
+            review.write_review(self.root, selected)
+
+    def test_output_traversal_and_unsafe_leaf_are_rejected(self):
+        selected = self.collect()
+        for output in (self.root / "../escape", self.root / "bad name"):
+            with self.subTest(output=output), self.assertRaisesRegex(RuntimeError, "new absolute directory"):
+                review.write_review(output, selected)
+
+    def test_output_parent_swap_is_rejected(self):
+        selected = self.collect()
+        destination = self.root / "selected"
+        other = self.root / "other"
+        other.mkdir(mode=0o700)
+        with mock.patch.object(review, "open_review_parent",
+                               side_effect=lambda _: os.open(other, os.O_RDONLY | os.O_DIRECTORY)):
+            with self.assertRaisesRegex(RuntimeError, "parent changed"):
+                review.write_review(destination, selected)
+        self.assertFalse(destination.exists())
+        self.assertFalse((other / "selected").exists())
 
 
 class CleanPairTest(unittest.TestCase):

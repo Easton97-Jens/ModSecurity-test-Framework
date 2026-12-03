@@ -28,15 +28,15 @@ Automatically issuing the operator attestation or treating the patched diagnosti
 
 ## Implementation decision
 
-The Stock exporter writes a bounded review package with review.json, checksums.json, README.md and a final complete.json marker; its verifier rejects missing or altered documents. The patched helper validates the native core, host, module, proxy and selected SDK inputs and writes an explicit diagnostic-only JSON document to a new private location. It does not launch a host or call the protected supervisor.
+The Stock exporter writes a bounded review package with review.json, checksums.json, README.md and a final complete.json marker; its verifier rejects missing or altered documents. Output creation now uses a validated leaf name, no-follow directory descriptors, an opened-parent identity check, and fixed exclusive document names. The patched helper validates the native core, host, module, proxy and selected SDK inputs and writes an explicit diagnostic-only JSON document to a new private location. It checks each opened ancestor descriptor and the output parent's identity before exclusive creation. Neither helper launches a host or calls the protected supervisor.
 
 ## Changed files and tests
 
-The two helpers and their focused test modules are under connector_suite; the paired Lighttpd build README explains invocation and limits. On the integrated Framework worktree, 20 Stock tests and 14 patched handoff tests passed. The patched helper also validated an existing native build on the earlier exact Parent/Framework pair 7c498c19/3d7ac066, with all runtime and canonical flags false. This historical diagnostic does not establish a current-head host result.
+The two helpers and their focused test modules are under connector_suite; the paired Lighttpd build README explains invocation and limits. The generated specialist test archive was refreshed through its checked-in generator for the new on-demand definitions. On the integrated Framework worktree, 22 Stock tests and 16 patched handoff tests passed separately after path-hardening changes. The patched helper also validated an existing native build on the earlier exact Parent/Framework pair 7c498c19/3d7ac066, with all runtime and canonical flags false. This historical diagnostic does not establish a current-head host result.
 
 ## Commands and results
 
-The integrated Framework worktree ran the Stock review unittest module (20 tests, PASS) and patched handoff unittest module (14 tests, PASS). A prior exact native build was accepted only for the patched diagnostic snapshot; no host was started.
+The integrated Framework worktree ran the Stock review unittest module (22 tests, PASS) and patched handoff unittest module (16 tests, PASS). The checked-in test archive generator refreshed the retained on-demand definition list after CI detected stale generated output. A prior exact native build was accepted only for the patched diagnostic snapshot; no host was started.
 
 ## Security impact
 
@@ -56,4 +56,4 @@ The independently issued Stock attestation and the protected patched P1–P4 run
 
 ## Final diff and review status
 
-Focused source and trust-boundary review found one nested-repository-root gap in the patched helper; it was corrected and its new negative test passed. The final paired diff, documentation checks and delivery status are retained by the coordinating task. No canonical Lighttpd acceptance or master integration is claimed here.
+Focused source and trust-boundary review found one nested-repository-root gap in the patched helper; it was corrected and its negative test passed. The first PR analysis exposed a stale generated archive and maintainability/path-sink findings; source and tests were revised without relaxing the private-path checks. The final paired diff, documentation checks and delivery status are retained by the coordinating task. No canonical Lighttpd acceptance or master integration is claimed here.

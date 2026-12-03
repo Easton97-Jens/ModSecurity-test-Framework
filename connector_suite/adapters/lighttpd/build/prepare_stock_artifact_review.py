@@ -6,11 +6,17 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 from modsecurity_test_framework.connector_context import connector_root, framework_revision, test_root
 from connector_suite.adapters.lighttpd.build.build_runtime_begin_smoke import product_source_digest
 from connector_suite.adapters.lighttpd.harness import run_stock_sidecar_real_backend as stock
+
+REVIEW_NAME = "review.json"
+CHECKSUMS_NAME = "checksums.json"
+README_NAME = "README.md"
+COMPLETE_NAME = "complete.json"
 
 
 def review_file_sha256(path: Path, label: str) -> str:
@@ -114,33 +120,54 @@ def collect_review(sidecar_binary: Path, stock_binary: Path, stock_module_dir: P
     }
 
 
-def write_document(path: Path, content: str) -> None:
-    """Write and sync one exclusive document before the completion marker."""
-    with path.open("x", encoding="utf-8") as stream:
+def write_document(directory_fd: int, name: str, content: str) -> None:
+    """Write one allowlisted document through the admitted output directory."""
+    if name not in {REVIEW_NAME, CHECKSUMS_NAME, README_NAME, COMPLETE_NAME}:
+        raise RuntimeError("Stock review document name is not allowed")
+    descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                         0o600, dir_fd=directory_fd)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         stream.write(content)
         stream.flush()
+        os.fchmod(stream.fileno(), 0o400)
         os.fsync(stream.fileno())
-    path.chmod(0o400)
+
+
+def open_review_parent(parent: Path) -> int:
+    """Open every ancestor without following a swapped symlink."""
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        for component in parent.parts[1:]:
+            if not component or component in {".", ".."} or "/" in component or "\x00" in component:
+                raise RuntimeError("Stock review parent has an invalid path component")
+            next_descriptor = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                                      dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = next_descriptor
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
 
 
 def verify_review_package(output: Path) -> dict[str, object]:
     """Reject interrupted or altered exports before treating a package as ready."""
     stock.private_directory(output, "Stock review package")
-    marker = output / "complete.json"
+    marker = output / COMPLETE_NAME
     if not marker.exists():
         raise RuntimeError("Stock review package is incomplete: completion marker missing")
     documents = {}
-    for name in ("complete.json", "review.json", "checksums.json"):
+    for name in (COMPLETE_NAME, REVIEW_NAME, CHECKSUMS_NAME):
         path = output / name
         review_file_sha256(path, name)
         if path.stat().st_size > 256 * 1024:
             raise RuntimeError("Stock review package document is too large")
         try:
             documents[name] = json.loads(path.read_text(encoding="utf-8"))
-        except (ValueError, UnicodeError) as error:
+        except ValueError as error:
             raise RuntimeError("Stock review package contains an incomplete JSON document") from error
-    completed = documents["complete.json"]
-    required = {"review.json", "checksums.json", "README.md"}
+    completed = documents[COMPLETE_NAME]
+    required = {REVIEW_NAME, CHECKSUMS_NAME, README_NAME}
     if not isinstance(completed, dict) or set(completed) != {
             "schema_version", "review_package_complete", "canonical_qualification", "document_sha256"} or \
             completed["schema_version"] != 1 or completed["review_package_complete"] is not True or \
@@ -148,24 +175,27 @@ def verify_review_package(output: Path) -> dict[str, object]:
             not isinstance(completed["document_sha256"], dict) or \
             set(completed["document_sha256"]) != required:
         raise RuntimeError("Stock review completion marker is invalid")
-    if set(path.name for path in output.iterdir()) != required | {"complete.json"}:
+    if {path.name for path in output.iterdir()} != required | {COMPLETE_NAME}:
         raise RuntimeError("Stock review package contains unexpected files")
     for name, digest in completed["document_sha256"].items():
         if review_file_sha256(output / name, name) != digest:
             raise RuntimeError("Stock review package document digest mismatch")
-    selected = documents["review.json"]
+    selected = documents[REVIEW_NAME]
     if not isinstance(selected, dict) or selected.get("document_kind") != "stock_artifact_review_material" or \
             any(selected.get(key) is not False for key in (
                 "canonical_qualification", "operator_attestation_supplied", "host_started", "official_runner_invoked")) or \
-            selected.get("checksums") != documents["checksums.json"]:
+            selected.get("checksums") != documents[CHECKSUMS_NAME]:
         raise RuntimeError("Stock review package claims or checksums are inconsistent")
     return selected
 
 
 def write_review(output: Path, review: dict[str, object]) -> None:
-    if not output.is_absolute() or output.exists() or output.is_symlink():
+    if (not output.is_absolute() or ".." in output.parts or
+            re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", output.name, re.ASCII) is None or
+            output.exists() or output.is_symlink()):
         raise RuntimeError("review output must be a new absolute directory")
     stock.private_directory(output.parent, "Stock review output parent")
+    parent_identity = output.parent.lstat()
     checksums = review["checksums"]
     artifact_roots = (Path(checksums["stock_binary"]["path"]).parent.parent,
                       Path(checksums["sidecar_binary"]["path"]).parent,
@@ -174,11 +204,21 @@ def write_review(output: Path, review: dict[str, object]) -> None:
     for path in (connector_root(), test_root(), *artifact_roots):
         if output == path or path in output.parents or output in path.parents:
             raise RuntimeError("Stock review output must stay outside source and artifact roots")
-    output.mkdir(mode=0o700)
+    parent_fd = open_review_parent(output.parent)
+    try:
+        opened_parent = os.fstat(parent_fd)
+        if (opened_parent.st_dev, opened_parent.st_ino, opened_parent.st_uid, opened_parent.st_mode) != (
+                parent_identity.st_dev, parent_identity.st_ino, parent_identity.st_uid, parent_identity.st_mode):
+            raise RuntimeError("Stock review output parent changed before creation")
+        os.mkdir(output.name, mode=0o700, dir_fd=parent_fd)
+        directory_fd = os.open(output.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                               dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
     documents = {
-        "review.json": json.dumps(review, indent=2, sort_keys=True) + "\n",
-        "checksums.json": json.dumps(review["checksums"], indent=2, sort_keys=True) + "\n",
-        "README.md": (
+        REVIEW_NAME: json.dumps(review, indent=2, sort_keys=True) + "\n",
+        CHECKSUMS_NAME: json.dumps(review["checksums"], indent=2, sort_keys=True) + "\n",
+        README_NAME: (
             "# Stock artifact review material\n\n"
             "An independent operator must examine the selected sources, SDK, manifests and artifacts, "
             "then provide their own external attestation with the fifteen fields described in review.json. "
@@ -191,17 +231,17 @@ def write_review(output: Path, review: dict[str, object]) -> None:
             "discard that incomplete package and export into a new directory.\n"
         ),
     }
-    for name, content in documents.items():
-        write_document(output / name, content)
-    marker = {"schema_version": 1, "review_package_complete": True,
-              "canonical_qualification": False,
-              "document_sha256": {name: review_file_sha256(output / name, name) for name in documents}}
-    write_document(output / "complete.json", json.dumps(marker, indent=2, sort_keys=True) + "\n")
-    directory = os.open(output, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        os.fsync(directory)
+        os.fchmod(directory_fd, 0o700)
+        for name, content in documents.items():
+            write_document(directory_fd, name, content)
+        marker = {"schema_version": 1, "review_package_complete": True,
+                  "canonical_qualification": False,
+                  "document_sha256": {name: review_file_sha256(output / name, name) for name in documents}}
+        write_document(directory_fd, COMPLETE_NAME, json.dumps(marker, indent=2, sort_keys=True) + "\n")
+        os.fsync(directory_fd)
     finally:
-        os.close(directory)
+        os.close(directory_fd)
     verify_review_package(output)
 
 
@@ -215,7 +255,7 @@ def main() -> int:
     review = collect_review(args.sidecar_binary, args.stock_binary, args.stock_module_dir,
                             args.test_manifest, args.sdk_library)
     write_review(args.output_root, review)
-    print(args.output_root / "review.json")
+    print(args.output_root / REVIEW_NAME)
     return 0
 
 

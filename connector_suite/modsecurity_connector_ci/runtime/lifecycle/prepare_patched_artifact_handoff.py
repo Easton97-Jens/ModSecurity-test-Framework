@@ -30,6 +30,8 @@ CONTRACT = {
     "response_hook_contract": "http1_entity_body_before_transfer_encoding",
     "strict_post_commit_action": "abort_connection",
 }
+CORE_MANIFEST_LABEL = "core manifest"
+HOST_MANIFEST_LABEL = "host manifest"
 
 
 class HandoffError(RuntimeError):
@@ -60,6 +62,30 @@ def absolute_path(path: Path, label: str) -> Path:
     return path
 
 
+def single_component(value: str, label: str) -> str:
+    if not value or value in {".", ".."} or "/" in value or "\x00" in value:
+        fail(f"{label} must be a single path component")
+    return value
+
+
+def trusted_sticky_parent(candidate: Path, path: Path, details: os.stat_result) -> bool:
+    """Allow only the root-owned operating-system temporary namespace parents."""
+
+    return (candidate != path and candidate in {Path("/tmp"), Path("/var/tmp")}
+            and details.st_uid == 0 and bool(details.st_mode & stat.S_ISVTX))
+
+
+def verify_path_component(candidate: Path, path: Path, details: os.stat_result, label: str) -> None:
+    if stat.S_ISLNK(details.st_mode):
+        fail(f"{label} must not use symbolic links")
+    if details.st_uid not in {0, os.geteuid()}:
+        fail(f"{label} has an unexpected owner")
+    if details.st_mode & 0o022 and not trusted_sticky_parent(candidate, path, details):
+        fail(f"{label} is group/other writable")
+    if candidate != path and not stat.S_ISDIR(details.st_mode):
+        fail(f"{label} has a non-directory ancestor")
+
+
 def checked_path(path: Path, label: str, *, directory: bool = False) -> os.stat_result:
     """Check every component; only root-owned sticky system parents may be writable."""
 
@@ -71,21 +97,7 @@ def checked_path(path: Path, label: str, *, directory: bool = False) -> os.stat_
             details = candidate.lstat()
         except OSError as error:
             fail(f"cannot inspect {label}: {error.strerror}")
-        if stat.S_ISLNK(details.st_mode):
-            fail(f"{label} must not use symbolic links")
-        if details.st_uid not in {0, os.geteuid()}:
-            fail(f"{label} has an unexpected owner")
-        if details.st_mode & 0o022:
-            trusted_sticky_parent = (
-                candidate != path
-                and candidate in {Path("/tmp"), Path("/var/tmp")}
-                and details.st_uid == 0
-                and bool(details.st_mode & stat.S_ISVTX)
-            )
-            if not trusted_sticky_parent:
-                fail(f"{label} is group/other writable")
-        if candidate != path and not stat.S_ISDIR(details.st_mode):
-            fail(f"{label} has a non-directory ancestor")
+        verify_path_component(candidate, path, details, label)
     if details is None:
         fail(f"cannot inspect {label}")
     expected_type = stat.S_ISDIR if directory else stat.S_ISREG
@@ -105,11 +117,21 @@ def file_identity(details: os.stat_result) -> tuple[int, ...]:
 def open_parent(path: Path) -> int:
     """Walk parent directories by descriptors without following symlinks."""
 
+    path = absolute_path(path, "parent path")
     descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
+        verify_path_component(Path("/"), path, os.fstat(descriptor), "parent path")
+        current = Path("/")
         for component in path.parent.parts[1:]:
+            component = single_component(component, "parent path component")
+            current /= component
             next_descriptor = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
                                       dir_fd=descriptor)
+            try:
+                verify_path_component(current, path, os.fstat(next_descriptor), "parent path")
+            except BaseException:
+                os.close(next_descriptor)
+                raise
             os.close(descriptor)
             descriptor = next_descriptor
         return descriptor
@@ -175,7 +197,7 @@ def source_version(root: Path) -> tuple[str, dict[str, Any]]:
     content, snapshot = read_file(root / "connectors/lighttpd/lighttpd-version.contract",
                                   "Lighttpd version contract", MAX_MANIFEST_BYTES)
     try:
-        matches = re.findall(r"^LIGHTTPD_VERSION=([0-9]+\.[0-9]+\.[0-9]+)$",
+        matches = re.findall(r"^LIGHTTPD_VERSION=(\d+\.\d+\.\d+)$",
                              content.decode("ascii"), re.MULTILINE | re.ASCII)
     except UnicodeError:
         fail("Lighttpd version contract must be ASCII")
@@ -242,22 +264,22 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
         nonoverlapping(source, inputs.patched_root, "source and build")
     checked_path(inputs.sdk_library.parent, "SDK library directory", directory=True)
     nonoverlapping(inputs.patched_root, inputs.sdk_library.parent, "patched build and SDK")
-    core, core_snapshot = read_manifest(inputs.patched_root / "patched-core-build-info.txt", "core manifest")
-    host, host_snapshot = read_manifest(inputs.patched_root / "patched-host-build-info.txt", "host manifest")
+    core, core_snapshot = read_manifest(inputs.patched_root / "patched-core-build-info.txt", CORE_MANIFEST_LABEL)
+    host, host_snapshot = read_manifest(inputs.patched_root / "patched-host-build-info.txt", HOST_MANIFEST_LABEL)
     for key, value in CONTRACT.items():
-        require_value(core, key, value, "core manifest")
-        require_value(host, key, value, "host manifest")
+        require_value(core, key, value, CORE_MANIFEST_LABEL)
+        require_value(host, key, value, HOST_MANIFEST_LABEL)
     version, version_snapshot = source_version(inputs.connector_root)
-    for values, label in ((core, "core manifest"), (host, "host manifest")):
+    for values, label in ((core, CORE_MANIFEST_LABEL), (host, HOST_MANIFEST_LABEL)):
         require_value(values, "lighttpd_version", version, label)
     patch = file_snapshot(inputs.connector_root / "connectors/lighttpd/patches/0001-lighttpd-msconnector-stream-hooks.patch", "current stream hook patch")
-    for values, label in ((core, "core manifest"), (host, "host manifest")):
+    for values, label in ((core, CORE_MANIFEST_LABEL), (host, HOST_MANIFEST_LABEL)):
         require_value(values, "patch_sha256", patch["sha256"], label)
-    require_value(core, "stage_root", str(inputs.patched_root / "stage"), "core manifest")
-    require_value(core, "patched_source_dir", str(inputs.patched_root / f"lighttpd-{version}"), "core manifest")
-    require_value(core, "core_build_dir", str(inputs.patched_root / f"build-{version}"), "core manifest")
-    require_value(host, "modsecurity_lib_dir", str(inputs.sdk_library.parent), "host manifest")
-    require_value(host, "phase4_runtime_evidence", "not_executed", "host manifest")
+    require_value(core, "stage_root", str(inputs.patched_root / "stage"), CORE_MANIFEST_LABEL)
+    require_value(core, "patched_source_dir", str(inputs.patched_root / f"lighttpd-{version}"), CORE_MANIFEST_LABEL)
+    require_value(core, "core_build_dir", str(inputs.patched_root / f"build-{version}"), CORE_MANIFEST_LABEL)
+    require_value(host, "modsecurity_lib_dir", str(inputs.sdk_library.parent), HOST_MANIFEST_LABEL)
+    require_value(host, "phase4_runtime_evidence", "not_executed", HOST_MANIFEST_LABEL)
     artifacts: dict[str, Any] = {}
     for label, relative, host_key in (
         ("core", "stage/bin/lighttpd", "core_binary"),
@@ -265,13 +287,13 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
         ("proxy", "stage/modules/mod_proxy.so", "proxy_module"),
     ):
         artifact = file_snapshot(inputs.patched_root / relative, label)
-        require_value(host, host_key, artifact["path"], "host manifest")
-        require_value(host, f"{host_key}_sha256", artifact["sha256"], "host manifest")
+        require_value(host, host_key, artifact["path"], HOST_MANIFEST_LABEL)
+        require_value(host, f"{host_key}_sha256", artifact["sha256"], HOST_MANIFEST_LABEL)
         if label == "core":
             if not int(artifact["mode"], 8) & stat.S_IXUSR:
                 fail("core binary must be owner-executable")
-            require_value(core, "binary", artifact["path"], "core manifest")
-            require_value(core, "binary_sha256", artifact["sha256"], "core manifest")
+            require_value(core, "binary", artifact["path"], CORE_MANIFEST_LABEL)
+            require_value(core, "binary_sha256", artifact["sha256"], CORE_MANIFEST_LABEL)
         artifacts[label] = artifact
     artifacts["sdk_library"] = file_snapshot(inputs.sdk_library, "SDK library")
     if SHA256_RE.fullmatch(inputs.sdk_sha256) is None or artifacts["sdk_library"]["sha256"] != inputs.sdk_sha256:
@@ -309,8 +331,9 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
 
 def write_handoff(output: Path, data: dict[str, Any], inputs: HandoffInputs) -> None:
     output = absolute_path(output, "output")
-    checked_path(output.parent, "output parent", directory=True)
-    if output.parent.stat().st_uid != os.geteuid() or stat.S_IMODE(output.parent.stat().st_mode) != 0o700:
+    leaf = single_component(output.name, "output name")
+    parent_details = checked_path(output.parent, "output parent", directory=True)
+    if parent_details.st_uid != os.geteuid() or stat.S_IMODE(parent_details.st_mode) != 0o700:
         fail("output parent must be caller-owned mode 0700")
     for source in (inputs.connector_root, inputs.framework_root, inputs.patched_root, inputs.sdk_library.parent):
         nonoverlapping(source, output, "output and input")
@@ -318,7 +341,12 @@ def write_handoff(output: Path, data: dict[str, Any], inputs: HandoffInputs) -> 
     try:
         parent = open_parent(output)
         try:
-            descriptor = os.open(output.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            opened_parent = os.fstat(parent)
+            if file_identity(opened_parent) != file_identity(parent_details):
+                fail("output parent changed before creation")
+            if opened_parent.st_uid != os.geteuid() or stat.S_IMODE(opened_parent.st_mode) != 0o700:
+                fail("output parent must remain caller-owned mode 0700")
+            descriptor = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                  0o600, dir_fd=parent)
         finally:
             os.close(parent)

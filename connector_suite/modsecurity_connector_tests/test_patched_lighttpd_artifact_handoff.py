@@ -214,6 +214,22 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
         with self.assertRaisesRegex(handoff.HandoffError, "overlap"):
             handoff.write_handoff(self.build / "handoff.json", result, self.inputs)
 
+    def test_parent_descriptor_walk_rejects_traversal(self) -> None:
+        for path in (Path("relative/output.json"), Path("/tmp/../tmp/output.json")):
+            with self.subTest(path=path), self.assertRaisesRegex(handoff.HandoffError, "absolute path"):
+                handoff.open_parent(path)
+
+    def test_output_parent_swap_is_rejected(self) -> None:
+        result = handoff.prepare_handoff(self.inputs)
+        other = self.root / "other-output"
+        other.mkdir(mode=0o700)
+        destination = self.output / "new.json"
+        with mock.patch.object(handoff, "open_parent", side_effect=lambda _: os.open(other, os.O_RDONLY | os.O_DIRECTORY)):
+            with self.assertRaisesRegex(handoff.HandoffError, "parent changed"):
+                handoff.write_handoff(destination, result, self.inputs)
+        self.assertFalse(destination.exists())
+        self.assertFalse((other / "new.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
