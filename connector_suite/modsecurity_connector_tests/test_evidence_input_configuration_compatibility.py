@@ -78,7 +78,7 @@ class EvidenceInputConfigurationCompatibilityTests(unittest.TestCase):
     def test_explicit_receipt_links_are_rejected_before_reading(self):
         base = self.root
         for variant in ("final", "intermediate"):
-            with self.subTest(variant=variant):
+            with self.subTest(variant=variant, inventory_case_id="offline.evidence-invocation.05." + variant):
                 directory = base / variant
                 directory.mkdir(mode=0o700)
                 with mock.patch.object(self, "root", directory):
