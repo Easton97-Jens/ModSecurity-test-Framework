@@ -18,6 +18,8 @@ SELECTION_PROFILE = "haproxy_spop_h1_observer_v1"
 HOST_PROFILE = "spop-htx-h1-test-observer"
 INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
 EXECUTED_TARGET = "on-demand-haproxy-spop-htx-h1"
+ADMISSION_FILENAME = "admission.json"
+OBSERVER_FILENAME = "h1-observer.json"
 PENDING_OBLIGATIONS = (
     "phase4_strict",
     "phase4_reject",
@@ -54,8 +56,9 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
             or result.get("active_inventory_promotion") != "not_performed"
             or [case.get("case_id") for case in actual] != expected):
         raise ValueError("SPOP H1 observer admission identity or cases differ")
-    measured = dict(_measured_obligation(observer, case, record)
-                    for case, record in zip(observer.CASES, actual))
+    measured = {name: measurement for name, measurement in (
+        _measured_obligation(observer, case, record)
+        for case, record in zip(observer.CASES, actual))}
     return {
         "schema_version": 1, "selection_profile": SELECTION_PROFILE,
         "status": "NOT_EXECUTED", "result_scope": "observer_receipt_admission",
@@ -63,9 +66,23 @@ def _projection(observer, result, parent, framework, run_id, receipt_sha256):
         "receipt_sha256": receipt_sha256,
         "source_identities": observer.evidence.source_identities(Path(parent), framework),
         "measured_obligations": measured,
-        "pending_obligations": {name: "NOT_EXECUTED" for name in PENDING_OBLIGATIONS},
+        "pending_obligations": dict.fromkeys(PENDING_OBLIGATIONS, "NOT_EXECUTED"),
         "canonical_import": "NOT_EXECUTED", "active_inventory_promotion": "not_performed",
     }
+
+
+def _request_control(record, case):
+    required = {"request_deny_with_legitimate_control": True,
+                "same_transaction_companion_join": False,
+                "legitimate_followup_companion_join": True,
+                "target_phase": int(case[-1]),
+                "target_rule_id": 1100001 if case == "phase1" else 1100101,
+                "target_upstream_absent": True, "target_response_lease_absent": True,
+                "same_tcp_connection": False}
+    if any(type(record.get(key)) is not type(value) or record.get(key) != value
+           for key, value in required.items()):
+        raise ValueError("SPOP H1 original request denial control is incomplete")
+    return required
 
 
 def _measured_obligation(observer, case, record):
@@ -77,16 +94,7 @@ def _measured_obligation(observer, case, record):
         raise ValueError("SPOP H1 observer obligation is incomplete")
     request_control = case in observer.REQUEST_CASES
     if request_control:
-        required = {"request_deny_with_legitimate_control": True,
-                    "same_transaction_companion_join": False,
-                    "legitimate_followup_companion_join": True,
-                    "target_phase": int(case[-1]),
-                    "target_rule_id": 1100001 if case == "phase1" else 1100101,
-                    "target_upstream_absent": True, "target_response_lease_absent": True,
-                    "same_tcp_connection": False}
-        if any(type(record.get(key)) is not type(value) or record.get(key) != value
-               for key, value in required.items()):
-            raise ValueError("SPOP H1 original request denial control is incomplete")
+        required = _request_control(record, case)
     elif record.get("same_transaction_companion_join") is not True:
         raise ValueError("SPOP H1 response companion join is incomplete")
     if case == "phase4_off" and (record.get("effective_phase4_mode") != "off"
@@ -154,14 +162,14 @@ def validate_transported_receipt(reference, *, parent, framework, artifact_root=
     projection = _projection(observer, result, Path(parent), Path(framework),
                              reference["run_id"], reference["receipt_sha256"])
     _original_files(observer, selected)
-    raw = observer.evidence._regular_bytes(selected / "admission.json")
+    raw = observer.evidence._regular_bytes(selected / ADMISSION_FILENAME)
     if json.loads(raw) != projection:
         raise ValueError("SPOP H1 retained projection differs from reopened originals")
     return projection
 
 
 def _original_files(observer, root):
-    names = ["h1-observer.json", "build/haproxy.json", "build/spoa.json", "admission.json"]
+    names = [OBSERVER_FILENAME, "build/haproxy.json", "build/spoa.json", ADMISSION_FILENAME]
     names.extend(case + "/" + name for case in observer.CASES for name in sorted(observer.LEAVES))
     originals = {name: observer.evidence._regular_bytes(root / name) for name in names}
     _check_transport_bytes(observer, originals)
@@ -203,12 +211,12 @@ def collect_original_receipt(root, destination, *, parent, framework, run_id, re
                                         run_id=run_id, receipt_sha256=receipt_sha256,
                                         selection_profile=selection_profile)
     observer = load_source(Path(framework) / OBSERVER_RELATIVE)
-    receipt_raw = observer.evidence._regular_bytes(root / "h1-observer.json")
+    receipt_raw = observer.evidence._regular_bytes(root / OBSERVER_FILENAME)
     if observer.digest(receipt_raw) != receipt_sha256:
         raise ValueError("SPOP H1 producer receipt changed during collection")
     receipt = json.loads(receipt_raw)
-    originals = {"h1-observer.json": receipt_raw,
-                 "admission.json": (json.dumps(projection, sort_keys=True) + "\n").encode()}
+    originals = {OBSERVER_FILENAME: receipt_raw,
+                 ADMISSION_FILENAME: (json.dumps(projection, sort_keys=True) + "\n").encode()}
     for name in ("haproxy", "spoa"):
         record = receipt["admission"]["build_manifests"][name]
         raw = observer.evidence._regular_bytes(Path(record["path"]))
