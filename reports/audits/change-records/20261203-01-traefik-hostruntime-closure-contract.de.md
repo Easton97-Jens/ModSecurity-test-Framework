@@ -1,0 +1,209 @@
+# Traefik-Hostruntime- und Abschlussvertrag
+
+**Sprache:** [English](20261203-01-traefik-hostruntime-closure-contract.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | 20261203-01-traefik-hostruntime-closure-contract |
+| UTC-Datum | 2026-12-03 |
+| Framework-Basisrevision | `1b8a0905ea503240e471d5acece7e90890d4cfdf` |
+| Issue oder Pull Request | Dieser Record erfasst lokale Vorbereitung vor PR-Delivery; aktueller PR-/CI-Status steht in GitHub und Abschlussbericht |
+| Lieferstand | Lokale Vorbereitungsvalidierung vor PR-Delivery; aktueller PR-/CI-Status steht in GitHub und Abschlussbericht |
+
+## Motivation und Problemstellung
+
+Der kanonische No-CRS-Hostruntime-Writer verlangt ausdrückliche Belege für
+Prozess, Konfiguration, Readiness, Interaktion, Ergebnis und Cleanup. Die
+Traefik-Producer und der Collector bewahrten bisher kein vollständig gebundenes
+Objekt bis zum Finalizer. Bestandene ausgewählte Fallzeilen konnten deshalb mit
+einem blockierten Hostruntime-Record zusammenfallen.
+
+Der vollständige Chat07-Abschluss benötigt außerdem eine geschlossene Sollmenge
+über Hostvarianten, Modi, Protokolle und Fixtures. Das Nutzerkriterium
+`NOT_EXECUTED=0` gilt für dieses vollständige Abschlussbündel. Teilprofil-Läufe
+behalten ihre bisherige wahrheitsgemäße Auswahlsemantik.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Diese Framework-Änderung umfasst die Native- und klassischen MRC1-Traefik-
+Smoke-Runner, `collect-no-crs-source.py`, `no_crs_baseline.py`, den gemeinsamen
+Validator `lifecycle/traefik_hostruntime.py`, das kanonische Ergebnisschema, `run-no-crs-baseline.sh`, aktive Quellbindungen und deren gezielte
+Tests. Die neuen Dateien `chat07_closure.py` und
+`chat07-traefik-obligations.json` definieren einen eigenen Vollabschlussvertrag.
+
+Die Vertrauensgrenze ist die Übernahme roher Hostbeobachtungen in kanonische,
+begrenzte Metadaten. Parent-Connectorimplementierung, Parent-Gitlink-Lieferung und
+MRTS sind getrennte Grenzen. Dieser Framework-Diff ändert sie nicht. Der
+Framework-Gitlink im Parent bleibt unverändert; MRTS bleibt read-only.
+
+## Akzeptanzkriterien
+
+- Die sechs Hostruntime-Dimensionen nur aus tatsächlichen Lifecycle-
+  Beobachtungspunkten veröffentlichen und an kanonischen Lauf, Parent-/Framework-
+  Revision, Hostprofil, Auswahl, Modus und Protokoll binden.
+- Native-Erfolg folgt erst nach Prozessende, Join des Upstreamthreads, privatem
+  Socket-Cleanup und Cleanup der temporären Workspaces. Klassische
+  MRC1-Evidenz folgt auf Teardown sowie Sentinel-/First-Byte-Prüfung.
+- Fehlende, doppelte, unsichere oder widersprüchliche Collector-Metadaten
+  abweisen. Ein positives Evidenzflag darf seinen erforderlichen
+  Detailbeobachtungen nicht widersprechen.
+- Die gebundene Evidenz durch Finalizer und geschlossenes Ergebnisschema
+  erhalten; fehlende Evidenz verhindert weiter einen Hostruntime-PASS.
+- Den vollständigen Abschluss gegen seine ausdrückliche Sollidentitätsmenge und
+  unabhängig vorgegebene Parent-/Framework-/MRTS-Pins prüfen. Ungelöste
+  Producer-Zuordnungen, fehlende Belege, alte Pins und verpflichtendes
+  `NOT_EXECUTED` verhindern den Abschluss.
+
+Dies sind Akzeptanzkriterien für Vertrag und Instrumentierung. Echte erneute
+Hostläufe und die abschließende Vollabnahme bleiben offen.
+
+## Untersuchte Alternativen
+
+Das Umbenennen fehlender Ausführungszustände würde Evidenzlücken verbergen. Eine
+`full_catalog`-Ausführung als alle Varianten, Modi und Protokolle zu behandeln,
+würde unterschiedliche Hostidentitäten vermischen. Historische Receipts unter
+neuen Revisionen wiederzuverwenden, würde die Provenienz aufheben. Der gewählte
+Ansatz erhält die Teilläufe und ergänzt eine gebundene Lifecycle-Projektion sowie
+einen eigenen geschlossenen Vollabschlussvalidator.
+
+## Implementierungsentscheidung
+
+Native behält seinen Upstreamthread und verschiebt den kanonischen Erfolg bis
+nach abgeschlossenem Cleanup. Native und klassisches MRC1 versuchen bei einer
+Exception jeden eigenen Teardownschritt unabhängig; ein Cleanupfehler verhindert
+PASS. MRC1-Threadstart, Konfigurationsstaging und Konfigurationshash-Lesen sind
+durch Teardownbehandlung geschützt. Native-Cleanup nach partiellem Setup und
+MRC1-Markerfehler nach Cleanup schlagen mit einem FAIL-Receipt geschlossen fehl.
+MRC1 erhält alle acht Diagnosefälle und projiziert genau sechs kanonische
+Case-IDs, sechs passende Transaktions-IDs und Zählung 6. Der gemeinsame Validator
+akzeptiert die tatsächliche Producerausgabe und weist ungültige oder fehlende
+Fälle ab. Beide Producer schreiben sechs ausdrückliche Boolesche neben
+begrenzten `hostruntime_observations`. Der Collector lässt genau
+einen passenden Traefik-Producer mit bekannten Feldern, variantenspezifischen
+Detailmengen und konsistenten positiven Flags zu. Collector und Finalizer
+verwenden dieselbe exakte variantenspezifische Prüfung in
+`lifecycle/traefik_hostruntime.py`. Der Finalizer prüft die kanonische Identität
+und weist direkte Native-/MRC1-Einreichungen mit widersprüchlichen positiven
+Flags vor der Projektion der sechs Dimensionen nach `hostruntime_evidence` ab;
+das Ergebnisschema erlaubt nur diese bekannten booleschen Properties.
+
+Die Shell-Orchestrierung exportiert dieselbe ausdrückliche Identität an
+Producer und Collector. Das gemeinsame Modul `traefik_hostruntime.py` ist in
+`connector_suite/source-map.json` mit passendem aktivem Inventardigest
+registriert. Aktive Quelldigests werden aktualisiert, ohne das automatische
+Auswahlbudget von 100 Fällen zu erweitern; der repositoryeigene Check
+`update-inventory-bindings.py --check` besteht.
+
+Das erste Abschlussregister enthält 456 ausdrückliche Pflichtidentitäten mit
+`mapping_state=unresolved`. Der Validator prüft die vollständige Sollmenge,
+Revisions- und Rulesetbindung, Receipt-Hashes und erforderliche Belegdimensionen.
+Strukturdispositionen werden gegen ausdrückliche Bedingungen und Receipts
+geprüft. Die ungelösten Zuordnungen verhindern bewusst einen echten
+Abschluss-PASS. Eine als `reviewed` bezeichnete Zeile erhält aus selbst
+bescheinigten Receipts weder PASS noch strukturelles N/A: Ohne echten
+Proof-Adapter bleiben beide Dispositionen BLOCKED. C-API-Nullpointer-/Count-
+Pflichten verwenden die Belegebene `contract-c-api`. Der Validator hält
+`production_ready` und `full_matrix_ready` auf false.
+
+## Geänderte Dateien und Tests
+
+Die Implementierung ändert die beiden Traefik-Runner, Collector,
+Shell-Orchestrator, kanonischen Finalizer, kanonisches Ergebnisschema und aktive
+Inventar-Quellbindungen. Gezielte Runner-, Collector-, Finalizer- und Shelltests
+decken Cleanup-Reihenfolge, falsche oder fehlende Identität, fehlende Dimensionen,
+widersprüchliche Beobachtungen und ungültige Metadaten ab. Die
+Abschlussvertragstests verwenden synthetische Contract-Fixtures und prüfen
+Vollständigkeit der geschlossenen Menge, doppelte Zeilen, alte Pins,
+fehlende/falsche Belege, Artefaktmanipulation und Strukturdispositionen. Diese
+Fixtures sind Unit-Testdaten und liefern keine Hostruntime-Attestierung.
+Direkte Finalizer-Tests prüfen widersprüchliche Native- und MRC1-Lifecycle-Details.
+
+Der repositoryeigene Generator `update-test-archive.py` erneuert nach den
+Inventar-/Source-Map-Änderungen
+`connector_suite/reports/testing/test-selection-archive.generated.json`. Sein
+`--check` besteht. Dieses englisch/deutsche Record-Paar und die gepaarten
+Indizes dokumentieren den Meilenstein.
+
+## Befehle und Ergebnisse
+
+Der Hauptagent beobachtete die folgenden lokalen Prüfungen während der
+Vorbereitung im veränderlichen Framework-Worktree. Das Producerergebnis mit 80
+Tests umfasst die finale MRC1-Diagnose-/Kanonik-Fallprojektion sowie die
+Setup-/Postcleanup-Fehlerkorrekturen. Diese Prüfungen sind keine
+Validierungsreceipts für einen committeten Folge-SHA.
+
+| Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
+| --- | --- | --- | --- |
+| Gezielte Native-/klassische MRC1-Producer-Cleanuptests mit kurzem externem `TMPDIR` | 0 | 80/80 Tests nach den finalen Producer-Integrationskorrekturen bestanden | Lokaler Worktree `t07-full-closure-20261203` |
+| Gezielte Collector-Helper und direkte Finalizer-Gegenbeispiele | 0 | 24/24 Tests bestanden: 22 Collector-Tests und zwei Finalizer-Tests | Derselbe lokale Worktree |
+| `python -m unittest discover -s tests/no_crs -p test_no_crs_baseline.py -q` | 0 | 96/96 Tests in 208,429 Sekunden bestanden | Derselbe lokale Worktree |
+| Explizite No-CRS-Shellumgebungstests mit On-demand-Auswahl | 0 | 6 Tests bestanden | Derselbe lokale Worktree |
+| `python -m unittest discover -s tests/no_crs -p test_chat07_closure.py -q` | 0 | 10/10 Tests bestanden | Derselbe lokale Worktree |
+| `python -m modsecurity_connector_ci.lib.active_test_inventory --check` | 0 | Abschließende Inventar-Admission mit 100 aktiven und 2630 On-demand-Fällen nach den Producer-Cleanup-Fixes bestanden | Derselbe lokale Worktree |
+| `make check-documentation` | 0 | Framework-Dokumentationsgate vor diesem Record-Update bestanden | Derselbe lokale Worktree |
+| `update-inventory-bindings.py --check` | 0 | Repositoryeigener Source-Map-/Inventar-Bindungscheck bestanden | Derselbe lokale Worktree |
+| `update-test-archive.py --check` | 0 | Generiertes Testauswahlarchiv entspricht seinem repositoryeigenen Generator | Derselbe lokale Worktree |
+| `gitleaks dir --redact=100` auf dem gemeinsamen Modul | 0 | Lokaler Scan des gemeinsamen Moduls meldet keine Leaks | Derselbe lokale Worktree |
+| `sh -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh` | 0 | Shellsyntax bestanden | Derselbe lokale Worktree |
+
+Alle Befehle verwenden den konfigurierten Framework-Interpreter, ausdrücklichen
+Checkout-Kontext, RTK-Wrapper und externe temporäre/Ausgabewurzeln. Der finale Implementierungs-Diffcheck bestand. Dokumentations- und
+Secrets-Prüfung sind nach diesem Record-Update zu wiederholen.
+
+## Sicherheitsauswirkung
+
+Diese Änderung verstärkt Evidenzübernahme und Ressourcen-Cleanup. Sie
+zertifiziert keine Connectorsicherheit und behebt keine
+Parent-Produkt-Schwachstelle. Negativtests prüfen fehlende Identität, fehlenden
+Cleanup, widersprüchliche positive Flags, unsichere Metadaten, alte Pins und
+veränderte Artefakte. Die erforderlichen Secrets-Scans führt der Hauptagent aus;
+Unteragenten stellen keine Sonar-Anfragen. Ein Gitleaks-Fehlalarm auf der
+Quellmapping-Zeile wurde durch eine Layoutänderung ohne Regelunterdrückung
+behoben. Der lokale redigierte Scan des gemeinsamen Moduls meldete keine Leaks;
+dieses Ergebnis belegt keinen gehosteten PR-Gate-Status.
+
+## Dokumentation und Runtime-Evidenz
+
+Dieser gepaarte Change Record ist die Leserdokumentation für den
+Vertragsmeilenstein. Für diesen Folgeworktree wird kein neuer echter Hostlauf
+behauptet. Historische Receipts mit Bindung an Parent `b1128971` / Framework
+`b9d8d8b6` bleiben historisch und behalten ihre ursprünglichen Revisionen. Sie
+werden nicht in die aktuellen Parent- oder Framework-master-Revisionen umbenannt.
+
+## Nicht ausgeführte Prüfungen
+
+Frische Native-/klassische MRC1-Hostläufe, ein vollständiges revisionsgleiches
+Chat07-Bündel mit `NOT_EXECUTED=0`, direkter terminaler Observer-ACK-Empfang und
+CRS-P3/P4-Abdeckung sind noch nicht verifiziert. Gehostete Folge-PR-Workflows,
+SonarCloud-Quality-Gates auf dem exakten aktuellen Head, Dokumentationsprüfungen
+nach diesem Record-Update und Lieferreview waren beim dokumentierten lokalen
+Vorbereitungsmeilenstein noch offen. Der aktuelle Lieferstatus steht in GitHub
+und Abschlussbericht.
+
+## Einschränkungen und Restrisiko
+
+Die beim Producerreview gefundenen zusätzlichen Native-/MRC1-Cleanup-Lücken
+und die MRC1-Diagnose-/Kanonik-Fallanzahlinkonsistenz sind behoben und durch die
+finalen 80 gezielten lokalen Tests abgedeckt. Der gemeinsame Validator akzeptiert
+die tatsächliche MRC1-Producerausgabe und weist ungültige sowie fehlende Fälle
+ab. Die Validierung dieser Pfade mit echten Hosts bleibt offen.
+
+Alle 456 Vollabschluss-Producer-Zuordnungen sind ungelöst. Register und Validator
+machen diese Lücken ausdrücklich sichtbar; sie liefern weder die fehlenden
+Producer noch echte Hostreceipts. Bestehende Profil-Capabilitygrenzen,
+Modus-/Protokollabdeckung, ACK-Beobachtung, CRS-Phasenabdeckung und abschließende
+Collector-/Hostabnahme benötigen weiterhin Implementierung oder
+Ausführungsevidenz. Produktionsreife oder vollständige Matrixreife wird nicht
+behauptet.
+
+## Finaler Diff- und Review-Status
+
+Dieser Record erfasst lokale Vorbereitungsvalidierung vor PR-Delivery. Der
+aktuelle PR-/CI-Status steht in GitHub und Abschlussbericht. Parent-PR #501 ist
+eine getrennte Änderung in Parent-Verantwortung und liefert diese
+Framework-Arbeit nicht aus. Die oben genannten lokalen Prüfungen bestanden zum
+dokumentierten Meilenstein. Spätere Änderungen erfordern Abgleich, abschließende
+Secrets-/Diff-/Dokumentationsprüfungen, Bindung des finalen Commits sowie
+CI-/SonarCloud- und Hostabnahme auf dem aktuellen Head.
