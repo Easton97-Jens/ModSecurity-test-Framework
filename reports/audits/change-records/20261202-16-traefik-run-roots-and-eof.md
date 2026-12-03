@@ -55,8 +55,6 @@ This repairs evidence/orchestration correctness; no exploitable control break wa
 
 The paired record and indexes document these Framework changes. The retained failed attempts keep their actual source revision. The coordinating task separately retains the Native-H1 and H1-CRS host receipts bound to `8617f586`; this record does not promote them to the later synchronized head.
 
-## Hosted code-smell and base-sync follow-up
-
 The SonarCloud analysis of Framework PR #222 at `8617f586` reported S1192 for three identical physical-EOF diagnostics and S1854 for an MRC1 completion-wait result overwritten by the subsequent follow-up wait. The EOF text is now one module constant; the first wait still executes for its completion effect, and only the second result is assigned to `events`. This preserves the physical EOF gate and both transaction waits. Four targeted EOF tests and the MRC1 canonical suite passed together, 13/13; syntax and diff checks passed. The two changed script digests were refreshed through the native inventory generator, followed by native archive regeneration.
 
 A normal Framework master sync preserves the new upstream execution identities and refreshes the merged inventory bindings. The public contract count fix keeps the explicit sentinel membership checks. Hosted CI and SonarCloud must be repeated on the final PR head; the earlier two findings are not reported as closed until that analysis completes.

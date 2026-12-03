@@ -55,8 +55,6 @@ Dies repariert Evidenz-/Orchestrierungskorrektheit; ein ausnutzbarer Kontrollbru
 
 Gepaarter Record und Indizes dokumentieren diese Framework-Änderungen. Bewahrte Fehlversuche behalten ihre tatsächliche Quellrevision. Der koordinierende Task bewahrt Native-H1- und H1-CRS-Hostbelege, die an `8617f586` gebunden sind; dieser Record überträgt sie nicht auf den später synchronisierten Head.
 
-## Nacharbeit zu gehosteten Code-Smells und Basissync
-
 Die SonarCloud-Analyse des Framework-PR #222 auf `8617f586` meldete S1192 für drei gleiche physische EOF-Fehlermeldungen und S1854 für ein MRC1-Completion-Warteergebnis, das der folgende Warteaufruf überschreibt. Der EOF-Text liegt jetzt in einer Modulkonstante; der erste Warteaufruf bleibt wegen seiner Abschlusswirkung erhalten, und nur das zweite Ergebnis wird `events` zugewiesen. Damit bleiben die physische EOF-Prüfung und beide Transaktions-Wartepunkte bestehen. Vier gezielte EOF-Tests und die kanonische MRC1-Suite bestanden zusammen mit 13/13; Syntax- und Diffprüfungen bestanden. Die zwei geänderten Skript-Digests wurden mit dem nativen Inventargenerator erneuert, anschließend das Archiv nativ regeneriert.
 
 Ein normaler Framework-Masterabgleich erhält die neuen Upstream-Ausführungsidentitäten und erneuert die zusammengeführten Inventarbindungen. Der öffentliche Katalogzählungsfix behält die expliziten Mitgliedschaftsprüfungen des Sentinel-Falls. Gehostete CI und SonarCloud müssen auf dem endgültigen PR-Head erneut laufen; die zwei früheren Befunde werden vor dieser Analyse nicht als geschlossen gemeldet.
