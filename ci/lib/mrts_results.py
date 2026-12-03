@@ -27,6 +27,7 @@ _mrts_safety = runpy.run_path(str(Path(__file__).with_name("mrts_path_safety.py"
 approved_runtime_root = _mrts_safety["approved_runtime_root"]
 
 MAX_RESULT_BYTES = 1024 * 1024
+MAX_MRTS_JOB_CASES = 100
 CASE_ID = re.compile(r"\d+-\d+\Z", re.ASCII)
 RESULT_FIELDS = {
     "success": "PASS",
@@ -193,7 +194,12 @@ def read_bounded(path: Path, approved_root: Path | str | None = None) -> str:
     return content.decode("utf-8")
 
 
-def selected_ftw_ids(root: Path, approved_root: Path | str | None = None) -> list[str]:
+def selected_ftw_ids(
+    root: Path,
+    approved_root: Path | str | None = None,
+    *,
+    max_cases: int | None = None,
+) -> list[str]:
     import yaml
 
     allowed = approved_result_root(approved_root)
@@ -209,7 +215,13 @@ def selected_ftw_ids(root: Path, approved_root: Path | str | None = None) -> lis
         if not isinstance(data, dict) or not isinstance(data.get("tests"), list):
             raise ValueError("invalid FTW case selection")
         for case in data["tests"]:
-            selected.append(f"{case['ruleid']}-{case['test_id']}")
+            case_id = f"{case['ruleid']}-{case['test_id']}"
+            if max_cases is not None:
+                if len(selected) >= max_cases:
+                    raise ValueError(f"MRTS job selection exceeds {max_cases} cases")
+                if len(case_id) > 64 or not CASE_ID.fullmatch(case_id):
+                    raise ValueError("invalid selected MRTS case ID")
+            selected.append(case_id)
     if len(selected) != len(set(selected)):
         raise ValueError("duplicate selected FTW case ID")
     return selected
@@ -324,7 +336,72 @@ def write_job(args: argparse.Namespace, approved_root: Path | str | None = None)
     return 2 if args.status == "PASS" and status != "PASS" else 0
 
 
-def main() -> int:
+def job_selection(ftw_dir: Path) -> list[str]:
+    selected = selected_ftw_ids(ftw_dir, max_cases=MAX_MRTS_JOB_CASES)
+    if not selected:
+        raise ValueError("MRTS job selection is empty")
+    return selected
+
+
+def unique_json_object(items: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("duplicate key in MRTS results")
+        result[key] = value
+    return result
+
+
+def job_summary(selected: list[str], stats_file: Path | None) -> int:
+    """Render bounded selection and observations without publishing raw evidence."""
+    print("### MRTS cases\n")
+    print(f"Selected: {len(selected)} / {MAX_MRTS_JOB_CASES}\n")
+    outcomes: dict[str, str] = {}
+    invalid = False
+    if stats_file is not None:
+        try:
+            stats = json.loads(read_bounded(stats_file), object_pairs_hook=unique_json_object)
+            if not isinstance(stats, dict):
+                raise ValueError("go-ftw result is not an object")
+            result = observed_results(selected, stats)
+            invalid = bool(result["errors"])
+            if not invalid:
+                outcomes = result["outcomes"]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError):
+            invalid = True
+    if invalid:
+        print("Runtime evidence is invalid. No case outcomes are reported.\n")
+    elif not outcomes:
+        print("No observed case outcomes are available.\n")
+    print("| Case ID | Observed outcome |\n| --- | --- |")
+    for case_id in selected:
+        print(f"| `{case_id}` | `{outcomes.get(case_id, 'NOT_OBSERVED')}` |")
+    return 2 if invalid else 0
+
+
+def run_job_command(command: str, argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog=f"mrts_results.py {command}")
+    parser.add_argument("--ftw-dir", type=Path, required=True)
+    if command == "summarize-job":
+        parser.add_argument("--stats-file", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        selected = job_selection(args.ftw_dir)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"ERROR: MRTS job selection rejected: {exc}", file=sys.stderr)
+        return 2
+    if command == "summarize-job":
+        return job_summary(selected, args.stats_file)
+    print(json.dumps({"selected": len(selected), "selected_cases": selected}))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in {"check-job-selection", "summarize-job"}:
+        return run_job_command(argv[0], argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("output", "run-log", "summary-path", "ftw-dir", "stats-file"):
         parser.add_argument("--" + flag, type=Path, required=True)
@@ -332,7 +409,7 @@ def main() -> int:
         parser.add_argument("--" + flag, required=True)
     parser.add_argument("--exit-code", type=int, required=True)
     parser.add_argument("--duration", type=int, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         return write_job(args)
     except (OSError, ValueError, KeyError, TypeError) as exc:

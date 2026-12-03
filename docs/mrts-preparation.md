@@ -160,6 +160,22 @@ functions from fixed adjacent Framework files with `runpy`. They work with
 `PYTHONSAFEPATH=1` without depending on script-directory lookup, changing global
 module search paths, adding module aliases or consulting a Connector checkout.
 
+For a bounded connector job, run
+`mrts_results.py check-job-selection --ftw-dir "$BUILD_ROOT/job/selected-ftw"` through the
+selected Python interpreter before starting the host. Export the trusted
+`BUILD_ROOT` and give the command only the job's private FTW selection. It
+counts expanded test entries and emits the count and selected IDs as JSON.
+An empty selection, invalid or duplicate IDs, and a selection over 100 fail
+without a JSON receipt. The receipt contains selection metadata only. The
+standalone full-suite result writer retains its existing interface.
+
+After the run, `mrts_results.py summarize-job --ftw-dir "$BUILD_ROOT/job/selected-ftw"
+--stats-file "$BUILD_ROOT/job/go-ftw.json"` renders the same selection and each case's
+observed outcome as Markdown. CI can append that output to the job summary.
+Missing results are labelled `NOT_OBSERVED`. Invalid results are reported as
+such and the command exits nonzero. No raw case payload or failure text is
+included.
+
 ## Integration order and scope
 
 Parent PR #432 has already merged. Framework PR #139 continues separately;

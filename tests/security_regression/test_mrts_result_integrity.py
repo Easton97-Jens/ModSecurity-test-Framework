@@ -78,11 +78,86 @@ class MRTSResultIntegrityTests(unittest.TestCase):
         self.assertEqual(result["failed_cases"], ["100000-2"])
         self.assertEqual(result["outcomes"], {"100000-1": "PASS", "100000-2": "FAIL"})
 
+    def test_job_selection_counts_expanded_cases_in_each_directory(self):
+        with self.temporary() as temporary:
+            root = Path(temporary)
+            for name, rule_id, case_count in (
+                ("envoy", 100000, 100),
+                ("apache", 100001, 100),
+                ("haproxy", 100002, 101),
+                ("traefik", 100003, 0),
+            ):
+                with self.subTest(job=name):
+                    selection = root / name
+                    selection.mkdir(mode=0o700)
+                    if case_count:
+                        cases = "".join(
+                            f"  - ruleid: {rule_id}\n    test_id: {index}\n"
+                            for index in range(1, case_count + 1)
+                        )
+                        (selection / "selected.yaml").write_text(
+                            "tests:\n" + cases, encoding="utf-8"
+                        )
+                    result = subprocess.run(
+                        [
+                            sys.executable, str(ROOT / "ci/lib/mrts_results.py"),
+                            "check-job-selection", "--ftw-dir", str(selection),
+                        ],
+                        env=dict(os.environ, BUILD_ROOT=str(root)),
+                        text=True, capture_output=True, timeout=5, check=False,
+                    )
+                    if case_count == 100:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(json.loads(result.stdout), {
+                            "selected": 100,
+                            "selected_cases": [
+                                f"{rule_id}-{index}" for index in range(1, 101)
+                            ],
+                        })
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertEqual(result.stdout, "")
+                        self.assertIn(
+                            "exceeds 100 cases" if case_count else "selection is empty",
+                            result.stderr,
+                        )
+
     def test_summary_totals_do_not_supply_missing_case_results(self):
         result = mrts_results.results_from_log("run 12 total tests\n1 test(s) failed to run: [\"100000-1\"]\n")
         self.assertEqual(result["passed"], 0)
         self.assertEqual(result["failed"], 1)
         self.assertFalse(result["complete"])
+
+    def test_job_summary_lists_only_selected_ids_and_observed_statuses(self):
+        with self.temporary() as temporary:
+            args = self.make_job(temporary, {"run": 1, "failed": ["100000-2"]})
+            command = [
+                sys.executable, str(ROOT / "ci/lib/mrts_results.py"),
+                "summarize-job", "--ftw-dir", str(args.ftw_dir),
+                "--stats-file", str(args.stats_file),
+            ]
+            for label, stats, exit_code, first, second in (
+                ("partial", None, 0, "NOT_OBSERVED", "FAIL"),
+                ("missing", "", 0, "NOT_OBSERVED", "NOT_OBSERVED"),
+                ("duplicate", '{"run":1,"success":[],"success":["100000-1"]}', 2,
+                 "NOT_OBSERVED", "NOT_OBSERVED"),
+                ("foreign_case", '{"run":1,"success":["999999-1"]}', 2,
+                 "NOT_OBSERVED", "NOT_OBSERVED"),
+            ):
+                with self.subTest(evidence=label):
+                    if stats:
+                        args.stats_file.write_text(stats, encoding="utf-8")
+                    elif stats == "":
+                        args.stats_file.unlink()
+                    result = subprocess.run(
+                        command, env=dict(os.environ, BUILD_ROOT=temporary),
+                        text=True, capture_output=True, timeout=5, check=False,
+                    )
+                    self.assertEqual(result.returncode, exit_code, result.stderr)
+                    self.assertIn("Selected: 2 / 100", result.stdout)
+                    self.assertIn(f"| `100000-1` | `{first}` |", result.stdout)
+                    self.assertIn(f"| `100000-2` | `{second}` |", result.stdout)
+                    self.assertNotIn("999999-1", result.stdout)
 
     def test_writer_and_report_preserve_complete_explicit_pass(self):
         with self.temporary() as temporary:
