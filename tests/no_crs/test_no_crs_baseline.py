@@ -634,10 +634,9 @@ class NoCrsBaselineTest(unittest.TestCase):
     def test_catalog_has_complete_mandatory_core_and_native_rule_contract(self) -> None:
         catalog = no_crs.load_catalog()
         self.assertEqual(no_crs.validate_catalog(catalog), [])
-        # The protocol matrix adds 33 explicit H2/H2C/H3 execution
-        # dimensions and transport hardening adds 29 causal lifecycle cases
-        # while retaining the 104 baseline cases.
-        self.assertEqual(len(no_crs.catalog_cases(catalog)), 168)
+        # Keep the closed case count aligned with the current catalog,
+        # including the Traefik P4 allow sentinel case.
+        self.assertEqual(len(no_crs.catalog_cases(catalog)), 169)
         by_id = {case["case_id"]: case for case in no_crs.catalog_cases(catalog)}
         self.assertTrue(
             {

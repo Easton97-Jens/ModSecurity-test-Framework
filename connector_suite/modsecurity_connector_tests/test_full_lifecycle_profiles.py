@@ -13,6 +13,46 @@ profiles = load_source(source_path('ci/runtime/lifecycle/resolve-full-lifecycle-
 
 
 class FullLifecycleProfilesTest(unittest.TestCase):
+    def test_scoped_traefik_h1_selection_is_closed_and_profile_bound(self):
+        catalog_module = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        catalog = json.loads((test_root() / "tests/cases/no-crs-baseline/catalog.json").read_text())
+        shared_ids = {
+            "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
+            "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
+            "traefik_phase4_allow_sentinel",
+        }
+        for profile, host, expected_ids in (
+            ("traefik_native_h1_v1", "native-middleware", shared_ids | {"deny_with_alternative_status"}),
+            ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer", shared_ids),
+        ):
+            with self.subTest(profile=profile):
+                catalog_module.validate_named_selection(profile, "traefik", "no_crs_baseline", "full_lifecycle", "http1")
+                catalog_module.validate_selection_host_profile(profile, host)
+                selected = catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", profile)
+                self.assertEqual({row["case_id"] for row in selected}, expected_ids)
+                self.assertEqual(len(selected), len(expected_ids))
+                sentinel = next(row for row in selected if row["case_id"] == "traefik_phase4_allow_sentinel")
+                self.assertEqual((sentinel["phase"], sentinel["expected_result"],
+                                  sentinel["expected_status"], sentinel["expected_rule_id"]),
+                                 (4, "allow", 200, 1100399))
+                for context in (
+                    ("traefik", "no_crs_baseline", "full_lifecycle", "h2"),
+                    ("apache", "no_crs_baseline", "full_lifecycle", "http1"),
+                    ("traefik", "minimal_runtime_smoke", "full_lifecycle", "http1"),
+                    ("traefik", "no_crs_baseline", "generic", "http1"),
+                ):
+                    with self.assertRaises(catalog_module.ContractError):
+                        catalog_module.validate_named_selection(profile, *context)
+                for wrong_host in {"native-middleware", "classic-mrc1-response-observer", "other"} - {host}:
+                    with self.assertRaises(catalog_module.ContractError):
+                        catalog_module.validate_selection_host_profile(profile, wrong_host)
+                incomplete = {**catalog, "cases": [row for row in catalog["cases"]
+                                                   if row["case_id"] != "traefik_phase4_allow_sentinel"]}
+                with self.assertRaises(catalog_module.ContractError):
+                    catalog_module.selected_catalog_cases(incomplete, "no_crs_baseline", profile)
+        self.assertEqual(len(catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", "apache_h1_v1")),
+                         len(catalog_module.APACHE_H1_CASE_IDS))
+
     def capability_manifest(self, connector: str) -> dict[str, object]:
         return {
             "schema_version": 1,

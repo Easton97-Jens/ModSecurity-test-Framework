@@ -1014,6 +1014,11 @@ full-lifecycle-traefik-native: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-middleware FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-native sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
 
+.PHONY: full-lifecycle-traefik-mrc1
+full-lifecycle-traefik-mrc1: check-framework
+	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
+	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=traefik_mrc1_h1_v1 FULL_LIFECYCLE_HOST_PROFILE=classic-mrc1-response-observer FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-mrc1 TRAEFIK_MRC1_PHASE4_MODE=safe TRAEFIK_CANONICAL_OBSERVATIONS=1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
+
 full-lifecycle-lighttpd-patched: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=patched-native FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-lighttpd-patched sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh lighttpd no_crs_baseline

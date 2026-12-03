@@ -171,5 +171,28 @@ class ApacheH1SelectionTest(unittest.TestCase):
         self.assertIn("phase4_deny_after_commit_log_only|phase4_deny_after_commit_log_only_safe", harness)
 
 
+class TraefikH1LateInterventionTest(unittest.TestCase):
+    def test_named_profiles_require_safe_pass_and_verified_capability(self) -> None:
+        safe = {"phase4_deny_after_commit_log_only_safe"}
+        for profile in ("traefik_native_h1_v1", "traefik_mrc1_h1_v1"):
+            with self.subTest(profile=profile):
+                self.assertTrue(no_crs.late_intervention_verified(safe, ["late_intervention"], profile))
+                self.assertFalse(no_crs.late_intervention_verified(safe, [], profile))
+                self.assertFalse(no_crs.late_intervention_verified(set(), ["late_intervention"], profile))
+                for unrelated in ({"phase4_deny_after_commit_abort_strict"},
+                                  {"phase4_deny_after_commit_log_only"},
+                                  {"phase4_deny_after_commit_abort"}):
+                    self.assertFalse(no_crs.late_intervention_verified(
+                        unrelated, ["late_intervention"], profile))
+
+    def test_default_and_apache_keep_their_existing_case_contracts(self) -> None:
+        for case in ("phase4_deny_after_commit_log_only", "phase4_deny_after_commit_abort"):
+            self.assertTrue(no_crs.late_intervention_verified({case}, ["late_intervention"], "full_catalog"))
+            self.assertFalse(no_crs.late_intervention_verified({case}, [], "full_catalog"))
+        for case in ("phase4_deny_after_commit_log_only_safe", "phase4_deny_after_commit_abort_strict"):
+            self.assertTrue(no_crs.late_intervention_verified({case}, ["late_intervention"], "apache_h1_v1"))
+            self.assertFalse(no_crs.late_intervention_verified({case}, [], "apache_h1_v1"))
+
+
 if __name__ == "__main__":
     unittest.main()

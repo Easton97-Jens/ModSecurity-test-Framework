@@ -27,6 +27,7 @@ EXTRA = (
     "msconnector_runtime_transaction_begin_request_stream",
     "msconnector_runtime_transaction_begin_with_trusted_provenance",
     "msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance",
+    "msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id",
 )
 SEAMS = r'''
 static int native_calls;
@@ -110,7 +111,17 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "bad-token") == 0) provenance.run_id = "bad value";
     if (strcmp(argv[1], "bad-reuse") == 0) provenance.connection_reused = 2;
     if (strcmp(argv[1], "missing") == 0) provenance.connection_id = NULL;
-    int result = strcmp(argv[1], "old") == 0 ?
+    char maximum[130]; memset(maximum, 'a', 129U); maximum[129] = '\0';
+    const char *run_input = run;
+    if (strcmp(argv[1], "run-only-empty") == 0) run_input = "";
+    if (strcmp(argv[1], "run-only-null") == 0) run_input = NULL;
+    if (strcmp(argv[1], "run-only-invalid") == 0) run_input = "bad/run";
+    if (strcmp(argv[1], "run-only-long") == 0) run_input = maximum;
+    if (strcmp(argv[1], "run-only-max") == 0) { maximum[128] = '\0'; run_input = maximum; }
+    int result = strncmp(argv[1], "run-only", 8U) == 0 ?
+        msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+            &runtime, &request, NULL, run_input, &tx, &decision, &error) :
+        strcmp(argv[1], "old") == 0 ?
         msconnector_runtime_transaction_begin_request_stream(&runtime, &request,
             NULL, &tx, &decision, &error) :
         msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance(
@@ -205,6 +216,29 @@ class RuntimeTrustedProvenanceTests(unittest.TestCase):
         self.assertEqual(events[-1]["cleanup_reason"], "normal")
         self.assertFalse(events[-1]["eos_seen"])
         self.assertEqual([e["sequence"] for e in events], list(range(1, len(events)+1)))
+
+    def test_run_only_identity_is_copied_before_p1_without_transport_claims(self):
+        result, events = self.run_case("run-only")
+        self.assertEqual(result, {"result": 1, "native": 1, "cleanup": 1, "audit": 1})
+        for event in events:
+            self.assertEqual(event["run_id"], "run-1")
+            self.assertNotIn("transport_case_id", event)
+            self.assertNotIn("connection_id", event)
+        self.assertEqual(events[0]["phase"], "request_headers")
+        self.assertEqual(events[-1]["event"], "transaction_cleanup")
+
+    def test_run_only_invalid_identity_fails_before_native_p1(self):
+        for case in ("run-only-empty", "run-only-null", "run-only-invalid", "run-only-long"):
+            with self.subTest(case=case):
+                result, events = self.run_case(case)
+                self.assertEqual(result, {"result": 0, "native": 0})
+                self.assertEqual(events, [])
+
+    def test_run_only_accepts_exact_128_character_boundary(self):
+        result, events = self.run_case("run-only-max")
+        self.assertEqual(result["result"], 1)
+        self.assertTrue(events)
+        self.assertTrue(all(event["run_id"] == "a" * 128 for event in events))
 
     def test_eos_flag_uses_runtime_state(self):
         _, events = self.run_case("eos")

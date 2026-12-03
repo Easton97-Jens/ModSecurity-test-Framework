@@ -1,5 +1,7 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+import argparse
 import json
+import struct
 import os
 import shutil
 import subprocess
@@ -460,6 +462,9 @@ class HostruntimePreflightTests(unittest.TestCase):
             shutil.copy2("/bin/true", binary)
             fake_path = tmp_path / "fake-path"
             fake_path.mkdir()
+            # Source identity validation invokes Git before probing the host.
+            # Keep that prerequisite while placing the hostile ldd first.
+            (fake_path / "git").symlink_to(shutil.which("git"))
             marker = tmp_path / "fake-ldd-ran"
             fake_ldd = fake_path / "ldd"
             fake_ldd.write_text(f"#!/bin/sh\n: > {marker}\n", encoding="utf-8")
@@ -479,7 +484,7 @@ class HostruntimePreflightTests(unittest.TestCase):
             self.assertFalse(marker.exists())
 
     def test_make_target_has_no_raw_preflight_argument_sink(self):
-        makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        makefile = (test_root() / "connector_suite/connector.mk").read_text(encoding="utf-8")
         self.assertNotIn("HOSTRUNTIME_PREFLIGHT_ARGS", makefile)
         self.assertIn("hostruntime_shell_quote", makefile)
         for option in (
@@ -584,6 +589,123 @@ if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):
         from modsecurity_connector_ci.lib.active_test_inventory import module_load_tests
         return module_load_tests(loader, standard_tests, pattern)
+
+
+
+class TraefikStaticPreflightTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tool = load_tool("ci/runtime/common/hostruntime_preflight.py")
+
+    @staticmethod
+    def elf_bytes(segment_types=(1,)):
+        count = len(segment_types)
+        size = 64 + 56 * count
+        identity = b"\x7fELF\x02\x01\x01" + bytes(9)
+        header = identity + struct.pack("<HHIQQQIHHHHHH", 2, 62, 1, 0, 64, 0, 0, 64, 56, count, 0, 0, 0)
+        return header + b"".join(struct.pack("<IIQQQQQQ", kind, 5, 0, 0, 0, size, size, 1)
+                                  for kind in segment_types)
+
+    def library_check(self, path, outcome=(1, "", "not a dynamic executable"), *, enabled=True):
+        checks = []
+        with mock.patch.object(self.tool, "_run", return_value=outcome):
+            self.tool._append_dynamic_library_check(path, 5.0, checks, allow_static_elf=enabled, approved_roots=[path.parent])
+        return checks
+
+    def test_only_named_traefik_profiles_use_version_subcommand(self):
+        for connector, profile, expected in (
+                ("traefik", "traefik-native", "version"),
+                ("traefik", "traefik-forwardauth", "version"),
+                ("traefik", "unit", "--version"),
+                ("test", "traefik-native", "--version")):
+            with self.subTest(connector=connector, profile=profile):
+                args = argparse.Namespace(connector=connector, profile=profile, timeout=5.0, expected_version="3.7.17")
+                checks = []
+                with mock.patch.object(self.tool, "_approved_binary", return_value=(Path("/bin/true"), None)), \
+                     mock.patch.object(self.tool, "_run", return_value=(0, "Version: 3.7.17", "")) as run:
+                    self.tool._append_binary_checks(args, Path("/var/tmp"), checks)
+                self.assertEqual(run.call_args.args[0], ("/bin/true", expected))
+                self.assertEqual(checks[-1]["reason_code"], "version_match")
+
+    def test_static_elf_requires_explicit_profile_and_independent_header_proof(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "traefik"
+            path.write_bytes(self.elf_bytes())
+            self.assertTrue(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
+            self.assertEqual(self.library_check(path)[0]["reason_code"], "static_elf_verified")
+            self.assertEqual(self.library_check(path, enabled=False)[0]["reason_code"], "ldd_failed")
+
+    def test_static_elf_read_refuses_foreign_traversed_symlink_and_nonregular_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            approved = root / "approved"
+            approved.mkdir()
+            binary = approved / "traefik"
+            binary.write_bytes(self.elf_bytes())
+            foreign = root / "foreign"
+            foreign.write_bytes(self.elf_bytes())
+            link = approved / "link"
+            link.symlink_to(binary)
+            parent_link = root / "parent-link"
+            parent_link.symlink_to(approved, target_is_directory=True)
+            fifo = approved / "fifo"
+            os.mkfifo(fifo)
+            paths = [foreign, approved / ".." / "foreign", link,
+                     parent_link / "traefik", fifo, approved]
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [approved]))
+
+    def test_dynamic_loader_or_dynamic_data_cannot_pass_static_route(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "traefik"
+            for kind in (2, 3):
+                with self.subTest(segment=kind):
+                    path.write_bytes(self.elf_bytes((1, kind)))
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
+                    self.assertEqual(self.library_check(path)[0]["status"], "BLOCKED")
+
+    def test_malformed_or_non_elf_cannot_use_ldd_text_to_pass(self):
+        valid = self.elf_bytes()
+        bad_table = bytearray(valid)
+        struct.pack_into("<Q", bad_table, 32, len(valid) + 1)
+        too_many = bytearray(valid)
+        struct.pack_into("<H", too_many, 56, 129)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "traefik"
+            for payload in (b"#!/bin/sh\n", valid[:63], valid[:-1], bytes(bad_table), bytes(too_many), self.elf_bytes((4,))):
+                with self.subTest(payload_size=len(payload)):
+                    path.write_bytes(payload)
+                    self.assertFalse(self.tool._static_elf_without_dynamic_loader(path, [path.parent]))
+                    self.assertEqual(self.library_check(path)[0]["reason_code"], "ldd_failed")
+
+    def test_library_missing_and_other_ldd_failures_remain_blocked(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "traefik"
+            path.write_bytes(self.elf_bytes())
+            for outcome, reason in (
+                    ((1, "libbroken.so => not found", ""), "dynamic_library_missing"),
+                    ((124, "", "timed out"), "ldd_timeout"),
+                    ((2, "", "not a dynamic executable"), "ldd_failed"),
+                    ((1, "", "unclassified failure"), "ldd_failed")):
+                with self.subTest(outcome=outcome):
+                    checks = self.library_check(path, outcome)
+                    self.assertEqual(checks[0]["status"], "BLOCKED")
+                    self.assertEqual(checks[0]["reason_code"], reason)
+
+    def test_exact_version_requires_success_and_complete_token(self):
+        for code, output, expected in (
+                (0, "Version: 3.7.17\n", "PASS"),
+                (0, "Version: 3.7.170\n", "BLOCKED"),
+                (0, "Version: 3.7.17.1\n", "BLOCKED"),
+                (0, "Version: 3.7.17-rc1\n", "BLOCKED"),
+                (1, "Version: 3.7.17\n", "BLOCKED"),
+                (126, "Version: 3.7.17\n", "BLOCKED")):
+            with self.subTest(code=code, output=output):
+                checks = []
+                self.tool._append_version_check("3.7.17", code, output, checks)
+                self.assertEqual(checks[0]["status"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

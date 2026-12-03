@@ -315,7 +315,7 @@
     },
     "timeout_stage": {
       "type": "string",
-      "enum": ["", "engine", "request_body", "response_body", "upstream", "client_idle", "before_commit", "after_commit", "request_headers", "response_headers"]
+      "enum": ["", "engine", "request_body", "response_body", "upstream", "client_idle", "before_commit", "after_commit", "request_headers", "response_headers", "transaction"]
     },
     "write_result": {
       "type": "string",

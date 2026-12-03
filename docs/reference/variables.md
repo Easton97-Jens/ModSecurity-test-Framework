@@ -135,7 +135,22 @@ connector-runtime PASS.
 | `CAPABILITIES_FILE` | Manifest used by selection and validation. | No | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Existing stage to record. | No | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Existing artifact layout profile. | No | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Fixed named catalog selection; the native Apache lifecycle target sets `apache_h1_v1` and HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
+| `NO_CRS_SELECTION_PROFILE` | Fixed selection: `full_catalog`, `apache_h1_v1`, `traefik_native_h1_v1`, or `traefik_mrc1_h1_v1`; named host profiles bind HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
+
+The Traefik named selections require `CONNECTOR=traefik`,
+`EVIDENCE_STAGE=no_crs_baseline`, `NO_CRS_ARTIFACT_PROFILE=full_lifecycle`,
+and downstream `http1`; Native binds `native-middleware`, MRC1 binds
+`classic-mrc1-response-observer`. They contain seven and five core obligations.
+
+`TRAEFIK_CANONICAL_OBSERVATIONS=1` enables durable typed per-request observations
+in the selected Traefik host runner. The lifecycle launcher sets it for either
+named H1 selection; `full-lifecycle-traefik-mrc1` also sets Safe mode. The value
+controls evidence production and does not change product enforcement or grant
+canonical acceptance. Each row still requires current run/source identity and
+collector validation. Native also passes `--run-id` to the paired Parent engine
+and requires native P4 completion/cleanup plus fixed audit/rule proof for its
+positive P4 allow sentinel. An older Parent lacking this option fails closed.
+MRC1's positive sentinel remains diagnostic.
 
 The caller or Makefile sets these values for one plan/init/finalize sequence.
 They change selection and validation paths, never connector runtime semantics.

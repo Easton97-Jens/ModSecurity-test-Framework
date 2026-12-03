@@ -91,6 +91,28 @@ class CollectNoCrsSourceTest(unittest.TestCase):
                 collector.native_host_summary_cases([{**summary,
                     "case_insensitive_header_name_transaction_id": invalid}])
 
+
+    def test_typed_traefik_probe_rejects_rebinding_and_duplicates(self):
+        summary = {"run_id": "traefik-run", "source_revision": "a" * 40,
+                   "integration_mode": "native-traefik-middleware"}
+        row = {**summary, "evidence_type": "traefik_http_client_probe",
+               "case_id": "deny_header_marker_403", "request_id": "request-one",
+               "transaction_id": "transaction-one", "actual_status": 403,
+               "status": "PASS", "live_executed": True}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "probes.jsonl"
+            path.write_text(json.dumps(row) + "\n")
+            rows = []
+            collector._append_native_probe_observations(path, summary, rows)
+            self.assertEqual(rows, [row])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                collector._append_native_probe_observations(path, summary, rows)
+            for change in ({"source_revision": "b" * 40}, {"actual_status": True},
+                           {"transaction_id": ""}, {"integration_mode": "other"}):
+                path.write_text(json.dumps({**row, **change}) + "\n")
+                with self.assertRaises(ValueError):
+                    collector._append_native_probe_observations(path, summary, [])
+
     def _apache_host_version(self, stdout: str, stderr: str, exit_code: int) -> subprocess.CompletedProcess[str]:
         source = (source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)).read_text(encoding="utf-8")
         inventory = source.split('if [ -n "$host_binary" ] && [ -x "$host_binary" ]; then', 1)[1].split(

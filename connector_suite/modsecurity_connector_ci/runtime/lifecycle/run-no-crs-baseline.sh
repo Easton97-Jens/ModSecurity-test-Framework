@@ -341,6 +341,10 @@ expected_full_lifecycle_target() {
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     expected_profile=$(expected_full_lifecycle_profile "$connector")
     expected_target=$(expected_full_lifecycle_target "$connector")
+    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
+        expected_profile=classic-mrc1-response-observer
+        expected_target=full-lifecycle-traefik-mrc1
+    fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ]; then
         echo "FAIL: full-lifecycle $connector requires host profile $expected_profile; got ${FULL_LIFECYCLE_HOST_PROFILE:-unset}" >&2
         exit 1
@@ -370,6 +374,18 @@ if [ "$selection_profile" = apache_h1_v1 ]; then
     fi
     selection_downstream_protocol=http1
 fi
+case "$selection_profile" in
+    traefik_native_h1_v1|traefik_mrc1_h1_v1)
+        if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != traefik:full_lifecycle:no_crs_baseline ]; then
+            echo "FAIL: Traefik H1 selection requires Traefik full lifecycle" >&2
+            exit 1
+        fi
+        selection_downstream_protocol=http1
+        TRAEFIK_CANONICAL_OBSERVATIONS=1
+        export TRAEFIK_CANONICAL_OBSERVATIONS
+        ;;
+    *) : ;; # Other catalog profiles keep their connector-specific selection.
+esac
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}
     nginx_protocol_profile=${NGINX_PROTOCOL_PROFILE:-h1}
@@ -628,6 +644,13 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     # The worker needs traversal here for its own private state and logs.
     mkdir -m 0711 "$STAGE_BUILD_ROOT"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
+elif [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_native_h1_v1 ] ||
+     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_v1 ]; then
+    # Both named H1 harnesses require a private, current-user-owned parent.
+    # Create the fresh leaf exclusively; never reuse or chmod an existing run.
+    mkdir -p "$(dirname "$RAW_DIR")"
+    mkdir -m 0700 "$RAW_DIR"
+    mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 else
     mkdir -p "$RAW_DIR" "$LOG_DIR" "$RESULTS_DIR"
 fi
@@ -770,6 +793,7 @@ if [ "$connector" = apache ]; then
 fi
 env \
 CONNECTOR_ROOT="$CONNECTOR_ROOT" \
+CONNECTOR_REVISION="$CONNECTOR_REVISION" \
 FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
 VERIFIED_RUN_ROOT="$CANONICAL_VERIFIED_RUN_ROOT" \
 VERIFIED_BUILD_ROOT="$STAGE_BUILD_ROOT" \
@@ -1043,6 +1067,7 @@ fi
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     "$PYTHON" "$TRANSPORT_ARTIFACT_WRITER" \
         --connector "$connector" \
+        --host-profile "$FULL_LIFECYCLE_HOST_PROFILE" \
         --run-id "$NO_CRS_RUN_ID" \
         --runtime-root "$CONNECTOR_RUN_ROOT" \
         --events "$NORMALIZED_EVENTS" \
@@ -1156,6 +1181,7 @@ fi
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     set -- \
         --connector "$connector" \
+        --host-profile "$FULL_LIFECYCLE_HOST_PROFILE" \
         --run-id "$NO_CRS_RUN_ID" \
         --runtime-root "$CONNECTOR_RUN_ROOT" \
         --config-source-root "$CONNECTOR_BUILD_ROOT" \
@@ -1189,22 +1215,15 @@ case "$connector" in
         fi
         ;;
     envoy) host_binary=$CONNECTOR_COMPONENT_CACHE/envoy/bin/envoy ;;
-    # The native lifecycle may deliberately provide a freshly staged pinned
-    # binary outside the reusable component cache.  Record the version of the
-    # binary that actually executed the host, not merely the cache default.
     traefik)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            host_binary=${TRAEFIK_BIN:-$CONNECTOR_COMPONENT_CACHE/traefik/bin/traefik}
-        else
-            # The stage child provisions the pinned archive into this exact
-            # connector build root. Its exported TRAEFIK_BIN cannot propagate
-            # back to this parent; inherited/cache paths describe another host.
-            host_binary=$("$PYTHON" "$TRAEFIK_HOST_BINARY_RESOLVER" \
-                --build-root "$CONNECTOR_BUILD_ROOT") || {
-                echo "INFO: staged Traefik host binary is unavailable or unsafe; host version remains not_provisioned" >&2
-                host_binary=
-            }
-        fi
+        # Every Traefik stage provisions the pinned archive into this exact
+        # connector build root. Child exports cannot propagate to this parent;
+        # inherited/cache paths may describe a different host or no binary.
+        host_binary=$("$PYTHON" "$TRAEFIK_HOST_BINARY_RESOLVER" \
+            --build-root "$CONNECTOR_BUILD_ROOT") || {
+            echo "INFO: staged Traefik host binary is unavailable or unsafe; host version remains not_provisioned" >&2
+            host_binary=
+        }
         ;;
     lighttpd)
         if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then

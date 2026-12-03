@@ -85,7 +85,9 @@ TRAEFIK_STDOUT_LOG_FILENAME = "traefik.stdout.log"
 # a long canonical run root into an engine-start failure.
 ENGINE_SOCKET_PATH_MAX_BYTES = 100
 TRANSPORT_OBSERVATION_MAX_BODY_BYTES = 64 << 10
+RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE = "native response did not reach physical socket EOF"
 PHASE4_MODE_ENV = "TRAEFIK_NATIVE_PHASE4_MODE"
+PROBE_OBSERVATIONS_NAME = "probe-observations.jsonl"
 P4_SENTINEL_RULE_ID = "1100399"
 P4_SENTINEL_BODY = b"no-crs-phase4-exec-sentinel\n"
 SAFE_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -413,6 +415,16 @@ def require_modsecurity_environment() -> tuple[Path, Path]:
     return include, library
 
 
+def native_prepared_crs_identity(rules_file: Path) -> dict[str, Any]:
+    from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity
+    source = os.environ.get("CRS_SOURCE_DIR", "")
+    runtime = os.environ.get("CRS_RUNTIME_DIR", "")
+    if not source or not runtime:
+        raise MissingDependency("CRS_SOURCE_DIR and CRS_RUNTIME_DIR must identify prepared CRS roots")
+    return prepared_crs_identity(rules_file, framework_root=test_root(),
+                                 source_root=Path(source), runtime_root=Path(runtime))
+
+
 def select_engine_rules() -> tuple[Path, dict[str, str], str]:
     configured = os.environ.get("MSCONNECTOR_RULES_FILE", "").strip()
     if configured:
@@ -420,7 +432,8 @@ def select_engine_rules() -> tuple[Path, dict[str, str], str]:
         if not rules.is_absolute() or not rules.is_file():
             raise MissingDependency("MSCONNECTOR_RULES_FILE must name an existing absolute rules file")
         if os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
-            return rules.resolve(), {"block": CRS_RULE_ID}, "framework-crs-v4.29.0"
+            identity = native_prepared_crs_identity(rules.resolve())
+            return rules.resolve(), {"block": CRS_RULE_ID}, "framework-crs-" + identity["version"]
         return rules.resolve(), CANONICAL_RULE_IDS, "framework-no-crs"
     if not STANDALONE_ENGINE_RULES.is_file():
         raise MissingDependency(f"standalone Traefik rule fixture is unavailable: {STANDALONE_ENGINE_RULES}")
@@ -847,15 +860,48 @@ class CompletionHTTPResponse(http.client.HTTPResponse):
         return b"".join(chunks)
 
 
-def require_response_socket_eof(completion_socket: socket.socket) -> None:
-    """Wait for a bounded actual peer close, without synthesizing native EOS."""
+class ResponseSocketEOFTimeout(RuntimeError):
+    """The response socket did not close within its allowed wait."""
+
+
+def receive_response_socket_eof(completion_socket: socket.socket) -> None:
+    """Require one actual peer EOF observation; only timeouts are retryable."""
 
     try:
         extra = completion_socket.recv(1)
+    except TimeoutError as exc:
+        raise ResponseSocketEOFTimeout(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE) from exc
     except OSError as exc:
-        raise RuntimeError("native response did not reach physical socket EOF") from exc
+        raise RuntimeError(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE) from exc
     if extra:
         raise RuntimeError("native response carried bytes beyond its declared body")
+
+
+def require_response_socket_eof(
+    completion_socket: socket.socket, *, deadline: float | None = None,
+) -> None:
+    """Observe real peer EOF on this socket within the existing request deadline."""
+
+    if deadline is None:
+        receive_response_socket_eof(completion_socket)
+        return
+    original_timeout = completion_socket.gettimeout()
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ResponseSocketEOFTimeout(RESPONSE_SOCKET_EOF_TIMEOUT_MESSAGE)
+            completion_socket.settimeout(
+                remaining if original_timeout is None else min(original_timeout, remaining)
+            )
+            try:
+                receive_response_socket_eof(completion_socket)
+                return
+            except ResponseSocketEOFTimeout:
+                if time.monotonic() >= deadline:
+                    raise
+    finally:
+        completion_socket.settimeout(original_timeout)
 
 
 def read_response_body(response: http.client.HTTPResponse) -> tuple[int, int]:
@@ -929,7 +975,7 @@ def request_through_traefik(
             completion_socket = connection.sock.dup()
             response = connection.getresponse()
             status, body_bytes = read_response_body(response)
-            require_response_socket_eof(completion_socket)
+            require_response_socket_eof(completion_socket, deadline=deadline)
             if status == expected_status:
                 return status, body_bytes
             last_error = RuntimeError(f"native router returned unexpected status {status}")
@@ -1200,11 +1246,16 @@ def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: b
 
 
 def require_native_audit_match(audit_path: Path, transaction_id: str, rule_id: str) -> None:
-    """Bind a native rule match to its own unique transaction identifier."""
-    for line in audit_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if f'[id "{rule_id}"]' in line and f'[unique_id "{transaction_id}"]' in line:
-            return
-    raise RuntimeError("missing transaction-bound native P4 audit match")
+    """Require one unambiguous native audit message for the exact rule and tx.
+
+    This is corroborating diagnostic evidence. The audit format may omit the
+    evaluation phase, so the match alone never promotes a P4 canonical event.
+    """
+    from modsecurity_test_framework.traefik_sentinel_proof import audit_match
+    try:
+        audit_match(audit_path.read_bytes(), transaction_id, rule_id)
+    except ValueError as exc:
+        raise RuntimeError("invalid transaction-bound native P4 audit match") from exc
 
 
 def synchronized_safe_followup(
@@ -1377,6 +1428,16 @@ def optional_canonical_run_id() -> str | None:
     if not SAFE_RUN_ID_PATTERN.fullmatch(run_id):
         raise RuntimeError(f"{environment_name} is not a bounded safe canonical run ID")
     return run_id
+
+
+def canonical_engine_run_arguments() -> list[str]:
+    """Require operator run identity for the canonical native event chain."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return []
+    run_id = optional_canonical_run_id()
+    if run_id is None:
+        raise RuntimeError("canonical Native observations require an explicit run ID")
+    return ["--run-id", run_id]
 
 
 def append_allow_host_event(
@@ -1577,6 +1638,7 @@ class NativeRequestResults:
     p4_safe_status: int
     p4_safe_bytes: int
     keepalive_observation: dict[str, int | bool]
+    sentinel_observation: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -1767,7 +1829,7 @@ def start_native_runtime_setup(
         write_static_config(artifacts.static_config, artifacts.dynamic_config, traefik_port, inputs.module_name)
         write_dynamic_config(artifacts.dynamic_config, upstream_port, engine_socket)
         rules_file = inputs.rules_file
-        if PHASE4_MODE_ENV in os.environ:
+        if PHASE4_MODE_ENV in os.environ or os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
             rules_file = artifacts.engine_config.parent / PHASE4_PROBE_RULES_FILENAME
             rules_file.write_text(
                 f"Include {json.dumps(str(inputs.rules_file))}\n"
@@ -1825,6 +1887,7 @@ def running_traefik_host(
             [
                 str(engine_binary),
                 "--serve",
+                *canonical_engine_run_arguments(),
                 "--config",
                 str(artifacts.engine_config),
                 "--socket",
@@ -1859,6 +1922,8 @@ def run_native_requests(
     if os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
         raise RuntimeError("CRS mode must use run_crs_requests")
 
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
+        (artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME).open("x").close()
     with running_traefik_host(
         inputs,
         artifacts,
@@ -1870,6 +1935,7 @@ def run_native_requests(
         p1_allow_status, p1_allow_bytes = request_through_traefik(
             setup.traefik_port, REQUEST_BODY, P1_ALLOW_TRANSACTION_ID, http.HTTPStatus.OK
         )
+        append_native_client_observation(artifacts, "allow_without_marker", P1_ALLOW_TRANSACTION_ID, p1_allow_status)
         p1_deny_status, _ = request_through_traefik(
             setup.traefik_port,
             REQUEST_BODY,
@@ -1877,6 +1943,7 @@ def run_native_requests(
             http.HTTPStatus.FORBIDDEN,
             {"X-Modsec-Smoke": "block"},
         )
+        append_native_client_observation(artifacts, "deny_header_marker_403", "traefik-native-p1-deny", p1_deny_status)
         p1_alternative_status, _ = request_through_traefik(
             setup.traefik_port,
             REQUEST_BODY,
@@ -1884,9 +1951,11 @@ def run_native_requests(
             http.HTTPStatus.TOO_MANY_REQUESTS,
             {"X-Modsec-Smoke": "alternative-status"},
         )
+        append_native_client_observation(artifacts, "deny_with_alternative_status", "traefik-native-p1-alternative", p1_alternative_status)
         p2_deny_status, _ = request_through_traefik(
             setup.traefik_port, P2_BODY, "traefik-native-p2-deny", http.HTTPStatus.FORBIDDEN
         )
+        append_native_client_observation(artifacts, "deny_request_body_marker_403", "traefik-native-p2-deny", p2_deny_status)
         p3_deny_status, _ = request_through_traefik(
             setup.traefik_port,
             REQUEST_BODY,
@@ -1894,6 +1963,10 @@ def run_native_requests(
             http.HTTPStatus.FORBIDDEN,
             {"X-Native-Response-Rule": "block"},
         )
+        append_native_client_observation(artifacts, "deny_response_header_marker_403", "traefik-native-p3-deny", p3_deny_status)
+        sentinel_observation = None
+        if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
+            sentinel_observation = phase4_wire_probe(setup.traefik_port, setup.state, "safe", sentinel=True)
         keepalive_observation = synchronized_safe_followup(
             setup.traefik_port,
             setup.state,
@@ -1901,6 +1974,8 @@ def run_native_requests(
             "traefik-native-p4-safe",
             "traefik-native-keepalive-followup",
         )
+        append_native_client_observation(artifacts, "phase4_deny_after_commit_log_only_safe",
+                                         "traefik-native-p4-safe", int(keepalive_observation["safe_status"]))
     if processes.traefik.poll() is not None:
         raise RuntimeError(
             f"Traefik exited after native requests with code {processes.traefik.returncode}"
@@ -1917,6 +1992,7 @@ def run_native_requests(
         p4_safe_status=int(keepalive_observation["safe_status"]),
         p4_safe_bytes=int(keepalive_observation["safe_response_bytes"]),
         keepalive_observation=keepalive_observation,
+        sentinel_observation=sentinel_observation,
     )
 
 
@@ -1928,7 +2004,7 @@ def run_crs_requests(
 ) -> CrsRequestResults:
     """Run canonical CRS requests through Traefik and its private UDS engine."""
 
-    if inputs.rules_profile != "framework-crs-v4.29.0":
+    if not inputs.rules_profile.startswith("framework-crs-v"):
         raise MissingDependency("CRS mode requires the pinned Framework CRS rules profile")
     if inputs.run_id is None:
         raise MissingDependency("CRS_RUNTIME_RUN_ID is required for Traefik CRS request correlation")
@@ -2245,6 +2321,83 @@ def finalize_native_host_observations(
     return len(outcomes)
 
 
+def append_native_client_observation(artifacts, case_id, transaction_id, actual):
+    """Persist each verified response before the next request can fail."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return
+    from modsecurity_test_framework.result_identity import validate_result_binding
+    row = {"run_id": os.environ.get("NO_CRS_RUN_ID", ""),
+           "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+           "case_id": case_id, "request_id": transaction_id, "transaction_id": transaction_id,
+           "actual_status": actual, "status": "PASS", "live_executed": True,
+           "evidence_type": "traefik_http_client_probe", "integration_mode": "native-traefik-middleware",
+           "decision_log_path": str(artifacts.event_path)}
+    validate_result_binding(row)
+    path = artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, sort_keys=True) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def write_native_client_observations(inputs, artifacts, results):
+    """Retain bounded real client results for the opt-in canonical lifecycle."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return {}
+    from modsecurity_test_framework.result_identity import validate_result_binding
+    context = {"run_id": os.environ.get("NO_CRS_RUN_ID", ""),
+               "source_revision": os.environ.get("CONNECTOR_REVISION", "")}
+    observed = (
+        ("allow_without_marker", P1_ALLOW_TRANSACTION_ID, results.p1_allow_status),
+        ("deny_header_marker_403", "traefik-native-p1-deny", results.p1_deny_status),
+        ("deny_with_alternative_status", "traefik-native-p1-alternative", results.p1_alternative_status),
+        ("deny_request_body_marker_403", "traefik-native-p2-deny", results.p2_deny_status),
+        ("deny_response_header_marker_403", "traefik-native-p3-deny", results.p3_deny_status),
+        ("phase4_deny_after_commit_log_only_safe", "traefik-native-p4-safe", results.p4_safe_status),
+    )
+    rows = []
+    for case_id, transaction_id, actual in observed:
+        row = {**context, "case_id": case_id, "request_id": transaction_id,
+               "transaction_id": transaction_id, "actual_status": actual,
+               "status": "PASS", "live_executed": True,
+               "evidence_type": "traefik_http_client_probe",
+               "integration_mode": "native-traefik-middleware",
+               "decision_log_path": str(artifacts.event_path)}
+        validate_result_binding(row)
+        rows.append(row)
+    if results.sentinel_observation is not None:
+        proof = results.sentinel_observation
+        require_native_audit_match(artifacts.logs_dir / "phase4-audit.log", proof["transaction_id"], P4_SENTINEL_RULE_ID)
+        rows.append({**context, "case_id": "traefik_phase4_allow_sentinel",
+                     "request_id": proof["transaction_id"], "transaction_id": proof["transaction_id"],
+                     "actual_status": proof["http_status"], "status": "PASS", "live_executed": True,
+                     "evidence_type": "traefik_http_client_probe", "integration_mode": "native-traefik-middleware",
+                     "decision_log_path": str(artifacts.event_path), "promotion_allowed": False,
+                     "diagnostic_wire_observation": proof})
+        from modsecurity_test_framework.traefik_sentinel_proof import FILES, digest, verify
+        shutil.copyfile(inputs.rules_file, artifacts.logs_dir / FILES["rules"])
+        rows[-1]["native_sentinel_proof"] = {
+            "version": 1, **context, "request_id": proof["transaction_id"],
+            "transaction_id": proof["transaction_id"],
+            "loaded_base_rules": str(inputs.rules_file),
+            "loaded_audit_path": str(artifacts.logs_dir / FILES["audit"]),
+            "files": {name: str(artifacts.logs_dir / leaf) for name, leaf in FILES.items()},
+            "hashes": {name: digest((artifacts.logs_dir / leaf).read_bytes()) for name, leaf in FILES.items()}}
+        events = [json.loads(line) for line in artifacts.event_path.read_text().splitlines() if line.strip()]
+        verify(rows[-1], artifacts.result_path.parent, events)
+        rows[-1]["promotion_allowed"] = True
+    path = artifacts.result_path.parent / PROBE_OBSERVATIONS_NAME
+    existing = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    if existing != rows[:6]:
+        raise RuntimeError("Native durable observations differ from verified client results")
+    with path.open("a", encoding="utf-8") as handle:
+        for row in rows[6:]:
+            handle.write(json.dumps(row, sort_keys=True) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return {**context, "probe_observations_path": str(path)}
+
+
 def write_native_success(
     inputs: NativeRuntimeInputs,
     artifacts: NativeRuntimeArtifacts,
@@ -2258,6 +2411,7 @@ def write_native_success(
     write_json(
         artifacts.result_path,
         {
+            **write_native_client_observations(inputs, artifacts, results),
             "capability_promotion": "not_permitted",
             "common_runtime_bridge": True,
             "connector": "traefik",
@@ -2333,6 +2487,11 @@ def write_native_failure(
         "rule_evaluation": rule_evaluation,
         "status": "FAIL",
     }
+    observation_path = result_path.parent / PROBE_OBSERVATIONS_NAME
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1" and observation_path.is_file():
+        payload.update(run_id=os.environ.get("NO_CRS_RUN_ID", ""),
+                       source_revision=os.environ.get("CONNECTOR_REVISION", ""),
+                       probe_observations_path=str(observation_path))
     if error_class:
         payload["error_class"] = error_class
     if error_origin:
@@ -2399,6 +2558,24 @@ def run_explicit_phase4_probe(
     })
 
 
+def run_native_crs_lifecycle(inputs, artifacts, setup, processes):
+    """Verify stable CRS inputs and finalize the actual host observations."""
+    crs_identity = native_prepared_crs_identity(inputs.rules_file)
+    crs_results = run_crs_requests(inputs, artifacts, setup, processes)
+    if native_prepared_crs_identity(inputs.rules_file) != crs_identity:
+        raise RuntimeError("prepared CRS identity changed during the host run")
+    write_json(artifacts.result_path.parent / "crs-identity.json", crs_identity)
+    traefik_stopped, engine_stopped = stop_native_processes(processes)
+    crs_events = finalize_crs_host_observations(artifacts, crs_results)
+    write_crs_success(
+        inputs,
+        artifacts,
+        crs_results,
+        crs_events,
+        traefik_stopped and engine_stopped,
+    )
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -2416,16 +2593,7 @@ def run() -> int:
         if PHASE4_MODE_ENV in os.environ:
             run_explicit_phase4_probe(inputs, artifacts, setup, processes)
         elif os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
-            crs_results = run_crs_requests(inputs, artifacts, setup, processes)
-            traefik_stopped, engine_stopped = stop_native_processes(processes)
-            crs_events = finalize_crs_host_observations(artifacts, crs_results)
-            write_crs_success(
-                inputs,
-                artifacts,
-                crs_results,
-                crs_events,
-                traefik_stopped and engine_stopped,
-            )
+            run_native_crs_lifecycle(inputs, artifacts, setup, processes)
         else:
             results = run_native_requests(inputs, artifacts, setup, processes)
             live_observation = observe_live_native_host(artifacts, setup, processes)
