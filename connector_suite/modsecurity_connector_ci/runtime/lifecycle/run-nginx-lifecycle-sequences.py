@@ -16,8 +16,8 @@ from typing import NamedTuple
 
 from modsecurity_connector_ci.runtime.common.hostruntime_preflight import main as hostruntime_preflight
 
-from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_client import capture_http11_wire, run_sequence
-from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_upstream import FramingUpstream, SynchronizedUpstream, TRANSPORT_BODY
+from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_client import capture_http11_wire, run_parallel, run_sequence
+from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_upstream import FramingUpstream, ParallelUpstream, SynchronizedUpstream, TRANSPORT_BODY
 
 import importlib.util
 
@@ -56,6 +56,11 @@ SEQUENCES = {
     )
     for case_id in case_ids
 }
+PARALLEL = {"parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
+            "parallel_events_not_cross_bound", "parallel_cleanup_balanced", "parallel_mixed_actions"}
+SEQUENCES.update({case_id: tuple(403 if (case_id == "parallel_requests" and index % 2
+                                       or case_id == "parallel_mixed_actions" and index % 4 == 1) else 200
+                                  for index in range(16)) for case_id in PARALLEL})
 KEEPALIVE = {"keep_alive_requests_if_supported", "keepalive_allow_allow", "keepalive_allow_deny_allow", "keepalive_safe_followup"}
 KEEPALIVE.update({"transport_keep_alive", "transport_sequential_requests"})
 STRICT = {"phase4_strict_http1_client_abort", "phase4_strict_host_survives",
@@ -64,10 +69,12 @@ WRITE = {"response_short_write_resume", "response_write_would_block_resume"}
 LATE = STRICT | {"keepalive_safe_followup"} | WRITE
 DEADLINE = {"engine_timeout_before_commit", "engine_timeout_after_commit"}
 FRAMING = {"transport_http11_content_length", "transport_http11_chunked"}
-UPSTREAM_CASES = LATE | {"engine_timeout_after_commit", "transport_http11_chunked"}
+UPSTREAM_CASES = LATE | PARALLEL | {"engine_timeout_after_commit", "transport_http11_chunked"}
 RULES_LEAF = "no-crs-baseline.conf"
 ACCESS_LEAF = "native-access.jsonl"
 EVENTS_LEAF = "phase1-events.jsonl"
+# The parallel schedules retain native event streams for up to 16 transactions.
+PARALLEL_EVENT_CAPTURE_LIMIT = 128 * 1024
 CONFIG_LEAF = "nginx.conf"
 BINARY_LEAF = "nginx-binary"
 MODULE_LEAF = "nginx-module.so"
@@ -180,9 +187,17 @@ def sequence_config(output, port, projection, case_id, fault_transaction=None, u
     if case_id in UPSTREAM_CASES:
         mode = "strict" if case_id in STRICT else "safe"
         log += f"\n  modsecurity_phase4_mode {mode};"
-        text = text.replace(PROBE_LOCATION,
-                            'location / { proxy_buffering off; proxy_http_version 1.1; '
-                            f'proxy_pass http://127.0.0.1:{upstream_port}; }}')
+        proxy = ('proxy_buffering off; proxy_http_version 1.1; '
+                 f'proxy_pass http://127.0.0.1:{upstream_port};')
+        locations = 'location / { ' + proxy + ' }'
+        if case_id == "parallel_mixed_actions":
+            if not isinstance(fault_transaction, str) or len(fault_transaction) != 32:
+                raise ValueError("mixed parallel mode requires the exact native invocation identity")
+            token = fault_transaction[:24]
+            for index in (3, 7, 11, 15):
+                locations += (f'\n  location = /no-crs/sequence/{token}/{index} {{ '
+                              'modsecurity_phase4_mode strict; ' + proxy + ' }')
+        text = text.replace(PROBE_LOCATION, locations)
     return text.replace("  access_log off;", log).encode()
 
 
@@ -206,10 +221,16 @@ def begin_ledger_environment(output, environment, transaction, negative_control)
     return descriptor
 
 
+def sequence_event_capture(path, case_id):
+    if case_id in PARALLEL:
+        return STARTUP.bounded_capture(path, limit=PARALLEL_EVENT_CAPTURE_LIMIT)
+    return STARTUP.bounded_capture(path)
+
+
 def native_source_observations(output, case_id):
     """Retain every original source event, including errors and cleanup."""
     event_path = output / EVENTS_LEAF
-    result = {"native_events": [json.loads(line) for line in STARTUP.bounded_capture(event_path).splitlines()
+    result = {"native_events": [json.loads(line) for line in sequence_event_capture(event_path, case_id).splitlines()
                                 if line.strip()] if event_path.exists() else []}
     if case_id == "transaction_begin_failure_cleanup":
         result["native_begin"] = [json.loads(line) for line in STARTUP.bounded_capture(
@@ -277,6 +298,14 @@ def prepare_sequence_projection(args, source, output, parent, framework):
 
 
 def sequence_upstream(case_id, token):
+    if case_id in PARALLEL:
+        paths = [f"/no-crs/sequence/{token}/{index}"
+                 for index, status in enumerate(SEQUENCES[case_id]) if status == 200]
+        late_modes = {}
+        if case_id == "parallel_mixed_actions":
+            late_modes = {path: "strict" if int(path.rsplit("/", 1)[1]) % 4 == 3 else "safe"
+                          for path in paths if int(path.rsplit("/", 1)[1]) % 4 in (2, 3)}
+        return ParallelUpstream(paths, late_modes=late_modes)
     if case_id == "transport_http11_chunked":
         return FramingUpstream(f"/no-crs/sequence/{token}/0")
     if case_id in UPSTREAM_CASES:
@@ -355,6 +384,10 @@ def capture_sequence_wire(args, output, port, token):
 def capture_sequence_requests(args, port, token, upstream, validator, response_wire):
     statuses = SEQUENCES[args.case_id]
     paths = [f"/no-crs/sequence/{token}/{index}" for index in range(len(statuses))]
+    if args.case_id in PARALLEL:
+        abort_indices = (3, 7, 11, 15) if args.case_id == "parallel_mixed_actions" else ()
+        return run_parallel(port, paths, statuses, headers_seen=lambda index: upstream.headers_seen(paths[index]),
+                            abort_indices=abort_indices)
     if args.case_id not in FRAMING:
         observations = run_sequence(port, paths, statuses, keepalive=args.case_id in KEEPALIVE,
             headers_seen=upstream.headers_seen if upstream is not None else None,
@@ -402,8 +435,12 @@ def execute_sequence(args, output, token, upstream, validator,
         try:
             cleanup = STARTUP.stop_owned_master(process, roles, port, args.run_id, handles)
             if upstream is not None:
-                upstream_observation = upstream.observation()
-                upstream.stop()
+                if args.case_id in PARALLEL:
+                    upstream.stop()
+                    upstream_observation = upstream.observation()
+                else:
+                    upstream_observation = upstream.observation()
+                    upstream.stop()
         finally:
             try:
                 worker_maps.close()
@@ -434,7 +471,10 @@ def add_sequence_observations(args, output, outcome: ExecutionOutcome, upstream,
                                 ("response_hex", "upstream-response-wire.bin")):
                 with (output / leaf).open("xb") as capture:
                     capture.write(bytes.fromhex(upstream_observation[field]))
-    if args.case_id in UPSTREAM_CASES - FRAMING:
+    if args.case_id in PARALLEL:
+        observed["parallel_upstream"] = upstream_observation
+        observed["post_sequence_roles"] = post_roles
+    if args.case_id in UPSTREAM_CASES - FRAMING - PARALLEL:
         observed["upstream_barrier"] = upstream_observation
         observed["post_sequence_roles"] = post_roles
     observed.update(native_source_observations(output, args.case_id))
@@ -489,7 +529,9 @@ def sequence_receipt(args, output, context: ReceiptContext, observed_raw, client
                       "upstream_response_wire_sha256": "upstream-response-wire.bin"}.items():
         path = output / leaf
         if path.exists():
-            receipt[key] = BASE.digest(STARTUP.bounded_capture(path))
+            raw = (sequence_event_capture(path, args.case_id) if leaf == EVENTS_LEAF
+                   else STARTUP.bounded_capture(path))
+            receipt[key] = BASE.digest(raw)
     return receipt
 
 

@@ -33,7 +33,9 @@ SEQUENCES = frozenset({"single_request_cleanup", "multiple_sequential_requests",
     "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume",
     "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation",
     "engine_timeout_before_commit", "engine_timeout_after_commit",
-    "transport_http11_content_length", "transport_http11_chunked"})
+    "transport_http11_content_length", "transport_http11_chunked",
+    "parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
+    "parallel_events_not_cross_bound", "parallel_mixed_actions", "parallel_cleanup_balanced"})
 EVENTS = frozenset({"event_metadata_truncation", "event_json_limit"})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCES,

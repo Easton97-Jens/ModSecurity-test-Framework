@@ -253,15 +253,15 @@ def write_json(path: Path, value: dict) -> bytes:
     return text.encode()
 
 
-def bounded_capture(path: Path) -> bytes:
+def bounded_capture(path: Path, *, limit=BASE.CAPTURE_LIMIT) -> bytes:
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
         import stat
         info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_size > BASE.CAPTURE_LIMIT:
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
             raise ValueError("capture must be a bounded regular file")
-        raw = stream.read(BASE.CAPTURE_LIMIT + 1)
-        if len(raw) > BASE.CAPTURE_LIMIT:
+        raw = stream.read(limit + 1)
+        if len(raw) > limit:
             raise ValueError("capture grew beyond its limit")
         return raw
 

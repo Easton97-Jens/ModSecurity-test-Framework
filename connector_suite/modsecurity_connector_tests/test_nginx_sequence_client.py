@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 CLIENT = load_source(connector_root() / 'ci/runtime/lifecycle/nginx_sequence_client.py')
+UPSTREAM = load_source(connector_root() / 'ci/runtime/lifecycle/nginx_sequence_upstream.py')
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -166,6 +167,58 @@ class ClientTests(unittest.TestCase):
         socket_factory.assert_called_once_with()
         connection.close.assert_called_once_with()
         response.read.assert_not_called()
+
+
+    def test_sixteen_parallel_clients_meet_actual_origin_barrier(self):
+        paths = [f"/no-crs/sequence/parallel/{index}" for index in range(16)]
+        origin = UPSTREAM.ParallelUpstream(paths)
+        origin.start()
+        try:
+            actual = CLIENT.run_parallel(origin.port, paths, (200,) * 16)
+        finally:
+            origin.stop()
+        observed = origin.observation()
+        self.assertEqual(len(actual), 16)
+        self.assertEqual({row["path"] for row in actual}, set(paths))
+        self.assertEqual(len({row["client_port"] for row in actual}), 16)
+        self.assertLess(max(row["start_ns"] for row in actual), min(row["end_ns"] for row in actual))
+        self.assertTrue(observed["all_arrived"])
+        self.assertFalse(observed["barrier_timeout"])
+        self.assertFalse(observed["upstream_write_failed"])
+        arrivals = observed["arrivals"]
+        self.assertEqual(len(arrivals), 16)
+        self.assertLessEqual(max(row["arrival_ns"] for row in arrivals), min(row["release_ns"] for row in arrivals))
+        for row in actual:
+            body = ("parallel-response " + row["path"] + "\n").encode("ascii")
+            self.assertEqual(row["body_sha256"], CLIENT.hashlib.sha256(body).hexdigest())
+
+    def test_parallel_late_origin_releases_each_marker_after_its_own_headers(self):
+        paths = [f"/no-crs/sequence/parallel/{index}" for index in range(16)]
+        origin = UPSTREAM.ParallelUpstream(paths, late_modes={path: "safe" for path in paths})
+        origin.start()
+        try:
+            actual = CLIENT.run_parallel(origin.port, paths, (200,) * 16,
+                headers_seen=lambda index: origin.headers_seen(paths[index]))
+        finally:
+            origin.stop()
+        observation = origin.observation()
+        self.assertFalse(observation["barrier_timeout"])
+        self.assertFalse(observation["upstream_write_failed"])
+        for row in observation["arrivals"]:
+            self.assertLessEqual(row["prefix_sent_ns"], row["client_headers_ns"])
+            self.assertLessEqual(row["client_headers_ns"], row["marker_sent_ns"])
+        for row in actual:
+            body = ("parallel-response " + row["path"] + "\n").encode("ascii") * 96 + b"no-crs-response-body-marker\n"
+            self.assertEqual(row["body_sha256"], CLIENT.hashlib.sha256(body).hexdigest())
+
+    def test_parallel_rejects_duplicate_paths_and_oversize_before_connect(self):
+        paths = [f"/no-crs/sequence/parallel/{index}" for index in range(16)]
+        with patch.object(CLIENT.socket, "create_connection") as connect:
+            with self.assertRaises(ValueError):
+                CLIENT.run_parallel(19000, [paths[0]] * 16, (200,) * 16)
+            with self.assertRaises(ValueError):
+                CLIENT.run_parallel(19000, paths + [paths[0]], (200,) * 17)
+            connect.assert_not_called()
 
 
 

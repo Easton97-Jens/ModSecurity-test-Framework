@@ -67,6 +67,11 @@ MIME_CASES = frozenset({"phase4_in_scope_content_type", "phase4_content_type_wit
 PHASE4_CASES = frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
 EVENT_CASES = frozenset({"event_metadata_truncation", "event_json_limit"})
 SEQUENCE_CASES = frozenset({"single_request_cleanup", "multiple_sequential_requests", "keep_alive_requests_if_supported", "clean_shutdown", "keepalive_allow_allow", "keepalive_allow_deny_allow", "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup", "phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection", "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume", "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation", "engine_timeout_before_commit", "engine_timeout_after_commit", "transport_http11_content_length", "transport_http11_chunked"})
+PARALLEL_CASES = frozenset({
+    "parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
+    "parallel_events_not_cross_bound", "parallel_mixed_actions", "parallel_cleanup_balanced",
+})
+SEQUENCE_CASES = SEQUENCE_CASES | PARALLEL_CASES
 CASE_IDS = RAW_CASES | INPUT_CASES | MIME_CASES | PHASE4_CASES | EVENT_CASES | SEQUENCE_CASES
 FAULT_SOURCES = {
     "transaction_begin_failure_cleanup": NGINX_TRANSACTION_FAULT_SOURCE,
@@ -792,7 +797,11 @@ def sequence_wire(observed, raw):
 
 
 def sequence_denials(observed, accesses, events):
-    for request, access in zip(observed["requests"], accesses):
+    access_by_path = {access["uri"]: access for access in accesses}
+    require(len(access_by_path) == len(accesses), "native sequence access paths must be unique")
+    for request in observed["requests"]:
+        access = access_by_path.get(request["path"])
+        require(access is not None, "native sequence access missing for a client request")
         if request["observed_status"] == 403:
             deny = [event for event in events if event.get("transaction_id") == access["transaction_id"]
                     and event.get("uri") == request["path"] and event.get("status") == "blocked"]

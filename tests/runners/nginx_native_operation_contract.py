@@ -34,8 +34,10 @@ CASE_RESULTS = MappingProxyType({
                      "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection"), "connection_aborted_strict"),
     **{"phase4_body_" + suffix: "response_body_" + suffix for suffix in ("at_limit", "over_limit", "process_partial", "reject")},
     "full_lifecycle_event_metadata_bounded": "event_bounded_or_truncated",
+    **{case: case for case in bundle.PARALLEL_CASES},
+    "parallel_requests": "isolated_transactions",
 })
-bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed42 native semantic contracts required")
+bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed native semantic contracts required")
 PHASES = MappingProxyType({1: "request_headers", 2: "request_body", 3: "response_headers", 4: "response_body", 5: "logging"})
 HOST_FIELDS = frozenset({"run_id", "transport_case_id", "connection_id", "connection_reused", "transport_protocol",
                          "transfer_encoding", "timeout_stage", "write_result", "cleanup_reason"})
@@ -367,7 +369,7 @@ def _native_phase_scope(case_id, phase, proof, result, selected):
 def derive_native_operation_contract(case, strict_reader_proof):
     """Return transparent actual facts, mappings and semantics; raise on gaps.
 
-All42 routes are closed. Missing producer facts remain errors; recognizing a
+All routes are closed. Missing producer facts remain errors; recognizing a
 route is not acceptance. Expected fields are checked, never copied into native
 observed_event_fields. Native and downstream status retain different meanings.
 """

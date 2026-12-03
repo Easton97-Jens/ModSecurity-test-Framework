@@ -36,7 +36,7 @@ def descriptor_registry():
         bundle.require(case_id not in descriptors and descriptor["contract_case_id"] == case_id
                        and descriptor["operation"] == bundle.route(case_id)[0], "invalid controlled native descriptor")
         descriptors[case_id] = freeze(descriptor)
-    bundle.require(set(descriptors) == bundle.CASE_IDS, "controlled CaseSchema must declare exactly42 native cases")
+    bundle.require(set(descriptors) == bundle.CASE_IDS, "controlled CaseSchema must match the closed native case registry")
     return MappingProxyType(descriptors)
 
 
