@@ -51,7 +51,7 @@ def extra_fixture(case, companion=False):
         if not companion:
             event.update(reason="response_body_limit_exceeded", http_status=403, response_committed=True)
         decisions.append(event)
-        stage = "response-companion body" if companion else "response body"
+        stage = "response-companion body" if companion else "native response body failure"
         native += f"\nmodsecurity-htx: fail-closed postcommit {stage}; transaction_id={access[1]['transaction_id']}\n"
         # Defined HTTP/2 code5 is a unit value, not a host-code assumption.
         wire["terminal"]["3"]["reset_code"] = 5
@@ -184,6 +184,27 @@ class H2ExtraModeTests(unittest.TestCase):
             values = extra_fixture("phase4_off", companion)
             values[3] += "\nmodsecurity-htx: response-body late intervention observed\n"
             with self.assertRaises(ValueError):validate(values, companion)
+
+    def test_reject_native_action_requires_one_exact_transaction_witness(self):
+        for companion in (False, True):
+            original = extra_fixture("limit_reject", companion)
+            transaction = original[2][1]["transaction_id"]
+            stage = "response-companion body" if companion else "native response body failure"
+            witness = f"modsecurity-htx: fail-closed postcommit {stage}; transaction_id={transaction}"
+            self.assertEqual(original[3].count(witness), 1)
+            mutations = {
+                "missing": lambda text: text.replace(witness, ""),
+                "duplicate": lambda text: text + witness + "\n",
+                "foreign_transaction": lambda text: text.replace(witness, witness.replace(transaction, "foreign")),
+                "transaction_suffix": lambda text: text.replace(witness, witness + "-foreign"),
+                "wrong_stage": lambda text: text.replace(witness, witness.replace(stage, "response body")),
+            }
+            for name, mutate in mutations.items():
+                values = deepcopy(original)
+                values[3] = mutate(values[3])
+                with self.subTest(companion=companion, mutation=name), self.assertRaisesRegex(
+                        ValueError, "unique target native failure action"):
+                    validate(values, companion)
 
     def test_reject_requires_original_owner_limit_and_exact_target_native_action(self):
         for companion in (False, True):

@@ -370,7 +370,7 @@ def validate_extra_decisions(case, decisions, transaction, native_text, *, compa
             require(event.get("reason") == "response_body_limit_exceeded"
                     and event.get("http_status") == 403 and event.get("response_committed") is True,
                     "native HTX Reject lacks postcommit limit details")
-        stage = "response-companion body" if companion else "response body"
+        stage = "response-companion body" if companion else "native response body failure"
         witness = "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + (host_transaction or transaction)
         require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
                 "Reject lacks a unique target native failure action")
