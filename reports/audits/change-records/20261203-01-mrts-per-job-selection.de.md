@@ -82,3 +82,19 @@ Voraussetzungen für einen beobachteten Abdeckungsnachweis.
 ## Finaler Diff- und Review-Status
 
 Auswahlprüfung und Zusammenfassung werden getrennt im Framework geprüft.
+
+### Konflikt- und Sonar-Nacharbeit
+
+Die Nacharbeit integriert Framework-Master
+`4113b27fe30121cd7adf7c14d560cddb5e5ed3b1`. Das konfliktbehaftete Spezialtestarchiv
+wurde mit seinem kanonischen Generator erneuert. Das aktive Inventar ist mit
+dieser Master-Revision identisch. Für Sonar `python:S3776` wird die vorhandene
+Prüfung von Fall-ID und Grenze in eine kleine Hilfsfunktion ausgelagert;
+Prüfreihenfolge, Duplikatabweisung, Fehlermeldungen und das Verhalten für
+unbegrenzte Aufrufe bleiben erhalten.
+
+Alle 25 Ergebnisintegritätstests bestanden erneut auf dem integrierten Stand
+unter Python 3.15.2. Inventar-/Archiv-, Framework-Vertragskatalog- und
+Diff-Prüfungen bestanden. Der Nutzer hat lokales RTK und lokalen Sonar für
+diese Korrektur ausgenommen; das neue SonarQube-Cloud-Ergebnis steht aus.
+Parent- und MRTS-Quellen werden nicht geändert.

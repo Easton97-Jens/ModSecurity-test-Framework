@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,157 @@ from modsecurity_connector_ci.lib.apache_off_proof import BODY, DENY_BODY, PREFI
 
 
 class ApacheOffProofTests(unittest.TestCase):
+    def off_contract(self):
+        path = Path(__file__).resolve().parents[2] / "ci/checks/catalog/no_crs_baseline.py"
+        spec = importlib.util.spec_from_file_location("off_binding_contract", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def projected_binding_record(self, root, deny):
+        proof = self.proof(root, deny)
+        if deny:
+            path = Path(__file__).resolve().parents[2] / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/collect-no-crs-source.py"
+            spec = importlib.util.spec_from_file_location("off_binding_collector", path)
+            collector = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(collector)
+            (root / "apache-off-proof.json").write_text(json.dumps(proof))
+            row = dict(case_id=proof["case_id"], run_id="run", status="PASS", actual_status=200,
+                       audit_log_path=str(root / "audit"), source_revision="a" * 40,
+                       transaction_id="tx", request_id="request-" + "1" * 32)
+            observations, _ = collector.case_row_observations(
+                row, "apache", {proof["case_id"]: (200, "1100301", 4)}, root, [], None)
+            projected = observations[0]["apache_off_proof"]
+        else:
+            projected = self.project_sentinel(proof, root)
+        contract = self.off_contract()
+        case = next(case for case in contract.catalog_cases(contract.load_catalog())
+                    if case["case_id"] == proof["case_id"])
+        record = dict(case, connector="apache", live_executed=True, status="PASS", actual_status=200,
+                      run_id="run", source_revision="a" * 40, integration_mode="native-httpd-module",
+                      apache_off_proof=projected, observed_rule_ids=[])
+        if deny:
+            record.update(requested_action="deny", actual_action="deny", late_intervention_mode="off",
+                          response_committed=True, transaction_ids=["tx"])
+        return contract, case, record
+
+    def test_projected_off_proofs_pass_protocol_binding_and_completeness(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            for deny in (False, True):
+                contract, case, record = self.projected_binding_record(root, deny)
+                with self.subTest(deny=deny):
+                    contract.bind_case_protocol_provenance(
+                        [record], dict(run_id="run", integration_mode="native-httpd-module"),
+                        {case["case_id"]: case}, [], "native-httpd-module")
+                    self.assertEqual(record["status"], "PASS", record.get("reason"))
+                    self.assertEqual(contract.pass_case_completeness_errors(
+                        record, [], "apache", "native-httpd-module"), [])
+                    normalized = dict(case, connector="apache")
+                    contract.copy_optional_case_receipts(record, normalized)
+                    self.assertEqual(normalized["source_revision"], "a" * 40)
+
+    def test_off_protocol_binding_rejects_identity_artifact_and_protocol_corruption(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            root = Path(temp)
+            for deny in (False, True):
+                for mutation in ("run", "source", "proof", "hash", "h2", "catalog_h2", "mode", "status"):
+                    contract, case, record = self.projected_binding_record(root, deny)
+                    case = copy.deepcopy(case)
+                    if mutation == "run":
+                        record["run_id"] = "another-run"
+                    elif mutation == "source":
+                        record["source_revision"] = "b" * 40
+                    elif mutation == "proof":
+                        record["apache_off_proof"]["run_id"] = "another-run"
+                    elif mutation == "hash":
+                        record["apache_off_proof"]["hashes"]["client_entity_artifact"] = "0" * 64
+                    elif mutation == "h2":
+                        record["negotiated_protocol"] = "h2"
+                    elif mutation == "catalog_h2":
+                        case["request"]["protocol_profile"] = "h2"
+                    elif mutation == "mode":
+                        record["integration_mode"] = "synthetic"
+                    else:
+                        record["actual_status"] = 403
+                    with self.subTest(deny=deny, mutation=mutation):
+                        if mutation != "catalog_h2":
+                            self.assertTrue(contract.pass_case_completeness_errors(
+                                record, [], "apache", "native-httpd-module"))
+                        contract.bind_case_protocol_provenance(
+                            [record], dict(run_id="run", integration_mode="native-httpd-module"),
+                            {case["case_id"]: case}, [], "native-httpd-module")
+                        self.assertEqual(record["status"], "FAIL")
+
+    def test_off_finalize_rejects_another_canonical_source(self):
+        contract = self.off_contract()
+        cases = {case["case_id"]: case for case in contract.catalog_cases(contract.load_catalog())}
+        context = SimpleNamespace(connector="apache", case_by_id=cases,
+                                  manifest=dict(connector_commit="a" * 40), run_dir=Path.cwd(),
+                                  event_integration_mode="native-httpd-module")
+        for case_id in ("apache_phase4_off_sentinel", "apache_phase4_off_deny"):
+            for identity_field in ("case_id", "case", "name"):
+                raw = {identity_field: case_id, "source_revision": "b" * 40}
+                with self.subTest(case_id=case_id, identity_field=identity_field), self.assertRaisesRegex(
+                        contract.ContractError, "Apache off proof source differs"):
+                    contract.normalized_finalize_case_record(context, raw, [])
+
+    def test_off_finalize_accepts_each_identity_alias_from_the_canonical_source(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            for deny in (False, True):
+                contract, case, record = self.projected_binding_record(Path(temp), deny)
+                context = SimpleNamespace(connector="apache", case_by_id={case["case_id"]: case},
+                                          manifest=dict(connector_commit="a" * 40), run_dir=Path(temp),
+                                          event_integration_mode="native-httpd-module")
+                for identity_field in ("case_id", "case", "name"):
+                    raw = dict(record)
+                    raw[identity_field] = raw.pop("case_id")
+                    with self.subTest(deny=deny, identity_field=identity_field):
+                        normalized = contract.normalized_finalize_case_record(context, raw, [])
+                        self.assertEqual(normalized["case_id"], case["case_id"])
+                        self.assertEqual(normalized["status"], "PASS", normalized.get("reason"))
+
+    def test_off_status_consistency_rejects_another_canonical_run_or_source(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            contract, _, record = self.projected_binding_record(Path(temp), True)
+            result, _ = contract.status_record_facts([record])
+            result.update(run_id="run", connector_commit="a" * 40)
+            self.assertEqual(contract.status_record_consistency_errors(result, [record])[0], [])
+            for field, value in (("run_id", "another-run"), ("connector_commit", "b" * 40)):
+                with self.subTest(field=field):
+                    errors, _ = contract.status_record_consistency_errors(dict(result, **{field: value}), [record])
+                    self.assertIn("Apache off proof differs from the canonical run or source revision", errors)
+
+    def test_off_completeness_rejects_native_decision_and_catalog_contradictions(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            for deny in (False, True):
+                contract, _, original = self.projected_binding_record(Path(temp), deny)
+                mutations = [("expected_rule_id", 999), ("phase", 1)]
+                if deny:
+                    mutations.extend((("late_intervention_mode", "strict"), ("actual_action", "log_only"),
+                                      ("response_committed", False), ("transaction_ids", ["wrong-tx"])))
+                for field, value in mutations:
+                    with self.subTest(deny=deny, field=field):
+                        record = dict(original, **{field: value})
+                        self.assertTrue(contract.pass_case_completeness_errors(
+                            record, [], "apache", "native-httpd-module"))
+                if deny:
+                    self.assertEqual(contract.client_case_identity_errors(original, "off"), [])
+                    for field in ("request_id", "transaction_id", "runtime_verified", "evidence_identity"):
+                        with self.subTest(forbidden_field=field):
+                            self.assertTrue(contract.client_case_identity_errors(dict(original, **{field: "foreign"}), "off"))
+
+    def test_off_binding_and_completeness_reject_late_target_event(self):
+        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+            contract, case, record = self.projected_binding_record(Path(temp), False)
+            events = [dict(uri=record["apache_off_proof"]["uri"], transaction_id="other-tx")]
+            self.assertTrue(contract.pass_case_completeness_errors(
+                record, events, "apache", "native-httpd-module"))
+            contract.bind_case_protocol_provenance(
+                [record], dict(run_id="run", integration_mode="native-httpd-module"),
+                {case["case_id"]: case}, events, "native-httpd-module")
+            self.assertEqual(record["status"], "FAIL")
+
     def project_sentinel(self, proof, root):
         negative = sentinel_witness(proof, authority=root)
         projected = copy.deepcopy(proof)

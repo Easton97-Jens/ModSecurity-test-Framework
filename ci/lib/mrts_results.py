@@ -194,6 +194,18 @@ def read_bounded(path: Path, approved_root: Path | str | None = None) -> str:
     return content.decode("utf-8")
 
 
+def _selected_ftw_case_id(
+    case: Any, selected_count: int, max_cases: int | None
+) -> str:
+    case_id = f"{case['ruleid']}-{case['test_id']}"
+    if max_cases is not None:
+        if selected_count >= max_cases:
+            raise ValueError(f"MRTS job selection exceeds {max_cases} cases")
+        if len(case_id) > 64 or not CASE_ID.fullmatch(case_id):
+            raise ValueError("invalid selected MRTS case ID")
+    return case_id
+
+
 def selected_ftw_ids(
     root: Path,
     approved_root: Path | str | None = None,
@@ -215,13 +227,7 @@ def selected_ftw_ids(
         if not isinstance(data, dict) or not isinstance(data.get("tests"), list):
             raise ValueError("invalid FTW case selection")
         for case in data["tests"]:
-            case_id = f"{case['ruleid']}-{case['test_id']}"
-            if max_cases is not None:
-                if len(selected) >= max_cases:
-                    raise ValueError(f"MRTS job selection exceeds {max_cases} cases")
-                if len(case_id) > 64 or not CASE_ID.fullmatch(case_id):
-                    raise ValueError("invalid selected MRTS case ID")
-            selected.append(case_id)
+            selected.append(_selected_ftw_case_id(case, len(selected), max_cases))
     if len(selected) != len(set(selected)):
         raise ValueError("duplicate selected FTW case ID")
     return selected

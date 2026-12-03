@@ -79,3 +79,17 @@ for publishing observed connector coverage.
 ## Final diff and review status
 
 The Framework selection and summary change is scoped for independent review.
+
+### Conflict and Sonar follow-up
+
+The follow-up integrates Framework master
+`4113b27fe30121cd7adf7c14d560cddb5e5ed3b1`. The conflicting specialist archive
+was regenerated with its canonical generator. The active inventory is identical
+to that master revision. Sonar `python:S3776` is addressed by extracting the
+existing per-case ID and limit validation into a small helper; validation order,
+duplicate rejection, error messages, and the unbounded caller behavior are preserved.
+
+All 25 result-integrity tests passed again on the integrated tree under Python
+3.15.2. Inventory/archive, Framework contract-catalog, and diff checks passed.
+Local RTK and local Sonar were waived by the user for this correction; the fresh
+SonarQube Cloud result remains pending. No Parent or MRTS source is changed.
