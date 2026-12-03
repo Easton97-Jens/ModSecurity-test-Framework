@@ -9,6 +9,7 @@
 | Connector-Tests ausführen | [Test-Suite](connector-test-suite.de.md) und [Connector-Integration](connector-integration.de.md) |
 | Testfälle definieren oder auswählen | [Katalog und Fälle](catalog-and-cases.de.md) und [Framework-Contract-API](framework-contract-api.de.md) |
 | Ergebnisse einordnen | [Tests und Nachweise](testing-and-evidence.de.md) |
+| On-demand SPOP/HTX-H1-Observer ausführen | [Vorbereiteter Observer und aufbewahrtes Receipt](testing/haproxy-spop-htx-h1-observer.de.md) |
 | Zuständigkeiten und Datenfluss verstehen | [Architektur](architecture.de.md) |
 | Änderungen entwickeln oder prüfen | [Entwicklung](development.de.md) und [Änderungsnachverfolgbarkeit](change-traceability.de.md) |
 | CI-Vertrauensgrenzen und Sicherheit pflegen | [CI-Sicherheitswerkzeuge](security/ci-security-tooling.de.md) und [GitHub-Actions-Workflow-Sicherheit](github-actions-workflow-security.de.md) |

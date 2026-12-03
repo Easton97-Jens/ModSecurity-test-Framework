@@ -32,7 +32,6 @@ static int observe_host_action(const msconnector_runtime_transaction *transactio
 int main(void)
 {
     traefik_engine_service service = {0};
-    assert(pthread_mutex_init(&service.runtime_lock, NULL) == 0);
     for (int scenario = 0; scenario < 3; ++scenario) {
         traefik_engine_session session = {0};
         traefik_engine_frame frame = {0};
@@ -68,6 +67,5 @@ int main(void)
         assert(recorded_action == (committed ? MSCONNECTOR_DECISION_ACTION_LOG_ONLY :
             MSCONNECTOR_DECISION_ACTION_DENY));
     }
-    assert(pthread_mutex_destroy(&service.runtime_lock) == 0);
     return 0;
 }

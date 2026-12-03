@@ -19,6 +19,25 @@ LIFECYCLE = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT
 
 
 class ApacheSmokeCaseOutputRootTest(unittest.TestCase):
+    def test_selected_case_ids_use_runtime_metadata_for_phase4_fixture_aliases(self) -> None:
+        source = HARNESS.read_text(encoding="utf-8")
+        start = source.index("selected_case_id() {")
+        end = source.index("\n\nrun_all_cases() {", start)
+        runner = "set -e\n" + source[start:end] + '\nselected_case_id "$1"\n'
+        environment = dict(os.environ, PYTHON_BIN=sys.executable)
+        for suffix in ("log_only", "abort"):
+            case = test_root() / f"tests/cases/connector-specific/apache/apache_phase4_deny_after_commit_{suffix}.yaml"
+            with self.subTest(case=case.name):
+                result = subprocess.run(
+                    ["sh", "-c", runner, "selected-id-test", str(case)],
+                    env=environment, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), f"phase4_deny_after_commit_{suffix}")
+                self.assertNotEqual(result.stdout.strip(), case.stem)
+        self.assertIn('case_id=$(selected_case_id "$case_path") || fail', source)
+        self.assertIn('set -- "$@" --expected-case "$case_id"', source)
+
     def test_harness_passes_one_explicit_output_root_to_each_framework_case_writer(self) -> None:
         source = HARNESS.read_text(encoding="utf-8")
         self.assertIn('APACHE_CASE_OUTPUT_ROOT="${APACHE_CASE_OUTPUT_ROOT:-$BUILD_ROOT}"', source)
@@ -26,7 +45,62 @@ class ApacheSmokeCaseOutputRootTest(unittest.TestCase):
             'require_absolute_generated_path "$APACHE_CASE_OUTPUT_ROOT" "APACHE_CASE_OUTPUT_ROOT"',
             source,
         )
-        self.assertEqual(source.count('--output-root "$APACHE_CASE_OUTPUT_ROOT"'), 4)
+        self.assert_case_writer_roots(source)
+
+    def assert_case_writer_roots(self, source: str) -> None:
+        logical_lines = source.replace("\\\n", " ").splitlines()
+        with tempfile.TemporaryDirectory(prefix="apache-writer-root-") as temporary:
+            root = Path(temporary)
+            capture = root / "capture.py"
+            capture.write_text(
+                "import json, os, sys\n"
+                "from pathlib import Path\n"
+                "Path(os.environ['WRITER_ARGUMENTS']).write_text(json.dumps(sys.argv[1:]))\n",
+                encoding="utf-8",
+            )
+            output_root = str(root / "explicit authority")
+            environment = dict(
+                os.environ, PYTHON_BIN=sys.executable, CASE_CLI=str(capture),
+                APACHE_CASE_OUTPUT_ROOT=output_root, LOG_DIR=str(root),
+                WRITER_ARGUMENTS=str(root / "arguments.json"),
+            )
+            for writer in ("case-info", "request-window", "materialize"):
+                marker = f'"$CASE_CLI" {writer} '
+                commands = [line.strip() for line in logical_lines if marker in line]
+                self.assertEqual(len(commands), 1, writer)
+                command = commands[0]
+                if command.startswith("set -- "):
+                    command += '\n"$@"'
+                elif command.startswith("if ! "):
+                    command = command.removeprefix("if ! ").removesuffix("; then")
+                completed = subprocess.run(
+                    ["sh", "-c", "set -e\n" + command], env=environment,
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                arguments = json.loads((root / "arguments.json").read_text())
+                self.assertEqual(arguments[0], writer)
+                self.assertEqual(arguments.count("--output-root"), 1, writer)
+                index = arguments.index("--output-root")
+                self.assertEqual(arguments[index + 1], output_root, writer)
+
+    def test_each_case_writer_rejects_missing_wrong_or_displaced_output_root(self) -> None:
+        source = HARNESS.read_text(encoding="utf-8")
+        logical_lines = source.replace("\\\n", " ").splitlines()
+        root_option = '--output-root "$APACHE_CASE_OUTPUT_ROOT"'
+        for writer in ("case-info", "request-window", "materialize"):
+            marker = f'"$CASE_CLI" {writer} '
+            command = next(line for line in logical_lines if marker in line)
+            for replacement in ("", '--output-root "$BUILD_ROOT"', root_option + " " + root_option):
+                with self.subTest(writer=writer, replacement=replacement):
+                    mutated = command.replace(root_option, replacement)
+                    # A copy elsewhere must not satisfy this writer's contract.
+                    mutated_source = "\n".join(
+                        mutated if line == command else line for line in logical_lines
+                    ) + "\n# " + root_option
+                    with self.assertRaises(AssertionError):
+                        self.assert_case_writer_roots(mutated_source)
+
 
     def test_generated_directories_are_private_owned_and_symlink_free(self) -> None:
         source = HARNESS.read_text(encoding="utf-8")

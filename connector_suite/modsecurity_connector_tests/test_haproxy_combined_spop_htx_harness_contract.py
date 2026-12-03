@@ -198,6 +198,42 @@ class HaproxyCombinedSpopHtxHarnessContractTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("unexpected physical connector/protocol error", result.stderr)
 
+    def test_unrelated_request_or_claim_labels_cannot_promote_companion_join(self):
+        runner = RUNNER.read_text(encoding="utf-8")
+        request_body = runner.split("assert_request_p2_evidence() {", 1)[1].split("\n}\n", 1)[0]
+        summary_body = runner.split("write_measurement_summary() {", 1)[1].split("\n}\n", 1)[0]
+        # Request processing is a real measurement, but neither an unrelated
+        # transaction nor fabricated claim labels can supply absent observers.
+        variants = [
+            {"transaction_id": "unrelated-request"},
+            {"transaction_id": "same-looking-request", "response_handle": "invented",
+             "lease": 1, "claim": "PASS", "status": 200},
+        ]
+        for extra in variants:
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                log = root / "decision.jsonl"
+                row = {"phase": 2, "modsecurity_processed": True,
+                       "request_headers_seen": True, "request_body_seen": True, **extra}
+                log.write_text(json.dumps(row) + "\n")
+                script = 'set -eu\ndie() { printf "%s\\n" "$*" >&2; exit 1; }\n'
+                script += "assert_request_p2_evidence() {" + request_body + "\n}\n"
+                script += "write_measurement_summary() {" + summary_body + "\n}\n"
+                script += 'PYTHON_BIN="$1"\nEVIDENCE_ROOT="$2"\n'
+                script += 'assert_request_p2_evidence "$2/decision.jsonl"\nwrite_measurement_summary\n'
+                result = subprocess.run(["sh", "-s", "--", sys.executable, str(root)],
+                                        input=script, text=True, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                summary = dict(line.split("=", 1) for line in
+                               (root / "summary.txt").read_text().splitlines())
+                self.assertEqual(summary["result_scope"], "host_measurements_only")
+                self.assertEqual(summary["lifecycle_result"], "NOT_EXECUTED")
+                self.assertEqual(summary["companion_transaction_join"], "NOT_EXECUTED")
+                self.assertEqual(summary["companion_transaction_join_reason"],
+                                 "missing-original-handoff-handle-lease-and-htx-claim-witnesses")
+                self.assertNotIn("p1-p2-ack-handle", summary["checks"])
+                self.assertIn("request-only-p2", summary["checks"])
+
     def test_connector_root_is_explicit_and_validated_before_runtime_creation(self) -> None:
         env = os.environ.copy()
         for key in tuple(env):
@@ -298,7 +334,7 @@ class HaproxyCombinedSpopHtxHarnessContractTests(unittest.TestCase):
         self.assertIn("http-request send-spoe-group modsecurity request-check", runner)
         self.assertIn("phase4-mode safe", runner)
         self.assertNotIn("http-response send-spoe-group", runner)
-        self.assertIn("assert_p2_evidence", runner)
+        self.assertIn("assert_request_p2_evidence", runner)
         self.assertIn("run_case p3-deny", runner)
         self.assertIn("run_case p4-safe", runner)
 

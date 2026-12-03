@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from modsecurity_connector_tests.framework_test_trust import trusted_framework_root
 
@@ -36,6 +37,61 @@ def load_trusted_framework_baseline(test_case: unittest.TestCase) -> object:
 
 
 class CollectNoCrsSourceTest(unittest.TestCase):
+    def test_hostruntime_native_references_preserve_profile_and_result_binding(self):
+        root = Path("/selected/runtime")
+        objects = [{"integration_mode": "native-htx-filter", "hostruntime_receipt_root": str(root)}]
+        expected = [(root / directory / "no-crs-hostruntime-receipt.json", case_id,
+                     root / directory / "client-probe.json")
+                    for directory, case_id in (("allow", "allow_without_marker"),
+                                               ("phase1_403", "deny_header_marker_403"))]
+        self.assertEqual(collector.native_hostruntime_references(objects), expected)
+        for changed in ({"integration_mode": "spoe-spop-agent"},
+                        {"hostruntime_receipt_root": 7},
+                        {"hostruntime_receipt_root": "x" * 4097}):
+            args = argparse.Namespace(source_results_jsonl=[], connector="haproxy", stage_rc=0)
+            with self.subTest(changed=changed):
+                self.assertEqual(collector.collected_hostruntime_receipts(
+                    args, root, [{**objects[0], **changed}]), [])
+
+    def test_hostruntime_admission_rejects_duplicate_or_misbound_selected_receipts(self):
+        root = Path("/selected/runtime")
+        allow = {"case_id": "allow_without_marker", "observed_status": 200,
+                 "result_path": "allow/client-probe.json"}
+        deny = {"case_id": "deny_header_marker_403", "observed_status": 403,
+                "result_path": "phase1_403/client-probe.json"}
+        references = collector.native_hostruntime_references([
+            {"integration_mode": "native-htx-filter", "hostruntime_receipt_root": str(root)}])
+        with mock.patch.object(collector._HOSTRUNTIME, "identity_from_environment", return_value={}), \
+                mock.patch.object(collector._HOSTRUNTIME, "admit"):
+            with mock.patch.object(collector._HOSTRUNTIME, "artifact",
+                                   side_effect=[json.dumps(allow), json.dumps(deny)]):
+                self.assertEqual(collector.admit_collected_hostruntime_receipts(
+                    references, root, "native-htx-filter"), [allow, deny])
+            for broken in (allow, {**deny, "observed_status": 200},
+                           {**deny, "result_path": "foreign/client-probe.json"}):
+                with self.subTest(broken=broken):
+                    with mock.patch.object(collector._HOSTRUNTIME, "artifact",
+                                           side_effect=[json.dumps(allow), json.dumps(broken)]):
+                        with self.assertRaises(ValueError):
+                            collector.admit_collected_hostruntime_receipts(
+                                references, root, "native-htx-filter")
+
+    def test_native_lowercase_header_summary_requires_own_transaction(self):
+        summary = {"status": "PASS", "integration_mode": "native-htx-filter",
+                   "rule_evaluation": "libmodsecurity_host_runtime",
+                   "case_insensitive_header_name_status": 403,
+                   "case_insensitive_header_name_transaction_id": "haproxy-htx-1"}
+        rows = collector.native_host_summary_cases([summary])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["case_id"], "case_insensitive_header_name")
+        self.assertEqual(rows[0]["transaction_ids"], ["haproxy-htx-1"])
+        self.assertEqual(rows[0]["observed_rule_ids"], [1100001])
+        for invalid in (None, "", "bad/id", "x" * 128):
+            with self.assertRaises(ValueError):
+                collector.native_host_summary_cases([{**summary,
+                    "case_insensitive_header_name_transaction_id": invalid}])
+
+
     def test_typed_traefik_probe_rejects_rebinding_and_duplicates(self):
         summary = {"run_id": "traefik-run", "source_revision": "a" * 40,
                    "integration_mode": "native-traefik-middleware"}
@@ -377,6 +433,22 @@ class CollectNoCrsSourceTest(unittest.TestCase):
                         {**summary, "phase3_deny_before_commit_transaction_id": invalid}])
         with self.assertRaisesRegex(ValueError, "native transaction identity"):
             collector.native_host_summary_cases([{**summary, "integration_mode": "spoe"}])
+
+    def test_native_lowercase_header_normalization_rejects_foreign_rule_or_transaction(self):
+        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
+        cases = {case["case_id"]: case for case in baseline.catalog_cases(baseline.load_catalog())}
+        mode = "native-htx-filter"
+        raw = {"case_id": "case_insensitive_header_name", "status": "PASS", "actual_status": 403,
+               "live_executed": True, "observed_rule_ids": [1100001],
+               "transaction_ids": ["haproxy-htx-1"], "integration_mode": mode}
+        event = collector.sanitized_event({
+            "connector": "haproxy", "integration_mode": mode, "transaction_id": "haproxy-htx-1",
+            "rule_id": 1100001, "phase": 1, "http_status": 403, "status": "blocked",
+            "requested_action": "deny", "actual_action": "deny"})
+        self.assertEqual(baseline.normalize_case_record(json.loads(json.dumps(raw)), "haproxy", cases, [event], mode)["status"], "PASS")
+        for broken in ({**event, "transaction_id": "haproxy-htx-0"},
+                       {**event, "rule_id": 1100002}, {**event, "phase": 3}):
+            self.assertNotEqual(baseline.normalize_case_record(json.loads(json.dumps(raw)), "haproxy", cases, [broken], mode)["status"], "PASS")
 
     def test_selected_native_htx_phase3_binds_before_exact_status_reuse(self) -> None:
         baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")

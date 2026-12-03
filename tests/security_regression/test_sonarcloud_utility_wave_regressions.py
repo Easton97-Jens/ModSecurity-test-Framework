@@ -88,22 +88,17 @@ class GeneratedReportPathRedactionRegressionTests(unittest.TestCase):
 
 
 class CommonShellStatusRegressionTests(unittest.TestCase):
-    def test_modsecurity_git_wrapper_propagates_stubbed_statuses(self) -> None:
+    def test_modsecurity_git_wrapper_ignores_caller_git_function(self) -> None:
         script = textwrap.dedent(
             f"""
             . {shlex.quote(str(COMMON))}
 
             git() {{
-                return "$CI_GIT_STATUS"
+                return 77
             }}
 
-            CI_GIT_STATUS=0
-            ci_modsecurity_v3_git status
+            ci_modsecurity_v3_git status --short
             [ "$?" -eq 0 ] || exit 1
-
-            CI_GIT_STATUS=77
-            ci_modsecurity_v3_git status
-            [ "$?" -eq 77 ] || exit 1
             """
         )
         result = subprocess.run(

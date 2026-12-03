@@ -394,6 +394,7 @@ RESPONSE_BODY_ENFORCEMENT_CASE_IDS = frozenset(
 
 
 SHA256_HEX_PATTERN = r"[0-9a-f]{64}"
+SOURCE_REVISION_HEX_PATTERN = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 
 
 def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | None = None) -> bool:
@@ -1709,6 +1710,14 @@ def validate_selection_profile(
 
 DEFAULT_SELECTION_PROFILE = "full_catalog"
 APACHE_H1_SELECTION_PROFILE = "apache_h1_v1"
+SPOP_H1_SELECTION_PROFILE = "haproxy_spop_h1_observer_v1"
+SPOP_H1_HOST_PROFILE = "spop-htx-h1-test-observer"
+SPOP_H1_INTEGRATION_MODE = "spoe-spop-response-companion-h1-observer"
+SPOP_H1_CASE_IDS = frozenset({
+    "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
+    "phase3_deny_before_commit", "phase4_deny_after_commit_log_only_safe",
+    "phase4_deny_after_commit_abort_strict", "phase4_body_reject", "phase4_first_byte_before_response_end",
+})
 TRAEFIK_NATIVE_H1_SELECTION_PROFILE = "traefik_native_h1_v1"
 TRAEFIK_MRC1_H1_SELECTION_PROFILE = "traefik_mrc1_h1_v1"
 TRAEFIK_H1_CASE_IDS = frozenset({
@@ -1716,7 +1725,8 @@ TRAEFIK_H1_CASE_IDS = frozenset({
     "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
 })
 SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE,
-                      TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE)
+                      SPOP_H1_SELECTION_PROFILE, TRAEFIK_NATIVE_H1_SELECTION_PROFILE,
+                      TRAEFIK_MRC1_H1_SELECTION_PROFILE)
 APACHE_H1_CASE_IDS = frozenset({
     "apache_phase4_off_sentinel", "apache_phase4_off_deny",
     "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
@@ -1756,9 +1766,16 @@ def validate_named_selection(
         or downstream_protocol != "http1"
     ):
         raise ContractError("apache_h1_v1 requires Apache full_lifecycle/no_crs_baseline over http1")
+    if profile == SPOP_H1_SELECTION_PROFILE and (
+        connector != "haproxy" or evidence_stage != "no_crs_baseline"
+        or artifact_profile != DEFAULT_ARTIFACT_PROFILE or downstream_protocol != "http1"
+    ):
+        raise ContractError("haproxy_spop_h1_observer_v1 requires HAProxy generic/no_crs_baseline over http1")
 
 
 def validate_selection_host_profile(profile: str, host_profile: str) -> None:
+    if profile == SPOP_H1_SELECTION_PROFILE and host_profile != SPOP_H1_HOST_PROFILE:
+        raise ContractError("haproxy_spop_h1_observer_v1 requires its SPOP/HTX test observer host profile")
     expected = {TRAEFIK_NATIVE_H1_SELECTION_PROFILE: "native-middleware",
                 TRAEFIK_MRC1_H1_SELECTION_PROFILE: "classic-mrc1-response-observer"}.get(profile)
     if expected is not None and host_profile != expected:
@@ -1771,6 +1788,11 @@ def selected_catalog_cases(
     catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
 ) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
+    if profile == SPOP_H1_SELECTION_PROFILE:
+        selected = [case for case in cases if case["case_id"] in SPOP_H1_CASE_IDS]
+        if {case["case_id"] for case in selected} != SPOP_H1_CASE_IDS or len(selected) != len(SPOP_H1_CASE_IDS):
+            raise ContractError("catalog is missing a SPOP H1 observer pending obligation")
+        return selected
     if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
         ids = TRAEFIK_H1_CASE_IDS | {"traefik_phase4_allow_sentinel"} | ({"deny_with_alternative_status"}
               if profile == TRAEFIK_NATIVE_H1_SELECTION_PROFILE else set())
@@ -2085,6 +2107,9 @@ def select_cases(
         raise ContractError(
             "NGINX full_lifecycle selection requires an explicit downstream protocol"
         )
+    if (selection_profile_name == SPOP_H1_SELECTION_PROFILE
+            and manifest.get("integration_mode") != SPOP_H1_INTEGRATION_MODE):
+        raise ContractError("named SPOP H1 selection requires its explicit observer capability overlay")
     capabilities = manifest["capabilities"]
     if connector == "nginx":
         schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / CASE_CATALOG_SCHEMA_FILE_NAME)
@@ -4263,9 +4288,64 @@ def apache_off_pass_errors(
                source_revision=record.get("source_revision"))
         if expected_result == "apache_off_sentinel":
             apache_off_sentinel_final_event_errors(record, matching_event, events)
+        else:
+            apache_off_deny_record_errors(record)
     except (ValueError, OSError, TypeError, KeyError) as exc:
         return [f"Apache off proof invalid: {exc}"]
     return []
+
+
+def apache_off_deny_record_errors(record: Mapping[str, Any]) -> None:
+    from tests.runners.case_cli import _request_artifact
+
+    proof = record["apache_off_proof"]
+    raw = _request_artifact(Path(proof["files"]["phase4"]), Path(proof["authority_root"]), 16 * 1024 * 1024)
+    if hashlib.sha256(raw).hexdigest() != proof["hashes"]["phase4"]:
+        raise ValueError("Apache off deny event changed during record validation")
+    targets = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    event = next(event for event in targets if event.get("uri") == proof["uri"])
+    for field in ("requested_action", "actual_action", "late_intervention_mode", "response_committed"):
+        if record.get(field) != event.get(field):
+            raise ValueError(f"Apache off deny record {field} differs from its native event")
+    if record.get("transaction_ids") != [event["transaction_id"]]:
+        raise ValueError("Apache off deny record transaction differs from its native event")
+
+
+def is_apache_off_case(record: Mapping[str, Any]) -> bool:
+    expected = {
+        "apache_phase4_off_sentinel": "apache_off_sentinel",
+        "apache_phase4_off_deny": "apache_off_deny",
+    }
+    return (record.get("connector") == "apache"
+            and record.get("case_id") in expected
+            and record.get("expected_result") == expected[record["case_id"]])
+
+
+def apache_off_protocol_errors(
+    record: Mapping[str, Any], matching_event: Mapping[str, Any] | None,
+    events: Sequence[Mapping[str, Any]], required_protocol: str | None,
+) -> list[str]:
+    # The reopened request audit establishes HTTP/1. A sentinel deliberately
+    # has no intervention event, so the generic event-backed protocol gate
+    # cannot certify this contract.
+    errors = apache_off_pass_errors(record, matching_event, events, str(record["expected_result"]))
+    case = next((case for case in catalog_cases(load_catalog()) if case["case_id"] == record["case_id"]), {})
+    for field in ("expected_rule_id", "phase"):
+        if record.get(field) != case.get(field):
+            errors.append(f"Apache off proof {field} differs from its catalog contract")
+    errors.extend(case_event_identity_errors(record, matching_event, str(record.get("run_id") or "")))
+    if required_protocol != "http1":
+        errors.append("Apache off proof requires the HTTP/1 catalog profile")
+    if record.get("integration_mode") != "native-httpd-module" or record.get("actual_status") != 200:
+        errors.append("Apache off proof requires a native HTTPD HTTP 200 result")
+    if re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(record.get("source_revision"))) is None:
+        errors.append("Apache off proof requires a source revision")
+    for field in ("requested_protocol", "downstream_protocol", "negotiated_protocol", "upstream_protocol"):
+        if record.get(field) is not None and record[field] != "http1":
+            errors.append(f"Apache off HTTP/1 proof conflicts with {field}")
+    if record.get("alpn") not in (None, "", "http/1.1") or record.get("transport") not in (None, "tcp"):
+        errors.append("Apache off HTTP/1 proof conflicts with transport metadata")
+    return errors
 
 
 def phase4_pass_errors(
@@ -5510,6 +5590,8 @@ def copy_optional_case_receipts(raw: Mapping[str, Any], record: dict[str, Any]) 
     for field in ("apache_off_proof", "configtest_receipt"):
         if field in raw:
             record[field] = raw[field]
+    if is_apache_off_case(record):
+        record["source_revision"] = raw.get("source_revision")
 
 
 def normalize_case_record(
@@ -7430,7 +7512,7 @@ def bind_case_protocol_provenance(
             case or record, matching_event, run_id,
         ))
         context_errors.extend(case_protocol_pass_errors(
-            record, matching_event, case, run_id, integration_mode,
+            record, matching_event, case, run_id, integration_mode, events=events,
         ))
         mark_protocol_provenance_invalid(record, context_errors)
 
@@ -7472,8 +7554,11 @@ def case_protocol_pass_errors(
     case: Mapping[str, Any] | None,
     run_id: str,
     integration_mode: str,
+    *, events: Sequence[Mapping[str, Any]] = (),
 ) -> list[str]:
     required_protocol = case_protocol_profile(case) if case is not None else None
+    if is_apache_off_case(record):
+        return apache_off_protocol_errors(record, matching_event, events, required_protocol)
     return protocol_pass_errors(
         record,
         matching_event,
@@ -7530,6 +7615,7 @@ class FinalizeContext:
         self.configtest_copied_cases: set[str] = set()
         self.native_operation_authority: Mapping[str, Any] | None = None
         self.native_operation_copied_cases: set[str] = set()
+        self.spop_h1_observer_reference: dict[str, Any] | None = None
 
 
 class FinalizeSummaryValues(TypedDict):
@@ -7797,6 +7883,8 @@ def validate_source_records(
     records: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any], source: Path,
 ) -> None:
     for index, record in enumerate(records):
+        if "spop_h1_observer_receipt" in record:
+            raise ContractError("SPOP H1 observer receipt is a source-level transport, not a case record")
         validate_source_payload(record, manifest, f"{source}[{index}]")
 
 
@@ -7813,6 +7901,53 @@ def retain_finalize_source_artifact(
     )
 
 
+def spop_h1_observer_schema_errors(reference):
+    schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / "spop-h1-observer-receipt.schema.json")
+    return json_schema_errors(reference, schema, location="spop_h1_observer_receipt")
+
+
+def require_spop_h1_transport_payload(payload):
+    if (payload.get("connector") != "haproxy" or payload.get("status") != "NOT_EXECUTED"
+            or payload.get("cases") or payload.get("event_records") or payload.get("hostruntime_receipts")
+            or payload.get("executed_request_count", 0) != 0
+            or payload.get("started") is not False or payload.get("requests_sent") is not False
+            or payload.get("allowed_request_status") is not None or payload.get("blocked_request_status") is not None
+            or payload.get("observed_rule_ids") or payload.get("transaction_ids")
+            or any(payload.get(name) is True for name in (
+                "request_headers_verified", "request_body_verified", "response_headers_verified",
+                "response_body_verified", "late_intervention_verified", "event_metadata_verified"))):
+        raise ContractError("SPOP H1 receipt is a transport-only source without canonical case claims")
+
+
+def retain_finalize_spop_h1_observer(context, payload, source):
+    if "spop_h1_observer_receipt" not in payload:
+        return
+    reference = payload["spop_h1_observer_receipt"]
+    if context.spop_h1_observer_reference is not None or context.connector != "haproxy":
+        raise ContractError("duplicate or foreign SPOP H1 observer receipt")
+    require_spop_h1_transport_payload(payload)
+    if context.connector_root is None:
+        raise ContractError("SPOP H1 observer retention requires an explicit connector root")
+    errors = spop_h1_observer_schema_errors(reference)
+    if errors:
+        raise ContractError("; ".join(errors))
+    if reference.get("run_id") != context.manifest.get("run_id"):
+        raise ContractError("SPOP H1 receipt run differs from canonical run")
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    try:
+        retained, hashes = observer.retain_transported_receipt(
+            reference, context.run_dir / "inventory/spop-h1-observer",
+            parent=context.connector_root, framework=FRAMEWORK_ROOT,
+            allowed_source_root=lexical_absolute(source).parent)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ContractError("SPOP H1 observer retention failed: " + str(error)) from error
+    for name, seal in hashes.items():
+        relative = "inventory/spop-h1-observer/" + name
+        context.manifest["artifacts"]["spop_h1_observer_" + name.replace("/", "_").replace(".", "_")] = artifact_entry(
+            relative, "produced", sha256=seal)
+    context.spop_h1_observer_reference = retained
+
+
 def collect_finalize_result_sources(
     context: FinalizeContext,
     source_texts: Sequence[str],
@@ -7826,6 +7961,7 @@ def collect_finalize_result_sources(
         if isinstance(payload, Mapping):
             validate_source_payload(payload, context.manifest, str(source))
             source_payloads.append(payload)
+            retain_finalize_spop_h1_observer(context, payload, source)
         payload_records = source_records(payload)
         validate_source_records(payload_records, context.manifest, source)
         raw_records.extend(payload_records)
@@ -7887,6 +8023,8 @@ def collect_finalize_summary_sources(
         selected_payload = summary_connector_payload(load_json(source), context.connector)
         if selected_payload is not None:
             validate_source_payload(selected_payload, context.manifest, str(source))
+            if "spop_h1_observer_receipt" in selected_payload:
+                raise ContractError("SPOP H1 observer transport requires an explicit source-result")
             source_payloads.append(selected_payload)
             payload_records = source_records(selected_payload)
             validate_source_records(payload_records, context.manifest, source)
@@ -7917,6 +8055,11 @@ def collect_finalize_sources(
     collect_finalize_summary_sources(
         context, args.source_summary or [], raw_records, source_payloads, source_index,
     )
+    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE:
+        if raw_records or (int(args.stage_rc) == 0 and context.spop_h1_observer_reference is None):
+            raise ContractError("named SPOP H1 observer requires its original receipt and no canonical case projection")
+    if context.spop_h1_observer_reference is not None and (len(source_payloads) != 1 or raw_records):
+        raise ContractError("SPOP H1 observer transport cannot mix canonical case sources")
     return raw_records, source_payloads
 
 
@@ -8022,7 +8165,11 @@ def normalized_finalize_case_record(
         if (identity["run_id"] != context.manifest.get("run_id")
                 or identity["source_revision"] != context.manifest.get("connector_commit")):
             raise ContractError("client request observation differs from the canonical run or source revision")
-    case = context.case_by_id.get(str(case_identifier(raw)), {})
+    case_id = case_identifier(raw)
+    case = context.case_by_id.get(case_id, {})
+    if (is_apache_off_case(dict(case, case_id=case_id, connector=context.connector))
+            and raw.get("source_revision") != context.manifest.get("connector_commit")):
+        raise ContractError("Apache off proof source differs from the canonical source revision")
     if "protocol_bundle" in raw:
         raw = retain_finalize_protocol_bundle(context, raw)
     configuration = config_invocation_for_case(case, context.connector)
@@ -8532,7 +8679,7 @@ def _validate_request_observation_ledger_row(row, allowed, identity):
             or row.get("evidence_type") != "envoy_http_client_probe"
             or row.get("run_id") != identity.get("run_id") or not row.get("run_id")
             or row.get("source_revision") != identity.get("connector_commit")
-            or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(row.get("source_revision"))) is None
+            or re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(row.get("source_revision"))) is None
             or re.fullmatch(r"[A-Za-z0-9:._/-]{1,256}", str(row.get("request_id") or "")) is None
             or row.get("status") not in {"PASS", "FAIL"}
             or row.get("response_headers_observed") is not True
@@ -8611,7 +8758,7 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
             or mode != identity.get("integration_mode")
             or row.get("run_id") != identity.get("run_id")
             or row.get("source_revision") != identity.get("connector_commit")
-            or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(row.get("source_revision"))) is None
+            or re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(row.get("source_revision"))) is None
             or any(not _traefik_ledger_scalar(row.get(name), "token")
                    for name in ("run_id", "case_id", "request_id", "transaction_id"))
             or row["request_id"] != row["transaction_id"]
@@ -8838,6 +8985,40 @@ def finalized_artifact_paths(manifest: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def finalized_hostruntime_evidence(
+    manifest: Mapping[str, Any], source_payloads: Sequence[Mapping[str, Any]],
+    records: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    """Project admitted real lifecycle receipts only for the checked core cases."""
+    receipts = []
+    for payload in source_payloads:
+        observed = payload.get("hostruntime_receipts", [])
+        if not isinstance(observed, list):
+            return None
+        receipts.extend(observed)
+    if len(receipts) != 2:
+        return None
+    # Catalog-only and portable CRS tools do not load connector-suite runtime
+    # helpers. Import them only when real receipt admission is requested.
+    from modsecurity_test_framework import hostruntime_receipt as hostruntime
+
+    try:
+        for receipt in receipts:
+            hostruntime.validate(receipt, manifest)
+        if {receipt["case_id"] for receipt in receipts} != {"allow_without_marker", "deny_header_marker_403"}:
+            return None
+        by_id = {record.get("case_id"): record for record in records}
+        for receipt in receipts:
+            record = by_id.get(receipt["case_id"], {})
+            if record.get("status") != "PASS" or record.get("actual_status") != receipt["observed_status"]:
+                return None
+    except (TypeError, ValueError, KeyError):
+        return None
+    return {**{field: manifest[field] for field in hostruntime.IDENTITY},
+            **dict.fromkeys(hostruntime.DIMENSIONS, True),
+            "receipt_sha256": sorted(hostruntime.digest(hostruntime.encoded(row)) for row in receipts)}
+
+
 def build_finalize_result(
     context: FinalizeContext,
     args: argparse.Namespace,
@@ -8971,9 +9152,17 @@ def finalize_run(args: argparse.Namespace) -> int:
         first_byte_evidence,
     )
     write_finalize_inventory(context, args, summary)
-    result_path = write_finalize_result(
-        context, build_finalize_result(context, args, summary, records),
-    )
+    result = build_finalize_result(context, args, summary, records)
+    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE and result["status"] == "PASS":
+        raise ContractError("named SPOP H1 observer cannot promote canonical lifecycle PASS")
+    if context.spop_h1_observer_reference is not None:
+        if events or any(record.get("status") == "PASS" for record in records) or result["status"] != "NOT_EXECUTED":
+            raise ContractError("SPOP H1 observer transport cannot promote canonical lifecycle status")
+        result["spop_h1_observer_receipt"] = context.spop_h1_observer_reference
+    hostruntime_evidence = finalized_hostruntime_evidence(context.manifest, source_payloads, records)
+    if hostruntime_evidence is not None:
+        result["hostruntime_evidence"] = hostruntime_evidence
+    result_path = write_finalize_result(context, result)
     errors = validate_run(
         context.run_dir, context.connector, context.capabilities, checks=FINALIZE_VALIDATION_CHECKS,
     )
@@ -9569,10 +9758,20 @@ def client_case_identity_errors(record: Mapping[str, Any], label: str) -> list[s
             errors.append(f"{label}: client observation cannot enrich host runtime semantics")
         if record.get("visible_http_status") != record.get("actual_status"):
             errors.append(f"{label}: client observation visible response differs from its actual response")
-    elif any(field in record for field in ("request_observation", "runtime_verified", "promotion_allowed",
-                                          "request_id", "transaction_id", "source_revision", "evidence_identity")):
-        errors.append(f"{label}: client observation fields require the explicit identity mode")
+    else:
+        errors.extend(host_case_client_identity_errors(record, label))
     return errors
+
+
+def host_case_client_identity_errors(record: Mapping[str, Any], label: str) -> list[str]:
+    fields = {"request_observation", "runtime_verified", "promotion_allowed", "request_id",
+              "transaction_id", "source_revision", "evidence_identity"}.intersection(record)
+    if (fields == {"source_revision"} and is_apache_off_case(record)
+            and not apache_off_protocol_errors(record, None, (), "http1")):
+        fields.clear()
+    if fields:
+        return [f"{label}: client observation fields require the explicit identity mode"]
+    return []
 
 
 def client_case_source_errors(record: Mapping[str, Any]) -> list[str]:
@@ -9608,6 +9807,8 @@ def schema_errors(run_dir: Path, connector: str, capabilities: Mapping[str, Any]
     if schemas is None:
         return ["checked-in JSON schemas must contain objects"]
     errors = schema_document_validation_errors(documents, schemas)
+    if "spop_h1_observer_receipt" in documents[RESULT_FILE_NAME]:
+        errors.extend(spop_h1_observer_schema_errors(documents[RESULT_FILE_NAME]["spop_h1_observer_receipt"]))
     errors.extend(schema_required_key_errors(documents))
     errors.extend(schema_result_consistency_errors(documents, connector))
     records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
@@ -9779,6 +9980,12 @@ def generic_pass_case_completeness_errors(
     connector: str, integration_mode: str | None,
 ) -> list[str]:
     case_id = record.get("case_id")
+    if is_apache_off_case(record) and connector == "apache":
+        case = next((case for case in catalog_cases(load_catalog()) if case["case_id"] == case_id), {})
+        event = matching_protocol_event(record, case, events, integration_mode)
+        return [f"{case_id}: {error}" for error in apache_off_protocol_errors(
+            record, event, events, case_protocol_profile(case),
+        )]
     errors: list[str] = []
     if "protocol_bundle" in record:
         return [f"{case_id}: protocol proof requires artifact revalidation"]
@@ -10245,6 +10452,12 @@ def status_record_consistency_errors(
     errors: list[str] = []
     for record in records:
         errors.extend(client_case_identity_errors(record, str(record.get("case_id") or "")))
+        if (is_apache_off_case(record)
+                and (record.get("status") == "PASS" or record.get("live_executed") is True
+                     or "apache_off_proof" in record)
+                and (record.get("run_id") != result.get("run_id")
+                     or record.get("source_revision") != result.get("connector_commit"))):
+            errors.append("Apache off proof differs from the canonical run or source revision")
         if record.get("evidence_identity") == "request_bound":
             if (record.get("run_id") != result.get("run_id")
                     or record.get("source_revision") != result.get("connector_commit")):
@@ -10373,6 +10586,41 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
+    if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
+        result.get("status") == "PASS" or
+        (result.get("status") == "NOT_EXECUTED" and "spop_h1_observer_receipt" not in result)
+    ):
+        return ["named SPOP H1 observer cannot claim canonical PASS or omit its original receipt"]
+    reference = result.get("spop_h1_observer_receipt")
+    sources = [payload for payload in source_payloads if "spop_h1_observer_receipt" in payload]
+    if reference is None and not sources:
+        return []
+    errors = spop_h1_observer_schema_errors(reference)
+    if errors:
+        return errors
+    if (len(sources) != 1 or len(source_payloads) != 1 or result.get("connector") != "haproxy"
+            or result.get("status") != "NOT_EXECUTED" or result.get("cases_passed") != 0):
+        return ["SPOP H1 observer transport has mixed, promoted or missing source identity"]
+    try:
+        require_spop_h1_transport_payload(sources[0])
+        original = sources[0]["spop_h1_observer_receipt"]
+        if reference != {**original, "bundle_root": "inventory/spop-h1-observer"}:
+            raise ValueError("retained SPOP H1 reference differs from original source")
+        if reference["run_id"] != result["run_id"]:
+            raise ValueError("retained SPOP H1 run differs")
+        identities = reference["source_identities"]
+        if identities["parent_sha"] != result["connector_commit"] or identities["framework_sha"] != result["framework_commit"]:
+            raise ValueError("retained SPOP H1 source differs from canonical result")
+        from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+        from modsecurity_test_framework.connector_context import connector_root
+        observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
+                                               artifact_root=run_dir)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        errors.append("SPOP H1 observer retained proof: " + str(error))
+    return errors
+
+
 def status_errors(run_dir: Path) -> list[str]:
     result = load_json(run_dir / RESULT_FILE_NAME)
     manifest = load_json(run_dir / MANIFEST_FILE_NAME)
@@ -10405,11 +10653,14 @@ def status_errors(run_dir: Path) -> list[str]:
         source_payloads = []
     record_errors, pass_ids = status_record_consistency_errors(result, records, source_payloads=source_payloads)
     errors.extend(record_errors)
+    if result.get("hostruntime_evidence") != finalized_hostruntime_evidence(manifest, source_payloads, records):
+        errors.append("hostruntime_evidence is inconsistent with retained lifecycle receipts")
     errors.extend(status_group_errors(result, records))
     errors.extend(status_source_failure_errors(result))
     if result.get("status") != manifest.get("status"):
         errors.append("manifest/result status mismatch")
     errors.extend(status_event_and_gate_errors(run_dir, result, records, pass_ids, plan))
+    errors.extend(spop_h1_observer_retention_errors(run_dir, result, source_payloads))
     errors.extend(status_document_identity_errors(result, manifest, inventory))
     errors.extend(status_exit_state_errors(result))
     return errors
@@ -10576,7 +10827,8 @@ def validation_capabilities_path(
     manifest = load_json(run_dir / MANIFEST_FILE_NAME)
     if (
         isinstance(manifest, Mapping)
-        and manifest.get("artifact_profile") == FULL_LIFECYCLE_ARTIFACT_PROFILE
+        and (manifest.get("artifact_profile") == FULL_LIFECYCLE_ARTIFACT_PROFILE
+             or manifest.get("selection_profile") == SPOP_H1_SELECTION_PROFILE)
     ):
         return run_dir / CAPABILITIES_INVENTORY_FILE_PATH
     return connector_root / f"connectors/{connector}/capabilities.json"

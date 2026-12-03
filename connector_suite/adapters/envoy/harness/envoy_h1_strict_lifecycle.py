@@ -314,7 +314,7 @@ def configure(args, root, env, ports, *, transaction_id_header=STRICT_TRANSACTIO
                    and service_binary.is_file() and os.access(service_binary, os.X_OK),
                    "invalid native processor executable")
     launch_env = runtime_environment(env, args)
-    listen, service, _, _ = ports
+    _, service, _, _ = ports
     runtime = root / "common.conf"
     runtime.write_text(f"enabled=on\nrules_file={args.rules}\ntransaction_id_header={transaction_id_header}\n"
                        "request_body_mode=streaming\nresponse_body_mode=streaming\nphase4_mode=strict\n"
