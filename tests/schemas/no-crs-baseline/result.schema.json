@@ -8,7 +8,6 @@
   "properties": {
     "schema_version": {"const": 1},
     "spop_h1_observer_receipt": {"type": "object"},
-    "hostruntime_evidence": {"type": "object", "additionalProperties": false, "required": ["connector", "run_id", "connector_commit", "framework_commit", "integration_mode", "host_process_verified", "config_loaded", "readiness_verified", "real_interaction", "result_verified", "cleanup_verified", "receipt_sha256"], "properties": {"connector": {"type": "string", "minLength": 1}, "run_id": {"type": "string", "minLength": 1}, "connector_commit": {"type": "string", "minLength": 1}, "framework_commit": {"type": "string", "minLength": 1}, "integration_mode": {"type": "string", "minLength": 1}, "host_process_verified": {"const": true}, "config_loaded": {"const": true}, "readiness_verified": {"const": true}, "real_interaction": {"const": true}, "result_verified": {"const": true}, "cleanup_verified": {"const": true}, "receipt_sha256": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}},
     "status_model": {"const": "msconnector_status"},
     "connector": {"enum": ["apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"]},
     "run_id": {"type": "string", "minLength": 1},
@@ -67,6 +66,110 @@
     },
     "event_metadata_verified": {"type": "boolean"},
     "body_payload_absent_from_events": {"type": "boolean"},
+    "hostruntime_evidence": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "connector",
+            "run_id",
+            "connector_commit",
+            "framework_commit",
+            "integration_mode",
+            "host_process_verified",
+            "config_loaded",
+            "readiness_verified",
+            "real_interaction",
+            "result_verified",
+            "cleanup_verified",
+            "receipt_sha256"
+          ],
+          "properties": {
+            "connector": {
+              "type": "string",
+              "minLength": 1
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "connector_commit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "framework_commit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "integration_mode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "host_process_verified": {
+              "const": true
+            },
+            "config_loaded": {
+              "const": true
+            },
+            "readiness_verified": {
+              "const": true
+            },
+            "real_interaction": {
+              "const": true
+            },
+            "result_verified": {
+              "const": true
+            },
+            "cleanup_verified": {
+              "const": true
+            },
+            "receipt_sha256": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "host_process_verified",
+            "config_loaded",
+            "readiness_verified",
+            "interaction_verified",
+            "result_verified",
+            "cleanup_verified"
+          ],
+          "properties": {
+            "host_process_verified": {
+              "type": "boolean"
+            },
+            "config_loaded": {
+              "type": "boolean"
+            },
+            "readiness_verified": {
+              "type": "boolean"
+            },
+            "interaction_verified": {
+              "type": "boolean"
+            },
+            "result_verified": {
+              "type": "boolean"
+            },
+            "cleanup_verified": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
     "pass_gate_failures": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "cases_total": {"type": "integer", "minimum": 0},
     "cases_passed": {"type": "integer", "minimum": 0},

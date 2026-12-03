@@ -88,6 +88,24 @@ class NativeSelectionTests(unittest.TestCase):
             CORE.select_cases("nginx", {"connector": "nginx", "capabilities": self.capabilities}, catalog,
                               artifact_profile="full_lifecycle", downstream_protocol="http1")
 
+    def test_traefik_sentinel_is_inapplicable_to_nginx_and_retained_for_traefik(self):
+        required = {"request_headers", "phase1", "phase4", "phase4_rule_evaluation", "event_jsonl"}
+        capabilities = {name: {"state": "verified" if name in required else "not_implemented",
+                               "reason": "controlled selection input"} for name in CORE.CAPABILITIES}
+        plan = CORE.select_cases("nginx", {"connector": "nginx", "capabilities": capabilities},
+                                 self.catalog, artifact_profile="full_lifecycle", downstream_protocol="http1")
+        sentinel = next(case for case in plan["cases"] if case["case_id"] == "traefik_phase4_allow_sentinel")
+        self.assertEqual(sentinel["selection_status"], "NOT_APPLICABLE")
+        self.assertEqual(len(plan["cases"]), len(self.catalog["cases"]))
+        self.assertEqual(self.cases[sentinel["case_id"]]["connectors"], ["traefik"])
+        for profile in (CORE.TRAEFIK_NATIVE_H1_SELECTION_PROFILE, CORE.TRAEFIK_MRC1_H1_SELECTION_PROFILE):
+            with self.subTest(profile=profile):
+                plan = CORE.select_cases("traefik", {"connector": "traefik", "capabilities": self.capabilities},
+                                         self.catalog, artifact_profile="full_lifecycle",
+                                         downstream_protocol="http1", selection_profile_name=profile)
+                sentinel = next(case for case in plan["cases"] if case["case_id"] == "traefik_phase4_allow_sentinel")
+                self.assertEqual(sentinel["selection_status"], "SELECTED")
+
     def test_advisory_capability_only_plan_cannot_be_a_valid_runtime_manifest(self):
         advisory = {"capabilities": self.capabilities}
         self.assertTrue(CORE.validate_capability_manifest(advisory, "nginx"))
