@@ -288,12 +288,14 @@ class UpdateGoComponentsTests(unittest.TestCase):
             root = self.root_with_module(Path(temporary), go_mod_source=source, go_sum_source=sums)
             module = root / updater.GRPC_COMPONENT.directory
             before = {name: (module / name).read_bytes() for name in ("go.mod", "go.sum")}
-            status, report = self.run_cli(root, ["--check", "--json"])
-            self.assertEqual((status, report["status"], report["update_available"]), (0, "current", False))
-            self.assertTrue(all(not row["update_available"] for row in report["components"][0]["requirements"]))
-            status, result = self.run_cli(root, ["--apply-requirements", "--json"])
-            self.assertEqual((status, result["status"]), (0, "current"))
-            self.assertEqual({name: (module / name).read_bytes() for name in before}, before)
+            with self.subTest(inventory_case_id="supply.newer-go-preserved.check-mode"):
+                status, report = self.run_cli(root, ["--check", "--json"])
+                self.assertEqual((status, report["status"], report["update_available"]), (0, "current", False))
+                self.assertTrue(all(not row["update_available"] for row in report["components"][0]["requirements"]))
+            with self.subTest(inventory_case_id="supply.newer-go-preserved.apply-requirements-mode"):
+                status, result = self.run_cli(root, ["--apply-requirements", "--json"])
+                self.assertEqual((status, result["status"]), (0, "current"))
+                self.assertEqual({name: (module / name).read_bytes() for name in before}, before)
 
     def test_mixed_floor_bundle_preserves_newer_requirements_and_trusted_checksums(self) -> None:
         versions = {**NEWER_BUNDLE, "sys_version": TARGET_SYS, "net_version": "v0.58.0"}
