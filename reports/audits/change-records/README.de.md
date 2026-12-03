@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Rust-Workspace-Testbelege (2026-12-03)](20261203-02-rust-workspace-receipts.de.md)
+
 - [Traefik-Hostruntime- und Abschlussvertrag (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.de.md)
 
 - [Lighttpd-Abnahmevoraussetzungen (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.de.md)

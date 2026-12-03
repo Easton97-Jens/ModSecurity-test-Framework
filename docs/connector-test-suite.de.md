@@ -56,7 +56,7 @@ Der Migrationsmap-Generator erzeugt Schema 3 mit einer `prerequisites`-Referenz
 je Test-ID auf einen Ausführungskatalog. Die TSV erhält ihre ursprünglichen
 sieben Spalten und ergänzt maschinelle Voraussetzungen sowie lesbare Spalten
 für Tool, SDK, Host, Profil, Privilegien, Abhängigkeiten, Checkout und externe
-Ausgabe. Quellrouten von Make, CI/Actions, Python, nativem C/C++, Go und
+Ausgabe. Quellrouten von Make, CI/Actions, Python, nativem C/C++, Go, Rust und
 Framework-Selbsttests behalten ihre Quellstellen und bedingten oder ungeklärten
 Status. Discovery und Quellbindung belegen Auswahleingaben. Verfügbarkeit und
 Ausführung benötigen eigene Prüfungen. Fallprofilmetadaten bleiben vom
@@ -138,6 +138,12 @@ Inventarfälle verlangen `--on-demand` und einen expliziten Gruppen-, Fall- oder
 Ausführungsselektor. Benannte Spezialisteneinstiege verlangen zusätzlich
 `ON_DEMAND_TESTS=1`. Breite Kampagnen benötigen ihren eigenen aktuellen Umfang
 und ihre Voraussetzungen.
+
+### Rust-Workspace-Testlauf
+
+Der Rust-Workspace besitzt mit `make rust-test` einen eigenen Testlauf außerhalb der 100-Fälle-Auswahl. Er verlangt das exakte `CONNECTOR_ROOT` und `CONNECTOR_REVISION`, `CONNECTOR_TEST_PROFILE=rust-workspace`, ein vorhandenes externes `CONNECTOR_TEST_OUTPUT_ROOT`, den Framework-eigenen `PYTHON`-Interpreter und einen externen `BUILD_ROOT`.
+
+Der Runner führt `cargo test --workspace --locked --message-format=json` mit `rust/Cargo.toml` und `rust/Cargo.lock` aus. `cargo.log` und `summary.json` liegen in einem eindeutigen `rust-test-*`-Ausgabeverzeichnis. Der Beleg bindet die exakten Parent- und Framework-HEADs, Manifest-/Lock-Prüfsummen, den Dirty-Status des Worktrees und jedes beobachtete Cargo-Testergebnis. Er erweitert nicht das Standardinventar und ist kein Nachweis für Host-Runtime-Verhalten.
 
 ## Ergebnisintegrität und hostspezifische Verträge
 

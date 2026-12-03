@@ -55,7 +55,7 @@ The migration-map generator emits schema 3 with a per-Test-ID `prerequisites`
 reference to an execution catalog. Its TSV retains the original seven columns
 and appends machine prerequisites and readable tool, SDK, host, profile,
 privilege, dependency, checkout and external-output columns. Make, CI/action,
-Python, native C/C++, Go and Framework-selftest source routes retain their
+Python, native C/C++, Go, Rust and Framework-selftest source routes retain their
 locations and conditional or unresolved status. Discovery and source binding
 establish selection inputs. Availability and execution require their own checks.
 Case-profile metadata is separate from the runtime `--profile` input.
@@ -130,6 +130,12 @@ Remove `--check` to execute the selected standard group. Additional inventory
 cases require `--on-demand` and an explicit group/case/execution selector.
 Named specialist interfaces also require `ON_DEMAND_TESTS=1`. Broad campaigns
 require their own current scope and prerequisites.
+
+### Rust workspace lane
+
+The Rust workspace has a dedicated `make rust-test` lane, separate from the 100-case catalog. Provide the exact `CONNECTOR_ROOT` and `CONNECTOR_REVISION`, `CONNECTOR_TEST_PROFILE=rust-workspace`, an existing external `CONNECTOR_TEST_OUTPUT_ROOT`, the Framework-owned `PYTHON`, and an external `BUILD_ROOT`.
+
+The runner executes `cargo test --workspace --locked --message-format=json` against `rust/Cargo.toml` and `rust/Cargo.lock`. It writes `cargo.log` and `summary.json` in a unique `rust-test-*` output directory. The receipt binds the exact Connector and Framework HEADs, manifest/lock digests, dirty-worktree state, and each observed Cargo test outcome. It does not add cases to the standard inventory or imply host-runtime evidence.
 
 ## Result integrity and host-specific contracts
 

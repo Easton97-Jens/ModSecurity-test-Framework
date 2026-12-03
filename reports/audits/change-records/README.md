@@ -13,6 +13,8 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Rust workspace receipts (2026-12-03)](20261203-02-rust-workspace-receipts.md)
+
 - [Traefik hostruntime and closure contract (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.md)
 
 - [Lighttpd qualification prerequisites (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.md)

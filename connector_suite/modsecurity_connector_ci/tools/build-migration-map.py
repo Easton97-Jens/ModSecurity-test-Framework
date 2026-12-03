@@ -60,14 +60,44 @@ POST_MIGRATION_SOURCES = frozenset({
     "connectors/traefik/scripts/runtime_native_informational.py",
     "connectors/traefik/scripts/native-informational-rules.conf",
 })
-# This fixture was first added in the Framework, after the immutable migration.
-# Registration is finite and validated against both repositories; an arbitrary
+# These sources were first added in the Framework, after the immutable migration.
+# Registrations are finite and validated against both repositories; an arbitrary
 # missing historical source must still fail original_sources below.
 POST_MIGRATION_PROVENANCE = {
     "tests/fixtures/nginx_root_broker/caller-f5523da.yml.fixture": {
         "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/nginx_root_broker/caller-f5523da.yml.fixture",
         "introduced_revision": "ff7cae78e085e179950c4b871bbf1d5327c69069",
         "introduced_blob": "7def118b24373d36b379c0dcb5bb5b4879180029",
+    },
+    "ci/runtime/lifecycle/traefik_hostruntime.py": {
+        "framework_path": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/traefik_hostruntime.py",
+        "introduced_revision": "d9fcf7425f11f49b234444ea9df9fad68969d02b",
+        "introduced_blob": "f9423cb3073dab8d57c7317f40654b8570319c07",
+    },
+    "connectors/envoy/ext_proc/internal/composite/cleanup_bounds_test.go": {
+        "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/composite/cleanup_bounds_test.go",
+        "introduced_revision": "e1964415efcd3cda11614ce13b7d34331ee0cf06",
+        "introduced_blob": "d41c57cde5ebc547727159e56ac14a9341ebec3a",
+    },
+    "connectors/envoy/ext_proc/internal/composite/cleanup_runtime_test.go": {
+        "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/composite/cleanup_runtime_test.go",
+        "introduced_revision": "e1964415efcd3cda11614ce13b7d34331ee0cf06",
+        "introduced_blob": "24574259c87949ec985cf5226e34c5ac0dc27742",
+    },
+    "connectors/envoy/ext_proc/internal/composite/entry_wait_bounds_test.go": {
+        "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/composite/entry_wait_bounds_test.go",
+        "introduced_revision": "e1964415efcd3cda11614ce13b7d34331ee0cf06",
+        "introduced_blob": "faceac907a8f8fa8ae96a43467c7347ac74c043c",
+    },
+    "connectors/envoy/ext_proc/internal/compositetraefik/companion_bounds_test.go": {
+        "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/compositetraefik/companion_bounds_test.go",
+        "introduced_revision": "e1964415efcd3cda11614ce13b7d34331ee0cf06",
+        "introduced_blob": "c249e7be37387ec257855174b07c510691cf45d4",
+    },
+    "connectors/envoy/ext_proc/internal/compositetraefik/companion_runtime_test.go": {
+        "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/compositetraefik/companion_runtime_test.go",
+        "introduced_revision": "e1964415efcd3cda11614ce13b7d34331ee0cf06",
+        "introduced_blob": "1b5bb7f36760b40113b524e71e2a42c20f30622e",
     },
 }
 INVENTORY = "config/testing/active-cases.json"
@@ -1303,6 +1333,7 @@ def current_caller_sources(product, framework, rows):
         _ACTIVE_INVENTORY_SOURCE,
         "connector_native_tests/invoke.py",
         "connector_native_tests/go_invoke.py",
+        "connector_native_tests/rust_invoke.py",
         "connector_native_tests/run.py",
         "modsecurity_test_framework/connector_integration.py",
     )
@@ -1389,6 +1420,7 @@ def requirement_ownership(mapping, sources, framework):
             "modsecurity_test_framework/workflow_sources.py",
             "connector_native_tests/invoke.py",
             "connector_native_tests/go_invoke.py",
+        "connector_native_tests/rust_invoke.py",
             "connector_native_tests/run.py",
         )
         if (framework / path).is_file()

@@ -249,7 +249,8 @@ setup-dev install-dev-deps:
 	sh ci/tools/bootstrap-python.sh
 
 rust-test:
-	$(PYTHON) -P "$(FRAMEWORK_ROOT)/connector_native_tests/rust_invoke.py"
+	@mkdir -p "$(BUILD_ROOT)"
+	CARGO_TARGET_DIR="$(BUILD_ROOT)/rust" $(PYTHON) -P "$(FRAMEWORK_ROOT)/connector_native_tests/rust_invoke.py"
 
 lint:
 	sh -n $(CI_SHELL_FILES)
