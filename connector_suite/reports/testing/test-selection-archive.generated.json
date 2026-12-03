@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "2dd33461ac3223b558a6359638a6a309547121115a51296a29834786dc310752",
+  "inventory_sha256": "205d9be4bd2b1742ca63dd4ec78c9e156b62238bd67774e1d1d5e8c6ffd59864",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9169,
+  "on_demand_definition_count": 9174,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8453,6 +8453,8 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_current_projected_jsonl_pipelines_are_reported_without_traceback",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_projected_jsonl_pipeline_rejects_active_bypasses_and_decoys",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_strict_projected_jsonl_pipeline_rejects_raw_event_and_early_success",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_http1_aggregate_header_limit_classification_is_accepted",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_header_limit_classification_drift_is_rejected",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_inactive_mapper_validator_decoy_is_rejected",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_inactive_initializer_propagation_decoy_is_rejected",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_inactive_response_wrapper_decoy_is_rejected",
@@ -8565,7 +8567,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "de93a81ef99749feef83da9e52851a028d8ffb7cc935829da127278c89119eb7"
+      "source_sha256": "f0c6b36a5fe5c9b8bce718b5a56d3f857421e2e1440ba64931b05c2dedea727e"
     },
     {
       "contains_selected_definitions": [],
@@ -8768,7 +8770,7 @@
         "modsecurity_connector_tests.test_nginx_error_page_intervention.NginxErrorPageInterventionTests.test_native_error_remains_fail_closed_without_a_success_event"
       ],
       "source": "tests/test_nginx_error_page_intervention.py",
-      "source_sha256": "92c8fea2d750d4a46fd612a3b11f931ce85a3b0bff6313abb529680261473656"
+      "source_sha256": "58988ed966816081d206a91db759c118b242a6eb538192833ee7e4224714455e"
     },
     {
       "contains_selected_definitions": [],
@@ -9452,7 +9454,7 @@
         "modsecurity_connector_tests.test_nginx_p1_completion_source.P1CompletionSourceTests.test_missing_or_failed_request_sink_does_not_change_enforcement"
       ],
       "source": "tests/test_nginx_p1_completion_source.py",
-      "source_sha256": "b37159c4dd91335759852e1bd92520a363220880ba82a104271aa9b5961089b9"
+      "source_sha256": "c5b38272e437225d2dc82691eff98328997df6d5498f673492c66976bf047fe5"
     },
     {
       "contains_selected_definitions": [],
@@ -9753,10 +9755,13 @@
         "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_file_success_preserves_observed_byte_accounting",
         "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_changed_file_metadata_stops_before_native_reader",
         "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_counter_overflow_stops_before_native_append",
+        "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_successful_append_records_native_body_evidence",
+        "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_zero_append_and_retained_prefix_are_recorded",
+        "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_failed_body_phase_emits_no_completion_evidence",
         "modsecurity_connector_tests.test_nginx_request_native_results.NginxRequestNativeResultsTests.test_phase_one_checks_native_result_before_canonical_completion"
       ],
       "source": "tests/test_nginx_request_native_results.py",
-      "source_sha256": "bb6df99a93d6e4b63532fe85341cf6cc2c741de5aa44bf46e4cb5887c11be7b1"
+      "source_sha256": "dd0af9e64dd3f2ceb8ab059a50584fcce346875c71979af85521b039d602bcd3"
     },
     {
       "contains_selected_definitions": [],
