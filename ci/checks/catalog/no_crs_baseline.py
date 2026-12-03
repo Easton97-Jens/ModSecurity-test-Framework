@@ -394,6 +394,7 @@ RESPONSE_BODY_ENFORCEMENT_CASE_IDS = frozenset(
 
 
 SHA256_HEX_PATTERN = r"[0-9a-f]{64}"
+SOURCE_REVISION_HEX_PATTERN = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 
 
 def response_body_enforcement_verified(pass_ids: Iterable[str], profile: str | None = None) -> bool:
@@ -4308,7 +4309,7 @@ def apache_off_protocol_errors(
         errors.append("Apache off proof requires the HTTP/1 catalog profile")
     if record.get("integration_mode") != "native-httpd-module" or record.get("actual_status") != 200:
         errors.append("Apache off proof requires a native HTTPD HTTP 200 result")
-    if re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(record.get("source_revision"))) is None:
+    if re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(record.get("source_revision"))) is None:
         errors.append("Apache off proof requires a source revision")
     for field in ("requested_protocol", "downstream_protocol", "negotiated_protocol", "upstream_protocol"):
         if record.get(field) is not None and record[field] != "http1":
@@ -8503,7 +8504,7 @@ def _validate_request_observation_ledger_row(row, allowed, identity):
             or row.get("evidence_type") != "envoy_http_client_probe"
             or row.get("run_id") != identity.get("run_id") or not row.get("run_id")
             or row.get("source_revision") != identity.get("connector_commit")
-            or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(row.get("source_revision"))) is None
+            or re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(row.get("source_revision"))) is None
             or re.fullmatch(r"[A-Za-z0-9:._/-]{1,256}", str(row.get("request_id") or "")) is None
             or row.get("status") not in {"PASS", "FAIL"}
             or row.get("response_headers_observed") is not True
@@ -8582,7 +8583,7 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
             or mode != identity.get("integration_mode")
             or row.get("run_id") != identity.get("run_id")
             or row.get("source_revision") != identity.get("connector_commit")
-            or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(row.get("source_revision"))) is None
+            or re.fullmatch(SOURCE_REVISION_HEX_PATTERN, str(row.get("source_revision"))) is None
             or any(not _traefik_ledger_scalar(row.get(name), "token")
                    for name in ("run_id", "case_id", "request_id", "transaction_id"))
             or row["request_id"] != row["transaction_id"]
