@@ -84,6 +84,15 @@ class Upstream(ThreadingHTTPServer):
         return connection, address
 
 
+def response_tail(name, scenario):
+    if name == "target":
+        if scenario in {"safe", "strict", "phase4-off"}:
+            return b"no-crs-response-body-marker"
+        if scenario in {"limit-reject", "limit-high-control", "limit-mime-control"}:
+            return b"bounded-response-tail-00000"
+    return b"complete"
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -114,9 +123,7 @@ class Handler(BaseHTTPRequestHandler):
     def write_response(self, name, row):
         state = self.server
         first = b"acceptance-prefix-"
-        tail = (b"no-crs-response-body-marker" if name == "target" and
-                state.scenario in {"safe", "strict", "phase4-off"} else
-                b"bounded-response-tail-00000" if name == "target" and state.scenario in {"limit-reject", "limit-high-control", "limit-mime-control"} else b"complete")
+        tail = response_tail(name, state.scenario)
         if state.scenario in {"phase4-off", "limit-reject", "limit-high-control", "limit-mime-control"}:
             row.update(fixture_body_bytes=len(first + tail), fixture_body_sha256=hashlib.sha256(first + tail).hexdigest(),
                        fixture_content_type="text/plain")

@@ -31,7 +31,11 @@ LIMIT_TAIL = b"bounded-response-tail-00000"
 
 def phase4_mode(case):
     require(case in CASES, "unknown H2 mode case")
-    return "off" if case == "phase4_off" else "strict" if case == "phase4_strict" else "safe"
+    if case == "phase4_off":
+        return "off"
+    if case == "phase4_strict":
+        return "strict"
+    return "safe"
 
 
 def rendered_rules(framework, case, *, companion=False):
@@ -211,15 +215,7 @@ def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False,
     require(not any(row.get("type") in (0, 1, 3) for row in frames[end + 1:]), "response frames follow its terminal")
 
 
-def validate_response_wire(case, wire, *, companion=False):
-    """Bind complete fixture entities and terminals to original H2 frames."""
-    require(case in CASES, "unknown H2 wire case")
-    for key in ("body_bytes", "body_sha256", "terminal"):
-        require(isinstance(wire.get(key), dict) and set(wire[key]) <= {"1", "3", "5"}, "foreign wire response stream")
-    require(isinstance(wire.get("frames"), list) and len(wire["frames"]) <= 8192
-            and all(isinstance(row, dict) and (type(row.get("type")) is int or row.get("type") == "client_rst_stream")
-                    and type(row.get("stream_id")) is int
-                    and row["stream_id"] in (0, 1, 3, 5) for row in wire["frames"]), "foreign/malformed wire frame stream")
+def _validate_response_streams(case, wire, *, companion):
     for stream in (1, 3, 5):
         entity = expected_response_entity(case, companion=companion) if stream == 3 else b"acceptance-prefix-complete"
         if stream == 3 and case == "limit_reject":
@@ -232,6 +228,18 @@ def validate_response_wire(case, wire, *, companion=False):
                               reset=stream == 3 and case in ("phase4_strict", "upstream_reset"),
                               cancelled=stream == 3 and case == "client_cancel",
                               observed_reset=stream == 3 and case == "limit_reject")
+
+
+def validate_response_wire(case, wire, *, companion=False):
+    """Bind complete fixture entities and terminals to original H2 frames."""
+    require(case in CASES, "unknown H2 wire case")
+    for key in ("body_bytes", "body_sha256", "terminal"):
+        require(isinstance(wire.get(key), dict) and set(wire[key]) <= {"1", "3", "5"}, "foreign wire response stream")
+    require(isinstance(wire.get("frames"), list) and len(wire["frames"]) <= 8192
+            and all(isinstance(row, dict) and (type(row.get("type")) is int or row.get("type") == "client_rst_stream")
+                    and type(row.get("stream_id")) is int
+                    and row["stream_id"] in (0, 1, 3, 5) for row in wire["frames"]), "foreign/malformed wire frame stream")
+    _validate_response_streams(case, wire, companion=companion)
     if case == "client_cancel":
         cancellations = [row for row in wire["frames"] if row.get("type") == "client_rst_stream"]
         require(len(cancellations) == 1 and cancellations[0].get("stream_id") == 3

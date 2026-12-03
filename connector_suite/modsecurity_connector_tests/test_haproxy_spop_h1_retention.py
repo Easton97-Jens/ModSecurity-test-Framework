@@ -108,8 +108,7 @@ class H1ObserverRetentionTests(unittest.TestCase):
                 broken = json.loads(retained.read_text())
                 broken["listeners_closed"] = False
                 retained.write_text(json.dumps(broken))
-                self.assertTrue(BASELINE.spop_h1_observer_retention_errors(canonical, result,
-                    json.loads((canonical / "manifest.json").read_text()), [payload]))
+                self.assertTrue(BASELINE.spop_h1_observer_retention_errors(canonical, result, [payload]))
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     self.assertEqual(BASELINE.main(["validate", "--evidence-root", str(canonical), "--connector", "haproxy",
                                                     "--check", "all", *common]), 1)

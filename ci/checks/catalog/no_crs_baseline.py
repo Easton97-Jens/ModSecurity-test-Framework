@@ -10281,7 +10281,7 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
-def spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads):
+def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
     if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
         result.get("status") == "PASS" or
         (result.get("status") == "NOT_EXECUTED" and "spop_h1_observer_receipt" not in result)
@@ -10311,7 +10311,7 @@ def spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads
         from modsecurity_test_framework.connector_context import connector_root
         observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
                                                artifact_root=run_dir)
-    except (OSError, ValueError, KeyError, TypeError, ContractError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         errors.append("SPOP H1 observer retained proof: " + str(error))
     return errors
 
@@ -10355,7 +10355,7 @@ def status_errors(run_dir: Path) -> list[str]:
     if result.get("status") != manifest.get("status"):
         errors.append("manifest/result status mismatch")
     errors.extend(status_event_and_gate_errors(run_dir, result, records, pass_ids, plan))
-    errors.extend(spop_h1_observer_retention_errors(run_dir, result, manifest, source_payloads))
+    errors.extend(spop_h1_observer_retention_errors(run_dir, result, source_payloads))
     errors.extend(status_document_identity_errors(result, manifest, inventory))
     errors.extend(status_exit_state_errors(result))
     return errors

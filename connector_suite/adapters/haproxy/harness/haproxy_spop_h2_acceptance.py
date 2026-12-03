@@ -100,7 +100,9 @@ def admit_spoa_manifest(receipt, parent, framework, receipt_path):
 
 
 def configuration(root, port, upstream_port, spoa_port, socket_path, strict, *, phase4_mode=None):
-    mode = phase4_mode if phase4_mode is not None else "strict" if strict else "safe"
+    mode = phase4_mode
+    if mode is None:
+        mode = "strict" if strict else "safe"
     require(mode in ("safe", "strict", "off"), "unsupported native P4 mode")
     return f'''global
     log stdout format raw local0

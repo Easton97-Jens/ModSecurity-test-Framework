@@ -105,7 +105,9 @@ def admit_manifest(manifest, parent, framework, manifest_path):
 
 
 def configuration(root, port, upstream, strict, *, phase4_mode=None):
-    mode = phase4_mode if phase4_mode is not None else "strict" if strict else "safe"
+    mode = phase4_mode
+    if mode is None:
+        mode = "strict" if strict else "safe"
     require(mode in ("safe", "strict", "off"), "unsupported native P4 mode")
     return f'''global
     log stdout format raw local0
@@ -351,6 +353,24 @@ def validate_extra_upstream(case, wire, upstream):
     require(not any(row.get("type") == 7 for row in wire["frames"]), "extra case closed the physical H2 connection")
 
 
+def validate_reject_decision(body_limits, transaction, native_text, *, companion, host_transaction):
+    require(len(body_limits) == 1 and body_limits[0].get("transaction_id") == transaction,
+            "one original target engine body-limit event required")
+    event = body_limits[0]
+    require(event.get("connector") == "haproxy" and event.get("phase") in (4, "response_body")
+            and str(event.get("rule_id", "")) in ("", "0")
+            and event.get("status") == "blocked" and event.get("requested_action") == "deny",
+            "Reject lacks native engine limit identity")
+    if not companion:
+        require(event.get("reason") == "response_body_limit_exceeded"
+                and event.get("http_status") == 403 and event.get("response_committed") is True,
+                "native HTX Reject lacks postcommit limit details")
+    stage = "response-companion body" if companion else "native response body failure"
+    witness = "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + (host_transaction or transaction)
+    require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
+            "Reject lacks a unique target native failure action")
+
+
 def validate_extra_decisions(case, decisions, transaction, native_text, *, companion=False, host_transaction=None):
     if case not in EXTRA_CASES:
         return
@@ -359,21 +379,8 @@ def validate_extra_decisions(case, decisions, transaction, native_text, *, compa
                     for row in decisions), "native technical error cannot prove an extra P4 case")
     body_limits = [row for row in decisions if row.get("message_id") == "MSCONN_EVENT_BODY_LIMIT"]
     if case == "limit_reject":
-        require(len(body_limits) == 1 and body_limits[0].get("transaction_id") == transaction,
-                "one original target engine body-limit event required")
-        event = body_limits[0]
-        require(event.get("connector") == "haproxy" and event.get("phase") in (4, "response_body")
-                and str(event.get("rule_id", "")) in ("", "0")
-                and event.get("status") == "blocked" and event.get("requested_action") == "deny",
-                "Reject lacks native engine limit identity")
-        if not companion:
-            require(event.get("reason") == "response_body_limit_exceeded"
-                    and event.get("http_status") == 403 and event.get("response_committed") is True,
-                    "native HTX Reject lacks postcommit limit details")
-        stage = "response-companion body" if companion else "native response body failure"
-        witness = "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + (host_transaction or transaction)
-        require(len(re.findall(re.escape(witness) + r"(?=\s|$)", native_text)) == 1,
-                "Reject lacks a unique target native failure action")
+        validate_reject_decision(body_limits, transaction, native_text,
+                                 companion=companion, host_transaction=host_transaction)
     else:
         require(not body_limits, "limit control/Off observed a native body limit")
         require(not any(row.get("status") == "error" or row.get("event") == "adapter_error" for row in selected),

@@ -137,7 +137,7 @@ class NamedH1DispatchTests(unittest.TestCase):
                 self.assertEqual(BASELINE.validation_capabilities_path(context.parent, "haproxy", context.canonical, None),
                                  context.canonical / BASELINE.CAPABILITIES_INVENTORY_FILE_PATH)
                 self.assertTrue(BASELINE.spop_h1_observer_retention_errors(context.canonical,
-                    {**canonical, "status": "PASS"}, {}, []))
+                    {**canonical, "status": "PASS"}, []))
                 with self.assertRaisesRegex(ValueError, "fresh"):
                     RUNNER.run_named(context)
 
@@ -155,7 +155,7 @@ class NamedH1DispatchTests(unittest.TestCase):
                 self.assertEqual(result["cases_passed"], 0)
                 self.assertNotIn("spop_h1_observer_receipt", result)
                 missing = {**result, "status": "NOT_EXECUTED"}
-                self.assertTrue(BASELINE.spop_h1_observer_retention_errors(context.canonical, missing, {}, []))
+                self.assertTrue(BASELINE.spop_h1_observer_retention_errors(context.canonical, missing, []))
 
     def test_both_shell_dispatches_have_no_connector_or_profile_fallback(self):
         with tempfile.TemporaryDirectory() as temporary:
