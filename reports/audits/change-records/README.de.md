@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Lighttpd-Abnahmevoraussetzungen (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.de.md)
+
 - [Traefik-Runroots und physisches EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.de.md)
 
 - [Traefik-Hostartefaktgrenzen (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.de.md)

@@ -1,0 +1,59 @@
+# Change Record
+
+**Sprache:** [English](20261203-01-lighttpd-qualification-prerequisites.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | 20261203-01-lighttpd-qualification-prerequisites |
+| Datum (UTC) | 2026-12-03 |
+| Framework-Basisrevision | 1b8a0905ea503240e471d5acece7e90890d4cfdf |
+
+## Motivation und Problemstellung
+
+Der Stock-Lighttpd-Runner verlangt eine unabhängig ausgestellte Betreiber-Attestierung mit 15 Feldern; die genaue Artefaktzusammenstellung für deren Prüfung erfolgte bisher manuell. Für den gepatchten H1-Host fehlen weiterhin eine geschützte Übergabe ausführbarer Build-/SDK-Artefakte und unabhängige Live-Provenienz der No-CRS-Regeln. Keine dieser Lücken erlaubt eine kanonische Abnahmebehauptung.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Das Framework besitzt die zwei Vorbereitungshilfen, fokussierte Tests und gepaarte Build-Dokumentation. Stock-Prüfmaterial bleibt von der Betreiber-Attestierung getrennt. Die gepatchte Übergabe ist ein Diagnose-Snapshot desselben Benutzers und erteilt keine Runtime-Zulassung. Parent-Produktcode, geschützter Supervisor, CI-Zulassung und MRTS bleiben unverändert.
+
+## Akzeptanzkriterien
+
+Der Stock-Export muss ein sauberes exaktes Parent-/Framework-/Gitlink-Paar an native Host-/Produkt-/Testmanifeste, Quell-/SDK-/Artefakt-Digests und Stock-Linkage binden, unsichere Pfade und unvollständige Ausgabe verwerfen und niemals eine Attestierung ausstellen. Die gepatchte Diagnose muss falsche Repositorywurzeln/Revisionen, Manifeste, Pfade und Digests verwerfen und alle Host-, Seal-, Live-Provenienz-, Runtime- und Abnahmeflags auf false setzen. Negativtests und EN/DE-Dokumentation müssen beide Fälle abdecken.
+
+## Untersuchte Alternativen
+
+Ein automatisches Ausstellen der Betreiber-Attestierung oder die Behandlung des gepatchten Diagnose-Snapshots als geschützter Runtime-Beleg würde die unabhängige Prüfgrenze überschreiten. Der reine Fixture-CI-Job hätte für einen Hostlauf keine Provenienz ausführbarer Build-/SDK-Artefakte. Diese Alternativen wurden verworfen.
+
+## Implementierungsentscheidung
+
+Der Stock-Exporter schreibt ein begrenztes Prüfpaket aus review.json, checksums.json, README.md und dem abschließenden Marker complete.json; sein Verifier verwirft fehlende oder veränderte Dokumente. Der gepatchte Helfer validiert native Core-, Host-, Modul-, Proxy- und ausgewählte SDK-Eingaben und schreibt ein ausdrücklich nur diagnostisches JSON-Dokument an einen neuen privaten Ort. Er startet keinen Host und ruft den geschützten Supervisor nicht auf.
+
+## Geänderte Dateien und Tests
+
+Die zwei Helfer und ihre fokussierten Tests liegen unter connector_suite; das gepaarte Lighttpd-Build-README beschreibt Aufruf und Grenzen. Im integrierten Framework-Worktree bestanden 20 Stock- und 14 gepatchte Handoff-Tests. Der gepatchte Helfer validierte außerdem einen bestehenden nativen Build auf dem älteren exakten Parent-/Framework-Paar 7c498c19/3d7ac066; sämtliche Runtime- und Abnahmeflags blieben false. Diese historische Diagnose begründet keinen aktuellen Hostnachweis.
+
+## Befehle und Ergebnisse
+
+Im integrierten Framework-Worktree liefen das Stock-Review-Unittest-Modul (20 Tests, PASS) und das gepatchte Handoff-Unittest-Modul (14 Tests, PASS). Ein früherer exakter nativer Build wurde nur für den gepatchten Diagnose-Snapshot akzeptiert; kein Host wurde gestartet.
+
+## Sicherheitsauswirkung
+
+Die Exporte verwerfen Symlinks, Hardlinks, unsicher beschreibbare Vorfahren, falsche Quellidentität und manipulierte Artefakte. Die gepatchte Root-Prüfung verlangt ausdrücklich, dass beide übergebenen Verzeichnisse Git-Repositorywurzeln sind. Dadurch sinkt das Risiko einer falschen Zuordnung von Prüfeingaben; die Prüfungen machen Dateien desselben Benutzers nicht unveränderlich und ersetzen keine unabhängige Betreiberprüfung.
+
+## Dokumentation und Runtime-Evidenz
+
+Keiner der Helfer startet einen Host. Stock braucht weiter eine unabhängige Betreiber-Attestierung und Belege des offiziellen Runners. Gepatchtes H1 braucht eine geschützte Übergabe ausführbarer Build-/SDK-Artefakte, einen unveränderlichen Seal, einen zulässigen privaten Namespace, unabhängige Live-Regelprovenienz und einen geschützten P1–P4-Beleg. Die bestehende ausfallsichere Provenienz-Sperre des Supervisors bleibt wirksam.
+
+## Nicht ausgeführte Prüfungen
+
+Ein positiver Stock-Export auf dem neuen committeten Parent-/Framework-Paar, gehostete CI und SonarCloud auf dem endgültigen PR-Head sind noch durch die koordinierende Aufgabe zu prüfen. Lokales Sonar ist auf Nutzeranweisung ausgesetzt; eine vollständige lokale Codequalitätsanalyse wird nicht behauptet. Die Grenze gegen Artefaktaustausch durch denselben Benutzer bleibt ausdrücklich bestehen.
+
+## Einschränkungen und Restrisiko
+
+Die unabhängig ausgestellte Stock-Attestierung und der geschützte gepatchte P1–P4-Runtime-Beleg fehlen weiterhin. Artefakte desselben Benutzers können nach dem Diagnose-Snapshot ausgetauscht werden; der Helfer versiegelt ausführbare Eingaben nicht.
+
+## Finaler Diff- und Review-Status
+
+Die fokussierte Quell- und Sicherheitsgrenzenprüfung fand eine Lücke bei verschachtelten Repositorywurzeln im gepatchten Helfer; sie wurde korrigiert, und der neue Negativtest bestand. Den finalen gepaarten Diff, Dokumentationsprüfungen und Lieferstatus hält die koordinierende Aufgabe fest. Eine kanonische Lighttpd-Abnahme oder Master-Integration wird hier nicht behauptet.
