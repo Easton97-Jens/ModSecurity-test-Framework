@@ -36,6 +36,18 @@ export NO_CRS_RUN_ID NO_CRS_ARTIFACT_PROFILE FULL_LIFECYCLE_HOST_PROFILE
 export CONNECTOR_REVISION FRAMEWORK_REVISION
 EXPECTED_RULE_ID=1100001
 
+case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1) ;;
+    *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
+esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
+    [ "$connector:$evidence_stage" = haproxy:no_crs_baseline ] || {
+        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
+    }
+    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" run
+fi
+
 # Native operation authority is a separate explicit source/build boundary.
 # This helper runs only after canonical init has preserved the required rows.
 prepare_nginx_native_authority() {
@@ -853,6 +865,7 @@ FIVE_CONNECTOR_PARENT_COMMIT="$FIVE_CONNECTOR_PARENT_COMMIT" \
 FIVE_CONNECTOR_FRAMEWORK_COMMIT="$FIVE_CONNECTOR_FRAMEWORK_COMMIT" \
 MSCONNECTOR_EXPECTED_RULE_ID="$EXPECTED_RULE_ID" \
 NO_CRS_RUN_ID="$NO_CRS_RUN_ID" \
+NO_CRS_HOSTRUNTIME_ROOT="$RAW_DIR" \
 sh "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh" "$connector" "$evidence_stage" \
     >"$LOG_DIR/stdout.log" 2>"$LOG_DIR/stderr.log"
 stage_rc=$?

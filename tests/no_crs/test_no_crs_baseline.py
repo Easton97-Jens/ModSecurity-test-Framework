@@ -498,6 +498,71 @@ class NoCrsBaselineTest(unittest.TestCase):
         )])
         self.assertFalse(projected["result_verified"])
 
+    def test_traefik_hostruntime_canonical_schema_and_status_roundtrip(self) -> None:
+        from modsecurity_connector_tests.test_collect_no_crs_source_helpers import CollectNoCrsSourceHelpersTest
+
+        source = CollectNoCrsSourceHelpersTest().hostruntime_source()
+        source.update(connector="traefik", status="NOT_EXECUTED", started=False, requests_sent=False)
+        with tempfile.TemporaryDirectory(prefix="traefik-hostruntime-roundtrip-") as temporary:
+            root = Path(temporary)
+            connector_root = root / "connector"
+            connector_root.mkdir()
+            capability_path = root / "capabilities.json"
+            capability_path.write_text(json.dumps(manifest(
+                "traefik", integration_mode="native-traefik-middleware",
+            )), encoding="utf-8")
+            source_path = root / "source.json"
+            source_path.write_text(json.dumps(source), encoding="utf-8")
+            artifact_args = []
+            for name in ("source-events", "stdout-log", "stderr-log", "host-log"):
+                path = root / (name + ".log")
+                path.write_text("", encoding="utf-8")
+                artifact_args.extend(("--" + name, str(path)))
+            first_byte_path = root / "first-byte-evidence.json"
+            write_evidence(first_byte_path, {
+                "schema_version": 1, "evidence_type": "synchronized_first_byte",
+                "evidence_origin": "synthetic_harness", "promotion_eligible": False,
+                "client_first_byte_received": True, "first_byte_before_response_end": True,
+                "first_chunk_size": 1, "upstream_paused": True,
+                "upstream_eos_sent_at_first_byte": False, "upstream_response_finished_at_first_byte": False,
+                "response_committed": True, "body_bytes_seen": None, "body_bytes_inspected": None,
+                "no_full_response_buffering": None, "connector_owned_full_response_buffer": None,
+                "transport_protocol": "http1", "body_payload_persisted": False, "outcome": "PASS",
+            }, control_root=root)
+            run_dir = root / "evidence/traefik/hostruntime-run"
+            with mock.patch.object(no_crs, "git_worktree_clean", return_value=True), \
+                    mock.patch.object(no_crs, "git_value", side_effect=lambda path, *args:
+                                      "b" * 40 if path == no_crs.FRAMEWORK_ROOT else "a" * 40):
+                self.assertEqual(no_crs.main([
+                    "init", "--connector", "traefik", "--capabilities", str(capability_path),
+                    "--run-dir", str(run_dir), "--run-id", "hostruntime-run", "--host-version", "3.6.1",
+                    "--artifact-profile", "full_lifecycle", "--host-profile", "native-middleware",
+                    "--evidence-stage", "no_crs_baseline", "--downstream-protocol", "http1",
+                    "--selection-profile", "traefik_native_h1_v1", "--connector-commit", "a" * 40,
+                    "--framework-commit", "b" * 40,
+                    "--connector-root", str(connector_root),
+                ]), 0)
+                self.assertEqual(no_crs.main([
+                    "finalize", "--run-dir", str(run_dir), "--capabilities", str(capability_path),
+                    "--source-result", str(source_path), "--stage-rc", "0", "--host-version", "3.6.1",
+                    "--first-byte-evidence", str(first_byte_path), *artifact_args,
+                    "--connector-root", str(connector_root),
+                ]), 0)
+            capabilities = no_crs.load_capability_manifest(capability_path, "traefik")
+            result_path = run_dir / "result.json"
+            result = no_crs.load_json(result_path)
+            self.assertEqual(result["hostruntime_evidence"], source["hostruntime_evidence"])
+            self.assertEqual(no_crs.schema_errors(run_dir, "traefik", capabilities), [])
+            self.assertEqual(no_crs.status_errors(run_dir), [])
+            result["hostruntime_evidence"]["cleanup_verified"] = False
+            no_crs.write_json(result_path, result)
+            self.assertEqual(no_crs.schema_errors(run_dir, "traefik", capabilities), [])
+            self.assertIn("hostruntime_evidence is inconsistent with retained lifecycle receipts",
+                          no_crs.status_errors(run_dir))
+            result["hostruntime_evidence"]["unexpected"] = True
+            no_crs.write_json(result_path, result)
+            self.assertTrue(no_crs.schema_errors(run_dir, "traefik", capabilities))
+
     def test_finalizer_validation_includes_protocol_client_evidence(self) -> None:
         self.assertEqual(
             no_crs.FINALIZE_VALIDATION_CHECKS,

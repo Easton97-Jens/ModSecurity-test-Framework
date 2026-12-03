@@ -20,6 +20,7 @@ import sys
 from typing import Any
 
 from modsecurity_test_framework.result_identity import RESULT_BINDING_FIELDS, validate_result_binding, validate_request_observation
+from modsecurity_test_framework import hostruntime_receipt as _HOSTRUNTIME
 
 
 from modsecurity_connector_ci.lib.runtime_path_utils import open_runtime_artifact_parent, prepare_verified_runtime_artifact_root, runtime_artifact_path, write_runtime_artifact_text_atomic
@@ -195,6 +196,7 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("p3_precommit_deny_status", "deny_response_header_marker_403", 1100201),
     ("phase3_redirect_status", "phase3_redirect_before_commit", 1100202),
     ("phase3_deny_before_commit_status", "phase3_deny_before_commit", 1100201),
+    ("case_insensitive_header_name_status", "case_insensitive_header_name", 1100001),
     ("phase4_rule_observed_status", "phase4_rule_observed", 1100301),
     ("phase4_safe_status", "phase4_deny_after_commit_log_only_safe", 1100301),
     ("p4_safe_log_only_status", "phase4_deny_after_commit_log_only_safe", 1100301),
@@ -203,12 +205,10 @@ NATIVE_HOST_SUMMARY_CASES = (
     ("phase4_no_full_response_buffering_status", "phase4_no_full_response_buffering", 1100301),
 )
 
-# Apache and NGINX execute their native P3 and post-commit P4 fixtures under
-# the full-lifecycle catalog names below.  The compact gate consumes the
-# existing, connector-neutral core IDs instead.  These are evidence aliases,
-# not status aliases: an alias is emitted only after the same raw host event
-# has the complete semantics required by the target case, and finalization
-# still binds it to the selected integration mode and transaction ID.
+# Native runners may use a more specific name than a compatible selected
+# catalog case. These are evidence aliases, not status aliases: an alias is
+# emitted only after the same raw host event has the target semantics, and
+# finalization still binds it to the selected mode and transaction ID.
 NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "apache": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
@@ -218,6 +218,9 @@ NATIVE_RUNNER_CORE_CASE_ALIASES = {
     "nginx": {
         "phase3_deny_before_commit": "deny_response_header_marker_403",
         "phase4_deny_after_commit_log_only": "phase4_deny_after_commit_log_only_safe",
+    },
+    "haproxy": {
+        "phase4_deny_after_commit_log_only_safe": "phase4_deny_after_commit_log_only",
     },
 }
 
@@ -1372,24 +1375,30 @@ def restore_intervention_decision(
     return True
 
 
-def native_runner_core_case_alias(
-    connector: str,
-    case_id: str,
-    records: list[dict[str, Any]],
-) -> str | None:
-    """Return a compact core alias only for an evidenced native runner case.
+def haproxy_safe_p4_alias_event(records: list[dict[str, Any]]) -> bool:
+    """The one original Safe EOS decision must satisfy the generic P4 claim."""
+    decisions = [sanitized_event(record) for record in records
+                 if record.get("event") == "native_htx_phase4_late_intervention"]
+    required = {
+        "connector": "haproxy", "event": "native_htx_phase4_late_intervention",
+        "message_id": "HAPROXY_HTX_NATIVE_LATE_LOG_ONLY", "status": "blocked",
+        "integration_mode": "native-htx-filter", "phase": 4, "rule_id": 1100301,
+        "requested_action": "deny", "actual_action": "log_only",
+        "late_intervention": True, "late_intervention_mode": "safe",
+        "headers_sent": True, "body_started": True, "response_committed": True,
+        "eos_seen": True, "connection_aborted": False, "http_status": 403,
+        "original_http_status": 200, "visible_http_status": 200,
+        "transport_result": "log_only",
+    }
+    return (len(decisions) == 1 and bool(decisions[0].get("transaction_id"))
+            and bool(decisions[0].get("run_id"))
+            and all(decisions[0].get(field) == value for field, value in required.items()))
 
-    The Apache/NGINX harnesses deliberately keep their full-lifecycle fixture
-    names.  Reusing an outcome under a core catalog ID is safe only when a
-    single raw host event already proves the stricter target contract.  This
-    keeps the collector from turning a fixture name or a bare HTTP status into
-    lifecycle evidence.
-    """
-    target = NATIVE_RUNNER_CORE_CASE_ALIASES.get(connector, {}).get(case_id)
-    if target is None:
-        return None
+
+def native_runner_alias_requirements(case_id: str) -> dict[str, Any] | None:
+    """Keep the complete per-case semantic contract in one place."""
     if case_id == "phase3_deny_before_commit":
-        required = {
+        return {
             "phase": 3,
             "rule_id": 1100201,
             "requested_action": "deny",
@@ -1400,7 +1409,7 @@ def native_runner_core_case_alias(
             "transport_result": "http_status",
         }
     elif case_id == "phase4_deny_after_commit_log_only":
-        required = {
+        return {
             "phase": 4,
             "rule_id": 1100301,
             "requested_action": "deny",
@@ -1417,7 +1426,7 @@ def native_runner_core_case_alias(
             "transport_result": "log_only",
         }
     elif case_id == "phase4_deny_after_commit_abort":
-        required = {
+        return {
             "connector": "apache",
             "event": "phase4_intervention",
             "phase": 4,
@@ -1437,25 +1446,46 @@ def native_runner_core_case_alias(
             "visible_http_status": 200,
             "transport_result": "connection_aborted",
         }
+    return None
+
+
+def native_alias_event_matches(
+    record: dict[str, Any], required: dict[str, Any],
+) -> bool:
+    normalized = sanitized_event(record)
+    return all(normalized.get(field) == value for field, value in required.items())
+
+
+def native_runner_core_case_alias(
+    connector: str,
+    case_id: str,
+    records: list[dict[str, Any]],
+) -> str | None:
+    """Return a compact core alias only for an evidenced native runner case.
+
+    Reusing an outcome under another catalog ID requires the same raw host
+    event to prove the target contract. A fixture name or bare HTTP status
+    never provides lifecycle evidence.
+    """
+    target = NATIVE_RUNNER_CORE_CASE_ALIASES.get(connector, {}).get(case_id)
+    if target is None:
+        return None
+    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
+        return target if haproxy_safe_p4_alias_event(records) else None
+    required = native_runner_alias_requirements(case_id)
+    if required is None:
+        return None
+    if case_id == "phase4_deny_after_commit_abort":
         # One native target decision must carry the whole contract. A second
         # intervention cannot be ignored in favour of a matching first row.
-        decisions = [sanitized_event(record) for record in records
-                     if record.get("event") == "phase4_intervention"]
-        if len(decisions) != 1 or not decisions[0].get("transaction_id"):
+        decisions = [record for record in records if record.get("event") == "phase4_intervention"]
+        if len(decisions) != 1 or not sanitized_event(decisions[0]).get("transaction_id"):
             return None
-        return target if all(decisions[0].get(field) == value
-                             for field, value in required.items()) else None
-    else:
-        return None
+        return target if native_alias_event_matches(decisions[0], required) else None
     # Native Apache/NGINX writers publish Common's closed phase names and
-    # decimal rule IDs as JSON strings.  Normalize each producer record here
-    # as well as in the caller, so this narrow alias cannot depend on its
-    # invocation path or weaken a semantic requirement through type coercion.
-    for record in records:
-        normalized = sanitized_event(record)
-        if all(normalized.get(field) == value for field, value in required.items()):
-            return target
-    return None
+    # decimal rule IDs as JSON strings. Normalize each producer record here
+    # as well as in the caller, preserving the narrow alias semantics.
+    return target if any(native_alias_event_matches(record, required) for record in records) else None
 
 
 def event_evidence(
@@ -1857,6 +1887,16 @@ def case_alias_observations(
         or observation["status"] != "PASS"
     ):
         return []
+    if connector == "haproxy" and case_id == "phase4_deny_after_commit_log_only_safe":
+        decision = next(record for record in canonical_records
+                        if record.get("event") == "native_htx_phase4_late_intervention")
+        if (observation.get("live_executed") is not True
+                or observation.get("event_metadata_verified") is not True
+                or observation.get("actual_status") != 200
+                or observation.get("transaction_ids") != [decision.get("transaction_id")]
+                or observation.get("observed_rule_ids") != ["1100301"]
+                or observation.get("integration_mode") not in (None, "native-htx-filter")):
+            return []
     alias = dict(observation)
     alias["case_id"] = alias_case_id
     alias["reason"] = (
@@ -2122,16 +2162,16 @@ def native_rule_engine_observed(objects: list[dict[str, Any]]) -> bool:
 def bind_native_htx_phase3_summary_identity(
     record: dict[str, Any], summary: dict[str, Any],
 ) -> None:
-    """Bind the selected HTX P3 row to its own native host decision."""
-    if record["case_id"] != "phase3_deny_before_commit":
+    """Bind selected HTX catalog rows to their own native host decisions."""
+    if record["case_id"] not in {"phase3_deny_before_commit", "case_insensitive_header_name"}:
         return
-    transaction_id = summary.get("phase3_deny_before_commit_transaction_id")
+    transaction_id = summary.get(f"{record['case_id']}_transaction_id")
     if (
         summary.get("integration_mode") != "native-htx-filter"
         or not isinstance(transaction_id, str)
         or not re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id)
     ):
-        raise ValueError("selected native HTX P3 summary requires its native transaction identity")
+        raise ValueError("selected native HTX summary requires its native transaction identity")
     record["transaction_ids"] = [transaction_id]
 
 
@@ -2171,6 +2211,49 @@ def native_host_summary_cases(objects: list[dict[str, Any]]) -> list[dict[str, A
             records.append(record)
             seen_case_ids.add(case_id)
     return records
+
+
+def haproxy_safe_p4_summary_alias(
+    objects: list[dict[str, Any]], summary_cases: list[dict[str, Any]],
+    events: dict[str, Any], source_events: list[Path], expected_run_id: str,
+) -> dict[str, Any] | None:
+    """Reuse a native HTX summary only through its one original EOS event."""
+    safe = [record for record in summary_cases
+            if record.get("case_id") == "phase4_deny_after_commit_log_only_safe"
+            and record.get("status") == "PASS" and record.get("actual_status") == 200]
+    summaries = [value for value in objects
+                 if str(value.get("status") or "").strip().upper() == "PASS"
+                 and value.get("integration_mode") == "native-htx-filter"
+                 and scalar_int(value.get("phase4_safe_status")) == 200]
+    if (len(safe) != 1 or len(summaries) != 1 or not expected_run_id
+            or events["event_validation_errors"] or events["forbidden_event_keys"]):
+        return None
+    try:
+        raw_events = [record for path in source_events for record in load_jsonl(path)]
+    except (OSError, ValueError):
+        return None
+    # The canonical event view deduplicates identical records for reporting.
+    # Count the original producer records before that projection.
+    if not haproxy_safe_p4_alias_event(raw_events):
+        return None
+    original = next(record for record in raw_events
+                    if record.get("event") == "native_htx_phase4_late_intervention")
+    canonical_decisions = [record for record in events["records"]
+                           if record.get("event") == "native_htx_phase4_late_intervention"]
+    # Derived row events precede source events in the canonical view. Require
+    # the sole canonical decision to be the original source decision, so an
+    # unrelated derived transaction cannot supply the generic case identity.
+    if len(canonical_decisions) != 1 or canonical_decisions[0] != sanitized_event(original):
+        return None
+    decision = canonical_decisions[0]
+    transaction_id = decision["transaction_id"]
+    if (decision["run_id"] != expected_run_id
+            or not isinstance(transaction_id, str)
+            or re.fullmatch(r"[A-Za-z0-9._-]{1,127}", transaction_id) is None):
+        return None
+    return {**safe[0], "case_id": "phase4_deny_after_commit_log_only",
+            "transaction_ids": [transaction_id],
+            "reason": "reused one native HTX Safe EOS decision for generic P4 log-only contract"}
 
 
 def _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases):
@@ -2262,6 +2345,9 @@ def collector_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source-events", action="append", type=Path, default=[])
     parser.add_argument("--allowed-source-root", type=Path)
     parser.add_argument("--allowed-native-operation-root", type=Path)
+    parser.add_argument("--spop-h1-observer-receipt", type=Path)
+    parser.add_argument("--spop-h1-observer-sha256")
+    parser.add_argument("--spop-h1-observer-profile")
     parser.add_argument("--allowed-log-root", type=Path)
     parser.add_argument("--scrub-source-events", action="store_true")
     parser.add_argument("--source-event-scrub-log", type=Path)
@@ -2385,11 +2471,16 @@ def collector_cases_and_events(
     observed_case_ids = {
         str(case.get("case_id") or "") for case in cases if isinstance(case, dict)
     }
-    cases.extend(
-        record
-        for record in native_host_summary_cases(objects)
-        if record["case_id"] not in observed_case_ids
-    )
+    summary_cases = [record for record in native_host_summary_cases(objects)
+                     if record["case_id"] not in observed_case_ids]
+    cases.extend(summary_cases)
+    events = event_evidence(source_events, args.expected_rule_id, derived_events)
+    if args.connector == "haproxy" and "phase4_deny_after_commit_log_only" not in observed_case_ids:
+        alias = haproxy_safe_p4_summary_alias(
+            objects, summary_cases, events, source_events, os.environ.get("NO_CRS_RUN_ID", ""),
+        )
+        if alias is not None:
+            cases.append(alias)
     native_root = getattr(args, 'allowed_native_operation_root', None)
     if native_root is not None:
         native_root = _NATIVE_COLLECTION.authority_directory(native_root)
@@ -2398,7 +2489,7 @@ def collector_cases_and_events(
             raise ValueError('native bundle raw events cannot enter generic collection or scrubbing')
     return (
         unique_case_observations(cases),
-        event_evidence(source_events, args.expected_rule_id, derived_events),
+        events,
         source_events,
         consumed_event_paths,
     )
@@ -2690,9 +2781,100 @@ def write_collector_artifacts(
         )
 
 
-def main() -> int:
+def spop_hostruntime_references(source_results: list[Path]) -> list[tuple[Path, str, Path]]:
+    references = []
+    for row in source_case_rows(source_results):
+        case_id = str(row.get("case") or row.get("name") or "")
+        if case_id not in CORE_CASES or row.get("status") != "pass":
+            continue
+        result_path = row.get("evidence_path")
+        if isinstance(result_path, str):
+            target = Path(result_path)
+            references.append((target.with_name("no-crs-hostruntime-receipt.json"), case_id, target))
+    return references
+
+
+def native_hostruntime_references(objects: list[dict[str, Any]]) -> list[tuple[Path, str, Path]]:
+    references = []
+    for value in objects:
+        reference = value.get("hostruntime_receipt_root")
+        if reference is None:
+            continue
+        if (value.get("integration_mode") != "native-htx-filter" or not isinstance(reference, str)
+                or len(reference) > 4096):
+            raise ValueError("invalid native hostruntime receipt root")
+        for directory, case_id in (("allow", "allow_without_marker"),
+                                   ("phase1_403", "deny_header_marker_403")):
+            parent = Path(reference) / directory
+            references.append((parent / "no-crs-hostruntime-receipt.json", case_id,
+                               parent / "client-probe.json"))
+    return references
+
+
+def admit_collected_hostruntime_receipts(
+    references: list[tuple[Path, str, Path]], source_root: Path, mode: str,
+) -> list[dict[str, Any]]:
+    identity = _HOSTRUNTIME.identity_from_environment(mode)
+    receipts = []
+    for path, case_id, result_path in references:
+        receipt = json.loads(_HOSTRUNTIME.artifact(source_root, str(path)))
+        _HOSTRUNTIME.admit(receipt, source_root, identity)
+        if (receipt["case_id"] != case_id or receipt["observed_status"] != CORE_CASES[case_id]
+                or source_root / receipt["result_path"] != result_path):
+            raise ValueError("hostruntime receipt case/result binding mismatch")
+        receipts.append(receipt)
+    if (len(receipts) != 2 or {row["case_id"] for row in receipts} != set(CORE_CASES)):
+        raise ValueError("hostruntime receipt selection is incomplete or ambiguous")
+    return receipts
+
+
+def collected_hostruntime_receipts(args: argparse.Namespace, source_root: Path,
+                                  objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Admit only the two actual allow/deny host receipts within this raw run."""
+    if args.connector != "haproxy" or args.stage_rc != 0:
+        return []
+    try:
+        references = spop_hostruntime_references(args.source_results_jsonl)
+        native_references = native_hostruntime_references(objects)
+        references.extend(native_references)
+        if not references:
+            return []
+        mode = "native-htx-filter" if native_references else "spoe-spop-agent"
+        return admit_collected_hostruntime_receipts(references, source_root, mode)
+    except (OSError, ValueError, KeyError):
+        # Missing or invalid lifecycle proof must not turn a client smoke PASS
+        # into a six-dimensional host claim. The writer will retain BLOCKED.
+        return []
+
+
+def collected_spop_h1_observer(args, source_root, payload):
+    """Explicit transport-only receipt; it cannot supply canonical case facts."""
+    supplied = [getattr(args, name, None) for name in
+                ("spop_h1_observer_receipt", "spop_h1_observer_sha256", "spop_h1_observer_profile")]
+    if not any(value is not None for value in supplied):
+        return None
+    if (not all(value is not None for value in supplied) or args.connector != "haproxy"
+            or args.stage_rc != 0 or payload.get("cases") or payload.get("event_records")
+            or args.source_result or args.source_results_jsonl or args.source_events):
+        raise ValueError("SPOP H1 observer transport requires one explicit unmixed successful producer")
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    receipt = runtime_artifact_path(source_root, args.spop_h1_observer_receipt,
+                                    "SPOP H1 observer receipt", must_exist=True)
+    parent = Path(os.environ.get("CONNECTOR_ROOT", ""))
+    reference = observer.collect_original_receipt(
+        receipt.parent, args.output.parent / "spop-h1-observer", parent=parent,
+        framework=args.framework_root, run_id=payload["run_id"],
+        receipt_sha256=args.spop_h1_observer_sha256,
+        selection_profile=args.spop_h1_observer_profile)
+    payload.update(status="NOT_EXECUTED", started=False, requests_sent=False,
+                   allowed_request_status=None, blocked_request_status=None,
+                   request_headers_verified=False, event_metadata_verified=False)
+    return reference
+
+
+def main(argv=None) -> int:
     parser = collector_argument_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     source_root = prepare_collector_arguments(parser, args)
 
     objects = source_objects_from_arguments(args)
@@ -2729,6 +2911,10 @@ def main() -> int:
         events,
     )
     payload.update(project_hostruntime_source(args.connector, objects))
+    observer_reference = collected_spop_h1_observer(args, source_root, payload)
+    if observer_reference is not None:
+        payload["spop_h1_observer_receipt"] = observer_reference
+    payload["hostruntime_receipts"] = collected_hostruntime_receipts(args, source_root, objects)
     payload["executed_request_observations"] = request_observations
     payload["executed_request_observations_sha256"] = hashlib.sha256(
         json.dumps(request_observations, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()

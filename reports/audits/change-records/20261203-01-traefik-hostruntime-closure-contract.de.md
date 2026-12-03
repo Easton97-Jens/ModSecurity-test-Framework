@@ -152,6 +152,12 @@ Alle Befehle verwenden den konfigurierten Framework-Interpreter, ausdrücklichen
 Checkout-Kontext, RTK-Wrapper und externe temporäre/Ausgabewurzeln. Der finale Implementierungs-Diffcheck bestand. Dokumentations- und
 Secrets-Prüfung sind nach diesem Record-Update zu wiederholen.
 
+### Lokaler Kandidat zur PR232-/PR220-Integration
+
+Dieser lokale Kandidat verbindet den veröffentlichten PR232-Stand `05a6e1a2de249d18e3fb05f356f8226772ebd84f` mit dem veröffentlichten PR220-Stand `414d5b34d543606544535e25e797c5f24c1b6cd2`. Er erhält beide Collector-/Finalizer-Zweige, baut das kanonische Ergebnis einmal auf und bewahrt beide geschlossenen Hostruntime-Schemaformen unter einem `anyOf`. Die Traefik-Statusprüfung verwendet denselben Beobachtungsvalidator wie die Finalisierung; HAProxy-Receipt-Prüfung und SPOP-Observer-Beschränkungen bleiben wirksam. Die Inventarvereinigung enthält 537 Bindungen, beide zusätzlichen Quellen bei denselben 73 Offline-Einträgen und die Receipt-Quelle bei den vorhandenen zwölf aktiven Einträgen. Die Auswahl bleibt bei 80 Ausführungen/100 Fällen.
+
+Mit Framework-Python 3.15.2 bestanden 16 gezielte Tests: sechs Traefik-Collector-Prüfungen, zwei HAProxy-Collector-Prüfungen, zwei vorhandene Traefik-Projektionen, ein neuer kanonischer Traefik-Schema-/Status-Roundtrip mit Ablehnung manipulierter Daten, zwei HAProxy-Finalizer-/Writer-Prüfungen und drei SPOP-Retention-Prüfungen. Der Roundtrip verwendet synthetische Fixtures und qualifiziert keinen lebenden Host. Dies ist ein lokaler Integrationskandidat, kein Merge in den aktuellen master und keine Veröffentlichung. Vor Auslieferung bleiben frische Masterintegration, gehostete CI und SonarQube Cloud Pflicht; der separate Chat07-Sicherheitsnachtrag liegt außerhalb der Änderungen dieses Kandidaten.
+
 ## Sicherheitsauswirkung
 
 Diese Änderung verstärkt Evidenzübernahme und Ressourcen-Cleanup. Sie
@@ -259,3 +265,38 @@ die Framework-Vertragskatalogprüfung, Shell-Syntaxprüfung und alle vier
 Dokumentationsprüfungen bestanden. Diese lokalen Prüfungen ersetzen weder die
 geforderten gehosteten CI- und SonarCloud-Gates auf dem aktuellen Head noch
 belegen sie neue Hostruntime-Evidenz.
+
+### Unabhängige Chat07-Artefaktautorität
+
+Der aktuelle Integrationsbezug für Framework-master ist
+`41550612021f2141d1c7b7a400299dd12a5a9e23` einschließlich der geprüften
+HAProxy-Receipt-Änderungen aus PR #220. Der vorbereitete Kandidat erhält das
+kombinierte HAProxy-/Traefik-Verhalten von Collector, Schema und Finalizer.
+
+SonarCloud markierte neun Findings auf PR-Head
+`05a6e1a2de249d18e3fb05f356f8226772ebd84f` als behoben; S8707 blieb beim
+Öffnen des Chat07-Roots offen. Chat07 verlangt jetzt ein unabhängig
+konfiguriertes `BUILD_ROOT` als Artefaktautorität. Diese Autorität und der
+ausgewählte `--artifact-root` verwenden die bestehende rein lesende
+`approved_runtime_root`-Validierung. Das ausgewählte Verzeichnis muss der
+Autorität entsprechen oder darunter liegen; ähnlich benannte
+Geschwisterverzeichnisse werden abgewiesen. Dabei gilt die vorhandene Policy
+für externe Roots, Eigentümer, Rechte und konfigurierte Runtime-Anker.
+
+Damit wird der CLI-Vertrag enger: Aufrufer müssen `BUILD_ROOT` getrennt
+konfigurieren und das ausgewählte Artefaktverzeichnis innerhalb dieses
+autorisierten Bereichs ablegen. Leerzeichen, Unicode und wörtliche Backslashes
+bleiben darin gültig. Der geprüfte Pfad geht in den bestehenden Descriptor-Walk
+ohne Symlink-Folgen; die Prüfung relativer Artefaktpfade, regulärer Dateien,
+Größenlimits und SHA-256-Bindung gilt weiter. NUL-Eingaben werden vor dem Öffnen
+eines Verzeichnisses abgewiesen; Fehler beim Öffnen schließen weiterhin alle
+erworbenen Descriptoren.
+
+Alle 17 Chat07-Tests bestanden unter Python 3.15.2, einschließlich fehlender
+Autorität, äußerer Roots und Geschwisterpräfixe, Symlink-Abweisung, unterstützter
+POSIX-Namen, NUL-Abweisung und Cleanup nach `OSError` sowie `ValueError`.
+Die kanonischen Inventar- und Archivprüfungen und alle vier
+Dokumentationsprüfungen bestanden. Chat07-Tests bleiben retained/on-demand;
+aktive Auswahlen bleiben unverändert. Der neu veröffentlichte Head benötigt
+weiterhin ein eigenes gehostetes CI- und SonarCloud-Ergebnis einschließlich
+null offener neuer Findings. Zusätzliche Hostruntime-Evidenz wird nicht behauptet.

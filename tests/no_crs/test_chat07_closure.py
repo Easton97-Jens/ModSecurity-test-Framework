@@ -22,9 +22,16 @@ SPEC.loader.exec_module(closure)
 
 class Chat07ClosureTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory(prefix="chat07-closure-")
+        self.temporary = tempfile.TemporaryDirectory(
+            prefix="chat07-closure-", dir=os.environ.get("RUNNER_TEMP"),
+        )
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
+        authority = mock.patch.dict(os.environ, {
+            "BUILD_ROOT": str(self.root), "RUNNER_TEMP": str(self.root.parent),
+        })
+        authority.start()
+        self.addCleanup(authority.stop)
         self.identity = dict(zip(closure.IDENTITY_FIELDS, (
             "pc_traefik_native_uds_p1_allow", "traefik-native-uds", "native-uds",
             "host", "off", "http1", "no-crs",
@@ -139,22 +146,60 @@ class Chat07ClosureTest(unittest.TestCase):
             with self.subTest(root=root), self.assertRaises(closure.ClosureError):
                 closure.open_artifact_root(root)
 
-    def test_artifact_root_rejects_nul_and_closes_opened_descriptors(self) -> None:
-        descriptors = []
-        open_directory = os.open
+    def test_artifact_root_requires_independent_build_root(self) -> None:
+        with mock.patch.dict(os.environ), mock.patch.object(closure.os, "open") as open_directory:
+            del os.environ["BUILD_ROOT"]
+            with self.assertRaisesRegex(closure.ClosureError, "BUILD_ROOT is required"):
+                closure.open_artifact_root(self.root)
+        open_directory.assert_not_called()
 
-        def track_open(*args, **kwargs):
-            descriptor = open_directory(*args, **kwargs)
+    def test_artifact_root_rejects_outside_and_sibling_prefix(self) -> None:
+        for prefix in ("outside-chat07-", self.root.name + "-sibling-"):
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory(
+                prefix=prefix, dir=self.root.parent,
+            ) as outside, mock.patch.object(closure.os, "open") as open_directory:
+                with self.assertRaisesRegex(closure.ClosureError, "outside BUILD_ROOT"):
+                    closure.open_artifact_root(Path(outside))
+                open_directory.assert_not_called()
+
+    def test_artifact_root_rejects_symlinked_build_root(self) -> None:
+        alias = self.root / "authority-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with mock.patch.dict(os.environ, BUILD_ROOT=str(alias)):
+            with mock.patch.object(closure.os, "open") as open_directory:
+                with self.assertRaisesRegex(closure.ClosureError, "BUILD_ROOT is unsafe"):
+                    closure.open_artifact_root(self.root)
+        open_directory.assert_not_called()
+
+    def test_artifact_root_rejects_nul_before_open(self) -> None:
+        with mock.patch.object(closure.os, "open") as open_directory:
+            with self.assertRaisesRegex(closure.ClosureError, "unsafe"):
+                closure.open_artifact_root(self.root / "bad\x00name")
+        open_directory.assert_not_called()
+
+    def assert_artifact_root_failure_closes_descriptors(self, error: Exception) -> None:
+        open_directory = os.open
+        descriptors = []
+
+        def track_open(path, *args, **kwargs):
+            if path == self.root.name:
+                raise error
+            descriptor = open_directory(path, *args, **kwargs)
             descriptors.append(descriptor)
             return descriptor
 
         with mock.patch.object(closure.os, "open", side_effect=track_open):
             with self.assertRaisesRegex(closure.ClosureError, "unsafe component"):
-                closure.open_artifact_root(self.root / "bad\x00name")
+                closure.open_artifact_root(self.root)
         self.assertTrue(descriptors)
         for descriptor in descriptors:
             with self.assertRaises(OSError):
                 os.fstat(descriptor)
+
+    def test_artifact_root_failure_closes_opened_descriptors(self) -> None:
+        for error in (OSError("open failed"), ValueError("invalid component")):
+            with self.subTest(error=type(error).__name__):
+                self.assert_artifact_root_failure_closes_descriptors(error)
 
     def test_structural_disposition_needs_registered_condition_and_receipts(self) -> None:
         self.row["status"] = "NOT_APPLICABLE"

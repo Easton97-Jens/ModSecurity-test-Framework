@@ -145,6 +145,12 @@ All commands use the configured Framework interpreter, explicit checkout
 context, RTK wrapper, and external temporary/output roots. The final implementation diffcheck passed. Documentation and Secrets review
 must be repeated after this record update.
 
+### Local PR232/PR220 integration candidate
+
+This local candidate combines published PR232 `05a6e1a2de249d18e3fb05f356f8226772ebd84f` with published PR220 `414d5b34d543606544535e25e797c5f24c1b6cd2`. It preserves both collector/finalizer branches, builds the canonical result once, and retains the two closed hostruntime schema forms under one `anyOf`. Traefik status readback reuses the same observation validator as finalization; HAProxy receipt validation and SPOP observer restrictions remain enforced. The inventory union contains 537 bindings, both additional sources on the same 73 offline entries, and the receipt source on the existing twelve active entries. Selection remains 80 executions/100 cases.
+
+With Framework Python 3.15.2, 16 focused tests passed: six Traefik collector checks, two HAProxy collector checks, two existing Traefik projections, one new canonical Traefik schema/status roundtrip with tamper rejection, two HAProxy finalizer/writer checks, and three SPOP retention checks. The roundtrip uses synthetic fixtures and does not qualify a live host. This is a local integration candidate, not a merge into current master or a publication. Fresh master integration, hosted CI and SonarQube Cloud checks remain required before delivery; the separate Chat07 security follow-up is outside this candidate's edits.
+
 ## Security impact
 
 This change strengthens evidence promotion and resource cleanup. It does not
@@ -243,3 +249,35 @@ file checks, the 169-case no-CRS catalog check, the Framework contract catalog
 check, shell syntax validation, and all four documentation checks passed. These
 local checks do not replace the required current-head hosted CI and SonarCloud
 gates or establish new hostruntime evidence.
+
+### Independent Chat07 artifact authority
+
+The current Framework master integration reference is
+`41550612021f2141d1c7b7a400299dd12a5a9e23`, including the reviewed PR #220
+HAProxy receipt changes. The prepared candidate retains the combined
+HAProxy/Traefik collector, schema, and finalizer behavior.
+
+SonarCloud marked nine findings fixed on PR head
+`05a6e1a2de249d18e3fb05f356f8226772ebd84f`; S8707 remained open at the
+Chat07 root-opening sink. Chat07 now requires an independently configured
+`BUILD_ROOT` as its artifact authority. Both that authority and the selected
+`--artifact-root` use the existing read-only `approved_runtime_root` validation.
+The selected directory must equal the authority or be below it; similarly
+prefixed sibling directories are rejected. The existing external-root,
+ownership, permission, and configured runtime-anchor policy applies.
+
+This tightens the CLI contract: callers must configure `BUILD_ROOT` separately
+and place the selected artifact directory within that authorized area. Spaces,
+Unicode, and literal backslashes remain valid within it. The checked path feeds
+the existing no-follow descriptor walk; relative artifact-path validation,
+regular-file checks, size limits, and SHA-256 binding continue to apply. NUL
+input is rejected before opening a directory, and opening failures still close
+all acquired descriptors.
+
+All 17 Chat07 tests passed under Python 3.15.2, including missing authority,
+outside and sibling-prefix roots, symlink rejection, supported POSIX names,
+NUL rejection, and cleanup after both `OSError` and `ValueError`. The canonical
+inventory and archive checks and all four documentation checks passed. Chat07
+tests remain retained/on-demand; active selections are unchanged. The new
+published head still requires its own hosted CI and SonarCloud result, including
+zero open new findings. No additional hostruntime evidence is claimed.

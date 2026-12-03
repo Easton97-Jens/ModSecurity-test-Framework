@@ -273,7 +273,33 @@ def set_capability(
     capabilities[name] = replacement
 
 
+def spop_h1_observer_manifest(payload):
+    """Source availability for the explicit test observer, never runtime promotion."""
+    from modsecurity_test_framework.haproxy_spop_h1_admission import HOST_PROFILE, INTEGRATION_MODE
+    if payload.get("connector") != "haproxy":
+        raise ValueError("SPOP H1 observer profile requires HAProxy")
+    output = deepcopy(dict(payload))
+    output["host_name"] = f"HAProxy {HAPROXY_VERSION} SPOP/HTX H1 test observer"
+    output["integration_mode"] = INTEGRATION_MODE
+    output["host_model_constraints"] = [*output.get("host_model_constraints", []),
+        "Selected " + HOST_PROFILE + "; test_only_observer; no canonical case projection or lifecycle PASS."]
+    for name in output["capabilities"]:
+        set_capability(output["capabilities"], name, "not_implemented",
+                       "No selected canonical observer operation or original obligation proof.")
+    available = ("connection_metadata", "transport_metadata", "request_headers", "request_body_buffered",
+                 "response_headers", "response_body_incremental_ingest", "phase1", "phase2", "phase3", "phase4",
+                 "phase4_rule_evaluation", "phase4_end_of_stream_evaluation", "late_intervention",
+                 "late_intervention_log_only", "late_intervention_status_metadata", "event_jsonl", "deny")
+    for name in available:
+        set_capability(output["capabilities"], name, "implemented_not_asserted",
+                       "Available in the SPOP/HTX test observer; no canonical mapped host proof.")
+    return output
+
+
 def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, Any]:
+    from modsecurity_test_framework.haproxy_spop_h1_admission import HOST_PROFILE
+    if profile == HOST_PROFILE:
+        return spop_h1_observer_manifest(payload)
     connector = str(payload.get("connector") or "")
     expected_profile = PROFILE_BY_CONNECTOR.get(connector)
     if expected_profile is None:

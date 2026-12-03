@@ -6,6 +6,7 @@ obligation needs a reviewed producer mapping and independently validated receipt
 The initial registry intentionally blocks completion while mappings are unresolved.
 Receipt metadata is not artifact validation. Until proof-specific artifact adapters
 exist, even reviewed mappings and structurally excluded rows remain blocked.
+Artifact roots must stay within the independently configured private BUILD_ROOT.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import runpy
 import stat
 from typing import Any, Mapping
 
@@ -28,6 +30,10 @@ SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 MAX_ARTIFACT_BYTES = 1024 * 1024
 REGISTRY = Path(__file__).resolve().parents[3] / "config/testing/chat07-traefik-obligations.json"
+_runtime_safety = runpy.run_path(
+    str(Path(__file__).resolve().parents[4] / "ci/lib/mrts_path_safety.py")
+)
+approved_runtime_root = _runtime_safety["approved_runtime_root"]
 
 
 class ClosureError(ValueError):
@@ -71,9 +77,25 @@ def unique_json(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def approved_artifact_root(root: Path) -> Path:
+    """Bind the selected root to independent, private runtime authority."""
+    configured = os.environ.get("BUILD_ROOT")
+    if not configured:
+        raise ClosureError("BUILD_ROOT is required to authorize the artifact root")
+    try:
+        authority = approved_runtime_root(configured, "Chat07 BUILD_ROOT")
+        selected = approved_runtime_root(root, "Chat07 artifact root")
+    except (OSError, ValueError) as exc:
+        raise ClosureError("artifact root or BUILD_ROOT is unsafe") from exc
+    if selected != authority and not str(selected).startswith(str(authority) + os.sep):
+        raise ClosureError("artifact root is outside BUILD_ROOT")
+    return selected
+
+
 def open_artifact_root(root: Path) -> int:
     if not root.is_absolute() or any(part in (".", "..") for part in root.parts):
         raise ClosureError("artifact root must be an absolute path without traversal")
+    root = approved_artifact_root(root)
     descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for part in root.parts[1:]:
@@ -257,7 +279,10 @@ def validate_bundle(bundle: Mapping[str, Any], root: Path,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
-    parser.add_argument("--artifact-root", type=Path, required=True)
+    parser.add_argument(
+        "--artifact-root", type=Path, required=True,
+        help="existing absolute artifact directory at or below the independently configured BUILD_ROOT",
+    )
     parser.add_argument("--parent-sha", required=True)
     parser.add_argument("--framework-sha", required=True)
     parser.add_argument("--mrts-sha", required=True)

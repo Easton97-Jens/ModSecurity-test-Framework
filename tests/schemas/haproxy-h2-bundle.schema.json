@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "haproxy-h2-bundle.schema.json",
+  "title": "Opt-in original HAProxy H2 evidence bundle; no catalog promotion",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile",
+    "integration_mode",
+    "run_id",
+    "runtime_root",
+    "socket_root",
+    "identities",
+    "framework_source_sha256",
+    "build_manifests",
+    "report_sha256",
+    "cases",
+    "catalog_promotion"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile": {
+      "enum": [
+        "haproxy_htx_h2",
+        "haproxy_spop_htx_h2"
+      ]
+    },
+    "integration_mode": {
+      "enum": [
+        "native-htx-filter",
+        "spoe-spop-response-companion"
+      ]
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "runtime_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "socket_root": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "identities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent_sha",
+        "framework_sha",
+        "mrts_sha",
+        "parent_framework_gitlink"
+      ],
+      "properties": {
+        "parent_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "framework_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "mrts_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "parent_framework_gitlink": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "framework_source_sha256": {
+      "type": "object",
+      "minProperties": 12,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "build_manifests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "haproxy"
+      ],
+      "properties": {
+        "haproxy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "spoa": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "cases": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 12,
+      "propertyNames": {
+        "enum": [
+          "allow",
+          "phase1",
+          "phase2",
+          "phase3",
+          "phase4_safe",
+          "phase4_strict",
+          "client_cancel",
+          "upstream_reset",
+          "phase4_off",
+          "limit_reject",
+          "limit_high_control",
+          "limit_mime_control"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "result_sha256",
+          "evidence_sha256"
+        ],
+        "properties": {
+          "result_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "evidence_sha256": {
+            "type": "object",
+            "minProperties": 11,
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "catalog_promotion": {
+      "const": "not_performed"
+    }
+  }
+}
