@@ -29,6 +29,13 @@ from modsecurity_connector_ci.lib.first_byte_binding import event_digest, verify
 from modsecurity_connector_ci.runtime.lifecycle import nginx_native_collection as _NATIVE_COLLECTION
 
 
+# Both producer collection and direct canonical finalization use this contract.
+from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import (
+    HOSTRUNTIME_DETAIL_FIELDS, HOSTRUNTIME_EVIDENCE_FIELDS, HOSTRUNTIME_PROFILES,
+    _hostruntime_token, validate_hostruntime_source,
+)
+
+
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9._-]{1,127}"
 CORE_CASES = {"allow_without_marker": 200, "deny_header_marker_403": 403}
 CONFIGTEST_RECEIPT_FIELDS = {
@@ -2842,6 +2849,38 @@ def collector_payload(
     }
 
 
+def _hostruntime_expected_identity() -> dict[str, Any]:
+    profile = os.environ.get("FULL_LIFECYCLE_HOST_PROFILE", "")
+    if profile not in HOSTRUNTIME_PROFILES:
+        raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
+    integration_mode, selection_profile = HOSTRUNTIME_PROFILES[profile]
+    expected = {
+        "schema_version": 1, "run_id": os.environ.get("NO_CRS_RUN_ID", ""),
+        "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+        "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
+        "integration_mode": integration_mode, "host_profile": profile,
+        "selection_profile": selection_profile, "artifact_profile": "full_lifecycle",
+        "phase4_mode": "safe", "transport_protocol": "http1",
+    }
+    if (os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle"
+            or not _hostruntime_token(expected["run_id"])
+            or any(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", expected[name]) is None
+                   for name in ("source_revision", "framework_revision"))):
+        raise ValueError("hostruntime canonical execution identity is incomplete")
+    return expected
+
+
+def project_hostruntime_source(connector: str, objects: list[dict[str, Any]]) -> dict[str, Any]:
+    """Retain one closed, run-bound Traefik lifecycle observation after collection."""
+    candidates = [value for value in objects if
+                  "hostruntime_evidence" in value or "hostruntime_observations" in value]
+    if not candidates:
+        return {}
+    if connector != "traefik" or len(candidates) != 1:
+        raise ValueError("hostruntime requires exactly one Traefik producer source")
+    return validate_hostruntime_source(candidates[0], _hostruntime_expected_identity())
+
+
 def write_collector_artifacts(
     args: argparse.Namespace,
     payload: dict[str, Any],
@@ -3001,6 +3040,7 @@ def main(argv=None) -> int:
         cases,
         events,
     )
+    payload.update(project_hostruntime_source(args.connector, objects))
     observer_reference = collected_spop_h1_observer(args, source_root, payload)
     if observer_reference is not None:
         payload["spop_h1_observer_receipt"] = observer_reference

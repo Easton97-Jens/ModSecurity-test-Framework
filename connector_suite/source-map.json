@@ -510,6 +510,7 @@
     "ci/runtime/lifecycle/sanitize-full-lifecycle-log.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/sanitize-full-lifecycle-log.py",
     "ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py",
     "ci/runtime/lifecycle/summarize-with-crs-no-mrts-workflow.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/summarize-with-crs-no-mrts-workflow.py",
+    "ci/runtime/lifecycle/traefik_hostruntime.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/traefik_hostruntime.py",
     "ci/runtime/lifecycle/trusted_lighttpd_runtime_supervisor.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/trusted_lighttpd_runtime_supervisor.py",
     "ci/runtime/lifecycle/with-crs-no-mrts-profile.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/with-crs-no-mrts-profile.py",
     "ci/runtime/lifecycle/with-private-sockets.py": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/with-private-sockets.py",

@@ -172,7 +172,13 @@ class SyncCrsContractViewsTests(unittest.TestCase):
         ) as directory:
             root = Path(directory) / "framework"
             root.mkdir()
-            for relative in ("ci", "tests", ".github", "modsecurity_test_framework"):
+            for relative in (
+                "ci",
+                "tests",
+                ".github",
+                "modsecurity_test_framework",
+                "connector_suite",
+            ):
                 shutil.copytree(ROOT / relative, root / relative)
             for relative in ("Makefile", "pyrightconfig.json"):
                 shutil.copy2(ROOT / relative, root / relative)
