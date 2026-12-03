@@ -179,6 +179,22 @@ Sie funktionieren mit `PYTHONSAFEPATH=1`, ohne auf die Suche im Skriptverzeichni
 angewiesen zu sein, globale Modulsuchpfade zu ändern, Modulaliase hinzuzufügen
 oder einen Connector-Checkout heranzuziehen.
 
+Für einen begrenzten Connector-Job vor dem Hoststart
+`mrts_results.py check-job-selection --ftw-dir "$BUILD_ROOT/job/selected-ftw"` mit dem
+ausgewählten Python-Interpreter ausführen. Den vertrauenswürdigen `BUILD_ROOT`
+exportieren und nur die private FTW-Auswahl des Jobs übergeben. Der Befehl zählt
+die expandierten Testeinträge und gibt deren Anzahl und IDs als JSON aus. Eine
+leere Auswahl, ungültige oder doppelte IDs und eine Auswahl mit mehr als 100
+Fällen scheitern ohne JSON-Receipt. Der Receipt enthält nur Metadaten zur Auswahl.
+Die eigenständige Ergebnisausgabe für vollständige Testläufe behält ihre Schnittstelle.
+
+Nach dem Lauf rendert `mrts_results.py summarize-job --ftw-dir "$BUILD_ROOT/job/selected-ftw"
+--stats-file "$BUILD_ROOT/job/go-ftw.json"` dieselbe Auswahl und das beobachtete Ergebnis
+jedes Falls als Markdown. CI kann diese Ausgabe an die Job-Summary anhängen.
+Fehlende Ergebnisse erscheinen als `NOT_OBSERVED`. Ungültige Ergebnisse werden
+als solche gemeldet und der Befehl endet mit einem Fehlerstatus. Rohe
+Testdaten und Fehlertexte erscheinen nicht in der Ausgabe.
+
 ## Integrationsreihenfolge und Umfang
 
 Parent-PR #432 ist bereits gemergt. Framework-PR #139 wird getrennt fortgesetzt;
