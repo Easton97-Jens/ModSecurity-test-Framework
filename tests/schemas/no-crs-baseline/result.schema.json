@@ -65,6 +65,19 @@
     },
     "event_metadata_verified": {"type": "boolean"},
     "body_payload_absent_from_events": {"type": "boolean"},
+    "hostruntime_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host_process_verified", "config_loaded", "readiness_verified", "interaction_verified", "result_verified", "cleanup_verified"],
+      "properties": {
+        "host_process_verified": {"type": "boolean"},
+        "config_loaded": {"type": "boolean"},
+        "readiness_verified": {"type": "boolean"},
+        "interaction_verified": {"type": "boolean"},
+        "result_verified": {"type": "boolean"},
+        "cleanup_verified": {"type": "boolean"}
+      }
+    },
     "pass_gate_failures": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "cases_total": {"type": "integer", "minimum": 0},
     "cases_passed": {"type": "integer", "minimum": 0},

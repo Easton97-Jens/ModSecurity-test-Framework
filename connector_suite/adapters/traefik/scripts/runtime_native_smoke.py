@@ -1612,6 +1612,7 @@ class NativeRuntimeSetup:
     engine_socket_dir: EngineSocketDirectory
     engine_socket: Path
     upstream: http.server.ThreadingHTTPServer
+    upstream_thread: threading.Thread
     upstream_port: int
     traefik_port: int
     state: UpstreamState
@@ -1623,6 +1624,7 @@ class NativeProcesses:
 
     traefik: subprocess.Popen[bytes] | None = None
     engine: subprocess.Popen[bytes] | None = None
+    readiness_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -1821,6 +1823,7 @@ def start_native_runtime_setup(
 
     engine_socket_dir: EngineSocketDirectory | None = None
     upstream: http.server.ThreadingHTTPServer | None = None
+    upstream_thread: threading.Thread | None = None
     try:
         engine_socket_dir = create_private_engine_socket_dir(inputs.engine_socket_parent)
         engine_socket = engine_socket_dir.path / ENGINE_SOCKET_FILENAME
@@ -1845,20 +1848,43 @@ def start_native_runtime_setup(
         upstream = http.server.ThreadingHTTPServer(
             ("127.0.0.1", upstream_port), upstream_handler(state)
         )
-        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
         return NativeRuntimeSetup(
             engine_socket_dir=engine_socket_dir,
             engine_socket=engine_socket,
             upstream=upstream,
+            upstream_thread=upstream_thread,
             upstream_port=upstream_port,
             traefik_port=traefik_port,
             state=state,
         )
     except Exception as exc:
+        cleanup_ok = True
+        actions = []
+        thread_started = upstream_thread is not None and upstream_thread.ident is not None
         if upstream is not None:
-            upstream.shutdown()
-            upstream.server_close()
-        if not remove_private_engine_socket_dir(engine_socket_dir, inputs.engine_socket_parent):
+            if thread_started:
+                actions.append(upstream.shutdown)
+            actions.append(upstream.server_close)
+        if thread_started:
+            actions.append(lambda: upstream_thread.join(timeout=3))
+        for action in actions:
+            try:
+                action()
+            except Exception:
+                cleanup_ok = False
+        if thread_started:
+            try:
+                cleanup_ok = not upstream_thread.is_alive() and cleanup_ok
+            except Exception:
+                cleanup_ok = False
+        try:
+            cleanup_ok = remove_private_engine_socket_dir(
+                engine_socket_dir, inputs.engine_socket_parent) and cleanup_ok
+        except Exception:
+            cleanup_ok = False
+        if not cleanup_ok:
             raise RuntimeError(
                 "Traefik engine socket setup failed and safe cleanup was refused"
             ) from exc
@@ -1908,6 +1934,7 @@ def running_traefik_host(
                 stderr=stderr,
             )
             wait_for_port(setup.traefik_port, processes.traefik, host_description)
+            processes.readiness_verified = True
             yield
 
 
@@ -2234,11 +2261,41 @@ def observe_live_native_host(
 def stop_native_processes(processes: NativeProcesses) -> tuple[bool, bool]:
     """Stop both owned process handles and clear them from subsequent cleanup."""
 
-    traefik_stopped = stop_process(processes.traefik)
-    engine_stopped = stop_process(processes.engine)
-    processes.traefik = None
-    processes.engine = None
-    return traefik_stopped, engine_stopped
+    stopped = []
+    for name in ("traefik", "engine"):
+        try:
+            complete = stop_process(getattr(processes, name))
+        except Exception:
+            complete = False
+        stopped.append(complete)
+        if complete:
+            setattr(processes, name, None)
+    return stopped[0], stopped[1]
+
+
+def cleanup_native_runtime(inputs, artifacts, setup, processes) -> tuple[bool, bool, bool, bool, bool]:
+    """Attempt every owned cleanup action, even when an earlier action fails."""
+    traefik_stopped, engine_stopped = stop_native_processes(processes)
+    upstream_ok = True
+    for action in (setup.upstream.shutdown, setup.upstream.server_close,
+                   lambda: setup.upstream_thread.join(timeout=3)):
+        try:
+            action()
+        except Exception:
+            upstream_ok = False
+    try:
+        upstream_ok = not setup.upstream_thread.is_alive() and upstream_ok
+    except Exception:
+        upstream_ok = False
+    try:
+        socket_ok = remove_private_engine_socket_dir(setup.engine_socket_dir, inputs.engine_socket_parent)
+    except Exception:
+        socket_ok = False
+    try:
+        workspace_ok = cleanup_staged_runtime_workspaces(inputs, artifacts)
+    except Exception:
+        workspace_ok = False
+    return traefik_stopped, engine_stopped, upstream_ok, socket_ok, workspace_ok
 
 
 def finalize_native_host_observations(
@@ -2405,13 +2462,21 @@ def write_native_success(
     live_observation: NativeLiveObservation,
     outcome_count: int,
     processes_stopped: bool,
+    lifecycle: dict[str, Any] | None = None,
 ) -> None:
-    """Write the successful local-host result without promoting capability state."""
+    """Write the successful local-host result after complete owned cleanup."""
 
+    client_observations = write_native_client_observations(inputs, artifacts, results)
+    if lifecycle is not None:
+        lifecycle["result"]["client_observations_verified"] = bool(client_observations)
+        if not client_observations or not all(lifecycle["evidence"].values()):
+            raise RuntimeError("canonical hostruntime evidence is incomplete")
     write_json(
         artifacts.result_path,
         {
-            **write_native_client_observations(inputs, artifacts, results),
+            **client_observations,
+            **({"hostruntime_evidence": lifecycle["evidence"],
+                "hostruntime_observations": lifecycle} if lifecycle is not None else {}),
             "capability_promotion": "not_permitted",
             "common_runtime_bridge": True,
             "connector": "traefik",
@@ -2576,6 +2641,63 @@ def run_native_crs_lifecycle(inputs, artifacts, setup, processes):
     )
 
 
+
+def native_hostruntime_lifecycle(
+    inputs: NativeRuntimeInputs, artifacts: NativeRuntimeArtifacts,
+    processes: NativeProcesses, live_observation: NativeLiveObservation,
+) -> dict[str, Any] | None:
+    """Capture the exact canonical host identity before execution files are removed."""
+
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return None
+    run_id = os.environ.get("NO_CRS_RUN_ID", "")
+    source_revision = os.environ.get("CONNECTOR_REVISION", "")
+    framework_revision = os.environ.get("FRAMEWORK_REVISION", "")
+    if os.environ.get("FULL_LIFECYCLE_HOST_PROFILE") != "native-middleware":
+        raise RuntimeError("canonical hostruntime host profile is not native-middleware")
+    if os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle" or selected_phase4_mode() != "safe":
+        raise RuntimeError("canonical hostruntime requires the full-lifecycle Safe selection")
+    if (run_id != inputs.run_id or not SAFE_RUN_ID_PATTERN.fullmatch(run_id)
+            or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
+            or not re.fullmatch(r"[0-9a-f]{40}", framework_revision)):
+        raise RuntimeError("canonical hostruntime identity is incomplete or inconsistent")
+    if (not processes.readiness_verified or not live_observation.plugin_loaded
+            or processes.traefik is None or processes.traefik.poll() is not None
+            or processes.engine is None or processes.engine.poll() is not None):
+        raise RuntimeError("canonical hostruntime process/config/readiness was not observed")
+    return {
+        "schema_version": 1,
+        "run_id": run_id, "source_revision": source_revision,
+        "framework_revision": framework_revision, "host_profile": "native-middleware",
+        "selection_profile": "traefik_native_h1_v1",
+        "artifact_profile": os.environ.get("NO_CRS_ARTIFACT_PROFILE", ""),
+        "phase4_mode": selected_phase4_mode(), "transport_protocol": "http1",
+        "integration_mode": "native-traefik-middleware",
+        "process": {
+            "host": {"pid": processes.traefik.pid, "observed_alive": True},
+            "engine": {"pid": processes.engine.pid, "observed_alive": True},
+        },
+        "config": {"plugin_loaded": live_observation.plugin_loaded, "effective_config_sha256": {
+            name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for name, path in (("static", artifacts.static_config),
+                               ("dynamic", artifacts.dynamic_config),
+                               ("engine", artifacts.engine_config))
+        }},
+        "readiness": {"engine_socket_ready": processes.readiness_verified,
+                      "host_port_ready": processes.readiness_verified},
+        "interaction": {"upstream_requests": live_observation.upstream_requests,
+                        "request_body_bytes": live_observation.request_body_bytes,
+                        "response_chunks": live_observation.response_chunks},
+        "result": {"host_outcome_events": 0, "client_observations_verified": False},
+        "evidence": {
+            "host_process_verified": True, "config_loaded": live_observation.plugin_loaded,
+            "readiness_verified": processes.readiness_verified,
+            "interaction_verified": live_observation.upstream_requests >= 3,
+            "result_verified": False, "cleanup_verified": False,
+        },
+    }
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -2585,10 +2707,16 @@ def run() -> int:
     try:
         setup = start_native_runtime_setup(inputs, artifacts)
     except Exception as exc:
-        if not cleanup_staged_runtime_workspaces(inputs):
+        workspace_ok = cleanup_staged_runtime_workspaces(inputs)
+        write_native_failure(artifacts.result_path, type(exc).__name__,
+                             "host_runtime_setup_failed", False, native_failure_origin(exc))
+        if not workspace_ok:
             raise RuntimeError("Traefik staged runtime cleanup was refused") from exc
         raise
     outcome = 1
+    pending_success = None
+    lifecycle = None
+    stopped_before_cleanup = False
     try:
         if PHASE4_MODE_ENV in os.environ:
             run_explicit_phase4_probe(inputs, artifacts, setup, processes)
@@ -2597,18 +2725,18 @@ def run() -> int:
         else:
             results = run_native_requests(inputs, artifacts, setup, processes)
             live_observation = observe_live_native_host(artifacts, setup, processes)
+            lifecycle = native_hostruntime_lifecycle(inputs, artifacts, processes, live_observation)
             traefik_stopped, engine_stopped = stop_native_processes(processes)
+            stopped_before_cleanup = traefik_stopped and engine_stopped
+            if not stopped_before_cleanup:
+                raise RuntimeError("canonical host processes did not stop")
             outcome_count = finalize_native_host_observations(
                 inputs, artifacts, results, live_observation
             )
-            write_native_success(
-                inputs,
-                artifacts,
-                results,
-                live_observation,
-                outcome_count,
-                traefik_stopped and engine_stopped,
-            )
+            pending_success = (results, live_observation, outcome_count)
+            if lifecycle is not None:
+                lifecycle["result"]["host_outcome_events"] = outcome_count
+                lifecycle["evidence"]["result_verified"] = outcome_count > 0
         outcome = 0
     except Exception as exc:
         traefik_stopped, engine_stopped = stop_native_processes(processes)
@@ -2622,14 +2750,11 @@ def run() -> int:
         )
         print(f"FAIL: Traefik native local-plugin host: {type(exc).__name__} at {origin}", file=sys.stderr)
     finally:
-        stop_native_processes(processes)
-        setup.upstream.shutdown()
-        setup.upstream.server_close()
-        socket_cleanup_ok = remove_private_engine_socket_dir(
-            setup.engine_socket_dir, inputs.engine_socket_parent
-        )
-        workspace_cleanup_ok = cleanup_staged_runtime_workspaces(inputs, artifacts)
-        if not socket_cleanup_ok or not workspace_cleanup_ok:
+        (final_traefik_stopped, final_engine_stopped, upstream_stopped,
+         socket_cleanup_ok, workspace_cleanup_ok) = cleanup_native_runtime(
+             inputs, artifacts, setup, processes)
+        if (not final_traefik_stopped or not final_engine_stopped or not upstream_stopped
+                or not socket_cleanup_ok or not workspace_cleanup_ok):
             write_native_failure(
                 artifacts.result_path,
                 "",
@@ -2642,10 +2767,27 @@ def run() -> int:
             receipt = json.loads(artifacts.result_path.read_text(encoding="utf-8"))
             receipt["cleanup"] = {
                 "processes": receipt["processes_stopped"],
+                "upstream_thread": upstream_stopped,
                 "socket": socket_cleanup_ok,
                 "workspaces": workspace_cleanup_ok,
             }
             write_json(artifacts.result_path, receipt)
+    if outcome == 0 and pending_success is not None:
+        if lifecycle is not None:
+            lifecycle["cleanup"] = {
+                "processes": stopped_before_cleanup and final_traefik_stopped and final_engine_stopped,
+                "upstream_thread": upstream_stopped, "socket": socket_cleanup_ok,
+                "workspaces": workspace_cleanup_ok,
+            }
+            lifecycle["cleanup"]["verified"] = all(lifecycle["cleanup"].values())
+            lifecycle["evidence"]["cleanup_verified"] = lifecycle["cleanup"]["verified"]
+        try:
+            write_native_success(inputs, artifacts, *pending_success, stopped_before_cleanup, lifecycle)
+        except Exception as exc:
+            write_native_failure(artifacts.result_path, type(exc).__name__,
+                                 "host_runtime_finalization_failed", stopped_before_cleanup,
+                                 native_failure_origin(exc))
+            outcome = 1
     return outcome
 
 

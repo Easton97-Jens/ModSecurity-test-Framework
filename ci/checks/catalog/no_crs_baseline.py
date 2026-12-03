@@ -34,7 +34,7 @@ PROTOCOL_ROOT = CI_ROOT / "checks" / "protocol"
 FILESYSTEM_ROOT = Path("/")
 SHARED_TEMPORARY_ROOT = FILESYSTEM_ROOT / "tmp"
 SOURCE_ROOT = FILESYSTEM_ROOT / "src"
-for path in (CATALOG_ROOT, PROTOCOL_ROOT, RUNNER_ROOT, CI_ROOT / "lib"):
+for path in (CATALOG_ROOT, PROTOCOL_ROOT, RUNNER_ROOT, CI_ROOT / "lib", FRAMEWORK_ROOT / "connector_suite"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
@@ -46,6 +46,7 @@ sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
+from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import validate_hostruntime_source  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
 from nginx_migration_config_contracts import nginx_migration_config_contracts  # noqa: E402
 
@@ -8745,14 +8746,60 @@ def finalized_artifact_paths(manifest: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+HOSTRUNTIME_EVIDENCE_FIELDS = (
+    "host_process_verified", "config_loaded", "readiness_verified",
+    "interaction_verified", "result_verified", "cleanup_verified",
+)
+
+
+def project_traefik_hostruntime_evidence(
+    context: FinalizeContext,
+    source_payloads: Sequence[Mapping[str, Any]],
+) -> dict[str, bool] | None:
+    """Promote one observed, run-bound Traefik host lifecycle into the result.
+
+    Source artifacts retain detailed observations. The canonical result contains
+    only the six bounded booleans consumed by the hostruntime record writer.
+    """
+    candidates = [
+        source for source in source_payloads
+        if "hostruntime_evidence" in source or "hostruntime_observations" in source
+    ]
+    if not candidates:
+        return None
+    if context.connector != "traefik" or context.artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE:
+        raise ContractError("hostruntime evidence requires Traefik full_lifecycle")
+    if len(candidates) != 1:
+        raise ContractError("hostruntime evidence requires exactly one producer source")
+    expected_identity = {
+        "schema_version": 1,
+        "run_id": context.manifest["run_id"],
+        "source_revision": context.manifest["connector_commit"],
+        "framework_revision": context.manifest["framework_commit"],
+        "integration_mode": context.manifest["integration_mode"],
+        "host_profile": context.host_profile,
+        "selection_profile": selection_profile(context.plan),
+        "artifact_profile": context.artifact_profile,
+        "transport_protocol": context.plan["downstream_protocol"],
+        "phase4_mode": "safe",
+    }
+    try:
+        projected = validate_hostruntime_source(dict(candidates[0]), expected_identity)
+    except ValueError as exc:
+        raise ContractError(str(exc)) from exc
+    return projected["hostruntime_evidence"]
+
+
 def build_finalize_result(
     context: FinalizeContext,
     args: argparse.Namespace,
     summary: FinalizeSummary,
     records: Sequence[Mapping[str, Any]],
+    source_payloads: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     declared_capabilities = context.capabilities.get("capabilities", {})
-    return {
+    hostruntime_evidence = project_traefik_hostruntime_evidence(context, source_payloads)
+    result = {
         "schema_version": 1,
         "status_model": STATUS_MODEL,
         "connector": context.connector,
@@ -8828,6 +8875,9 @@ def build_finalize_result(
         "started_at": args.started_at or context.manifest["started_at"],
         "ended_at": args.ended_at or utc_now(),
     }
+    if hostruntime_evidence is not None:
+        result["hostruntime_evidence"] = hostruntime_evidence
+    return result
 
 
 def write_finalize_result(
@@ -8877,10 +8927,9 @@ def finalize_run(args: argparse.Namespace) -> int:
         events,
         first_byte_evidence,
     )
+    result = build_finalize_result(context, args, summary, records, source_payloads)
     write_finalize_inventory(context, args, summary)
-    result_path = write_finalize_result(
-        context, build_finalize_result(context, args, summary, records),
-    )
+    result_path = write_finalize_result(context, result)
     errors = validate_run(
         context.run_dir, context.connector, context.capabilities, checks=FINALIZE_VALIDATION_CHECKS,
     )

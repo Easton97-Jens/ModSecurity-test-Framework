@@ -82,7 +82,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
 
     def test_runtime_failure_artifact_retains_safe_origin_and_cleanup(self) -> None:
         output = io.StringIO()
-        setup = SimpleNamespace(upstream=mock.Mock(), engine_socket_dir=object())
+        setup = SimpleNamespace(upstream=mock.Mock(), upstream_thread=mock.Mock(), engine_socket_dir=object())
         inputs = SimpleNamespace(engine_socket_parent=object())
         artifacts = SimpleNamespace(result_path=Path("/unused/result.json"))
         with mock.patch.multiple(
@@ -105,6 +105,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             patched["stop_native_processes"].return_value = (True, True)
             patched["remove_private_engine_socket_dir"].return_value = True
             patched["cleanup_staged_runtime_workspaces"].return_value = True
+            setup.upstream_thread.is_alive.return_value = False
             self.assertEqual(runner.run(), 1)
         payload = patched["write_json"].call_args.args[1]
         self.assertEqual(payload["status"], "FAIL")
@@ -117,6 +118,184 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         setup.upstream.shutdown.assert_called_once_with()
         setup.upstream.server_close.assert_called_once_with()
         patched["cleanup_staged_runtime_workspaces"].assert_called_once_with(inputs, artifacts)
+
+    def test_canonical_success_is_written_only_after_all_owned_cleanup(self) -> None:
+        for upstream_alive, socket_ok, workspace_ok in ((False, True, True),
+                                                       (True, True, True),
+                                                       (False, False, True),
+                                                       (False, True, False)):
+            with self.subTest(upstream_alive=upstream_alive, socket=socket_ok, workspace=workspace_ok):
+                setup = SimpleNamespace(upstream=mock.Mock(), upstream_thread=mock.Mock(),
+                                        engine_socket_dir=object())
+                setup.upstream_thread.is_alive.return_value = upstream_alive
+                inputs = SimpleNamespace(engine_socket_parent=object())
+                artifacts = SimpleNamespace(result_path=Path("/unused/result.json"))
+                evidence = {name: True for name in ("host_process_verified", "config_loaded",
+                           "readiness_verified", "interaction_verified", "result_verified")}
+                evidence["cleanup_verified"] = False
+                lifecycle = {"evidence": evidence, "result": {}}
+                calls = []
+                with mock.patch.multiple(
+                    runner, collect_native_runtime_inputs=mock.DEFAULT,
+                    stage_native_runtime=mock.DEFAULT, start_native_runtime_setup=mock.DEFAULT,
+                    run_native_requests=mock.DEFAULT, observe_live_native_host=mock.DEFAULT,
+                    native_hostruntime_lifecycle=mock.DEFAULT, stop_native_processes=mock.DEFAULT,
+                    finalize_native_host_observations=mock.DEFAULT,
+                    remove_private_engine_socket_dir=mock.DEFAULT,
+                    cleanup_staged_runtime_workspaces=mock.DEFAULT,
+                    write_native_success=mock.DEFAULT, write_native_failure=mock.DEFAULT,
+                ) as patched, mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
+                    runner.sys, "stderr", io.StringIO()
+                ):
+                    patched["collect_native_runtime_inputs"].return_value = inputs
+                    patched["stage_native_runtime"].return_value = artifacts
+                    patched["start_native_runtime_setup"].return_value = setup
+                    patched["native_hostruntime_lifecycle"].return_value = lifecycle
+                    patched["stop_native_processes"].return_value = (True, True)
+                    patched["finalize_native_host_observations"].return_value = 7
+                    patched["remove_private_engine_socket_dir"].return_value = socket_ok
+                    patched["cleanup_staged_runtime_workspaces"].side_effect = lambda *_: (
+                        calls.append("cleanup") or workspace_ok)
+                    patched["write_native_success"].side_effect = lambda *_: calls.append("success")
+                    result = runner.run()
+                setup.upstream_thread.join.assert_called_once_with(timeout=3)
+                if upstream_alive or not socket_ok or not workspace_ok:
+                    self.assertEqual(result, 1)
+                    patched["write_native_success"].assert_not_called()
+                    self.assertFalse(evidence["cleanup_verified"])
+                    patched["write_native_failure"].assert_called_once()
+                else:
+                    self.assertEqual(result, 0)
+                    self.assertEqual(calls, ["cleanup", "success"])
+                    self.assertTrue(all(lifecycle["cleanup"].values()))
+                    self.assertTrue(evidence["cleanup_verified"])
+                    patched["write_native_failure"].assert_not_called()
+
+    def test_cleanup_exceptions_attempt_all_later_actions_and_write_failure(self) -> None:
+        for failing in ("shutdown", "server_close", "join", "socket", "workspace"):
+            with self.subTest(failing=failing):
+                setup = SimpleNamespace(upstream=mock.Mock(), upstream_thread=mock.Mock(),
+                                        engine_socket_dir=object())
+                setup.upstream_thread.is_alive.return_value = False
+                inputs = SimpleNamespace(engine_socket_parent=object())
+                artifacts = SimpleNamespace(result_path=Path("/unused/result.json"))
+                with mock.patch.multiple(
+                    runner, collect_native_runtime_inputs=mock.DEFAULT,
+                    stage_native_runtime=mock.DEFAULT, start_native_runtime_setup=mock.DEFAULT,
+                    run_native_requests=mock.DEFAULT, observe_live_native_host=mock.DEFAULT,
+                    native_hostruntime_lifecycle=mock.DEFAULT, stop_native_processes=mock.DEFAULT,
+                    finalize_native_host_observations=mock.DEFAULT,
+                    remove_private_engine_socket_dir=mock.DEFAULT,
+                    cleanup_staged_runtime_workspaces=mock.DEFAULT,
+                    write_native_success=mock.DEFAULT, write_native_failure=mock.DEFAULT,
+                ) as patched, mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
+                    runner.sys, "stderr", io.StringIO()
+                ):
+                    patched["collect_native_runtime_inputs"].return_value = inputs
+                    patched["stage_native_runtime"].return_value = artifacts
+                    patched["start_native_runtime_setup"].return_value = setup
+                    patched["native_hostruntime_lifecycle"].return_value = None
+                    patched["stop_native_processes"].return_value = (True, True)
+                    patched["remove_private_engine_socket_dir"].return_value = True
+                    patched["cleanup_staged_runtime_workspaces"].return_value = True
+                    actions = {"shutdown": setup.upstream.shutdown,
+                               "server_close": setup.upstream.server_close,
+                               "join": setup.upstream_thread.join,
+                               "socket": patched["remove_private_engine_socket_dir"],
+                               "workspace": patched["cleanup_staged_runtime_workspaces"]}
+                    actions[failing].side_effect = OSError("injected cleanup failure")
+                    self.assertEqual(runner.run(), 1)
+                for action in actions.values():
+                    self.assertEqual(action.call_count, 1)
+                patched["write_native_success"].assert_not_called()
+                self.assertEqual(patched["write_native_failure"].call_args.args[2],
+                                 "host_runtime_cleanup_incomplete")
+
+    def test_native_process_stop_exception_does_not_skip_other_process(self) -> None:
+        host, engine = object(), object()
+        processes = runner.NativeProcesses(traefik=host, engine=engine)
+        with mock.patch.object(runner, "stop_process", side_effect=[OSError("stop failed"), True]) as stop:
+            self.assertEqual(runner.stop_native_processes(processes), (False, True))
+        self.assertEqual(stop.call_args_list, [mock.call(host), mock.call(engine)])
+        self.assertIs(processes.traefik, host)
+        self.assertIsNone(processes.engine)
+
+    def test_partial_setup_cleanup_continues_after_shutdown_exception(self) -> None:
+        upstream, thread = mock.Mock(), mock.Mock()
+        thread.ident = 123
+        thread.is_alive.return_value = False
+        upstream.shutdown.side_effect = OSError("injected shutdown failure")
+        inputs = SimpleNamespace(engine_socket_parent=object(), module_name="module", rules_file=Path("rules"))
+        artifacts = SimpleNamespace(static_config=Path("static"), dynamic_config=Path("dynamic"),
+                                    engine_config=Path("engine"), event_path=Path("events"))
+        with mock.patch.multiple(
+            runner, create_private_engine_socket_dir=mock.DEFAULT, free_port=mock.DEFAULT,
+            write_static_config=mock.DEFAULT, write_dynamic_config=mock.DEFAULT,
+            write_engine_config=mock.DEFAULT, NativeRuntimeSetup=mock.DEFAULT,
+            remove_private_engine_socket_dir=mock.DEFAULT,
+        ) as patched, mock.patch.object(runner.http.server, "ThreadingHTTPServer", return_value=upstream), \
+                mock.patch.object(runner.threading, "Thread", return_value=thread), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            child = SimpleNamespace(path=Path("private-socket"))
+            patched["create_private_engine_socket_dir"].return_value = child
+            patched["NativeRuntimeSetup"].side_effect = RuntimeError("setup receipt failed")
+            patched["remove_private_engine_socket_dir"].return_value = True
+            with self.assertRaisesRegex(RuntimeError, "safe cleanup was refused"):
+                runner.start_native_runtime_setup(inputs, artifacts)
+        upstream.shutdown.assert_called_once_with()
+        upstream.server_close.assert_called_once_with()
+        thread.join.assert_called_once_with(timeout=3)
+        patched["remove_private_engine_socket_dir"].assert_called_once_with(child, inputs.engine_socket_parent)
+
+    def test_setup_failure_records_failure_before_returning(self) -> None:
+        artifacts = SimpleNamespace(result_path=Path("unused-result"))
+        with mock.patch.multiple(
+            runner, collect_native_runtime_inputs=mock.DEFAULT, stage_native_runtime=mock.DEFAULT,
+            start_native_runtime_setup=mock.DEFAULT, cleanup_staged_runtime_workspaces=mock.DEFAULT,
+            write_native_failure=mock.DEFAULT,
+        ) as patched:
+            patched["stage_native_runtime"].return_value = artifacts
+            patched["start_native_runtime_setup"].side_effect = OSError("setup failed")
+            patched["cleanup_staged_runtime_workspaces"].return_value = True
+            with self.assertRaises(OSError):
+                runner.run()
+        self.assertEqual(patched["write_native_failure"].call_args.args[2], "host_runtime_setup_failed")
+        self.assertFalse(patched["write_native_failure"].call_args.args[3])
+
+    def test_hostruntime_identity_requires_current_native_run_and_both_revisions(self) -> None:
+        environment = {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "NO_CRS_RUN_ID": "native-current",
+                       "CONNECTOR_REVISION": "a" * 40, "FRAMEWORK_REVISION": "b" * 40,
+                       "FULL_LIFECYCLE_HOST_PROFILE": "native-middleware",
+                       "NO_CRS_ARTIFACT_PROFILE": "full_lifecycle"}
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "effective.conf"
+            config.write_text("verified config")
+            inputs = SimpleNamespace(run_id="native-current")
+            artifacts = SimpleNamespace(static_config=config, dynamic_config=config, engine_config=config)
+            process = SimpleNamespace(poll=lambda: None, pid=123)
+            processes = runner.NativeProcesses(traefik=process, engine=process, readiness_verified=True)
+            observation = SimpleNamespace(plugin_loaded=True, upstream_requests=3,
+                                          request_body_bytes=32, response_chunks=6)
+            with mock.patch.dict(os.environ, environment, clear=True):
+                receipt = runner.native_hostruntime_lifecycle(inputs, artifacts, processes, observation)
+            self.assertEqual(receipt["run_id"], "native-current")
+            self.assertEqual(receipt["framework_revision"], "b" * 40)
+            self.assertEqual(receipt["host_profile"], "native-middleware")
+            self.assertEqual(receipt["selection_profile"], "traefik_native_h1_v1")
+            self.assertFalse(receipt["evidence"]["cleanup_verified"])
+            self.assertFalse(receipt["evidence"]["result_verified"])
+            for key, value in (("NO_CRS_RUN_ID", "foreign-run"),
+                               ("FRAMEWORK_REVISION", ""),
+                               ("CONNECTOR_REVISION", "invalid"),
+                               ("FULL_LIFECYCLE_HOST_PROFILE", "response-observer")):
+                with self.subTest(key=key), mock.patch.dict(os.environ, {**environment, key: value}, clear=True):
+                    self.assertRaises(RuntimeError, runner.native_hostruntime_lifecycle,
+                                      inputs, artifacts, processes, observation)
+            for attribute in ("traefik", "engine"):
+                with self.subTest(process=attribute), mock.patch.dict(os.environ, environment, clear=True):
+                    with mock.patch.object(processes, attribute, None):
+                        self.assertRaises(RuntimeError, runner.native_hostruntime_lifecycle,
+                                          inputs, artifacts, processes, observation)
 
     def test_failure_origin_excludes_external_frames(self) -> None:
         try:
