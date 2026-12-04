@@ -300,7 +300,7 @@
   "connector_suite/modsecurity_connector_tests/test_common_runtime_smoke_crs_source_security.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1, "sys": 1},
   "connector_suite/modsecurity_connector_tests/test_compiler_guides.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1},
   "connector_suite/modsecurity_connector_tests/test_connector_capabilities.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "sys": 1},
-  "connector_suite/modsecurity_connector_tests/test_connector_config_reference.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1, "pathlib.Path": 1, "sys": 1},
+  "connector_suite/modsecurity_connector_tests/test_connector_config_reference.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1, "sys": 1},
   "connector_suite/modsecurity_connector_tests/test_connector_guides.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_engine_lifecycle_artifacts.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_engine_response_limits.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},

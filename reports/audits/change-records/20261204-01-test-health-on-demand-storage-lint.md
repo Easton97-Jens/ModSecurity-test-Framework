@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | 20261204-01-test-health-on-demand-storage-lint |
 | UTC date | 2026-12-04 |
-| Framework base revision | `6cdc21b25e06a3850e65b970afb3a2330d952e59` |
+| Framework base revision | `f5358b833045565d464bd222222f5225d0895f10` |
 | Issue or pull request | This record captures local preparation before PR delivery; current PR/CI status is recorded in GitHub and the completion handoff |
 | Delivery state | Local preparation validation before PR delivery; current PR/CI status is recorded in GitHub and the completion handoff |
 
@@ -195,7 +195,7 @@ revisions.
 - It fails on findings missing from the baseline and on baseline entries that
   no longer occur. `--update` only removes entries. Untrusted Ruff output, a
   path outside the repository or a malformed baseline fails closed.
-- The baseline records 1,593 findings, nine fewer than the base. The
+- The baseline records 1,592 findings, nine fewer than the base. The
   repaired path joins now use `source_path` and `test_root`, which their
   modules had imported without using them.
 - Eight test modules whose `os` import became unused through the storage
@@ -248,12 +248,16 @@ the repository generators.
 
 The checks ran in the Framework task worktree with run-private `TMPDIR`,
 `RUNNER_TEMP`, Python cache and virtual environment under the Codex run root.
-The Parent revision was `017ba7ff`.
+The Parent revision was `017ba7ff`. The triage comparisons ran on Framework
+base `6cdc21b2`. Before the push the branch was rebased onto `f5358b83`, which
+adds only #236 and #237 (connector configuration reference). The generated
+archive was regenerated, and one recorded unused import that #237 now uses
+left the baseline.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
 | Pinned Ruff 0.17.4: `ruff check --select F821,F823 .` | 0 | No finding in any Python file | `runs/fw-test-health-20261204` |
-| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <pinned ruff>` | 0 | 1,593 recorded, none new | Same run |
+| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <pinned ruff>` | 0 | 1,592 recorded, none new | Same run |
 | `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 21 tests OK | Same run |
 | `python3 -m unittest discover -s tests/ci_security`, before the last workflow and ratchet edits | 1 | 453 of 454 tests OK; `test_pathological_platform_is_rejected_in_linear_time` took 1.4 s instead of under 1.0 s at load 20. It fails the same way on the unchanged base. | `logs/ci-security-2.log`, `logs/ci-security-base.log` |
 | `python3 -m unittest` on the eight modules that read the changed workflows, the ratchet and the timing test, after the last edits | 0 | 205 tests OK | `logs/ci-security-targeted.log` |
@@ -263,7 +267,7 @@ The Parent revision was `017ba7ff`.
 | `HOME=/root make test-crs-provenance-contract` | 0 | 23 tests OK | `logs/crs-provenance-homeroot.log` |
 | `make test-makefile-contract` | 0 | 3 tests OK | `logs/makefile-contract.log` |
 | `git diff --check` | 0 | No whitespace errors | Same run |
-| gitleaks 8.30.1 on the staged diff, the worktree and `6cdc21b2..HEAD` | 0 | No leaks | `gitleaks-*.json` in the run root |
+| gitleaks 8.30.1 on the staged diff, the worktree and every branch commit | 0 | No leaks | `gitleaks-*.json` in the run root |
 | First per-test triage comparison, base `6cdc21b2` against `861cb154` | — | 251 tests passed on the base but not after. Causes: removed re-exports, the one-sided Sonar pin, the widened I12 roots, an outdated inventory binding, and the Parent gitlink not matching the tested Framework. All were fixed or withdrawn. | `triage-canon-base`, `triage-canon-after` |
 | Second per-test triage comparison in the same canonical layout, with the Parent gitlink set to the tested Framework commit | pending | Updated in this record when the run completes | `triage-v2-cb`, `triage-v2-ca` |
 
@@ -307,7 +311,7 @@ These items are follow-ups:
 - **Remaining stale modules.** The nightly run reports the stale on-demand
   modules this change does not repair. Each needs a repair or a deletion
   decision.
-- **Unused imports.** The 1,593 recorded unused imports remain. They can be
+- **Unused imports.** The 1,592 recorded unused imports remain. They can be
   removed per module once the module's readers are known; each removal must
   also shrink the baseline.
 - **F3.** These parts remain open:

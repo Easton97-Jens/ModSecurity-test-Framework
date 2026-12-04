@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | 20261204-01-test-health-on-demand-storage-lint |
 | UTC-Datum | 2026-12-04 |
-| Framework-Basisrevision | `6cdc21b25e06a3850e65b970afb3a2330d952e59` |
+| Framework-Basisrevision | `f5358b833045565d464bd222222f5225d0895f10` |
 | Issue oder Pull Request | Dieser Record erfasst lokale Vorbereitung vor PR-Delivery; aktueller PR-/CI-Status steht in GitHub und Abschlussbericht |
 | Lieferstand | Lokale Vorbereitungsvalidierung vor PR-Delivery; aktueller PR-/CI-Status steht in GitHub und Abschlussbericht |
 
@@ -208,7 +208,7 @@ als veraltet gestempelt.
   Einträgen der Basisliste, die nicht mehr vorkommen. `--update` entfernt nur
   Einträge. Nicht vertrauenswürdige Ruff-Ausgabe, ein Pfad außerhalb des
   Repositorys oder eine fehlerhafte Basisliste schlagen geschlossen fehl.
-- Die Basisliste verzeichnet 1.593 Funde, neun weniger als die Basis. Die
+- Die Basisliste verzeichnet 1.592 Funde, neun weniger als die Basis. Die
   reparierten Pfadverknüpfungen nutzen nun `source_path` und `test_root`, die
   ihre Module bisher ungenutzt importierten.
 - Acht Testmodule, deren `os`-Import durch die Speicheränderung ungenutzt
@@ -263,12 +263,16 @@ Generatoren des Repositorys aktualisiert.
 
 Die Prüfungen liefen im Framework-Task-Worktree mit laufprivatem `TMPDIR`,
 `RUNNER_TEMP`, Python-Cache und virtueller Umgebung unter der Codex-Laufwurzel.
-Die Parent-Revision war `017ba7ff`.
+Die Parent-Revision war `017ba7ff`. Die Triage-Vergleiche liefen auf der
+Framework-Basis `6cdc21b2`. Vor dem Push wurde der Branch auf `f5358b83`
+rebased, der nur #236 und #237 (Referenz der Connector-Konfiguration)
+ergänzt. Das generierte Archiv wurde neu erzeugt, und ein verzeichneter
+ungenutzter Import, den #237 nun nutzt, verließ die Basisliste.
 
 | Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
 | Gepinntes Ruff 0.17.4: `ruff check --select F821,F823 .` | 0 | Kein Fund in irgendeiner Python-Datei | `runs/fw-test-health-20261204` |
-| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <gepinntes ruff>` | 0 | 1.593 verzeichnet, keiner neu | Derselbe Lauf |
+| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <gepinntes ruff>` | 0 | 1.592 verzeichnet, keiner neu | Derselbe Lauf |
 | `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 21 Tests OK | Derselbe Lauf |
 | `python3 -m unittest discover -s tests/ci_security`, vor den letzten Workflow- und Ratschen-Änderungen | 1 | 453 von 454 Tests OK; `test_pathological_platform_is_rejected_in_linear_time` brauchte bei Last 20 1,4 s statt unter 1,0 s. Auf der unveränderten Basis scheitert er genauso. | `logs/ci-security-2.log`, `logs/ci-security-base.log` |
 | `python3 -m unittest` auf den acht Modulen, die die geänderten Workflows, die Ratsche und den Zeittest lesen, nach den letzten Änderungen | 0 | 205 Tests OK | `logs/ci-security-targeted.log` |
@@ -278,7 +282,7 @@ Die Parent-Revision war `017ba7ff`.
 | `HOME=/root make test-crs-provenance-contract` | 0 | 23 Tests OK | `logs/crs-provenance-homeroot.log` |
 | `make test-makefile-contract` | 0 | 3 Tests OK | `logs/makefile-contract.log` |
 | `git diff --check` | 0 | Keine Whitespace-Fehler | Derselbe Lauf |
-| gitleaks 8.30.1 auf gestagtem Diff, Arbeitsbaum und `6cdc21b2..HEAD` | 0 | Keine Funde | `gitleaks-*.json` in der Laufwurzel |
+| gitleaks 8.30.1 auf gestagtem Diff, Arbeitsbaum und jedem Branch-Commit | 0 | Keine Funde | `gitleaks-*.json` in der Laufwurzel |
 | Erster Triage-Vergleich pro Test, Basis `6cdc21b2` gegen `861cb154` | — | 251 Tests bestanden auf der Basis, danach nicht mehr. Ursachen: entfernte Re-Exporte, der einseitige Sonar-Pin, die erweiterten I12-Wurzeln, eine veraltete Inventarbindung und ein Parent-Gitlink, der nicht zum getesteten Framework passte. Alles wurde behoben oder zurückgenommen. | `triage-canon-base`, `triage-canon-after` |
 | Zweiter Triage-Vergleich pro Test im selben kanonischen Layout, mit Parent-Gitlink auf dem getesteten Framework-Commit | ausstehend | Wird in diesem Record nachgetragen, sobald der Lauf fertig ist | `triage-v2-cb`, `triage-v2-ca` |
 
@@ -325,7 +329,7 @@ Diese Punkte sind Folgearbeiten:
 - **Verbleibende veraltete Module.** Der nächtliche Lauf meldet die
   veralteten Abruf-Module, die diese Änderung nicht repariert. Jedes braucht
   eine Reparatur oder eine Löschentscheidung.
-- **Ungenutzte Importe.** Die 1.593 verzeichneten ungenutzten Importe
+- **Ungenutzte Importe.** Die 1.592 verzeichneten ungenutzten Importe
   bleiben. Sie können modulweise entfernt werden, sobald die Leser des Moduls
   bekannt sind; jede Entfernung muss auch die Basisliste verkleinern.
 - **F3.** Diese Teile bleiben offen:

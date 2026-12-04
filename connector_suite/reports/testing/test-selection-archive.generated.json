@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9212,
+  "on_demand_definition_count": 9213,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13917,6 +13917,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_recorded_findings_pass_and_new_ones_fail",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_fixed_findings_leave_the_baseline_and_update_only_shrinks",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_untrusted_ruff_output_or_baseline_fails_closed",
+        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_undecodable_baseline_fails_closed",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_repository_baseline_is_well_formed",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.CoverageSummaryStampTest.test_generated_summary_is_current_until_cases_change",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.CoverageSummaryStampTest.test_missing_or_hidden_stale_marker_is_rejected",
@@ -13928,7 +13929,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_writable_private_fallback_is_rejected"
       ],
       "source": "framework/tests/ci_security/test_test_health_tools.py",
-      "source_sha256": "0959c4420a9c31ad290bf2efb6d6a47a0c769f6233d69134c24ff16cd6a66260"
+      "source_sha256": "a7fbebadc0b2079e16ab4ee4bb298330a503a7fae48ac511e81082d9203e4675"
     },
     {
       "contains_selected_definitions": [],
