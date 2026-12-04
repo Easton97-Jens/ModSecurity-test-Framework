@@ -1,5 +1,5 @@
 """Pure adapter controls; unit observations are not native runtime evidence."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace

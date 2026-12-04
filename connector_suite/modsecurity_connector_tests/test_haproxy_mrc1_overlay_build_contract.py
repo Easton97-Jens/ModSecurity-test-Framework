@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Static contract checks for staging the shared HAProxy HTX MRC1 client."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 from pathlib import Path
 import subprocess

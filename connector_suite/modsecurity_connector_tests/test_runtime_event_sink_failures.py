@@ -5,7 +5,7 @@ GNU stdio cookies inject failures at the physical write boundary; only native
 audit/free callbacks are replaced. This is not a live adapter/transport matrix.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

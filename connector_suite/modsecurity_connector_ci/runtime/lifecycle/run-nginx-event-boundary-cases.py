@@ -2,6 +2,7 @@
 """Retain real phase1 callbacks for two fixed native event boundary contracts."""
 from modsecurity_test_framework.connector_context import load_source
 import copy
+import importlib.util
 import json
 from pathlib import Path
 import re

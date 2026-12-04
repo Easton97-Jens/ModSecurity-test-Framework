@@ -1,5 +1,6 @@
 """Controls for the real capture adapters and unknown terminal status."""
 from modsecurity_test_framework.connector_context import load_source
+import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.host_scenarios as HOST
+import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.prepare_native as NATIVE
 from modsecurity_connector_ci.runtime.lifecycle.i12.envoy.transport import terminal
 
 

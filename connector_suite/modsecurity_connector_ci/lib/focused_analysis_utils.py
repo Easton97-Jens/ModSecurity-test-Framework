@@ -3,14 +3,19 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source
 
 import argparse
+import sys
+import importlib.util
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from modsecurity_connector_ci.lib.generated_report_utils import GENERATED_ROOT, build_metadata, generated_json_text, generated_markdown_text, report_path_from_root, report_relpath, utc_now
+from modsecurity_connector_ci.lib.report_path_safety import read_text_file as read_text
+from modsecurity_connector_ci.lib.report_path_safety import read_json_file as read_json
 from modsecurity_connector_ci.lib.report_path_safety import add_report_roots, add_safe_roots, resolve_output_dir
 from modsecurity_connector_ci.lib.report_path_safety import safe_existing_file
+from modsecurity_connector_ci.lib.report_path_safety import write_json_file as write_json
 from modsecurity_connector_ci.lib.report_path_safety import write_text_file
 
 

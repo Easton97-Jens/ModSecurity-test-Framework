@@ -1,9 +1,11 @@
 """Closed sequence configuration and native-fixture authority tests."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
+import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest import mock

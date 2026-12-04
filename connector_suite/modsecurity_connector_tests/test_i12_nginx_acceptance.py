@@ -1,9 +1,10 @@
 """Actual immutable selection with synthetic raw/independent-review test evidence."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import copy
 from collections import Counter
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path

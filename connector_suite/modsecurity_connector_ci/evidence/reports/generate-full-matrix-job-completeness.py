@@ -6,13 +6,14 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
 
 # CI helpers are shared from ci/lib even when this file is executed directly.
 
 from typing import Any
 
 from modsecurity_connector_ci.lib.best_effort_evidence_readers import read_json_object as read_json, read_jsonl_objects as read_jsonl
-from modsecurity_connector_ci.lib.generated_report_utils import DATA_SOURCE_POLICY, GENERATED_REPORTS, build_metadata, generated_json_text, generated_markdown_text, git_sha, sha256_file, utc_now
+from modsecurity_connector_ci.lib.generated_report_utils import DATA_SOURCE_POLICY, GENERATED_REPORTS, build_metadata, generated_json_text, generated_markdown_text, git_sha, report_path, sha256_file, utc_now
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_paths
 from modsecurity_connector_ci.lib.verified_run_id import validate_verified_run_id
 from modsecurity_connector_ci.lib.verified_full_matrix_receipt import AggregateReceiptError, aggregate_receipt_path

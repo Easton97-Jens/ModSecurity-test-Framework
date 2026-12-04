@@ -8,12 +8,14 @@ not a successful remote gRPC completion. No shared ledger is written.
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 REPO = connector_root()

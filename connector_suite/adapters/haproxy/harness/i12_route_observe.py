@@ -4,9 +4,10 @@
 No host traffic, Root approval, oracle evaluation or lifecycle verdict is produced.
 Namespace image names resolve only through the explicitly supplied sealed spec.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path

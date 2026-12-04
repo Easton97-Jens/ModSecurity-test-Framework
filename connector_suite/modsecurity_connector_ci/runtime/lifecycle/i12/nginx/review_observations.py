@@ -4,11 +4,12 @@
 Root must separately review every proposed value and the effective oracle.
 Absent selected native transactions remain unknown, including host parser denies.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
 from dataclasses import dataclass
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath

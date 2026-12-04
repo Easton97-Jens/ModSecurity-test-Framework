@@ -1,5 +1,5 @@
 """Compile copied transport probes and exercise their real private file boundary."""
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import ctypes
 import errno
 import os

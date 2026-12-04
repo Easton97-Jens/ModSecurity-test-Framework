@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 
 from modsecurity_connector_ci.lib.runtime_path_utils import open_private_runtime_root

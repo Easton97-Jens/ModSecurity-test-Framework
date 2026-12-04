@@ -4,7 +4,7 @@ Mutate isolated source snapshots, not the working tree. These checks complement
 compiled decoder tests; they are not live host or engine evidence.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 from pathlib import Path
 import shutil

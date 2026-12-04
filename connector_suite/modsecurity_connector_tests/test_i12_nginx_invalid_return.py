@@ -3,7 +3,7 @@
 The in-translation-unit identity/SDK seams below are compile-time test seams.
 They do not add runtime guard overrides to the preload fixture or prove hosts.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 import json
 import os

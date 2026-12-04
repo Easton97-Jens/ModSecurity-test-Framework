@@ -8,7 +8,7 @@ is expected to be owned by the shell runner's process-group cleanup.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
 import http.server

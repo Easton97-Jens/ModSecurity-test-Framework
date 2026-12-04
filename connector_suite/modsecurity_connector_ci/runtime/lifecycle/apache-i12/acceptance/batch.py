@@ -6,12 +6,13 @@ native/host observers and process snapshots remain the physical producers.
 Unimplemented fault operations are explicitly distinguished from the principal
 normal-path transaction that can still be observed safely.
 """
-from modsecurity_test_framework.connector_context import load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
 import base64
 import errno
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path

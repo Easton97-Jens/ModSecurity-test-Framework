@@ -1,7 +1,7 @@
 """Exercise the NGINX case request command at its shell function boundary."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import hashlib
 import json

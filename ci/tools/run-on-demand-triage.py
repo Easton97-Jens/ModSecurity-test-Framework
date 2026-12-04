@@ -91,10 +91,13 @@ def is_on_demand_module(text: str) -> bool:
 
 
 def tracked_test_files(root: Path) -> list[str]:
-    completed = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--", "*test_*.py"],
-        capture_output=True, check=True,
-    )
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", "*test_*.py"],
+            capture_output=True, check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"cannot list the tracked test files of {root}: {error}") from error
     names = [item.decode() for item in completed.stdout.split(b"\0") if item]
     return sorted(name for name in names
                   if Path(name).name.startswith("test_")
@@ -103,9 +106,15 @@ def tracked_test_files(root: Path) -> list[str]:
 
 def discover(root: Path) -> list[str]:
     """Return the relative paths of every tracked, gated test module."""
-    return [relative for relative in tracked_test_files(root)
-            if is_on_demand_module((root / relative).read_text(encoding="utf-8",
-                                                                errors="replace"))]
+    modules = []
+    for relative in tracked_test_files(root):
+        try:
+            text = (root / relative).read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise SystemExit(f"cannot read {relative}: {error}") from error
+        if is_on_demand_module(text):
+            modules.append(relative)
+    return modules
 
 
 def import_module(relative: str) -> Any:
@@ -275,18 +284,21 @@ def run_module(index: int, relative: str, output: Path, timeout: int,
     work = output / "modules" / safe_leaf(module)
     work.mkdir(parents=True, exist_ok=True)
     # Short private temp roots keep Unix socket paths below the AF_UNIX limit.
+    # TMPDIR lies inside the storage root, as tools that accept only outputs
+    # below TEST_STORAGE_ROOT expect for temporary test directories.
     scratch = output / "t" / str(index)
     for name in ("tmp", "run"):
         (scratch / name).mkdir(parents=True, exist_ok=True)
     result_file = work / "result.json"
+    result_file.unlink(missing_ok=True)
     log_file = work / "output.log"
     env = dict(os.environ)
     env.update({
         "ON_DEMAND_TESTS": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
+        "TEST_STORAGE_ROOT": str(scratch),
         "TMPDIR": str(scratch / "tmp"),
         "RUNNER_TEMP": str(scratch / "run"),
-        "TEST_STORAGE_ROOT": str(scratch / "run"),
     })
     command = [python, "-P", str(Path(__file__).resolve()), "--child", relative,
                "--result", str(result_file)]
@@ -308,10 +320,11 @@ def run_module(index: int, relative: str, output: Path, timeout: int,
             child.wait()
     duration = round(time.monotonic() - started, 2)
     records: list[dict[str, Any]] = []
-    if status == "completed" and result_file.is_file():
-        records = json.loads(result_file.read_text(encoding="utf-8"))["records"]
-    elif status == "completed":
-        status = "crashed"
+    if status == "completed":
+        records = read_child_records(result_file)
+        if records is None:
+            status = "crashed"
+            records = []
     if status != "completed":
         records.append({
             "id": f"{module} ({status})", "outcome": status, "exception": "",
@@ -323,6 +336,18 @@ def run_module(index: int, relative: str, output: Path, timeout: int,
     return {"module": module, "path": relative, "status": status, "returncode": returncode,
             "duration_seconds": duration, "category": category, "records": records,
             "log": str(log_file.relative_to(output))}
+
+
+def read_child_records(result_file: Path) -> list[dict[str, Any]] | None:
+    """Return the child's records, or None when the file is missing or malformed."""
+    try:
+        records = json.loads(result_file.read_text(encoding="utf-8"))["records"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(records, list) or not all(
+            isinstance(record, dict) and record.get("category") in SEVERITY for record in records):
+        return None
+    return records
 
 
 def git_revision(root: str) -> str:
@@ -382,7 +407,10 @@ def checked_output(value: str) -> Path:
     for label, root in checkout_roots().items():
         if output == root or root in output.parents:
             raise SystemExit(f"--output must be outside the {label} checkout")
-    output.mkdir(parents=True, exist_ok=True)
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise SystemExit(f"cannot create --output {output}: {error}") from error
     return output
 
 
@@ -427,14 +455,18 @@ def main(argv: list[str] | None = None) -> int:
             enumerate(modules)))
     meta["finished"] = utc_now()
     summary = summarize(results, meta)
-    (output / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n",
-                                         encoding="utf-8")
     markdown = render_markdown(summary)
-    (output / "summary.md").write_text(markdown, encoding="utf-8")
-    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if step_summary:
-        with open(step_summary, "a", encoding="utf-8") as stream:
-            stream.write(markdown)
+    try:
+        (output / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n",
+                                             encoding="utf-8")
+        (output / "summary.md").write_text(markdown, encoding="utf-8")
+        step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if step_summary:
+            with open(step_summary, "a", encoding="utf-8") as stream:
+                stream.write(markdown)
+    except OSError as error:
+        print(f"cannot write the triage summary: {error}", file=sys.stderr)
+        return 2
     counts = summary["totals"]["test_categories"]
     print(" ".join(f"{name}={counts[name]}" for name in CATEGORIES))
     return 1 if any(counts[name] for name in fail_on) else 0

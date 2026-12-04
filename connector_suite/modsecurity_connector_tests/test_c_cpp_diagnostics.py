@@ -2,7 +2,7 @@
 """Contract tests for the local C17/C++17 diagnostics foundation."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

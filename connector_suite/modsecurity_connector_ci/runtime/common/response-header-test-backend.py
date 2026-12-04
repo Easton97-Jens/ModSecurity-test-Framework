@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
 
 
 from modsecurity_connector_ci.runtime.common.response_fixture_omission import validate_omitted_headers

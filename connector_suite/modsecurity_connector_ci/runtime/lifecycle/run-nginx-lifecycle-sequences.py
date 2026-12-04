@@ -18,6 +18,7 @@ from modsecurity_connector_ci.runtime.common.hostruntime_preflight import main a
 
 from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_client import capture_http11_wire, run_sequence
 from modsecurity_connector_ci.runtime.lifecycle.nginx_sequence_upstream import FramingUpstream, SynchronizedUpstream, TRANSPORT_BODY
+import importlib.util
 
 
 

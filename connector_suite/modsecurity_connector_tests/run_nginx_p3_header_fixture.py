@@ -9,11 +9,12 @@ Retained evidence contains only bounded state bits, lengths, and hashes.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
 import grp
 import hashlib
+import importlib.util
 import json
 import os
 import pwd

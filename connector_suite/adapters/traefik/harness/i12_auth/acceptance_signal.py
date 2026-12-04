@@ -2,6 +2,7 @@
 from modsecurity_test_framework.connector_context import load_source
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path

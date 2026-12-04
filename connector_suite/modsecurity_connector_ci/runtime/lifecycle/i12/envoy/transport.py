@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+import sys
 
 import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.evidence_io as evidence_io
 import modsecurity_connector_ci.runtime.lifecycle.i12.envoy.grpc_stream_observations as grpc_stream_observations

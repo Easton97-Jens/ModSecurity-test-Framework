@@ -1,7 +1,8 @@
 """Mutation controls for exact original membership and source-only proposals."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import copy
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path

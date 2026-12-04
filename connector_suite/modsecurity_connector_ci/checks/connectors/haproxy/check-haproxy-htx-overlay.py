@@ -5,7 +5,7 @@ The overlay is intentionally optional until a host runtime verifies it.  These
 checks prevent an apparently incremental implementation from regressing back
 to a buffered SPOE sample or from evaluating Phase 4 before HTTP EOS.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 from pathlib import Path

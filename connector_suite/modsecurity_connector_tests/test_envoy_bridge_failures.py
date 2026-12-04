@@ -5,7 +5,7 @@ The production translation unit and public C entry points are used unchanged.
 Only the Common runtime boundary is controlled to inject otherwise rare errors.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

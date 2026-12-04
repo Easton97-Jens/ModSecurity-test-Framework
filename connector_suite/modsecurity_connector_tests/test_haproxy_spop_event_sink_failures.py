@@ -5,7 +5,7 @@ controlled collaborators; this is compiled ownership/error evidence, not a live
 HAProxy host claim. The sink lives in a private 0700 temporary directory.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 

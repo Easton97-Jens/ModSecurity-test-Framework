@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write this Envoy task's EN/DE reports; never modify the shared I12 ledger."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import argparse
 import json
 import sys

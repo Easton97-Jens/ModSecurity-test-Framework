@@ -6,6 +6,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
+import sys
 
 # CI helpers are shared from ci/lib even when this file is executed directly.
 
@@ -14,7 +15,7 @@ from typing import Any
 from modsecurity_connector_ci.lib.case_metadata_utils import parse_case_document
 from modsecurity_connector_ci.lib.generated_report_utils import GENERATED_ROOT, build_metadata, current_verified_run_id, generated_json_text, generated_markdown_text, report_path_from_root, report_relpath
 from modsecurity_connector_ci.lib.focused_analysis_utils import read_json, read_text, upsert_marked_section, utc_now
-from modsecurity_connector_ci.lib.report_path_safety import add_report_roots, add_safe_roots, resolve_output_dir, safe_existing_file, write_text_file
+from modsecurity_connector_ci.lib.report_path_safety import add_report_roots, add_safe_roots, resolve_output_dir, safe_existing_file, write_json_file, write_text_file
 
 try:
     import yaml

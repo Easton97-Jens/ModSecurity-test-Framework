@@ -3,6 +3,7 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source
 
 import copy
+import importlib.util
 import os
 from pathlib import Path
 import re

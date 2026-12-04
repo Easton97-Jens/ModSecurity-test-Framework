@@ -6,7 +6,7 @@ mutations, with compiler/process commands proxied through RTK. This is native
 C and physical stdio evidence, independent of private HAProxy host evidence.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 
 import argparse
@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 

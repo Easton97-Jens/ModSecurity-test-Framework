@@ -1,6 +1,6 @@
 """Exercise checked ext_proc finalization with the complete productive C bridge."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

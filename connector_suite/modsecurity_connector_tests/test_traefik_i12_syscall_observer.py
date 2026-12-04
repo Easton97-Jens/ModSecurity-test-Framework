@@ -5,7 +5,7 @@ I12_SYSCALL_TEST_ROOT must name a fresh private directory owned by that UID.
 The synthetic child is the observer's own fixed executable, never a supplied
 command. These controls establish capture integrity, not I12 qualification.
 """
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import json
 import os
 from pathlib import Path

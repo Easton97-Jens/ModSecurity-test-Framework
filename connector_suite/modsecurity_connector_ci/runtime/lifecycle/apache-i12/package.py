@@ -8,6 +8,7 @@ an independent oracle evaluator or a host runner.
 from modsecurity_test_framework.connector_context import load_source
 import argparse
 import copy
+import importlib.util
 import json
 from pathlib import Path
 

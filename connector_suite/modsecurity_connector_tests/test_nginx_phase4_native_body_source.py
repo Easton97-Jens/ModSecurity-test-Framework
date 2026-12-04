@@ -3,7 +3,7 @@
 The fixtures exercise production orchestration and real Common serialization;
 they are not actual NGINX/Engine runtime or final artifact proof.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import json
 import os
 from pathlib import Path

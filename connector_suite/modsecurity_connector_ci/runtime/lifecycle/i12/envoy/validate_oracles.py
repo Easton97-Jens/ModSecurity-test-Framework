@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate Envoy source proposals without changing canonical oracle results."""
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import argparse
 import copy
 import hashlib

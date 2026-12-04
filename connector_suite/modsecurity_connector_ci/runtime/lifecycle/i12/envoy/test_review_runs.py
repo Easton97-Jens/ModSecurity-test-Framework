@@ -1,6 +1,7 @@
 """Controls for physical summaries; fixtures cannot qualify a hosted case."""
 from modsecurity_test_framework.connector_context import load_source
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import tempfile

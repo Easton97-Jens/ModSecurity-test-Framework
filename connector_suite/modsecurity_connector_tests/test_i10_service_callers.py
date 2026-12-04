@@ -4,7 +4,7 @@ Socket bytes and callback results are observed here, not live proxy transport.
 Mutation checks use external source copies and keep checkout assertions intact.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import os
 from pathlib import Path

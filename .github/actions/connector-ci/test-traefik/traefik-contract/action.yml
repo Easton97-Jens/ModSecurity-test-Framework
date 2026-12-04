@@ -45,9 +45,8 @@ runs:
       shell: bash -e {0}
       run: |
         set -eu
-        # The peer checks need root-owned ancestry, which RUNNER_TEMP below
-        # /home/runner lacks; mktemp creates a fresh unpredictable root child.
-        provenance_root=$(sudo mktemp -d /var/tmp/ModSecurity-conector-provenance.XXXXXX)
+        sudo mkdir -p /var/tmp/codex/ModSecurity-conector
+        provenance_root=$(sudo mktemp -d /var/tmp/codex/ModSecurity-conector/ci-provenance.XXXXXX)
         trap 'sudo rm -rf -- "$provenance_root"' EXIT
         sudo chmod 0755 "$provenance_root"
         sudo env RUNNER_TEMP="$provenance_root" \

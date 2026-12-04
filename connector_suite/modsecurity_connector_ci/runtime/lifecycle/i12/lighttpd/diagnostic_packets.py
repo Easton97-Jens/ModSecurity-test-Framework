@@ -7,11 +7,13 @@ the existing shared oracle and lifecycle validators can issue a verdict.
 from modsecurity_test_framework.connector_context import load_source
 import argparse
 from collections import Counter
+import importlib.util
 import hashlib
 import json
 from pathlib import Path
 import re
 from types import SimpleNamespace
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

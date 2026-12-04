@@ -10,6 +10,7 @@ from modsecurity_test_framework.connector_context import load_source
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,7 @@ import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

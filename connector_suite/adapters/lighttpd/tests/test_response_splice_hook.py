@@ -1,5 +1,5 @@
 """Compile the actual core patch: a body consumer must observe every entity byte."""
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import os

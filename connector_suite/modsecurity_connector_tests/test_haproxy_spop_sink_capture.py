@@ -1,6 +1,7 @@
 """Focused admission and receipt controls for the native SPOP capture helper."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import json
 import os

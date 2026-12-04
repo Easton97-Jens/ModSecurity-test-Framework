@@ -1,4 +1,5 @@
 from modsecurity_test_framework.connector_context import connector_root
+from pathlib import Path
 #!/usr/bin/env python3
 import sys
 root=connector_root()

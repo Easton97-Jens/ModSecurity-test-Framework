@@ -5,11 +5,12 @@ This module produces unsigned proposals, retaining every original contract.
 Root must review an explicit proposal and its sources before the unchanged
 shared reconciliation validator can accept it. Runtime observations are absent.
 """
-from modsecurity_test_framework.connector_context import source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import argparse
 import base64
 import copy
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 

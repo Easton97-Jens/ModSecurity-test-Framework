@@ -16,6 +16,7 @@ import os
 import re
 from pathlib import Path
 import stat
+import sys
 from typing import Any, Mapping
 
 from modsecurity_test_framework.result_identity import RESULT_BINDING_FIELDS, validate_result_binding, validate_request_observation
@@ -30,7 +31,7 @@ from modsecurity_connector_ci.runtime.lifecycle import nginx_native_collection a
 
 # Both producer collection and direct canonical finalization use this contract.
 from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import (
-    HOSTRUNTIME_PROFILES,
+    HOSTRUNTIME_DETAIL_FIELDS, HOSTRUNTIME_EVIDENCE_FIELDS, HOSTRUNTIME_PROFILES,
     _hostruntime_token, validate_hostruntime_source,
 )
 

@@ -5,9 +5,10 @@ Root review decision, bound to the exact candidate digest, original contract and
 fully assembled packet. This tool never writes a Root decision on the caller's
 behalf. Raw captures are retained even when dedicated producer receipts are absent.
 """
-from modsecurity_test_framework.connector_context import source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import argparse
 import copy
+import importlib.util
 import json
 import os
 from pathlib import Path

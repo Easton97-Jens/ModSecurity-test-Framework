@@ -1,5 +1,6 @@
 """Pure closed-dispatch/security checks; no NGINX process is started."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
+import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 from copy import deepcopy
 import json

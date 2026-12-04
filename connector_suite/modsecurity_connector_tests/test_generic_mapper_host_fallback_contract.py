@@ -1,9 +1,10 @@
 """Regression contract for the shared no-silent-host-fallback invariant."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import unittest
+from pathlib import Path
 
 
 ROOT = connector_root()

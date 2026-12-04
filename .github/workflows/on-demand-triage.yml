@@ -28,26 +28,9 @@ jobs:
       contents: read
     timeout-minutes: 180
     steps:
-      - name: Materialize the read-only Connector master
-        run: |
-          set -euo pipefail
-          connector_root="$GITHUB_WORKSPACE/connector"
-          git -c credential.helper= clone --depth=1 --no-tags \
-            https://github.com/Easton97-Jens/ModSecurity-conector.git "$connector_root"
-          test -z "$(git -C "$connector_root" status --porcelain --untracked-files=all)"
-          mkdir -p "$RUNNER_TEMP/connector-output"
-          {
-            echo "CONNECTOR_ROOT=$connector_root"
-            echo "CONNECTOR_REVISION=$(git -C "$connector_root" rev-parse HEAD)"
-            echo "CONNECTOR_TEST_OUTPUT_ROOT=$RUNNER_TEMP/connector-output"
-          } >> "$GITHUB_ENV"
-
-      # Many modules expect the canonical layout: the Framework at the
-      # Connector's submodule path. This run tests the Framework head there.
-      - name: Checkout the Framework at the Connector submodule path
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: connector/modules/ModSecurity-test-Framework
           fetch-depth: 1
           persist-credentials: false
           submodules: false
@@ -55,24 +38,43 @@ jobs:
       - name: Set up reviewed Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: connector/modules/ModSecurity-test-Framework/.python-version
+          python-version-file: ".python-version"
           check-latest: false
 
       - name: Install hash-locked CI dependency
-        working-directory: connector/modules/ModSecurity-test-Framework
         run: bash ci/tools/install-hash-locked-ci-dependencies.sh
 
+      # Many modules expect the canonical layout: the Framework at the
+      # Connector's submodule path. A detached worktree of this checkout puts
+      # the tested Framework head there without a second fetch.
+      - name: Materialize the read-only Connector master
+        run: |
+          set -euo pipefail
+          connector_root="$RUNNER_TEMP/connector"
+          framework_root="$connector_root/modules/ModSecurity-test-Framework"
+          git -c credential.helper= clone --depth=1 --no-tags \
+            https://github.com/Easton97-Jens/ModSecurity-conector.git "$connector_root"
+          test -z "$(git -C "$connector_root" status --porcelain --untracked-files=all)"
+          rmdir "$framework_root"
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$framework_root" HEAD
+          mkdir -p "$RUNNER_TEMP/connector-output"
+          {
+            echo "CONNECTOR_ROOT=$connector_root"
+            echo "CONNECTOR_REVISION=$(git -C "$connector_root" rev-parse HEAD)"
+            echo "CONNECTOR_TEST_OUTPUT_ROOT=$RUNNER_TEMP/connector-output"
+            echo "FRAMEWORK_ROOT=$framework_root"
+          } >> "$GITHUB_ENV"
+
       - name: Run every on-demand test module
-        working-directory: connector/modules/ModSecurity-test-Framework
         env:
           PYTHONNOUSERSITE: "1"
           PYTHONDONTWRITEBYTECODE: "1"
           CONNECTOR_TEST_PROFILE: h1
         run: |
           set -euo pipefail
-          framework_root="$CONNECTOR_ROOT/modules/ModSecurity-test-Framework"
-          export TEST_ROOT="$framework_root" FRAMEWORK_ROOT="$framework_root"
-          export PYTHONPATH="$framework_root:$framework_root/connector_suite"
+          cd "$FRAMEWORK_ROOT"
+          export TEST_ROOT="$FRAMEWORK_ROOT"
+          export PYTHONPATH="$FRAMEWORK_ROOT:$FRAMEWORK_ROOT/connector_suite"
           python3 -P ci/tools/run-on-demand-triage.py \
             --output "$RUNNER_TEMP/on-demand-triage" --jobs "$(nproc)" --timeout 900
 

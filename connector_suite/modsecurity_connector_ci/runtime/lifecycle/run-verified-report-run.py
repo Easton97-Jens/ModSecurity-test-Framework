@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from modsecurity_connector_ci.lib.best_effort_evidence_readers import read_json_object as read_json, read_jsonl_objects as read_jsonl
-from modsecurity_connector_ci.lib.generated_report_utils import DATA_SOURCE_POLICY, GENERATED_REPORTS, build_metadata, current_verified_run_id, generated_json_text, generated_markdown_text, git_sha, report_path, sha256_file, utc_now
+from modsecurity_connector_ci.lib.generated_report_utils import DATA_SOURCE_POLICY, GENERATED_REPORTS, build_metadata, current_verified_run_id, generated_json_text, generated_markdown_text, git_sha, report_path, report_relpath, sha256_file, utc_now
 from modsecurity_connector_ci.lib.runtime_path_utils import WORKER_BLOCKED_REASON, canonical_project_roots, ensure_safe_runtime_directory, ensure_safe_writable_runtime_paths, is_under_root_home, open_runtime_artifact_parent, read_runtime_artifact_text, require_regular_runtime_artifact, runtime_artifact_path, runtime_path_rows, verified_runtime_paths, write_runtime_artifact_text_atomic
 from modsecurity_connector_ci.lib.verified_run_id import VerifiedRunIdError, validate_verified_run_id
 from modsecurity_connector_ci.lib.verified_full_matrix_receipt import AggregateReceiptError, aggregate_receipt_path, full_matrix_aggregate_receipt_record, seal_full_matrix_aggregate_receipt_record, validate_full_matrix_aggregate_receipt

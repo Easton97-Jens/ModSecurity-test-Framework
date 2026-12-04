@@ -1,5 +1,5 @@
 """Fixture integrity tests; runtime qualification remains an independent step."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 import hashlib
 import ast

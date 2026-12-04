@@ -1,5 +1,5 @@
 """Execute the lifecycle's real directory boundary under a restrictive umask."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import os
 from pathlib import Path
 import stat

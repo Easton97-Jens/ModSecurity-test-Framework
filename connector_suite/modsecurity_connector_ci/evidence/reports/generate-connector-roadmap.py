@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+import sys
 
 # CI helpers are shared from ci/lib even when this file is executed directly.
 

@@ -3,7 +3,7 @@
 This adapter never reviews an oracle or assigns a qualifier verdict. Missing
 sources, malformed physical records and absent measurements remain explicit.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import argparse
 from collections import Counter
 from functools import partial

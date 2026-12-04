@@ -32,8 +32,9 @@ import re
 import shlex
 import stat
 import subprocess
+import sys
 import tempfile
-from typing import Any, Iterable, Mapping, Sequence, cast
+from typing import Any, Callable, Iterable, Mapping, Sequence, cast
 from urllib.parse import urlsplit, urlunsplit
 
 

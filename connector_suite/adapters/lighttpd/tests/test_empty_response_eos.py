@@ -5,7 +5,7 @@ exists. This preserves the original failing behavior instead of reproducing a
 desired implementation in the test. This is a core-bridge regression, not a
 claim that a hosted module lifecycle ran.
 """
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 import os
 from pathlib import Path

@@ -4,7 +4,7 @@ This checks native-result propagation and completion ordering, not a live NGINX
 host. File reads must return every requested byte; native append zero continues.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

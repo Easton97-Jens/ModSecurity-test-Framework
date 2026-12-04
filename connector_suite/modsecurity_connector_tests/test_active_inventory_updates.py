@@ -1,5 +1,5 @@
 """Maintenance may refresh source hashes without changing behavioral selection."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import copy
 import runpy
 from types import SimpleNamespace
@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 from unittest import mock
 

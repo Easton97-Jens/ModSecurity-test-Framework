@@ -8,6 +8,7 @@ from modsecurity_test_framework.connector_context import load_source
 import argparse
 import ctypes
 import hashlib
+import importlib.util
 import inspect
 import json
 import os

@@ -1,5 +1,5 @@
 """Mutation controls for exact-original packet qualification; no host verdicts."""
-from modsecurity_test_framework.connector_context import connector_root, test_root
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import copy
 import hashlib
 import json

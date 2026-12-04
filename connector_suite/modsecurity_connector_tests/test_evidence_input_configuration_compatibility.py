@@ -1,8 +1,9 @@
 """Explicit invocation evidence remains readable without trusting recorded paths."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path

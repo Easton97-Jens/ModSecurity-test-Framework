@@ -1,9 +1,10 @@
 """Coverage provenance fails closed before an incomplete report can be imported."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 from contextlib import redirect_stderr
+import importlib.util
 import hashlib
 import io
 import json

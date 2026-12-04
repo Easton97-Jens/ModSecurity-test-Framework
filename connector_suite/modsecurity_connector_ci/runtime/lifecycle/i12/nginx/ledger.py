@@ -6,10 +6,11 @@ request_identity (physical_request_path and transaction_id), and optionally
 effective_oracle (a review_record input for the unchanged central reconciler).
 This emitter validates evidence; it does not manufacture measurements or oracles.
 """
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
 import argparse
 import copy
+import importlib.util
 import json
 import os
 from pathlib import Path

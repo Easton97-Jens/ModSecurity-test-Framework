@@ -5,7 +5,7 @@ helpers use production code. Physical sink behavior is tested separately by
 runtime_event_sink_failures with the real serializer and stdio writer.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

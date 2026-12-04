@@ -4,7 +4,7 @@ Native void cleanup and NGINX host calls are controlled seams; this is a C17
 source-bound regression, not live process or runtime cleanup evidence.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

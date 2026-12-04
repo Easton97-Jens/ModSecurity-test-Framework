@@ -1,9 +1,10 @@
 """One genuine nonroot Apache POST/allow plus separate GET neighbor capture."""
-from modsecurity_test_framework.connector_context import load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 
 paths = load_tool('ci/runtime/lifecycle/apache-i12/paths.py')
 capture_process = load_tool('ci/runtime/lifecycle/apache-i12/process_capture.py').capture_process

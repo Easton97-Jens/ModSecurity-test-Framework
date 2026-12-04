@@ -1,5 +1,5 @@
 """HAProxy native redirect ownership and header-safety contract; no host claim."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import hashlib

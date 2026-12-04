@@ -1,5 +1,5 @@
 """Compile the real reset hook and reject synthetic EOS after a P3 intervention."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import os
 from pathlib import Path
 import subprocess

@@ -1,4 +1,5 @@
 """Contracts for the on-demand triage, the coverage stamp and the storage root."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -28,10 +29,34 @@ def load(name: str, relative: str):
     return module
 
 
+TRIAGE_SCRIPT = ROOT / "ci/tools/run-on-demand-triage.py"
 TRIAGE = load("on_demand_triage", "ci/tools/run-on-demand-triage.py")
 STAMP = load("coverage_summary_stamp", "ci/reporting/coverage_summary_stamp.py")
+UNUSED = load("check_unused_imports", "ci/checks/analysis/check-unused-imports.py")
 
-GATED_MODULE = '''import unittest
+STORE_MISSING = "configured external evidence storage is required"
+OUTSIDE_ROOTS = "evidence path outside approved storage/evidence roots"
+GIT_IDENTITY = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+}
+
+STUB_PYTHON = """#!/bin/sh
+for last; do :; done
+printf 'TEST_STORAGE_ROOT=%s\\nTMPDIR=%s\\n' "$TEST_STORAGE_ROOT" "$TMPDIR"
+case "$STUB_MODE" in
+  valid) printf '{"records": []}' > "$last" ;;
+  malformed) printf '{' > "$last" ;;
+esac
+"""
+
+FAKE_RUFF = """#!/bin/sh
+cat "$FAKE_RUFF_OUTPUT"
+"""
+
+GATED_MODULE = """import unittest
 
 
 class Sample(unittest.TestCase):
@@ -54,44 +79,53 @@ class Sample(unittest.TestCase):
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):
         return unittest.TestSuite()
-'''
+"""
 
 
 def git(root: Path, *arguments: str) -> str:
-    environment = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
-                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
-    return subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True,
-                          text=True, env=environment).stdout.strip()
+    environment = {**os.environ, **GIT_IDENTITY}
+    command = ["git", "-C", str(root), *arguments]
+    completed = subprocess.run(
+        command, check=True, capture_output=True, text=True, env=environment
+    )
+    return completed.stdout.strip()
 
 
 class OnDemandTriageTest(unittest.TestCase):
     def test_module_names_follow_the_documented_python_path(self) -> None:
-        self.assertEqual(
+        cases = [
+            ("connector_suite/modsecurity_connector_tests/test_x.py", "test_x"),
+            ("connector_suite/adapters/lighttpd/tests/test_y.py", "test_y"),
+            ("tests/ci_security/test_z.py", "test_z"),
+        ]
+        expected = [
             "modsecurity_connector_tests.test_x",
-            TRIAGE.module_name("connector_suite/modsecurity_connector_tests/test_x.py"))
-        self.assertEqual(
             "connector_suite.adapters.lighttpd.tests.test_y",
-            TRIAGE.module_name("connector_suite/adapters/lighttpd/tests/test_y.py"))
-        self.assertEqual("tests.ci_security.test_z", TRIAGE.module_name("tests/ci_security/test_z.py"))
+            "tests.ci_security.test_z",
+        ]
+        names = [TRIAGE.module_name(path) for path, _ in cases]
+        self.assertEqual(expected, names)
 
     def test_only_gated_modules_are_on_demand(self) -> None:
         self.assertTrue(TRIAGE.is_on_demand_module(GATED_MODULE))
         self.assertFalse(TRIAGE.is_on_demand_module("import unittest\n"))
 
     def test_classification_separates_environment_stale_and_failure(self) -> None:
-        classify = TRIAGE.classify
-        self.assertEqual("passed", classify("success", "", "", None))
-        self.assertEqual("environment_missing", classify("skip", "", "", None))
-        self.assertEqual("environment_missing", classify("error", "RuntimeError", "BLOCKED: no nginx", None))
-        self.assertEqual("environment_missing", classify("error", "FileNotFoundError", "no tool", None))
-        self.assertEqual("stale", classify("error", "FileNotFoundError", "gone", "connector:a.py"))
-        self.assertEqual("stale", classify("error", "UnboundLocalError", "x", None))
-        self.assertEqual("stale", classify("error", "ValueError", "substring not found", None))
-        self.assertEqual("failed", classify("failure", "AssertionError", "1 != 2", None))
-        self.assertEqual("environment_missing", classify(
-            "error", "RuntimeError", "configured external evidence storage is required", None))
-        self.assertEqual("environment_missing", classify(
-            "error", "ValueError", "evidence path outside approved storage/evidence roots", None))
+        cases = [
+            ("passed", "success", "", "", None),
+            ("environment_missing", "skip", "", "", None),
+            ("environment_missing", "error", "RuntimeError", "BLOCKED: no nginx", None),
+            ("environment_missing", "error", "FileNotFoundError", "no tool", None),
+            ("stale", "error", "FileNotFoundError", "gone", "connector:a.py"),
+            ("stale", "error", "UnboundLocalError", "x", None),
+            ("stale", "error", "ValueError", "substring not found", None),
+            ("failed", "failure", "AssertionError", "1 != 2", None),
+            ("environment_missing", "error", "RuntimeError", STORE_MISSING, None),
+            ("environment_missing", "error", "ValueError", OUTSIDE_ROOTS, None),
+        ]
+        for expected, *arguments in cases:
+            with self.subTest(arguments=arguments):
+                self.assertEqual(expected, TRIAGE.classify(*arguments))
 
     def test_run_sorts_every_test_of_a_gated_module(self) -> None:
         with tempfile.TemporaryDirectory(prefix="triage-root-") as temporary:
@@ -102,16 +136,19 @@ class OnDemandTriageTest(unittest.TestCase):
             git(root.parent, "init", "-q", str(root))
             git(root, "add", ".")
             output = Path(temporary) / "out"
-            environment = {**os.environ, "TEST_ROOT": str(root), "PYTHONPATH": str(root)}
+            paths = {"TEST_ROOT": str(root), "PYTHONPATH": str(root)}
+            environment = {**os.environ, **paths}
             environment.pop("CONNECTOR_ROOT", None)
+            command = [sys.executable, "-P", str(TRIAGE_SCRIPT)]
+            command += ["--output", str(output), "--jobs", "1", "--timeout", "120"]
             completed = subprocess.run(
-                [sys.executable, "-P", str(ROOT / "ci/tools/run-on-demand-triage.py"),
-                 "--output", str(output), "--jobs", "1", "--timeout", "120"],
-                env=environment, capture_output=True, text=True, check=False)
-            self.assertEqual(1, completed.returncode, completed.stdout + completed.stderr)
+                command, env=environment, capture_output=True, text=True, check=False
+            )
+            details = completed.stdout + completed.stderr
+            self.assertEqual(1, completed.returncode, details)
             summary = json.loads((output / "summary.json").read_text())
-            self.assertEqual({"passed": 1, "environment_missing": 1, "stale": 2, "failed": 1},
-                             summary["totals"]["test_categories"])
+            expected = {"passed": 1, "environment_missing": 1, "stale": 2, "failed": 1}
+            self.assertEqual(expected, summary["totals"]["test_categories"])
             self.assertEqual("failed", summary["modules"][0]["category"])
             self.assertIn("## stale (2)", (output / "summary.md").read_text())
 
@@ -120,14 +157,127 @@ class OnDemandTriageTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 TRIAGE.checked_output(str(ROOT / "triage-output"))
 
+    def test_child_records_must_be_a_valid_list(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="triage-records-") as temporary:
+            result = Path(temporary) / "result.json"
+            self.assertIsNone(TRIAGE.read_child_records(result))
+            invalid = [
+                "{",
+                "[]",
+                '{"records": {}}',
+                '{"records": [{"category": "odd"}]}',
+            ]
+            for text in invalid:
+                with self.subTest(text=text):
+                    result.write_text(text)
+                    self.assertIsNone(TRIAGE.read_child_records(result))
+            result.write_text('{"records": [{"category": "passed"}]}')
+            records = TRIAGE.read_child_records(result)
+            self.assertEqual([{"category": "passed"}], records)
+
+    def run_stub(self, mode: str, stale_result: bool = False) -> tuple[dict, str]:
+        temporary = tempfile.TemporaryDirectory(prefix="triage-stub-")
+        self.addCleanup(temporary.cleanup)
+        output = Path(temporary.name) / "out"
+        stub = Path(temporary.name) / "python"
+        stub.write_text(STUB_PYTHON)
+        stub.chmod(0o700)
+        module = "tests/test_sample.py"
+        if stale_result:
+            leaf = TRIAGE.safe_leaf(TRIAGE.module_name(module))
+            work = output / "modules" / leaf
+            work.mkdir(parents=True)
+            (work / "result.json").write_text('{"records": [{"category": "passed"}]}')
+        with mock.patch.dict(os.environ, {"STUB_MODE": mode}):
+            result = TRIAGE.run_module(0, module, output, 60, str(stub))
+        return result, (output / result["log"]).read_text()
+
+    def test_child_temporary_directory_lies_inside_the_storage_root(self) -> None:
+        result, log = self.run_stub("valid")
+        self.assertEqual("completed", result["status"])
+        values = dict(line.split("=", 1) for line in log.splitlines())
+        storage_root = Path(values["TEST_STORAGE_ROOT"])
+        self.assertIn(storage_root, Path(values["TMPDIR"]).parents)
+
+    def test_malformed_or_stale_child_result_counts_as_a_crash(self) -> None:
+        for mode, stale in (("malformed", False), ("none", True)):
+            with self.subTest(mode=mode):
+                result, _ = self.run_stub(mode, stale_result=stale)
+                self.assertEqual("crashed", result["status"])
+                self.assertEqual("failed", result["category"])
+
+
+class UnusedImportRatchetTest(unittest.TestCase):
+    def run_check(self, findings: list, baseline: dict | None, *extra: str):
+        temporary = tempfile.TemporaryDirectory(prefix="unused-imports-")
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name).resolve()
+        ruff = root / "ruff"
+        ruff.write_text(FAKE_RUFF)
+        ruff.chmod(0o700)
+        output = root / "ruff.json"
+        for finding in findings:
+            finding["filename"] = str(root / finding["filename"])
+        output.write_text(json.dumps(findings))
+        baseline_path = root / "baseline.json"
+        if baseline is not None:
+            baseline_path.write_text(json.dumps(baseline))
+        arguments = ["--ruff", str(ruff), "--repo-root", str(root)]
+        arguments += ["--baseline", str(baseline_path), *extra]
+        with mock.patch.dict(os.environ, {"FAKE_RUFF_OUTPUT": str(output)}):
+            code = UNUSED.main(arguments)
+        return code, baseline_path
+
+    @staticmethod
+    def finding(path: str, name: str) -> dict:
+        message = f"`{name}` imported but unused"
+        return {"code": "F401", "filename": path, "message": message}
+
+    @staticmethod
+    def baseline(files: dict) -> dict:
+        return {"schema_version": 1, "rule": "F401", "files": files}
+
+    def test_recorded_findings_pass_and_new_ones_fail(self) -> None:
+        recorded = self.baseline({"a.py": {"os": 1}})
+        known = [self.finding("a.py", "os")]
+        self.assertEqual(0, self.run_check(known, recorded)[0])
+        other_name = [self.finding("a.py", "os"), self.finding("a.py", "sys")]
+        self.assertEqual(1, self.run_check(other_name, recorded)[0])
+        repeated = [self.finding("a.py", "os"), self.finding("a.py", "os")]
+        self.assertEqual(1, self.run_check(repeated, recorded)[0])
+
+    def test_fixed_findings_leave_the_baseline_and_update_only_shrinks(self) -> None:
+        recorded = self.baseline({"a.py": {"os": 1}, "b.py": {"re": 1}})
+        self.assertEqual(1, self.run_check([self.finding("a.py", "os")], recorded)[0])
+        findings = [self.finding("a.py", "os"), self.finding("c.py", "json")]
+        code, path = self.run_check(findings, recorded, "--update")
+        self.assertEqual(1, code)
+        self.assertEqual({"a.py": {"os": 1}}, json.loads(path.read_text())["files"])
+
+    def test_untrusted_ruff_output_or_baseline_fails_closed(self) -> None:
+        empty = self.baseline({})
+        foreign = [{"code": "E501", "filename": "a.py", "message": "x"}]
+        self.assertEqual(2, self.run_check(foreign, empty)[0])
+        outside = [self.finding("../outside.py", "os")]
+        self.assertEqual(2, self.run_check(outside, empty)[0])
+        self.assertEqual(2, self.run_check([], None)[0])
+        zero = self.baseline({"a.py": {"os": 0}})
+        self.assertEqual(2, self.run_check([], zero)[0])
+
+    def test_repository_baseline_is_well_formed(self) -> None:
+        recorded = UNUSED.load_baseline(UNUSED.BASELINE)
+        self.assertGreater(sum(recorded.values()), 0)
+
 
 class CoverageSummaryStampTest(unittest.TestCase):
     def make_repository(self, temporary: str) -> Path:
         root = Path(temporary) / "repo"
         (root / "tests/cases").mkdir(parents=True)
         (root / "tests/cases/a.yaml").write_text("id: a\n")
-        (root / STAMP.SUMMARIES[0]).write_text("Generated file - do not edit manually.\n\n# Summary\n")
-        (root / STAMP.SUMMARIES[1]).write_text("Generierte Datei – nicht manuell bearbeiten.\n\n# Übersicht\n")
+        english = "Generated file - do not edit manually.\n\n# Summary\n"
+        german = "Generierte Datei – nicht manuell bearbeiten.\n\n# Übersicht\n"
+        (root / STAMP.SUMMARIES[0]).write_text(english)
+        (root / STAMP.SUMMARIES[1]).write_text(german)
         git(root.parent, "init", "-q", str(root))
         git(root, "add", ".")
         git(root, "commit", "-q", "-m", "initial")
@@ -141,7 +291,8 @@ class CoverageSummaryStampTest(unittest.TestCase):
             english = (root / STAMP.SUMMARIES[0]).read_text()
             self.assertIn("status=current", english)
             self.assertIn("**current**", english)
-            self.assertIn("status=stale", (root / STAMP.SUMMARIES[1]).read_text())
+            german = (root / STAMP.SUMMARIES[1]).read_text()
+            self.assertIn("status=stale", german)
             STAMP.stamp_generated(root)
             self.assertEqual(english, (root / STAMP.SUMMARIES[0]).read_text())
 
@@ -174,45 +325,53 @@ class StorageRootTest(unittest.TestCase):
     def test_explicit_root_wins_over_runner_temp(self) -> None:
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
             explicit = Path(temporary) / "explicit"
-            with mock.patch.dict(os.environ, {"TEST_STORAGE_ROOT": str(explicit),
-                                              "RUNNER_TEMP": str(Path(temporary) / "runner")}):
+            runner = Path(temporary) / "runner"
+            values = {"TEST_STORAGE_ROOT": str(explicit), "RUNNER_TEMP": str(runner)}
+            with mock.patch.dict(os.environ, values):
                 self.assertEqual(explicit / "tmp", storage.storage_root("tmp"))
                 self.assertTrue((explicit / "tmp").is_dir())
 
     def test_runner_temp_is_the_default_and_home_is_ignored(self) -> None:
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
-            environment = {"RUNNER_TEMP": temporary, "HOME": "/root"}
-            with mock.patch.dict(os.environ, environment, clear=True):
-                self.assertEqual(Path(temporary), storage.storage_root(create=False))
+            values = {"RUNNER_TEMP": temporary, "HOME": "/root"}
+            with mock.patch.dict(os.environ, values, clear=True):
+                selected = storage.storage_root(create=False)
+            self.assertEqual(Path(temporary), selected)
 
     def test_private_fallback_lives_below_tmpdir(self) -> None:
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
-            with mock.patch.dict(os.environ, {"TMPDIR": temporary, "HOME": "/root"}, clear=True), \
-                    mock.patch.object(storage.tempfile, "tempdir", None):
-                root = storage.storage_root()
-            self.assertEqual(Path(temporary) / f"ModSecurity-conector-tests-{os.geteuid()}", root)
+            values = {"TMPDIR": temporary, "HOME": "/root"}
+            with mock.patch.dict(os.environ, values, clear=True):
+                with mock.patch.object(storage.tempfile, "tempdir", None):
+                    root = storage.storage_root()
+            leaf = f"ModSecurity-conector-tests-{os.geteuid()}"
+            self.assertEqual(Path(temporary) / leaf, root)
             self.assertEqual(0o700, root.stat().st_mode & 0o777)
 
     def test_unsafe_roots_and_components_are_rejected(self) -> None:
         for value in ("relative/path", "/tmp", "/", "/root", "/var/tmp/../etc"):
-            with self.subTest(value=value), mock.patch.dict(os.environ, {"TEST_STORAGE_ROOT": value}):
+            values = {"TEST_STORAGE_ROOT": value}
+            with self.subTest(value=value), mock.patch.dict(os.environ, values):
                 with self.assertRaises(storage.StorageError):
                     storage.storage_root(create=False)
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
-            with mock.patch.dict(os.environ, {"TEST_STORAGE_ROOT": temporary}):
+            values = {"TEST_STORAGE_ROOT": temporary}
+            with mock.patch.dict(os.environ, values):
                 for parts in (("..", "escape"), ("/etc",)):
-                    with self.subTest(parts=parts), self.assertRaises(storage.StorageError):
-                        storage.storage_root(*parts, create=False)
+                    with self.subTest(parts=parts):
+                        with self.assertRaises(storage.StorageError):
+                            storage.storage_root(*parts, create=False)
 
     def test_writable_private_fallback_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
             leaf = Path(temporary) / f"ModSecurity-conector-tests-{os.geteuid()}"
             leaf.mkdir()
             leaf.chmod(0o777)
-            with mock.patch.dict(os.environ, {"TMPDIR": temporary}, clear=True), \
-                    mock.patch.object(storage.tempfile, "tempdir", None):
-                with self.assertRaises(storage.StorageError):
-                    storage.storage_root()
+            values = {"TMPDIR": temporary}
+            with mock.patch.dict(os.environ, values, clear=True):
+                with mock.patch.object(storage.tempfile, "tempdir", None):
+                    with self.assertRaises(storage.StorageError):
+                        storage.storage_root()
 
 
 if __name__ == "__main__":

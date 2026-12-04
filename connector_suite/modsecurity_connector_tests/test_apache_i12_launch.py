@@ -1,5 +1,5 @@
 """Failure-path checks for the Apache-only lifecycle launch receipt."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.storage import storage_root
 import ast
 import hashlib

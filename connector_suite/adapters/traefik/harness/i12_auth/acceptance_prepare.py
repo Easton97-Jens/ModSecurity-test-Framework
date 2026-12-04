@@ -4,9 +4,11 @@ import argparse
 import ast
 import difflib
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import shutil
+import sys
 
 DRIVER_FILE = 'driver.py'
 PREPARATION_RECEIPT = 'acceptance-preparation.json'

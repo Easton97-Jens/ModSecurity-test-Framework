@@ -1,6 +1,7 @@
 """Protect disposable source and identity boundaries of diagnostic injections."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import tempfile

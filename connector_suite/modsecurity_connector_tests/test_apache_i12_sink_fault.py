@@ -5,7 +5,7 @@ the loadable library, driver, command receipts and actual native observations.
 These controls do not constitute a running Apache lifecycle test.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import errno
 import hashlib

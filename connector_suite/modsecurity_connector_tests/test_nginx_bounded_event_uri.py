@@ -4,7 +4,7 @@ Only the final file-descriptor write and NGX logging are controlled seams.
 The Common serializer is not relaxed; other oversized fields must still fail.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

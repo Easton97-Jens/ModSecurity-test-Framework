@@ -3,9 +3,11 @@ from modsecurity_test_framework.connector_context import load_source
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

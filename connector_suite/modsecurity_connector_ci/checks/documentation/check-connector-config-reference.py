@@ -14,6 +14,7 @@ from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_test_framework.connector_context import load_source
 
 import argparse
+import importlib.util
 import json
 import re
 import sys

@@ -1,5 +1,5 @@
 """Pure E-adapter controls; no native host or listener is started."""
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import json

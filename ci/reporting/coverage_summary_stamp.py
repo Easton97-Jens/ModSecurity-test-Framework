@@ -111,7 +111,10 @@ def mark_stale(root: Path, summaries: tuple[str, ...] = SUMMARIES) -> None:
         if match:
             revision, tree, generated = match["revision"], match["tree"], match["generated"]
         else:
-            revision, generated = git(root, "log", "-1", "--format=%H %cs", "--", relative).split()
+            history = git(root, "log", "-1", "--format=%H %cs", "--", relative).split()
+            if len(history) != 2:
+                raise ValueError(f"{relative} has no commit to take its generation revision from")
+            revision, generated = history
             tree = git(root, "rev-parse", "--verify", f"{revision}:{CASES_DIRECTORY}")
         stamp_summary(root, relative, revision, tree, generated, "stale")
 

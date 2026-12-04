@@ -40,7 +40,7 @@ HELD_CASES = ("phase4_safe", "phase4_off", STRICT_CASE, "client_cancel", "upstre
 ROLES = (("peer", 1), ("target", 3), ("followup", 5))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from tests.runners.native_h2_probe import WireClient, frame
+from tests.runners.native_h2_probe import WireClient, frame, hpack_string, request_headers
 
 
 def require(condition: bool, message: str) -> None:

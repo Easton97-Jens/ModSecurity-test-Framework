@@ -1,9 +1,10 @@
 """Contracts for the separately built native NGINX P3-header fixture."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import ast
+from pathlib import Path
 import unittest
 
 

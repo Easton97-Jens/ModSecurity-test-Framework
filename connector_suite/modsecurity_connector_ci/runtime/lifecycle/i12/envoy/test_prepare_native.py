@@ -1,5 +1,5 @@
 """Current-base observer adapter controls against the original capture registry."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import copy
 import io
 import json

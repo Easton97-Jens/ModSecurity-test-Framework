@@ -1,8 +1,9 @@
 """Backend fixture wire regressions; these are not Apache lifecycle evidence."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 import base64
 import hashlib
+import importlib.util
 import io
 import multiprocessing
 from pathlib import Path

@@ -1,8 +1,9 @@
 """Packaging must preserve original/null contracts and reject invented PASS."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_test_framework.storage import storage_root
 
 import copy
+import importlib.util
 import json
 from pathlib import Path
 import tempfile

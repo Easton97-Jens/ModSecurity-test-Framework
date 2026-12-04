@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Enforce Apache/Common SDK structure-level adoption without runtime claims."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from pathlib import Path
 import re
 import sys

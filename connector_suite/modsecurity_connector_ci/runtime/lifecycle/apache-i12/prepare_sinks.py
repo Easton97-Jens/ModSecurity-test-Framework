@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Prepare five sealed native Apache sink cases; root launches the existing controller."""
-from modsecurity_test_framework.connector_context import load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import argparse
 import hashlib
 import json
+import sys
+import os
 from pathlib import Path
 import shutil
 

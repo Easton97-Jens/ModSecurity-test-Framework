@@ -1,7 +1,8 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import importlib.util
+from pathlib import Path
 import re
 import unittest
 from modsecurity_test_framework.workflow_sources import read_connector_workflow

@@ -5,7 +5,7 @@ intervention dispatch are controlled seams. This characterizes the extraction,
 including PCRE/phase brackets; it is not a live server or transport test.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import json
 import os

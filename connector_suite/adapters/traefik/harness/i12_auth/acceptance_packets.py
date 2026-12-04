@@ -4,11 +4,14 @@ This module makes no verdict, oracle correction, absence approval or lifecycle
 qualification. Missing measurements remain null. Allocation scopes are selected
 by the actual target client's measured monotonic window, never by a guessed ID.
 """
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import argparse
 from collections import Counter
+import importlib.util
 import json
+import hashlib
 from pathlib import Path
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

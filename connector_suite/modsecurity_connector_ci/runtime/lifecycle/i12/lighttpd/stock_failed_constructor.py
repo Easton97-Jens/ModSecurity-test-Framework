@@ -9,6 +9,7 @@ from pathlib import Path
 
 from modsecurity_connector_ci.runtime.lifecycle.i12.lighttpd.stock_packet import lines, read, reference, selected_scope
 from modsecurity_connector_ci.runtime.lifecycle.i12.lighttpd.stock_qualification import EXTERNAL
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

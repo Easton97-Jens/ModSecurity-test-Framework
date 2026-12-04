@@ -1,5 +1,6 @@
 """Bounded identity/overlay tests; no second native build or host claim."""
-from modsecurity_test_framework.connector_context import connector_root, load_source, source_path
+import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import json
 import os
 from pathlib import Path

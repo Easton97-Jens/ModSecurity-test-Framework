@@ -1,5 +1,5 @@
 """The I12 wire observer must reject incomplete evidence instead of guessing."""
-from modsecurity_test_framework.connector_context import source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 import importlib.util
 import hashlib

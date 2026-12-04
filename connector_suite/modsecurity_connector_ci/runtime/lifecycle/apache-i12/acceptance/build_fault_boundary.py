@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build test-only Apache fault callbacks; never modify productive source."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 import argparse
 import hashlib
 import json

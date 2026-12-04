@@ -1,5 +1,6 @@
 """Real loopback HTTP controls for the Apache case request driver."""
-from modsecurity_test_framework.connector_context import connector_root, source_path
+from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import unittest
 
