@@ -5,6 +5,8 @@ on:
     branches:
       - master
     paths:
+      - "**/*.py"
+      - "ci/checks/analysis/unused-imports.baseline.json"
       - "ci/checks/security/**"
       - "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"
       - "ci/tools/run-five-connectors-with-crs-no-mrts.py"
@@ -24,6 +26,8 @@ on:
       - "requirements-ci.lock"
   pull_request:
     paths:
+      - "**/*.py"
+      - "ci/checks/analysis/unused-imports.baseline.json"
       - "ci/checks/security/**"
       - "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"
       - "ci/tools/run-five-connectors-with-crs-no-mrts.py"

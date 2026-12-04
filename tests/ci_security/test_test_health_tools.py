@@ -264,6 +264,13 @@ class UnusedImportRatchetTest(unittest.TestCase):
         zero = self.baseline({"a.py": {"os": 0}})
         self.assertEqual(2, self.run_check([], zero)[0])
 
+    def test_undecodable_baseline_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="unused-baseline-") as temporary:
+            path = Path(temporary) / "baseline.json"
+            path.write_bytes(b"\xff\xfe")
+            with self.assertRaises(UNUSED.CheckError):
+                UNUSED.load_baseline(path)
+
     def test_repository_baseline_is_well_formed(self) -> None:
         recorded = UNUSED.load_baseline(UNUSED.BASELINE)
         self.assertGreater(sum(recorded.values()), 0)

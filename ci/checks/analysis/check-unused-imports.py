@@ -30,6 +30,7 @@ BASELINE = Path(__file__).resolve().with_name("unused-imports.baseline.json")
 SCHEMA_VERSION = 1
 RULE = "F401"
 IMPORTED_NAME = re.compile(r"`([^`]+)`")
+RUFF_TIMEOUT_SECONDS = 600
 
 
 class CheckError(Exception):
@@ -38,10 +39,14 @@ class CheckError(Exception):
 
 def ruff_findings(ruff: str, root: Path) -> Counter[tuple[str, str]]:
     """Return how often each (relative path, imported name) is unused."""
-    completed = subprocess.run(
-        [ruff, "check", "--select", RULE, "--output-format", "json", "--exit-zero", "."],
-        cwd=root, capture_output=True, text=True, check=False,
-    )
+    try:
+        completed = subprocess.run(
+            [ruff, "check", "--select", RULE, "--output-format", "json", "--exit-zero", "."],
+            cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, timeout=RUFF_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise CheckError(f"ruff did not finish within {RUFF_TIMEOUT_SECONDS} seconds") from error
     if completed.returncode != 0:
         raise CheckError(f"ruff exited with {completed.returncode}: {completed.stderr.strip()[:500]}")
     try:
@@ -71,7 +76,7 @@ def ruff_findings(ruff: str, root: Path) -> Counter[tuple[str, str]]:
 def load_baseline(path: Path) -> Counter[tuple[str, str]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:
         raise CheckError(f"cannot read baseline {path}: {error}") from error
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION \
             or data.get("rule") != RULE or not isinstance(data.get("files"), dict):

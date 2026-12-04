@@ -139,6 +139,34 @@ Ausführungsselektor. Benannte Spezialisteneinstiege verlangen zusätzlich
 `ON_DEMAND_TESTS=1`. Breite Kampagnen benötigen ihren eigenen aktuellen Umfang
 und ihre Voraussetzungen.
 
+### Triage der Abruf-Tests
+
+Module hinter `ON_DEMAND_TESTS` laufen nie in der Standard-Suite mit 100 Fällen
+und können deshalb unbemerkt kaputtgehen. `make test-on-demand-triage` führt
+jedes dieser Module einmal aus, jedes in einem eigenen Kindprozess mit Timeout,
+und schreibt `summary.json` und `summary.md` unter `ON_DEMAND_TRIAGE_OUTPUT`
+(Standard `TEST_STORAGE_ROOT/on-demand-triage`). Es braucht `CONNECTOR_ROOT` und
+`CONNECTOR_REVISION`; viele Module erwarten zudem das Framework unter dem Pfad
+`modules/ModSecurity-test-Framework` des Connectors. Jeder Kindprozess erhält
+eine eigene `TEST_STORAGE_ROOT` mit `TMPDIR` und `RUNNER_TEMP` darin, weil
+Werkzeuge, die Ausgaben nur unterhalb der Speicherwurzel annehmen, auch
+temporäre Testverzeichnisse prüfen. Jeder Test wird so eingeordnet:
+
+| Kategorie | Bedeutung | Nächster Schritt |
+| --- | --- | --- |
+| `passed` | Der Test lief und war erfolgreich. | Keiner. |
+| `environment_missing` | Übersprungen, `BLOCKED`/`NOT_EXECUTABLE`, oder auf diesem Host fehlt ein Werkzeug, ein Recht, eine historische I12-Evidenzwurzel oder ein Pfad außerhalb beider Checkouts. | Voraussetzung bereitstellen, wo der Test zählt. |
+| `stale` | Ein Import, ein Name, ein Quelltext oder eine Datei in einem der Checkouts existiert nicht mehr. | Test gegen die aktuelle Quelle reparieren oder löschen. |
+| `failed` | Jeder andere Fehler, ein Assertion-Fehler, ein Timeout oder ein abgestürzter Kindprozess. | Untersuchen; das kann eine echte Regression sein. |
+
+Der geplante Workflow `on-demand-triage.yml` führt denselben Runner nachts gegen
+beide master-Stände aus: Er klont den Connector-master, hängt den
+Framework-Checkout als losgelösten Worktree am Submodulpfad ein und lädt danach
+die Zusammenfassung hoch. Der Lauf dient der
+Triage: Er blockiert keinen Pull Request, gehört nicht zur Standard-Suite, und
+ein Eintrag `passed` ist kein Runtime-Nachweis. `ON_DEMAND_TRIAGE_JOBS` begrenzt
+die parallelen Kindprozesse.
+
 ## Ergebnisintegrität und hostspezifische Verträge
 
 Live-Nachweise binden Lauf, Fall, Request und Quellrevision. Hostnachweise
