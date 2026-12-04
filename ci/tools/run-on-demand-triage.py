@@ -42,6 +42,7 @@ from typing import Any
 import unittest
 
 
+FRAMEWORK = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = 1
 GATE_MARKER = 'environ.get("ON_DEMAND_TESTS") != "1"'
 LOAD_TESTS_MARKER = "def load_tests("
@@ -278,14 +279,37 @@ def safe_leaf(module: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", module)[:180]
 
 
+def shared_storage_root(output: Path) -> Path:
+    """Return the validated storage root that every child shares.
+
+    Children keep the storage root a run outside the triage would use instead
+    of a longer per-child one: tests bind Unix sockets below it, and the
+    socket path limit leaves no room for a longer root. ``output`` must lie
+    inside the root so that each child's private ``TMPDIR`` does too.
+    """
+    path = FRAMEWORK / "modsecurity_test_framework" / "storage.py"
+    spec = importlib.util.spec_from_file_location("_on_demand_triage_storage", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"cannot load {path}")
+    storage = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(storage)
+        selected = storage.storage_root().resolve(strict=True)
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"cannot select the storage root: {error}") from error
+    if output != selected and selected not in output.parents:
+        raise SystemExit(f"--output must lie inside the storage root {selected}")
+    return selected
+
+
 def run_module(index: int, relative: str, output: Path, timeout: int,
-               python: str) -> dict[str, Any]:
+               python: str, storage: Path) -> dict[str, Any]:
     module = module_name(relative)
     work = output / "modules" / safe_leaf(module)
     work.mkdir(parents=True, exist_ok=True)
-    # Short private temp roots keep Unix socket paths below the AF_UNIX limit.
-    # TMPDIR lies inside the storage root, as tools that accept only outputs
-    # below TEST_STORAGE_ROOT expect for temporary test directories.
+    # Each child gets its own TMPDIR and RUNNER_TEMP inside the shared storage
+    # root, as tools that accept only outputs below TEST_STORAGE_ROOT expect
+    # for temporary test directories.
     scratch = output / "t" / str(index)
     for name in ("tmp", "run"):
         (scratch / name).mkdir(parents=True, exist_ok=True)
@@ -296,7 +320,7 @@ def run_module(index: int, relative: str, output: Path, timeout: int,
     env.update({
         "ON_DEMAND_TESTS": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
-        "TEST_STORAGE_ROOT": str(scratch),
+        "TEST_STORAGE_ROOT": str(storage),
         "TMPDIR": str(scratch / "tmp"),
         "RUNNER_TEMP": str(scratch / "run"),
     })
@@ -446,12 +470,14 @@ def main(argv: list[str] | None = None) -> int:
     if not fail_on <= set(CATEGORIES):
         raise SystemExit(f"--fail-on accepts only {', '.join(CATEGORIES)}")
     output = checked_output(arguments.output)
+    storage = shared_storage_root(output)
     meta = {"started": utc_now(),
             "framework_revision": git_revision(str(root)),
             "connector_revision": git_revision(os.environ.get("CONNECTOR_ROOT", ""))}
     with ThreadPoolExecutor(max_workers=max(1, arguments.jobs)) as pool:
         results = list(pool.map(
-            lambda item: run_module(item[0], item[1], output, arguments.timeout, sys.executable),
+            lambda item: run_module(item[0], item[1], output, arguments.timeout, sys.executable,
+                                    storage),
             enumerate(modules)))
     meta["finished"] = utc_now()
     summary = summarize(results, meta)

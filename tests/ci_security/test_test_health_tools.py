@@ -136,7 +136,11 @@ class OnDemandTriageTest(unittest.TestCase):
             git(root.parent, "init", "-q", str(root))
             git(root, "add", ".")
             output = Path(temporary) / "out"
-            paths = {"TEST_ROOT": str(root), "PYTHONPATH": str(root)}
+            paths = {
+                "TEST_ROOT": str(root),
+                "PYTHONPATH": str(root),
+                "TEST_STORAGE_ROOT": str(Path(temporary).resolve()),
+            }
             environment = {**os.environ, **paths}
             environment.pop("CONNECTOR_ROOT", None)
             command = [sys.executable, "-P", str(TRIAGE_SCRIPT)]
@@ -157,6 +161,16 @@ class OnDemandTriageTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 TRIAGE.checked_output(str(ROOT / "triage-output"))
 
+    def test_output_must_lie_inside_the_shared_storage_root(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="triage-storage-") as temporary:
+            selected = Path(temporary).resolve() / "root"
+            selected.mkdir()
+            with mock.patch.dict(os.environ, {"TEST_STORAGE_ROOT": str(selected)}):
+                inside = selected / "triage"
+                self.assertEqual(selected, TRIAGE.shared_storage_root(inside))
+                with self.assertRaises(SystemExit):
+                    TRIAGE.shared_storage_root(selected.parent / "elsewhere")
+
     def test_child_records_must_be_a_valid_list(self) -> None:
         with tempfile.TemporaryDirectory(prefix="triage-records-") as temporary:
             result = Path(temporary) / "result.json"
@@ -175,10 +189,11 @@ class OnDemandTriageTest(unittest.TestCase):
             records = TRIAGE.read_child_records(result)
             self.assertEqual([{"category": "passed"}], records)
 
-    def run_stub(self, mode: str, stale_result: bool = False) -> tuple[dict, str]:
+    def run_stub(self, mode: str, stale_result: bool = False) -> tuple[dict, str, Path]:
         temporary = tempfile.TemporaryDirectory(prefix="triage-stub-")
         self.addCleanup(temporary.cleanup)
-        output = Path(temporary.name) / "out"
+        storage_root = Path(temporary.name).resolve()
+        output = storage_root / "out"
         stub = Path(temporary.name) / "python"
         stub.write_text(STUB_PYTHON)
         stub.chmod(0o700)
@@ -189,20 +204,22 @@ class OnDemandTriageTest(unittest.TestCase):
             work.mkdir(parents=True)
             (work / "result.json").write_text('{"records": [{"category": "passed"}]}')
         with mock.patch.dict(os.environ, {"STUB_MODE": mode}):
-            result = TRIAGE.run_module(0, module, output, 60, str(stub))
-        return result, (output / result["log"]).read_text()
+            result = TRIAGE.run_module(0, module, output, 60, str(stub), storage_root)
+        return result, (output / result["log"]).read_text(), storage_root
 
-    def test_child_temporary_directory_lies_inside_the_storage_root(self) -> None:
-        result, log = self.run_stub("valid")
+    def test_children_share_the_storage_root_and_keep_tmpdir_inside(self) -> None:
+        # A per-child root would lengthen Unix socket paths that tests bind
+        # below it; only TMPDIR is private to each child.
+        result, log, storage_root = self.run_stub("valid")
         self.assertEqual("completed", result["status"])
         values = dict(line.split("=", 1) for line in log.splitlines())
-        storage_root = Path(values["TEST_STORAGE_ROOT"])
+        self.assertEqual(storage_root, Path(values["TEST_STORAGE_ROOT"]))
         self.assertIn(storage_root, Path(values["TMPDIR"]).parents)
 
     def test_malformed_or_stale_child_result_counts_as_a_crash(self) -> None:
         for mode, stale in (("malformed", False), ("none", True)):
             with self.subTest(mode=mode):
-                result, _ = self.run_stub(mode, stale_result=stale)
+                result, _, _ = self.run_stub(mode, stale_result=stale)
                 self.assertEqual("crashed", result["status"])
                 self.assertEqual("failed", result["category"])
 
