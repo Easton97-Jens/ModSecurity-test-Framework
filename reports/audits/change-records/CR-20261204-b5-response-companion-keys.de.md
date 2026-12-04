@@ -55,6 +55,12 @@ Kommandozeilenoptionen der beiden Dienste kämen ohne Common-Schlüssel aus. Bei
 | `check-connector-config-reference.py` gegen den Parent ohne die Schlüssel | 0 | PASS, `common=21` | `b5cfg` |
 | `update-inventory-bindings.py --check` | 0 | `INVENTORY_BINDINGS_VERIFIED` | n/a |
 | `update-test-archive.py --check` nach der Neuerzeugung | 0 | Archiv stimmt überein | n/a |
+| Sonar-Nachbesserung (nach dem Merge von #236): dieselben Unit-Tests gegen beide Parents, beide Referenzprüfungen, `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | je 10 Tests OK; PASS mit `common=24` und `common=21`; Archiv stimmt überein | `b5sonar` |
+
+SonarQube Cloud meldete nach dem Merge von #236 zwei Funde: python:S1192 für das
+Literal `positive decimal count` (jetzt `VALUE_TYPE_POSITIVE_DECIMAL_COUNT`) und
+python:S5906 für ein `assertTrue(a <= b)` im neuen Test (jetzt
+`assertLessEqual`). Der Folge-Pull-Request ändert keinen gerenderten Text.
 
 ## Sicherheitsauswirkung
 

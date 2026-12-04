@@ -5189,7 +5189,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_header_drift_is_rejected"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "904f01ca8fd20dc66aaae1e7da5fb72b8721fa65eacc0ed2a4a7eb397e767cb4"
+      "source_sha256": "38514f084a4732fb58fa17c3b16bb77fba8bedcaf5917ca4fc9c5dfccabd4a81"
     },
     {
       "contains_selected_definitions": [],

@@ -209,7 +209,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
             base = base.replace(f'strcmp(key, "{key}")', "strcmp(key, removed_key)")
         self.assertTrue(set(group).isdisjoint(REFERENCE.common_runtime_parser_keys(base)))
         accepted = base + "".join(f'\nstrcmp(key, "{key}")' for key in group)
-        self.assertTrue(set(group) <= set(REFERENCE.common_runtime_parser_keys(accepted)))
+        self.assertLessEqual(set(group), set(REFERENCE.common_runtime_parser_keys(accepted)))
         for key in group:
             with self.subTest(only=key), self.assertRaisesRegex(ValueError, "parser/schema drift"):
                 REFERENCE.common_runtime_parser_keys(base + f'\nstrcmp(key, "{key}")')
