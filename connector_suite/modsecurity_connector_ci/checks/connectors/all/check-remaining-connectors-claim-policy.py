@@ -10,6 +10,9 @@ import sys
 ROOT = connector_root()
 CONNECTORS = ("envoy", "traefik", "lighttpd")
 READINESS_REPORT_EN = "reports/current/readiness.md"
+# Without this report no selected-core run is on record, and the readiness
+# reports cannot carry a selected-core PASS.
+CORE_COMPLETION_REPORT_EN = "reports/current/core-completion.md"
 REPORTS = (
     READINESS_REPORT_EN,
     "reports/current/readiness.de.md",
@@ -40,13 +43,14 @@ POSITIVE_FORBIDDEN = (
 )
 
 errors: list[str] = []
+core_evidence = (ROOT / CORE_COMPLETION_REPORT_EN).is_file()
 for relative in REPORTS:
     path = ROOT / relative
     if not path.is_file():
         errors.append(f"readiness report missing: {relative}")
         continue
     content = path.read_text(encoding="utf-8", errors="replace")
-    if "PASS" not in content or "NOT EXECUTED" not in content:
+    if "NOT EXECUTED" not in content or (core_evidence and "PASS" not in content):
         errors.append(f"readiness report does not distinguish selected core from extended scope: {relative}")
     for pattern in POSITIVE_FORBIDDEN:
         if re.search(pattern, content, flags=re.IGNORECASE):
