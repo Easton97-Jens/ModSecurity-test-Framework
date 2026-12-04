@@ -53,6 +53,7 @@ Die Berichte mit `status=stale` zu behalten, ist der aktuelle Zustand, den der B
 | Dasselbe, Parent mit dem Paar (`master` plus B5) | 0 | PASS, ok | `b2stale` |
 | `check-no-crs-doc-consistency` mit Framework-`master` gegen den Parent ohne das Paar | 2 | scheitert am fehlenden Kernabschlussbericht, wie vor dieser Änderung erwartet | `b2stale` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` nach der Neuerzeugung | 0 | verifiziert, Archiv stimmt überein | n/a |
+| SonarQube Cloud Runde 1: `python:S3776` (kognitive Komplexität 17 von 15) in `check_connector_rows`; die Zeilenregeln liegen jetzt in `check_row_with_core_run` und `check_row_without_core_run`, danach liefen die Unit-Tests und beide Parent-Prüfungen oben erneut | 0 | 5 Tests OK, PASS, ok | `b2stale` |
 
 ## Sicherheitsauswirkung
 

@@ -145,6 +145,25 @@ def check_readiness_core_binding(errors: list[str], readiness: dict[str, str], c
 
 
 
+def check_row_without_core_run(errors: list[str], connector: str, row: str) -> None:
+    # Without a core completion report no selected-core run is on record, so
+    # the readiness row may not claim PASS.
+    if NOT_EXECUTED_STATUS not in row or re.search(r"\|\s*PASS\s*\|", row):
+        fail(errors, f"reports/current/readiness.md: {connector} must report {NOT_EXECUTED_STATUS} "
+             "without a core completion report")
+
+
+def check_row_with_core_run(errors: list[str], connector: str, display: str, core_english: str, row: str) -> None:
+    if not re.search(
+        rf"^\|\s*{re.escape(display)}\s*\|(?:\s*PASS\s*\|){{8}}",
+        core_english,
+        flags=re.IGNORECASE | re.MULTILINE,
+    ):
+        fail(errors, f"reports/current/core-completion.md: compact core row for {connector} is not eight PASS results")
+    if "PASS" not in row or NOT_EXECUTED_STATUS not in row:
+        fail(errors, f"reports/current/readiness.md: {connector} must keep selected core PASS separate from extended {NOT_EXECUTED_STATUS}")
+
+
 def check_connector_rows(errors: list[str], readiness: dict[str, str], core_completion: dict[str, str]) -> None:
     english = readiness.get("reports/current/readiness.md", "")
     core_english = core_completion.get("reports/current/core-completion.md", "")
@@ -152,23 +171,12 @@ def check_connector_rows(errors: list[str], readiness: dict[str, str], core_comp
         display = display_name(connector)
         if not re.search(rf"\|\s*{re.escape(display)}\s*\|", english, re.IGNORECASE):
             fail(errors, f"reports/current/readiness.md: readiness table is missing {connector}")
-        readiness_row = re.search(rf"^\|\s*{re.escape(display)}\s*\|.*$", english, flags=re.IGNORECASE | re.MULTILINE)
-        if not core_completion:
-            # Without a core completion report no selected-core run is on
-            # record, so the readiness row may not claim PASS.
-            row = readiness_row.group(0) if readiness_row else ""
-            if NOT_EXECUTED_STATUS not in row or re.search(r"\|\s*PASS\s*\|", row):
-                fail(errors, f"reports/current/readiness.md: {connector} must report {NOT_EXECUTED_STATUS} "
-                     "without a core completion report")
-            continue
-        if not re.search(
-            rf"^\|\s*{re.escape(display)}\s*\|(?:\s*PASS\s*\|){{8}}",
-            core_english,
-            flags=re.IGNORECASE | re.MULTILINE,
-        ):
-            fail(errors, f"reports/current/core-completion.md: compact core row for {connector} is not eight PASS results")
-        if not readiness_row or "PASS" not in readiness_row.group(0) or NOT_EXECUTED_STATUS not in readiness_row.group(0):
-            fail(errors, f"reports/current/readiness.md: {connector} must keep selected core PASS separate from extended {NOT_EXECUTED_STATUS}")
+        match = re.search(rf"^\|\s*{re.escape(display)}\s*\|.*$", english, flags=re.IGNORECASE | re.MULTILINE)
+        row = match.group(0) if match else ""
+        if core_completion:
+            check_row_with_core_run(errors, connector, display, core_english, row)
+        else:
+            check_row_without_core_run(errors, connector, row)
 
 
 def check_connector_boundaries(errors: list[str]) -> None:

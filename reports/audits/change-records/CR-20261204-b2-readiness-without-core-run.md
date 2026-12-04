@@ -53,6 +53,7 @@ Keeping the reports with `status=stale` is the current state that the operator r
 | Same, Parent with the pair (`master` plus B5) | 0 | PASS, ok | `b2stale` |
 | `check-no-crs-doc-consistency` with Framework `master` against the Parent without the pair | 2 | fails on the missing core completion report, as expected before this change | `b2stale` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` after regeneration | 0 | verified, archive matches | n/a |
+| SonarQube Cloud round 1: `python:S3776` (cognitive complexity 17 of 15) in `check_connector_rows`; the row rules moved into `check_row_with_core_run` and `check_row_without_core_run`, then the unit tests and both Parent checks above ran again | 0 | 5 tests OK, PASS, ok | `b2stale` |
 
 ## Security impact
 
