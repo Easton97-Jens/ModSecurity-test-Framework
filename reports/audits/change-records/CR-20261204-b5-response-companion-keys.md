@@ -55,6 +55,12 @@ Command-line flags on the two services would avoid a Common key. Both services, 
 | `check-connector-config-reference.py` against the Parent without the keys | 0 | PASS, `common=21` | `b5cfg` |
 | `update-inventory-bindings.py --check` | 0 | `INVENTORY_BINDINGS_VERIFIED` | n/a |
 | `update-test-archive.py --check` after regeneration | 0 | archive matches | n/a |
+| Sonar follow-up (after the merge of #236): the same unit tests against both Parents, both reference checks, `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | 10 tests OK each; PASS with `common=24` and `common=21`; archive matches | `b5sonar` |
+
+SonarQube Cloud reported two findings on #236 after it was merged: python:S1192
+for the literal `positive decimal count` (now `VALUE_TYPE_POSITIVE_DECIMAL_COUNT`)
+and python:S5906 for an `assertTrue(a <= b)` in the new test (now
+`assertLessEqual`). The follow-up pull request changes no rendered text.
 
 ## Security impact
 

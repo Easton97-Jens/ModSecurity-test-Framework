@@ -77,6 +77,7 @@ DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT = "common/runtime/msconnector_ru
 DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY"
 DEFAULT_SOURCE_RESPONSE_COMPANION_TTL = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS"
 VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS = "positive decimal milliseconds"
+VALUE_TYPE_POSITIVE_DECIMAL_COUNT = "positive decimal count"
 ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT = "1 through 1024"
 ALLOWED_VALUES_RESPONSE_COMPANION_TTL = "1000 through 600000"
 ALLOWED_VALUES_RULE_ENGINE = "On | Off | DetectionOnly"
@@ -915,13 +916,13 @@ COMMON_DETAILS: dict[str, dict[str, str]] = {
     "late_intervention_timeout": ("non-negative decimal milliseconds", "0 or positive integer", "0", DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS, "Stores an optional late-intervention budget; Common owns no timer/cancellation primitive."),
     "default_block_status": ("HTTP status", "allowed blocking status", "403", DEFAULT_SOURCE_DEFAULT_BLOCK_STATUS, "Fallback status for supported pre-commit block actions."),
     "default_error_status": ("HTTP error status", "valid HTTP error status", "500", DEFAULT_SOURCE_DEFAULT_ERROR_STATUS, "Fallback status for runtime errors."),
-    "max_header_count": ("positive decimal count", ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_COUNT, "Bounds accepted header count."),
+    "max_header_count": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_COUNT, "Bounds accepted header count."),
     "max_header_name_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH, "Bounds each header-name size."),
     "max_header_value_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "8192", DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH, "Bounds each header-value size."),
     "max_total_header_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "65536", DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES, "Bounds total header bytes."),
     "max_event_json_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "16384", DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES, "Bounds serialized metadata event size."),
-    "response_companion_pending_limit": ("positive decimal count", ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services."),
-    "response_companion_total_limit": ("positive decimal count", ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services."),
+    "response_companion_pending_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services."),
+    "response_companion_total_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services."),
     "response_companion_ttl": (VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS, ALLOWED_VALUES_RESPONSE_COMPANION_TTL, "30000", DEFAULT_SOURCE_RESPONSE_COMPANION_TTL, "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable."),
 }
 
@@ -3238,7 +3239,7 @@ GERMAN_TEXT: dict[str, str] = {
     "header name": "Headername",
     "positive decimal byte count": "positive dezimale Byteanzahl",
     VALUE_TYPE_POSITIVE_DECIMAL_BYTES: "positive dezimale Byteanzahl",
-    "positive decimal count": "positive dezimale Anzahl",
+    VALUE_TYPE_POSITIVE_DECIMAL_COUNT: "positive dezimale Anzahl",
     "non-negative decimal milliseconds": "nichtnegative dezimale Millisekundenanzahl",
     VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS: "positive dezimale Millisekundenanzahl",
     "HAProxy filter declaration": "HAProxy-Filterdeklaration",
