@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bounded sequential use of existing HAProxy capture drivers; never a qualifier."""
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import difflib
 import hashlib
@@ -19,7 +20,7 @@ LEGS = {"native": "haproxy-native-htx", "spop": "haproxy-spop-request",
 PYTHON = "/usr/local/bin/python3"
 FIXTURES = Path("/mnt/fixtures")
 TASK = Path("/task")
-STORAGE = Path("/var") / "tmp" / "codex" / "ModSecurity-conector"
+STORAGE = storage_root(create=False)
 
 
 def digest(data):

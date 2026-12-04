@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Run four closed MIME requests using the shared owned native host runtime."""
 from modsecurity_test_framework.connector_context import load_source
-import importlib.util
 import json
 from pathlib import Path
 import re

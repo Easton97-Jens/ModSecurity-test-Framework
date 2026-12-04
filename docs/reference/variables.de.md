@@ -13,6 +13,7 @@ Namen.
 |---|---|---:|---|---|---|
 | [`FRAMEWORK_ROOT`](#framework_root) | Pfade | Nein | Framework-Checkout | absoluter Pfad | Wurzel dieses Framework-Repositorys |
 | [`CONNECTOR_ROOT`](#connector_root) | Pfade | zielabhängig | aktuelles Verzeichnis | absoluter Pfad | Wurzel des Connector-Repositorys |
+| [`TEST_STORAGE_ROOT`](#test_storage_root) | Pfade | Nein | `RUNNER_TEMP`, sonst ein privates Verzeichnis unter `TMPDIR` | absoluter, beschreibbarer Pfad | externe Wurzel für Builds und Test-Arbeitsdaten |
 | [`BUILD_ROOT`](#build_root-source_root-tmp_root-und-log_root) | Build | Nein | zustandslokaler Pfad | absoluter, beschreibbarer Pfad | generierte Build-Artefakte |
 | [`SOURCE_ROOT`](#build_root-source_root-tmp_root-und-log_root) | Provisionierung | Nein | zustandslokaler Pfad | absoluter Pfad | Quelle für abgerufene Komponenten |
 | [`TMP_ROOT`](#build_root-source_root-tmp_root-und-log_root) | Runtime | Nein | unter `BUILD_ROOT` | absoluter, beschreibbarer Pfad | temporäre Runtime-Dateien |
@@ -56,6 +57,19 @@ Namen.
 | Auswirkung | Wählt `connectors/<connector>/` und `reports/testing/`. |
 | Sicherheit | Muss vertrauenswürdig sein; Schreiber validieren Ausgabepfade. |
 
+### `TEST_STORAGE_ROOT`
+
+| Eigenschaft | Bedeutung |
+|---|---|
+| Zweck | Die eine externe Wurzel für Builds und Test-Arbeitsdaten. Tests, Spezialwerkzeuge und die Make-Standards leiten ihre beschreibbaren Pfade daraus ab statt aus einem festen Host-Pfad. |
+| Format | Absoluter Pfad ohne `..`; nicht `/`, `/tmp`, `/var/tmp`, `/home` oder `/root` selbst. |
+| Pflicht | Optional. |
+| Standard | `RUNNER_TEMP`, wenn gesetzt (GitHub Actions), sonst `ModSecurity-conector-tests-<uid>` unter `TMPDIR` oder `/tmp`, angelegt mit Modus 0700. Er wird nie aus `HOME` abgeleitet. |
+| Gesetzt durch | Aufrufer oder CI; gelesen von `modsecurity_test_framework.storage.storage_root()` und dem Makefile. |
+| Geltungsbereich | Ein Befehl und seine Kindprozesse. `STATE_HOME` und damit `BUILD_ROOT` und `SOURCE_ROOT` liegen standardmäßig unter `TEST_STORAGE_ROOT/state`, solange `XDG_STATE_HOME` nicht gesetzt ist. |
+| Beispiel | `TEST_STORAGE_ROOT=<temporary-work-root>` |
+| Sicherheit | Der private Standard muss ein echtes Verzeichnis des aktuellen Benutzers sein, das Gruppe und andere nicht beschreiben dürfen. Nicht auf einen Checkout zeigen lassen. |
+
 ### `BUILD_ROOT`, `SOURCE_ROOT`, `TMP_ROOT` und `LOG_ROOT`
 
 | Eigenschaft | `BUILD_ROOT` | `SOURCE_ROOT` | `TMP_ROOT` | `LOG_ROOT` |
@@ -63,7 +77,7 @@ Namen.
 | Zweck | Build-Ausgabe | Quellen | temporäre Dateien | Diagnosen |
 | Format | absoluter, beschreibbarer Pfad | absoluter Pfad | absoluter, beschreibbarer Pfad | absoluter, beschreibbarer Pfad |
 | Pflicht | optional | optional | optional | optional |
-| Repository-Standard | zustandslokal | zustandslokal | `BUILD_ROOT/tmp` | `BUILD_ROOT/logs` |
+| Repository-Standard | `STATE_HOME/ModSecurity-conector-build` | `STATE_HOME/ModSecurity-conector-src` | `BUILD_ROOT/tmp` | `BUILD_ROOT/logs` |
 | Gesetzt durch | Makefile, `ci/lib/common.sh` oder Aufrufer | gleich | gleich | gleich |
 | Beispiel | `<temporary-work-root>/build` | `<temporary-work-root>/src` | `<temporary-work-root>/tmp` | `<temporary-work-root>/logs` |
 | Auswirkung | hält generierte Ausgabe außerhalb von Git | wählt Quellen | isoliert flüchtige Dateien | wählt Log-Speicherort |

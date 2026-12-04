@@ -1,5 +1,6 @@
 """Zero-process validator controls; real compilation is separate build evidence."""
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import json
 import os
@@ -17,7 +18,7 @@ class NativeSecurityCaptureTest(unittest.TestCase):
     """Physical provenance fixtures exercise validation without process creation."""
 
     def setUp(self):
-        storage = Path(os.environ.get("CODEX_TEMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+        storage = storage_root()
         self.temporary = tempfile.TemporaryDirectory(prefix="sonar-native-unit-", dir=storage)
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)

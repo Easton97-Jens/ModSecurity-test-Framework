@@ -2,7 +2,7 @@
 """Run local Envoy/Traefik/lighttpd runtime smokes without global dependencies."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import argparse
 import contextlib

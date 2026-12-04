@@ -4,7 +4,7 @@ The rule-ID decoder links the real Common implementation. Native engine calls
 are test doubles; this is not a live HAProxy/libModSecurity integration test.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import os

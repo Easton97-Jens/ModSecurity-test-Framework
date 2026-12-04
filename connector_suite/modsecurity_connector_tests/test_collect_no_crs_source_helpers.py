@@ -1,15 +1,13 @@
 """Framework-independent contracts for no-CRS collector helper boundaries."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 import argparse
 import copy
 import os
 from unittest import mock
-import importlib.util
 import json
-import sys
 from pathlib import Path
 import tempfile
 import unittest

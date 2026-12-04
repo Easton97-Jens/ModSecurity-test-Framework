@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
-from modsecurity_test_framework.connector_context import load_source, source_path
+from modsecurity_test_framework.connector_context import load_source
 
 runner = load_source(Path(__file__).parents[1] / "adapters/traefik/scripts/runtime_smoke.py")
 

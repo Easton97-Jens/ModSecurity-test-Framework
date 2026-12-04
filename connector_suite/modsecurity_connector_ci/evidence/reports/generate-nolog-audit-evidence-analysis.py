@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import json
 import os
 import re
-import sys
 from collections import Counter
 from pathlib import Path
 
@@ -12,7 +10,7 @@ from pathlib import Path
 
 from typing import Any
 
-from modsecurity_connector_ci.lib.focused_analysis_utils import action_parts, action_value, as_list, find_framework_case_path, read_json, read_text, refresh_connector_queue_totals, regenerate_phase_work_queue, render_connector_work_queue_markdown, run_report_generator, sanitize_path, upsert_marked_section, utc_now, write_generated_report_pair, write_json
+from modsecurity_connector_ci.lib.focused_analysis_utils import action_parts, action_value, as_list, find_framework_case_path, read_json, read_text, refresh_connector_queue_totals, regenerate_phase_work_queue, render_connector_work_queue_markdown, run_report_generator, sanitize_path, upsert_marked_section, utc_now, write_json
 from modsecurity_connector_ci.lib.generated_report_utils import GENERATED_ROOT, report_path, report_path_from_root, report_relpath
 from modsecurity_connector_ci.lib.report_path_safety import safe_existing_file, write_text_file
 

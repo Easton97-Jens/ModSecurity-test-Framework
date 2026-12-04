@@ -1,7 +1,6 @@
 """Static contracts for NGINX-native request boundary hardening."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
-from pathlib import Path
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition

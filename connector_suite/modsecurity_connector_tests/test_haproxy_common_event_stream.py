@@ -1,5 +1,6 @@
 """Shared checked stdio helper: real cookie write/flush/close faults."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import os
 import subprocess
@@ -11,7 +12,7 @@ ROOT = connector_root()
 
 class CommonEventStream(unittest.TestCase):
     def run_probe(self, sanitizers=False, mutation=None):
-        parent = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        parent = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-common-event-", dir=parent) as directory:
             binary = Path(directory) / "stream"

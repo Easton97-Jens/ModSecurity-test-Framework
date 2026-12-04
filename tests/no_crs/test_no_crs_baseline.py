@@ -4,7 +4,6 @@ import importlib.util
 import inspect
 import io
 import json
-import os
 from contextlib import redirect_stderr
 from pathlib import Path
 import socket

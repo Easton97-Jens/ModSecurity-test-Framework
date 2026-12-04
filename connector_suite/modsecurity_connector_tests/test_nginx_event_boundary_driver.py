@@ -1,8 +1,8 @@
 """Pure E-adapter controls; no native host or listener is started."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import json
-import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -48,7 +48,7 @@ class EventDriverTests(unittest.TestCase):
 
     def test_variant_metadata_is_written_once_and_exact_receipt_bytes_are_sealed(self):
         shared = load_source(source_path('ci/runtime/lifecycle/run-nginx-phase4-cases.py', root=ROOT))
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")) as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temp:
             output = Path(temp) / "event"
             args = SimpleNamespace(output_root=str(output), framework_root=str(ROOT),
                 run_id="unit", case_id="event_json_limit", parent_sha="p", framework_sha="f", mrts_sha="m")

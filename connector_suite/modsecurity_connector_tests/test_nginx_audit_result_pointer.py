@@ -1,7 +1,7 @@
 """The NGINX case record must point to the audit file used by the host."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import os

@@ -1,6 +1,4 @@
 """Closed native Phase-4 trigger specifications, not runtime evidence."""
-from pathlib import Path
-import sys
 import unittest
 
 from modsecurity_test_framework.runners import nginx_phase4_contracts as contracts

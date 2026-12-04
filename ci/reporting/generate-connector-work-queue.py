@@ -20,7 +20,6 @@ if str(FRAMEWORK_LIB) not in sys.path:
 from runtime_path_safety import (
     absolute_path_without_traversal,
     has_symlink_component,
-    nearest_existing_directory,
     private_runtime_root,
 )
 

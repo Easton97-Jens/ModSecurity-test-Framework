@@ -1,6 +1,7 @@
 """Genuine Common private-open results through a link-wrapped symbolic DSO."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import errno
 import json
 import hashlib
@@ -37,8 +38,7 @@ int main(int argc,char **argv) {
 class ApacheCommonSinkBoundaryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = os.environ.get("CODEX_TEST_TMP_ROOT", os.environ.get("RUNNER_TEMP",
-            "/var/tmp/codex/ModSecurity-conector"))
+        base = os.environ.get("CODEX_TEST_TMP_ROOT", str(storage_root()))
         temporary = tempfile.TemporaryDirectory(prefix="apache-common-boundary-", dir=base)
         cls.addClassCleanup(temporary.cleanup)
         cls.work = Path(temporary.name)

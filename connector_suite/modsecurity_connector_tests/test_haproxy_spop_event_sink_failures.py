@@ -5,7 +5,8 @@ controlled collaborators; this is compiled ownership/error evidence, not a live
 HAProxy host claim. The sink lives in a private 0700 temporary directory.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
 import json
@@ -320,7 +321,7 @@ class HaproxySpopEventSinkFailureTests(unittest.TestCase):
         compiler = shlex.split(os.environ.get("CC", "cc"))
         if not compiler or shutil.which(compiler[0]) is None:
             raise RuntimeError("a C compiler is required for SPOP sink tests")
-        parent = Path(os.environ.get("RUNNER_TEMP") or os.environ.get("TMPDIR") or "/var/tmp/codex/ModSecurity-conector/tmp")
+        parent = Path(os.environ.get("RUNNER_TEMP") or os.environ.get("TMPDIR") or str(storage_root("tmp")))
         parent.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(prefix="haproxy-spop-sink-", dir=parent)
         cls.addClassCleanup(temporary.cleanup)

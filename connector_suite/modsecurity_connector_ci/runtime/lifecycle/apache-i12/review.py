@@ -7,7 +7,6 @@ inspect the candidate and its physical references before independent approval.
 from modsecurity_test_framework.connector_context import load_source
 import argparse
 import collections
-import importlib.util
 import json
 from pathlib import Path
 import subprocess

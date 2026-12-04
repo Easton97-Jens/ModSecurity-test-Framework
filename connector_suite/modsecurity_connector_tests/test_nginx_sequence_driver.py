@@ -1,10 +1,9 @@
 """Closed sequence configuration and native-fixture authority tests."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
-import importlib.util
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -110,7 +109,7 @@ class DriverTests(unittest.TestCase):
                 DRIVER.run(args)
 
     def test_late_modes_and_fault_identity_are_closed_configuration(self):
-        output = Path("/var/tmp/codex/ModSecurity-conector/sequence")
+        output = storage_root("sequence")
         safe = DRIVER.sequence_config(output, 19000, Path("/var/tmp/codex/projection/child"),
                                       "keepalive_safe_followup", upstream_port=19001)
         strict = DRIVER.sequence_config(output, 19000, Path("/var/tmp/codex/projection/child"),

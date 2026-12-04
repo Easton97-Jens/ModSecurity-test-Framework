@@ -13,7 +13,6 @@ import stat
 import subprocess
 import sys
 
-import importlib.util
 
 
 def load(_name, path):

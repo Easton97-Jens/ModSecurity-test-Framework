@@ -6,7 +6,8 @@ mutations, with compiler/process commands proxied through RTK. This is native
 C and physical stdio evidence, independent of private HAProxy host evidence.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 from contextlib import contextmanager, ExitStack
@@ -17,19 +18,18 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import time
 import unittest
 
 ROOT = connector_root()
 
-from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory, fixed_runtime_temp_parent, open_private_runtime_root
+from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory, open_private_runtime_root
 
 
 @contextmanager
 def prepare_output(output):
     """Create a fresh private storage child before any fixture or subprocess."""
-    authorized = fixed_runtime_temp_parent() / "codex" / "ModSecurity-conector"
+    authorized = storage_root(create=False)
     if (not output.is_absolute() or ".." in output.parts or output == authorized
             or not output.is_relative_to(authorized) or output != output.resolve()):
         raise ValueError("output must be a fresh absolute directory below the external project root")

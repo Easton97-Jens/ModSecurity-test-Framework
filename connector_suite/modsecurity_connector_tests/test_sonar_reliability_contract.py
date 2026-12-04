@@ -2,7 +2,7 @@
 """Focused source contracts for current Sonar reliability repairs."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 import os

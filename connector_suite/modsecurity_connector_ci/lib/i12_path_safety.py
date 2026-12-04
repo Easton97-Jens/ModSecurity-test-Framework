@@ -14,7 +14,7 @@ _SEALED_READ_ROOTS = tuple(map(Path, (
     "/task", "/mnt/fixtures", "/mnt/artifacts", "/mnt/framework", "/mnt/src",
 )))
 _SEALED_WRITE_ROOT = Path("/task")
-_ROOT_VARIABLES = ("CODEX_TEMP_ROOT", "VERIFIED_RUN_ROOT", "I12_TEST_ROOT", "CODEX_PROJECT_STATE")
+_ROOT_VARIABLES = ("TEST_STORAGE_ROOT", "CODEX_TEMP_ROOT", "VERIFIED_RUN_ROOT", "I12_TEST_ROOT", "CODEX_PROJECT_STATE")
 MAXIMUM_BYTES = 64 * 1024 * 1024
 
 

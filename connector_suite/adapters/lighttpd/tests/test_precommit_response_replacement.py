@@ -1,5 +1,6 @@
 """Compile actual host decision selection with stale backend framing and output guards."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import os
 from pathlib import Path
 import subprocess
@@ -79,7 +80,7 @@ class PrecommitResponseReplacementTests(unittest.TestCase):
         return binary
 
     def test_real_decision_clears_backend_state_and_rejects_committed_replacement(self):
-        parent = os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP") or "/var/tmp/codex/ModSecurity-conector"
+        parent = os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP") or str(storage_root())
         with tempfile.TemporaryDirectory(prefix="lighttpd-precommit-", dir=parent) as directory:
             binary = self.compile_hook(directory)
             for mode in range(5):

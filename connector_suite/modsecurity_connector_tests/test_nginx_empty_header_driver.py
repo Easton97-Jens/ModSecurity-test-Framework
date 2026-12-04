@@ -1,7 +1,6 @@
 """Real loopback HTTP controls for the NGINX case request driver."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
-from pathlib import Path
 import unittest
 
 if __package__:
@@ -10,7 +9,7 @@ else:
     import modsecurity_connector_tests.header_driver_test_support as header_driver_test_support
 
 
-HARNESS = connector_root() / "connectors/nginx/harness/run_nginx_smoke.sh"
+HARNESS = source_path("connectors/nginx/harness/run_nginx_smoke.sh", root=connector_root())
 
 
 class NginxEmptyHeaderDriverTest(header_driver_test_support.RealHeaderDriverCase):

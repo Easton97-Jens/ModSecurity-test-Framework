@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Reconcile the immutable PR382 I12 oracle inventory without qualifying runtime."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
 
 import argparse
 import collections
 import copy
 import hashlib
-import importlib.util
 import json
 import re
-import sys
 from pathlib import Path
 
 _CHECKOUT_ROOT = connector_root()

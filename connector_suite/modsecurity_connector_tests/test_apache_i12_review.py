@@ -1,7 +1,7 @@
 """Keep main/neighbor identity and physical FD differences independent of oracles."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ REVIEW = load_source(PATH)
 class ReviewTest(unittest.TestCase):
     def setUp(self):
         root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP") or
-                    "/var/tmp/codex/ModSecurity-conector/runs/i12-apache-410-20261015/review-tests")
+                    str(storage_root("runs/i12-apache-410-20261015/review-tests")))
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

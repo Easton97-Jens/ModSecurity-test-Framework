@@ -1,10 +1,9 @@
 """Packaging must preserve original/null contracts and reject invented PASS."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import copy
-import importlib.util
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -19,7 +18,7 @@ CONTROLS = load_source(PATH.parents[4] / 'tests/test_i12_lifecycle_ledger.py')
 
 class PackagingTest(unittest.TestCase):
     def setUp(self):
-        root = Path(os.environ.get("CODEX_TEST_TMP_ROOT", "/var/tmp/codex/ModSecurity-conector/runs/i12-apache-410-20261015/package-tests"))
+        root = storage_root("runs/i12-apache-410-20261015/package-tests")
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

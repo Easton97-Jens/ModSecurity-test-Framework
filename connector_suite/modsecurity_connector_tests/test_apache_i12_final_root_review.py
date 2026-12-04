@@ -1,8 +1,8 @@
 """Physical-file mutation negatives for the conservative Apache Root procedure."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import base64
 import copy
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -22,7 +22,7 @@ def encoded(data):
 
 class FinalReviewTest(unittest.TestCase):
     def setUp(self):
-        root = Path('/var/tmp/codex/ModSecurity-conector/runs/apache-final-review-unit')
+        root = storage_root("runs/apache-final-review-unit")
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)
@@ -568,7 +568,7 @@ class FinalReviewTest(unittest.TestCase):
             'marker_sha256': '1' * 64,
         }
         logical_runtime_file = {
-            'path': '/var/tmp/codex/ModSecurity-conector/apache-batch-unit/001/events.jsonl',
+            'path': str(storage_root("apache-batch-unit/001/events.jsonl")),
             'sha256': '2' * 64,
             'bytes': 0,
         }

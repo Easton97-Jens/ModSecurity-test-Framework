@@ -1,7 +1,7 @@
 """Committed-source export controls without hosts or repository mutations."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,7 +15,7 @@ EXPORT = load_source(source_path('connectors/traefik/harness/i12/source_export.p
 
 class SourceExportControls(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir='/var/tmp/codex/ModSecurity-conector', prefix='source-export-unit-')
+        self.temp = tempfile.TemporaryDirectory(dir=storage_root(), prefix='source-export-unit-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.env = patch.dict(os.environ, {'CODEX_TEMP_ROOT': str(self.root)})

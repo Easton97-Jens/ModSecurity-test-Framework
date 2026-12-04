@@ -3,8 +3,6 @@ from copy import deepcopy
 import hashlib
 import importlib
 import json
-from pathlib import Path
-import sys
 import unittest
 
 from modsecurity_test_framework.runners import nginx_phase4_contracts as contracts

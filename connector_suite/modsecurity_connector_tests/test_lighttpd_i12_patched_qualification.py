@@ -1,6 +1,5 @@
 """Protect original-ID fixture identity and abnormal transport observations."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, load_source
 import json
 from pathlib import Path
 import tempfile

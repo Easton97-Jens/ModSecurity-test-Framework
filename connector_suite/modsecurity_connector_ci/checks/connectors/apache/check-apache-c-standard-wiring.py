@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check Makefile and script wiring for Apache C-standard smoke checks."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 import sys
 
 ROOT = connector_root()

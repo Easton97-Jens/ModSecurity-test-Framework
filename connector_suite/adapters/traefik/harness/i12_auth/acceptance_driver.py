@@ -1,6 +1,5 @@
 """Run original-ID forwardAuth fixtures through the real host; no qualification."""
 from modsecurity_test_framework.connector_context import load_source
-import importlib.util
 import json
 import os
 from pathlib import Path

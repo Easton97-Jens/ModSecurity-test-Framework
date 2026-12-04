@@ -1,7 +1,7 @@
 """Negative controls for bounded test-only relay and preparation boundaries."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import argparse
-import importlib.util
 import io
 import os
 import runpy
@@ -30,7 +30,7 @@ PREPARE = module('quality_auth_prepare', 'i12_auth/prepare.py')
 REVIEW = module('quality_auth_review', 'i12_auth/review.py')
 CONFIG = module('quality_auth_config', 'i12_auth/validate_config.py')
 RUNTIME = runpy.run_path(str(source_path('connectors/traefik/scripts/runtime_native_smoke.py', root=ROOT)))
-EXTERNAL = Path('/var/tmp/codex/ModSecurity-conector')
+EXTERNAL = storage_root()
 
 
 class BoundedRelayControls(unittest.TestCase):

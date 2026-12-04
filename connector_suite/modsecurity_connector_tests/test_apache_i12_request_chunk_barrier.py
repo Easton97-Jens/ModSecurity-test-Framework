@@ -1,10 +1,10 @@
 """Apache request wire continuation requires a physical principal append gate."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import base64
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
@@ -23,7 +23,7 @@ def blob(data):
 
 class RequestChunkBarrierTest(unittest.TestCase):
     def setUp(self):
-        storage = Path("/var/tmp/codex/ModSecurity-conector/request-chunk-barrier-tests")
+        storage = storage_root("request-chunk-barrier-tests")
         storage.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=storage)
         self.addCleanup(temporary.cleanup)

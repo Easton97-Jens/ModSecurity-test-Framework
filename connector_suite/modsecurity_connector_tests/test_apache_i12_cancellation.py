@@ -1,6 +1,6 @@
 """Synthetic gate controls plus real OS termination; never Apache host PASS."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -34,7 +34,7 @@ def synthetic_rows():
 
 def temporary_directory():
     root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP") or
-                "/var/tmp/codex/ModSecurity-conector/cancellation-unit-tests")
+                str(storage_root("cancellation-unit-tests")))
     root.mkdir(parents=True, exist_ok=True)
     return tempfile.TemporaryDirectory(dir=root)
 

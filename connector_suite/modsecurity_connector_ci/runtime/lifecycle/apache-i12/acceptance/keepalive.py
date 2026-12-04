@@ -5,12 +5,11 @@ Socket inode/endpoints and every principal/subsequent request are retained.
 Response framing is drained before the next send. A strict-path fresh socket
 is explicitly new and never relabelled as reused. This helper issues no PASS.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import load_tool, load_source
 
 import argparse
 import copy
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path

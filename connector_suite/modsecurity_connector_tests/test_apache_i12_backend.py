@@ -1,11 +1,10 @@
 """Backend fixture wire regressions; these are not Apache lifecycle evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import base64
 import hashlib
-import importlib.util
 import io
 import multiprocessing
-import os
 from pathlib import Path
 import socket
 import tempfile
@@ -79,7 +78,7 @@ class BackendWireTests(unittest.TestCase):
         plan = {'request': {'path': '/principal'}, 'controls': [], 'backend': {
             'status': 200, 'headers': [['Content-Type', 'text/plain']],
             'body': blob(b'physical-body'), 'chunks': [], 'framing': 'content_length'}}
-        base = Path(os.environ.get('CODEX_TEST_TMP_ROOT', '/var/tmp/codex/ModSecurity-conector'))
+        base = storage_root()
         base.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='apache-backend-wire-', dir=base) as temporary:
             process = multiprocessing.get_context('fork').Process(

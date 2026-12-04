@@ -1,7 +1,7 @@
 """Physical configtest receipts, using real benign subprocesses and files."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source, source_path
+from modsecurity_test_framework.storage import storage_root
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-SOURCE = connector_root() / "ci/runtime/lifecycle/apache-i12/acceptance/batch.py"
+SOURCE = source_path("ci/runtime/lifecycle/apache-i12/acceptance/batch.py", root=connector_root())
 BATCH = load_source(SOURCE)
 
 
@@ -34,7 +34,7 @@ class PhysicalWaiter:
 
 class ConfigCaptureTests(unittest.TestCase):
     def setUp(self):
-        storage = Path("/var/tmp/codex/ModSecurity-conector/config-capture-tests")
+        storage = storage_root("config-capture-tests")
         storage.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=storage)
         self.addCleanup(temporary.cleanup)

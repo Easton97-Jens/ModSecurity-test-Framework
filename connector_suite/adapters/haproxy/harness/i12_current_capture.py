@@ -4,13 +4,13 @@
 Historical objects remain unchanged. This consumer retains complete v2 export
 inventories and current before/after deltas; compilation never qualifies a host.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import argparse
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -23,7 +23,7 @@ import stat
 import tarfile
 import threading
 
-STORAGE = Path("/var") / "tmp" / "codex" / "ModSecurity-conector"
+STORAGE = storage_root(create=False)
 VARIANTS = ("haproxy-direct", "haproxy-spop-agent", "haproxy-companion-host")
 BINDING = "connectors/haproxy/src/haproxy_modsecurity_binding.c"
 SPOP = "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"

@@ -1,5 +1,6 @@
 """Physical native HTX Common events; controlled host, real Common serializer."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import os
 import subprocess
@@ -302,7 +303,7 @@ int main(void) {
 }
 '''
         program = program.replace("/* STRUCTS */", structs).replace("/* FUNCTIONS */", "\n".join(bodies)).replace("/* SETUP */", setup)
-        temp_root = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-physical-event-", dir=temp_root) as directory:
             temp = Path(directory)

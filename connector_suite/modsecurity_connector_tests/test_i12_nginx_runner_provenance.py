@@ -1,5 +1,6 @@
 """Synthetic controller-binding tests; these do not qualify a host lifecycle."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import hashlib
@@ -22,7 +23,7 @@ with patch.object(sys, "path", [str(HARNESS), *sys.path]):
 
 class RunnerProvenanceTests(unittest.TestCase):
     def setUp(self):
-        root = Path("/var/tmp/codex/ModSecurity-conector/runs")
+        root = storage_root("runs")
         root.mkdir(parents=True, exist_ok=True)
         scratch = tempfile.TemporaryDirectory(prefix="nginx-provenance-", dir=root)
         self.addCleanup(scratch.cleanup)

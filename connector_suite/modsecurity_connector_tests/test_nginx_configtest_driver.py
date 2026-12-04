@@ -1,5 +1,5 @@
 """Controlled subprocess controls; these do not claim genuine NGINX evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import ast
 import hashlib

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Contracts for HAProxy request/response validation before libmodsecurity sinks."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 
 from pathlib import Path

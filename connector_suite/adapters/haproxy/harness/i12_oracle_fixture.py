@@ -13,7 +13,6 @@ import re
 from pathlib import Path
 
 # Load the maintained Parent filesystem boundary from this checkout.
-import sys as _i12_sys
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
 

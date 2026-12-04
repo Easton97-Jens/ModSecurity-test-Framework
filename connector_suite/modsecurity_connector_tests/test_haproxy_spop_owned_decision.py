@@ -1,5 +1,6 @@
 """Actual Common decision ownership boundary followed by the HA SPOP copy."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 from pathlib import Path
 import hashlib
@@ -134,7 +135,7 @@ class SPOPDecisionOwnership(unittest.TestCase):
         bodies = [complete_function(transport,n) for n in ("response_companion_error", "response_companion_bounded_text_size", "response_companion_copy_decision_text", "response_companion_store_latest_decision")]
         bodies += [complete_function(runtime,n) for n in ("copy_bridge_native_decision_text", "copy_spop_bridge_decision")]
         program = PROGRAM.replace("/* DEFINITIONS */", "\n".join([constants,declaration,*bodies]))
-        temp_root=Path(os.environ.get("TMPDIR","/var/tmp/codex/ModSecurity-conector/tmp"))
+        temp_root=Path(os.environ.get("TMPDIR",str(storage_root("tmp"))))
         temp_root.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="ha-owned-decision-",dir=temp_root) as directory:
             work=Path(directory);source=work/"ownership.c";binary=work/"ownership"

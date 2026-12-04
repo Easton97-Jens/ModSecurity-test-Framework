@@ -1,5 +1,6 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 
 import importlib.util
 import json
@@ -1189,7 +1190,7 @@ class PatchedHostContractTest(unittest.TestCase):
     def _no_crs_fixture_test_parent(self) -> str:
         parent = Path(
             os.environ.get(
-                "LIGHTTPD_TEST_RUNTIME_PARENT", "/var/tmp/codex/ModSecurity-conector"
+                "LIGHTTPD_TEST_RUNTIME_PARENT", str(storage_root())
             )
         )
         self.assertTrue(parent.is_dir(), f"private fixture test parent is missing: {parent}")

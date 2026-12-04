@@ -1,14 +1,12 @@
 """full synthetic Apache final-review joins, with no runtime claim."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 import base64
 import copy
-import importlib.util
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = connector_root()
 SOURCE = source_path('reports/audits/apache-i12-20261020/final_review.py', root=ROOT)

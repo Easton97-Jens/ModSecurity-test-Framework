@@ -1,6 +1,6 @@
 """Envoy productive gRPC seam negative controls in task-owned module copies."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import os
 from pathlib import Path

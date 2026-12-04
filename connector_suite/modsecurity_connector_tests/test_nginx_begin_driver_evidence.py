@@ -1,12 +1,11 @@
 """Pure BEGIN descriptor/event capture checks; not native runtime proof."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import ast
-import importlib.util
 import json
 import os
 from pathlib import Path
 import stat
-import sys
 import tempfile
 import unittest
 
@@ -18,7 +17,7 @@ DRIVER = load_source(PATH)
 
 class BeginDriverEvidenceTests(unittest.TestCase):
     def test_root_descriptor_is_private_fresh_and_bound_to_target(self):
-        with tempfile.TemporaryDirectory(prefix="begin-driver-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="begin-driver-", dir=storage_root()) as temporary:
             output = Path(temporary)
             for negative in (False, True):
                 child = output / str(negative)
@@ -42,7 +41,7 @@ class BeginDriverEvidenceTests(unittest.TestCase):
                     os.close(descriptor)
 
     def test_all_original_events_and_begin_rows_are_retained(self):
-        with tempfile.TemporaryDirectory(prefix="begin-driver-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="begin-driver-", dir=storage_root()) as temporary:
             output = Path(temporary)
             events = [{"event": "connector_error", "phase": "request_headers"},
                       {"event": "transaction_cleanup", "phase": "logging"}]

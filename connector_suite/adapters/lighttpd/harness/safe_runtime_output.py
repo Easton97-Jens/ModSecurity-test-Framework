@@ -7,7 +7,6 @@ from contextlib import ExitStack
 from pathlib import Path
 import secrets
 import stat
-import sys
 
 
 from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory, is_safe_runtime_root, is_under, read_runtime_artifact_text, runtime_artifact_path

@@ -1,8 +1,7 @@
 """Focused admission and receipt controls for the native SPOP capture helper."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -25,9 +24,9 @@ class SpopCaptureBoundaryTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.parent = Path(temporary.name)
         self.authorized = self.parent / "codex" / "ModSecurity-conector"
-        fixed_parent = mock.patch.object(CAPTURE, "fixed_runtime_temp_parent", return_value=self.parent)
-        fixed_parent.start()
-        self.addCleanup(fixed_parent.stop)
+        storage = mock.patch.object(CAPTURE, "storage_root", return_value=self.authorized)
+        storage.start()
+        self.addCleanup(storage.stop)
 
     def test_fresh_nested_output_and_receipts_are_private_with_permissive_umask(self):
         output = self.authorized / "nested" / "capture"

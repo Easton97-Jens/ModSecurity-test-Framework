@@ -1,9 +1,9 @@
 """Failure-path checks for the Apache-only lifecycle launch receipt."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import ast
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,8 +21,7 @@ class ApacheLaunchReceiptTests(unittest.TestCase):
         # Execute the actual command/receipt path with only the external process
         # boundary substituted; admission and host startup are not test claims.
         tail = source[source.index('started=time.monotonic_ns()'):]
-        with tempfile.TemporaryDirectory(prefix='apache-launch-', dir=os.environ.get(
-                'RUNNER_TEMP', '/var/tmp/codex/ModSecurity-conector')) as temp:
+        with tempfile.TemporaryDirectory(prefix='apache-launch-', dir=storage_root()) as temp:
             output = Path(temp)
             owned = output / 'apache2'
             owned.write_bytes(b'bounded-test-owned-binary')

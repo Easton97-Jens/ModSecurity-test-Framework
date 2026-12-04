@@ -9,7 +9,6 @@ import subprocess
 import os
 import signal
 import time
-import sys
 
 
 import modsecurity_connector_ci.lib.i12_path_safety as paths

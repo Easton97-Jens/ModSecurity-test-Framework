@@ -6,7 +6,6 @@ from modsecurity_test_framework.connector_context import load_source
 import argparse
 import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import importlib.util
 import json
 import os
 from pathlib import Path

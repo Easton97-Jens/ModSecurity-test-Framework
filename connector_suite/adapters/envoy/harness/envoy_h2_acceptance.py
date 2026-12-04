@@ -7,6 +7,7 @@ connection identity; Common and service completion logs establish rule/lifecycle
 identity. No HTTP/1 client or protocol fallback is used.
 """
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import hashlib
@@ -39,7 +40,7 @@ HELD_CASES = ("phase4_safe", "phase4_off", STRICT_CASE, "client_cancel", "upstre
 ROLES = (("peer", 1), ("target", 3), ("followup", 5))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from tests.runners.native_h2_probe import WireClient, frame, hpack_string, request_headers
+from tests.runners.native_h2_probe import WireClient, frame
 
 
 def require(condition: bool, message: str) -> None:
@@ -408,7 +409,7 @@ def exercise(port: int, ca: Path, root: Path, fixture: Fixture, case: str, lifec
         client.close()
 
 
-EXTERNAL_RUNTIME_ROOT = Path("/var/tmp/codex/ModSecurity-conector")
+EXTERNAL_RUNTIME_ROOT = storage_root()
 
 
 def private_runtime_root(path):

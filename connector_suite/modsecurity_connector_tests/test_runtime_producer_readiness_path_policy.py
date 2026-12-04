@@ -1,9 +1,7 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
-import importlib.util
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch

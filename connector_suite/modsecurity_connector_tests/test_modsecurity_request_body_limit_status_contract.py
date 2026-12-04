@@ -1,7 +1,6 @@
 """Exact native limit classification preserves the actual engine status."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 import unittest
-from pathlib import Path
 ROOT = connector_root()
 class NativeRequestLimitStatusContractTest(unittest.TestCase):
     def test_exact_signature_preserves_403_and_413(self):

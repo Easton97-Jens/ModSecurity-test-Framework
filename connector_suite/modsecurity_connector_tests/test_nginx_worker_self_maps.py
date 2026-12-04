@@ -1,6 +1,6 @@
 """Actual Root/nobody descriptor capture and strict independent identity checks."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import errno
 import fcntl
 import json
@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 from types import SimpleNamespace
@@ -17,7 +16,7 @@ from unittest.mock import patch
 
 ROOT = connector_root()
 MAPS = load_source(source_path('ci/runtime/lifecycle/nginx-worker-self-maps.py', root=ROOT))
-STORAGE = Path('/var/tmp/codex/ModSecurity-conector')
+STORAGE = storage_root()
 
 def frame(**overrides):
     raw = b'1000-2000 r-xp 0 00:00 1 /owned/module.so\n'

@@ -6,6 +6,7 @@ backend observations, each native FD, process maps, argv/exits, and file hashes.
 HTTP success alone intentionally cannot qualify a lifecycle.
 """
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import errno
 from functools import partial
@@ -25,7 +26,7 @@ import sys
 import threading
 import time
 
-ROOT = Path("/var") / "tmp" / "codex" / "ModSecurity-conector"
+ROOT = storage_root(create=False)
 TASK_ROOT = Path("/task")
 FIXTURE_FILE = "fixture.json"
 MRC_SOCKET = "mrc.sock"

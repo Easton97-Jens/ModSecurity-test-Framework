@@ -1,5 +1,6 @@
 """Actual shell wiring with controlled collaborators; no NGINX/build execution."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = connector_root()
-STORAGE = Path('/var/tmp/codex/ModSecurity-conector')
+STORAGE = storage_root()
 LIFECYCLE = source_path('ci/runtime/lifecycle', root=ROOT)
 KEYS = ('NO_CRS_SELECTED_CASE_IDS', 'NO_CRS_RUN_ID', 'BUILD_ROOT', 'RESULTS_DIR', 'FRAMEWORK_ROOT',
         'NGINX_PREFIX', 'NGINX_DOCROOT_PROJECTION_PARENT', 'NO_CRS_SELECTED_CASES',

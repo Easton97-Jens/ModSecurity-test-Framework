@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # CI helpers are shared from ci/lib even when this file is executed directly.
-import sys
 
 from typing import Any
 

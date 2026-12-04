@@ -1,11 +1,9 @@
 """Regression tests for the static Framework-to-Parent pin synchronizer."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
-import importlib.util
 import hashlib
-import copy
 import json
 import os
 from pathlib import Path

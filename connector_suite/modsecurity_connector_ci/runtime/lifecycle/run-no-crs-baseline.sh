@@ -130,10 +130,11 @@ import sys
 from pathlib import Path
 
 from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory
+from modsecurity_test_framework.storage import storage_root
 
 stage = Path(sys.argv[2])
 run_id = sys.argv[3]
-if not stage.is_absolute() or ".." in stage.parts or not stage.is_relative_to(Path("/var/tmp/codex/ModSecurity-conector")):
+if not stage.is_absolute() or ".." in stage.parts or not stage.is_relative_to(storage_root(create=False)):
     raise SystemExit("native authority requires explicit external stage build root")
 if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id) is None:
     raise SystemExit("native authority requires bounded run identity")

@@ -1,9 +1,6 @@
 """Component checks only: never start HAProxy or qualify lifecycle evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, load_source
 import json
-from pathlib import Path
-import sys
 from unittest import mock
 
 import pytest

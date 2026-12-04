@@ -1,8 +1,7 @@
 """Contract guards for actual native observation selection and configuration."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -15,7 +14,7 @@ driver = load_source(PATH)
 
 class NativePhase4DriverTest(unittest.TestCase):
     def test_adapter_receipt_accepts_all_closed_metadata_without_mutating_inputs(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")) as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temp:
             output = Path(temp)
             metadata = {
                 "variant": "long-query",
@@ -35,7 +34,7 @@ class NativePhase4DriverTest(unittest.TestCase):
             self.assertEqual(row, expected_row)
 
     def test_adapter_receipt_is_sealed_once_with_actual_extra_capture(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")) as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temp:
             output = Path(temp)
             fixture = output / "response-header-fixture.json"
             fixture.write_bytes(b"actual fixture\n")
@@ -53,7 +52,7 @@ class NativePhase4DriverTest(unittest.TestCase):
             self.assertEqual((output / "source-result.json").read_bytes(), sealed)
 
     def test_adapter_metadata_and_capture_authority_are_closed(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")) as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temp:
             output = Path(temp)
             for metadata in ({"case_id": "foreign"}, {"variant": "../foreign"},
                              {"backend_contract_sha256": "not-a-digest"},
@@ -103,7 +102,7 @@ class NativePhase4DriverTest(unittest.TestCase):
             kwargs["stdout"].write(b"200")
             return SimpleNamespace(wait=lambda **unused: 0)
 
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")) as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temp:
             output = Path(temp)
             with mock.patch.object(driver.subprocess, "Popen", side_effect=client):
                 observed = driver.actual_request(args, spec, output, {}, server)

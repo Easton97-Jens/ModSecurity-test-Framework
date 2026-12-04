@@ -1,10 +1,8 @@
 'Seal Apache-only case inputs for the existing private-runtime-v5 controller.\n\nThis prepares expectations and input hashes, never host observations or PASS.\nShared source-v5, artifacts-v3, Framework, and observers remain unchanged.\n'
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import load_tool
 import argparse
 import hashlib
 import json
-import os
-import sys
 import re
 from pathlib import Path
 import shutil

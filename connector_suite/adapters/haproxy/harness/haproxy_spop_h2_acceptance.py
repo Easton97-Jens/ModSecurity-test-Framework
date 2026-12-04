@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Opt-in native SPOP request owner + MRC1/HTX response owner over real H2."""
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
 import importlib.util
@@ -542,7 +543,7 @@ def run_case(args, case, root, socket_root, shared):
 
 
 def reserve_runtime_root(directory):
-    require(".." not in directory.parts and directory.is_relative_to(Path("/var/tmp/codex/ModSecurity-conector"))
+    require(".." not in directory.parts and directory.is_relative_to(storage_root())
             and not directory.exists() and not any(parent.is_symlink() for parent in directory.parents),
             "fresh task-owned external root required")
     previous_mask = os.umask(0o077)

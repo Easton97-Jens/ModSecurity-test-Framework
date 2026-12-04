@@ -1,6 +1,5 @@
 """Unit wiring observations only, never runtime proof."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 import io
 import json
 import os

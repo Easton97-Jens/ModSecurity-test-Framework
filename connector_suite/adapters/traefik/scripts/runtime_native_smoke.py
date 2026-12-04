@@ -10,7 +10,7 @@ host status/event artifacts but never changes checked-in capability state.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
 
 import contextlib

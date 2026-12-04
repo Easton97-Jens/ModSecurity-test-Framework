@@ -3,10 +3,9 @@
 This adapter neither evaluates expectations nor approves execution. All original
 IDs are retained, including unexecuted cases and incomplete driver contracts.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import source_path, load_source
 import argparse
 import collections
-import importlib.util
 import json
 from pathlib import Path
 import re

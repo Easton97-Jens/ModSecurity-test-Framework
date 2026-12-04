@@ -1,4 +1,5 @@
 """Small real-identity probes with all data below the caller's external root."""
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
 import json
@@ -20,7 +21,7 @@ from modsecurity_connector_ci.runtime.common import execution_context as context
 class ExecutionContextTests(unittest.TestCase):
     def setUp(self):
         parent = Path(os.environ.get("EXECUTION_CONTEXT_TEST_ROOT",
-                                     "/var/tmp/codex/ModSecurity-conector/execution-context-tests"))
+                                     str(storage_root("execution-context-tests"))))
         parent.mkdir(parents=True, exist_ok=True)
         self.temporary = tempfile.TemporaryDirectory(prefix="case-", dir=parent)
         self.addCleanup(self.temporary.cleanup)

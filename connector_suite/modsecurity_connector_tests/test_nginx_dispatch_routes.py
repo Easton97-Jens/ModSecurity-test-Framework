@@ -1,6 +1,5 @@
 """Independent closed route oracle; no native host is executed."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from pathlib import Path
 import unittest
 

@@ -4,10 +4,8 @@
 Original direct-runner helpers and raw lifecycle client are sealed fixtures.
 No observer, product source, runtime admission, or fault return is replaced.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import load_tool, load_source
 from contextlib import ExitStack
-import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,7 +14,6 @@ import sys
 paths = load_tool('ci/runtime/lifecycle/apache-i12/paths.py')
 capture_process = load_tool('ci/runtime/lifecycle/apache-i12/process_capture.py').capture_process
 import shutil
-import subprocess
 import sys
 import threading
 import time

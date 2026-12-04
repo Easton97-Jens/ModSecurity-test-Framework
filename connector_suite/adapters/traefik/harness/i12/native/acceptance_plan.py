@@ -4,11 +4,10 @@ The frozen inventory and independent proposal file are inputs, not generated
 expectations from host observations. File-API and other unresolved contracts
 remain visible and cannot become a passing HTTP transaction by renaming it.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import test_root, load_source
 import argparse
 import copy
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 

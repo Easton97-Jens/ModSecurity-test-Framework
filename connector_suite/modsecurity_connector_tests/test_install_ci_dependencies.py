@@ -1,6 +1,5 @@
 """Protect the reviewed PyYAML source exception and its installation boundary."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from contextlib import contextmanager
 import hashlib
 import io

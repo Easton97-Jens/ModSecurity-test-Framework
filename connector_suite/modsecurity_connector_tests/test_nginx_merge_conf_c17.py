@@ -4,7 +4,7 @@ Set NGINX_SOURCE_DIR to a configured NGINX source tree, supply the installed
 MODSECURITY_INCLUDE_DIR, and select an external TMPDIR. No fake headers or
 warning suppressions are used; absent optional native prerequisites are SKIPs.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import os
 from pathlib import Path

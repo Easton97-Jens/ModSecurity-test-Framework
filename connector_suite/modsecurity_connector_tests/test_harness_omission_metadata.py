@@ -1,7 +1,5 @@
 """Explicit optional response omission survives only the closed fixture seam."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
-from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, load_source
 import unittest
 
 META = load_source(connector_root() / 'ci/runtime/common/harness-case-metadata.py')

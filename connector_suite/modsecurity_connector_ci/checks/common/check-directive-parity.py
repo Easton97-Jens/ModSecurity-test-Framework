@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check global directive spec/adapter parity without enforcing connector adoption."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, source_path
 import sys
 import re
 

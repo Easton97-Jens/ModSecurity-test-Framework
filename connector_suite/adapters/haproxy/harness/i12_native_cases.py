@@ -4,6 +4,7 @@
 Preparation never starts a host or qualifies an oracle. Each generated fixture
 needs its own sealed controller spec and independent lifecycle review.
 """
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
 import json
@@ -11,7 +12,6 @@ import os
 from pathlib import Path
 
 # Load the maintained Parent filesystem boundary from this checkout.
-import sys as _i12_sys
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
 
@@ -284,7 +284,7 @@ def materialize(capture, output, name, case):
 
 
 def fresh_output(path):
-    authorized = Path("/var") / "tmp" / "codex" / "ModSecurity-conector"
+    authorized = storage_root(create=False)
     storage = authorized.stat()
     if storage.st_uid not in (0, os.geteuid()) or storage.st_mode & 0o022:
         raise ValueError("external storage must have a trusted owner and private writes")

@@ -3,7 +3,8 @@
 The in-translation-unit identity/SDK seams below are compile-time test seams.
 They do not add runtime guard overrides to the preload fixture or prove hosts.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -100,7 +101,7 @@ class I12NginxInvalidReturnTests(unittest.TestCase):
         if compiler is None:
             raise RuntimeError("C17 compiler required")
         cls.temporary = tempfile.TemporaryDirectory(
-            prefix="i12-nginx-invalid-", dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector")
+            prefix="i12-nginx-invalid-", dir=storage_root()
         )
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.directory = Path(cls.temporary.name)

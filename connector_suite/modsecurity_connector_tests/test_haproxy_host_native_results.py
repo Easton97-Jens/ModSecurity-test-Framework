@@ -1,5 +1,6 @@
 """Compiled HTX host-control and SPOP owner bridge regression seams."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 import os
 from pathlib import Path
@@ -237,7 +238,7 @@ int main(void) {
                     self.assertEqual(observed.returncode, 0, observed.stderr)
 
     def test_host_error_reentry_and_bridge_error_classification(self):
-        parent = Path(os.environ.get("TMPDIR") or os.environ.get("RUNNER_TEMP") or "/var/tmp/codex/ModSecurity-conector/tmp")
+        parent = Path(os.environ.get("TMPDIR") or os.environ.get("RUNNER_TEMP") or str(storage_root("tmp")))
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-host-native-", dir=parent) as temporary:
             directory = Path(temporary)

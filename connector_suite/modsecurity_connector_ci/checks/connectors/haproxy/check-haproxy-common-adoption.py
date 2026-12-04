@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, read_runtime_source
-from pathlib import Path
 import re
 import sys
 ROOT = connector_root()

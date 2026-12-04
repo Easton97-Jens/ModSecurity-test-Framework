@@ -1,9 +1,8 @@
 """An explicit missing Content-Type must not become a default or empty header."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
 from pathlib import Path
-import sys
 import tempfile
 import threading
 import unittest
@@ -16,7 +15,7 @@ BACKEND = load_source(source_path('ci/runtime/common/response-header-test-backen
 
 class ResponseFixtureOmissionTests(unittest.TestCase):
     def test_real_wire_content_type_is_missing_not_empty_or_default(self):
-        with tempfile.TemporaryDirectory(prefix="omitted-header-", dir="/var/tmp/codex/ModSecurity-conector/analysis") as temporary:
+        with tempfile.TemporaryDirectory(prefix="omitted-header-", dir=storage_root("analysis")) as temporary:
             root = Path(temporary)
             source = root / "fixture.json"
             source.write_text(json.dumps({"status": 200, "headers": [], "omit_headers": ["Content-Type"]}))
@@ -56,7 +55,7 @@ class ResponseFixtureOmissionTests(unittest.TestCase):
                 MODULE.validate_omitted_headers(["Content-Type"], [name])
 
     def test_backend_validates_json_and_cli_conflicts_before_serving(self):
-        with tempfile.TemporaryDirectory(prefix="omission-conflict-", dir="/var/tmp/codex/ModSecurity-conector/analysis") as temporary:
+        with tempfile.TemporaryDirectory(prefix="omission-conflict-", dir=storage_root("analysis")) as temporary:
             root = Path(temporary)
             source = root / "fixture.json"
             for headers in ([["Content-Type", ""]], [["Content-Type", "text/plain"]]):

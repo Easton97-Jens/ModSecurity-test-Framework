@@ -1,7 +1,6 @@
 """Closed unit bundles are not runtime proof; preserve mismatch controls."""
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 from pathlib import Path

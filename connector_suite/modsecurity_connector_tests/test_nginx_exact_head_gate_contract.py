@@ -1,5 +1,4 @@
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-import pathlib
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 import unittest
 
 import yaml

@@ -1,6 +1,6 @@
 """Evidence controls: a successful socket exchange cannot invent native EOS."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -15,7 +15,7 @@ from unittest import mock
 
 ROOT = connector_root()
 REVIEW = load_source(source_path('connectors/traefik/harness/i12/native/review.py', root=ROOT))
-EXTERNAL = Path(os.environ.get('I12_TEST_ROOT', '/var/tmp/codex/ModSecurity-conector'))
+EXTERNAL = Path(os.environ.get('I12_TEST_ROOT', str(storage_root())))
 NATIVE = source_path('connectors/traefik/harness/i12/native', root=ROOT)
 
 

@@ -1,10 +1,9 @@
 """Regression contract for native P2 body-limit host translations."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 
-from pathlib import Path
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition

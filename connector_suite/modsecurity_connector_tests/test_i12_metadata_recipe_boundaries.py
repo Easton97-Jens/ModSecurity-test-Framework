@@ -1,7 +1,7 @@
 """Inert metadata and retained-link boundary regressions; no compiler or host runs."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -129,7 +129,7 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
                      'bytes': self.input.stat().st_size, 'role': 'source_manifest'})
 
     def test_native_independent_source_receipt_needs_no_configured_runtime_root(self):
-        external_root = '/var/tmp/codex/ModSecurity-conector'
+        external_root = str(storage_root())
 
         def source_paths(value):
             return self.scratch / 'unselected-runtime' if value == external_root else Path(value)
@@ -146,7 +146,7 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
         receipt.write_bytes(self.input.read_bytes())
         receipt.chmod(0o644)
         mapped_roots = {
-            '/var/tmp/codex/ModSecurity-conector': self.scratch / 'unselected-runtime',
+            str(storage_root()): self.scratch / 'unselected-runtime',
         }
 
         def archive_paths(value):

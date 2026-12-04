@@ -1,5 +1,5 @@
 """Publish a clearly labeled projection while retaining the physical source hash."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import load_tool
 import argparse
 import copy
 import hashlib

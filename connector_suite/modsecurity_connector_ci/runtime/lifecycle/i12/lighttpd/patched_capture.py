@@ -7,7 +7,7 @@ No namespace, UID, AppArmor or read-only boundary is changed. True nonroot needs
 the existing trusted controller and is deliberately a separate execution layer.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 
 import argparse
 import hashlib

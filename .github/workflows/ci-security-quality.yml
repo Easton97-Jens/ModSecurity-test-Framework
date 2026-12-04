@@ -123,6 +123,16 @@ jobs:
             ci/tools/update-workflow-tools.py \
             ci/tools/install_hash_locked_ci_dependencies.py ci/tools/sync-maintenance-test-views.py tests/ci_security
 
+      - name: Run repository-wide Ruff checks for undefined and unused names
+        env:
+          TOOLS_DIR: ${{ runner.temp }}/framework-ci-security-tools
+          RUFF_CACHE_DIR: ${{ runner.temp }}/ruff-cache
+        run: |
+          set -euo pipefail
+          # Every Python file, not only the curated list above: undefined names
+          # (F821), names read before assignment (F823) and unused imports (F401).
+          "$TOOLS_DIR/ruff" check --select F401,F821,F823 .
+
       - name: Run deterministic Pyright type analysis
         env:
           TOOLS_DIR: ${{ runner.temp }}/framework-ci-security-tools

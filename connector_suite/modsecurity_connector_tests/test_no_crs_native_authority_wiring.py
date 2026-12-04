@@ -1,5 +1,6 @@
 """Extracted shell controls prove wiring only; no native runtime is invoked."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -17,7 +18,7 @@ class NativeAuthorityWiringTests(unittest.TestCase):
         start = self.source.index("prepare_nginx_native_authority() {")
         end = self.source.index("\n}\n", start) + 3
         self.function = self.source[start:end]
-        self.temp = tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp")
+        self.temp = tempfile.TemporaryDirectory(dir=storage_root("tmp"))
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.parent = self.root / "parent"

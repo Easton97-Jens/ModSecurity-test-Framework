@@ -1,7 +1,7 @@
 """Typed unsigned control extraction and real shared-validator approval gates."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.storage import storage_root
 import copy
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ CONTROL = load_source(SOURCE)
 class ControlReviewTests(unittest.TestCase):
     def setUp(self):
         storage = Path(os.environ.get('CODEX_TEST_TMP_ROOT') or os.environ.get('RUNNER_TEMP') or
-                       '/var/tmp/codex/ModSecurity-conector/runs/apache-control-review-tests')
+                       str(storage_root("runs/apache-control-review-tests")))
         storage.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=storage)
         self.addCleanup(self.temp.cleanup)

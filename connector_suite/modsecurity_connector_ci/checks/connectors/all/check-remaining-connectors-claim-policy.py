@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Keep remaining-connector claims aligned with executable evidence paths."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
-from pathlib import Path
 import re
 import sys
 

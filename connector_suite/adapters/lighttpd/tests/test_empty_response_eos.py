@@ -5,7 +5,8 @@ exists. This preserves the original failing behavior instead of reproducing a
 desired implementation in the test. This is a core-bridge regression, not a
 claim that a hosted module lifecycle ran.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.storage import storage_root
 import os
 from pathlib import Path
 import re
@@ -114,7 +115,7 @@ int main(void) {
 }
 """.replace("BRIDGE", bridge).replace("CLOSE", close).replace("BRANCH", branch)
         temporary_root = Path(os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-            or "/var/tmp/codex/ModSecurity-conector/tmp")
+            or str(storage_root("tmp")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="lighttpd-cl0-eos-", dir=temporary_root) as temporary:
             root = Path(temporary)

@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Reconcile Traefik-only receipts without changing the central I12 ledger."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 import argparse
 import copy
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 
 # Load the maintained Parent filesystem boundary from this checkout.
-import sys as _i12_sys
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
 

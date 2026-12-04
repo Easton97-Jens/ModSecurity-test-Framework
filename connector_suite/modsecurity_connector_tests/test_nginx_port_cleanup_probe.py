@@ -1,7 +1,7 @@
 """Exercise the actual NGINX cleanup port check with live kernel sockets."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_test_framework.private_network_test import private_network_test
 
 import errno

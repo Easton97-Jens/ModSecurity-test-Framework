@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Seal explicit current source identities and artifact bytes, not build proof."""
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import hashlib
@@ -10,12 +11,11 @@ from pathlib import Path
 import re
 import stat
 import subprocess
-import sys
 
 
-from modsecurity_connector_ci.lib.runtime_path_utils import fixed_runtime_temp_parent, open_private_runtime_root
+from modsecurity_connector_ci.lib.runtime_path_utils import open_private_runtime_root
 
-EXTERNAL_ROOT = fixed_runtime_temp_parent() / "codex" / "ModSecurity-conector"
+EXTERNAL_ROOT = storage_root(create=False)
 ARTIFACT_LIMIT = 64 * 1024 * 1024
 FAULT_LIBRARIES = {
     "input": ("body_size_nonzero_with_null_data", "header_count_nonzero_with_null_headers"),

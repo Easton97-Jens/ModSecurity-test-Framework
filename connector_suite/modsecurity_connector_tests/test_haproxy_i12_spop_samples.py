@@ -2,7 +2,8 @@
 
 These are C admission checks, not HAProxy host or lifecycle qualifications.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 import os
 from pathlib import Path
@@ -70,7 +71,7 @@ int main(void) {
 class HaproxyI12SpopSampleTests(unittest.TestCase):
     def test_native_admission_and_independent_version_framing_mutants(self):
         temporary_root = Path(os.environ.get("RUNNER_TEMP") or os.environ.get("TMPDIR")
-                              or "/var/tmp/codex/ModSecurity-conector/tmp")
+                              or str(storage_root("tmp")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="i12-spop-samples-", dir=temporary_root) as temporary:
             directory = Path(temporary)

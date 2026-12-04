@@ -1,5 +1,6 @@
 """Real libModSecurity limit effects through the HAProxy binding, not host proof."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import os
 import ctypes
@@ -93,7 +94,7 @@ int main(int argc, char **argv) {
 class HaproxyRealEngineResponseLimitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        temp_root = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
         cls.temporary = tempfile.TemporaryDirectory(prefix="haproxy-real-limits-", dir=temp_root)
         cls.addClassCleanup(cls.temporary.cleanup)

@@ -3,9 +3,8 @@
 These are source/configuration contracts, not native-host runtime evidence.
 The expected modes and MIME ownership come from the migration requirements.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
-from pathlib import Path
 import re
 import unittest
 

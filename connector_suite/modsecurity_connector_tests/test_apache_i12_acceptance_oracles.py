@@ -1,9 +1,9 @@
 """Source proposals preserve immutable Apache IDs and cannot approve runtime."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.storage import storage_root
 import copy
 import base64
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -177,7 +177,7 @@ class SourceOracleTests(unittest.TestCase):
 
     def test_fabricated_nine_object_history_is_rejected_even_with_valid_report_hash(self):
         root = Path(os.environ.get('CODEX_TEST_TMP_ROOT') or os.environ.get('RUNNER_TEMP') or
-                    '/var/tmp/codex/ModSecurity-conector/oracle-source-tests')
+                    str(storage_root("oracle-source-tests")))
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root) as temporary:
             history = Path(temporary) / 'history.json'

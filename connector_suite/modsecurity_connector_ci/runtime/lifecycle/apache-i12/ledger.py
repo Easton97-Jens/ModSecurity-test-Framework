@@ -3,16 +3,14 @@
 Packet and oracle review use the existing shared validators unchanged. This
 adapter inventories evidence; it does not execute cases or infer observations.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import source_path, load_source
 import argparse
 import copy
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 
 # Load the maintained Parent filesystem boundary from this checkout.
-import sys as _i12_sys
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
 

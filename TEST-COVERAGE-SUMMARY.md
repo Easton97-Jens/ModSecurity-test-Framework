@@ -1,5 +1,9 @@
 Generated file - do not edit manually.
 
+<!-- coverage-summary revision=e351f235003710d3768331fa0b8b153412ad3994 cases-tree=feb08fff2154976d672cfee8419bc49e07a8413a generated=2026-07-13 status=stale -->
+
+> Freshness: **stale** – generated 2026-07-13 from Framework commit `e351f2350037`; cases changed since. Regenerate with `make generate-test-matrix`.
+
 **Language:** English | [Deutsch](TEST-COVERAGE-SUMMARY.de.md)
 
 # ModSecurity Connector Test Coverage Summary

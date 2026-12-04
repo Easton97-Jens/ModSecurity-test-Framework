@@ -9,11 +9,10 @@ native connector-issued identifier for Apache or HAProxy.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import source_path, load_source
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 import re

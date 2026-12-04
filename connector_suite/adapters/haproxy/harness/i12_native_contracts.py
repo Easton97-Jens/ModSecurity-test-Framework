@@ -5,6 +5,7 @@ This is preparation, not a second runner or a qualifier. Unavailable host fault,
 deadline, native-file and physical-sink contracts remain explicit gaps. Every
 generated fixture still requires a fresh source-bound host and Root review.
 """
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import copy
 import hashlib
@@ -18,7 +19,7 @@ import yaml
 import connector_suite.adapters.haproxy.harness.i12_native_cases as fixtures
 from connector_suite.adapters.haproxy.harness.i12_oracle_fixture import source_hash_map
 
-SOURCE_ROOT = Path("/var") / "tmp" / "codex" / "ModSecurity-conector"
+SOURCE_ROOT = storage_root(create=False)
 LEG = "haproxy-native-htx"
 ORIGINAL_IDS_SHA256 = "bb34ce6c26063b1c13df6087b0a3cc5034f227216720aeaca2f195fba38b33d1"
 ORIGINAL_CONTRACTS_SHA256 = "f4ca4e4b97cf3cf5dd267684afdfa39a8fd5b9e8b88b71bf6470cb184ce7ea3b"
