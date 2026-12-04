@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9192,
+  "on_demand_definition_count": 9197,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10839,6 +10839,19 @@
       ],
       "source": "tests/test_python_version_contract.py",
       "source_sha256": "3c1b8858f445be7a9ab7c2355c98d3e3fc41eb16a22f6bf05fe9eef49f0a8062"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_absent_core_completion_pair_means_no_run_on_record",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_one_core_completion_file_without_its_language_pair_is_rejected",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_rows_without_core_evidence_must_be_not_executed",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_pass_without_core_evidence_is_rejected_for_every_connector",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_rows_with_core_evidence_keep_the_pass_contract"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py",
+      "source_sha256": "eeb61e29b86bd20634b29887f125a6014d944f3131f3cbd97e91a365252ee5e2"
     },
     {
       "contains_selected_definitions": [],
