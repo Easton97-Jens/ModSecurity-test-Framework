@@ -139,9 +139,11 @@ once, each in its own child process with a timeout, and writes `summary.json`
 and `summary.md` below `ON_DEMAND_TRIAGE_OUTPUT` (default
 `TEST_STORAGE_ROOT/on-demand-triage`). It needs `CONNECTOR_ROOT` and
 `CONNECTOR_REVISION`; many modules also expect the Framework at the Connector's
-`modules/ModSecurity-test-Framework` path. Each child gets its own
-`TEST_STORAGE_ROOT` with `TMPDIR` and `RUNNER_TEMP` inside it, because tools that
-accept outputs only below the storage root also check temporary test
+`modules/ModSecurity-test-Framework` path. All children share the run's
+storage root, so Unix socket paths that tests bind below it stay as short as in
+a run outside the triage. Each child gets its own `TMPDIR` and `RUNNER_TEMP`
+below the output directory, which must therefore lie inside the storage root:
+tools that accept outputs only below the storage root also check temporary test
 directories. Each test is sorted into:
 
 | Category | Meaning | Next step |

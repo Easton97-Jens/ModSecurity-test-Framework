@@ -479,7 +479,7 @@ inputs still require provenance review before use.
 | `CANONICAL_EVENTS`, `HOST_RC`, `HOST_VERSION`, `NAME`, `NO_CRS_BASELINE`, `RUN_ID` | evidence metadata value or `--source-log NAME=PATH` label | evidence tool or caller | `RUN_ID=six-connectors-core-20260712T164725Z`; do not place secrets in metadata. |
 | `GITHUB_WORKSPACE`, `RUNNER_TEMP` | CI-provided absolute paths | GitHub Actions runner | set by the runner; never assume them on a local host. |
 | `HOME`, `PWD`, `TMPDIR` | host shell paths | host shell | inherited from the shell; use an explicit Framework root for reproducibility. |
-| `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | triage output directory or positive child count | `TEST_STORAGE_ROOT/on-demand-triage` and `nproc`; caller | Output stays outside both checkouts; the summary holds test IDs and first error lines only. |
+| `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | triage output directory or positive child count | `TEST_STORAGE_ROOT/on-demand-triage` and `nproc`; caller | Output stays outside both checkouts and inside `TEST_STORAGE_ROOT`; the summary holds test IDs and first error lines only. |
 | `TARGET` | Make target name | supplied by `make` or the caller | `TARGET=linux-glibc`; allowed values depend on the invoked upstream build. |
 | `USER_TOKEN` | sensitive authentication value | no repository default | `<secret-from-secure-store>`; never commit, log, or pass it in a visible process argument. |
 

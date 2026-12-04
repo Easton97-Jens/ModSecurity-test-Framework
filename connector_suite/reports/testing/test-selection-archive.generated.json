@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9213,
+  "on_demand_definition_count": 9214,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13911,8 +13911,9 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_classification_separates_environment_stale_and_failure",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_run_sorts_every_test_of_a_gated_module",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_output_inside_a_checkout_is_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_output_must_lie_inside_the_shared_storage_root",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_child_records_must_be_a_valid_list",
-        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_child_temporary_directory_lies_inside_the_storage_root",
+        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_children_share_the_storage_root_and_keep_tmpdir_inside",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.OnDemandTriageTest.test_malformed_or_stale_child_result_counts_as_a_crash",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_recorded_findings_pass_and_new_ones_fail",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_fixed_findings_leave_the_baseline_and_update_only_shrinks",
@@ -13929,7 +13930,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_writable_private_fallback_is_rejected"
       ],
       "source": "framework/tests/ci_security/test_test_health_tools.py",
-      "source_sha256": "a7fbebadc0b2079e16ab4ee4bb298330a503a7fae48ac511e81082d9203e4675"
+      "source_sha256": "c9552829cad367b7e24cd7a95d6a07c26b737073fae91dd7a9c292002ef685ae"
     },
     {
       "contains_selected_definitions": [],

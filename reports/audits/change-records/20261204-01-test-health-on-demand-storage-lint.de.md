@@ -147,8 +147,10 @@ Tests und fügen weder I12-Tests noch Kampagnen oder Evidenz hinzu.
   Ordner, deren Namen keine Bezeichner sind, werden über den Dateipfad
   importiert.
 - Jedes Modul läuft in einem eigenen Kindprozess mit `ON_DEMAND_TESTS=1` und
-  Zeitlimit. Das Kind erhält eine kurze private `TEST_STORAGE_ROOT` mit
-  `TMPDIR` und `RUNNER_TEMP` darin.
+  Zeitlimit. Alle Kinder teilen die Speicherwurzel des Laufs, damit
+  Unix-Socket-Pfade so kurz bleiben wie außerhalb der Triage; jedes Kind
+  erhält ein eigenes `TMPDIR` und `RUNNER_TEMP` unter dem Ausgabeverzeichnis,
+  das innerhalb dieser Wurzel liegen muss.
 - Ein fehlendes oder fehlerhaftes Kindergebnis, auch ein altes aus einem
   früheren Lauf, zählt als Absturz. Fehler von git und beim Schreiben der
   Übersicht werden als klare Meldungen ausgegeben.
@@ -225,7 +227,7 @@ Generatoren des Repositorys aktualisiert.
 
 - **Neue Werkzeuge und Workflow:** Triage-Runner, nächtlicher Workflow,
   Speichermodul, Coverage-Stempel und die Ratsche für ungenutzte Importe.
-- **Neue Tests:** `tests/ci_security/test_test_health_tools.py` (21 Tests)
+- **Neue Tests:** `tests/ci_security/test_test_health_tools.py` (22 Tests)
   deckt ab:
   - Modulbenennung und Gate-Erkennung;
   - jeden Klassifikationspfad;
@@ -267,24 +269,30 @@ Die Parent-Revision war `017ba7ff`. Die Triage-Vergleiche liefen auf der
 Framework-Basis `6cdc21b2`. Vor dem Push wurde der Branch auf `f5358b83`
 rebased, der nur #236 und #237 (Referenz der Connector-Konfiguration)
 ergänzt. Das generierte Archiv wurde neu erzeugt, und ein verzeichneter
-ungenutzter Import, den #237 nun nutzt, verließ die Basisliste.
+ungenutzter Import, den #237 nun nutzt, verließ die Basisliste. Der zweite
+Vergleich fand eine echte Regression; der Commit, der sie behebt, lässt die
+Triage-Kinder die Speicherwurzel teilen. Unit-Tests, Ruff, die Ratsche, die
+Inventar-, Archiv- und Dokumentationsprüfungen und die betroffenen Module
+liefen nach diesem Commit erneut.
 
 | Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
 | Gepinntes Ruff 0.17.4: `ruff check --select F821,F823 .` | 0 | Kein Fund in irgendeiner Python-Datei | `runs/fw-test-health-20261204` |
 | `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <gepinntes ruff>` | 0 | 1.592 verzeichnet, keiner neu | Derselbe Lauf |
-| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 21 Tests OK | Derselbe Lauf |
+| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 22 Tests OK | Derselbe Lauf |
 | `python3 -m unittest discover -s tests/ci_security`, vor den letzten Workflow- und Ratschen-Änderungen | 1 | 453 von 454 Tests OK; `test_pathological_platform_is_rejected_in_linear_time` brauchte bei Last 20 1,4 s statt unter 1,0 s. Auf der unveränderten Basis scheitert er genauso. | `logs/ci-security-2.log`, `logs/ci-security-base.log` |
 | `python3 -m unittest` auf den acht Modulen, die die geänderten Workflows, die Ratsche und den Zeittest lesen, nach den letzten Änderungen | 0 | 205 Tests OK | `logs/ci-security-targeted.log` |
+| `python3 -m unittest discover -s tests/ci_security` auf dem Korrektur-Commit | 0 | 456 Tests OK, einschließlich des Zeittests | `logs/ci-security-3.log` |
 | `check-ci-security-contract.py`, `check-ci-security-evidence-contract.py`, `check-github-actions-workflows.py`, `check-workflow-action-pins.py`, `sync-canonical-workflow-pins.py --check` | 0 | Alle bestehen | Derselbe Lauf |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Bindungen und Archiv aktuell | Derselbe Lauf |
-| `make check-documentation` | 0 | Links, zweisprachige Variablen, Pfadreferenzen, Change Records und Coverage-Aktualität bestehen | `logs/check-documentation-2.log` |
+| `make check-documentation` | 0 | Links, zweisprachige Variablen, Pfadreferenzen, Change Records und Coverage-Aktualität bestehen | `logs/check-documentation-5.log` |
 | `HOME=/root make test-crs-provenance-contract` | 0 | 23 Tests OK | `logs/crs-provenance-homeroot.log` |
 | `make test-makefile-contract` | 0 | 3 Tests OK | `logs/makefile-contract.log` |
 | `git diff --check` | 0 | Keine Whitespace-Fehler | Derselbe Lauf |
 | gitleaks 8.30.1 auf gestagtem Diff, Arbeitsbaum und jedem Branch-Commit | 0 | Keine Funde | `gitleaks-*.json` in der Laufwurzel |
 | Erster Triage-Vergleich pro Test, Basis `6cdc21b2` gegen `861cb154` | — | 251 Tests bestanden auf der Basis, danach nicht mehr. Ursachen: entfernte Re-Exporte, der einseitige Sonar-Pin, die erweiterten I12-Wurzeln, eine veraltete Inventarbindung und ein Parent-Gitlink, der nicht zum getesteten Framework passte. Alles wurde behoben oder zurückgenommen. | `triage-canon-base`, `triage-canon-after` |
-| Zweiter Triage-Vergleich pro Test im selben kanonischen Layout, mit Parent-Gitlink auf dem getesteten Framework-Commit | ausstehend | Wird in diesem Record nachgetragen, sobald der Lauf fertig ist | `triage-v2-cb`, `triage-v2-ca` |
+| Zweiter Triage-Vergleich pro Test im selben kanonischen Layout, Basis `6cdc21b2` gegen `08b6e438`, mit Parent-Gitlink auf dem getesteten Framework-Commit | 1 | Exit 1 ist erwartet, solange veraltete oder fehlgeschlagene Tests bleiben. Basis: 5.601 bestanden, 319 Umgebung fehlt, 100 veraltet, 254 fehlgeschlagen. Danach: 5.630 bestanden, 318 Umgebung fehlt, 70 veraltet, 278 fehlgeschlagen; 69 Tests bestehen neu. 40 Tests bestanden auf der Basis, danach nicht mehr. 38 kamen vom simulierten Parent, der Versions-Lock und Workflow-Pins der Basis behielt; mit beiden auf dem getesteten Commit, wie bei einem Submodul-Update, scheitert keiner davon. 1 native Transport-Assertion bestand im Nachlauf. 1 war echt: Die Speicherwurzel pro Kind machte den Pfad des Traefik-Engine-Sockets zu lang. Sie ist behoben. Sieben Tests wechselten von veraltet zu fehlgeschlagen, weil die reparierten Pfade nun ältere Defekte erreichen. | `triage-v2-cb`, `triage-v2-ca` |
+| Nachlauf der betroffenen Module auf dem Korrektur-Commit, Parent-Lock darauf gesetzt (`triage-v3-ca`) und zusätzlich die Workflow-Pins (`triage-v4-ca`) | 1 | Kein Test, der auf der Basis bestand, scheitert; jeder verbleibende Fehlschlag scheitert auch auf der Basis | `triage-v3-ca`, `triage-v4-ca` |
 
 ## Sicherheitsauswirkung
 
@@ -327,8 +335,11 @@ als Abnahmeevidenz.
 Diese Punkte sind Folgearbeiten:
 
 - **Verbleibende veraltete Module.** Der nächtliche Lauf meldet die
-  veralteten Abruf-Module, die diese Änderung nicht repariert. Jedes braucht
-  eine Reparatur oder eine Löschentscheidung.
+  veralteten Abruf-Module, die diese Änderung nicht repariert. Sieben Tests,
+  die die reparierten Pfade nun weiterführen, scheitern an älteren Defekten:
+  Den Empty-Header-Treibern für Apache und NGINX fehlen eine Shell-Funktion
+  und `PYTHON_BIN`, und ein Traefik-Test vergleicht einen Quelltext-Anker.
+  Jedes braucht eine Reparatur oder eine Löschentscheidung.
 - **Ungenutzte Importe.** Die 1.592 verzeichneten ungenutzten Importe
   bleiben. Sie können modulweise entfernt werden, sobald die Leser des Moduls
   bekannt sind; jede Entfernung muss auch die Basisliste verkleinern.

@@ -147,10 +147,13 @@ jedes dieser Module einmal aus, jedes in einem eigenen Kindprozess mit Timeout,
 und schreibt `summary.json` und `summary.md` unter `ON_DEMAND_TRIAGE_OUTPUT`
 (Standard `TEST_STORAGE_ROOT/on-demand-triage`). Es braucht `CONNECTOR_ROOT` und
 `CONNECTOR_REVISION`; viele Module erwarten zudem das Framework unter dem Pfad
-`modules/ModSecurity-test-Framework` des Connectors. Jeder Kindprozess erhält
-eine eigene `TEST_STORAGE_ROOT` mit `TMPDIR` und `RUNNER_TEMP` darin, weil
-Werkzeuge, die Ausgaben nur unterhalb der Speicherwurzel annehmen, auch
-temporäre Testverzeichnisse prüfen. Jeder Test wird so eingeordnet:
+`modules/ModSecurity-test-Framework` des Connectors. Alle Kindprozesse teilen
+die Speicherwurzel des Laufs, damit Unix-Socket-Pfade, die Tests darunter
+binden, so kurz bleiben wie in einem Lauf außerhalb der Triage. Jeder
+Kindprozess erhält ein eigenes `TMPDIR` und `RUNNER_TEMP` unter dem
+Ausgabeverzeichnis, das deshalb innerhalb der Speicherwurzel liegen muss:
+Werkzeuge, die Ausgaben nur unterhalb der Speicherwurzel annehmen, prüfen auch
+temporäre Testverzeichnisse. Jeder Test wird so eingeordnet:
 
 | Kategorie | Bedeutung | Nächster Schritt |
 | --- | --- | --- |

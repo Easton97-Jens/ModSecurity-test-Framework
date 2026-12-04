@@ -505,7 +505,7 @@ benötigen weiterhin eine Herkunftsprüfung.
 | `CANONICAL_EVENTS`, `HOST_RC`, `HOST_VERSION`, `NAME`, `NO_CRS_BASELINE`, `RUN_ID` | Evidence-Metadatenwert oder `--source-log NAME=PATH`-Label | Evidence-Tool oder Aufrufer | `RUN_ID=six-connectors-core-20260712T164725Z`; keine Secrets in Metadaten ablegen. |
 | `GITHUB_WORKSPACE`, `RUNNER_TEMP` | von CI bereitgestellte absolute Pfade | GitHub-Actions-Runner | vom Runner gesetzt; auf einem lokalen Host nicht voraussetzen. |
 | `HOME`, `PWD`, `TMPDIR` | Host-Shell-Pfade | Host-Shell | aus der Shell übernommen; für Reproduzierbarkeit explizite Framework-Wurzel verwenden. |
-| `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | Triage-Ausgabeverzeichnis oder positive Anzahl Kindprozesse | `TEST_STORAGE_ROOT/on-demand-triage` und `nproc`; Aufrufer | Die Ausgabe bleibt außerhalb beider Checkouts; die Zusammenfassung enthält nur Test-IDs und erste Fehlerzeilen. |
+| `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | Triage-Ausgabeverzeichnis oder positive Anzahl Kindprozesse | `TEST_STORAGE_ROOT/on-demand-triage` und `nproc`; Aufrufer | Die Ausgabe bleibt außerhalb beider Checkouts und innerhalb von `TEST_STORAGE_ROOT`; die Zusammenfassung enthält nur Test-IDs und erste Fehlerzeilen. |
 | `TARGET` | Make-Target-Name | von `make` oder Aufrufer | `TARGET=linux-glibc`; erlaubte Werte hängen vom aufgerufenen Upstream-Build ab. |
 | `USER_TOKEN` | sensibles Authentifizierungsdatum | kein Repository-Standard | `<secret-from-secure-store>`; nie committen, loggen oder als sichtbares Prozessargument übergeben. |
 
