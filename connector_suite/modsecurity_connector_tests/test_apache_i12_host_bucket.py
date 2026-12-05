@@ -1,7 +1,8 @@
 """Real APR bucket controls and unchanged real observers in a GNU-wrapped DSO."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
 import json
 import os
@@ -108,7 +109,7 @@ class ApacheHostBucketTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="apache-host-bucket-",
-            dir=os.environ.get("CODEX_TEST_TMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+            dir=storage_root())
         cls.addClassCleanup(temporary.cleanup)
         cls.work = Path(temporary.name)
         registry = Registry()

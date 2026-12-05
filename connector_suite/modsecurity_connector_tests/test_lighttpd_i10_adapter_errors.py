@@ -5,7 +5,9 @@ client transport reset. Pinned native host headers are not required.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import os
+import re
 import runpy
 from pathlib import Path
 import shlex
@@ -20,7 +22,7 @@ NATIVE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
 class LighttpdI10AdapterErrors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary = tempfile.TemporaryDirectory(prefix="lighttpd-i10-", dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector/lighttpd-i10"))
+        cls.temporary = tempfile.TemporaryDirectory(prefix="lighttpd-i10-", dir=storage_root("lighttpd-i10"))
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.directory = Path(cls.temporary.name)
         source = NATIVE.read_text()
@@ -103,6 +105,24 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
                 MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
         else:
             self.assertNotIn(helper, extracted)
+
+    def test_selected_sidecar_extraction_includes_chunked_helpers(self):
+        selected = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT).read_text()
+        extracted = MATERIALIZER["lighttpd_parts"](sidecar=selected)["native-lighttpd-sidecar-definitions.inc"]
+        prefix = MATERIALIZER["LIGHTTPD_SIDECAR_CHUNKED_PREFIX"]
+        helpers = sorted(set(re.findall(r"\b(" + prefix + r"\w+)\s*\(", selected)))
+        if not helpers:
+            self.assertNotIn(prefix, extracted)
+            return
+        reader = extracted.index(function_definition(selected, "sidecar_read_response_body"))
+        for helper in helpers:
+            exact = function_definition(selected, helper)
+            self.assertIn(exact, extracted)
+            self.assertLess(extracted.index(exact), reader)
+        # A called chunked helper without its definition still fails closed.
+        without_helper = selected.replace(function_definition(selected, helpers[0]), "")
+        with self.assertRaises(AssertionError):
+            MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
 
     def test_immutable_analysis_sidecar_extraction_without_optional_helper(self):
         result = subprocess.run(

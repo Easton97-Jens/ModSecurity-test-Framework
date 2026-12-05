@@ -1,5 +1,6 @@
 """Unit subprocess boundaries are not genuine NGINX runtime evidence."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 
 from pathlib import Path
 import json
@@ -12,7 +13,7 @@ import unittest
 ROOT = connector_root()
 HELPER = source_path('ci/runtime/lifecycle/run-selected-nginx-configtests.py', root=ROOT)
 WRAPPER = source_path('ci/runtime/lifecycle/run-nginx-selected-host.sh', root=ROOT)
-STORAGE = Path("/var/tmp/codex/ModSecurity-conector")
+STORAGE = storage_root()
 CONTRACT = {"operation": "configtest", "directive": "modsecurity", "value": "maybe",
             "expected_exit_code": 1, "expected_outcome": "config_rejected",
             "error_class": "invalid_boolean",

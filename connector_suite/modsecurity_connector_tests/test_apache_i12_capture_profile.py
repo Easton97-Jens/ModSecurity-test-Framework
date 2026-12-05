@@ -1,5 +1,6 @@
 """Apache-only capture closure and unchanged shared disposable apply contract."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import contextlib
 import importlib.util
 import io
@@ -16,7 +17,7 @@ SHARED = CAPTURE.SHARED
 
 class ApacheCaptureProfileTests(unittest.TestCase):
     def setUp(self):
-        storage = Path("/var/tmp/codex/ModSecurity-conector/apache-capture-profile-tests")
+        storage = storage_root("apache-capture-profile-tests")
         storage.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=storage)
         self.addCleanup(temporary.cleanup)

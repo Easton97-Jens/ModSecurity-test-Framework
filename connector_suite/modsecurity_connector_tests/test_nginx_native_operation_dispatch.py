@@ -1,6 +1,7 @@
 """Pure closed-dispatch/security checks; no NGINX process is started."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 from copy import deepcopy
 import json
 import os
@@ -99,7 +100,7 @@ class DispatcherTests(unittest.TestCase):
 
     def test_source_preserves_bytes_and_never_passes(self):
         s = self.source
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             identity = {key: "a" * 40 for key in ("parent_sha", "framework_sha", "mrts_sha")}
             receipt = dict(identity, case_id="single_request_cleanup", run_id="run", operation="request_sequence")
@@ -144,11 +145,11 @@ class DispatcherTests(unittest.TestCase):
     def test_fixed_source_storage_is_policy_exact_and_environment_independent(self):
         with patch.dict(os.environ, {'TMPDIR': '/foreign', 'TEMP': '/foreign', 'RUNNER_TEMP': '/foreign'}):
             source = load('nginx-native-operation-source.py')
-        self.assertEqual(source.STORAGE, Path('/var/tmp/codex/ModSecurity-conector'))
+        self.assertEqual(source.STORAGE, storage_root())
 
     def test_owned_read_rejects_links_and_permissions(self):
         s = self.source
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             leaf = root / "raw.json"
             leaf.write_bytes(b"{}")
@@ -167,7 +168,7 @@ class DispatcherTests(unittest.TestCase):
 
     def test_event_children_are_independent_and_parent_sealed(self):
         s = self.source
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             identity = {key: "a" * 40 for key in ("parent_sha", "framework_sha", "mrts_sha")}
             base = dict(identity, case_id="event_json_limit", operation="native_event_boundary_request")
@@ -195,7 +196,7 @@ class DispatcherTests(unittest.TestCase):
 
     def test_result_append_preserves_other_cases_and_rejects_duplicates(self):
         d = self.driver
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             result = Path(temporary) / "nginx-results.jsonl"
             previous = b'{"case_id":"allow_without_marker","status":"PASS"}\n'
             result.write_bytes(previous)
@@ -216,7 +217,7 @@ class DispatcherTests(unittest.TestCase):
         batch = harness.split("run_all_cases() {", 1)[1]
         initialization = batch[batch.index('    mkdir -p "$LOG_DIR" "$RESULTS_DIR"'):]
         initialization = initialization.split('\n    if [ "$MSCONNECTOR_SMOKE_STAGE"', 1)[0]
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             results = root / "results"
             results.mkdir()
@@ -251,7 +252,7 @@ class DispatcherTests(unittest.TestCase):
 
     def test_source_hash_whitelist_and_symlink_denial(self):
         s = self.source
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             leaf = root / "source.py"
             leaf.write_bytes(b"actual-source")
@@ -286,7 +287,7 @@ class DispatcherTests(unittest.TestCase):
 
     def test_dispatch_orchestration_retains_actual_exit_and_fresh_outputs(self):
         d = self.driver
-        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="dispatch-test-", dir=storage_root()) as temporary:
             root = Path(temporary)
             framework = root / "framework"
             catalog_dir = framework / "tests/cases/no-crs-baseline"

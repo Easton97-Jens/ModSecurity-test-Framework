@@ -24,9 +24,9 @@ import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
-import sys as _i12_sys
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
 

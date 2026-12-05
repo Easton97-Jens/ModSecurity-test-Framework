@@ -1,5 +1,6 @@
 """Finite-wire client regressions; these do not claim a native NGINX EOS."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ from unittest.mock import patch
 
 SCRIPT = source_path("ci/runtime/lifecycle/i12/nginx/wire_client.py")
 CLIENT = load_source(SCRIPT)
-RUN_ROOT = Path("/var/tmp/codex/ModSecurity-conector/runs")
+RUN_ROOT = storage_root("runs")
 RUNNER = load_source(SCRIPT.with_name("run_cases.py"))
 
 

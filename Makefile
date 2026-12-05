@@ -14,7 +14,7 @@ make_unsafe_chars := $$ ` ' $(make_double_quote) ; & | < > $(make_open_paren) $(
 define make_first_unsafe_char
 $(foreach ch,$(make_unsafe_chars),$(if $(findstring $(ch),$(value $(1))),$(ch)))
 endef
-$(foreach v,PYTHON MAKE HOME XDG_STATE_HOME STATE_HOME BUILD_ROOT PYTHONPYCACHEPREFIX TMP_ROOT LOG_ROOT MRTS_BUILD_ROOT FRAMEWORK_ROOT CONNECTOR_ROOT OUTPUT_ROOT CI_ROOT SOURCE_ROOT EVIDENCE_ROOT CONNECTOR CAPABILITIES_FILE NO_CRS_TOOL NO_CRS_RUN_DIR NO_CRS_RUN_ID NO_CRS_FINALIZE_ARGS NO_CRS_ARTIFACT_PROFILE PLAN_FILE NO_CRS_SUMMARY_ROOT EVIDENCE_STAGE REPORTS_DIR WORKFLOW_SECURITY_TOOL PYTHON_VERSION_CONTRACT_TOOL FULL_LIFECYCLE_EVIDENCE_TOOL TRANSPORT_HARDENING_EVIDENCE_TOOL PROTOCOL_CLIENT_TOOL PROTOCOL_EVIDENCE_TOOL PROTOCOL_STRICT PROTOCOL_INSECURE PROTOCOL_QUIC_UDP_OBSERVED SKIP_ROOT_SUMMARY CI_SHELL_FILES CI_PYTHON_FILES PROTOCOL_URL PROTOCOL_PROFILE PROTOCOL_ARTIFACT_DIR PROTOCOL_CACERT PROTOCOL_CONNECTOR PROTOCOL_INTEGRATION_MODE PROTOCOL_RUN_ID PROTOCOL_TRANSACTION_ID PROTOCOL_TRANSPORT_CASE_ID PROTOCOL_RULE_ID PROTOCOL_PHASE PROTOCOL_FOLLOWUP_URL PROTOCOL_STREAM_ID PROTOCOL_UPSTREAM_PROTOCOL PROTOCOL_OBSERVATION_SIDECAR,$(if $(filter-out file default,$(origin $(v))),$(if $(strip $(call make_first_unsafe_char,$(v))),$(error $(v) contains unsupported shell syntax))))
+$(foreach v,PYTHON MAKE HOME XDG_STATE_HOME STATE_HOME TEST_STORAGE_ROOT RUNNER_TEMP TMPDIR BUILD_ROOT PYTHONPYCACHEPREFIX TMP_ROOT LOG_ROOT MRTS_BUILD_ROOT FRAMEWORK_ROOT CONNECTOR_ROOT OUTPUT_ROOT CI_ROOT SOURCE_ROOT EVIDENCE_ROOT CONNECTOR CAPABILITIES_FILE NO_CRS_TOOL NO_CRS_RUN_DIR NO_CRS_RUN_ID NO_CRS_FINALIZE_ARGS NO_CRS_ARTIFACT_PROFILE PLAN_FILE NO_CRS_SUMMARY_ROOT EVIDENCE_STAGE REPORTS_DIR WORKFLOW_SECURITY_TOOL PYTHON_VERSION_CONTRACT_TOOL FULL_LIFECYCLE_EVIDENCE_TOOL TRANSPORT_HARDENING_EVIDENCE_TOOL PROTOCOL_CLIENT_TOOL PROTOCOL_EVIDENCE_TOOL PROTOCOL_STRICT PROTOCOL_INSECURE PROTOCOL_QUIC_UDP_OBSERVED SKIP_ROOT_SUMMARY ON_DEMAND_TRIAGE_OUTPUT ON_DEMAND_TRIAGE_JOBS CI_SHELL_FILES CI_PYTHON_FILES PROTOCOL_URL PROTOCOL_PROFILE PROTOCOL_ARTIFACT_DIR PROTOCOL_CACERT PROTOCOL_CONNECTOR PROTOCOL_INTEGRATION_MODE PROTOCOL_RUN_ID PROTOCOL_TRANSACTION_ID PROTOCOL_TRANSPORT_CASE_ID PROTOCOL_RULE_ID PROTOCOL_PHASE PROTOCOL_FOLLOWUP_URL PROTOCOL_STREAM_ID PROTOCOL_UPSTREAM_PROTOCOL PROTOCOL_OBSERVATION_SIDECAR,$(if $(filter-out file default,$(origin $(v))),$(if $(strip $(call make_first_unsafe_char,$(v))),$(error $(v) contains unsupported shell syntax))))
 
 # Recursive Framework checks must not honor an inherited or command-line MAKE
 # path (for example MAKE=/bin/true).  Only this fixed system path is allowed
@@ -83,7 +83,11 @@ override FIVE_CONNECTORS_WITH_CRS_NO_MRTS_CONNECTOR := $(subst $(no_crs_literal_
 endif
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
-STATE_HOME ?= $(if $(XDG_STATE_HOME),$(XDG_STATE_HOME),$(HOME)/.local/state)
+# One external storage root for builds and test scratch data: TEST_STORAGE_ROOT,
+# else the runner's RUNNER_TEMP, else a private per-user directory below TMPDIR.
+# It is never derived from HOME, whose /root form the runtime path policy rejects.
+TEST_STORAGE_ROOT ?= $(if $(RUNNER_TEMP),$(RUNNER_TEMP),$(if $(TMPDIR),$(TMPDIR),/tmp)/ModSecurity-conector-tests-$(shell id -u))
+STATE_HOME ?= $(if $(XDG_STATE_HOME),$(XDG_STATE_HOME),$(TEST_STORAGE_ROOT)/state)
 SOURCE_ROOT ?= $(STATE_HOME)/ModSecurity-conector-src
 BUILD_ROOT ?= $(STATE_HOME)/ModSecurity-conector-build
 PYTHONPYCACHEPREFIX := $(if $(strip $(PYTHONPYCACHEPREFIX)),$(PYTHONPYCACHEPREFIX),$(BUILD_ROOT)/pycache)
@@ -142,6 +146,7 @@ NO_CRS_ARTIFACT_PROFILE ?= generic
 EVIDENCE_STAGE ?= no_crs_baseline
 NO_CRS_SUMMARY_ROOT ?= $(EVIDENCE_ROOT)/summary/$(NO_CRS_RUN_ID)
 
+export TEST_STORAGE_ROOT
 export BUILD_ROOT
 export SOURCE_ROOT
 export TMP_ROOT
@@ -198,7 +203,7 @@ export FIVE_CONNECTORS_WITH_CRS_NO_MRTS_EVIDENCE_ROOT
 export FIVE_CONNECTORS_WITH_CRS_NO_MRTS_RUN_ID
 export FIVE_CONNECTORS_WITH_CRS_NO_MRTS_CONNECTOR
 
-.PHONY: rust-test lint quick-check codex-check setup-dev install-dev-deps check-security-data-flow-cases check-security-data-flow-normalizers check-python-version check-github-actions-workflows check-github-actions-pins check-github-actions-permissions test-workflow-security-contract check-doc-links check-bilingual-docs check-variable-documentation check-repository-path-references check-change-records check-documentation generate-test-matrix refresh-framework-reports check-test-matrix runtime-matrix runtime-matrix-all runtime-matrix-haproxy runtime-matrix-haproxy-all smoke-apache smoke-nginx smoke-haproxy smoke-all test test-no-crs test-with-crs fetch-deps fetch-modsecurity-v3 fetch-crs prepare-crs prepare-haproxy-runtime mrts-generate mrts-load mrts-import test-no-mrts test-with-mrts test-with-mrts-feature-demo test-mrts-matrix mrts-ftw check-no-crs-catalog test-makefile-contract test-ci-security-contract test-five-connectors-with-crs-no-mrts-contract check-five-connectors-with-crs-no-mrts-fixture five-connectors-with-crs-no-mrts-validate five-connectors-with-crs-no-mrts-aggregate test-change-record-contract test-crs-provenance-contract test-workflow-action-pins test-workflow-contract test-no-crs-contract test-contract-api check-framework-contract-catalog no-crs-plan no-crs-init no-crs-finalize no-crs-summary check-no-crs-evidence check-no-crs-result-schema check-no-crs-evidence-completeness check-no-crs-capability-consistency check-no-crs-claim-policy check-no-crs-artifact-layout check-no-crs-body-payload-absence check-no-crs-status-consistency check-no-crs-protocol-client check-no-crs-doc-consistency check-first-byte-before-response-end check-no-full-response-buffering check-full-lifecycle-event-privacy check-full-lifecycle-promotion check-transport-hardening-evidence protocol-client check-protocol-evidence test-protocol-client
+.PHONY: rust-test lint quick-check codex-check setup-dev install-dev-deps check-security-data-flow-cases check-security-data-flow-normalizers check-python-version check-github-actions-workflows check-github-actions-pins check-github-actions-permissions test-workflow-security-contract check-doc-links check-bilingual-docs check-variable-documentation check-repository-path-references check-change-records check-coverage-summary-freshness test-on-demand-triage check-documentation generate-test-matrix refresh-framework-reports check-test-matrix runtime-matrix runtime-matrix-all runtime-matrix-haproxy runtime-matrix-haproxy-all smoke-apache smoke-nginx smoke-haproxy smoke-all test test-no-crs test-with-crs fetch-deps fetch-modsecurity-v3 fetch-crs prepare-crs prepare-haproxy-runtime mrts-generate mrts-load mrts-import test-no-mrts test-with-mrts test-with-mrts-feature-demo test-mrts-matrix mrts-ftw check-no-crs-catalog test-makefile-contract test-ci-security-contract test-five-connectors-with-crs-no-mrts-contract check-five-connectors-with-crs-no-mrts-fixture five-connectors-with-crs-no-mrts-validate five-connectors-with-crs-no-mrts-aggregate test-change-record-contract test-crs-provenance-contract test-workflow-action-pins test-workflow-contract test-no-crs-contract test-contract-api check-framework-contract-catalog no-crs-plan no-crs-init no-crs-finalize no-crs-summary check-no-crs-evidence check-no-crs-result-schema check-no-crs-evidence-completeness check-no-crs-capability-consistency check-no-crs-claim-policy check-no-crs-artifact-layout check-no-crs-body-payload-absence check-no-crs-status-consistency check-no-crs-protocol-client check-no-crs-doc-consistency check-first-byte-before-response-end check-no-full-response-buffering check-full-lifecycle-event-privacy check-full-lifecycle-promotion check-transport-hardening-evidence protocol-client check-protocol-evidence test-protocol-client
 .PHONY: test-modsecurity-v3-provenance-contract test-apr-util-provenance test-httpd-source-recovery test-nginx-archive-digest check-runtime-component-lock check-runtime-components check-canonical-common-pins check-canonical-python-pins check-canonical-workflow-pins check-canonical-crs-contract-pins test-runtime-component-lock test-runtime-component-sync test-runtime-component-download test-canonical-pin-sync test-canonical-crs-contract-pins test-traefik-runtime-pin-contract
 
 check-runtime-component-lock:
@@ -325,7 +330,20 @@ check-repository-path-references:
 check-change-records:
 	$(PYTHON) ci/checks/documentation/check-change-records.py
 
-check-documentation: check-doc-links check-bilingual-docs check-repository-path-references check-change-records
+check-documentation: check-doc-links check-bilingual-docs check-repository-path-references check-change-records check-coverage-summary-freshness
+
+# TEST-COVERAGE-SUMMARY may claim status=current only for the tests/cases tree it
+# was generated from; otherwise it must carry the visible stale marker.
+check-coverage-summary-freshness:
+	$(PYTHON) ci/reporting/coverage_summary_stamp.py
+
+# Every ON_DEMAND_TESTS module, one child each, sorted into passed,
+# environment_missing, stale and failed. Needs CONNECTOR_ROOT and
+# CONNECTOR_REVISION; it is a triage aid outside the 100-case default suite.
+ON_DEMAND_TRIAGE_OUTPUT ?= $(TEST_STORAGE_ROOT)/on-demand-triage
+ON_DEMAND_TRIAGE_JOBS ?= $(shell nproc 2>/dev/null || echo 1)
+test-on-demand-triage:
+	$(PYTHON) -P ci/tools/run-on-demand-triage.py --output "$(ON_DEMAND_TRIAGE_OUTPUT)" --jobs "$(ON_DEMAND_TRIAGE_JOBS)"
 
 test-makefile-contract:
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" $(PYTHON) -m unittest discover -s tests/makefile_contract -v

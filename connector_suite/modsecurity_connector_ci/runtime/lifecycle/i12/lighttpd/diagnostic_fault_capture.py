@@ -10,6 +10,9 @@ import json
 from pathlib import Path
 
 
+ANCHOR_ERROR = "Diagnostic fault anchor missing or ambiguous: "
+
+
 def observer_paths(source, sink_header, name):
     header = sink_header.with_name(name)
     if header.resolve() != header or header.stat().st_nlink != 1:
@@ -62,8 +65,17 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
     return actual;
 }
 '''
-    begin = ("    return transaction_begin_internal(runtime, request, host_request_id, out,\n"
-             "        decision, error, (msconnector_runtime_begin_options){0, NULL});")
+    # Anchor on the public begin function, not on its exact delegation line:
+    # the options initializer and sibling begin variants change independently.
+    begin_header = "int msconnector_runtime_transaction_begin(\n"
+    if text.count(begin_header) != 1:
+        raise ValueError(ANCHOR_ERROR + begin_header.strip())
+    begin_start = text.index(begin_header)
+    begin_end = text.index("\n}\n", begin_start) + 3
+    begin_original = text[begin_start:begin_end]
+    delegation = "    return transaction_begin_internal("
+    if begin_original.count(delegation) != 1:
+        raise ValueError(ANCHOR_ERROR + delegation)
     injected = ("    msconnector_request injected_request;\n"
         "    if (request != NULL && (i12_pointer_null(\"headers_null\", request->headers, request->header_count) ||\n"
         "            i12_pointer_null(\"method_null\", request->method, 1U))) {\n"
@@ -72,8 +84,9 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
         "        if (strcmp(selected, \"headers_null\") == 0) injected_request.headers = NULL;\n"
         "        else injected_request.method = NULL;\n"
         "        request = &injected_request;\n"
-        "    }\n" + begin)
-    replacements = [(begin, injected), (finish_original, finish_observed),
+        "    }\n")
+    begin_injected = begin_original.replace(delegation, injected + delegation, 1)
+    replacements = [(begin_original, begin_injected), (finish_original, finish_observed),
         ("msconnector_open_private_event_file(path, &fd)", "i12_sink_open(path, &fd)"),
         ("fputs(json, runtime->event_file)", "i12_sink_puts(json, runtime->event_file)"),
         ("fflush(runtime->event_file)", "i12_sink_flush(runtime->event_file)"),
@@ -82,7 +95,7 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
          "i12_diagnostic_event_serialize(event, json, json_size, &truncated)")]
     for before, after in replacements:
         if text.count(before) != 1:
-            raise ValueError("Diagnostic fault anchor missing or ambiguous: " + before)
+            raise ValueError(ANCHOR_ERROR + before)
         text = text.replace(before, after, 1)
     prefix = ('#include "patched_faults.h"\n#include "diagnostic_budget_observer.h"\n'
               '#include "diagnostic_finish_observer.h"\n')

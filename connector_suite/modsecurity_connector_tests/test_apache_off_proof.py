@@ -1,3 +1,4 @@
+from modsecurity_test_framework.storage import storage_root
 import copy
 import importlib.util
 import json
@@ -47,7 +48,7 @@ class ApacheOffProofTests(unittest.TestCase):
         return contract, case, record
 
     def test_projected_off_proofs_pass_protocol_binding_and_completeness(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for deny in (False, True):
                 contract, case, record = self.projected_binding_record(root, deny)
@@ -63,7 +64,7 @@ class ApacheOffProofTests(unittest.TestCase):
                     self.assertEqual(normalized["source_revision"], "a" * 40)
 
     def test_off_protocol_binding_rejects_identity_artifact_and_protocol_corruption(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for deny in (False, True):
                 for mutation in ("run", "source", "proof", "hash", "h2", "catalog_h2", "mode", "status"):
@@ -108,7 +109,7 @@ class ApacheOffProofTests(unittest.TestCase):
                     contract.normalized_finalize_case_record(context, raw, [])
 
     def test_off_finalize_accepts_each_identity_alias_from_the_canonical_source(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             for deny in (False, True):
                 contract, case, record = self.projected_binding_record(Path(temp), deny)
                 context = SimpleNamespace(connector="apache", case_by_id={case["case_id"]: case},
@@ -123,7 +124,7 @@ class ApacheOffProofTests(unittest.TestCase):
                         self.assertEqual(normalized["status"], "PASS", normalized.get("reason"))
 
     def test_off_status_consistency_rejects_another_canonical_run_or_source(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             contract, _, record = self.projected_binding_record(Path(temp), True)
             result, _ = contract.status_record_facts([record])
             result.update(run_id="run", connector_commit="a" * 40)
@@ -134,7 +135,7 @@ class ApacheOffProofTests(unittest.TestCase):
                     self.assertIn("Apache off proof differs from the canonical run or source revision", errors)
 
     def test_off_completeness_rejects_native_decision_and_catalog_contradictions(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             for deny in (False, True):
                 contract, _, original = self.projected_binding_record(Path(temp), deny)
                 mutations = [("expected_rule_id", 999), ("phase", 1)]
@@ -153,7 +154,7 @@ class ApacheOffProofTests(unittest.TestCase):
                             self.assertTrue(contract.client_case_identity_errors(dict(original, **{field: "foreign"}), "off"))
 
     def test_off_binding_and_completeness_reject_late_target_event(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             contract, case, record = self.projected_binding_record(Path(temp), False)
             events = [dict(uri=record["apache_off_proof"]["uri"], transaction_id="other-tx")]
             self.assertTrue(contract.pass_case_completeness_errors(
@@ -183,7 +184,7 @@ class ApacheOffProofTests(unittest.TestCase):
         return projected
 
     def test_sentinel_rejects_target_intervention_before_projection(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for same_transaction in (False, True):
                 proof = self.proof(root)
@@ -201,7 +202,7 @@ class ApacheOffProofTests(unittest.TestCase):
                                    run_id="run", authority=root)
 
     def test_sentinel_rejects_target_event_after_window_and_other_source_revision(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root)
             projected = self.project_sentinel(proof, root)
@@ -219,7 +220,7 @@ class ApacheOffProofTests(unittest.TestCase):
                                run_id="run", authority=root)
 
     def test_sentinel_projection_retains_negative_witness_after_log_scrub(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for corruption in ("window", "anchor", "event_log", "target", "witness", "missing"):
                 proof = self.proof(root)
@@ -253,7 +254,7 @@ class ApacheOffProofTests(unittest.TestCase):
                            allow_collector_projection=True)
 
     def test_sentinel_allows_unrelated_events_and_lazy_empty_log(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root)
             raw = json.dumps(dict(uri="/other", transaction_id="other-tx")).encode()
@@ -276,7 +277,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("off_sentinel_finalizer", module_path)
         contract = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(contract)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root)
             projected = self.project_sentinel(proof, root)
@@ -296,7 +297,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("off_sentinel_collector", path)
         collector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(collector)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root)
             (root / "apache-off-proof.json").write_text(json.dumps(proof))
@@ -328,7 +329,7 @@ class ApacheOffProofTests(unittest.TestCase):
                     row, "apache", {proof["case_id"]: (200, "1100399", 4)}, root, [], None)
 
     def test_deny_rejects_ambiguous_native_decisions_before_and_after_projection(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for projected in (False, True):
                 for mutation in ("duplicate", "safe", "other_rule", "other_uri"):
@@ -370,7 +371,7 @@ class ApacheOffProofTests(unittest.TestCase):
                                                case_id=proof["case_id"], run_id="run", authority=root)
 
     def test_deny_allows_unrelated_transactions_without_losing_target(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root, True)
             event = json.loads((root / "phase4").read_bytes())
@@ -387,7 +388,7 @@ class ApacheOffProofTests(unittest.TestCase):
                            run_id="run", authority=root)
 
     def test_raw_and_projected_proofs_reject_unreviewed_payload_fields(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for field in ("request_body", "response_body", "secret"):
                 proof = self.proof(root)
@@ -409,7 +410,7 @@ class ApacheOffProofTests(unittest.TestCase):
                                    case_id=proof["case_id"], run_id="run", authority=root)
 
     def test_explicit_authority_is_portable_and_rejects_symlink_roots(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root, True)
             with self.assertRaisesRegex(ValueError, "explicit source authority"):
@@ -434,7 +435,7 @@ class ApacheOffProofTests(unittest.TestCase):
                            run_id="run", authority=portable)
 
     def test_raw_proof_rejects_substituted_metadata_and_readiness(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for tx in ({}, [], "bad\ncontrol", "x" * 257):
                 proof = self.proof(root, True)
@@ -507,7 +508,7 @@ class ApacheOffProofTests(unittest.TestCase):
             self.assertTrue(module.phase4_pass_errors(record, None))
 
     def test_deny_measures_every_allowed_entity_prefix_without_claiming_truncation(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for length in range(len(PREFIX), len(DENY_BODY) + 1):
                 proof = self.proof(root, deny=True)
@@ -529,7 +530,7 @@ class ApacheOffProofTests(unittest.TestCase):
         proof["client_observation"] = interrupted_client_observation(body, client_exit)
 
     def test_measured_deny_rejects_body_completion_and_transport_corruption(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             mutations = {"body": DENY_BODY + b"extra", "prefix": b"wrong" + DENY_BODY[len(PREFIX):],
                          "short": PREFIX[:-1], "client_exit": b"0", "unrelated_exit": b"7",
@@ -564,7 +565,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("late_entity_collector", path)
         collector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(collector)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root, deny=True)
             self.add_client_measurement(proof, root, DENY_BODY, client_exit=56)
@@ -594,7 +595,7 @@ class ApacheOffProofTests(unittest.TestCase):
                              "tests/schemas/no-crs-baseline/case-result.schema.json").read_text())
         for deny in (False, True):
             with self.subTest(deny=deny), tempfile.TemporaryDirectory(
-                    dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+                    dir=storage_root("tmp")) as temp:
                 root = Path(temp)
                 raw = self.proof(root, deny=deny)
                 (root / "apache-off-proof.json").write_text(json.dumps(raw))
@@ -650,7 +651,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("failed_off_collector", path)
         collector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(collector)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root, deny=True)
             row = dict(case_id=proof["case_id"], run_id="run", status="FAIL", actual_status=200,
@@ -667,7 +668,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("audit_bound_off_collector", path)
         collector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(collector)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for projected in (False, True):
                 proof = self.proof(root, deny=True)
@@ -690,7 +691,7 @@ class ApacheOffProofTests(unittest.TestCase):
                            allow_collector_projection=projected)
 
     def test_deny_rejects_missing_ambiguous_or_repeated_audit_transactions(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for mutation in ("missing", "ambiguous", "duplicate-block", "duplicate-request"):
                 proof = self.proof(root, deny=True)
@@ -713,7 +714,7 @@ class ApacheOffProofTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("window_bound_off_collector", path)
         collector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(collector)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root, deny=True)
             raw = Path(proof["files"]["audit"]).read_bytes().replace(b'[unique_id "tx"]', b'[unique_id "audit-tx"]')
@@ -782,7 +783,7 @@ class ApacheOffProofTests(unittest.TestCase):
         return proof
 
     def test_sentinel_and_deny_require_original_artifacts(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             for deny in (False, True):
                 proof = self.proof(root, deny)
@@ -815,7 +816,7 @@ class ApacheOffProofTests(unittest.TestCase):
                     verify(proof, case_id=proof["case_id"], run_id="run", authority=root)
 
     def test_redacted_audit_projection_remains_bound_after_source_scrub(self):
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp") as temp:
+        with tempfile.TemporaryDirectory(dir=storage_root("tmp")) as temp:
             root = Path(temp)
             proof = self.proof(root)
             verify(proof, case_id=proof["case_id"], run_id="run", authority=root)

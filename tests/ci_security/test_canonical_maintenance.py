@@ -677,7 +677,7 @@ class CanonicalMaintenanceTests(unittest.TestCase):
         self.assertEqual(errors, [])
         paths = {str(path.relative_to(ROOT)) for path, _ in outputs}
         self.assertIn(".github/workflows/ci-findings-regressions.yml", paths)
-        self.assertEqual(len(paths), 16)
+        self.assertEqual(len(paths), 17)
         self.assertTrue(paths.issubset(MAINTENANCE.ALLOWED_AUTOMATIC_PATHS))
 
     def test_findings_workflow_projection_is_applied_and_rolled_back_transactionally(

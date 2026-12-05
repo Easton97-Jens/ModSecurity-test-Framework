@@ -73,6 +73,13 @@ DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH = "common/include/msconnector/limits.h:MSC
 DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_HEADER_VALUE_LENGTH"
 DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_TOTAL_HEADER_BYTES"
 DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES = "common/include/msconnector/limits.h:MSCONNECTOR_MAX_EVENT_JSON_BYTES"
+DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY"
+DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY"
+DEFAULT_SOURCE_RESPONSE_COMPANION_TTL = "common/runtime/msconnector_runtime.h:MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS"
+VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS = "positive decimal milliseconds"
+VALUE_TYPE_POSITIVE_DECIMAL_COUNT = "positive decimal count"
+ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT = "1 through 1024"
+ALLOWED_VALUES_RESPONSE_COMPANION_TTL = "1000 through 600000"
 ALLOWED_VALUES_RULE_ENGINE = "On | Off | DetectionOnly"
 DEFAULT_NO_EXAMPLE = "No default is inferred from examples."
 ALLOWED_VALUES_TITLE_CASE_ON_OFF = "On | Off"
@@ -909,12 +916,36 @@ COMMON_DETAILS: dict[str, dict[str, str]] = {
     "late_intervention_timeout": ("non-negative decimal milliseconds", "0 or positive integer", "0", DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS, "Stores an optional late-intervention budget; Common owns no timer/cancellation primitive."),
     "default_block_status": ("HTTP status", "allowed blocking status", "403", DEFAULT_SOURCE_DEFAULT_BLOCK_STATUS, "Fallback status for supported pre-commit block actions."),
     "default_error_status": ("HTTP error status", "valid HTTP error status", "500", DEFAULT_SOURCE_DEFAULT_ERROR_STATUS, "Fallback status for runtime errors."),
-    "max_header_count": ("positive decimal count", ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_COUNT, "Bounds accepted header count."),
+    "max_header_count": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_COUNT, "Bounds accepted header count."),
     "max_header_name_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "256", DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH, "Bounds each header-name size."),
     "max_header_value_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "8192", DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH, "Bounds each header-value size."),
     "max_total_header_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "65536", DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES, "Bounds total header bytes."),
     "max_event_json_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "16384", DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES, "Bounds serialized metadata event size."),
+    "response_companion_pending_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services."),
+    "response_companion_total_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services."),
+    "response_companion_ttl": (VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS, ALLOWED_VALUES_RESPONSE_COMPANION_TTL, "30000", DEFAULT_SOURCE_RESPONSE_COMPANION_TTL, "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable."),
 }
+
+
+# Keys that a Parent parser introduces together. A Parent revision before
+# them has none of the group; a parser with only part of a group is drift.
+COMMON_RESPONSE_COMPANION_KEYS = frozenset({
+    "response_companion_pending_limit", "response_companion_total_limit", "response_companion_ttl",
+})
+COMMON_KEY_GROUPS_INTRODUCED_TOGETHER: tuple[frozenset[str], ...] = (COMMON_RESPONSE_COMPANION_KEYS,)
+
+# Header constants that own the response-companion bounds and defaults; they
+# are checked whenever the parser accepts the response_companion_* keys.
+COMMON_RESPONSE_COMPANION_HEADER = "common/runtime/msconnector_runtime.h"
+COMMON_RESPONSE_COMPANION_HEADER_PATTERNS = (
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY\s*\\?\s*MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY\b",
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY\s+128U\b",
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY\s+1024U\b",
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS\s+30000U\b",
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS\s+1000U\b",
+    r"#define\s+MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS\s+600000U\b",
+)
+COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN = "#define MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY 64U"
 
 
 COMMON_LIMIT_MACROS = {
@@ -954,6 +985,15 @@ COMMON_REMOTE_OPTION_OVERRIDE: dict[str, Any] = {
 }
 
 
+RESPONSE_COMPANION_PHASE_RELEVANCE = (
+    "Applies between the P1/P2 authorization decision and the P3/P4 response companion that claims the transaction."
+)
+RESPONSE_COMPANION_LIMIT_SECURITY = (
+    "The hard cap of 1024 bounds registry storage; a handoff beyond a limit is rejected, counted and logged "
+    "without a transaction identifier."
+)
+
+
 COMMON_OPTION_OVERRIDES: dict[str, dict[str, Any]] = {
     "enabled": {
         "security_relevance": (
@@ -988,6 +1028,30 @@ COMMON_OPTION_OVERRIDES: dict[str, dict[str, Any]] = {
         "validation": "Runtime configuration rejects zero, non-decimal values, and values above the 16384-byte hard cap.",
         "security_relevance": "The 16384-byte hard cap bounds a metadata-only event record before JSONL serialization.",
     },
+    "response_companion_pending_limit": {
+        "validation": (
+            "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, "
+            "and a pending limit above response_companion_total_limit."
+        ),
+        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
+        "security_relevance": RESPONSE_COMPANION_LIMIT_SECURITY,
+    },
+    "response_companion_total_limit": {
+        "validation": (
+            "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, "
+            "and a total limit below response_companion_pending_limit."
+        ),
+        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
+        "security_relevance": RESPONSE_COMPANION_LIMIT_SECURITY,
+    },
+    "response_companion_ttl": {
+        "validation": "Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.",
+        "phase_relevance": RESPONSE_COMPANION_PHASE_RELEVANCE,
+        "security_relevance": (
+            "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that "
+            "memory and its registry entry longer."
+        ),
+    },
 }
 
 
@@ -1009,6 +1073,9 @@ def common_runtime_parser_keys(text: str) -> list[str]:
     keys = re.findall(r'strcmp\(key, "([a-z0-9_]+)"\)', text)
     keys = list(dict.fromkeys(keys))
     missing = set(COMMON_DETAILS) - set(keys)
+    for group in COMMON_KEY_GROUPS_INTRODUCED_TOGETHER:
+        if group <= missing:
+            missing -= group
     unexpected = set(keys) - set(COMMON_DETAILS)
     if missing or unexpected:
         raise ValueError(f"Common Runtime parser/schema drift: missing={sorted(missing)}, unexpected={sorted(unexpected)}")
@@ -1045,10 +1112,24 @@ def common_runtime_option(name: str, source: str) -> dict[str, Any]:
     return option
 
 
+def assert_response_companion_constants(root: Path) -> None:
+    """Reject drift in the header constants behind the response_companion_* rows."""
+    header = _read(root, COMMON_RESPONSE_COMPANION_HEADER)
+    for pattern in COMMON_RESPONSE_COMPANION_HEADER_PATTERNS:
+        if re.search(pattern, header) is None:
+            raise ValueError(f"response companion source constant changed: expected /{pattern}/")
+    if COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN not in _read(root, "common/include/msconnector/transaction_contract.h"):
+        raise ValueError(
+            f"response companion source constant changed: expected {COMMON_RESPONSE_COMPANION_CONTRACT_TOKEN!r}"
+        )
+
+
 def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
     source = "common/runtime/msconnector_runtime.c"
     # This is a parser-branch extractor, not a scan of a documentation list.
     keys = common_runtime_parser_keys(_read(root, source))
+    if COMMON_RESPONSE_COMPANION_KEYS <= set(keys):
+        assert_response_companion_constants(root)
     profile_keys = common_runtime_profile_keys(root)
     undocumented_profile_keys = profile_keys - set(COMMON_DETAILS)
     if undocumented_profile_keys:
@@ -3015,14 +3096,21 @@ def _assert_documented_defaults(by_key: dict[tuple[str, str], str]) -> None:
         ("common", "max_header_count"): "256", ("common", "max_header_name_size"): "256",
         ("common", "max_header_value_size"): "8192", ("common", "max_total_header_bytes"): "65536",
         ("common", "max_event_json_bytes"): "16384",
+        ("common", "response_companion_pending_limit"): "64",
+        ("common", "response_companion_total_limit"): "128",
+        ("common", "response_companion_ttl"): "30000",
         ("apache", "modsecurity"): VALUE_OFF, ("apache", "modsecurity_use_error_log"): "on",
         ("apache", "modsecurity_phase4_mode"): VALUE_OFF,
         ("nginx", "modsecurity"): VALUE_OFF, ("nginx", "modsecurity_use_error_log"): "on",
         ("nginx", "modsecurity_phase4_mode"): VALUE_OFF,
         ("haproxy", "phase4-mode"): VALUE_OFF,
     }
+    optional_common_keys = frozenset().union(*COMMON_KEY_GROUPS_INTRODUCED_TOGETHER)
     for key, expected in expected_defaults.items():
         actual = by_key.get(key)
+        if actual is None and key[0] == "common" and key[1] in optional_common_keys:
+            # The parser check already requires each group whole or absent.
+            continue
         if actual != expected:
             raise ValueError(f"documented default drift for {key[0]}:{key[1]}: {actual!r} != {expected!r}")
 
@@ -3151,8 +3239,9 @@ GERMAN_TEXT: dict[str, str] = {
     "header name": "Headername",
     "positive decimal byte count": "positive dezimale Byteanzahl",
     VALUE_TYPE_POSITIVE_DECIMAL_BYTES: "positive dezimale Byteanzahl",
-    "positive decimal count": "positive dezimale Anzahl",
+    VALUE_TYPE_POSITIVE_DECIMAL_COUNT: "positive dezimale Anzahl",
     "non-negative decimal milliseconds": "nichtnegative dezimale Millisekundenanzahl",
+    VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS: "positive dezimale Millisekundenanzahl",
     "HAProxy filter declaration": "HAProxy-Filterdeklaration",
     "compatibility filter": "Kompatibilitätsfilter",
     "compatibility host setup": "Kompatibilitäts-Hosteinrichtung",
@@ -3367,11 +3456,13 @@ GERMAN_TEXT: dict[str, str] = {
     "128": "128",
     "16384": "16384",
     "2000": "2000",
+    "30000": "30000",
     "256": "256",
     "32768": "32768",
     "403": "403",
     "4096": "4096",
     "500": "500",
+    "64": "64",
     "65532": "65532",
     "65536": "65536",
     "8192": "8192",
@@ -3420,6 +3511,9 @@ GERMAN_TEXT: dict[str, str] = {
     DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH: DEFAULT_SOURCE_MAX_HEADER_NAME_LENGTH,
     DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH: DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH,
     DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES: DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES,
+    DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT: DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT,
+    DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT: DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT,
+    DEFAULT_SOURCE_RESPONSE_COMPANION_TTL: DEFAULT_SOURCE_RESPONSE_COMPANION_TTL,
     DEFAULT_SOURCE_ENABLE: DEFAULT_SOURCE_ENABLE,
     DEFAULT_SOURCE_PHASE4_MODE: DEFAULT_SOURCE_PHASE4_MODE,
     DEFAULT_SOURCE_USE_ERROR_LOG: DEFAULT_SOURCE_USE_ERROR_LOG,
@@ -3441,6 +3535,16 @@ GERMAN_TEXT: dict[str, str] = {
     "Runtime configuration rejects zero, non-decimal values, and values above the 8192-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 8192 Byte ab.",
     "Runtime configuration rejects zero, non-decimal values, and values above the 65536-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 65536 Byte ab.",
     "Runtime configuration rejects zero, non-decimal values, and values above the 16384-byte hard cap.": "Die Runtime-Konfiguration weist null, nichtdezimalen Werte und Werte oberhalb der harten Obergrenze von 16384 Byte ab.",
+    "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a pending limit above response_companion_total_limit.": "Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Pending-Limit oberhalb von response_companion_total_limit ab.",
+    "Runtime configuration rejects zero, non-decimal values, values above the hard cap of 1024, and a total limit below response_companion_pending_limit.": "Die Runtime-Konfiguration weist null, nichtdezimale Werte, Werte oberhalb der harten Obergrenze von 1024 und ein Gesamtlimit unterhalb von response_companion_pending_limit ab.",
+    "Runtime configuration rejects non-decimal values and values outside 1000 through 600000 milliseconds.": "Die Runtime-Konfiguration weist nichtdezimale Werte und Werte außerhalb von 1000 bis 600000 Millisekunden ab.",
+    ALLOWED_VALUES_RESPONSE_COMPANION_TTL: "1000 bis 600000",
+    RESPONSE_COMPANION_PHASE_RELEVANCE: "Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.",
+    RESPONSE_COMPANION_LIMIT_SECURITY: "Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jenseits eines Limits wird abgewiesen, gezählt und ohne Transaktionskennung protokolliert.",
+    "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that memory and its registry entry longer.": "Der Ablauf gibt eine nicht abgeholte Übergabe und die gehaltene Transaktion frei; eine längere Lebensdauer hält diesen Speicher und den Registry-Eintrag länger.",
+    "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.": "Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.",
+    "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.": "Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.",
+    "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.": "Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.",
     "Config.Validate rejects empty, non-positive, invalid enum, invalid host:port, and inconsistent gRPC/body limits.": "Config.Validate weist leere, nichtpositive, ungültige Enum- und host:port-Werte sowie widersprüchliche gRPC-/Body-Limits ab.",
     "Do not use for native validation.": "Nicht für die native Validierung verwenden.",
     "Materialize outside the checkout, then run envoy --mode validate -c <generated-config>.": "Außerhalb des Checkouts materialisieren und anschließend envoy --mode validate -c <generated-config> ausführen.",
@@ -4277,9 +4381,12 @@ def connector_runtime_keys(connector: str) -> tuple[str, ...]:
         "default_block_status", "default_error_status", "use_error_log", "max_header_count",
         "max_header_name_size", "max_header_value_size", "max_total_header_bytes", "max_event_json_bytes",
     )
+    # lighttpd parses the whole Common key=value surface; the response-companion
+    # registry belongs to the Envoy ext_authz and Traefik ForwardAuth services.
+    lighttpd = tuple(key for key in COMMON_DETAILS if key not in COMMON_RESPONSE_COMPANION_KEYS)
     return {
         "apache": (), "nginx": (), "haproxy": (), "envoy": standard,
-        "traefik": standard, "lighttpd": tuple(COMMON_DETAILS),
+        "traefik": standard, "lighttpd": lighttpd,
     }[connector]
 
 

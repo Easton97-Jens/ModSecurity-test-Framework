@@ -1,7 +1,8 @@
 """Genuine public SDK multipart collections, physical files, and destruction."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
 import json
 import os
@@ -144,7 +145,7 @@ int main(int argc, char **argv) {
 class ApacheMultipartObserverTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = Path(os.environ.get("CODEX_TEST_TMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+        base = storage_root()
         temporary = tempfile.TemporaryDirectory(prefix="apache-multipart-sdk-", dir=base)
         cls.addClassCleanup(temporary.cleanup)
         cls.work = Path(temporary.name)
@@ -335,7 +336,7 @@ class ApacheMultipartObserverTests(unittest.TestCase):
 class ApacheMultipartPassiveHostIOIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = Path(os.environ.get("CODEX_TEST_TMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+        base = storage_root()
         temporary = tempfile.TemporaryDirectory(prefix="apache-multipart-passive-", dir=base)
         cls.addClassCleanup(temporary.cleanup)
         cls.work = Path(temporary.name)

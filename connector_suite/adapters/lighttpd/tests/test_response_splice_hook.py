@@ -1,5 +1,6 @@
 """Compile the actual core patch: a body consumer must observe every entity byte."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import os
 from pathlib import Path
@@ -79,7 +80,7 @@ class ResponseSpliceHookTests(unittest.TestCase):
         return binary
 
     def test_consumer_uses_observed_ranges_and_no_consumer_preserves_splice(self):
-        parent = Path(os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP") or "/var/tmp/codex/ModSecurity-conector/tmp")
+        parent = Path(os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP") or str(storage_root("tmp")))
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="lighttpd-splice-", dir=parent) as directory:
             binary = self.compile_case(Path(directory))

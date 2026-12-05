@@ -11,7 +11,7 @@ import hashlib
 if "_AUTHENTICATED_WIRE" in globals():
     # Strict readers supply the module compiled from their captured source
     # bytes. Never reopen a mutable __file__ sibling inside that boundary.
-    WIRE = _AUTHENTICATED_WIRE
+    WIRE = globals()["_AUTHENTICATED_WIRE"]
 else:
     from modsecurity_test_framework.runners import nginx_http11_framing as WIRE
 

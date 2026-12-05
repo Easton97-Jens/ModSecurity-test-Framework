@@ -6,6 +6,7 @@ postlink receipts are separate contracts. No functional tests or scanner run.
 Each selected binary/module owns its database; broad Parent analysis is separate.
 """
 from modsecurity_test_framework.connector_context import source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import ast
@@ -637,7 +638,7 @@ def build_targeted_evaluator(checkout, root, sdk, environment, cxx, log):
 
 def verify_native_output_root(checkout, root, sdk, allowed_output_parent):
     """Validate external ownership and ancestry before creating build files."""
-    allowed_parent = (Path("/var/tmp/codex/ModSecurity-conector") if allowed_output_parent is None
+    allowed_parent = (storage_root() if allowed_output_parent is None
                       else allowed_output_parent).resolve(strict=True)
     verify_trusted_directory(allowed_parent)
     if (len(allowed_parent.parts) < 3 or not allowed_parent.is_dir()

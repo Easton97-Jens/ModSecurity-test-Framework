@@ -17,6 +17,7 @@ import threading
 import time
 
 from modsecurity_test_framework.connector_context import load_source
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
@@ -541,7 +542,7 @@ def run_case(args, case, root):
 def prepare_private_runtime_root(value):
     root = value.absolute()
     require(".." not in value.parts, "runtime traversal is forbidden")
-    require(root.is_relative_to(Path("/var/tmp/codex/ModSecurity-conector"))
+    require(root.is_relative_to(storage_root())
             and not any(path.is_symlink() for path in (root, *root.parents)), "private external runtime required")
     require(not root.exists(), "fresh runtime root required")
     os.umask(0o077)

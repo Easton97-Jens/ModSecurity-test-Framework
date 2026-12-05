@@ -201,6 +201,77 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         ]
         self.assertCountEqual(literal_keys, set(literal_keys))
 
+    def test_response_companion_keys_are_accepted_together_or_not_at_all(self) -> None:
+        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        group = sorted(REFERENCE.COMMON_RESPONSE_COMPANION_KEYS)
+        base = source
+        for key in group:
+            base = base.replace(f'strcmp(key, "{key}")', "strcmp(key, removed_key)")
+        self.assertTrue(set(group).isdisjoint(REFERENCE.common_runtime_parser_keys(base)))
+        accepted = base + "".join(f'\nstrcmp(key, "{key}")' for key in group)
+        self.assertLessEqual(set(group), set(REFERENCE.common_runtime_parser_keys(accepted)))
+        for key in group:
+            with self.subTest(only=key), self.assertRaisesRegex(ValueError, "parser/schema drift"):
+                REFERENCE.common_runtime_parser_keys(base + f'\nstrcmp(key, "{key}")')
+
+    def test_response_companion_rows_follow_the_parent_parser_and_header(self) -> None:
+        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        accepted = "response_companion_ttl" in REFERENCE.common_runtime_parser_keys(source)
+        options = {
+            option["name"]: option
+            for option in REFERENCE.extract_common_runtime(ROOT)
+        }
+        group = REFERENCE.COMMON_RESPONSE_COMPANION_KEYS
+        self.assertEqual(group <= set(options), accepted)
+        self.assertTrue(group <= set(options) or group.isdisjoint(options))
+        self.assertTrue(group.isdisjoint(REFERENCE.connector_runtime_keys("lighttpd")))
+        if accepted:
+            self.assertEqual(
+                {name: options[name]["default"] for name in sorted(group)},
+                {
+                    "response_companion_pending_limit": "64",
+                    "response_companion_total_limit": "128",
+                    "response_companion_ttl": "30000",
+                },
+            )
+            self.assertEqual(options["response_companion_ttl"]["allowed_values"], "1000 through 600000")
+            self.assertEqual(REFERENCE.german_translation_errors(options[name] for name in group), [])
+
+    def test_response_companion_header_drift_is_rejected(self) -> None:
+        import tempfile
+
+        header = "\n".join((
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_CAPACITY \\",
+            "    MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY",
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_ACTIVE_CAPACITY 128U",
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY 1024U",
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_DEFAULT_TTL_MS 30000U",
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MIN_TTL_MS 1000U",
+            "#define MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_TTL_MS 600000U",
+            "",
+        ))
+        contract = "#define MSCONNECTOR_TRANSACTION_CORRELATION_CAPACITY 64U\n"
+        cases = {
+            "current": (header, contract, None),
+            "total default": (header.replace("ACTIVE_CAPACITY 128U", "ACTIVE_CAPACITY 256U"), contract, "changed"),
+            "maximum": (header.replace("MAX_CAPACITY 1024U", "MAX_CAPACITY 2048U"), contract, "changed"),
+            "ttl default": (header.replace("DEFAULT_TTL_MS 30000U", "DEFAULT_TTL_MS 60000U"), contract, "changed"),
+            "pending default": (header, contract.replace("64U", "32U"), "changed"),
+        }
+        for label, (header_text, contract_text, error) in cases.items():
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "common/runtime").mkdir(parents=True)
+                (root / "common/include/msconnector").mkdir(parents=True)
+                (root / "common/runtime/msconnector_runtime.h").write_text(header_text, encoding="utf-8")
+                (root / "common/include/msconnector/transaction_contract.h").write_text(
+                    contract_text, encoding="utf-8")
+                if error is None:
+                    REFERENCE.assert_response_companion_constants(root)
+                else:
+                    with self.assertRaisesRegex(ValueError, error):
+                        REFERENCE.assert_response_companion_constants(root)
+
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):

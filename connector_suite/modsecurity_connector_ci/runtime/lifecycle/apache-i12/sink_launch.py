@@ -6,8 +6,8 @@ No observer, product source, runtime admission, or fault return is replaced.
 """
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 from contextlib import ExitStack
-import hashlib
 import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path

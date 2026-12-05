@@ -4,6 +4,7 @@ This checks host API calls, never client transport effects. Common policy code
 is linked unchanged. Mutation copies live outside the source checkout.
 """
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import hashlib
 import json
@@ -42,7 +43,7 @@ class HAProxyI10HostCallers(unittest.TestCase):
             end = fixture.index("/* HAPROXY_TRANSPORT_API_END */", start)
             fixture = fixture[:start] + "\n".join(definitions) + "\n" + fixture[end:]
         c_source = fixture
-        temp_root = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-i10-", dir=temp_root) as directory:
             temp = Path(directory)

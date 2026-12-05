@@ -1,4 +1,5 @@
 """Corruption controls for the opt-in real Envoy HTTP/2 evidence join."""
+from modsecurity_test_framework.storage import storage_root
 from copy import deepcopy
 import hashlib
 import importlib.util
@@ -248,7 +249,7 @@ class EnvoyH2AcceptanceTests(unittest.TestCase):
                 client.decoder.close()
 
     def test_private_runtime_root_rejects_traversal_and_symlink_ancestors(self):
-        base = Path("/var/tmp/codex/ModSecurity-conector")
+        base = storage_root()
         with self.assertRaises(ValueError):
             ADAPTER.private_runtime_root(base / ".." / "outside")
         with tempfile.TemporaryDirectory(dir=base, prefix="envoy-runtime-control-") as temporary:

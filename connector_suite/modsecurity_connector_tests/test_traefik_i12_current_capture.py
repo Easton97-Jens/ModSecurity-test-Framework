@@ -1,9 +1,9 @@
 """Current product bytes must survive the historical Traefik capture variants."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import json
 import hashlib
-import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -27,7 +27,7 @@ EXPORT = load('traefik_current_export', REPOSITORY / 'connectors/traefik/harness
 class CurrentCaptureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        storage = os.environ.get('CODEX_TEMP_ROOT', '/var/tmp/codex/ModSecurity-conector')
+        storage = str(storage_root())
         cls.temporary = tempfile.TemporaryDirectory(prefix='traefik-current-capture-', dir=storage)
         cls.root = Path(cls.temporary.name)
         cls.snapshot = cls.root / 'snapshot'

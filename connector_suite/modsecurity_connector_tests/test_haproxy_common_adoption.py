@@ -4,8 +4,8 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_file_containing
-
 import os
+
 from pathlib import Path
 import shutil
 import subprocess

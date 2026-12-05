@@ -1,5 +1,6 @@
 """Finite authorization scope uses the real shared FSM; no native/host claim."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import os
 import subprocess
@@ -8,7 +9,7 @@ import unittest
 ROOT = connector_root()
 class RequestAuthorizationContract(unittest.TestCase):
     def run_contract(self, *, sanitizer=False, mutation=None):
-        root = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-auth-contract-", dir=root) as directory:
             out = Path(directory)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Common-only origin governance scaffold check."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 ROOT = connector_root()
 required = [
     source_path('common/include/msconnector/origin_governance.h', root=ROOT),

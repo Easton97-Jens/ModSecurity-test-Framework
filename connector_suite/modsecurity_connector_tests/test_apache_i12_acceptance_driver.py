@@ -1,5 +1,6 @@
 """Wire/protocol/configuration negatives for the isolated Apache batch driver."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import base64
 from email.message import Message
@@ -50,7 +51,7 @@ class AcceptanceDriverTest(unittest.TestCase):
 
     def private_workspace(self):
         temporary_root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-                              or "/var/tmp/codex/ModSecurity-conector/acceptance-driver-tests")
+                              or str(storage_root("acceptance-driver-tests")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         directory = tempfile.TemporaryDirectory(dir=temporary_root)
         self.addCleanup(directory.cleanup)
@@ -204,7 +205,7 @@ class AcceptanceDriverTest(unittest.TestCase):
 
     def test_response_file_materializes_real_static_source_without_bucket_claim(self):
         temporary_root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-                              or "/var/tmp/codex/ModSecurity-conector/acceptance-driver-tests")
+                              or str(storage_root("acceptance-driver-tests")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=temporary_root) as temporary:
             root = Path(temporary)
@@ -225,7 +226,7 @@ class AcceptanceDriverTest(unittest.TestCase):
 
     def test_gate_failure_receipts_cannot_become_normal_success(self):
         temporary_root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-                              or "/var/tmp/codex/ModSecurity-conector/acceptance-driver-tests")
+                              or str(storage_root("acceptance-driver-tests")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=temporary_root) as temporary:
             root = Path(temporary)
@@ -257,7 +258,7 @@ class AcceptanceDriverTest(unittest.TestCase):
 
     def test_five_sink_modes_configure_real_paths_guarded_env_without_rule_changes(self):
         temporary_root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-                              or "/var/tmp/codex/ModSecurity-conector/acceptance-driver-tests")
+                              or str(storage_root("acceptance-driver-tests")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=temporary_root) as temporary:
             root = Path(temporary)
@@ -333,7 +334,7 @@ class AcceptanceDriverTest(unittest.TestCase):
 
     def test_host_io_optin_is_private_and_only_modifies_apache_environment(self):
         temporary_root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP")
-                              or "/var/tmp/codex/ModSecurity-conector/acceptance-driver-tests")
+                              or str(storage_root("acceptance-driver-tests")))
         temporary_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=temporary_root) as temporary:
             root = Path(temporary)

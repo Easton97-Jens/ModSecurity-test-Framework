@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate lightweight common SDK documentation placeholders."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from pathlib import Path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 ROOT = connector_root()
 DOCS = source_path('docs/generated', root=ROOT)
 FILES = {

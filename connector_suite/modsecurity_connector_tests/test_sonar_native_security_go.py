@@ -1,7 +1,8 @@
 """Zero-process producer-receipt controls; real Go/FIPS builds are separate."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
+
 import os
 from pathlib import Path
 import struct
@@ -15,7 +16,7 @@ PROVENANCE = load_source(source_path('ci/checks/analysis/sonar-native-security/g
 
 class GoNativeProducerChainTest(unittest.TestCase):
     def setUp(self):
-        storage = Path(os.environ.get("CODEX_TEMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+        storage = storage_root()
         self.temporary = tempfile.TemporaryDirectory(prefix="sonar-go-chain-unit-", dir=storage)
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)

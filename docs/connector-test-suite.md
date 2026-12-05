@@ -137,6 +137,35 @@ The Rust workspace has a dedicated `make rust-test` lane, separate from the 100-
 
 The runner executes `cargo test --workspace --locked --message-format=json` against `rust/Cargo.toml` and `rust/Cargo.lock`. It writes `cargo.log` and `summary.json` in a unique `rust-test-*` output directory. The receipt binds the exact Connector and Framework HEADs, manifest/lock digests, dirty-worktree state, and each observed Cargo test outcome. It does not add cases to the standard inventory or imply host-runtime evidence.
 
+### On-demand triage
+
+Modules behind `ON_DEMAND_TESTS` never run in the 100-case default suite, so
+they can break unnoticed. `make test-on-demand-triage` runs every such module
+once, each in its own child process with a timeout, and writes `summary.json`
+and `summary.md` below `ON_DEMAND_TRIAGE_OUTPUT` (default
+`TEST_STORAGE_ROOT/on-demand-triage`). It needs `CONNECTOR_ROOT` and
+`CONNECTOR_REVISION`; many modules also expect the Framework at the Connector's
+`modules/ModSecurity-test-Framework` path. All children share the run's
+storage root, so Unix socket paths that tests bind below it stay as short as in
+a run outside the triage. Each child gets its own `TMPDIR` and `RUNNER_TEMP`
+below the output directory, which must therefore lie inside the storage root:
+tools that accept outputs only below the storage root also check temporary test
+directories. Each test is sorted into:
+
+| Category | Meaning | Next step |
+| --- | --- | --- |
+| `passed` | The test ran and succeeded. | None. |
+| `environment_missing` | Skipped, `BLOCKED`/`NOT_EXECUTABLE`, or a tool, privilege, historical I12 evidence root or path outside both checkouts is absent on this host. | Provide the prerequisite where the test matters. |
+| `stale` | An import, a name, a source string or a file inside one of the checkouts no longer exists. | Repair the test against the current source or delete it. |
+| `failed` | Any other error, an assertion failure, a timeout or a crashed child. | Investigate; this can be a real regression. |
+
+The scheduled `on-demand-triage.yml` workflow runs the same runner nightly
+against both master heads: it clones the Connector master and attaches the
+Framework checkout as a detached worktree at the submodule path, then uploads
+the summary. The run is a triage aid: it
+gates no pull request, is not part of the default suite, and a `passed` entry
+is no runtime evidence. `ON_DEMAND_TRIAGE_JOBS` limits parallel children.
+
 ## Result integrity and host-specific contracts
 
 Live evidence binds run, case, request and source revision. Host evidence
