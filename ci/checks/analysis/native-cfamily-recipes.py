@@ -224,6 +224,7 @@ LIGHTTPD_SIDECAR_FUNCTIONS = (
     "sidecar_exchange_error",
     "sidecar_exchange",
 )
+LIGHTTPD_SIDECAR_CHUNKED_PREFIX = "sidecar_chunked_"
 
 
 def lighttpd_parts(
@@ -277,6 +278,16 @@ def lighttpd_parts(
                 raise
         else:
             names.insert(names.index("sidecar_read_response_body"), optional)
+        # Chunked transfer coding helpers (B7) exist only in newer Products.
+        # They precede their callers in source order and are extracted the
+        # same way: every referenced helper must have its definition.
+        chunked = sorted(
+            set(re.findall(r"\b(" + LIGHTTPD_SIDECAR_CHUNKED_PREFIX + r"\w+)\s*\(", sidecar)),
+            key=lambda name: sidecar.index(definition(sidecar, name)),
+        )
+        anchor = optional if optional in names else "sidecar_read_response_body"
+        position = names.index(anchor)
+        names[position:position] = chunked
         result["native-lighttpd-sidecar-definitions.inc"] = "\n".join(
             definition(sidecar, name) for name in names
         )
