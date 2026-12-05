@@ -258,7 +258,9 @@ archive was regenerated, and one recorded unused import that #237 now uses
 left the baseline. The second comparison found one real regression; the
 commit that fixes it lets the triage children share the storage root. The
 unit tests, Ruff, the ratchet, the inventory, archive and documentation checks
-and the affected modules ran again after that commit.
+and the affected modules ran again after that commit. Master `add6253a` (#238)
+was then merged into the branch. The generated archive was the only conflict;
+it was regenerated on the merged tree, and the checks passed again.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
@@ -278,7 +280,8 @@ and the affected modules ran again after that commit.
 | First per-test triage comparison, base `6cdc21b2` against `861cb154` | — | 251 tests passed on the base but not after. Causes: removed re-exports, the one-sided Sonar pin, the widened I12 roots, an outdated inventory binding, and the Parent gitlink not matching the tested Framework. All were fixed or withdrawn. | `triage-canon-base`, `triage-canon-after` |
 | Second per-test triage comparison in the same canonical layout, base `6cdc21b2` against `08b6e438`, with the Parent gitlink set to the tested Framework commit | 1 | Exit 1 is expected while stale or failed tests remain. Base: 5,601 passed, 319 environment missing, 100 stale, 254 failed. After: 5,630 passed, 318 environment missing, 70 stale, 278 failed; 69 tests newly pass. 40 tests passed on the base but not after. 38 came from the simulated Parent, which kept the base version lock and workflow pins; with both set to the tested commit, as a submodule update does, none of them fails. 1 native transport assertion passed on rerun. 1 was real: the per-child storage root made the Traefik engine socket path too long. It is fixed. Seven tests moved from stale to failed because the repaired paths now reach older defects. | `triage-v2-cb`, `triage-v2-ca` |
 | Rerun of the affected modules on the fix commit, Parent lock set to it (`triage-v3-ca`) and also its workflow pins (`triage-v4-ca`) | 1 | No test that passed on the base fails; every remaining failure also fails on the base | `triage-v3-ca`, `triage-v4-ca` |
-| SonarCloud on PR head `e2ac3b60` | 1 | Quality Gate failed on the new-code security rating with 8 issues: 3 taint findings for a path or the Ruff executable taken from the command line, 2 literal public temporary directories in the storage root, 1 repeated literal and 2 dictionary comprehensions. The following commit removes these command-line inputs, rejects world-writable roots instead of naming them, adds a constant and uses `dict.fromkeys`. The reanalysis is not yet run: it needs the PR to be mergeable again. | GitHub run `47419595524` |
+| SonarCloud on PR head `e2ac3b60` | 1 | Quality Gate failed on the new-code security rating with 8 issues: 3 taint findings for a path or the Ruff executable taken from the command line, 2 literal public temporary directories in the storage root, 1 repeated literal and 2 dictionary comprehensions. The following commit removes these command-line inputs, rejects world-writable roots instead of naming them, adds a constant and uses `dict.fromkeys`. | GitHub run `47419595524` |
+| SonarCloud on PR head `b17967df`, after the fixes and the merge of `master` | 0 | Quality Gate passed with 0 issues and 0 security hotspots | GitHub run `47503524044` |
 
 ## Security impact
 

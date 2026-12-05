@@ -275,7 +275,9 @@ ungenutzter Import, den #237 nun nutzt, verließ die Basisliste. Der zweite
 Vergleich fand eine echte Regression; der Commit, der sie behebt, lässt die
 Triage-Kinder die Speicherwurzel teilen. Unit-Tests, Ruff, die Ratsche, die
 Inventar-, Archiv- und Dokumentationsprüfungen und die betroffenen Module
-liefen nach diesem Commit erneut.
+liefen nach diesem Commit erneut. Danach wurde master `add6253a` (#238) in den
+Branch gemergt. Einziger Konflikt war das generierte Archiv; es wurde auf dem
+gemergten Stand neu erzeugt, und die Prüfungen bestanden erneut.
 
 | Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
@@ -295,7 +297,8 @@ liefen nach diesem Commit erneut.
 | Erster Triage-Vergleich pro Test, Basis `6cdc21b2` gegen `861cb154` | — | 251 Tests bestanden auf der Basis, danach nicht mehr. Ursachen: entfernte Re-Exporte, der einseitige Sonar-Pin, die erweiterten I12-Wurzeln, eine veraltete Inventarbindung und ein Parent-Gitlink, der nicht zum getesteten Framework passte. Alles wurde behoben oder zurückgenommen. | `triage-canon-base`, `triage-canon-after` |
 | Zweiter Triage-Vergleich pro Test im selben kanonischen Layout, Basis `6cdc21b2` gegen `08b6e438`, mit Parent-Gitlink auf dem getesteten Framework-Commit | 1 | Exit 1 ist erwartet, solange veraltete oder fehlgeschlagene Tests bleiben. Basis: 5.601 bestanden, 319 Umgebung fehlt, 100 veraltet, 254 fehlgeschlagen. Danach: 5.630 bestanden, 318 Umgebung fehlt, 70 veraltet, 278 fehlgeschlagen; 69 Tests bestehen neu. 40 Tests bestanden auf der Basis, danach nicht mehr. 38 kamen vom simulierten Parent, der Versions-Lock und Workflow-Pins der Basis behielt; mit beiden auf dem getesteten Commit, wie bei einem Submodul-Update, scheitert keiner davon. 1 native Transport-Assertion bestand im Nachlauf. 1 war echt: Die Speicherwurzel pro Kind machte den Pfad des Traefik-Engine-Sockets zu lang. Sie ist behoben. Sieben Tests wechselten von veraltet zu fehlgeschlagen, weil die reparierten Pfade nun ältere Defekte erreichen. | `triage-v2-cb`, `triage-v2-ca` |
 | Nachlauf der betroffenen Module auf dem Korrektur-Commit, Parent-Lock darauf gesetzt (`triage-v3-ca`) und zusätzlich die Workflow-Pins (`triage-v4-ca`) | 1 | Kein Test, der auf der Basis bestand, scheitert; jeder verbleibende Fehlschlag scheitert auch auf der Basis | `triage-v3-ca`, `triage-v4-ca` |
-| SonarCloud auf PR-Head `e2ac3b60` | 1 | Das Quality Gate scheiterte am Sicherheitsrating des neuen Codes mit 8 Funden: 3 Taint-Funde für einen Pfad oder das Ruff-Programm aus der Kommandozeile, 2 wörtliche öffentliche Temp-Verzeichnisse in der Speicherwurzel, 1 wiederholtes Literal und 2 Dictionary-Comprehensions. Der folgende Commit entfernt diese Kommandozeilen-Eingaben, lehnt für alle schreibbare Wurzeln ab, statt sie zu benennen, ergänzt eine Konstante und nutzt `dict.fromkeys`. Die Neuanalyse lief noch nicht: Sie braucht einen wieder mergebaren PR. | GitHub-Lauf `47419595524` |
+| SonarCloud auf PR-Head `e2ac3b60` | 1 | Das Quality Gate scheiterte am Sicherheitsrating des neuen Codes mit 8 Funden: 3 Taint-Funde für einen Pfad oder das Ruff-Programm aus der Kommandozeile, 2 wörtliche öffentliche Temp-Verzeichnisse in der Speicherwurzel, 1 wiederholtes Literal und 2 Dictionary-Comprehensions. Der folgende Commit entfernt diese Kommandozeilen-Eingaben, lehnt für alle schreibbare Wurzeln ab, statt sie zu benennen, ergänzt eine Konstante und nutzt `dict.fromkeys`. | GitHub-Lauf `47419595524` |
+| SonarCloud auf PR-Head `b17967df`, nach den Korrekturen und dem Merge von `master` | 0 | Quality Gate bestanden mit 0 Funden und 0 Security-Hotspots | GitHub-Lauf `47503524044` |
 
 ## Sicherheitsauswirkung
 
