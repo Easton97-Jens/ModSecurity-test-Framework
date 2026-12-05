@@ -1,6 +1,6 @@
 """Regression contracts for the bounded HAProxy SPOP peer runtime."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 from pathlib import Path
 import unittest
@@ -66,12 +66,8 @@ class HAProxySPOPPeerIsolationContractTests(unittest.TestCase):
         self.assertIn("read_full_until", SOURCE)
 
     def test_accept_loop_closes_each_peer_after_protocol_processing(self) -> None:
-        accept_loop = SOURCE.split("static int accept_loop", 1)[1].split(
-            "static int client_expect_frame", 1
-        )[0]
-        spawn = SOURCE.split("static int spawn_spop_connection_worker", 1)[1].split(
-            "static int accept_loop", 1
-        )[0]
+        accept_loop = definition_span(SOURCE, "int accept_loop(", "int write_server_runtime_files(")
+        spawn = definition_span(SOURCE, "int spawn_spop_connection_worker(", "int accept_loop(")
         worker = SOURCE.split("static void *spop_connection_thread", 1)[1].split(
             "static int spawn_spop_connection_worker", 1
         )[0]
@@ -146,9 +142,7 @@ class HAProxySPOPPeerIsolationContractTests(unittest.TestCase):
         self.assertIn("return SPOP_OWNER_RESTART_EXIT_CODE", cleanup)
         self.assertNotIn("return restart_required", cleanup)
 
-        server = SOURCE.split("static int run_agent_server", 1)[1].split(
-            "static void print_usage", 1
-        )[0]
+        server = definition_span(SOURCE, "int run_agent_server(", "void print_usage(")
         post_cleanup = server.split("destroy_agent_runtime", 1)[1]
         self.assertNotIn("spop_owner_queue_requires_restart", post_cleanup)
 
@@ -158,14 +152,10 @@ class HAProxySPOPPeerIsolationContractTests(unittest.TestCase):
         )[0]
         self.assertIn("atomic_int restart_required;", queue_type)
 
-        queue_init = SOURCE.split("static int spop_owner_queue_init", 1)[1].split(
-            "static void spop_owner_queue_set_listener", 1
-        )[0]
+        queue_init = definition_span(SOURCE, "int spop_owner_queue_init(", "void spop_owner_queue_set_listener(")
         self.assertIn("atomic_init(&queue->restart_required, 0);", queue_init)
 
-        accessor = SOURCE.split(
-            "static int spop_owner_queue_requires_restart", 1
-        )[1].split("static int spop_owner_queue_destroy", 1)[0]
+        accessor = definition_span(SOURCE, "int spop_owner_queue_requires_restart(", "int spop_owner_queue_destroy(")
         initialized_guard = accessor.index("if (!queue->initialized)")
         atomic_load = accessor.index("atomic_load_explicit")
         self.assertLess(initialized_guard, atomic_load)
@@ -175,9 +165,7 @@ class HAProxySPOPPeerIsolationContractTests(unittest.TestCase):
         self.assertNotIn("pthread_mutex", accessor)
 
     def test_owner_queue_is_invalidated_before_every_lock_destruction(self) -> None:
-        queue_lifecycle = SOURCE.split("static int spop_owner_queue_init", 1)[1].split(
-            "static int spop_owner_queue_submit", 1
-        )[0]
+        queue_lifecycle = definition_span(SOURCE, "int spop_owner_queue_init(", "int spop_owner_queue_submit(")
         lifecycle_lines = [line.strip() for line in queue_lifecycle.splitlines()]
         for index, line in enumerate(lifecycle_lines):
             if line == "pthread_mutex_destroy(&queue->lock);":

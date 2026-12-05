@@ -1,6 +1,6 @@
 """Regression contracts for stateful HAProxy SPOP response processing."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 from pathlib import Path
 import unittest
@@ -19,9 +19,7 @@ class HAProxySPOPTransactionCacheContractTests(unittest.TestCase):
     """Keep a cache eviction/mismatch from becoming an implicit allow."""
 
     def test_missing_stateful_response_transaction_is_fail_closed(self) -> None:
-        response = SOURCE.split(
-            "static void process_production_response_notify", 1
-        )[1].split("static void build_modsecurity_request_from_notify", 1)[0]
+        response = definition_span(SOURCE, "void process_production_response_notify(", "void build_modsecurity_request_from_notify(")
 
         self.assertIn("transaction = transaction_cache_take(state, request->request_id)", response)
         self.assertIn(
@@ -36,9 +34,7 @@ class HAProxySPOPTransactionCacheContractTests(unittest.TestCase):
         self.assertNotIn('"pass", 200, "transaction_resumed=false"', response)
 
     def test_response_processing_remains_bound_to_a_live_cache_entry(self) -> None:
-        response = SOURCE.split(
-            "static void process_production_response_notify", 1
-        )[1].split("static void build_modsecurity_request_from_notify", 1)[0]
+        response = definition_span(SOURCE, "void process_production_response_notify(", "void build_modsecurity_request_from_notify(")
 
         # Legitimate controls must still process response headers/body and
         # finish or re-store the same transaction after successful processing.

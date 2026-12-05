@@ -1,13 +1,16 @@
-"""The SPOP runtime reader must reproduce one translation unit from either layout."""
+"""The SPOP runtime reader must reproduce one source text from every layout."""
 from pathlib import Path
 import os
 import tempfile
 import unittest
 
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import (
+    definition_index,
     expand_runtime_text,
     runtime_file_containing,
     runtime_part_paths,
+    runtime_translation_units,
+    runtime_unity_includes,
 )
 
 RUNTIME_NAME = "haproxy_spop_diagnostic_runtime.c"
@@ -17,7 +20,8 @@ class HaproxySpopRuntimeSourceTests(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="haproxy-spop-runtime-source-")
         self.addCleanup(temporary.cleanup)
-        self.directory = Path(temporary.name)
+        self.directory = Path(temporary.name) / "src"
+        self.directory.mkdir()
         self.runtime = self.directory / RUNTIME_NAME
 
     def write(self, name: str, text: str) -> Path:
@@ -89,6 +93,95 @@ class HaproxySpopRuntimeSourceTests(unittest.TestCase):
         self.write("haproxy_spop_runtime_wire.h", "static int b(void) { return 2; }\n")
         self.write("haproxy_spop_runtime_types.h", '#include "haproxy_spop_runtime_wire.h"\n')
         self.write(RUNTIME_NAME, '#include "haproxy_spop_runtime_types.h"\n')
+        with self.assertRaises(ValueError):
+            expand_runtime_text(self.runtime)
+
+    def write_makefile(self, *names: str) -> None:
+        listed = " ".join(f"src/{name}" for name in names)
+        (self.directory.parent / "Makefile").write_text(
+            f"OTHER := x\nSPOP_RUNTIME_SOURCES := {listed}\n", encoding="utf-8")
+
+    def write_module_layout(self) -> None:
+        self.write("haproxy_spop_runtime_types.h", "typedef int t;\n")
+        self.write("haproxy_spop_runtime_internal.h",
+                   '#include "haproxy_spop_runtime_types.h"\nt b(void);\nt c(void);\n')
+        self.write("haproxy_spop_runtime_wire.c",
+                   '#include "haproxy_spop_runtime_internal.h"\nt b(void) { return 2; }\n')
+        self.write("haproxy_spop_runtime_config.c",
+                   '#include "haproxy_spop_runtime_internal.h"\nt c(void) { return b(); }')
+        self.write(RUNTIME_NAME, '#include <stdio.h>\n#include "haproxy_spop_runtime_internal.h"\n'
+                   "int main(void) { return c(); }\n")
+        self.write_makefile(RUNTIME_NAME, "haproxy_spop_runtime_wire.c",
+                            "haproxy_spop_runtime_config.c")
+
+    def test_modules_take_the_place_of_parts_in_build_order(self) -> None:
+        self.write_module_layout()
+        self.assertEqual(
+            expand_runtime_text(self.runtime),
+            "#include <stdio.h>\ntypedef int t;\nt b(void);\nt c(void);\n"
+            "t b(void) { return 2; }\n"
+            "t c(void) { return b(); }\n"
+            "int main(void) { return c(); }\n",
+        )
+        modules = ("haproxy_spop_runtime_wire.c", "haproxy_spop_runtime_config.c")
+        self.assertEqual([path.name for path in runtime_part_paths(self.runtime)],
+                         [RUNTIME_NAME, "haproxy_spop_runtime_internal.h",
+                          "haproxy_spop_runtime_types.h", *modules])
+        self.assertEqual([path.name for path in runtime_translation_units(self.runtime)],
+                         [RUNTIME_NAME, *modules])
+        self.assertEqual(runtime_unity_includes(self.runtime).splitlines(),
+                         [f'#include "{self.directory / name}"' for name in (RUNTIME_NAME, *modules)])
+        self.assertEqual(runtime_file_containing(self.runtime, "t b(void) {"),
+                         self.directory / "haproxy_spop_runtime_wire.c")
+
+    def test_definition_index_skips_prototypes_and_ignores_linkage(self) -> None:
+        self.write_module_layout()
+        source = expand_runtime_text(self.runtime)
+        self.assertEqual(definition_index(source, "t c("), source.index("t c(void) {"))
+        old = "static t c(void);\nstatic t c(void) { return 1; }\n"
+        self.assertEqual(definition_index(old, "t c("), old.index("static t c(void) {"))
+        self.assertEqual(definition_index(source + source, "t b(", source.index("int main")),
+                         len(source) + source.index("t b(void) {"))
+        with self.assertRaises(ValueError):
+            definition_index(source, "t d(")
+
+    def test_makefile_must_list_exactly_the_modules_on_disk(self) -> None:
+        self.write_module_layout()
+        for names in ((RUNTIME_NAME, "haproxy_spop_runtime_wire.c"),
+                      ("haproxy_spop_runtime_wire.c", RUNTIME_NAME, "haproxy_spop_runtime_config.c"),
+                      (RUNTIME_NAME, "haproxy_spop_runtime_wire.c", "haproxy_spop_runtime_config.c",
+                       "haproxy_spop_runtime_wire.c")):
+            self.write_makefile(*names)
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                runtime_part_paths(self.runtime)
+        (self.directory.parent / "Makefile").write_text("OTHER := x\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            expand_runtime_text(self.runtime)
+        (self.directory.parent / "Makefile").unlink()
+        with self.assertRaises(ValueError):
+            runtime_translation_units(self.runtime)
+
+    def test_broken_module_layouts_are_rejected(self) -> None:
+        self.write_module_layout()
+        self.write("haproxy_spop_runtime_wire.c", "\n")
+        with self.assertRaises(ValueError):
+            expand_runtime_text(self.runtime)
+        (self.directory / "haproxy_spop_runtime_wire.c").unlink()
+        outside = self.write("outside.c", "int b(void) { return 2; }\n")
+        os.symlink(outside, self.directory / "haproxy_spop_runtime_wire.c")
+        with self.assertRaises(ValueError):
+            runtime_translation_units(self.runtime)
+        (self.directory / "haproxy_spop_runtime_wire.c").unlink()
+        self.write("haproxy_spop_runtime_wire.c",
+                   '#include "haproxy_spop_runtime_internal.h"\n'
+                   '#include "haproxy_spop_runtime_internal.h"\n')
+        with self.assertRaises(ValueError):
+            expand_runtime_text(self.runtime)
+        self.write("haproxy_spop_runtime_wire.c", '#include "haproxy_spop_runtime_absent.h"\n')
+        with self.assertRaises(ValueError):
+            runtime_part_paths(self.runtime)
+        self.write("haproxy_spop_runtime_wire.c", "int b(void) { return 2; }\n")
+        self.write(RUNTIME_NAME, "int main(void) { return 0; }\n")
         with self.assertRaises(ValueError):
             expand_runtime_text(self.runtime)
 

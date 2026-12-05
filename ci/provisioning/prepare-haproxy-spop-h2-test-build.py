@@ -82,7 +82,7 @@ RUNTIME_OBSERVER_ANCHOR = """        context->success = haproxy_modsecurity_tran
 
 
 def runtime_observer_source(source_directory):
-    """Name the SPOP runtime file (main file or private part) that holds the anchor."""
+    """Name the SPOP runtime file (main file, private part or module) that holds the anchor."""
     from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_file_containing
     return runtime_file_containing(source_directory / "haproxy_spop_diagnostic_runtime.c",
                                    RUNTIME_OBSERVER_ANCHOR).name

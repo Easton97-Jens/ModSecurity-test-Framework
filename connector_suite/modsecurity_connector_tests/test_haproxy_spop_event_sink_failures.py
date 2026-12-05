@@ -10,6 +10,7 @@ from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runt
 
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -91,12 +92,12 @@ int haproxy_spop_response_companion_handoff(haproxy_spop_response_companion_back
     (void)backend; (void)transaction; (void)now; (void)handle; (void)error;
     ++handoff_calls; return 1;
 }
-static haproxy_modsecurity_transaction *transaction_cache_take(agent_state *state,
+haproxy_modsecurity_transaction *transaction_cache_take(agent_state *state,
         const char *request_id) {
     (void)request_id;
     return (haproxy_modsecurity_transaction *)state;
 }
-static int transaction_cache_store(agent_state *state, const char *request_id,
+int transaction_cache_store(agent_state *state, const char *request_id,
         haproxy_modsecurity_transaction *transaction) {
     (void)state; (void)request_id; (void)transaction;
     ++store_calls;
@@ -136,6 +137,7 @@ int haproxy_modsecurity_transaction_process_response_headers(
     return haproxy_modsecurity_transaction_append_response_body_chunk(transaction,
         NULL, 0U, decision);
 }
+#undef log_line
 #define log_line(log, ...) do { if ((log) != NULL) { fprintf((log), __VA_ARGS__); } } while (0)
 static void submit_production_notify_task(agent_state *state, notify_request *request,
         int phase, spop_production_result *result) {
@@ -144,14 +146,14 @@ static void submit_production_notify_task(agent_state *state, notify_request *re
     *result->decision_text = "fail-closed";
     (void)decision_log_write(state, request, result->decision, 0, *result->decision_text);
 }
-static int build_decision_ack_payload(spop_buffer *payload,
+int build_decision_ack_payload(spop_buffer *payload,
         const haproxy_modsecurity_decision *decision, const char *reason,
         int enforce, const char *handle) {
     (void)payload; (void)decision; (void)reason; (void)enforce; (void)handle;
     ++ack_calls;
     return 0;
 }
-static int send_frame_timeout(int fd, unsigned int type, uint64_t stream,
+int send_frame_timeout(int fd, unsigned int type, uint64_t stream,
         uint64_t frame, const spop_buffer *payload, unsigned int timeout) {
     (void)fd; (void)type; (void)stream; (void)frame; (void)payload; (void)timeout;
     return 0;
@@ -327,7 +329,11 @@ class HaproxySpopEventSinkFailureTests(unittest.TestCase):
         cls.directory = Path(temporary.name)
         os.chmod(cls.directory, 0o700)
         source = expand_runtime_text(SOURCE)
-        preamble = "#define _GNU_SOURCE\n" + source[:source.index("static volatile sig_atomic_t stop_requested")]
+        # The shared stop flag opens the support code in both source layouts.
+        first_definition = re.search(r"^(?:static )?volatile sig_atomic_t stop_requested", source, re.MULTILINE)
+        if first_definition is None:
+            raise AssertionError("SPOP runtime stop flag definition drifted")
+        preamble = "#define _GNU_SOURCE\n" + source[:first_definition.start()]
         types = source[source.index("typedef enum spop_ack_decision_origin"):source.index("static void run_spop_production_task(void *opaque);")]
         # production_ack_enforces is provided through the real extracted definition.
         definition = function_definition(types, "production_ack_enforces")

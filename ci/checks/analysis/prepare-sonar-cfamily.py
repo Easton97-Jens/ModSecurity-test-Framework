@@ -125,6 +125,10 @@ def admitted_directory(path: Path, label: str) -> Path:
     return path.resolve()
 
 
+# Generated in the include projection: the SPOP runtime main file and modules.
+SPOP_RUNTIME_UNITY = "haproxy_spop_runtime_unity.h"
+
+
 def file_hash(path: Path) -> str:
     if any(component.is_symlink() for component in (path, *path.parents)):
         raise ValueError(f"native input has a symlinked component: {path}")
@@ -481,13 +485,12 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     ):
         file_hash(capture.product / relative)
         if name == "PRODUCT_RUNTIME":
+            # The SPOP runtime main file and, in the module layout, its modules.
+            runtime_units = capture.recipes["spop_runtime_unity_includes"](capture.product)
             (capture.projection / name).write_text(
-                '#include "'
-                + str(capture.product / relative)
-                + '"\n'
-                + capture.recipes["spop_fixture_helper"]()
-                + "\n"
+                runtime_units + capture.recipes["spop_fixture_helper"]() + "\n"
             )
+            (capture.projection / SPOP_RUNTIME_UNITY).write_text(runtime_units)
         else:
             (capture.projection / name).symlink_to(capture.product / relative)
     runtime_hash = file_hash(capture.projection / "PRODUCT_RUNTIME")
@@ -499,6 +502,7 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
         capture.projection,
     )
     generated["PRODUCT_RUNTIME"] = runtime_hash
+    generated[SPOP_RUNTIME_UNITY] = file_hash(capture.projection / SPOP_RUNTIME_UNITY)
     parts = capture.recipes["lighttpd_parts"](
         native=(
             capture.product / "connectors/lighttpd/module/mod_msconnector.c"
@@ -610,12 +614,14 @@ def compile_unit(
                     "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
                     "traefik_engine_service_main_unused"),
                 "haproxy_spop_payload_fuzz.c": (
-                    "SPOP_SOURCE", "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
-                    "haproxy_spoa_runtime_main_unused"),
+                    "SPOP_SOURCE", None, "haproxy_spoa_runtime_main_unused"),
             }.get(source.name) if source.parent == capture.suite / "fuzz" else None
             if parser_fuzz is not None:
                 macro, product_source, renamed_main = parser_fuzz
-                defines = [f'-D{macro}="{capture.product / product_source}"']
+                # The SPOP fuzzer includes every runtime unit through the projection.
+                included = (capture.projection / SPOP_RUNTIME_UNITY if product_source is None
+                            else capture.product / product_source)
+                defines = [f'-D{macro}="{included}"']
                 if renamed_main is not None:
                     defines.append(f"-Dmain={renamed_main}")
                 arguments[:0] = defines

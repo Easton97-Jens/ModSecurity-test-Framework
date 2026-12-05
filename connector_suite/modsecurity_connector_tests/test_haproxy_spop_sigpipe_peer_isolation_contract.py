@@ -1,6 +1,6 @@
 """Focused contracts for HAProxy SPOP peer failure and admission handling."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, definition_span, read_runtime_source
 
 from pathlib import Path
 import unittest
@@ -23,9 +23,7 @@ class HAProxySPOPSigpipePeerIsolationContractTests(unittest.TestCase):
         self.assertIn("if (rc < 0)", SOURCE)
 
     def test_peer_worker_closes_and_releases_admission_on_every_exit(self) -> None:
-        worker = SOURCE.split("static void *spop_connection_thread", 1)[1].split(
-            "static int accept_loop", 1
-        )[0]
+        worker = definition_span(SOURCE, "void *spop_connection_thread(", "int accept_loop(")
         self.assertIn("connection_rc = handle_connection", worker)
         self.assertIn("if (connection_rc != 0)", worker)
         self.assertIn("log_peer_failure_rate_limited(task->log)", worker)
@@ -36,12 +34,8 @@ class HAProxySPOPSigpipePeerIsolationContractTests(unittest.TestCase):
         self.assertIn("free(task)", worker)
 
     def test_accept_loop_is_bounded_and_does_not_run_protocol_inline(self) -> None:
-        accept_loop = SOURCE.split("static int accept_loop", 1)[1].split(
-            "static int client_expect_frame", 1
-        )[0]
-        spawn = SOURCE.split("static int spawn_spop_connection_worker", 1)[1].split(
-            "static int accept_loop", 1
-        )[0]
+        accept_loop = definition_span(SOURCE, "int accept_loop(", "int write_server_runtime_files(")
+        spawn = definition_span(SOURCE, "int spawn_spop_connection_worker(", "int accept_loop(")
         self.assertIn("SPOP_MIN_WORKER_COUNT", SOURCE)
         self.assertIn("if (gate->active >= gate->limit)", spawn)
         self.assertIn(
@@ -58,7 +52,7 @@ class HAProxySPOPSigpipePeerIsolationContractTests(unittest.TestCase):
 
     def test_peer_failure_event_is_rate_limited_and_preserves_peer_cleanup(self) -> None:
         self.assertIn("static uint64_t last_peer_failure_log_ms = 0U", SOURCE)
-        self.assertIn("static void log_peer_failure_rate_limited", SOURCE)
+        self.assertGreaterEqual(definition_index(SOURCE, "void log_peer_failure_rate_limited("), 0)
         self.assertIn(
             '"event=spop-peer-session-failed action=close "',
             SOURCE,
