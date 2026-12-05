@@ -275,9 +275,12 @@ ungenutzter Import, den #237 nun nutzt, verließ die Basisliste. Der zweite
 Vergleich fand eine echte Regression; der Commit, der sie behebt, lässt die
 Triage-Kinder die Speicherwurzel teilen. Unit-Tests, Ruff, die Ratsche, die
 Inventar-, Archiv- und Dokumentationsprüfungen und die betroffenen Module
-liefen nach diesem Commit erneut. Danach wurde master `add6253a` (#238) in den
-Branch gemergt. Einziger Konflikt war das generierte Archiv; es wurde auf dem
-gemergten Stand neu erzeugt, und die Prüfungen bestanden erneut.
+liefen nach diesem Commit erneut. Danach wurde master zweimal in den Branch
+gemergt: `add6253a` (#238) und `02db2e5f` (#240). Die Konflikte lagen im
+generierten Archiv und beim zweiten Mal im einzeiligen Inventar, dessen beide
+Seiten verschiedene Quellbindungen änderten. Das Archiv wurde auf dem
+gemergten Stand neu erzeugt und das Inventar neu gebunden; das Inventar
+entspricht der Vereinigung beider Seiten, und die Prüfungen bestanden erneut.
 
 | Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |

@@ -258,9 +258,12 @@ archive was regenerated, and one recorded unused import that #237 now uses
 left the baseline. The second comparison found one real regression; the
 commit that fixes it lets the triage children share the storage root. The
 unit tests, Ruff, the ratchet, the inventory, archive and documentation checks
-and the affected modules ran again after that commit. Master `add6253a` (#238)
-was then merged into the branch. The generated archive was the only conflict;
-it was regenerated on the merged tree, and the checks passed again.
+and the affected modules ran again after that commit. Master was then merged
+into the branch twice: `add6253a` (#238) and `02db2e5f` (#240). The conflicts
+were in the generated archive and, the second time, in the single-line
+inventory, whose two sides changed disjoint source bindings. The archive was
+regenerated and the inventory rebound on the merged tree; the inventory equals
+the union of both sides, and the checks passed again.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
