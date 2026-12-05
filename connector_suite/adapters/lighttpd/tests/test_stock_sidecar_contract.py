@@ -118,6 +118,36 @@ def _temporary_root() -> str | None:
     return candidate if candidate and Path(candidate).is_dir() else None
 
 
+def _sidecar_decodes_chunked() -> bool:
+    """Products from B7 on decode chunked transfer coding; older ones reject it."""
+    return "sidecar_chunked_decode" in SIDECAR_SOURCE.read_text(encoding="utf-8")
+
+
+def _chunked(*parts: bytes, extension: bytes = b"") -> bytes:
+    """Frames `parts` as chunks with upper-case sizes, then the last chunk."""
+    framed = b"".join(f"{len(part):X}".encode("ascii") + extension + b"\r\n" + part + b"\r\n"
+                      for part in parts)
+    return framed + b"0" + extension + b"\r\n\r\n"
+
+
+def _dechunk(body: bytes) -> tuple[bytes, bool]:
+    """Returns the decoded payload and whether the complete last chunk arrived."""
+    decoded = bytearray()
+    cursor = 0
+    while True:
+        line_end = body.find(b"\r\n", cursor)
+        if line_end < 0:
+            return bytes(decoded), False
+        size = int(body[cursor:line_end].split(b";", 1)[0], 16)
+        start = line_end + 2
+        if size == 0:
+            return bytes(decoded), body[start:] == b"\r\n"
+        decoded.extend(body[start:start + size])
+        if len(body) < start + size + 2:
+            return bytes(decoded), False
+        cursor = start + size + 2
+
+
 def _free_loopback_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
@@ -462,6 +492,170 @@ int main(void) {
 '''
         self._compile_and_run_c_harness(harness, prefix="stock-spool-admission-",
             filename="spool_admission", compiler=compiler, include_directory=include_directory, link_crypto=True)
+
+    def test_chunked_decoder_framing_bounds_and_split_input(self) -> None:
+        compiler = shutil.which("cc")
+        include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
+        if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
+            self.skipTest("requires C compiler and libmodsecurity headers")
+        if not _sidecar_decodes_chunked():
+            self.skipTest("this Product rejects chunked transfer coding")
+        self.assertIn("#define SIDECAR_CHUNK_LINE_LIMIT 1024U", SIDECAR_SOURCE.read_text(encoding="utf-8"))
+        harness = r"""
+#include "__SIDECAR_SOURCE__"
+#include <assert.h>
+/* Feeds `input` in `step`-byte slices and returns the decoded byte count. */
+static size_t feed(sidecar_chunk_decoder *decoder, const char *input, size_t size,
+                   unsigned char *out, size_t step) {
+    size_t produced = 0U;
+    for (size_t offset = 0U; offset < size && decoder->state != SIDECAR_CHUNK_DONE &&
+         decoder->state != SIDECAR_CHUNK_MALFORMED; offset += step) {
+        unsigned char buffer[2048];
+        size_t length = size - offset < step ? size - offset : step;
+        memcpy(buffer, input + offset, length);
+        size_t decoded = sidecar_chunked_decode(decoder, buffer, length);
+        memcpy(out + produced, buffer, decoded);
+        produced += decoded;
+    }
+    return produced;
+}
+static sidecar_chunk_state run(const char *input, size_t size, size_t step,
+                               unsigned char *out, size_t *produced) {
+    sidecar_chunk_decoder decoder;
+    memset(&decoder, 0, sizeof(decoder));
+    *produced = feed(&decoder, input, size, out, step);
+    return decoder.state;
+}
+/* Every slicing of a valid message yields the same payload and the end. */
+static void decodes(const char *input, const char *expected) {
+    size_t size = strlen(input);
+    for (size_t step = 1U; step <= size && step <= 2048U; ++step) {
+        unsigned char out[4096];
+        size_t produced;
+        assert(run(input, size, step, out, &produced) == SIDECAR_CHUNK_DONE);
+        assert(produced == strlen(expected) && memcmp(out, expected, produced) == 0);
+    }
+}
+static void rejects(const char *input, size_t size) {
+    for (size_t step = 1U; step <= size && step <= 2048U; step += step < 8U ? 1U : 97U) {
+        unsigned char out[4096];
+        size_t produced;
+        assert(run(input, size, step, out, &produced) == SIDECAR_CHUNK_MALFORMED);
+    }
+}
+#define REJECTS(literal) rejects(literal, sizeof(literal) - 1U)
+int main(void) {
+    char line[2048];
+    unsigned char out[4096];
+    size_t produced;
+    int length;
+    decodes("5\r\nhello\r\n0\r\n\r\n", "hello");
+    decodes("0\r\n\r\n", "");
+    decodes("5;name=value\r\nhello\r\n6;a;b=\"q r\"\t\r\n world\r\n0;last\r\n\r\n", "hello world");
+    decodes("A\r\n0123456789\r\na\r\nabcdefghij\r\n0\r\n\r\n", "0123456789abcdefghij");
+    decodes("000005\r\nhello\r\n0000\r\n\r\n", "hello");
+    REJECTS("\r\n0\r\n\r\n");
+    REJECTS(";x\r\nhello\r\n");
+    REJECTS("5 \r\nhello\r\n0\r\n\r\n");
+    REJECTS(" 5\r\nhello\r\n0\r\n\r\n");
+    REJECTS("5 ;x\r\nhello\r\n0\r\n\r\n");
+    REJECTS("5\nhello\r\n0\r\n\r\n");
+    REJECTS("5\rhello\r\n0\r\n\r\n");
+    REJECTS("5\r\nhelloX\r\n0\r\n\r\n");
+    REJECTS("5\r\nhello\n0\r\n\r\n");
+    REJECTS("5\r\nhello\r\r\n0\r\n\r\n");
+    REJECTS("g\r\nhello\r\n0\r\n\r\n");
+    REJECTS("-5\r\nhello\r\n0\r\n\r\n");
+    REJECTS("0x5\r\nhello\r\n0\r\n\r\n");
+    REJECTS("5;\x01\r\nhello\r\n0\r\n\r\n");
+    REJECTS("5;\x7f\r\nhello\r\n0\r\n\r\n");
+    REJECTS("5;\x80\r\nhello\r\n0\r\n\r\n");
+    REJECTS("0\r\nX-Trailer: value\r\n\r\n");
+    REJECTS("0\r\n\n");
+    REJECTS("0\r\n\r\r");
+    /* The largest size_t is a valid size; one more hex digit overflows. */
+    memset(line, 'f', sizeof(size_t) * 2U);
+    memcpy(line + sizeof(size_t) * 2U, "\r\n", 3U);
+    assert(run(line, strlen(line), strlen(line), out, &produced) == SIDECAR_CHUNK_DATA && produced == 0U);
+    memset(line, 'f', sizeof(size_t) * 2U + 1U);
+    memcpy(line + sizeof(size_t) * 2U + 1U, "\r\n", 3U);
+    rejects(line, strlen(line));
+    /* A size line holds at most SIDECAR_CHUNK_LINE_LIMIT bytes, CR included. */
+    length = snprintf(line, sizeof(line), "1;%0*d\r\nx\r\n0\r\n\r\n", (int)SIDECAR_CHUNK_LINE_LIMIT - 3, 0);
+    assert(length > 0 && run(line, (size_t)length, 1U, out, &produced) == SIDECAR_CHUNK_DONE && produced == 1U);
+    length = snprintf(line, sizeof(line), "1;%0*d\r\nx\r\n0\r\n\r\n", (int)SIDECAR_CHUNK_LINE_LIMIT - 2, 0);
+    assert(length > 0);
+    rejects(line, (size_t)length);
+    /* Bytes after the last chunk are neither decoded nor consumed as data. */
+    const char *pipelined = "3\r\nabc\r\n0\r\n\r\nGET / HTTP/1.1\r\n";
+    assert(run(pipelined, strlen(pipelined), strlen(pipelined), out, &produced) == SIDECAR_CHUNK_DONE);
+    assert(produced == 3U && memcmp(out, "abc", 3U) == 0);
+    /* One decoded block leaves the sidecar as exactly one framed chunk. */
+    int pair[2];
+    unsigned char frame[64];
+    size_t sent = 99U;
+    sidecar_deadline deadline = {sidecar_now_ms() + 1000U};
+    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0);
+    assert(fcntl(pair[0], F_SETFL, O_NONBLOCK) == 0);
+    assert(sidecar_chunked_send(pair[0], (const unsigned char *)"hello", 5U, &deadline, &sent));
+    assert(sent == 10U && recv(pair[1], frame, sizeof(frame), 0) == 10 && memcmp(frame, "5\r\nhello\r\n", 10U) == 0);
+    assert(!sidecar_chunked_send(pair[0], frame, 0U, &deadline, &sent) && sent == 0U);
+    assert(!sidecar_chunked_send(pair[0], frame, SIDECAR_IO_CHUNK + 1U, &deadline, &sent) && sent == 0U);
+    assert(close(pair[0]) == 0 && close(pair[1]) == 0);
+    return 0;
+}
+"""
+        self._compile_and_run_c_harness(harness, prefix="stock-chunked-decoder-",
+            filename="chunked_decoder", compiler=compiler, include_directory=include_directory, link_crypto=True)
+
+    def test_chunked_spool_growth_extends_one_reservation(self) -> None:
+        compiler = shutil.which("cc")
+        include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
+        if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
+            self.skipTest("requires C compiler and libmodsecurity headers")
+        if not _sidecar_decodes_chunked():
+            self.skipTest("this Product rejects chunked transfer coding")
+        harness = r"""
+#define fstatvfs test_fstatvfs
+#define posix_fallocate test_fallocate
+#include "__SIDECAR_SOURCE__"
+#undef fstatvfs
+#undef posix_fallocate
+#include <assert.h>
+static int allocation_calls;
+static off_t allocation_length;
+int test_fstatvfs(int fd, struct statvfs *v) {
+    (void)fd;memset(v,0,sizeof(*v));v->f_frsize=4096;v->f_bavail=1024;return 0;
+}
+int test_fallocate(int fd, off_t offset, off_t length) {
+    (void)fd;assert(offset==0);++allocation_calls;allocation_length=length;return 0;
+}
+int main(void) {
+    int fd=open("__TEST_ROOT__",O_RDONLY|O_DIRECTORY);assert(fd>=0);
+    sidecar_options options={.spool_directory_fd=fd};
+    sidecar_spool_budget budget={.lock=PTHREAD_MUTEX_INITIALIZER,.capacity=12288,.free_reserve=0};
+    sidecar_exchange_state state;memset(&state,0,sizeof(state));
+    state.dependencies.options=&options;state.dependencies.spool_budget=&budget;
+    state.payload.request_spool_fd=-1;state.deadline.at_ms=sidecar_now_ms()+10000;
+    assert(sidecar_reserve_request_spool(&state,1));
+    assert(budget.reserved==4096 && state.payload.spool_reservation==4096 && allocation_calls==1);
+    int spool=state.payload.request_spool_fd;assert(spool>=0);
+    /* Growth inside the reserved block needs neither budget nor allocation. */
+    assert(sidecar_reserve_request_spool(&state,4096));assert(allocation_calls==1);
+    assert(sidecar_reserve_request_spool(&state,4097));
+    assert(allocation_calls==2 && allocation_length==4097 && state.payload.request_spool_fd==spool);
+    assert(budget.reserved==8192 && state.payload.spool_reservation==8192 && state.failure_status==502);
+    /* Growth past the budget fails as a resource error and keeps the spool. */
+    errno=0;assert(!sidecar_reserve_request_spool(&state,12289));
+    assert(errno==ENOSPC && state.failure_status==503 && allocation_calls==2);
+    assert(state.payload.request_spool_fd==spool && budget.reserved==8192);
+    sidecar_release_request_spool(&state);
+    assert(budget.reserved==0 && state.payload.request_spool_fd==-1 && state.payload.spool_reservation==0);
+    assert(close(fd)==0);assert(pthread_mutex_destroy(&budget.lock)==0);return 0;
+}
+"""
+        self._compile_and_run_c_harness(harness, prefix="stock-chunked-spool-",
+            filename="chunked_spool", compiler=compiler, include_directory=include_directory, link_crypto=True)
 
     def test_private_spool_anchors_storage_and_rejects_unsafe_roots(self) -> None:
         compiler = shutil.which("cc")
@@ -2446,9 +2640,10 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             self._wait_for_event(events, "MSCONN_EVENT_BODY_LIMIT")
 
         with self._fixture("", lambda _request: normal, engine_response_limit=1048576, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (sidecar, upstream, _events, _config):
+            # A length next to the coding is rejected with or without chunked support.
             unsafe = (
                 b"POST / HTTP/1.1\r\nHost: example.test\r\nTransfer-Encoding: chunked\r\n"
-                b"Connection: close\r\n\r\n0\r\n\r\n"
+                b"Content-Length: 5\r\nConnection: close\r\n\r\n0\r\n\r\n"
             )
             self.assertEqual(_status(sidecar.exchange(unsafe)), 400)
             self.assertEqual(upstream.record_count(), 0)
@@ -2498,17 +2693,178 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             self.assertEqual(upstream.record_count(), 1)
             self.assertEqual(upstream.records[0].split(b"\r\n\r\n", 1)[1], body)
 
-    def test_chunked_backend_response_remains_rejected(self) -> None:
-        response = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
-                    b"Connection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n")
-        with self._fixture("", lambda _request: response,
-            engine_request_limit=1048576, engine_request_limit_action="Reject",
-            engine_response_limit=1048576, engine_response_limit_action="Reject",
-        ) as (sidecar, upstream, _events, _config):
-            received = sidecar.exchange(self._request())
-            self.assertEqual(_status(received), 502)
-            self.assertNotIn(b"hello", received)
+    _CHUNKED_OPTIONS = dict(engine_request_limit=1048576, engine_request_limit_action="Reject",
+                            engine_response_limit=1048576, engine_response_limit_action="Reject")
+
+    @staticmethod
+    def _chunked_request(path: str, body: bytes, extra_headers: bytes = b"") -> bytes:
+        return (f"POST {path} HTTP/1.1\r\nHost: example.test\r\n".encode("ascii")
+                + b"Transfer-Encoding: chunked\r\n" + extra_headers
+                + b"Connection: close\r\n\r\n" + body)
+
+    def test_chunked_request_is_decoded_spooled_and_replayed_with_length(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        parts = (b"chunk-one-", b"x" * 3000, b"-tail")
+        with self._fixture("", lambda _request: normal, timeout_ms=3000,
+                           **self._CHUNKED_OPTIONS) as (sidecar, upstream, _events, _config):
+            received = sidecar.exchange(self._chunked_request("/chunked", _chunked(*parts, extension=b";ext=1")))
+            if not _sidecar_decodes_chunked():
+                self.assertEqual(_status(received), 400)
+                self.assertEqual(upstream.record_count(), 0)
+                return
+            self.assertEqual(_status(received), 200)
             self.assertEqual(upstream.record_count(), 1)
+            head, body = upstream.records[0].split(b"\r\n\r\n", 1)
+            self.assertEqual(body, b"".join(parts))
+            self.assertIn(f"\r\nContent-Length: {len(body)}\r\n".encode("ascii"), head + b"\r\n")
+            self.assertNotIn(b"transfer-encoding", head.lower())
+            empty = sidecar.exchange(self._chunked_request("/empty", b"0\r\n\r\n"))
+            self.assertEqual(_status(empty), 200)
+            head, body = upstream.records[1].split(b"\r\n\r\n", 1)
+            self.assertEqual(body, b"")
+            self.assertIn(b"\r\nContent-Length: 0", head)
+
+    def test_chunked_request_body_reaches_native_p2_before_upstream(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        with self._fixture(
+            'SecRule REQUEST_BODY "@contains split-p2-marker" "id:9801196,phase:2,deny,status:451,log,t:none"',
+            lambda _request: normal, timeout_ms=3000, **self._CHUNKED_OPTIONS,
+        ) as (sidecar, upstream, events, _config):
+            # The marker spans a chunk boundary and the sidecar's IO chunk.
+            body = _chunked(b"y" * 2040 + b"split-p2", b"-marker")
+            received = sidecar.exchange(self._chunked_request("/chunked-p2", body))
+            self.assertEqual(upstream.record_count(), 0)
+            if not _sidecar_decodes_chunked():
+                self.assertEqual(_status(received), 400)
+                return
+            self.assertEqual(_status(received), 451)
+            text = self._wait_for_event(events, '"rule_id":"9801196"')
+            self.assertNotIn("split-p2-marker", text)
+
+    def test_malformed_chunked_requests_fail_closed_before_upstream(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        cases = {
+            "length-and-coding": self._chunked_request("/", b"5\r\nhello\r\n0\r\n\r\n", b"Content-Length: 5\r\n"),
+            "unsupported-coding": (b"POST / HTTP/1.1\r\nHost: example.test\r\nTransfer-Encoding: gzip, chunked\r\n"
+                                   b"Connection: close\r\n\r\n0\r\n\r\n"),
+            "duplicate-coding": self._chunked_request("/", b"0\r\n\r\n", b"Transfer-Encoding: chunked\r\n"),
+            "bad-size": self._chunked_request("/", b"g\r\nhello\r\n0\r\n\r\n"),
+            "size-whitespace": self._chunked_request("/", b"5 \r\nhello\r\n0\r\n\r\n"),
+            "bare-lf": self._chunked_request("/", b"5\nhello\r\n0\r\n\r\n"),
+            "missing-data-crlf": self._chunked_request("/", b"5\r\nhelloX0\r\n\r\n"),
+            "trailer": self._chunked_request("/", b"5\r\nhello\r\n0\r\nX-Trailer: 1\r\n\r\n"),
+            "size-overflow": self._chunked_request("/", b"1" + b"0" * 16 + b"\r\n"),
+            "line-limit": self._chunked_request("/", b"1;" + b"a" * 1100 + b"\r\nx\r\n0\r\n\r\n"),
+        }
+        with self._fixture("", lambda _request: normal, timeout_ms=3000,
+                           **self._CHUNKED_OPTIONS) as (sidecar, upstream, _events, _config):
+            for name, request in cases.items():
+                with self.subTest(case=name):
+                    self.assertEqual(_status(sidecar.exchange(request)), 400)
+                    self.assertEqual(upstream.record_count(), 0)
+
+    def test_chunked_request_obeys_the_spool_budget(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        with self._fixture("", lambda _request: normal, timeout_ms=3000,
+            extra_arguments=("--spool-capacity-bytes", "8192", "--spool-free-reserve-bytes", "4096"),
+            **self._CHUNKED_OPTIONS,
+        ) as (sidecar, upstream, events, _config):
+            received = sidecar.exchange(self._chunked_request("/large", _chunked(*(b"z" * 1500,) * 6)))
+            self.assertEqual(upstream.record_count(), 0)
+            if not _sidecar_decodes_chunked():
+                self.assertEqual(_status(received), 400)
+                return
+            self.assertEqual(_status(received), 503)
+            text = self._wait_for_event(events, "MSCONN_EVENT_CONNECTOR_ERROR")
+            self.assertNotIn("MSCONN_EVENT_BODY_LIMIT", text)
+            # Cleanup closes the descriptor before releasing the reservation.
+            time.sleep(0.05)
+            self.assertEqual(_status(sidecar.exchange(self._chunked_request("/small", _chunked(b"z" * 100)))), 200)
+            self.assertEqual(upstream.record_count(), 1)
+
+    def test_chunked_response_is_reframed_with_the_last_chunk_after_p4(self) -> None:
+        parts = (b"response-one-", b"w" * 3000, b"-tail")
+        response = (b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n"
+                    b"Connection: close\r\n\r\n" + _chunked(*parts, extension=b";ext"))
+        with self._fixture("", lambda _request: response, timeout_ms=3000,
+                           **self._CHUNKED_OPTIONS) as (sidecar, upstream, _events, _config):
+            received = sidecar.exchange(self._request())
+            self.assertEqual(upstream.record_count(), 1)
+            if not _sidecar_decodes_chunked():
+                self.assertEqual(_status(received), 502)
+                self.assertNotIn(b"response-one-", received)
+                return
+            self.assertEqual(_status(received), 200)
+            head, body = received.split(b"\r\n\r\n", 1)
+            self.assertEqual(head.lower().count(b"\r\ntransfer-encoding: chunked"), 1)
+            self.assertNotIn(b"content-length", head.lower())
+            self.assertEqual(_dechunk(body), (b"".join(parts), True))
+            self.assertNotIn(b";ext", body)
+        p4_response = (b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n"
+                       b"Connection: close\r\n\r\n" + _chunked(b"chunked-p4", b"-marker"))
+        rule = 'SecRule RESPONSE_BODY "@contains chunked-p4-marker" "id:9801197,phase:4,deny,status:429,log"'
+        if not _sidecar_decodes_chunked():
+            return
+        with self._fixture(rule, lambda _request: p4_response, timeout_ms=3000, phase4_mode="safe",
+                           **self._CHUNKED_OPTIONS) as (sidecar, _upstream, events, _config):
+            received = sidecar.exchange(self._request())
+            self.assertEqual(_status(received), 200)
+            self.assertEqual(_dechunk(received.split(b"\r\n\r\n", 1)[1]), (b"chunked-p4-marker", True))
+            text = self._wait_for_event(events, "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
+            self.assertIn('"actual_action":"log_only"', text)
+            self.assertNotIn("chunked-p4-marker", text)
+        with self._fixture(rule, lambda _request: p4_response, timeout_ms=3000, phase4_mode="strict",
+                           **self._CHUNKED_OPTIONS) as (sidecar, _upstream, events, _config):
+            received = sidecar.exchange(self._request())
+            self.assertEqual(_status(received), 200)
+            # Strict aborts before the last chunk, so the client sees an
+            # incomplete message instead of a complete 200 response.
+            self.assertFalse(_dechunk(received.split(b"\r\n\r\n", 1)[1])[1])
+            self.assertNotIn(b"HTTP/1.1 429", received)
+            self._wait_for_event(events, "MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200")
+
+    def test_broken_chunked_responses_never_complete_the_client_message(self) -> None:
+        head = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+        committed = {
+            "bad-size": head + b"5\r\nhello\r\nzz\r\n",
+            "missing-data-crlf": head + b"5\r\nhelloX0\r\n\r\n",
+            "trailer": head + b"5\r\nhello\r\n0\r\nX-Trailer: 1\r\n\r\n",
+            "eof-before-last-chunk": head + b"5\r\nhello\r\n",
+        }
+        precommit = {
+            "length-and-coding": (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n"
+                                  b"Connection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
+            "unsupported-coding": (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n"
+                                   b"Connection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
+            "no-content-coding": (b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\n"
+                                  b"Connection: close\r\n\r\n"),
+        }
+        for name, response in {**committed, **precommit}.items():
+            with self.subTest(case=name), self._fixture(
+                "", lambda _request, response=response: response, timeout_ms=1000, **self._CHUNKED_OPTIONS,
+            ) as (sidecar, upstream, _events, _config):
+                received = sidecar.exchange(self._request())
+                self.assertEqual(upstream.record_count(), 1)
+                if name in precommit or not _sidecar_decodes_chunked():
+                    self.assertEqual(_status(received), 502)
+                    self.assertNotIn(b"hello", received)
+                    continue
+                self.assertEqual(_status(received), 200)
+                self.assertFalse(_dechunk(received.split(b"\r\n\r\n", 1)[1])[1])
+
+    def test_chunked_head_response_keeps_the_coding_without_a_body(self) -> None:
+        response = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+        with self._fixture("", lambda _request: response, timeout_ms=1000,
+                           **self._CHUNKED_OPTIONS) as (sidecar, upstream, _events, _config):
+            received = sidecar.exchange(b"HEAD / HTTP/1.1\r\nHost: example.test\r\nConnection: close\r\n\r\n")
+            self.assertEqual(upstream.record_count(), 1)
+            if not _sidecar_decodes_chunked():
+                self.assertEqual(_status(received), 502)
+                return
+            self.assertEqual(_status(received), 200)
+            head, body = received.split(b"\r\n\r\n", 1)
+            self.assertIn(b"\r\nTransfer-Encoding: chunked", head)
+            self.assertEqual(body, b"")
 
     def test_close_delimited_response_finishes_p4_and_allows_followup(self) -> None:
         body = b"close-delimited-p4-marker-" + b"x" * 3000

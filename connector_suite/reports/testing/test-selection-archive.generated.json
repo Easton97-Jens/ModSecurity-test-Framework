@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "08473cb8f5420d28ea9b8089bafc294cc3b7d23c0ca595728165db44604ad8e1",
+  "inventory_sha256": "215efdb2dd57f991027842044350bb5f329f1ea5ac7934b6291bb47468a802a8",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9197,
+  "on_demand_definition_count": 9206,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2331,6 +2331,8 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLauncherContractTest.test_launcher_has_closed_profile_and_executable_contract",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLauncherContractTest.test_launcher_rejects_unsafe_existing_paths_without_chmod",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_spool_admission_faults_rounding_and_lifetime",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_chunked_decoder_framing_bounds_and_split_input",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_chunked_spool_growth_extends_one_reservation",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_private_spool_anchors_storage_and_rejects_unsafe_roots",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_real_backend_event_selection_separates_engine_and_host_action",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_real_backend_event_selection_requires_causal_engine_event",
@@ -2380,7 +2382,13 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_limits_and_unsafe_framing_fail_closed_without_upstream_release",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_signed_or_overflowing_content_length_is_rejected_before_forwarding",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_decimal_content_length_accepts_http_optional_whitespace",
-        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_backend_response_remains_rejected",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_request_is_decoded_spooled_and_replayed_with_length",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_request_body_reaches_native_p2_before_upstream",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_malformed_chunked_requests_fail_closed_before_upstream",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_request_obeys_the_spool_budget",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_response_is_reframed_with_the_last_chunk_after_p4",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_broken_chunked_responses_never_complete_the_client_message",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_chunked_head_response_keeps_the_coding_without_a_body",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_close_delimited_response_finishes_p4_and_allows_followup",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_empty_close_delimited_response_reaches_p4",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_close_delimited_timeout_does_not_fabricate_p4_eos",
@@ -2396,7 +2404,7 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "14d8a1c062cd54c735a7981be0d20c707f707448ec48859a2071db3663111741"
+      "source_sha256": "3c24fcef663ae6cc05219661d0ec1798aee0751efc4c0f0990e85b7038a75e9c"
     },
     {
       "contains_selected_definitions": [],
@@ -7798,6 +7806,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_lighttpd_i10_adapter_errors.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_preserves_exact_optional_helper",
+        "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_includes_chunked_helpers",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_immutable_analysis_sidecar_extraction_without_optional_helper",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_sidecar_socket_errors_and_exchange_result",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_owned_socket_shutdown_is_once_for_success_and_failure",
@@ -7812,7 +7821,7 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "60a1654b6ae3cb046a7e4320ddaf47313988f377ef748e0d489e8820105f77d6"
+      "source_sha256": "5d53f6622d2210e4b21dc26ff6a409abf498cb2faf5ef585a7dd378feb572fd2"
     },
     {
       "contains_selected_definitions": [],
