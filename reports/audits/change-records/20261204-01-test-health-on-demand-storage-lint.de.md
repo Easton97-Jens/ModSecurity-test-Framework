@@ -177,7 +177,9 @@ Tests und fügen weder I12-Tests noch Kampagnen oder Evidenz hinzu.
 **Speicherwurzel**
 
 - `storage_root()` prüft `TEST_STORAGE_ROOT`, dann `RUNNER_TEMP`, dann ein
-  privates Benutzerverzeichnis unter `tempfile.gettempdir()`.
+  privates Benutzerverzeichnis unter `tempfile.gettempdir()`. Es lehnt `/`,
+  `/home`, `/root` und jedes bestehende Verzeichnis ab, in das jeder Benutzer
+  schreiben darf, etwa die temporären Systemverzeichnisse.
 - Das Makefile nutzt dieselbe Reihenfolge und exportiert das Ergebnis.
   `STATE_HOME` liegt nun standardmäßig darunter, sofern `XDG_STATE_HOME` nicht
   gesetzt ist.
@@ -227,7 +229,7 @@ Generatoren des Repositorys aktualisiert.
 
 - **Neue Werkzeuge und Workflow:** Triage-Runner, nächtlicher Workflow,
   Speichermodul, Coverage-Stempel und die Ratsche für ungenutzte Importe.
-- **Neue Tests:** `tests/ci_security/test_test_health_tools.py` (22 Tests)
+- **Neue Tests:** `tests/ci_security/test_test_health_tools.py` (24 Tests)
   deckt ab:
   - Modulbenennung und Gate-Erkennung;
   - jeden Klassifikationspfad;
@@ -278,14 +280,14 @@ liefen nach diesem Commit erneut.
 | Befehl oder Verfahren | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
 | Gepinntes Ruff 0.17.4: `ruff check --select F821,F823 .` | 0 | Kein Fund in irgendeiner Python-Datei | `runs/fw-test-health-20261204` |
-| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <gepinntes ruff>` | 0 | 1.592 verzeichnet, keiner neu | Derselbe Lauf |
-| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 22 Tests OK | Derselbe Lauf |
+| `RUFF=<gepinntes ruff> python3 -P ci/checks/analysis/check-unused-imports.py` | 0 | 1.592 verzeichnet, keiner neu | Derselbe Lauf |
+| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 24 Tests OK | Derselbe Lauf |
 | `python3 -m unittest discover -s tests/ci_security`, vor den letzten Workflow- und Ratschen-Änderungen | 1 | 453 von 454 Tests OK; `test_pathological_platform_is_rejected_in_linear_time` brauchte bei Last 20 1,4 s statt unter 1,0 s. Auf der unveränderten Basis scheitert er genauso. | `logs/ci-security-2.log`, `logs/ci-security-base.log` |
 | `python3 -m unittest` auf den acht Modulen, die die geänderten Workflows, die Ratsche und den Zeittest lesen, nach den letzten Änderungen | 0 | 205 Tests OK | `logs/ci-security-targeted.log` |
-| `python3 -m unittest discover -s tests/ci_security` auf dem Korrektur-Commit | 0 | 456 Tests OK, einschließlich des Zeittests | `logs/ci-security-3.log` |
+| `python3 -m unittest discover -s tests/ci_security` auf dem Korrektur-Commit und erneut nach den SonarCloud-Korrekturen | 0 | 456, dann 458 Tests OK, einschließlich des Zeittests | `logs/ci-security-3.log`, `logs/ci-security-5.log` |
 | `check-ci-security-contract.py`, `check-ci-security-evidence-contract.py`, `check-github-actions-workflows.py`, `check-workflow-action-pins.py`, `sync-canonical-workflow-pins.py --check` | 0 | Alle bestehen | Derselbe Lauf |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Bindungen und Archiv aktuell | Derselbe Lauf |
-| `make check-documentation` | 0 | Links, zweisprachige Variablen, Pfadreferenzen, Change Records und Coverage-Aktualität bestehen | `logs/check-documentation-5.log` |
+| `make check-documentation` | 0 | Links, zweisprachige Variablen, Pfadreferenzen, Change Records und Coverage-Aktualität bestehen | `logs/check-documentation-6.log` |
 | `HOME=/root make test-crs-provenance-contract` | 0 | 23 Tests OK | `logs/crs-provenance-homeroot.log` |
 | `make test-makefile-contract` | 0 | 3 Tests OK | `logs/makefile-contract.log` |
 | `git diff --check` | 0 | Keine Whitespace-Fehler | Derselbe Lauf |
@@ -293,6 +295,7 @@ liefen nach diesem Commit erneut.
 | Erster Triage-Vergleich pro Test, Basis `6cdc21b2` gegen `861cb154` | — | 251 Tests bestanden auf der Basis, danach nicht mehr. Ursachen: entfernte Re-Exporte, der einseitige Sonar-Pin, die erweiterten I12-Wurzeln, eine veraltete Inventarbindung und ein Parent-Gitlink, der nicht zum getesteten Framework passte. Alles wurde behoben oder zurückgenommen. | `triage-canon-base`, `triage-canon-after` |
 | Zweiter Triage-Vergleich pro Test im selben kanonischen Layout, Basis `6cdc21b2` gegen `08b6e438`, mit Parent-Gitlink auf dem getesteten Framework-Commit | 1 | Exit 1 ist erwartet, solange veraltete oder fehlgeschlagene Tests bleiben. Basis: 5.601 bestanden, 319 Umgebung fehlt, 100 veraltet, 254 fehlgeschlagen. Danach: 5.630 bestanden, 318 Umgebung fehlt, 70 veraltet, 278 fehlgeschlagen; 69 Tests bestehen neu. 40 Tests bestanden auf der Basis, danach nicht mehr. 38 kamen vom simulierten Parent, der Versions-Lock und Workflow-Pins der Basis behielt; mit beiden auf dem getesteten Commit, wie bei einem Submodul-Update, scheitert keiner davon. 1 native Transport-Assertion bestand im Nachlauf. 1 war echt: Die Speicherwurzel pro Kind machte den Pfad des Traefik-Engine-Sockets zu lang. Sie ist behoben. Sieben Tests wechselten von veraltet zu fehlgeschlagen, weil die reparierten Pfade nun ältere Defekte erreichen. | `triage-v2-cb`, `triage-v2-ca` |
 | Nachlauf der betroffenen Module auf dem Korrektur-Commit, Parent-Lock darauf gesetzt (`triage-v3-ca`) und zusätzlich die Workflow-Pins (`triage-v4-ca`) | 1 | Kein Test, der auf der Basis bestand, scheitert; jeder verbleibende Fehlschlag scheitert auch auf der Basis | `triage-v3-ca`, `triage-v4-ca` |
+| SonarCloud auf PR-Head `e2ac3b60` | 1 | Das Quality Gate scheiterte am Sicherheitsrating des neuen Codes mit 8 Funden: 3 Taint-Funde für einen Pfad oder das Ruff-Programm aus der Kommandozeile, 2 wörtliche öffentliche Temp-Verzeichnisse in der Speicherwurzel, 1 wiederholtes Literal und 2 Dictionary-Comprehensions. Der folgende Commit entfernt diese Kommandozeilen-Eingaben, lehnt für alle schreibbare Wurzeln ab, statt sie zu benennen, ergänzt eine Konstante und nutzt `dict.fromkeys`. Die Neuanalyse lief noch nicht: Sie braucht einen wieder mergebaren PR. | GitHub-Lauf `47419595524` |
 
 ## Sicherheitsauswirkung
 

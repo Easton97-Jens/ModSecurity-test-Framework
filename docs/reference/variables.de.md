@@ -62,7 +62,7 @@ Namen.
 | Eigenschaft | Bedeutung |
 |---|---|
 | Zweck | Die eine externe Wurzel für Builds und Test-Arbeitsdaten. Tests, Spezialwerkzeuge und die Make-Standards leiten ihre beschreibbaren Pfade daraus ab statt aus einem festen Host-Pfad. |
-| Format | Absoluter Pfad ohne `..`; nicht `/`, `/tmp`, `/var/tmp`, `/home` oder `/root` selbst. |
+| Format | Absoluter Pfad ohne `..`; nicht `/`, `/home` oder `/root` selbst und kein bestehendes Verzeichnis, in das jeder Benutzer schreiben darf, etwa `/tmp` oder `/var/tmp`. |
 | Pflicht | Optional. |
 | Standard | `RUNNER_TEMP`, wenn gesetzt (GitHub Actions), sonst `ModSecurity-conector-tests-<uid>` unter `TMPDIR` oder `/tmp`, angelegt mit Modus 0700. Er wird nie aus `HOME` abgeleitet. |
 | Gesetzt durch | Aufrufer oder CI; gelesen von `modsecurity_test_framework.storage.storage_root()` und dem Makefile. |

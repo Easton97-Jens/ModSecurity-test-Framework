@@ -165,7 +165,9 @@ tests and add no I12 test, campaign or evidence.
 **Storage root**
 
 - `storage_root()` resolves `TEST_STORAGE_ROOT`, then `RUNNER_TEMP`, then a
-  private per-user directory below `tempfile.gettempdir()`.
+  private per-user directory below `tempfile.gettempdir()`. It rejects `/`,
+  `/home`, `/root` and any existing directory that every user can write to,
+  such as the system temporary directories.
 - The Makefile uses the same order and exports the result. `STATE_HOME` now
   defaults below it unless `XDG_STATE_HOME` is set.
 - These paths stay unchanged:
@@ -213,7 +215,7 @@ the repository generators.
 
 - **New tools and workflow:** the triage runner, the nightly workflow, the
   storage module, the coverage stamp and the unused-import ratchet.
-- **New tests:** `tests/ci_security/test_test_health_tools.py` (22 tests)
+- **New tests:** `tests/ci_security/test_test_health_tools.py` (24 tests)
   covers:
   - module naming and gate detection;
   - every classification path;
@@ -261,14 +263,14 @@ and the affected modules ran again after that commit.
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
 | Pinned Ruff 0.17.4: `ruff check --select F821,F823 .` | 0 | No finding in any Python file | `runs/fw-test-health-20261204` |
-| `python3 -P ci/checks/analysis/check-unused-imports.py --ruff <pinned ruff>` | 0 | 1,592 recorded, none new | Same run |
-| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 22 tests OK | Same run |
+| `RUFF=<pinned ruff> python3 -P ci/checks/analysis/check-unused-imports.py` | 0 | 1,592 recorded, none new | Same run |
+| `python3 -m unittest test_test_health_tools` (in `tests/ci_security`) | 0 | 24 tests OK | Same run |
 | `python3 -m unittest discover -s tests/ci_security`, before the last workflow and ratchet edits | 1 | 453 of 454 tests OK; `test_pathological_platform_is_rejected_in_linear_time` took 1.4 s instead of under 1.0 s at load 20. It fails the same way on the unchanged base. | `logs/ci-security-2.log`, `logs/ci-security-base.log` |
 | `python3 -m unittest` on the eight modules that read the changed workflows, the ratchet and the timing test, after the last edits | 0 | 205 tests OK | `logs/ci-security-targeted.log` |
-| `python3 -m unittest discover -s tests/ci_security` on the fix commit | 0 | 456 tests OK, including the timing test | `logs/ci-security-3.log` |
+| `python3 -m unittest discover -s tests/ci_security` on the fix commit, and again after the SonarCloud fixes | 0 | 456, then 458 tests OK, including the timing test | `logs/ci-security-3.log`, `logs/ci-security-5.log` |
 | `check-ci-security-contract.py`, `check-ci-security-evidence-contract.py`, `check-github-actions-workflows.py`, `check-workflow-action-pins.py`, `sync-canonical-workflow-pins.py --check` | 0 | All pass | Same run |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Bindings and archive current | Same run |
-| `make check-documentation` | 0 | Links, bilingual variables, path references, Change Records and coverage freshness pass | `logs/check-documentation-5.log` |
+| `make check-documentation` | 0 | Links, bilingual variables, path references, Change Records and coverage freshness pass | `logs/check-documentation-6.log` |
 | `HOME=/root make test-crs-provenance-contract` | 0 | 23 tests OK | `logs/crs-provenance-homeroot.log` |
 | `make test-makefile-contract` | 0 | 3 tests OK | `logs/makefile-contract.log` |
 | `git diff --check` | 0 | No whitespace errors | Same run |
@@ -276,6 +278,7 @@ and the affected modules ran again after that commit.
 | First per-test triage comparison, base `6cdc21b2` against `861cb154` | — | 251 tests passed on the base but not after. Causes: removed re-exports, the one-sided Sonar pin, the widened I12 roots, an outdated inventory binding, and the Parent gitlink not matching the tested Framework. All were fixed or withdrawn. | `triage-canon-base`, `triage-canon-after` |
 | Second per-test triage comparison in the same canonical layout, base `6cdc21b2` against `08b6e438`, with the Parent gitlink set to the tested Framework commit | 1 | Exit 1 is expected while stale or failed tests remain. Base: 5,601 passed, 319 environment missing, 100 stale, 254 failed. After: 5,630 passed, 318 environment missing, 70 stale, 278 failed; 69 tests newly pass. 40 tests passed on the base but not after. 38 came from the simulated Parent, which kept the base version lock and workflow pins; with both set to the tested commit, as a submodule update does, none of them fails. 1 native transport assertion passed on rerun. 1 was real: the per-child storage root made the Traefik engine socket path too long. It is fixed. Seven tests moved from stale to failed because the repaired paths now reach older defects. | `triage-v2-cb`, `triage-v2-ca` |
 | Rerun of the affected modules on the fix commit, Parent lock set to it (`triage-v3-ca`) and also its workflow pins (`triage-v4-ca`) | 1 | No test that passed on the base fails; every remaining failure also fails on the base | `triage-v3-ca`, `triage-v4-ca` |
+| SonarCloud on PR head `e2ac3b60` | 1 | Quality Gate failed on the new-code security rating with 8 issues: 3 taint findings for a path or the Ruff executable taken from the command line, 2 literal public temporary directories in the storage root, 1 repeated literal and 2 dictionary comprehensions. The following commit removes these command-line inputs, rejects world-writable roots instead of naming them, adds a constant and uses `dict.fromkeys`. The reanalysis is not yet run: it needs the PR to be mergeable again. | GitHub run `47419595524` |
 
 ## Security impact
 

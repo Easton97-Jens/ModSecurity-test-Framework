@@ -12,13 +12,16 @@ and may only shrink:
 - a baseline entry that no longer occurs fails the check until
   ``--update`` removes it, so a cleaned-up import cannot silently come back.
 
-``--update`` only drops entries; it never adds one.
+``--update`` only drops entries; it never adds one. The pinned Ruff executable
+is named by the ``RUFF`` environment variable as an absolute path; the
+repository root and the baseline are fixed relative to this script.
 """
 from __future__ import annotations
 
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -31,6 +34,7 @@ SCHEMA_VERSION = 1
 RULE = "F401"
 IMPORTED_NAME = re.compile(r"`([^`]+)`")
 RUFF_TIMEOUT_SECONDS = 600
+RUFF_VARIABLE = "RUFF"
 
 
 class CheckError(Exception):
@@ -71,6 +75,14 @@ def ruff_findings(ruff: str, root: Path) -> Counter[tuple[str, str]]:
             raise CheckError(f"cannot read the imported name from: {message}")
         findings[(relative, match.group(1))] += 1
     return findings
+
+
+def ruff_executable() -> str:
+    """Return the pinned Ruff executable named by the environment."""
+    value = os.environ.get(RUFF_VARIABLE, "")
+    if not value or not Path(value).is_absolute():
+        raise CheckError(f"{RUFF_VARIABLE} must name the pinned ruff executable by absolute path")
+    return value
 
 
 def load_baseline(path: Path) -> Counter[tuple[str, str]]:
@@ -115,20 +127,16 @@ def compare(current: Counter[tuple[str, str]],
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--ruff", required=True, help="path to the pinned ruff executable")
-    parser.add_argument("--repo-root", type=Path, default=ROOT)
-    parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update", action="store_true",
                         help="drop baseline entries that no longer occur; never adds entries")
     arguments = parser.parse_args(argv)
-    root = arguments.repo_root.resolve()
     try:
-        current = ruff_findings(arguments.ruff, root)
-        baseline = load_baseline(arguments.baseline)
+        current = ruff_findings(ruff_executable(), ROOT)
+        baseline = load_baseline(BASELINE)
         if arguments.update:
             shrunk = current & baseline
             if shrunk != baseline:
-                arguments.baseline.write_text(render_baseline(shrunk), encoding="utf-8")
+                BASELINE.write_text(render_baseline(shrunk), encoding="utf-8")
             baseline = shrunk
         new, stale = compare(current, baseline)
     except (CheckError, OSError) as error:

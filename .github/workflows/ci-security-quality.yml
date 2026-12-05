@@ -138,7 +138,7 @@ jobs:
           "$TOOLS_DIR/ruff" check --select F821,F823 .
           # Unused imports (F401) may not grow; existing ones are recorded per
           # file because modules are read through their module objects.
-          python3 -P ci/checks/analysis/check-unused-imports.py --ruff "$TOOLS_DIR/ruff"
+          RUFF="$TOOLS_DIR/ruff" python3 -P ci/checks/analysis/check-unused-imports.py
 
       - name: Run deterministic Pyright type analysis
         env:

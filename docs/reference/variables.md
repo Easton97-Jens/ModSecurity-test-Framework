@@ -61,7 +61,7 @@ reference for repeated names.
 | Property | Meaning |
 |---|---|
 | Purpose | The one external root for builds and test scratch data. Tests, specialist tools and the Make defaults derive their writable paths from it instead of a fixed host path. |
-| Format | Absolute directory without `..`; not `/`, `/tmp`, `/var/tmp`, `/home` or `/root` itself. |
+| Format | Absolute directory without `..`; not `/`, `/home` or `/root` itself, and not an existing directory that every user can write to, such as `/tmp` or `/var/tmp`. |
 | Required | Optional. |
 | Default | `RUNNER_TEMP` when set (GitHub Actions), otherwise `ModSecurity-conector-tests-<uid>` below `TMPDIR` or `/tmp`, created with mode 0700. It is never derived from `HOME`. |
 | Set by | Caller or CI; read by `modsecurity_test_framework.storage.storage_root()` and the Makefile. |

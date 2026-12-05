@@ -44,11 +44,10 @@ GIT_IDENTITY = {
 }
 
 STUB_PYTHON = """#!/bin/sh
-for last; do :; done
 printf 'TEST_STORAGE_ROOT=%s\\nTMPDIR=%s\\n' "$TEST_STORAGE_ROOT" "$TMPDIR"
 case "$STUB_MODE" in
-  valid) printf '{"records": []}' > "$last" ;;
-  malformed) printf '{' > "$last" ;;
+  valid) printf '{"records": []}' > "$ON_DEMAND_TRIAGE_RESULT" ;;
+  malformed) printf '{' > "$ON_DEMAND_TRIAGE_RESULT" ;;
 esac
 """
 
@@ -239,10 +238,13 @@ class UnusedImportRatchetTest(unittest.TestCase):
         baseline_path = root / "baseline.json"
         if baseline is not None:
             baseline_path.write_text(json.dumps(baseline))
-        arguments = ["--ruff", str(ruff), "--repo-root", str(root)]
-        arguments += ["--baseline", str(baseline_path), *extra]
-        with mock.patch.dict(os.environ, {"FAKE_RUFF_OUTPUT": str(output)}):
-            code = UNUSED.main(arguments)
+        environment = {"FAKE_RUFF_OUTPUT": str(output), "RUFF": str(ruff)}
+        with (
+            mock.patch.dict(os.environ, environment),
+            mock.patch.object(UNUSED, "ROOT", root),
+            mock.patch.object(UNUSED, "BASELINE", baseline_path),
+        ):
+            code = UNUSED.main(list(extra))
         return code, baseline_path
 
     @staticmethod
@@ -280,6 +282,12 @@ class UnusedImportRatchetTest(unittest.TestCase):
         self.assertEqual(2, self.run_check([], None)[0])
         zero = self.baseline({"a.py": {"os": 0}})
         self.assertEqual(2, self.run_check([], zero)[0])
+
+    def test_ruff_must_be_named_by_an_absolute_path(self) -> None:
+        for value in ("", "ruff"):
+            with self.subTest(value=value):
+                with mock.patch.dict(os.environ, {"RUFF": value}):
+                    self.assertEqual(2, UNUSED.main([]))
 
     def test_undecodable_baseline_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory(prefix="unused-baseline-") as temporary:
@@ -385,6 +393,19 @@ class StorageRootTest(unittest.TestCase):
                     with self.subTest(parts=parts):
                         with self.assertRaises(storage.StorageError):
                             storage.storage_root(*parts, create=False)
+
+    def test_directory_every_user_can_write_is_rejected_as_root(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:
+            shared = Path(temporary) / "shared"
+            shared.mkdir()
+            shared.chmod(0o1777)
+            values = {"TEST_STORAGE_ROOT": str(shared)}
+            with mock.patch.dict(os.environ, values):
+                with self.assertRaises(storage.StorageError):
+                    storage.storage_root(create=False)
+            shared.chmod(0o700)
+            with mock.patch.dict(os.environ, values):
+                self.assertEqual(shared, storage.storage_root(create=False))
 
     def test_writable_private_fallback_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="storage-root-") as temporary:

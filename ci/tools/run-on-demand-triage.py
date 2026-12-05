@@ -44,6 +44,8 @@ import unittest
 
 FRAMEWORK = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = 1
+# The parent names the child's result file here, not on the command line.
+RESULT_VARIABLE = "ON_DEMAND_TRIAGE_RESULT"
 GATE_MARKER = 'environ.get("ON_DEMAND_TESTS") != "1"'
 LOAD_TESTS_MARKER = "def load_tests("
 CATEGORIES = ("passed", "environment_missing", "stale", "failed")
@@ -247,8 +249,12 @@ def checkout_roots() -> dict[str, Path]:
     return roots
 
 
-def run_child(relative: str, result_file: Path) -> int:
+def run_child(relative: str) -> int:
     """Import one module, run its tests and write the record list as JSON."""
+    value = os.environ.get(RESULT_VARIABLE, "")
+    if not value or not Path(value).is_absolute():
+        raise SystemExit(f"{RESULT_VARIABLE} must name an absolute result file")
+    result_file = Path(value)
     roots = checkout_roots()
     module = module_name(relative)
     payload: dict[str, Any] = {"module": module, "records": []}
@@ -271,7 +277,12 @@ def run_child(relative: str, result_file: Path) -> int:
         recorder = RecordingResult(roots)
         suite.run(recorder)
         payload["records"] = list(recorder.records.values())
-    result_file.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        result_file.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n",
+                               encoding="utf-8")
+    except OSError as error:
+        print(f"cannot write the child result {result_file}: {error}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -323,9 +334,9 @@ def run_module(index: int, relative: str, output: Path, timeout: int,
         "TEST_STORAGE_ROOT": str(storage),
         "TMPDIR": str(scratch / "tmp"),
         "RUNNER_TEMP": str(scratch / "run"),
+        RESULT_VARIABLE: str(result_file),
     })
-    command = [python, "-P", str(Path(__file__).resolve()), "--child", relative,
-               "--result", str(result_file)]
+    command = [python, "-P", str(Path(__file__).resolve()), "--child", relative]
     started = time.monotonic()
     status = "completed"
     with log_file.open("wb") as log:
@@ -383,8 +394,8 @@ def git_revision(root: str) -> str:
 
 
 def summarize(modules: list[dict[str, Any]], meta: dict[str, Any]) -> dict[str, Any]:
-    tests = {name: 0 for name in CATEGORIES}
-    per_module = {name: 0 for name in CATEGORIES}
+    tests = dict.fromkeys(CATEGORIES, 0)
+    per_module = dict.fromkeys(CATEGORIES, 0)
     for item in modules:
         per_module[item["category"]] += 1
         for record in item["records"]:
@@ -441,7 +452,6 @@ def checked_output(value: str) -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--child", metavar="PATH", help=argparse.SUPPRESS)
-    parser.add_argument("--result", help=argparse.SUPPRESS)
     parser.add_argument("--output", help="external directory for logs and the summary")
     parser.add_argument("--module", action="append", default=[], metavar="PATH",
                         help="run only this module, as a path relative to TEST_ROOT "
@@ -454,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     if arguments.child:
-        return run_child(arguments.child, Path(arguments.result))
+        return run_child(arguments.child)
 
     root_value = os.environ.get("TEST_ROOT", "")
     if not root_value:
@@ -474,11 +484,15 @@ def main(argv: list[str] | None = None) -> int:
     meta = {"started": utc_now(),
             "framework_revision": git_revision(str(root)),
             "connector_revision": git_revision(os.environ.get("CONNECTOR_ROOT", ""))}
-    with ThreadPoolExecutor(max_workers=max(1, arguments.jobs)) as pool:
-        results = list(pool.map(
-            lambda item: run_module(item[0], item[1], output, arguments.timeout, sys.executable,
-                                    storage),
-            enumerate(modules)))
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, arguments.jobs)) as pool:
+            results = list(pool.map(
+                lambda item: run_module(item[0], item[1], output, arguments.timeout,
+                                        sys.executable, storage),
+                enumerate(modules)))
+    except OSError as error:
+        print(f"cannot prepare or read a child's output: {error}", file=sys.stderr)
+        return 2
     meta["finished"] = utc_now()
     summary = summarize(results, meta)
     markdown = render_markdown(summary)

@@ -10,6 +10,9 @@ import json
 from pathlib import Path
 
 
+ANCHOR_ERROR = "Diagnostic fault anchor missing or ambiguous: "
+
+
 def observer_paths(source, sink_header, name):
     header = sink_header.with_name(name)
     if header.resolve() != header or header.stat().st_nlink != 1:
@@ -66,13 +69,13 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
     # the options initializer and sibling begin variants change independently.
     begin_header = "int msconnector_runtime_transaction_begin(\n"
     if text.count(begin_header) != 1:
-        raise ValueError("Diagnostic fault anchor missing or ambiguous: " + begin_header.strip())
+        raise ValueError(ANCHOR_ERROR + begin_header.strip())
     begin_start = text.index(begin_header)
     begin_end = text.index("\n}\n", begin_start) + 3
     begin_original = text[begin_start:begin_end]
     delegation = "    return transaction_begin_internal("
     if begin_original.count(delegation) != 1:
-        raise ValueError("Diagnostic fault anchor missing or ambiguous: " + delegation)
+        raise ValueError(ANCHOR_ERROR + delegation)
     injected = ("    msconnector_request injected_request;\n"
         "    if (request != NULL && (i12_pointer_null(\"headers_null\", request->headers, request->header_count) ||\n"
         "            i12_pointer_null(\"method_null\", request->method, 1U))) {\n"
@@ -92,7 +95,7 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
          "i12_diagnostic_event_serialize(event, json, json_size, &truncated)")]
     for before, after in replacements:
         if text.count(before) != 1:
-            raise ValueError("Diagnostic fault anchor missing or ambiguous: " + before)
+            raise ValueError(ANCHOR_ERROR + before)
         text = text.replace(before, after, 1)
     prefix = ('#include "patched_faults.h"\n#include "diagnostic_budget_observer.h"\n'
               '#include "diagnostic_finish_observer.h"\n')

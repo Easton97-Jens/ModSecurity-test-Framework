@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "5ae67d18ade7523554aa08b1db79c53bea22704077c23297e160793b9b7b5b6c",
+  "inventory_sha256": "f6fdd1e396fa2a019cf942b9d3a6e1fa35d1ef58d1eb5d168669f1944b7fd949",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9214,
+  "on_demand_definition_count": 9216,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13918,6 +13918,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_recorded_findings_pass_and_new_ones_fail",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_fixed_findings_leave_the_baseline_and_update_only_shrinks",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_untrusted_ruff_output_or_baseline_fails_closed",
+        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_ruff_must_be_named_by_an_absolute_path",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_undecodable_baseline_fails_closed",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.UnusedImportRatchetTest.test_repository_baseline_is_well_formed",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.CoverageSummaryStampTest.test_generated_summary_is_current_until_cases_change",
@@ -13927,10 +13928,11 @@
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_runner_temp_is_the_default_and_home_is_ignored",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_private_fallback_lives_below_tmpdir",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_unsafe_roots_and_components_are_rejected",
+        "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_directory_every_user_can_write_is_rejected_as_root",
         "modsecurity_test_framework.selftests.ci_security.test_test_health_tools.StorageRootTest.test_writable_private_fallback_is_rejected"
       ],
       "source": "framework/tests/ci_security/test_test_health_tools.py",
-      "source_sha256": "c9552829cad367b7e24cd7a95d6a07c26b737073fae91dd7a9c292002ef685ae"
+      "source_sha256": "33ec9a926c8189c0ff5e797c56de1196208734db4a46460091a0d27a48407fb0"
     },
     {
       "contains_selected_definitions": [],

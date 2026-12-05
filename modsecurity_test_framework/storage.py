@@ -7,7 +7,9 @@ fixed in source and nothing is derived from ``HOME``, so a run under
 ``HOME=/root`` or on another machine selects the same kind of root.
 
 The root is validated, created with mode 0700 when missing, and must be a real
-directory owned by the current user that no other user can write to.
+directory owned by the current user that no other user can write to. Broad
+roots and existing directories that every user can write to, such as the system
+temporary directories, are rejected as roots.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ import tempfile
 
 VARIABLE = "TEST_STORAGE_ROOT"
 _PRIVATE_LEAF = "ModSecurity-conector-tests"
-_BROAD_ROOTS = frozenset({Path("/"), Path("/tmp"), Path("/var/tmp"), Path("/home"), Path("/root")})
+_BROAD_ROOTS = frozenset({Path("/"), Path("/home"), Path("/root")})
 
 
 class StorageError(ValueError):
@@ -46,6 +48,17 @@ def _require_private_directory(path: Path) -> None:
         raise StorageError(f"{VARIABLE} must not be group- or world-writable: {path}")
 
 
+def _is_shared_directory(path: Path) -> bool:
+    """Return whether ``path`` is an existing directory every user can write to."""
+    try:
+        mode = path.stat().st_mode
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        raise StorageError(f"cannot inspect {VARIABLE} {path}: {error}") from error
+    return stat.S_ISDIR(mode) and bool(mode & stat.S_IWOTH)
+
+
 def storage_root(*parts: str, create: bool = True) -> Path:
     """Return the storage root, or a child of it, creating it when asked.
 
@@ -56,7 +69,7 @@ def storage_root(*parts: str, create: bool = True) -> Path:
     if not root.is_absolute() or ".." in root.parts:
         raise StorageError(f"{VARIABLE} must be an absolute path without '..': {root}")
     root = Path(os.path.normpath(root))
-    if root in _BROAD_ROOTS:
+    if root in _BROAD_ROOTS or _is_shared_directory(root):
         raise StorageError(f"{VARIABLE} must not be a broad shared directory: {root}")
     child = Path(*parts) if parts else Path()
     if child.is_absolute() or ".." in child.parts:
