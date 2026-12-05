@@ -1,5 +1,6 @@
 """Executable Common runtime policy evidence using genuine libModSecurity."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 from dataclasses import dataclass
 from pathlib import Path
 import os
@@ -86,7 +87,7 @@ def request_fixture_arguments(directory, policy, payload):
 class EngineResponseLimits(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root = Path(os.environ.get("CODEX_RUN_ROOT", "/var/tmp/codex/ModSecurity-conector/runs"))
+        root = Path(os.environ.get("CODEX_RUN_ROOT", str(storage_root("runs"))))
         root.mkdir(parents=True, exist_ok=True)
         cls.temp = tempfile.TemporaryDirectory(prefix="engine-response-limits-", dir=root)
         cls.addClassCleanup(cls.temp.cleanup)
@@ -123,7 +124,7 @@ class EngineResponseLimits(unittest.TestCase):
 
     def test_native_response_transport_precommit_release_and_reuse(self):
         """Real MRC1 client/server P3 deny cleanup without fabricated CANCEL."""
-        short_root = Path("/var/tmp/codex/ModSecurity-conector/t")
+        short_root = storage_root("t")
         short_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="mrc1-", dir=short_root) as directory:
             binary = Path(directory) / "transport"

@@ -30,29 +30,43 @@ class DiagnosticFaultBoundaryTests(unittest.TestCase):
             changed = runtime.read_bytes()
             self.assertEqual(receipt["input_runtime_sha256"], hashlib.sha256(original).hexdigest())
             self.assertEqual(receipt["fault_runtime_sha256"], hashlib.sha256(changed).hexdigest())
-            untrusted_begin, remaining_begins = changed.decode().split(
-                "int msconnector_runtime_transaction_begin_request_stream(", 1)
+            # Only the untrusted public begin function receives the injection;
+            # every sibling begin variant keeps its delegation untouched.
+            sibling = "int msconnector_runtime_transaction_begin_request_stream("
+            untrusted_begin, remaining_begins = changed.decode().split(sibling, 1)
+            original_remaining = original.decode().split(sibling, 1)[1]
+            delegation = "return transaction_begin_internal("
             self.assertIn('i12_pointer_null("headers_null"', untrusted_begin)
-            self.assertIn("decision, error, (msconnector_runtime_begin_options){0, NULL});", untrusted_begin)
+            self.assertEqual(untrusted_begin.count(delegation), original.decode().split(sibling, 1)[0].count(delegation))
             self.assertNotIn("injected_request", remaining_begins)
-            self.assertIn("decision, error, (msconnector_runtime_begin_options){0, provenance});", remaining_begins)
-            self.assertIn("decision, error, (msconnector_runtime_begin_options){1, provenance});", remaining_begins)
+            self.assertGreater(remaining_begins.count(delegation), 0)
+            self.assertEqual(remaining_begins.count(delegation), original_remaining.count(delegation))
             with self.assertRaisesRegex(ValueError, "fresh"):
                 FAULTS.extend(source, HEADER)
             self.assertEqual(runtime.read_bytes(), changed)
 
     def test_missing_or_duplicate_current_begin_anchor_rejects_without_writes(self):
-        anchor = ("    return transaction_begin_internal(runtime, request, host_request_id, out,\n"
-                  "        decision, error, (msconnector_runtime_begin_options){0, NULL});")
         current = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
-        self.assertEqual(current.count(anchor), 1)
-        for replacement in ("", anchor + "\n" + anchor):
-            with self.subTest(anchor_count=replacement.count(anchor)):
+        header = "int msconnector_runtime_transaction_begin(\n"
+        self.assertEqual(current.count(header), 1)
+        start = current.index(header)
+        end = current.index("\n}\n", start) + 3
+        begin = current[start:end]
+        delegation = "    return transaction_begin_internal("
+        self.assertEqual(begin.count(delegation), 1)
+        variants = {
+            "missing delegation": begin.replace(delegation, "    return transaction_begin_moved(", 1),
+            "duplicate delegation": begin.replace(delegation, delegation + "\n" + delegation, 1),
+            "missing function": begin.replace(header, "int msconnector_runtime_transaction_start(\n", 1),
+            "duplicate function": begin + "\n" + begin,
+        }
+        for label, replacement in variants.items():
+            with self.subTest(variant=label):
                 with tempfile.TemporaryDirectory() as temporary:
                     source = Path(temporary)
                     runtime = source / "common/runtime/msconnector_runtime.c"
                     runtime.parent.mkdir(parents=True)
-                    runtime.write_text('#include "diagnostic_faults.h"\n' + current.replace(anchor, replacement))
+                    runtime.write_text('#include "diagnostic_faults.h"\n' + current.replace(begin, replacement, 1))
                     original = runtime.read_bytes()
                     (source / ".i12-disposable-source-copy.json").write_text(
                         json.dumps({"disposable": True, "path": str(source)}))

@@ -1,5 +1,6 @@
 """Controlled Git fixtures are unit evidence, not native runtime evidence."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
 import importlib.util
 import json
@@ -18,10 +19,10 @@ MODULE = load_source(connector_root() / 'ci/runtime/lifecycle/nginx_native_autho
 class AuthorityTests(unittest.TestCase):
     def test_fixed_storage_is_exact_and_environment_independent(self):
         with patch.dict(os.environ, {'TMPDIR': '/foreign', 'TEMP': '/foreign', 'RUNNER_TEMP': '/foreign'}):
-            self.assertEqual(MODULE.EXTERNAL_ROOT, Path('/var/tmp/codex/ModSecurity-conector'))
+            self.assertEqual(MODULE.EXTERNAL_ROOT, storage_root())
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector/tmp")
+        self.temp = tempfile.TemporaryDirectory(dir=storage_root("tmp"))
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.p = self.root / "parent"

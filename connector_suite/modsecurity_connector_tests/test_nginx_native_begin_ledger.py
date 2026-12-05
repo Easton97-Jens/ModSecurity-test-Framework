@@ -1,5 +1,6 @@
 """Attempt-only C17 boundary fixtures; no NGINX runtime or product build."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import tempfile
 import unittest
 
 ROOT = connector_root()
-STORAGE = "/var/tmp/codex/ModSecurity-conector"
+STORAGE = str(storage_root())
 TX = "a" * 32
 STUB = r'''
 void *msc_new_transaction_with_id(void *engine, void *rules, char *id, void *opaque)

@@ -2,6 +2,10 @@
 
 Generierte Datei – nicht manuell bearbeiten.
 
+<!-- coverage-summary revision=070f981d1d6e7e86214801963661b1e082ccaa14 cases-tree=bd4e001433ffc31ea56a5a805960217f95845d66 generated=2026-06-29 status=stale -->
+
+> Aktualität: **veraltet** – erzeugt am 2026-06-29 aus Framework-Commit `070f981d1d6e`; die Fälle haben sich seitdem geändert. Neu erzeugen mit `make generate-test-matrix`.
+
 # Zusammenfassung der ModSecurity Connector-Testabdeckung
 
 ## Zusammenfassungsstatus

@@ -7,7 +7,8 @@ set -eu
 # agent's wire contract and keeps every generated file in one task-owned root.
 SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 REPO_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
-BUILD_ROOT=${BUILD_ROOT:-/var/tmp/codex/ModSecurity-conector/spop-cache-miss-build}
+STORAGE_ROOT=${TEST_STORAGE_ROOT:-${RUNNER_TEMP:?TEST_STORAGE_ROOT or RUNNER_TEMP must select the external storage root}}
+BUILD_ROOT=${BUILD_ROOT:-$STORAGE_ROOT/spop-cache-miss-build}
 SPOA_BIN=${SPOA_BIN:-$BUILD_ROOT/haproxy-spoa-runtime/haproxy-modsecurity-spoa}
 RUNTIME_ROOT=${RUNTIME_ROOT:-$BUILD_ROOT/response-phase-guard-regression}
 PYTHON_BIN=${PYTHON_BIN:-python3}

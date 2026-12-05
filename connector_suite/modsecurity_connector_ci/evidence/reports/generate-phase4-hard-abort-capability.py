@@ -7,9 +7,9 @@ import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
+import sys
 
 # CI helpers are shared from ci/lib even when this file is executed directly.
-import sys
 
 from typing import Any
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build actual native SPOP plus logging-only handoff/claim/cleanup witnesses."""
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 import argparse
 import hashlib
 import json
@@ -114,7 +115,7 @@ def main():
     parent, framework, prefix = [path.resolve(strict=True) for path in
                                 (args.connector_root, args.framework_root, args.modsecurity_prefix)]
     root = args.build_root.absolute()
-    if ".." in root.parts or not root.is_relative_to(Path("/var/tmp/codex/ModSecurity-conector")) or root.exists() or any(path.is_symlink() for path in root.parents):
+    if ".." in root.parts or not root.is_relative_to(storage_root()) or root.exists() or any(path.is_symlink() for path in root.parents):
         parser.error("fresh private external build root required")
     from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
     previous_mask = os.umask(0o077)

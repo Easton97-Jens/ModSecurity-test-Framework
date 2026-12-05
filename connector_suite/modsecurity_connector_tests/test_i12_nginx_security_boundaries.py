@@ -1,5 +1,6 @@
 """NGINX evidence file boundaries; synthetic tests, never host qualification."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import hashlib
 import io
@@ -128,7 +129,7 @@ class EvidenceBoundaryTests(unittest.TestCase):
         self.assertEqual(result["source_identity_format"], "i12-disposable-source-copy-v2")
         (target / "src/main.c").write_bytes(b"tampered")
         with self.assertRaises(ValueError):
-            capture.disposable(target, "irrelevant", Path("/var/tmp/codex/ModSecurity-conector"))
+            capture.disposable(target, "irrelevant", storage_root())
 
     def test_only_exact_observer_compatibility_transitions_are_permitted(self):
         for name, (current, before, after) in BUILD.OBSERVER_COMPATIBILITY.items():

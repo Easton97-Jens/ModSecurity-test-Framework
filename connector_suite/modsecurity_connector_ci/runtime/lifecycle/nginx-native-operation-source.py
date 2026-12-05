@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from modsecurity_test_framework.connector_context import source_path, test_root
+from modsecurity_test_framework.storage import storage_root
 
 import hashlib
 import json
@@ -11,9 +12,8 @@ import re
 import stat
 
 
-from modsecurity_connector_ci.lib.runtime_path_utils import fixed_runtime_temp_parent
 
-STORAGE = fixed_runtime_temp_parent() / "codex" / "ModSecurity-conector"
+STORAGE = storage_root(create=False)
 MAX_BYTES = 4 * 1024 * 1024
 MODE = "native-nginx-http-module"
 SOURCE_RESULT = "source-result.json"

@@ -2,6 +2,7 @@
 
 These fixtures exercise evidence validation, not connector runtime behavior.
 """
+from modsecurity_test_framework.storage import storage_root
 import copy
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ from tests.runners import protocol_acceptance_contract as contract
 
 class ProtocolAcceptanceContractTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector")
+        self.temporary = tempfile.TemporaryDirectory(dir=storage_root())
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.sources = self.root / "sources"

@@ -1,5 +1,6 @@
 """Real projection helper via controlled dispatcher collaborators, not host proof."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
 import importlib.util
 import json
@@ -21,7 +22,7 @@ PROJECTOR = load_source(source_path('ci/runtime/common/prepare-nginx-docroot-pro
 class SelectedNativeProjectionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="native-projection-",
-                                               dir="/var/tmp/codex/ModSecurity-conector")
+                                               dir=storage_root())
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
         self.base.chmod(0o711)

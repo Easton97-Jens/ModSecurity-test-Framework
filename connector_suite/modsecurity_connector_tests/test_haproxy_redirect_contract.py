@@ -1,5 +1,6 @@
 """HAProxy native redirect ownership and header-safety contract; no host claim."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import hashlib
 import json
@@ -68,7 +69,7 @@ class HAProxyRedirectCapture(unittest.TestCase):
     def run_capture(self, source, sanitizers=False, header_source=None):
         names = ("copy_message", "init_decision", "native_error_decision", "init_intervention", "capture_intervention_action", "capture_intervention")
         program = PREAMBLE + "\n".join(function_definition(source, name) for name in names) + MAIN
-        parent = Path(os.environ.get("TMPDIR") or "/var/tmp/codex/ModSecurity-conector/tmp")
+        parent = Path(os.environ.get("TMPDIR") or str(storage_root("tmp")))
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-redirect-", dir=parent) as name:
             directory = Path(name); fixture = directory / "redirect.c"; fixture.write_text(program)

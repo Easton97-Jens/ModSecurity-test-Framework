@@ -1,9 +1,9 @@
 """Parent-owned regression coverage for HAProxy HTX transaction-ID bounds."""
 
 from __future__ import annotations
+import importlib.util
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
-import importlib.util
 import http.server
 import json
 from pathlib import Path
@@ -100,8 +100,7 @@ class HAProxyHTXTransactionIdTest(unittest.TestCase):
             self.assertIn("bind 127.0.0.1:18080 ssl crt", config.read_text(encoding="utf-8"))
 
         runtime = (
-            connector_root()
-            / "connectors/haproxy/harness/run_haproxy_htx_runtime.sh"
+            source_path("connectors/haproxy/harness/run_haproxy_htx_runtime.sh", root=connector_root())
         ).read_text(encoding="utf-8")
         self.assertIn("helper prepare-runtime-root", runtime)
         self.assertIn('"$@" --runtime-root "$RUNTIME_ROOT"', runtime)

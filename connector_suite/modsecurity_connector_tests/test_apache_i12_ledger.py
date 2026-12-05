@@ -1,5 +1,6 @@
 """Mutation negatives for the Apache-only adapter using real physical files."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import copy
 import hashlib
@@ -19,7 +20,7 @@ LEDGER = load_source(PATH)
 class ApacheLedgerTest(unittest.TestCase):
     def setUp(self):
         root = Path(os.environ.get("CODEX_TEST_TMP_ROOT") or os.environ.get("RUNNER_TEMP") or
-                    "/var/tmp/codex/ModSecurity-conector/runs/i12-apache-410-20261015/ledger-tests")
+                    str(storage_root("runs/i12-apache-410-20261015/ledger-tests")))
         root.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=root)
         self.addCleanup(self.temp.cleanup)

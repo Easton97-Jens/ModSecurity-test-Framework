@@ -5,6 +5,8 @@ on:
     branches:
       - master
     paths:
+      - "**/*.py"
+      - "ci/checks/analysis/unused-imports.baseline.json"
       - "ci/checks/security/**"
       - "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"
       - "ci/tools/run-five-connectors-with-crs-no-mrts.py"
@@ -24,6 +26,8 @@ on:
       - "requirements-ci.lock"
   pull_request:
     paths:
+      - "**/*.py"
+      - "ci/checks/analysis/unused-imports.baseline.json"
       - "ci/checks/security/**"
       - "ci/checks/catalog/five_connectors_with_crs_no_mrts.py"
       - "ci/tools/run-five-connectors-with-crs-no-mrts.py"
@@ -122,6 +126,19 @@ jobs:
             ci/tools/fetch-security-tool.py ci/tools/update-python-version.py \
             ci/tools/update-workflow-tools.py \
             ci/tools/install_hash_locked_ci_dependencies.py ci/tools/sync-maintenance-test-views.py tests/ci_security
+
+      - name: Run repository-wide Ruff checks for undefined and unused names
+        env:
+          TOOLS_DIR: ${{ runner.temp }}/framework-ci-security-tools
+          RUFF_CACHE_DIR: ${{ runner.temp }}/ruff-cache
+        run: |
+          set -euo pipefail
+          # Every Python file, not only the curated list above: undefined names
+          # (F821) and names read before assignment (F823) must not occur.
+          "$TOOLS_DIR/ruff" check --select F821,F823 .
+          # Unused imports (F401) may not grow; existing ones are recorded per
+          # file because modules are read through their module objects.
+          RUFF="$TOOLS_DIR/ruff" python3 -P ci/checks/analysis/check-unused-imports.py
 
       - name: Run deterministic Pyright type analysis
         env:

@@ -7,6 +7,7 @@ transaction events. Unit tests use controlled executables, not runtime proof.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 from datetime import datetime, timezone
@@ -79,9 +80,9 @@ CONFIGTEST_REGULAR_FIXTURE_BYTES = {
 PARENT_ROOT = connector_root()
 
 
-from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory, fixed_runtime_temp_parent
+from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory
 
-AUTHORIZED_STORAGE_ROOT = fixed_runtime_temp_parent() / "codex" / "ModSecurity-conector"
+AUTHORIZED_STORAGE_ROOT = storage_root(create=False)
 
 
 def absolute_path(value: str) -> Path:

@@ -1,5 +1,6 @@
 """Fixture integrity tests; runtime qualification remains an independent step."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import hashlib
 import ast
 import io
@@ -26,9 +27,9 @@ with patch.dict("sys.modules", {"i12_native_cases": CASES, "i12_oracle_fixture":
 
 class NativeFixtureIntegrity(unittest.TestCase):
     def setUp(self):
-        Path("/var/tmp/codex/ModSecurity-conector").mkdir(parents=True, exist_ok=True)
+        storage_root().mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(
-            prefix="i12-native-fixture-test-", dir="/var/tmp/codex/ModSecurity-conector"
+            prefix="i12-native-fixture-test-", dir=storage_root()
         )
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)

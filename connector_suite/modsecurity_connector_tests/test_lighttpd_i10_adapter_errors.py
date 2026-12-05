@@ -5,6 +5,7 @@ client transport reset. Pinned native host headers are not required.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.storage import storage_root
 import os
 import re
 import runpy
@@ -21,7 +22,7 @@ NATIVE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
 class LighttpdI10AdapterErrors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary = tempfile.TemporaryDirectory(prefix="lighttpd-i10-", dir=os.environ.get("RUNNER_TEMP", "/var/tmp/codex/ModSecurity-conector/lighttpd-i10"))
+        cls.temporary = tempfile.TemporaryDirectory(prefix="lighttpd-i10-", dir=storage_root("lighttpd-i10"))
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.directory = Path(cls.temporary.name)
         source = NATIVE.read_text()

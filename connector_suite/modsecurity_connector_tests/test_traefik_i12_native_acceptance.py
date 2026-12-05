@@ -1,8 +1,9 @@
 """Focused producer controls, including real FD and short-write failure paths."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import copy
-import hashlib
 import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,7 @@ from modsecurity_connector_ci.lib.i12_process_observation import ProcessObservat
 NATIVE_SOURCE = test_root() / 'connector_suite/adapters/traefik/harness/i12/native'
 # Fixture imports, native probe compilation and file helpers are Framework-owned.
 NATIVE = NATIVE_SOURCE
-EXTERNAL = Path(os.environ.get('CODEX_TEMP_ROOT', '/var/tmp/codex/ModSecurity-conector')) / 'native-acceptance-tests'
+EXTERNAL = storage_root() / 'native-acceptance-tests'
 
 
 def load(name):
@@ -889,7 +890,7 @@ class NativeAcceptanceControls(unittest.TestCase):
         if compiler is None:
             self.skipTest('Go compiler unavailable')
         prepare = load('acceptance_prepare')
-        capture_root = REPO / 'ci/runtime/lifecycle/i12'
+        capture_root = source_path('ci/runtime/lifecycle/i12', root=REPO)
         central = load_source(capture_root / 'capture_sources.py')
         registry = central.Registry(capture_root, REPO)
         entry = registry.manifest['profiles']['traefik-native']['source_targets']['connectors/traefik/native_middleware/i12_observer.go']
@@ -1382,7 +1383,7 @@ func main() {
 
     def test_current_native_observer_fault_hooks_match_exact_boundaries(self):
         prepare = load('acceptance_prepare')
-        observer = (REPO / 'ci/runtime/lifecycle/native-lifecycle-observer.c').read_text()
+        observer = (source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=REPO)).read_text()
         instrumented = prepare.instrument_fault_hooks(observer)
         self.assertIn('return i12_acceptance_native_transaction_result(transaction, "append_" #direction "_body", result); ' + chr(92) + chr(10), instrumented)
         self.assertEqual(instrumented.count('i12_acceptance_native_created(transaction);'), 1)
@@ -1401,7 +1402,7 @@ func main() {
         if shutil.which('gcc') is None:
             self.skipTest('strict C compiler unavailable')
         prepare = load('acceptance_prepare')
-        observer = prepare.instrument_fault_hooks((REPO / 'ci/runtime/lifecycle/native-lifecycle-observer.c').read_text())
+        observer = prepare.instrument_fault_hooks((source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=REPO)).read_text())
         helper = observer.split('static void i12_acceptance_retained_body(', 1)[1].split('#define NATIVE_WRAPPER', 1)[0]
         helper = 'static void i12_acceptance_retained_body(' + helper
         source = self.root / 'retained-sdk.c'

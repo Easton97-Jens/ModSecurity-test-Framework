@@ -1,9 +1,9 @@
 """Regression contract for Apache request-owned ModSecurity transactions."""
 
 from __future__ import annotations
+from pathlib import Path
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
-from pathlib import Path
 import unittest
 
 

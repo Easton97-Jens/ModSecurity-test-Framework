@@ -1,5 +1,6 @@
 """Full HAProxy binding compilation, real Common FSM, controlled native API."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
 from pathlib import Path
 import os
@@ -16,7 +17,7 @@ BINDING = source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', ro
 
 class HAProxyI10BindingCallers(unittest.TestCase):
     def run_caller(self, source, *, spop=False, runtime_source=None, arguments=()):
-        temp_root = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        temp_root = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         temp_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="haproxy-i10-native-", dir=temp_root) as directory:
             temp = Path(directory)

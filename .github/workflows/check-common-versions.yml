@@ -390,6 +390,7 @@ jobs:
               ".github/workflows/cleanup-artifacts.yml",
               ".github/workflows/five-connectors-with-crs-no-mrts-contract.yml",
               ".github/workflows/lint.yml",
+              ".github/workflows/on-demand-triage.yml",
               ".github/workflows/sonarqube.yml",
               ".github/workflows/test-common.yml",
               ".github/workflows/update-submodules.yml",
@@ -528,6 +529,7 @@ jobs:
             .github/workflows/cleanup-artifacts.yml
             .github/workflows/five-connectors-with-crs-no-mrts-contract.yml
             .github/workflows/lint.yml
+            .github/workflows/on-demand-triage.yml
             .github/workflows/sonarqube.yml
             .github/workflows/test-common.yml
             .github/workflows/update-submodules.yml
