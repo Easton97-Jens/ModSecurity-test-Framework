@@ -5777,6 +5777,10 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
         # Set only the fields of the case-result schema. The original bundle
         # retains the other client and lifecycle facts used by revalidation.
         report_fields = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
+        if case["case_id"] == "phase2_marker_split_across_chunks":
+            # The sealed request receipt proves both values. Keep the original
+            # Common event, including its generic inspected counter, intact.
+            report_fields.update(("body_bytes_seen", "body_bytes_inspected"))
         host = {key: value for key, value in host.items() if key in report_fields}
     # Explicitly named mapped fields are independently verified host facts;
     # observed_event_fields lists only fields present in original native bytes.
