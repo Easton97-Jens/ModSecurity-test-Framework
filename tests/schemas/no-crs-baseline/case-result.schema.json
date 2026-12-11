@@ -68,6 +68,8 @@
     "content_type_scope": {"type": ["string", "null"], "enum": ["in_scope", "out_of_scope", "missing", null]},
     "body_limit_outcome": {"type": ["string", "null"], "enum": ["at_limit", "over_limit", "process_partial", "reject", null]},
     "marker_split_across_chunks": {"type": ["boolean", "null"]},
+    "body_bytes_seen": {"type": "integer", "minimum": 0},
+    "body_bytes_inspected": {"type": "integer", "minimum": 0},
     "end_of_stream_evaluation": {"type": ["boolean", "null"]},
     "no_full_response_buffering": {"type": ["boolean", "null"]},
     "first_byte_before_response_end": {"type": ["boolean", "null"]},
@@ -113,7 +115,7 @@
     "framework_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "mrts_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "parent_framework_gitlink": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-    "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit"]},
+    "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit", "native_h1_transport", "native_p2_split_marker"]},
     "driver_exit_code": {"type": ["integer", "null"]},
     "native_mapping_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "native_evidence_mapping": {
@@ -147,11 +149,18 @@
         }},
         "semantics": {"type": "object", "additionalProperties": false,
           "required": ["phase", "phase_scope", "expected_result", "wire_status", "rule_ids"],
+          "allOf": [{"if": {"properties": {"phase_scope": {"const": "host_observation"}}},
+                     "then": {"required": ["host_status", "transport_phase", "response_complete", "native_release_count"]},
+                     "else": {"properties": {"wire_status": {"type": "integer"}}}}],
           "properties": {
             "phase": {"type": "integer", "minimum": 0, "maximum": 5},
-            "phase_scope": {"enum": ["native_event", "host_preconnector", "lifecycle_cleanup"]},
+            "phase_scope": {"enum": ["native_event", "host_preconnector", "lifecycle_cleanup", "host_observation"]},
             "expected_result": {"type": "string", "minLength": 1, "maxLength": 128},
-            "wire_status": {"type": "integer", "minimum": 100, "maximum": 599},
+            "wire_status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
+            "host_status": {"type": "integer", "minimum": 100, "maximum": 599},
+            "transport_phase": {"enum": ["request_body", "response_headers", "response_body"]},
+            "response_complete": {"type": "boolean"},
+            "native_release_count": {"const": 1},
             "rule_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9]+$"}}
           }
         },
@@ -163,7 +172,7 @@
               "properties": {
                 "kind": {"const": "closed_verified_operation"},
                 "case_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]+$"},
-                "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit"]},
+                "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit", "native_h1_transport", "native_p2_split_marker"]},
                 "source_pointer": {"const": "/case_id"},
                 "retained_file_sha256": {"type": "object", "additionalProperties": false, "patternProperties": {
                   "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
@@ -172,7 +181,7 @@
             },
             "phase": {"type": "object", "additionalProperties": false, "required": ["kind", "event_origins"],
               "properties": {
-                "kind": {"enum": ["native_event", "host_preconnector", "lifecycle_cleanup"]},
+                "kind": {"enum": ["native_event", "host_preconnector", "lifecycle_cleanup", "host_observation"]},
                 "event_origins": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/nativeOrigin"}}
               }
             },
@@ -188,7 +197,7 @@
         "schema_version": {"const": 1},
         "case_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]+$"},
         "run_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
-        "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit"]},
+        "operation": {"enum": ["native_h1_parser_rejection", "common_mapper_input_fault", "native_phase4_request", "request_sequence", "native_event_boundary_request", "native_h1_header_limits", "native_p2_body_limit", "native_h1_transport", "native_p2_split_marker"]},
         "integration_mode": {"const": "native-nginx-http-module"},
         "bundle_root": {"type": "string", "maxLength": 4096, "pattern": "^(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+$|^inventory/native-operations/[a-z][a-z0-9_]+$"},
         "invocations": {"type": "array", "minItems": 1, "maxItems": 2, "items": {
