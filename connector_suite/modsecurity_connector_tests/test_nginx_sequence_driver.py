@@ -136,6 +136,12 @@ class DriverTests(unittest.TestCase):
         self.assertIn(b"proxy_buffering off;", strict)
         self.assertIn(b"connection_requests", strict)
         self.assertIn(b"$request_id", strict)
+        for case_id in DRIVER.STRICT:
+            with self.subTest(case=case_id):
+                config = DRIVER.sequence_config(output, 19000, Path("/var/tmp/codex/projection/child"),
+                                                case_id, upstream_port=19001)
+                self.assertIn(b'"remote_port":$remote_port,"pid":$pid,', config)
+                self.assertNotIn(b'"pid":"$pid"', config)
 
 
 
