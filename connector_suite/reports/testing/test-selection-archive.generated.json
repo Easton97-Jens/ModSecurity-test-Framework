@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9339,
+  "on_demand_definition_count": 9340,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8525,6 +8525,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_common_adoption.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_current_helper_aware_contract_is_accepted",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_precommit_const_request_has_identical_checker_result",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_bounded_precommit_admission_and_streaming_guards_are_required",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_bounded_precommit_symbols_cannot_be_macro_redefined",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_phase4_default_alias_retains_exact_off_semantics",
@@ -8655,7 +8656,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "41ae518f6fc078646f4c947006b26850f5b76aab9cc9f425bb7b6739af526397"
+      "source_sha256": "647b6f27a09e582eaec878a05f8b9100b8526f5ad52852658269316699caaa51"
     },
     {
       "contains_selected_definitions": [],
