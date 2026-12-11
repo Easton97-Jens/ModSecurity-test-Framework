@@ -36,7 +36,7 @@ def descriptor_registry():
         bundle.require(case_id not in descriptors and descriptor["contract_case_id"] == case_id
                        and descriptor["operation"] == bundle.route(case_id)[0], "invalid controlled native descriptor")
         descriptors[case_id] = freeze(descriptor)
-    bundle.require(set(descriptors) == bundle.CASE_IDS, "controlled CaseSchema must declare exactly42 native cases")
+    bundle.require(set(descriptors) == bundle.CASE_IDS, "controlled CaseSchema must match the closed native case registry")
     return MappingProxyType(descriptors)
 
 
@@ -147,7 +147,10 @@ def native_facts(proof, case_id):
                                  "transport_result": "not_observable"}, "actual request deny Rule/action/status")
         if case_id in bundle.INPUT_CASES:
             bundle.require(event["event"] in {"connector_error", "transaction_cleanup"}, "pointer terminal proof contains foreign native operation")
-    return selected_events(case_id, events, transactions)
+    selected = selected_events(case_id, events, transactions)
+    if case_id in bundle.LIMIT_CASES:
+        return [event for event in selected if event["transaction_id"] == proof["primary_transaction_id"]]
+    return selected
 
 
 def reason_measurements(events):
