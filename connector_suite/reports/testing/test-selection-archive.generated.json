@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9266,
+  "on_demand_definition_count": 9267,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10029,6 +10029,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_sequence_driver.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_nginx_sequence_driver.DriverTests.test_backpressure_retains_events_within_its_extended_bound",
         "modsecurity_connector_tests.test_nginx_sequence_driver.DriverTests.test_static_sequence_probes_do_not_create_internal_redirect_contexts",
         "modsecurity_connector_tests.test_nginx_sequence_driver.DriverTests.test_framing_configs_keep_static_and_actual_chunked_origin_separate",
         "modsecurity_connector_tests.test_nginx_sequence_driver.DriverTests.test_deadline_config_sets_explicit_soft_budget_and_case_only_identity",
@@ -10041,7 +10042,7 @@
         "modsecurity_connector_tests.test_nginx_sequence_driver.DriverTests.test_late_modes_and_fault_identity_are_closed_configuration"
       ],
       "source": "tests/test_nginx_sequence_driver.py",
-      "source_sha256": "df8cfcde178a7784798345667554099ede1808ab430c7cd0f54fcf468565a81b"
+      "source_sha256": "d35be357b977fead833f60049ee9f66ade854ac867b2294df7552e0c6aa17a23"
     },
     {
       "contains_selected_definitions": [],
