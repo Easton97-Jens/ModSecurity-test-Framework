@@ -2046,6 +2046,11 @@ def select_catalog_case(
     states = {name: capability_state(capabilities[name]) for name in required}
     request = case.get("request")
     required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
+    if connector == "nginx" and not required_protocol:
+        from tests.runners.nginx_native_operation_bundle import LIMIT_CASES, PARALLEL_CASES
+
+        if case["case_id"] in LIMIT_CASES | PARALLEL_CASES:
+            required_protocol = "http1"
     protocol_mismatch = bool(
         required_protocol and downstream_protocol != "any"
         and downstream_protocol != required_protocol

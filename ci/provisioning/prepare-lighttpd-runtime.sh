@@ -154,6 +154,12 @@ if [ ! -d "$LIGHTTPD_SOURCE_STAGE_DIR" ]; then
         lighttpd "$LIGHTTPD_SHA256" "$archive" "$verified_archive" \
         "$LIGHTTPD_CONNECTOR_BUILD_ROOT") || exit 77
     source_dir=$(extract_runtime_source_tar lighttpd "$verified_archive" "$source_parent" "lighttpd-$LIGHTTPD_VERSION" "$LIGHTTPD_CONNECTOR_BUILD_ROOT") || exit 77
+    # The release archive grants group write access to its top directory.
+    # Reviewers require non-writable ancestry for the source provenance file.
+    if [ -L "$source_dir" ] || ! chmod go-w "$source_dir"; then
+        ci_blocked "cannot secure the verified lighttpd source directory: $source_dir"
+        exit 77
+    fi
     runtime_component_write_provenance_file \
         "$LIGHTTPD_SOURCE_PROVENANCE_FILE" \
         "$LIGHTTPD_SOURCE_STAGE_DIR" \

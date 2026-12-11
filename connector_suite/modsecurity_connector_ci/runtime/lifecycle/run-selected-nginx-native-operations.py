@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dispatch exactly 42 selected native contracts; never generate PASS."""
+"""Dispatch selected native contracts; never generate PASS."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source, connector_root
 import importlib.util
@@ -33,11 +33,19 @@ SEQUENCES = frozenset({"single_request_cleanup", "multiple_sequential_requests",
     "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume",
     "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation",
     "engine_timeout_before_commit", "engine_timeout_after_commit",
-    "transport_http11_content_length", "transport_http11_chunked"})
+    "transport_http11_content_length", "transport_http11_chunked",
+    "parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
+    "parallel_events_not_cross_bound", "parallel_mixed_actions", "parallel_cleanup_balanced"})
 EVENTS = frozenset({"event_metadata_truncation", "event_json_limit"})
+HEADER_LIMITS = frozenset({
+    "header_count_at_limit", "header_count_over_limit",
+    "total_header_bytes_at_limit", "total_header_bytes_over_limit",
+})
+P2_LIMITS = frozenset({"phase2_at_limit", "phase2_over_limit", "phase2_truncated"})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCES,
-          "native_event_boundary_request": EVENTS}
+          "native_event_boundary_request": EVENTS,
+          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS}
 CONTRACTS = {case: {"operation": operation, "contract_case_id": case}
              for operation, cases in GROUPS.items() for case in cases}
 for case, source in SOURCE.ALIASES.items():
@@ -78,6 +86,8 @@ SCRIPT_BY_CASE = {
         (PHASE4, "run-nginx-phase4-cases.py"),
         (SEQUENCES, "run-nginx-lifecycle-sequences.py"),
         (EVENTS, "run-nginx-event-boundary-cases.py"),
+        (HEADER_LIMITS, "run-nginx-h1-header-limit-cases.py"),
+        (P2_LIMITS, "run-nginx-p2-limit-cases.py"),
     )
     for case in cases
 }
@@ -133,7 +143,7 @@ def command(case, paths, run_id, identities, environment):
             "--framework-root", str(paths["framework"])]
     for key in ("parent_sha", "framework_sha", "mrts_sha"):
         args += ["--" + key.replace("_", "-"), identities[key]]
-    if case not in RAW:
+    if case not in RAW | P2_LIMITS:
         args += ["--projection-parent", str(paths["projection"])]
     if environment.get("MODSECURITY_LIB_DIR"):
         args += ["--library-dir", environment["MODSECURITY_LIB_DIR"]]

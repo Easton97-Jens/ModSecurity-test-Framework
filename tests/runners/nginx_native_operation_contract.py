@@ -34,8 +34,17 @@ CASE_RESULTS = MappingProxyType({
                      "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection"), "connection_aborted_strict"),
     **{"phase4_body_" + suffix: "response_body_" + suffix for suffix in ("at_limit", "over_limit", "process_partial", "reject")},
     "full_lifecycle_event_metadata_bounded": "event_bounded_or_truncated",
+    **{case: case for case in bundle.PARALLEL_CASES},
+    "parallel_requests": "isolated_transactions",
+    "header_count_at_limit": "allow",
+    "header_count_over_limit": "reject_or_rejected_by_host_before_connector",
+    "total_header_bytes_at_limit": "allow",
+    "total_header_bytes_over_limit": "reject_or_rejected_by_host_before_connector",
+    "phase2_at_limit": "request_body_at_limit",
+    "phase2_over_limit": "request_body_over_limit",
+    "phase2_truncated": "request_body_process_partial",
 })
-bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed42 native semantic contracts required")
+bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed native semantic contracts required")
 PHASES = MappingProxyType({1: "request_headers", 2: "request_body", 3: "response_headers", 4: "response_body", 5: "logging"})
 HOST_FIELDS = frozenset({"run_id", "transport_case_id", "connection_id", "connection_reused", "transport_protocol",
                          "transfer_encoding", "timeout_stage", "write_result", "cleanup_reason"})
@@ -214,6 +223,14 @@ def _mapped_streaming_boundary(field, proof, selected):
 
 
 def _mapped_body_limit(case_id, proof, selected):
+    if case_id == "phase2_at_limit":
+        completion = [row for row in selected if row["event"] == "request_body_complete"]
+        bundle.require(len(completion) == 1 and completion[0].get("body_limit_outcome") is None,
+                       "actual at-limit completion without a limit action required")
+        _, origins = native_values(proof, completion, "body_bytes_seen")
+        return ["at_limit"], origins + [receipt_origin(proof, "main", "request_body_limit")]
+    if case_id in bundle.P2_LIMIT_CASES:
+        return native_values(proof, selected, "body_limit_outcome")
     if case_id == "phase4_body_reject":
         return native_values(proof, selected, "body_limit_outcome")
     retained = actual_reason_values(proof, selected, "engine_retained_bytes")
@@ -248,7 +265,7 @@ def _uses_client_completion(field, case_id):
 def _mapped_completion_field(field, case_id, proof, selected):
     observation = proof.get("observation", {})
     requests = observation.get("requests", [])
-    if field == "truncated" and case_id in bundle.PHASE4_CASES:
+    if field == "truncated" and case_id in bundle.PHASE4_CASES | bundle.P2_LIMIT_CASES:
         return native_values(proof, selected, "body_truncated")
     if _uses_client_completion(field, case_id):
         # Request-header native EOS/transport fields describe the pre-send
@@ -318,13 +335,19 @@ def semantic_event(proof, result, expected):
         kind = "engine_decision"
     elif rule == "1100301":
         kind = "phase4_intervention"
-    elif case_id == "phase4_body_reject":
+    elif case_id in {"phase4_body_reject", "phase2_over_limit"}:
         kind = "body_limit"
+    elif case_id in bundle.P2_LIMIT_CASES:
+        kind = "request_body_complete"
+    elif case_id in bundle.HEADER_LIMIT_CASES and result["actual_status"] == 431:
+        kind = "protocol_error"
     elif expected["phase"] == 4:
         kind = "phase4_completion"
     else:
         kind = "request_headers_complete"
-    candidates = [(index, row) for index, row in enumerate(proof["events"]) if row["event"] == kind]
+    primary = proof.get("primary_transaction_id")
+    candidates = [(index, row) for index, row in enumerate(proof["events"])
+                  if row["event"] == kind and (primary is None or row["transaction_id"] == primary)]
     bundle.require(candidates, "actual semantic native event missing: " + kind)
     for _, row in candidates:
         bundle.exact(row, {"phase": phase, "rule_id": rule}, "semantic native phase/Rule")
@@ -367,7 +390,7 @@ def _native_phase_scope(case_id, phase, proof, result, selected):
 def derive_native_operation_contract(case, strict_reader_proof):
     """Return transparent actual facts, mappings and semantics; raise on gaps.
 
-All42 routes are closed. Missing producer facts remain errors; recognizing a
+All routes are closed. Missing producer facts remain errors; recognizing a
 route is not acceptance. Expected fields are checked, never copied into native
 observed_event_fields. Native and downstream status retain different meanings.
 """

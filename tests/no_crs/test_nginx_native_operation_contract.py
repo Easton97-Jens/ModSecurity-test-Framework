@@ -95,11 +95,11 @@ class NativeContractTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 contract.derive_native_operation_contract(case, changed)
 
-    def test_closed42_semantics_and_catalog_remain_unchanged(self):
+    def test_closed55_semantics_and_catalog_remain_unchanged(self):
         self.assertEqual(set(contract.CASE_RESULTS), set(fixtures.NativeProjectionTests.cases))
-        self.assertEqual(len(contract.CASE_RESULTS), 42)
+        self.assertEqual(len(contract.CASE_RESULTS), 55)
         catalog = contract.projection.ROOT / "tests/cases/no-crs-baseline/catalog.json"
-        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 166)
+        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 169)
 
     def test_actual_strict_reader_pointer_proof_derives_without_changing_raw(self):
         from tests.no_crs import test_nginx_native_operation_bundle as reader_tests
