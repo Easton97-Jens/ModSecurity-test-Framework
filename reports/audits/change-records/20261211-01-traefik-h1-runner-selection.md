@@ -13,15 +13,15 @@
 
 ## Motivation and problem statement
 
-The No-CRS catalog and later shell dispatch already defined `traefik_native_h1_v1` and `traefik_mrc1_h1_v1`. An earlier closed selection check rejected both before a canonical run could start. This prevented a current Native or classic MRC1 H1 Safe host retake.
+The No-CRS catalog and later shell dispatch already defined `traefik_native_h1_v1` and `traefik_mrc1_h1_v1`. Two earlier closed selection checks, in the outer runner and inner host stage, rejected both before a canonical host run could start. This prevented a current Native or classic MRC1 H1 Safe host retake.
 
 ## Affected components and security boundaries
 
-The change is limited to the Framework No-CRS shell runner, its archived regression test, the reviewed inventory digest, and its generated test-selection archive. The closed selector boundary continues to reject unknown names. Parent connector code and its Framework gitlink are separate and unchanged; MRTS remains read-only.
+The change is limited to the Framework No-CRS shell runner and inner host stage, their archived regression tests, the reviewed inventory digests, and the generated test-selection archive. The closed selector boundary continues to reject unknown names. Parent connector code and its Framework gitlink are separate and unchanged; MRTS remains read-only.
 
 ## Acceptance criteria
 
-- Both reviewed Traefik H1 selectors reach runtime resolution through the real shell entrypoint.
+- Both reviewed Traefik H1 selectors pass the real outer shell entrypoint and inner host-stage selection check.
 - Unknown selectors and selectors paired with the wrong connector, artifact profile, or stage stop before runtime setup.
 - Catalog, inventory binding, generated archive, shell syntax, and the focused regression test pass.
 - No selected case or host result is promoted by this wiring change alone.
@@ -32,18 +32,18 @@ A broad selector wildcard would admit unreviewed profiles. A direct call to the 
 
 ## Implementation decision
 
-The early `NO_CRS_SELECTION_PROFILE` case now includes the two Traefik H1 names. The existing downstream guard still binds them to `traefik:full_lifecycle:no_crs_baseline` and HTTP/1. No mode, capability, or result mapping changed. The repository generator refreshed the shell source digest in the inventory and the archive derived from the inventory and retained test definitions.
+Both early `NO_CRS_SELECTION_PROFILE` cases now include the two Traefik H1 names. The existing downstream guard still binds them to `traefik:full_lifecycle:no_crs_baseline` and HTTP/1. No mode, capability, or result mapping changed. The repository generator refreshed the shell source digest in the inventory and the archive derived from the inventory and retained test definitions.
 
 ## Changed files and tests
 
-`run-no-crs-baseline.sh` contains the allowlist change. `test_no_crs_selected_runner_wiring.py` adds a hermetic shell-entry regression for both accepted selectors and the rejected combinations. `active-cases.json` and `test-selection-archive.generated.json` were updated with their checked-in generators. The new test is retained on demand; the default active selection budget is unchanged.
+`run-no-crs-baseline.sh` and `run-connector-stage.sh` contain the two allowlist changes. `test_no_crs_selected_runner_wiring.py` adds hermetic outer and inner shell-entry regressions for both accepted selectors and the rejected combinations. `active-cases.json` and `test-selection-archive.generated.json` were updated with their checked-in generators. The new test is retained on demand; the default active selection budget is unchanged.
 
 ## Commands and results
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| Focused Traefik H1 shell-entry unittest | 0 | 1 test passed | `t07-resume-20261211` |
-| `sh -n` on No-CRS runner | 0 | Shell syntax passed | Same task root |
+| Focused Traefik H1 shell-entry unittests | 0 | 2 tests passed | `t07-resume-20261211` |
+| `sh -n` on both No-CRS shell runners | 0 | Shell syntax passed | Same task root |
 | `make check-no-crs-catalog` | 0 | 169 cases passed | Same task root |
 | `update-inventory-bindings.py --check` after generator | 0 | Bindings verified | Same task root |
 | `update-test-archive.py --check` after generator | 0 | Archive matches sources | Same task root |
@@ -55,7 +55,7 @@ The closed selection boundary remains explicit and rejects unknown profiles. Thi
 
 ## Documentation and runtime evidence
 
-This English/German record pair and both indexes document the change. No current Traefik host evidence was collected for this Framework revision at this stage.
+This English/German record pair and both indexes document the change. A first host candidate stopped before host start at the inner selection check (Exit 2); this was the reason for the second allowlist change. No current Traefik host PASS evidence was collected at this stage.
 
 ## Checks not run
 

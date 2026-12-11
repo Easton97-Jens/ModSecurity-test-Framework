@@ -237,6 +237,45 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                             self.assertNotIn("selection reached runtime resolver", result.stderr)
                         self.assertFalse((temporary_root / "verified").exists())
 
+    def test_stage_accepts_traefik_h1_selections_and_preserves_profile_rejection(self) -> None:
+        stage_runner = source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)
+        with tempfile.TemporaryDirectory(prefix="msconnector-traefik-stage-selection-") as temporary:
+            temporary_root = Path(temporary)
+            for selection, host_profile, target in (
+                ("traefik_native_h1_v1", "native-middleware", "full-lifecycle-traefik-native"),
+                ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer", "full-lifecycle-traefik-mrc1"),
+            ):
+                for invalid in ("", "selection", "host-profile", "target"):
+                    with self.subTest(selection=selection, invalid=invalid):
+                        environment = os.environ.copy()
+                        environment.update(
+                            CONNECTOR_ROOT=str(temporary_root / "connector"),
+                            TEST_ROOT=str(temporary_root / "missing-framework"),
+                            NO_CRS_SELECTION_PROFILE="unknown_traefik_h1" if invalid == "selection" else selection,
+                            NO_CRS_ARTIFACT_PROFILE="full_lifecycle",
+                            FULL_LIFECYCLE_HOST_PROFILE="wrong-host-profile" if invalid == "host-profile" else host_profile,
+                            FULL_LIFECYCLE_EXECUTED_TARGET="wrong-target" if invalid == "target" else target,
+                            FIVE_CONNECTOR_PROFILE="",
+                            VERIFIED_RUN_ROOT=str(temporary_root / "verified"),
+                            BUILD_ROOT=str(temporary_root / "build"),
+                        )
+                        result = subprocess.run(
+                            ["sh", str(stage_runner), "traefik", "no_crs_baseline"],
+                            cwd=ROOT, env=environment, check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        expected_code = 77 if not invalid else 2 if invalid == "selection" else 1
+                        expected_error = (
+                            "BLOCKED: framework common.sh is missing" if not invalid else
+                            "FAIL: unknown NoCRS selection profile" if invalid == "selection" else
+                            "FAIL: full-lifecycle stage profile/target mismatch for traefik"
+                        )
+                        self.assertEqual(result.returncode, expected_code, result.stderr)
+                        self.assertIn(expected_error, result.stderr)
+                        self.assertEqual(result.stdout, "")
+                        self.assertFalse((temporary_root / "verified").exists())
+                        self.assertFalse((temporary_root / "build").exists())
+
     def test_closed_profile_rejects_future_profiles_and_nginx_before_runtime_setup(self) -> None:
         runner = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)
         with tempfile.TemporaryDirectory(prefix="msconnector-closed-profile-") as temporary:

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1f2fc3eaf80b97a708920ce62e47cff668e340f26d3e4d63dd03604c390a6f36",
+  "inventory_sha256": "0ee5787ec675f7e38b3144c8991397751c888419d2c5e8e39e864fb0f48634b8",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9231,
+  "on_demand_definition_count": 9232,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10279,6 +10279,7 @@
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_consumer_rejects_full_lifecycle_traversal",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_stage_rejects_missing_selected_cases_and_preserves_dispatch_controls",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_traefik_h1_selection_reaches_runtime_resolution_only_for_its_profile",
+        "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_stage_accepts_traefik_h1_selections_and_preserves_profile_rejection",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_closed_profile_rejects_future_profiles_and_nginx_before_runtime_setup",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_closed_profile_stage_uses_the_resolver_canonical_capability_manifest",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_remaining_connectors_keep_compatibility_and_native_targets_distinct",
@@ -10287,7 +10288,7 @@
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_lighttpd_runner_uses_the_checkout_root_and_haproxy_preserves_status"
       ],
       "source": "tests/test_no_crs_selected_runner_wiring.py",
-      "source_sha256": "b5273d056b7b23e040067e14ff4c17b2f885bfb711b3dd017acf300b8be2225b"
+      "source_sha256": "66ae6964952009c4dd34cfd54b25ee464730b6e5858a127cd094a945f30880f6"
     },
     {
       "contains_selected_definitions": [],
