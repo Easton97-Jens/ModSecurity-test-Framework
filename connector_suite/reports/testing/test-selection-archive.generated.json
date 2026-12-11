@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9d49c8b06d872ae2aded245e2bf2109554865862955c4da12d8dcb6ed7129d84",
+  "inventory_sha256": "dd950a479563a4c37ad27899971fc1875ba152be7704a630cb9440d5887cbab9",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9230,
+  "on_demand_definition_count": 9242,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -9428,8 +9428,9 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_closed_registry_and_selection",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_current_native_phase_and_clean_shutdown_overrides",
-        "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_exact_current_framework_registry_selects_all42",
+        "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_exact_current_framework_registry_selects_all",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_actual_closed_command_and_fault_requirements",
+        "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_limit_commands_use_their_own_runner_and_projection_contract",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_source_preserves_bytes_and_never_passes",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_source_json_and_identity_rejections_keep_diagnostic_order",
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_fixed_source_storage_is_policy_exact_and_environment_independent",
@@ -9441,7 +9442,7 @@
         "modsecurity_connector_tests.test_nginx_native_operation_dispatch.DispatcherTests.test_dispatch_orchestration_retains_actual_exit_and_fresh_outputs"
       ],
       "source": "tests/test_nginx_native_operation_dispatch.py",
-      "source_sha256": "9fdba365a7c2fbd6d8a7cfb209e91301aa28d829531a19563dee1af9c3b95ba1"
+      "source_sha256": "133edd35465a7e6a4edaad4db78e9ef3868026e6e7f153a798954596444d448d"
     },
     {
       "contains_selected_definitions": [],
@@ -9998,10 +9999,13 @@
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_observation_snapshots_declared_length_before_callback_and_read",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_partial_abort_controls_keep_body_closed_and_first_response_guards",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_body_limit_rejects_oversize_without_promoting_abort",
-        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_callback_failure_closes_original_socket_without_reconnecting"
+        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_callback_failure_closes_original_socket_without_reconnecting",
+        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_sixteen_parallel_clients_meet_actual_origin_barrier",
+        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_parallel_late_origin_releases_each_marker_after_its_own_headers",
+        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_parallel_rejects_duplicate_paths_and_oversize_before_connect"
       ],
       "source": "tests/test_nginx_sequence_client.py",
-      "source_sha256": "7187756e156bb31d9ad4cd59a2933400c0ae2f90b047cd17fd3a10d111689d91"
+      "source_sha256": "5bd1fa317127a27bae533ceb69840e87c96120bbbed9c119933f5cd38556ec2a"
     },
     {
       "contains_selected_definitions": [],
@@ -10141,6 +10145,8 @@
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_roles_require_root_master_and_actual_nobody_child",
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_configuration_retains_exact_rules_module_and_external_docroot",
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_bounded_capture_rejects_symlink_special_and_oversized",
+        "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_bounded_capture_accepts_parallel_bound_with_default_and_maximum_enforced",
+        "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_bounded_capture_rejects_invalid_limit_before_opening",
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_cleanup_checks_actual_processes_and_listener",
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_forced_cleanup_is_not_successful_cleanup_evidence",
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_forced_cleanup_signals_only_bound_child_handle",
@@ -10153,7 +10159,7 @@
         "modsecurity_connector_tests.test_nginx_valid_rules_driver.ValidRulesDriverTest.test_native_probe_keeps_request_transaction_and_exact_curl_contract"
       ],
       "source": "tests/test_nginx_valid_rules_driver.py",
-      "source_sha256": "e3c584f82f9d9090194b99c577b8aca4117494343a82edce7fb1e79410958a0a"
+      "source_sha256": "4e4a3ea38fa2b56b03156db78c56426e134f1dc8ca13f5e9d9bfd0ecf3efe4a5"
     },
     {
       "contains_selected_definitions": [],
@@ -14693,6 +14699,12 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_nginx_lifecycle_sequence.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_parallel_access_completion_order_is_bound_by_uri",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_parallel_rejects_serial_requests_and_early_origin_release",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_parallel_rejects_reused_connection_cross_binding_and_duplicate_cleanup",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_mixed_parallel_actions_require_each_native_late_intervention",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_mixed_parallel_strict_requires_client_abort_and_per_request_header_barrier",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_parallel_rejects_malformed_nested_identifiers_without_crashing",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_real_same_connection_sequence_is_accepted",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_reconnecting_client_does_not_prove_keepalive",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_duplicate_transaction_is_rejected",
@@ -14713,7 +14725,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_post_response_finish_failure_preserves_200_and_requires_cleanup"
       ],
       "source": "framework/tests/no_crs/test_nginx_lifecycle_sequence.py",
-      "source_sha256": "d2a21e24ca59ae49f4823c473f59b97b5b04629784a17c8053db0b49692ed62c"
+      "source_sha256": "2609d99b07a2e5650e57fb2907167cdf8b36d1327bd146a18452539ad4ef5a85"
     },
     {
       "contains_selected_definitions": [],
@@ -14810,7 +14822,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_nginx_native_invocation_catalog.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_exact_42_closed_registrations_bind_existing_case_identity",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_exact_closed_registrations_bind_existing_case_identity",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_schema_accepts_complete_catalog",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_schema_rejects_unknown_wrong_case_alias_operation_and_extra_fields",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_generic_expectations_are_not_migrated_for_other_connectors",
@@ -14820,7 +14832,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_invocation_catalog.NativeInvocationCatalogTests.test_available_closed_helpers_support_registered_inputs"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_invocation_catalog.py",
-      "source_sha256": "6260fbd51a3007d7f849dd4b05fcf9427dcdbf4dce420439f06707bc2a03fe14"
+      "source_sha256": "6e1ef3f12bd30e3191d52036be12ad9374a61873b6e0a4cca90ce770f044d052"
     },
     {
       "contains_selected_definitions": [],
@@ -14918,7 +14930,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_nginx_native_selection.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_all_42_closed_native_descriptors_and_aliases_are_projected",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_all_closed_native_descriptors_and_aliases_are_projected",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_projection_is_independent_and_plan_semantics_rejects_mutation",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_wrong_native_contract_alias_operation_and_unknown_field_fail_projection",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_selected_input_invariant_rejects_all_null_and_foreign_bindings",
@@ -14933,7 +14945,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_selection.NativeSelectionTests.test_runtime_manifest_and_fresh_plan_validation_do_not_accept_advisory_bypass"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_selection.py",
-      "source_sha256": "8e065231d18552030f87baa0987cd84a0faf09eac99cf9bb2ce909b71d1c2c42"
+      "source_sha256": "59949bfb3ad7553ca98f01f7114e718bbff3fc48daf576f6f2cd2277090999c6"
     },
     {
       "contains_selected_definitions": [],

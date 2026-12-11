@@ -29,6 +29,13 @@ class NativeProjectionTests(unittest.TestCase):
                  "invocation_receipts": {}, "raw_artifacts": {}, "files": {}}
         if case_id in bundle.RAW_CASES:
             proof.update(actual_status=400, events=[], transaction_ids=[])
+        elif case_id in bundle.LIMIT_CASES:
+            proof["primary_transaction_id"] = "unit-tx"
+            proof["transaction_ids"].append("unit-control")
+            proof["events"].append({**event, "transaction_id": "unit-control"})
+            proof["events"].insert(0, {**event, "phase": "request_headers",
+                                      "event": "request_headers_complete", "message_id": "MSCONN_PHASE1_COMPLETE"})
+            proof["events"].insert(0, {**proof["events"][0], "transaction_id": "unit-control"})
         elif case_id in projection._TECHNICAL:
             name, message, phase = projection._TECHNICAL[case_id]
             technical = {**event, "phase": phase, "event": name, "message_id": message, "status": "error"}
@@ -98,15 +105,17 @@ class NativeProjectionTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 projection.project_native_operation(case, changed)
 
-    def test_all42_exact_descriptors_routes_and_genuine_native_keys(self):
+    def test_all55_exact_descriptors_routes_and_genuine_native_keys(self):
         self.assertEqual(set(projection.NATIVE_DESCRIPTORS), bundle.CASE_IDS)
-        self.assertEqual(len(self.cases), 42)
+        self.assertEqual(len(self.cases), 55)
         for case_id in sorted(bundle.CASE_IDS):
             case, proof = self.fixture(case_id)
             with self.subTest(case=case_id):
                 value = projection.project_native_operation(case, proof)
                 self.assertEqual(value["operation"], bundle.route(case_id)[0])
                 self.assertEqual(value["native_events"], proof["events"])
+                if case_id in bundle.LIMIT_CASES:
+                    self.assertEqual([row["transaction_id"] for row in value["selected_native_events"]], ["unit-tx"])
                 self.assertEqual(value["observed_event_fields"], sorted({key for event in value["selected_native_events"] for key in event}))
                 self.assertNotIn("expected_status", value["mappingEvidenceFacts"])
                 self.assertNotIn("canonical_status", value)

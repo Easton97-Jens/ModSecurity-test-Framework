@@ -22,9 +22,9 @@ class NativeSelectionTests(unittest.TestCase):
     def select(self, case_id, connector="nginx"):
         return CORE.select_catalog_case(self.cases[case_id], self.capabilities, "http1", connector)
 
-    def test_all_42_closed_native_descriptors_and_aliases_are_projected(self):
+    def test_all_closed_native_descriptors_and_aliases_are_projected(self):
         native = [case for case in self.catalog["cases"] if "native_invocations" in case]
-        self.assertEqual(len(native), 42)
+        self.assertEqual(len(native), 55)
         for case in native:
             with self.subTest(case_id=case["case_id"]):
                 selected = self.select(case["case_id"])
