@@ -54,6 +54,11 @@ typedef struct {
     ngx_http_request_t *r;
     ngx_str_t event_transaction_id;
     const char *cleanup_method, *cleanup_uri;
+    struct {
+        ngx_pool_t *pool;
+        const ngx_http_modsecurity_conf_t *conf;
+        const char *cleanup_method, *cleanup_uri;
+    } lifetime;
     unsigned request_intervention_pending:1;
     ModSecurityIntervention pending_request_intervention;
 } ngx_http_modsecurity_ctx_t;
@@ -127,6 +132,7 @@ int main(int argc,char **argv) {
         request.unparsed_uri=(ngx_str_t){sizeof(long_uri),long_uri};
     }
     context.r=&request; config.phase4_log_file=&file;
+    context.lifetime.pool=&pool; context.lifetime.conf=&config;
     PREPARE_METADATA
     context.event_transaction_id=(ngx_str_t){sizeof(transaction)-1,transaction};
     if (msconnector_transaction_contract_init(&context.contract,
@@ -156,6 +162,19 @@ int main(int argc,char **argv) {
     printf("%d %d %d %d %d\n",native_calls,writes,errors,context.contract_initialized,context.modsec_transaction == NULL);
     fputs(jsonl,stdout);
     return 0;
+}
+'''
+
+
+AUDIT_SEAM = r'''
+/* Native audit semantics are exercised in test_nginx_native_logging.
+ * This seam verifies cleanup requests the audit while native state is live. */
+static int audit_calls;
+static ngx_int_t ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx) {
+    if (ctx != &context || ctx->modsec_transaction == NULL ||
+        ctx->contract.cleanup_complete || native_calls || writes || audit_calls) abort();
+    ++audit_calls;
+    return NGX_OK;
 }
 '''
 
@@ -195,8 +214,23 @@ class NativeCleanupBridgeTests(unittest.TestCase):
             }"""
         fixture = directory / "cleanup.c"
         writer = "\nstatic ngx_inline ngx_int_t\n" + function_definition(common, "ngx_http_modsecurity_write_phase_event_jsonl")
-        fixture.write_text(PREAMBLE + PROVENANCE_SEAM + metadata + writer + "\nstatic void\n" + cleanup
-                           + "\nvoid\n" + function_definition(source, "ngx_http_modsecurity_cleanup") + MAIN.replace("PREPARE_METADATA", prepare))
+        preamble = PREAMBLE
+        if "ctx->lifetime.conf" in cleanup:
+            # Current cleanup retains its configuration owner. The legacy
+            # lookup seam is unused by this source layout.
+            preamble = preamble.replace("ngx_http_modsecurity_module, ", "")
+            lookup_start = preamble.index("static ngx_http_modsecurity_conf_t *ngx_http_get_module_loc_conf(")
+            lookup_end = preamble.index("\n}", lookup_start) + len("\n}")
+            preamble = preamble[:lookup_start] + preamble[lookup_end:]
+        native_cleanup = function_definition(source, "ngx_http_modsecurity_cleanup")
+        audit = AUDIT_SEAM if "ngx_http_modsecurity_log_context(ctx)" in native_cleanup else ""
+        main = MAIN.replace("PREPARE_METADATA", prepare)
+        if audit:
+            main = main.replace("    if (null_pool_allocations != 0) return 19;",
+                                "    if (audit_calls != (mode == 3 ? 0 : 1)) return 20;\n"
+                                "    if (null_pool_allocations != 0) return 19;")
+        fixture.write_text(preamble + PROVENANCE_SEAM + audit + metadata + writer + "\nstatic void\n" + cleanup
+                           + "\nvoid\n" + native_cleanup + main)
         cls.binary = directory / "cleanup"
         command = [compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
                    "-I", str(source_path('connectors/nginx/src', root=ROOT)), "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), str(fixture)]

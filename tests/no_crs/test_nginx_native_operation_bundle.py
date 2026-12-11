@@ -380,8 +380,8 @@ class NativeBundleRouterTests(unittest.TestCase):
                 self.validate()
             envelope.pop(field)
 
-    def test_exact_42_routes_and_closed_source_paths(self):
-        self.assertEqual(len(bundle.CASE_IDS), 42)
+    def test_exact_55_routes_and_closed_source_paths(self):
+        self.assertEqual(len(bundle.CASE_IDS), 55)
         for case in bundle.CASE_IDS:
             self.assertTrue(bundle.required_source_paths(case))
             self.assertTrue(bundle.route(case)[0])
