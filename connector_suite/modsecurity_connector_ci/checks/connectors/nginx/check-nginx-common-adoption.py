@@ -762,6 +762,13 @@ ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,
 }
 """)
 
+# Const qualifies only the request parameter; the reviewed body is identical.
+BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN = re.compile(
+    BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.pattern.replace(
+        r'ngx_http_request_t\s*\*\s*r',
+        r'const\s+ngx_http_request_t\s*\*\s*r', 1)
+)
+
 BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
 static ngx_int_t
 ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
@@ -2407,7 +2414,8 @@ filter_callers_delegate_to_mapper = (
 )
 body_filter_precommit_is_bounded = (
     BODY_FILTER_PRECOMMIT_CONTRACT_PATTERN.fullmatch(body_filter) is not None
-    and BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None
+    and (BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None
+         or BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None)
     and BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN.fullmatch(body_precommit_chain) is not None
     and HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
     and HEADER_PRECOMMIT_RELEASE_CONTRACT_PATTERN.fullmatch(header_precommit_release) is not None
