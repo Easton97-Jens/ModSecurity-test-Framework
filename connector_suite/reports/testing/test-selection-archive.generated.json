@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9307,
+  "on_demand_definition_count": 9317,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14396,6 +14396,16 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_byte_reader_preserves_actual_non_json_producer_bytes",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_byte_reader_rejects_tampering_oversize_and_symlink",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_json_artifact_rejects_duplicate_properties_and_nonfinite_constants",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_checks_producer_artifacts_without_closing_other_proofs",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_stale_dirty_and_wrong_profile_manifest",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_wrong_outcomes_duplicate_and_cross_transaction",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_missing_or_inconsistent_manifest_scope",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_case_outcome_contradictions_with_rebound_hashes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_cross_case_request_and_transaction_aliases",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_terminal_outcome_contradictions_with_rebound_hashes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_phase_only_outcome_contradictions_with_rebound_hashes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_requires_bound_rules_and_complete_engine_transaction",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_adapter_cannot_be_reused_for_other_obligations_or_kinds",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_native_transaction_cleanup_checks_actual_event_bytes",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_native_transaction_cleanup_rejects_missing_stale_and_reused",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_rejects_contradictory_failure_and_phase_order",
@@ -14422,7 +14432,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "3d579ed925fb6679bc454fa55a1bc26618f662e1006efcf988908e94dc776ea4"
+      "source_sha256": "2ae6b8446aab313ed884e6c6b633b30337b112324769cdbe453fea259eb849b0"
     },
     {
       "contains_selected_definitions": [],
