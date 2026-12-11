@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9d49c8b06d872ae2aded245e2bf2109554865862955c4da12d8dcb6ed7129d84",
+  "inventory_sha256": "094f37957ab019c61e975bb12d19c54e3435a9d90413b9b724c0fbd4a6a05d2f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -4955,7 +4955,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "17b0c45403d0bca1707da63399aa2c9b234ebb7be84f02779af57c55654df89a"
+      "source_sha256": "c4b258c83051f6febb45b9c0dc821ac5607ada9c0dcd3e612f908be7004ac76e"
     },
     {
       "contains_selected_definitions": [],
