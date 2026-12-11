@@ -629,5 +629,191 @@ class NativeTransportReadbackTest(unittest.TestCase):
             {"upstream_timeout"}, {"observations": [{"case_id": "legacy"}]}, None), [])
 
 
+class NativeSequenceReadbackTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.case = {"case_id": "response_short_write_resume"}
+        self.record = {"case_id": self.case["case_id"], "native_operation_receipt": {},
+                       "connector": "nginx", "integration_mode": "native-nginx-http-module",
+                       "run_id": "readback", "transaction_ids": ["first", "second"]}
+        self.manifest = {key: self.record[key] for key in ("connector", "integration_mode", "run_id")}
+        events = [{"transaction_id": tx, "event": "transaction_cleanup"} for tx in self.record["transaction_ids"]]
+        self.facts = {"operation": "request_sequence", "transaction_ids": ["first", "second"],
+                      "native_events": events, "cleanup_native_events": list(events),
+                      "native_protocol_event": None,
+                      "mappingEvidenceFacts": {"actual_request_measurements": [{"observed_status": 200}] * 2,
+                          "actual_statuses": [200, 200],
+                          "observation_fields": {"native_access": [{"transaction_id": tx}
+                              for tx in self.record["transaction_ids"]]}}}
+
+    def readback(self, *, failures=None, events=()):
+        with (mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", return_value={}),
+              mock.patch.object(transport_check.no_crs, "retained_native_operation_authority", return_value={}) as authority,
+              mock.patch.object(transport_check.no_crs, "native_operation_record_errors", return_value=failures or []),
+              mock.patch.object(transport_check.no_crs, "native_operation_projection", return_value=self.facts)):
+            outcome = transport_check._native_sequence_readback(
+                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], list(events),
+            )
+            return outcome, authority.call_count
+
+    def test_existing_sequence_contract_is_independently_reopened(self) -> None:
+        (remaining, native_ids, errors), calls = self.readback()
+        self.assertEqual((remaining, native_ids, errors, calls),
+                         ([], {"response_short_write_resume"}, [], 1))
+
+    def test_reopened_rule_or_fault_contract_failure_is_preserved(self) -> None:
+        self.assertIn("actual native write fault mismatch", " ".join(
+            self.readback(failures=["actual native write fault mismatch"])[0][2]))
+
+    def test_authority_failure_is_preserved(self) -> None:
+        with mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", side_effect=ValueError("revision mismatch")):
+            _, _, errors = transport_check._native_sequence_readback(
+                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [],
+            )
+        self.assertIn("revision mismatch", " ".join(errors))
+
+    def test_exact_scope_leaves_strict_controls_and_prefix_matches_on_generic_path(self) -> None:
+        self.assertEqual(len(transport_check.NATIVE_SEQUENCE_TRANSPORT_CASES), 20)
+        for case_id in ("phase4_strict_http1_client_abort_other", "response_short_write_resume_other"):
+            with self.subTest(case_id=case_id):
+                self.record["case_id"] = case_id
+                (remaining, native_ids, errors), calls = self.readback()
+                self.assertEqual((remaining, native_ids, errors, calls),
+                                 ([(self.record, self.case)], set(), [], 0))
+
+    def test_wrong_connector_mode_and_operation_are_rejected(self) -> None:
+        for field, value in (("connector", "envoy"), ("integration_mode", "claimed-native")):
+            with self.subTest(field=field):
+                original = self.manifest[field]
+                self.manifest[field] = value
+                self.assertTrue(self.readback()[0][2])
+                self.manifest[field] = original
+        self.facts["operation"] = "native_h1_transport"
+        self.assertTrue(self.readback()[0][2])
+
+    def test_foreign_duplicate_or_nonterminal_cleanup_is_rejected(self) -> None:
+        original = self.facts["cleanup_native_events"]
+        self.facts["cleanup_native_events"] = [original[0]] * 2
+        self.assertTrue(self.readback()[0][2])
+        self.facts["cleanup_native_events"] = original
+        self.facts["native_events"].append({"transaction_id": "first", "event": "phase4_append"})
+        self.assertTrue(self.readback()[0][2])
+        self.facts["native_events"][-1]["transaction_id"] = "foreign"
+        self.assertTrue(self.readback()[0][2])
+
+    def test_non_numeric_status_and_access_mismatch_are_rejected(self) -> None:
+        measurements = self.facts["mappingEvidenceFacts"]
+        measurements["actual_request_measurements"] = [{"observed_status": True}, {"observed_status": 200}]
+        self.assertTrue(self.readback()[0][2])
+        measurements["actual_request_measurements"] = [{"observed_status": 200}] * 2
+        measurements["observation_fields"]["native_access"][0]["transaction_id"] = "foreign"
+        self.assertTrue(self.readback()[0][2])
+
+    def test_canonical_event_must_match_only_when_contract_projects_it(self) -> None:
+        event = {"transaction_id": "first", "event": "phase4_intervention"}
+        self.assertTrue(self.readback(events=[event])[0][2])
+        self.case["request"] = {"protocol_profile": "http1"}
+        self.assertTrue(self.readback()[0][2])
+        self.facts["native_protocol_event"] = event
+        self.assertEqual(self.readback(events=[event])[0][2], [])
+        self.assertTrue(self.readback(events=[event, event])[0][2])
+
+    def test_direct_legacy_strict_record_keeps_generic_checks(self) -> None:
+        self.record["case_id"] = "phase4_strict_http1_client_abort"
+        self.record.pop("native_operation_receipt")
+        (remaining, native_ids, errors), calls = self.readback()
+        self.assertEqual((remaining, native_ids, errors, calls),
+                         ([(self.record, self.case)], set(), [], 0))
+
+    def test_canonical_null_protocol_placeholders_are_removed_only_after_revalidation(self) -> None:
+        record = {**self.record, "protocol": None, "requested_protocol": None, "downstream_protocol": None,
+                  "negotiated_protocol": "http1"}
+        with (mock.patch.object(transport_check.no_crs, "native_operation_record_errors", return_value=[]) as validate,
+              mock.patch.object(transport_check.no_crs, "native_operation_projection", return_value=self.facts) as project):
+            self.assertEqual(transport_check._reopen_native_case(record, self.case, {}), self.facts)
+            self.assertIs(validate.call_args.args[0], record)
+            invocation = project.call_args.args[0]
+            self.assertNotIn("protocol", invocation)
+            self.assertNotIn("requested_protocol", invocation)
+            self.assertNotIn("downstream_protocol", invocation)
+            self.assertEqual(invocation["negotiated_protocol"], "http1")
+            self.assertIn("protocol", record)
+        with (mock.patch.object(transport_check.no_crs, "native_operation_record_errors", return_value=["invalid claim"]),
+              mock.patch.object(transport_check.no_crs, "native_operation_projection") as project):
+            with self.assertRaisesRegex(ValueError, "invalid claim"):
+                transport_check._reopen_native_case(record, self.case, {})
+            project.assert_not_called()
+
+    def test_post_strict_keepalive_requires_exact_complete_original_followup(self) -> None:
+        self.record["case_id"] = self.case["case_id"] = "keepalive_after_strict_new_connection"
+        self.assertTrue(self.readback()[0][2])
+        body = b"owned-followup\n"
+        followup = {"observed_status": 200, "http_version": 11, "transport_result": "completed",
+                    "client_error": None, "framing": "content_length", "declared_length": len(body),
+                    "bytes_received": len(body), "body_sha256": hashlib.sha256(body).hexdigest()}
+        self.facts["mappingEvidenceFacts"]["actual_request_measurements"][1] = followup
+        self.assertEqual(self.readback()[0][2], [])
+        for field, value in (("client_error", "incomplete_read"), ("transport_result", "connection_aborted"),
+                             ("bytes_received", 1), ("body_sha256", "0" * 64)):
+            with self.subTest(field=field):
+                original = followup[field]
+                followup[field] = value
+                self.assertTrue(self.readback()[0][2])
+                followup[field] = original
+
+
+class StrictNativeReadbackTest(unittest.TestCase):
+    def setUp(self) -> None:
+        paths = ["/no-crs/sequence/readback/0", "/no-crs/sequence/readback/1"]
+        prefix, body = b"prefix", b"owned-followup\n"
+        first_wire = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nprefix\r\n"
+        followup_wire = b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n" + body
+        requests, accesses, events = [], [], []
+        for index, (payload, response) in enumerate(((prefix, first_wire), (body, followup_wire))):
+            transaction = "target" if index == 0 else "followup"
+            requests.append({"observed_status": 200, "http_version": 11,
+                "framing": "chunked" if index == 0 else "content_length",
+                "declared_length": None if index == 0 else len(body), "bytes_received": len(payload),
+                "body_sha256": hashlib.sha256(payload).hexdigest(),
+                "client_error": "incomplete_read" if index == 0 else None,
+                "transport_result": "connection_aborted" if index == 0 else "completed",
+                "client_port": 60000 + index, "start_ns": 1 + index * 2, "end_ns": 2 + index * 2,
+                "request_hex": f"GET {paths[index]} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode().hex(),
+                "response_hex": response.hex()})
+            accesses.append({"transaction_id": transaction, "uri": paths[index], "connection": str(index + 1),
+                             "remote_port": 60000 + index, "pid": 2})
+            events.append({"event": "transaction_cleanup", "transaction_id": transaction, "uri": paths[index]})
+        events.insert(0, {"event": "phase4_intervention", "transaction_id": "target", "uri": paths[0],
+            "connector": "nginx", "integration_mode": "native-nginx-http-module", "phase": "response_body",
+            "rule_id": "1100301", "requested_action": "deny", "actual_action": "abort_connection",
+            "response_committed": True, "eos_seen": True})
+        self.facts = {"native_events": events, "mappingEvidenceFacts": {
+            "actual_request_measurements": requests, "observation_fields": {
+                "roles": {"worker_pid": 2}, "native_access": accesses}}}
+
+    def test_reopens_original_prefix_and_complete_independent_followup(self) -> None:
+        self.assertEqual(transport_check._strict_native_sequence_errors(self.facts), [])
+
+    def test_missing_or_partial_followup_is_rejected(self) -> None:
+        requests = self.facts["mappingEvidenceFacts"]["actual_request_measurements"]
+        followup = requests.pop()
+        self.assertTrue(transport_check._strict_native_sequence_errors(self.facts))
+        requests.append(followup)
+        followup["response_hex"] = bytes.fromhex(followup["response_hex"])[:-1].hex()
+        self.assertTrue(transport_check._strict_native_sequence_errors(self.facts))
+
+    def test_native_eos_cannot_make_client_abort_complete(self) -> None:
+        request = self.facts["mappingEvidenceFacts"]["actual_request_measurements"][0]
+        request["transport_result"] = "completed"
+        self.assertTrue(transport_check._strict_native_sequence_errors(self.facts))
+
+    def test_wrong_rule_or_reused_socket_is_rejected(self) -> None:
+        self.facts["native_events"][0]["rule_id"] = "1100302"
+        self.assertTrue(transport_check._strict_native_sequence_errors(self.facts))
+        self.facts["native_events"][0]["rule_id"] = "1100301"
+        accesses = self.facts["mappingEvidenceFacts"]["observation_fields"]["native_access"]
+        accesses[1]["remote_port"] = accesses[0]["remote_port"]
+        self.assertTrue(transport_check._strict_native_sequence_errors(self.facts))
+
+
 if __name__ == "__main__":
     unittest.main()

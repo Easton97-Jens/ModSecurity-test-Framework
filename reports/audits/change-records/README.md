@@ -14,6 +14,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 ## Current records
 
 - [Traefik H1 runner selection (2026-12-11)](20261211-01-traefik-h1-runner-selection.md)
+- [Stock lighttpd spool failure contract (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.md)
 
 - [On-demand test triage, storage root and repository lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.md)
 
