@@ -1,0 +1,115 @@
+# Change Record
+
+**Sprache:** [English](20261211-01-haproxy-spop-h1-admission.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | 20261211-01-haproxy-spop-h1-admission |
+| UTC-Datum | 2026-12-11 |
+| Framework-Basisrevision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
+| Issue oder Pull Request | Zu diesem Zwischenstand noch nicht erstellt; Referenz vor der Auslieferung ergänzen. |
+
+## Motivation und Problemstellung
+
+SPOP-H1 benötigt eine Evidenzzulassung für den vollständigen ursprünglichen
+Hostfallsatz und dessen aufbewahrten Replay. Das Framework muss bestandene
+Protokolltests von einem zugelassenen Hostergebnis unterscheiden. Ein
+fehlender, unvollständiger oder widersprüchlicher Beleg begründet kein
+kanonisches PASS.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Betroffen sind der kombinierte SPOP/HTX-H1-Observer, Zulassung und Dispatch,
+Retention-Validierung, kanonische Pflichtendeskriptoren, Ausgabeschemas und
+deren Tests. Die Evidenzgrenze verbindet ursprüngliche Beobachtungen,
+aufbewahrte Artefakte und Quell-/Laufidentitäten. Die Implementierung der
+Connector-Laufzeit bleibt im Eigentum des Parent-Repositorys.
+
+## Akzeptanzkriterien
+
+Der Observer beschreibt sieben Originalfälle einschließlich Strict und Reject;
+die Zulassung berücksichtigt acht kanonische Pflichten. Positive Belege und
+legitimes Folgeverhalten müssen auf den erforderlichen Beobachtungen beruhen.
+Fehlendes, unpassendes und widersprüchliches Material muss die Zulassung
+verfehlen. Original- und Retention-Artefakte müssen die erforderlichen Quell-
+und Laufidentitäten erhalten. Gezielte Protokoll- und Cleanup-Regressionen
+müssen bestehen. Hostqualifikation und kanonische Übernahme bleiben bis zur
+Zulassung tatsächlicher Evidenz offen.
+
+## Untersuchte Alternativen
+
+Das Ersetzen eines nicht ausgeführten Status durch PASS würde die
+Evidenzgrenze aufheben. Eine Zulassung nur des früheren Fünffallsatzes würde
+erforderliche Strict-/Reject-Abdeckung auslassen. Der gewählte Ansatz
+erweitert Originalfall- und kanonische Verträge und erhält ausdrückliche
+Ergebnisse bei fehlender Evidenz.
+
+## Implementierungsentscheidung
+
+Beobachtung, Dispatch und Zulassung auf den vollständigen H1-Satz erweitern.
+Original-, Quell-, Host- und Clientfakten gemeinsam mit aufbewahrtem Material
+validieren. Allow ausschließlich seiner legitimen P1-POST-Folgepflicht
+zuordnen. Negative und teilweise Ergebnisse bei fehlendem Nachweis erhalten.
+MRC1-v3-C-Fixtures und ausführbare HTX-/Native-Owner-Tests für typisierten
+Reject, widersprüchliche Metadaten, terminales Cleanup und native P2-Zähler
+erweitern.
+
+## Geänderte Dateien und Tests
+
+Die Änderungen betreffen H1-Observer, Lifecycle-Dispatcher und
+Zulassungs-/Retention-Logik, Pflichtenkatalog, drei Schemas und die zweisprachige
+H1-Dokumentation. Gezielte Python-Tests decken Observer, Zulassung, Dispatch
+und Retention ab. Zusätzliche Regressionen prüfen terminales HTX-Cleanup,
+Native-Owner-Konvertierung und P2-Ereignisse.
+`response_companion_client_test.c` und `response_companion_transport_test.c`
+prüfen die Protokollgrenze einschließlich Reject und doppelter oder
+widersprüchlicher Outcomes. Die Transport-Fixture verwendet eine explizite,
+begrenzte `uint16_t`-Konvertierung für ihre Headeranzahl null oder eins.
+
+## Befehle und Ergebnisse
+
+Der Hauptagent führte diese Befehle im isolierten Kandidatenkontext mit
+Python 3.15.2, expliziten Parent-/Framework-Wurzeln und einem kurzen externen
+`TMPDIR` aus. Die zulässige Task-Evidenzwurzel ist
+`/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211`.
+
+| Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
+| --- | --- | --- | --- |
+| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_observer connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_admission connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_dispatch connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 68 Tests im abschließenden gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
+| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
+| `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_client_test` | 0 | Client-Protokolltests bestanden; als C17 mit `-Wall -Wextra -Werror -Wconversion` gebaut. | `chat05-continuation-20261211/c-tests` |
+| `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
+
+## Sicherheitsauswirkung
+
+Die Evidenzzulassung weist fehlende oder widersprüchliche Nachweise ab,
+bevor sie ein bestandenes Ergebnis vergibt. Regressionen prüfen fehlerhafte
+terminale Metadaten und alternative Zulassungspfade. Dieser Zwischenstand
+behauptet keine Connector-Sicherheitsbehebung oder Produktionslaufzeitwirkung.
+
+## Dokumentation und Runtime-Evidenz
+
+Die englischen/deutschen H1-Observer-Dokumente beschreiben sieben
+Originalfälle, acht kanonische Pflichten, Strict/Reject und
+Zulassungsvoraussetzungen. Sie stellen klar, dass bestandene Unit-Tests und
+native Kompilierung keinen Hostbeleg zulassen. Für diesen Framework-Kandidaten
+wurde keine neue native Host- oder Lifecycle-Qualifikationsevidenz erhoben;
+die kanonische Übernahme bleibt offen.
+
+## Nicht ausgeführte Prüfungen
+
+Vollständige Repository-Dokumentations-/Linkgates, CI der aktuellen Revision und SonarQubeCloud-Quality-Gates stehen aus. Native Hostausführung und Zulassung der aufbewahrten Originale benötigen committete passende Produktartefakte. Die fokussierten EN/DE-Paar-, Change-Record-Struktur- und Staged-Whitespace-Prüfungen bestanden; der Secrets-Scan des Hauptagenten bestand vor dem Recordreview.
+
+## Einschränkungen und Restrisiko
+
+Die gezielten Tests belegen die geprüften Framework-Verträge. Sie beweisen
+keine physische Clientwirkung, kein Host-Cleanup und keine Streamisolation in
+einem tatsächlichen HAProxy-Lauf. Die Auslieferung hängt von echten
+Hostbelegen und den erforderlichen CI-/Review-Gates der aktuellen Revision ab.
+Keine fehlende Runtime-Pflicht wird als abgeschlossen bezeichnet.
+
+## Finaler Diff- und Review-Status
+
+Der unabhängige lesende Review fand keinen konkreten False-PASS-Defekt im geänderten Framework-H1-Zulassungspfad. Staged-Diff-Whitespace-, fokussierte EN/DE-Paar- und Change-Record-Strukturprüfungen bestanden. Dieser Record deckt Komponentenevidenz ab; native Host- und kanonische Qualifikation, CI der aktuellen Revision und Delivery-Gates werden getrennt verfolgt. Es werden keine Rohlogs, Bodies, Zugangsdaten oder sensiblen Inhalte dokumentiert.

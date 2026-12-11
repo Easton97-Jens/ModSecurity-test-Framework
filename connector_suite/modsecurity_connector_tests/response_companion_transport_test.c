@@ -119,6 +119,7 @@ typedef struct mock_backend {
     const char *handle;
     int retain_terminal_opaque;
     int use_borrowed_decision;
+    int native_limit_variant;
     int accept_any_outcome;
     int pause_headers;
     atomic_int pause_cancel;
@@ -339,7 +340,7 @@ static size_t build_headers(unsigned char *payload, size_t payload_size,
     offset += 2U;
     memcpy(payload + offset, version, sizeof(version) - 1U);
     offset += sizeof(version) - 1U;
-    write_u16(payload + offset, name == NULL ? 0U : 1U);
+    write_u16(payload + offset, (uint16_t)(name == NULL ? 0U : 1U));
     offset += 2U;
     if (name != NULL) {
         write_u16(payload + offset, (unsigned short)name_size);
@@ -771,6 +772,16 @@ static int mock_backend_finish_response_body(void *opaque,
         return mock_backend_error(error, "mock backend response eos is out of order");
     }
     msconnector_decision_set_allow(decision);
+    if (backend->native_limit_variant != 0) {
+        msconnector_decision_set_response_body_limit(decision, "native limit");
+        switch (backend->native_limit_variant) {
+        case 2: decision->rule_id = "contradictory-rule"; break;
+        case 3: decision->phase = MSCONNECTOR_PHASE_RESPONSE_HEADERS; break;
+        case 4: decision->http_status = 451; break;
+        case 5: decision->redirect_url = "/contradictory-redirect"; break;
+        default: break;
+        }
+    }
     return 1;
 }
 
@@ -810,7 +821,15 @@ static int mock_backend_record_host_action(void *opaque,
     }
     TEST_REQUIRE(pthread_mutex_lock(&backend->lock) == 0);
     if (mock_backend_session_is_active(backend, session) &&
-        (backend->accept_any_outcome || (backend->use_borrowed_decision &&
+        (backend->accept_any_outcome || (backend->native_limit_variant == 1 &&
+            action->decision->kind == MSCONNECTOR_DECISION_KIND_DENY &&
+            action->decision->body_limit == 1 &&
+            action->decision->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
+            action->decision->http_status == 403 &&
+            action->actual_action == MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION &&
+            action->visible_http_status == 200 && action->connection_aborted &&
+            strcmp(action->transport_result, "connection_aborted") == 0) ||
+         (backend->use_borrowed_decision &&
             action->decision->kind == MSCONNECTOR_DECISION_KIND_DENY &&
             action->actual_action == MSCONNECTOR_DECISION_ACTION_DENY &&
             action->visible_http_status == 451 && !action->connection_aborted &&
@@ -985,6 +1004,61 @@ static void setup_mock_transport(msconnector_response_companion_transport *trans
             setup->max_header_count, setup->max_header_bytes,
             setup->timeout_ms), &error));
     assert(msconnector_response_companion_transport_start(transport, &error));
+}
+
+static void run_native_limit_result_test(int variant)
+{
+    static const char handle[] =
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    msconnector_response_companion_backend vtable;
+    msconnector_response_companion_transport transport;
+    mock_backend backend = {0};
+    char directory[TEST_PATH_SIZE];
+    char socket_path[MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE];
+    msconnector_response response = {.status = 200, .http_version = "HTTP/1.1"};
+    msconnector_response_companion_client client = {0};
+    msconnector_response_companion_result result = {0};
+    msconnector_error error;
+    int finished;
+
+    backend.native_limit_variant = variant;
+    setup_mock_transport(&transport, &vtable, &backend,
+        TEST_MOCK_TRANSPORT_SETUP(handle, "mrl.XXXXXX", "native-limit", 1000U, NULL),
+        directory, socket_path);
+    msconnector_error_init(&error);
+    TEST_REQUIRE(msconnector_response_companion_client_open(&client, socket_path,
+        1000U, geteuid(), getegid(), &error));
+    TEST_REQUIRE(msconnector_response_companion_client_claim(&client, handle, &result, &error));
+    TEST_REQUIRE(msconnector_response_companion_client_response_headers(&client, &response,
+        &result, &error));
+    TEST_REQUIRE(msconnector_response_companion_client_commit(&client, 1, 0, &result, &error));
+    finished = msconnector_response_companion_client_body_eos(&client, &result, &error);
+    if (variant >= 2) {
+        TEST_REQUIRE(!finished && client.closed && result.body_limit == 0);
+    } else {
+        TEST_REQUIRE(finished && result.body_limit == (variant == 1));
+        if (variant == 1) {
+            TEST_REQUIRE(result.decision == MSCONNECTOR_DECISION_KIND_DENY && result.status == 403);
+            TEST_REQUIRE(result.rule_id != NULL && result.rule_id[0] == '\0');
+        }
+        TEST_REQUIRE(msconnector_response_companion_client_outcome(&client,
+            variant == 1 ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION :
+                MSCONNECTOR_DECISION_ACTION_ALLOW,
+            200, variant == 1, &result, &error));
+        TEST_REQUIRE(result.body_limit == (variant == 1));
+        TEST_REQUIRE(backend.observation.outcomes == 1);
+        TEST_REQUIRE(!msconnector_response_companion_client_outcome(&client,
+            MSCONNECTOR_DECISION_ACTION_ALLOW, 200, 0, &result, &error));
+        TEST_REQUIRE(error.code == MSCONNECTOR_ERROR_PHASE_SEQUENCE);
+        TEST_REQUIRE(backend.observation.outcomes == 1);
+        TEST_REQUIRE(msconnector_response_companion_client_release(&client, &result, &error));
+        TEST_REQUIRE(result.body_limit == 0); /* RELEASE has no inferred decision. */
+    }
+    msconnector_response_companion_result_destroy(&result);
+    TEST_REQUIRE(msconnector_response_companion_client_close(&client, &error));
+    TEST_REQUIRE(msconnector_response_companion_transport_stop(&transport, &error));
+    TEST_REQUIRE(pthread_mutex_destroy(&backend.lock) == 0);
+    TEST_REQUIRE(rmdir(directory) == 0);
 }
 
 static void run_precommit_outcome_release_mismatch_test(void)
@@ -2075,6 +2149,9 @@ int main(void)
     msconnector_runtime_destroy(&runtime);
     assert_metadata_only_events(event_path);
     run_explicit_backend_contract_test();
+    for (int variant = 0; variant <= 5; ++variant) {
+        run_native_limit_result_test(variant);
+    }
     run_precommit_outcome_release_mismatch_test();
     run_response_header_wire_capacity_test();
     run_response_header_count_contract_test();

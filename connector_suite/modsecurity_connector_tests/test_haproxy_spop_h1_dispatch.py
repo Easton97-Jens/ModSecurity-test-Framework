@@ -1,4 +1,4 @@
-"""Named SPOP H1 dispatch remains opt-in, source-bound and canonically incomplete."""
+"""Named SPOP H1 dispatch binds canonical cases to retained native originals."""
 from __future__ import annotations
 
 from contextlib import contextmanager, redirect_stdout, redirect_stderr
@@ -22,6 +22,7 @@ BASELINE = load_source(ROOT / "ci/checks/catalog/no_crs_baseline.py")
 RESOLVER = load_source(DIRECTORY / "resolve-full-lifecycle-profile.py")
 COLLECTOR = load_source(DIRECTORY / "collect-no-crs-source.py")
 PROOF = fixtures.PROOF
+NATIVE_VERSIONS = RUNNER.native_versions
 
 
 class NamedH1DispatchTests(unittest.TestCase):
@@ -58,12 +59,19 @@ class NamedH1DispatchTests(unittest.TestCase):
         def load(path):
             return modules[str(path.relative_to(ROOT))]
 
+        def versions(current):
+            return {"host_version": "3.2.0-unit", "libmodsecurity_version": "3.0.14-unit",
+                    "run_id": current.run_id, "source_identities": ids,
+                    "build_manifest_sha256": manifests["haproxy"]["sha256"],
+                    "synthetic_native_version_provenance": True}
+
         # Compiled artifact admission and source cleanliness are synthetic; all runtime proof bytes are validated.
         with mock.patch.dict(os.environ, environment), mock.patch.object(RUNNER, "load_source", side_effect=load), \
                 mock.patch.object(contract, "load_source", return_value=PROOF), \
                 mock.patch.object(PROOF.PREPARED, "validate_observer_pair", return_value=selected), \
                 mock.patch.object(PROOF.evidence, "source_identities", return_value=ids), \
-                mock.patch.object(BASELINE, "git_worktree_clean", return_value=True):
+                mock.patch.object(BASELINE, "git_worktree_clean", return_value=True), \
+                mock.patch.object(RUNNER, "native_versions", side_effect=versions):
             yield environment, selected
 
     def test_closed_named_selection_and_conservative_source_availability(self):
@@ -128,16 +136,26 @@ class NamedH1DispatchTests(unittest.TestCase):
                         redirect_stdout(output), redirect_stderr(diagnostics):
                     result = RUNNER.run_named(context)
                 dispatch.assert_called_once_with(context)
-                self.assertEqual(result["status"], "NOT_EXECUTED", diagnostics.getvalue())
+                self.assertEqual(result["status"], "PASS", diagnostics.getvalue())
                 canonical = json.loads((context.canonical / "result.json").read_text())
                 self.assertEqual(canonical["selection_profile"], contract.SELECTION_PROFILE)
                 self.assertEqual(canonical["host_profile"], contract.HOST_PROFILE)
-                self.assertEqual(canonical["cases_passed"], 0)
-                self.assertEqual(canonical["spop_h1_observer_receipt"]["canonical_import"], "NOT_EXECUTED")
+                self.assertEqual(canonical["cases_passed"], 8)
+                self.assertEqual(canonical["spop_h1_observer_receipt"]["canonical_import"], "PASS")
+                scoped = json.loads((context.raw / "effective-capabilities.json").read_text())
+                self.assertFalse(any("no canonical case projection or lifecycle PASS" in note
+                                     for note in scoped["host_model_constraints"]))
+                self.assertTrue(any("sealed exact receipt/source and all eight original validations" in note
+                                    for note in scoped["host_model_constraints"]))
+                for name in RUNNER.EARNED_CAPABILITIES:
+                    capability = scoped["capabilities"][name]
+                    self.assertEqual(capability["state"], "implemented_not_asserted")
+                    self.assertIn(canonical["spop_h1_observer_receipt"]["receipt_sha256"], capability["reason"])
+                    self.assertIn(context.run_id, capability["reason"])
                 self.assertEqual(BASELINE.validation_capabilities_path(context.parent, "haproxy", context.canonical, None),
                                  context.canonical / BASELINE.CAPABILITIES_INVENTORY_FILE_PATH)
                 self.assertTrue(BASELINE.spop_h1_observer_retention_errors(context.canonical,
-                    {**canonical, "status": "PASS"}, []))
+                    {**canonical, "status": "NOT_EXECUTED"}, []))
                 with self.assertRaisesRegex(ValueError, "fresh"):
                     RUNNER.run_named(context)
 
@@ -156,6 +174,65 @@ class NamedH1DispatchTests(unittest.TestCase):
                 self.assertNotIn("spop_h1_observer_receipt", result)
                 missing = {**result, "status": "NOT_EXECUTED"}
                 self.assertTrue(BASELINE.spop_h1_observer_retention_errors(context.canonical, missing, []))
+
+    def test_missing_original_terminal_cases_cannot_earn_capabilities(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.prepared(Path(temporary)) as (environment, selected):
+                context = RUNNER.context_from_environment(environment)
+                def old_host(current):
+                    producer = current.raw / "observer"
+                    producer.mkdir(mode=0o700)
+                    helper = fixtures.H1ReceiptAdmissionTests()
+                    _, _, receipt, originals = helper.make_originals(producer)
+                    receipt["admission"] = selected
+                    for case in ("phase4_strict", "phase4_reject"):
+                        del originals[case]
+                        del receipt["cases"][case]
+                    helper.seal(producer, receipt, originals)
+                with mock.patch.object(RUNNER, "run_host", side_effect=old_host), \
+                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    with self.assertRaisesRegex(ValueError, "incomplete H1 observer selection"):
+                        RUNNER.run_named(context)
+                capabilities = json.loads((context.raw / "effective-capabilities.json").read_text())
+                for name in RUNNER.EARNED_CAPABILITIES:
+                    self.assertEqual(capabilities["capabilities"][name]["state"], "not_implemented")
+                result = json.loads((context.canonical / "result.json").read_text())
+                self.assertEqual((result["status"], result["cases_passed"]), ("FAIL", 0))
+
+    def test_native_versions_are_bound_to_admitted_artifact_hashes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.prepared(root) as (environment, selected):
+                context = RUNNER.context_from_environment(environment)
+                binary, library = root / "builds/haproxy", root / "builds/libmodsecurity.so"
+                binary.write_bytes(b"synthetic-native-binary")
+                library.write_bytes(b"synthetic-native-library")
+                manifest = {"binary_sha256": PROOF.PREPARED.digest(binary), "modsecurity_library": str(library),
+                            "modsecurity_library_sha256": PROOF.PREPARED.digest(library)}
+                path = Path(selected["build_manifests"]["haproxy"]["path"])
+                path.write_bytes(fixtures.encoded(manifest))
+                selected["build_manifests"]["haproxy"]["sha256"] = PROOF.PREPARED.digest(path)
+                selected["binaries"]["haproxy"] = str(binary)
+                command = subprocess.CompletedProcess([str(binary), "-v"], 0, "HAProxy version 3.2.0-unit 2026-12-03\n")
+                native = mock.Mock()
+                native.msc_who_am_i.return_value = b"ModSecurity v3.0.14-unit (unit fixture)"
+                with mock.patch.object(RUNNER.subprocess, "run", return_value=command) as execute, \
+                        mock.patch.object(RUNNER.ctypes, "CDLL", return_value=native) as loaded:
+                    version = NATIVE_VERSIONS(context)
+                    self.assertEqual((version["host_version"], version["libmodsecurity_version"]),
+                                     ("3.2.0-unit", "3.0.14-unit"))
+                    self.assertEqual(version["source_identities"], selected["source_identities"])
+                    self.assertEqual(version["build_manifest_sha256"], selected["build_manifests"]["haproxy"]["sha256"])
+                    self.assertEqual(execute.call_args.args[0], [str(binary), "-v"])
+                    loaded.assert_called_once_with(str(library))
+                    native.msc_who_am_i.return_value = b"foreign version output"
+                    with self.assertRaisesRegex(ValueError, "concrete admitted ModSecurity version"):
+                        NATIVE_VERSIONS(context)
+                    loaded.reset_mock()
+                    library.write_bytes(b"changed-native-library")
+                    with self.assertRaisesRegex(ValueError, "ModSecurity library changed"):
+                        NATIVE_VERSIONS(context)
+                    loaded.assert_not_called()
 
     def test_both_shell_dispatches_have_no_connector_or_profile_fallback(self):
         with tempfile.TemporaryDirectory() as temporary:

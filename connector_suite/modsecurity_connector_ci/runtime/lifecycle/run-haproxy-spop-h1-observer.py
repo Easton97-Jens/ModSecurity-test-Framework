@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+import ctypes
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -110,37 +113,139 @@ def collect_host(context):
     return source
 
 
-def run_named(context):
-    require(not context.raw.exists() and not context.canonical.exists() and not context.sockets.exists()
-            and not context.log_root.exists(),
-            "named SPOP H1 run requires fresh raw, canonical and socket roots")
-    prepare_directories(context)
-    resolver = load_source(context.framework / (LIFECYCLE + "resolve-full-lifecycle-profile.py"))
-    baseline = load_source(context.framework / "ci/checks/catalog/no_crs_baseline.py")
-    original = json.loads((context.parent / "connectors/haproxy/capabilities.json").read_text())
-    capabilities = context.raw / "effective-capabilities.json"
-    write_json(capabilities, resolver.effective_manifest(original, contract.HOST_PROFILE))
-    common = ["--connector-root", str(context.parent), "--capabilities", str(capabilities)]
+EARNED_CAPABILITIES = ("late_intervention_abort", "first_byte_before_response_end", "response_body_limits")
+
+
+def admit_host_originals(context):
+    root = context.raw / "observer"
+    receipt_sha = context.observer.PREPARED.digest(root / contract.OBSERVER_FILENAME)
+    proof = contract.admit_original_receipt(root, parent=context.parent, framework=context.framework,
+        run_id=context.run_id, receipt_sha256=receipt_sha, selection_profile=contract.SELECTION_PROFILE)
+    require(proof.get("status") == "PASS" and proof.get("canonical_import") == "PASS"
+            and not proof.get("pending_obligations")
+            and set(proof.get("canonical_cases", {})) == set(contract.CANONICAL_CASES)
+            and proof.get("source_identities") == context.admission["source_identities"],
+            "complete source-bound original SPOP H1 evidence required before capability selection")
+    return proof
+
+
+def earned_manifest(base, proof, context):
+    """Enable only the three operations proved by this exact completed host run."""
+    output = deepcopy(base)
+    require(output.get("integration_mode") == contract.INTEGRATION_MODE,
+            "named SPOP H1 capability profile mismatch")
+    binding = "; ".join(("receipt=" + proof["receipt_sha256"], "run=" + context.run_id,
+                         "profile=" + contract.SELECTION_PROFILE,
+                         *[key + "=" + value for key, value in sorted(proof["source_identities"].items())]))
+    for name in EARNED_CAPABILITIES:
+        require(name in output["capabilities"], "named SPOP H1 capability is undeclared: " + name)
+        output["capabilities"][name] = {"state": "implemented_not_asserted",
+            "reason": "Exact original native H1 operation admitted before init; canonical PASS is still required; " + binding}
+    conservative_note = ("Selected " + contract.HOST_PROFILE
+                         + "; test_only_observer; no canonical case projection or lifecycle PASS.")
+    earned_note = ("Selected " + contract.HOST_PROFILE
+                   + "; test_only_observer; canonical promotion requires the sealed exact receipt/source "
+                     "and all eight original validations; " + binding)
+    output["host_model_constraints"] = [earned_note if note == conservative_note else note
+                                        for note in output.get("host_model_constraints", [])]
+    return output
+
+
+def native_versions(context):
+    """Read versions from the exact admitted binary and native library."""
+    entry = context.admission["build_manifests"]["haproxy"]
+    path = Path(entry["path"])
+    require(context.observer.PREPARED.digest(path) == entry["sha256"], "native version build manifest changed")
+    manifest = json.loads(context.observer.evidence._regular_bytes(path))
+    binary = context.admission["binaries"]["haproxy"]
+    require(context.observer.PREPARED.digest(Path(binary)) == manifest["binary_sha256"],
+            "native version HAProxy binary changed")
+    result = subprocess.run([binary, "-v"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, timeout=5, check=True)
+    require(len(result.stdout) <= 16384, "native HAProxy version output exceeds bound")
+    host = re.search(r"(?m)^HAProxy version ([0-9][A-Za-z0-9_.+-]*)[ \r\n]", result.stdout)
+    require(host is not None, "concrete admitted HAProxy version missing")
+    library = Path(manifest["modsecurity_library"])
+    require(context.observer.PREPARED.digest(library) == manifest["modsecurity_library_sha256"],
+            "native version ModSecurity library changed")
+    try:
+        identity = ctypes.CDLL(str(library)).msc_who_am_i
+        identity.argtypes, identity.restype = [], ctypes.c_char_p
+        raw = identity()
+    except (OSError, AttributeError) as error:
+        raise ValueError("native ModSecurity version API unavailable") from error
+    require(isinstance(raw, bytes) and len(raw) <= 1024, "bounded native ModSecurity version missing")
+    engine = re.search(r"ModSecurity v([0-9][A-Za-z0-9_.+-]*)", raw.decode("ascii"))
+    require(engine is not None, "concrete admitted ModSecurity version missing")
+    return {"host_version": host[1], "libmodsecurity_version": engine[1],
+            "run_id": context.run_id, "source_identities": context.admission["source_identities"],
+            "build_manifest_sha256": entry["sha256"], "binary_sha256": manifest["binary_sha256"],
+            "modsecurity_library_sha256": manifest["modsecurity_library_sha256"],
+            "host_output_sha256": context.observer.digest(result.stdout.encode()),
+            "engine_output_sha256": context.observer.digest(raw)}
+
+
+def initialize_canonical(context, baseline, common, versions):
+    host_version = versions["host_version"] if versions else ""
+    engine_version = versions["libmodsecurity_version"] if versions else ""
     require(baseline.main([
         "init", "--connector", "haproxy", "--run-dir", str(context.canonical), "--run-id", context.run_id,
         "--artifact-profile", "generic", "--downstream-protocol", "http1",
         "--selection-profile", contract.SELECTION_PROFILE, "--host-profile", contract.HOST_PROFILE,
-        "--executed-target", contract.EXECUTED_TARGET, *common,
+        "--executed-target", contract.EXECUTED_TARGET,
+        "--host-version", host_version, "--libmodsecurity-version", engine_version, *common,
     ]) == 0, "named SPOP H1 canonical init failed")
+
+
+def run_named(context):
+    require(not context.raw.exists() and not context.canonical.exists() and not context.sockets.exists()
+            and not context.log_root.exists(), "named SPOP H1 run requires fresh raw, canonical and socket roots")
+    prepare_directories(context)
+    resolver = load_source(context.framework / (LIFECYCLE + "resolve-full-lifecycle-profile.py"))
+    baseline = load_source(context.framework / "ci/checks/catalog/no_crs_baseline.py")
+    original = json.loads((context.parent / "connectors/haproxy/capabilities.json").read_text())
+    conservative = resolver.effective_manifest(original, contract.HOST_PROFILE)
+    selected, proof, versions, failure = conservative, None, None, None
     try:
         run_host(context)
+        proof = admit_host_originals(context)
+        versions = native_versions(context)
+        require(versions["run_id"] == context.run_id
+                and versions["source_identities"] == context.admission["source_identities"]
+                and versions["build_manifest_sha256"] == context.admission["build_manifests"]["haproxy"]["sha256"],
+                "native version evidence differs from admitted source/run/build")
+        selected = earned_manifest(conservative, proof, context)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        failure, versions = error, None
+    version_log = context.raw / "native-versions.json"
+    if failure is None:
+        write_json(version_log, versions)
+    capabilities = context.raw / "effective-capabilities.json"
+    write_json(capabilities, selected)
+    common = ["--connector-root", str(context.parent), "--capabilities", str(capabilities)]
+    initialize_canonical(context, baseline, common, versions)
+    if failure is not None:
+        baseline.main(["finalize", "--run-dir", str(context.canonical), "--stage-rc", "1", *common])
+        raise failure
+    try:
         source = collect_host(context)
+        payload = json.loads(source.read_text())
+        require(payload["spop_h1_observer_receipt"]["receipt_sha256"] == proof["receipt_sha256"],
+                "named SPOP H1 original receipt changed after capability selection")
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         baseline.main(["finalize", "--run-dir", str(context.canonical), "--stage-rc", "1", *common])
         raise
     require(baseline.main(["finalize", "--run-dir", str(context.canonical), "--stage-rc", "0",
-                           "--source-result", str(source), *common]) == 0, "named SPOP H1 finalization failed")
+                           "--source-result", str(source), "--source-log", "native_versions=" + str(version_log),
+                           *common]) == 0, "named SPOP H1 finalization failed")
     require(baseline.main(["validate", "--evidence-root", str(context.canonical), "--connector", "haproxy",
                            "--connector-root", str(context.parent), "--check", "all"]) == 0,
             "named SPOP H1 retained validation failed")
     result = json.loads((context.canonical / "result.json").read_text())
-    require(result["status"] == "NOT_EXECUTED" and result["cases_passed"] == 0,
-            "named observer cannot claim canonical lifecycle PASS")
+    require(result["status"] == "PASS" and result["cases_passed"] == len(contract.CANONICAL_CASES)
+            and result["cases_not_executed"] == 0
+            and result["spop_h1_observer_receipt"]["receipt_sha256"] == proof["receipt_sha256"],
+            "named SPOP H1 requires eight canonical cases revalidated against exact originals")
     return {"status": result["status"], "selection_profile": contract.SELECTION_PROFILE,
             "producer_identity": "test_only_observer", "canonical_run": str(context.canonical)}
 
