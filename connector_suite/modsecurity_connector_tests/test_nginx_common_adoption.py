@@ -455,6 +455,27 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
         )
         self.assertIn(f"PASS: {RULE_ID_CONTRACT_MESSAGE}", result.stdout)
 
+    def test_precommit_const_request_has_identical_checker_result(self) -> None:
+        def signature(with_const):
+            def mutate(repo):
+                path = repo / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c"
+                source = path.read_text(encoding="utf-8")
+                start, end = function_bounds(source,
+                    "static int\nngx_http_modsecurity_complete_first_response_chain")
+                original = source[start:end]
+                mutable = "ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,"
+                qualified = "ngx_http_modsecurity_complete_first_response_chain(const ngx_http_request_t *r,"
+                normalized = original.replace(qualified, mutable, 1)
+                self.assertEqual(normalized.count(mutable), 1)
+                changed = normalized.replace(mutable, qualified, 1) if with_const else normalized
+                path.write_text(source[:start] + changed + source[end:], encoding="utf-8")
+            return mutate
+        mutable = self._run_checker(signature(False))
+        qualified = self._run_checker(signature(True))
+        self.assertEqual(mutable.returncode, 0, mutable.stdout + mutable.stderr)
+        self.assertEqual(qualified.returncode, 0, qualified.stdout + qualified.stderr)
+        self.assertEqual(mutable.stdout, qualified.stdout)
+
     def test_bounded_precommit_admission_and_streaming_guards_are_required(self) -> None:
         body = NGINX / "src/ngx_http_modsecurity_body_filter.c"
         if "phase4_precommit_active" not in body.read_text(encoding="utf-8"):
