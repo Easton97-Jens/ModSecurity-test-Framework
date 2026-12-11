@@ -81,9 +81,25 @@ Earlier component checkpoints passed 31 HTX/P4 validator tests and 30
 SPOP/bundle tests. Subsequent security fixes added negative mutations for
 retained disruptive P4 outcomes, extra abort/error rows, precommit denials,
 interrupted targets and duplicate/foreign Common records. The final combined
-HTX/SPOP validator run after source freeze passed 39/39 tests (`fix6`). These
-fixtures verify admission rules; fresh native H2 host execution, both routes'
-actual stream effects and canonical catalog promotion remain pending.
+HTX/SPOP validator checkpoint passed 39/39 tests (`fix6`). The later four-module
+regression passed 65/65 tests, and an independent replay of real-case positive
+and negative controls passed 87/87 assertions. The native H2 probe records the
+SHA256 of the request body actually sent. Generic SPOP teardown errors require
+independent client-RST or upstream-abort evidence for the selected target.
+
+At Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d` and Framework
+`71b734d128b5a0246d21c906a07c4a718bfd42dd`, the prepared HTX/SPOP builds
+passed. `h2-htx-dec11-05` and `h2-spop-dec11-03` each passed all twelve native
+profile cases and separate bundle revalidation with `complete_profile=true`.
+Neither profile contains a case-level `NOT_EXECUTED`. The bundle receipts are:
+
+- HTX: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+These runs qualify their selected source pair. `catalog_promotion` remains
+`not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
+The historical 51 cases, full active matrix and final-source delivery checks
+remain open.
 
 The framework can prepare a local HAProxy binary without global installation
 through `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.

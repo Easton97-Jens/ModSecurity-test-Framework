@@ -87,10 +87,27 @@ SPOP-/Bundle-Tests. Nachfolgende Sicherheitskorrekturen ergänzten
 Negativmutationen für aufbewahrte disruptive P4-Outcomes, zusätzliche
 Abort-/Fehlerzeilen, Precommit-Ablehnungen, unterbrochene Zielanfragen und
 doppelte oder fremde Common-Einträge. Der abschließende gemeinsame
-HTX-/SPOP-Validatorlauf nach dem Einfrieren der Quellen bestand 39/39 Tests
-(`fix6`). Diese Fixtures prüfen Zulassungsregeln; neue native H2-Hostläufe,
-die tatsächlichen Streamwirkungen beider Routen und die kanonische
-Katalogübernahme bleiben offen.
+HTX-/SPOP-Validatorprüfstand bestand 39/39 Tests (`fix6`). Die spätere
+Viermodulregression bestand 65/65 Tests; eine unabhängige Wiederprüfung echter
+Fälle mit Positiv- und Negativkontrollen bestand 87/87 Assertions. Der native
+H2-Probe protokolliert den SHA256 des tatsächlich gesendeten Requestbodys.
+Generische SPOP-Teardown-Fehler verlangen unabhängige Client-RST- oder
+Upstream-Abbruchbelege für die ausgewählte Zielanfrage.
+
+Bei Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d` und Framework
+`71b734d128b5a0246d21c906a07c4a718bfd42dd` bestanden die vorbereiteten
+HTX-/SPOP-Builds. `h2-htx-dec11-05` und `h2-spop-dec11-03` bestanden jeweils
+alle zwölf nativen Profilfälle und die separate erneute Bundle-Prüfung mit
+`complete_profile=true`. Beide Profile enthalten kein fallbezogenes
+`NOT_EXECUTED`. Die Bundle-Receipts lauten:
+
+- HTX: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+Diese Läufe qualifizieren ihr ausgewähltes Quellpaar. `catalog_promotion`
+bleibt `not_performed`; der SPOP-Bericht enthält
+`full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle, vollständige
+aktive Matrix und Lieferprüfungen des endgültigen Quellstands bleiben offen.
 
 Das Framework kann eine lokale HAProxy-Binärdatei ohne globale Installation vorbereiten
 bis `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.

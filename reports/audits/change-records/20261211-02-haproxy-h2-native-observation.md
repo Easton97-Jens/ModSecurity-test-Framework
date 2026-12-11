@@ -73,10 +73,12 @@ anchors fail its regression tests.
 
 Changes cover `haproxy_h2_acceptance.py`, `haproxy_spop_h2_acceptance.py`,
 `haproxy_h2_bundle.py`, `prepare-haproxy-spop-h2-test-build.py`, four H2 test
-modules and the paired HAProxy harness READMEs. Negative tests mutate
-completeness, phase, owner claims, counter values, upstream body identity,
-OUTCOME ordering and contradictions, required case selection and builder
-anchors.
+modules, `tests/runners/native_h2_probe.py` and the paired HAProxy harness
+READMEs. The probe binds the request body actually sent by SHA256. SPOP admits
+a generic teardown error only for the selected target together with independent
+client-RST or upstream-abort evidence. Negative tests mutate completeness,
+phase, owner claims, counter values, upstream body identity, OUTCOME ordering
+and contradictions, teardown causes, required case selection and builder anchors.
 
 ## Commands and results
 
@@ -89,8 +91,8 @@ agent performed Secrets scans before protected source and log reads.
 | HTX and P4-mode unittest modules | 0 | 31/31 tests PASS at the earlier component checkpoint. | `chat05-continuation-20261211/h2-htx-validator/test05.stderr.log` |
 | SPOP and bundle unittest modules | 0 | 30/30 tests PASS at the earlier component checkpoint. | `chat05-continuation-20261211/spop-bundle-h2-validator-04.stderr.log` |
 
-The earlier checkpoints precede subsequent security corrections. The final
-combined validator check after source freeze (`fix6`) passed 39/39 tests,
+The earlier checkpoints precede subsequent security corrections. The combined
+validator checkpoint (`fix6`) passed 39/39 tests,
 exit 0, with the following reproducible module selection in the explicit
 Parent/Framework environment:
 
@@ -106,6 +108,14 @@ duplicate/foreign Common records. The retained stderr reports a nonfatal
 ResourceWarning for a preflight log handle; the unittest result is `OK`.
 This component result supplies no native host or H2 stream proof.
 
+The current four-module regression passed 65/65 tests, exit 0, after the
+real-host SPOP normalization correction. Its portable task log is
+`chat05-continuation-20261211/h2-framework-fourmodules-realhostfix.stderr.log`.
+An independent replay of the four formerly failing real cases and their
+negative controls passed 87/87 assertions. The replay covers P3, Safe,
+client cancellation and upstream reset; it is separate from the complete
+native profile runs below.
+
 ## Security impact
 
 Admission fails when a healthy snapshot, source identity or native/host/client
@@ -120,21 +130,38 @@ The EN/DE harness README additions describe the twelve-case specialist
 selection, partial-profile semantics, P2 producer boundary, native P4
 completeness and separate host outcomes. Bundle reopening and source/run
 binding remain required. `catalog_promotion` remains `not_performed`.
-Fresh native H2 host evidence has not yet been admitted for this change.
+The prepared HTX/SPOP builds passed at Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d`
+and Framework `71b734d128b5a0246d21c906a07c4a718bfd42dd`.
+`h2-htx-dec11-05` and `h2-spop-dec11-03` each passed twelve native profile cases
+and separate bundle revalidation with `complete_profile=true`, `evaluated=12`
+and no case-level `NOT_EXECUTED`. Portable task references are
+`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-03/report.json` and the matching
+`h2-htx-dec11-05.bundle-validate.stdout.log` and
+`h2-spop-dec11-03.bundle-validate.stdout.log` under the same task root.
+
+- HTX receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+These receipts qualify the recorded source pair. `catalog_promotion` remains
+`not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
+The historical 51 cases and full active matrix remain open.
 
 ## Checks not run
 
-The final native HTX and SPOP/HTX H2 host campaigns, current-revision CI,
-SonarQubeCloud quality gate, documentation/link gate and PR delivery remain
-pending. No result from those checks is claimed here.
+CI for the final revision, SonarQubeCloud quality gate with zero new issues,
+documentation/link gate and PR delivery remain pending. A later source revision
+requires its own source-bound qualification; the recorded native campaigns
+qualify only the exact pair above.
 
 ## Limitations and residual risk
 
-The component tests establish validator behavior on their fixtures. Actual
-H2 reset scope, peer/follow-up survival, cleanup and native producer output
-must still pass both profile-owned host campaigns. A single-case PASS remains
-a partial profile result. Canonical catalog promotion requires its own
-execution and admission path.
+The component tests establish validator behavior on their fixtures. The two
+recorded native campaigns separately qualify H2 reset scope, peer/follow-up
+survival, cleanup and native producer output for their selected profiles and
+source pair. A single-case PASS remains a partial profile result. Canonical
+catalog promotion and the full active campaign require their own execution
+and admission paths.
 
 ## Final diff and review status
 

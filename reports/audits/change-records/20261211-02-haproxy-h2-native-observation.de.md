@@ -6,7 +6,7 @@
 
 | Feld | Wert |
 | --- | --- |
-| Änderungs-ID | 20261211-02-haproxy-h2-native-observation |
+| Change-ID | 20261211-02-haproxy-h2-native-observation |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `6ba50a73bd4e828218d2e0a8518e44db62972e6a` |
 | Issue oder Pull Request | H2-Folgekandidat; PR-Auslieferung offen. |
@@ -29,7 +29,7 @@ Owner-/Handle-/Lease-Identitäten, Client-Wirebeobachtungen und Upstream-Fakten.
 Der Parent besitzt nativen P4-Produzenten und Laufzeitverhalten; diese
 Framework-Änderung prüft deren Belege.
 
-## Abnahmekriterien
+## Akzeptanzkriterien
 
 Gesunde P4-Owner-Snapshots verlangen die erwarteten nativen Matches und eine
 vollständige Beobachtung, einschließlich vollständiger MIME-Kontrolle ohne
@@ -40,7 +40,7 @@ EOS/Zähler und unabhängige Upstream-Bodyidentität. Eine vollständige
 H2-Profilabnahme verlangt alle zwölf ausgewählten Fälle. Eine Teilmenge
 bleibt Teilnachweis des Profils und begründet keine Vollständigkeit.
 
-## Betrachtete Alternativen
+## Untersuchte Alternativen
 
 Ein gesundes Allow-Ergebnis ohne vollständige native Beobachtung würde einen
 fehlenden Produzentenpfad zulassen. Gesunde EOS-/Zählerfelder für den
@@ -79,10 +79,14 @@ Regressionstests scheitern.
 
 Die Änderung umfasst `haproxy_h2_acceptance.py`,
 `haproxy_spop_h2_acceptance.py`, `haproxy_h2_bundle.py`,
-`prepare-haproxy-spop-h2-test-build.py`, vier H2-Testmodule und die
-zusammengehörigen HAProxy-Harness-READMEs. Negativtests verändern
-Vollständigkeit, Phase, Owner-Claims, Zählerwerte, Upstream-Bodyidentität,
-OUTCOME-Reihenfolge und Widersprüche, Pflichtfallauswahl und Builder-Anker.
+`prepare-haproxy-spop-h2-test-build.py`, vier H2-Testmodule,
+`tests/runners/native_h2_probe.py` und die zusammengehörigen
+HAProxy-Harness-READMEs. Der Probe bindet den tatsächlich gesendeten
+Requestbody per SHA256. SPOP lässt einen generischen Teardown-Fehler nur für
+die ausgewählte Zielanfrage zusammen mit unabhängigen Client-RST- oder
+Upstream-Abbruchbelegen zu. Negativtests verändern Vollständigkeit, Phase,
+Owner-Claims, Zählerwerte, Upstream-Bodyidentität, OUTCOME-Reihenfolge und
+Widersprüche, Teardown-Ursachen, Pflichtfallauswahl und Builder-Anker.
 
 ## Befehle und Ergebnisse
 
@@ -97,8 +101,8 @@ Quell- und Loglesungen durch.
 | SPOP- und Bundle-Unittest-Module | 0 | 30/30 Tests PASS bei der früheren Komponentenprüfung. | `chat05-continuation-20261211/spop-bundle-h2-validator-04.stderr.log` |
 
 Die früheren Prüfstände liegen vor nachfolgenden Sicherheitskorrekturen.
-Die abschließende gemeinsame Validatorprüfung nach dem Einfrieren der Quellen
-(`fix6`) bestand 39/39 Tests, Exit 0, mit folgender reproduzierbarer
+Die gemeinsame Validatorprüfung beim früheren Prüfstand (`fix6`) bestand
+39/39 Tests, Exit 0, mit folgender reproduzierbarer
 Modulauswahl in der expliziten Parent-/Framework-Umgebung:
 
 ```sh
@@ -114,7 +118,15 @@ aufbewahrte stderr meldet eine nicht fatale ResourceWarning für ein
 Preflight-Loghandle; das Unittest-Ergebnis lautet `OK`. Dieses
 Komponentenergebnis liefert keinen nativen Host- oder H2-Streamnachweis.
 
-## Sicherheitswirkung
+Die aktuelle Viermodulregression bestand nach der SPOP-Normalisierungskorrektur
+für den echten Host 65/65 Tests, Exit 0. Das portable Task-Log lautet
+`chat05-continuation-20261211/h2-framework-fourmodules-realhostfix.stderr.log`.
+Eine unabhängige Wiederprüfung der vier zuvor fehlgeschlagenen echten Fälle
+und ihrer Negativkontrollen bestand 87/87 Assertions. Sie umfasst P3, Safe,
+Clientabbruch und Upstream-Reset und ist von den nachfolgenden vollständigen
+nativen Profilläufen getrennt.
+
+## Sicherheitsauswirkung
 
 Die Zulassung scheitert, wenn ein gesunder Snapshot, eine Quellidentität oder
 eine native/Host-/Client-Zuordnung fehlt oder widersprüchlich ist. Der begrenzte
@@ -122,32 +134,50 @@ Beobachtungsvertrag erhält den Unterschied zwischen Engineentscheidung und
 physischer Host- sowie Clientwirkung. Diese Fixture-Tests belegen keine
 Sicherheitsbehebung am Connector und keine Produktionsreife.
 
-## Dokumentation und Laufzeitbelege
+## Dokumentation und Runtime-Evidenz
 
 Die EN/DE-Ergänzungen der Harness-READMEs beschreiben die Spezialauswahl von
 zwölf Fällen, Teilprofilsemantik, P2-Produzentengrenze, native
 P4-Vollständigkeit und getrennte Host-Outcomes. Erneutes Öffnen des Bundles
 und Quell-/Laufbindung bleiben erforderlich. `catalog_promotion` bleibt
-`not_performed`. Neue native H2-Hostbelege wurden für diese Änderung noch
-nicht zugelassen.
+`not_performed`.
+
+Die vorbereiteten HTX-/SPOP-Builds bestanden bei Parent
+`a1d16ab72ebab6e206ba3755e459eb86593bb81d` und Framework
+`71b734d128b5a0246d21c906a07c4a718bfd42dd`. `h2-htx-dec11-05` und
+`h2-spop-dec11-03` bestanden jeweils zwölf native Profilfälle und die separate
+erneute Bundle-Prüfung mit `complete_profile=true`, `evaluated=12` und ohne
+fallbezogenes `NOT_EXECUTED`. Portable Task-Referenzen sind
+`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-03/report.json` sowie die zugehörigen
+`h2-htx-dec11-05.bundle-validate.stdout.log` und
+`h2-spop-dec11-03.bundle-validate.stdout.log` unter derselben Task-Wurzel.
+
+- HTX-Receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
+- SPOP-Receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+
+Diese Receipts qualifizieren das aufgezeichnete Quellpaar. `catalog_promotion`
+bleibt `not_performed`; der SPOP-Bericht enthält
+`full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle und die
+vollständige aktive Matrix bleiben offen.
 
 ## Nicht ausgeführte Prüfungen
 
-Die abschließenden nativen HTX- und SPOP/HTX-H2-Hostkampagnen, CI für die
-aktuelle Revision, SonarQubeCloud Quality Gate, Dokumentations-/Linkprüfung
-und PR-Auslieferung bleiben offen. Hier wird kein Ergebnis dieser Prüfungen
-behauptet.
+CI für die endgültige Revision, SonarQubeCloud Quality Gate mit null neuen
+Issues, Dokumentations-/Linkprüfung und PR-Auslieferung bleiben offen. Ein
+späterer Quellstand benötigt seine eigene quellgebundene Qualifikation; die
+aufgezeichneten nativen Kampagnen qualifizieren nur das oben genannte Quellpaar.
 
-## Grenzen und Restrisiko
+## Einschränkungen und Restrisiko
 
-Die Komponententests belegen Validatorverhalten an ihren Fixtures.
-Tatsächliche H2-Resetreichweite, Weiterbetrieb von Nachbar-/Folgestream,
-Cleanup und native Produzentenausgabe müssen beide profilspezifischen
-Hostkampagnen noch bestehen. Ein Einzelfall-PASS bleibt Teilnachweis des
-Profils. Die kanonische Katalogübernahme verlangt ihren eigenen Ausführungs-
-und Zulassungspfad.
+Die Komponententests belegen Validatorverhalten an ihren Fixtures. Die beiden
+aufgezeichneten nativen Kampagnen qualifizieren H2-Resetreichweite,
+Weiterbetrieb von Nachbar-/Folgestream, Cleanup und native Produzentenausgabe
+getrennt für ihre ausgewählten Profile und ihr Quellpaar. Ein Einzelfall-PASS
+bleibt Teilnachweis des Profils. Die kanonische Katalogübernahme und die
+vollständige aktive Kampagne verlangen eigene Ausführungs- und Zulassungspfade.
 
-## Abschließender Diff- und Reviewstatus
+## Finaler Diff- und Review-Status
 
 Dieser Nachweis betrifft nur den H2-Kandidaten. Hauptagentenreview,
 Prüfungen der aktuellen Revision und Auslieferung bleiben offen. Logs,
