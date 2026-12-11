@@ -268,7 +268,7 @@ def _validate_native_early_denial(case, row):
         require(row.get("connector") == "haproxy"
                 and row.get("integration_mode") == "spop-htx-response-companion"
                 and row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED"
-                and row.get("event", "") == "" and row.get("reason") == "native_response_intervention"
+                and row.get("event") == "phase3_intervention" and row.get("reason") == "native_response_intervention"
                 and row.get("status") == "blocked" and row.get("http_status") == 403
                 and row.get("action") == row.get("requested_action") == row.get("actual_action") == "deny"
                 and row.get("transport_result") == "http_status" and row.get("visible_http_status") == 403
@@ -312,7 +312,8 @@ def _validate_common_identity(case, decisions, transactions):
         owner = row.get("transaction_id")
         require(owner in transactions.values(), "foreign SPOP decision transaction")
         response = (row.get("reason") == "native_response_intervention"
-                    or row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED")
+                    or row.get("message_id") in ("MSCONN_EVENT_RESPONSE_BLOCKED", "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
+                    or row.get("event") in ("phase3_intervention", "phase4_intervention"))
         if response:
             phase = "response_headers" if case == "phase3" else "response_body"
             require(owner == target and case in ("phase3", "phase4_safe") and row.get("phase") == phase,
@@ -324,11 +325,28 @@ def _validate_common_identity(case, decisions, transactions):
         elif row.get("event") in snapshots or str(row.get("reason", "")).startswith("native_phase4_"):
             require(row.get("phase") == "response_body", "native P4 snapshot crossed its phase")
         else:
-            expected = {"client_cancel": "MSCONN_EVENT_CLIENT_CANCEL",
-                        "upstream_reset": "MSCONN_EVENT_UPSTREAM_DISCONNECT"}.get(case)
-            require(owner == target and expected is not None and row.get("message_id") == expected
+            require(owner == target and case in ("client_cancel", "upstream_reset")
+                    and row.get("message_id") == "MSCONN_EVENT_CONNECTOR_ERROR"
                     and row.get("phase") == "response_body",
                     "unknown or misplaced native Common/technical event")
+
+
+def _validate_generic_target_teardown(row):
+    """The native owner reports generic teardown, without inventing its cause."""
+    expected = {"connector": "haproxy", "integration_mode": "", "phase": "response_body",
+                "message_id": "MSCONN_EVENT_CONNECTOR_ERROR", "event": "connector_error",
+                "reason": "connector_error", "status": "error", "action": "error",
+                "requested_action": "error", "actual_action": "", "rule_id": "",
+                "transport_result": "", "http_status": 0, "original_http_status": 0,
+                "visible_http_status": 0, "body_bytes_seen": 0, "body_bytes_inspected": 0}
+    require(all(type(row.get(key)) is type(value) and row[key] == value
+                for key, value in expected.items()), "unexpected generic native target teardown")
+    flags = ("late_intervention", "response_started", "response_committed", "headers_sent",
+             "body_started", "body_truncated", "connection_aborted", "client_disconnected",
+             "upstream_disconnected", "cancelled", "eos_seen")
+    require(all(row.get(flag) is False for flag in flags),
+            "generic teardown cannot claim a specific native terminal observation")
+
 
 
 def _validate_target_phase4_common(case, decisions, transaction):
@@ -341,15 +359,7 @@ def _validate_target_phase4_common(case, decisions, transaction):
     require(len(rows) <= 1, "duplicate target native P4 outcome")
     for row in rows:
         if case in ("client_cancel", "upstream_reset"):
-            message = ("MSCONN_EVENT_CLIENT_CANCEL" if case == "client_cancel"
-                       else "MSCONN_EVENT_UPSTREAM_DISCONNECT")
-            require(row.get("connector") == "haproxy" and row.get("message_id") == message
-                    and row.get("event", "") == ""
-                    and row.get("status") == "error" and row.get("requested_action") == "error"
-                    and row.get("action") == "error" and row.get("actual_action", "") == ""
-                    and str(row.get("rule_id", "")) in ("", "0", "None")
-                    and row.get("transport_result", "") == "",
-                    "unexpected native P4 cancellation/disconnect event")
+            _validate_generic_target_teardown(row)
             continue
         # Strict/Reject shut down the stream without sending OUTCOME: the
         # shutdown request is not an observed transport abort. Off also
@@ -358,10 +368,11 @@ def _validate_target_phase4_common(case, decisions, transaction):
         require(row.get("connector") == "haproxy"
                 and row.get("integration_mode") == "spop-htx-response-companion"
                 and row.get("reason") == "native_response_intervention"
-                and row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED" and row.get("event", "") == ""
+                and row.get("message_id") == "MSCONN_EVENT_PHASE4_LATE_INTERVENTION"
+                and row.get("event") == "phase4_intervention"
                 and row.get("status") == "blocked" and row.get("http_status") == 403
-                and row.get("requested_action") == "deny" and row.get("action") == "deny"
-                and str(row.get("rule_id", "")) in ("", "0", "None")
+                and row.get("requested_action") == "deny" and row.get("action") == "log_only"
+                and str(row.get("rule_id")) == "1100301"
                 and row.get("eos_seen") is True and row.get("response_committed") is True
                 and row.get("late_intervention") is True
                 and row.get("actual_action") == "log_only"
@@ -406,6 +417,10 @@ def _validate_stream_terminals(case, wire, selected, sent):
     elif case in ("phase4_strict", "upstream_reset"):
         require(wire.get("terminal", {}).get("3", {}).get("type") == 3 and wire["terminal"]["3"].get("reset_code") == 8,
                 "actual target RST_STREAM missing")
+    if case in ("client_cancel", "upstream_reset"):
+        terminal = wire.get("terminal", {}).get("3", {})
+        require(not (terminal.get("type") in (0, 1) and terminal.get("flags", 0) & 1),
+                "interrupted target unexpectedly reached response EOS")
     if case == "client_cancel":
         require(len([row for row in wire.get("frames", []) if row.get("type") == "client_rst_stream" and row.get("stream_id") == 3
                      and row.get("reset_code") == 8]) == 1, "actual target client cancellation missing")
@@ -456,6 +471,9 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
     require(len({row["transaction_id"] for row in selected.values()}) == len({row["spop_transaction_id"] for row in selected.values()}) == 3,
             "transaction reused across streams")
     _validate_stream_terminals(case, wire, selected, sent)
+    if case == "upstream_reset":
+        require(upstream.get("paths", {}).get(selected["target"]["uri"], {}).get("upstream_aborted") is True,
+                "independent target upstream abort missing")
     require(set(re.findall(r"spop-h2-test: event=cleanup transaction_id=([^ ]+)", spoa))
             == {row["spop_transaction_id"] for row in selected.values()}, "foreign native SPOP transaction")
     require(upstream.get("target_cleanup_before_peer_release") is True and upstream.get("all_cleanup_before_tls_close") is True,

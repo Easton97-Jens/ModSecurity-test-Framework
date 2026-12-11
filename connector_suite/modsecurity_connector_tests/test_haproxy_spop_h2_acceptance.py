@@ -168,8 +168,9 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                         "transaction_id=haproxy-htx-2 rule_id= requested=deny host_action=" + action)
             outcome = {"transaction_id": args[2][1]["spop_transaction_id"], "connector": "haproxy",
                 "integration_mode": "spop-htx-response-companion", "phase": "response_body",
-                "reason": "native_response_intervention", "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "status": "blocked", "http_status": 403,
-                "requested_action": "deny", "action": "deny", "rule_id": "", "eos_seen": True,
+                "reason": "native_response_intervention", "message_id": "MSCONN_EVENT_PHASE4_LATE_INTERVENTION",
+                "event": "phase4_intervention", "status": "blocked", "http_status": 403,
+                "requested_action": "deny", "action": action, "rule_id": "1100301", "eos_seen": True,
                 "response_committed": True, "late_intervention": True, "actual_action": action,
                 "transport_result": "connection_aborted" if aborted else "log_only",
                 "connection_aborted": aborted, "original_http_status": 200,
@@ -186,6 +187,8 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
                             {"connection_aborted": not aborted}, {"visible_http_status": 403},
                             {"status": "error", "event": "engine_timeout"}, {"reason": "unknown"},
                             {"requested_action": "allow"}, {"http_status": 200},
+                            {"rule_id": "0"}, {"event": ""}, {"message_id": "MSCONN_EVENT_RESPONSE_BLOCKED"},
+                            {"action": "deny"},
                             {"phase": "response_headers", "actual_action": "abort_connection"},
                             {"phase": 4, "actual_action": "abort_connection"},
                             {"phase": None, "actual_action": "abort_connection"}):
@@ -293,7 +296,7 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
 
     def test_precommit_response_denial_keeps_native_outcome_semantics(self):
         row = {"connector": "haproxy", "integration_mode": "spop-htx-response-companion",
-               "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "event": "",
+               "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "event": "phase3_intervention",
                "reason": "native_response_intervention", "status": "blocked", "http_status": 403,
                "action": "deny", "requested_action": "deny", "actual_action": "deny",
                "transport_result": "http_status", "visible_http_status": 403,
@@ -301,25 +304,60 @@ class SPOPHTTP2AcceptanceTests(unittest.TestCase):
         ADAPTER._validate_native_early_denial("phase3", row)
         for changes in ({"requested_action": "allow"}, {"actual_action": "log_only"},
                         {"status": "error"}, {"visible_http_status": 200},
-                        {"transport_result": "not_observable"}, {"response_committed": True}):
+                        {"transport_result": "not_observable"}, {"response_committed": True},
+                        {"event": ""}, {"event": "phase4_intervention"}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 ADAPTER._validate_native_early_denial("phase3", {**row, **changes})
 
-    def test_interrupted_target_accepts_only_its_original_technical_class(self):
-        for case, message in (("client_cancel", "MSCONN_EVENT_CLIENT_CANCEL"),
-                              ("upstream_reset", "MSCONN_EVENT_UPSTREAM_DISCONNECT")):
-            row = {"transaction_id": "target", "phase": "response_body", "connector": "haproxy",
-                   "message_id": message, "event": "", "status": "error", "requested_action": "error",
-                   "action": "error", "actual_action": "", "rule_id": "", "transport_result": ""}
-            ADAPTER._validate_target_phase4_common(case, [row], "target")
+    def interrupted_fixture(self, case):
+        values = self.fixture(case)
+        target = values[2][1]["spop_transaction_id"]
+        row = {"transaction_id": target, "phase": "response_body", "connector": "haproxy",
+               "integration_mode": "", "message_id": "MSCONN_EVENT_CONNECTOR_ERROR",
+               "event": "connector_error", "reason": "connector_error", "status": "error",
+               "requested_action": "error", "action": "error", "actual_action": "",
+               "rule_id": "", "transport_result": "", "http_status": 0,
+               "original_http_status": 0, "visible_http_status": 0,
+               "body_bytes_seen": 0, "body_bytes_inspected": 0}
+        for flag in ("late_intervention", "response_started", "response_committed", "headers_sent",
+                     "body_started", "body_truncated", "connection_aborted", "client_disconnected",
+                     "upstream_disconnected", "cancelled", "eos_seen"):
+            row[flag] = False
+        values[5].append(row)
+        if case == "upstream_reset":
+            values[6]["paths"][values[2][1]["uri"]]["upstream_aborted"] = True
+        return values
+
+    def test_interrupted_target_accepts_only_its_original_generic_teardown(self):
+        for case in ("client_cancel", "upstream_reset"):
+            original = self.interrupted_fixture(case)
+            self.assertEqual(ADAPTER.validate_case(*original)["status"], "PASS")
             for changes in ({"message_id": "MSCONN_EVENT_ENGINE_TIMEOUT"},
-                            {"event": "engine_timeout"}, {"requested_action": "deny"},
-                            {"actual_action": "abort_connection"}):
+                            {"event": "engine_timeout"}, {"reason": "protocol_error"},
+                            {"requested_action": "deny"}, {"actual_action": "abort_connection"},
+                            {"phase": "response_headers"}, {"phase": 4}, {"phase": None},
+                            {"connection_aborted": True}, {"upstream_disconnected": True},
+                            {"cancelled": True}, {"eos_seen": True},
+                            {"transaction_id": original[2][0]["spop_transaction_id"]}):
+                values = deepcopy(original)
+                values[5][-1].update(changes)
                 with self.subTest(case=case, changes=changes), self.assertRaises(ValueError):
-                    ADAPTER._validate_target_phase4_common(case, [{**row, **changes}], "target")
-            for other in ("phase4_off", "limit_reject", "phase4_strict"):
+                    ADAPTER.validate_case(*values)
+            duplicate = deepcopy(original)
+            duplicate[5].append(dict(duplicate[5][-1]))
+            with self.assertRaises(ValueError):
+                ADAPTER.validate_case(*duplicate)
+            missing_cause = deepcopy(original)
+            if case == "client_cancel":
+                missing_cause[1]["frames"] = [row for row in missing_cause[1]["frames"]
+                    if row.get("type") != "client_rst_stream"]
+            else:
+                missing_cause[6]["paths"][missing_cause[2][1]["uri"]].pop("upstream_aborted")
+            with self.assertRaises(ValueError):
+                ADAPTER.validate_case(*missing_cause)
+            for other in ("phase4_safe", "phase4_off", "limit_reject", "phase4_strict"):
                 with self.subTest(other=other), self.assertRaises(ValueError):
-                    ADAPTER._validate_target_phase4_common(other, [row], "target")
+                    ADAPTER._validate_target_phase4_common(other, [original[5][-1]], original[5][-1]["transaction_id"])
 
     def test_all_claims_must_belong_to_observed_handoffs(self):
         original = self.fixture()
