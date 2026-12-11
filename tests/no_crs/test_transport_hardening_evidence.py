@@ -532,5 +532,91 @@ class TransportHardeningEvidenceTest(unittest.TestCase):
         )
 
 
+class NativeTransportReadbackTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.case = {"case_id": "upstream_timeout"}
+        self.record = {"case_id": "upstream_timeout", "native_operation_receipt": {},
+                       "connector": "nginx", "integration_mode": "native", "run_id": "readback",
+                       "transaction_ids": ["target"]}
+        self.manifest = {"connector": "nginx", "integration_mode": "native", "run_id": "readback"}
+        self.event = {"event": "phase4_append", "transaction_id": "target"}
+        self.facts = {"operation": "native_h1_transport", "transaction_ids": ["target"],
+                      "native_events": [{"transaction_id": "target", "event": "transaction_cleanup"},
+                                        {"transaction_id": "control", "event": "transaction_cleanup"}],
+                      "cleanup_native_events": [{"transaction_id": "target", "event": "transaction_cleanup"},
+                                                {"transaction_id": "control", "event": "transaction_cleanup"}],
+                      "semanticValues": {"native_release_count": 1}, "native_protocol_event": self.event}
+
+    def readback(self, *, failures=None, events=None):
+        with (mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", return_value={}),
+              mock.patch.object(transport_check.no_crs, "retained_native_operation_authority", return_value={}) as authority,
+              mock.patch.object(transport_check.no_crs, "native_operation_record_errors", return_value=failures or []),
+              mock.patch.object(transport_check.no_crs, "native_operation_projection", return_value=self.facts)):
+            outcome = transport_check._native_transport_readback(
+                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)],
+                [self.event] if events is None else events,
+            )
+            return outcome, authority.call_count
+
+    def test_closed_native_contract_is_independently_reopened(self) -> None:
+        (remaining, native_ids, errors), calls = self.readback()
+        self.assertEqual((remaining, native_ids, errors, calls), ([], {"upstream_timeout"}, [], 1))
+
+    def test_claimed_receipt_does_not_hide_reopened_contract_failure(self) -> None:
+        (_, _, errors), _ = self.readback(failures=["original wire checksum mismatch"])
+        self.assertIn("original wire checksum mismatch", " ".join(errors))
+
+    def test_authority_failure_is_not_an_exemption(self) -> None:
+        with mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", side_effect=ValueError("revision mismatch")):
+            _, _, errors = transport_check._native_transport_readback(
+                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [self.event],
+            )
+        self.assertIn("revision mismatch", " ".join(errors))
+
+    def test_nonclosed_case_keeps_generic_checks(self) -> None:
+        self.record["case_id"] = "phase4_strict_http1_client_abort"
+        (remaining, native_ids, errors), calls = self.readback()
+        self.assertEqual((remaining, native_ids, errors, calls), ([(self.record, self.case)], set(), [], 0))
+
+    def test_wrong_operation_and_missing_or_duplicate_release_fail(self) -> None:
+        for field, value in (("operation", "claimed_transport"),
+                             ("cleanup_native_events", [{"transaction_id": "target"}]),
+                             ("cleanup_native_events", [{"transaction_id": "target"}] * 2)):
+            with self.subTest(field=field, value=value):
+                original = self.facts[field]
+                self.facts[field] = value
+                self.assertTrue(self.readback()[0][2])
+                self.facts[field] = original
+
+    def test_foreign_original_event_is_rejected(self) -> None:
+        self.facts["native_events"].append({"transaction_id": "foreign"})
+        self.assertTrue(self.readback()[0][2])
+
+    def test_missing_duplicate_or_modified_canonical_target_is_rejected(self) -> None:
+        for events in ([], [self.event, self.event], [{**self.event, "event": "changed"}]):
+            with self.subTest(events=events):
+                self.assertTrue(self.readback(events=events)[0][2])
+
+    def test_receipt_only_case_needs_no_synthetic_global_event(self) -> None:
+        self.facts["native_protocol_event"] = None
+        self.assertEqual(self.readback(events=[])[0][2], [])
+        self.assertTrue(self.readback()[0][2])
+        self.case["request"] = {"protocol_profile": "http1"}
+        self.assertTrue(self.readback(events=[])[0][2])
+
+    def test_native_event_after_cleanup_is_rejected(self) -> None:
+        self.facts["native_events"].append({"transaction_id": "target", "event": "phase4_append"})
+        self.assertTrue(self.readback()[0][2])
+
+    def test_competing_native_sidecar_claim_is_rejected(self) -> None:
+        errors = transport_check._native_sidecar_claim_errors(
+            {"upstream_timeout"}, {"observations": [{"case_id": "upstream_timeout"}]},
+            {"records": [{"transport_case_id": "upstream_timeout"}]},
+        )
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(transport_check._native_sidecar_claim_errors(
+            {"upstream_timeout"}, {"observations": [{"case_id": "legacy"}]}, None), [])
+
+
 if __name__ == "__main__":
     unittest.main()
