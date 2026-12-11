@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Stock lighttpd response-stage client-abort contract (2026-12-11)](CR-20261211-lighttpd-response-client-abort-contract.md)
 - [Stock lighttpd spool failure contract (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.md)
 - [Lighttpd Strict fixture barrier stability (2026-12-11)](CR-20261211-lighttpd-strict-helper-stability.md)
 
