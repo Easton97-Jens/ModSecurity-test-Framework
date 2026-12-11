@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "25c44fc02ae68ca3f62ef7e8f552fef42b8b94416da46f5609b0c556fa86f647",
+  "inventory_sha256": "2c8068df917055d4afd576435818e0f42a34bf33e4c704deb0232e63f532efee",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9313,
+  "on_demand_definition_count": 9314,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2333,6 +2333,7 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_spool_admission_faults_rounding_and_lifetime",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_chunked_decoder_framing_bounds_and_split_input",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_chunked_spool_growth_extends_one_reservation",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_failed_existing_spool_growth_releases_only_its_reservation",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_private_spool_anchors_storage_and_rejects_unsafe_roots",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_real_backend_event_selection_separates_engine_and_host_action",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarSourceContractTest.test_real_backend_event_selection_requires_causal_engine_event",
@@ -2404,7 +2405,7 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "3c24fcef663ae6cc05219661d0ec1798aee0751efc4c0f0990e85b7038a75e9c"
+      "source_sha256": "ef175be7a21002045e435bcfcab179131e39033efe8b1f619eaea779ef0855f4"
     },
     {
       "contains_selected_definitions": [],
