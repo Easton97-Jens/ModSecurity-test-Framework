@@ -17,7 +17,7 @@ Die Offline-Strict-Helper-Suite verlor gelegentlich den Response-Tail. Im fünft
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Nur `connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py` ändert sich. Der produktive Strict-Probe, der gepatchte Connector, Host-Runner, No-CRS-Guard und Ergebnis-Writer bleiben unverändert. Dieser Test prüft ein lokales Socket-Fixture und kann keinen gepatchten Host abnehmen.
+Der Strict-Fixture-Test ändert sich. Ein Kommentar in `run_patched_lifecycle_smoke.sh` wird an den vorhandenen P1–P4- und Strict-Hostpfad angepasst. Produktiver Strict-Probe, gepatchter Connector, Hostverhalten, No-CRS-Guard und Ergebnis-Writer bleiben unverändert. Der Test prüft ein lokales Socket-Fixture und kann keinen gepatchten Host abnehmen.
 
 ## Akzeptanzkriterien
 
@@ -26,6 +26,7 @@ Nur `connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py` än
 - Exakte Prefix-, Tail-, Längen-, Folgeanfrage- und Backend-Receipt-Prüfungen bleiben wirksam.
 - Der Fixture-Thread endet bei Erfolg oder Fehler innerhalb einer begrenzten Frist; sein Fehler ist sichtbar.
 - Ein gezielter Test und 20 frische vollständige Helper-Suiten bestehen ohne Fehler oder Skip.
+- Der Smoke-Einstiegskommentar beschreibt den vorhandenen P1–P4-/Strict-Pfad, ohne eine kanonische Abnahme zu behaupten.
 
 ## Untersuchte Alternativen
 
@@ -35,9 +36,13 @@ Das Entfernen der No-Tail-Prüfung würde den Barrierevertrag schwächen. Nur ei
 
 Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und beide Austausche, wartet auf `paused.json`, prüft den noch zurückgehaltenen Tail und ruft dann `acknowledge_prefix()` auf. Er verwendet die begrenzten Body-Reader des Probes, zeigt Backend-Fehler vor dem Vergleich eines unvollständigen Bodys und wartet im `finally` begrenzt auf den Fixture-Thread. Eine aktive Protokollausnahme bleibt primär; spätere Backend-Fehler werden als Hinweise angehängt. Host-Timeout und Produktverhalten bleiben unverändert.
 
+Der Kommentar des Smoke-Einstiegs behauptet nicht mehr, P4 sei unavailable: Das vorhandene Full-Lifecycle-Skript führt bereits P4-Content-Length-/Chunked-, First-Byte- und Strict-Hostprobes aus. Der Hinweis auf die unabhängige No-CRS-Abnahme bleibt erhalten.
+
 ## Geänderte Dateien und Tests
 
 - `connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py`: begrenzter Handshake und Cleanup in einem vorhandenen Test.
+- `connector_suite/adapters/lighttpd/harness/run_patched_lifecycle_smoke.sh`: Full-Lifecycle-P4-Kommentar berichtigt; keine Verhaltensänderung.
+- `connector_suite/config/testing/active-cases.json`: Quelldigest des Smoke-Einstiegs aktualisiert.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`: Spezialisten-Quelldigest ohne zusätzliche Testauswahl aktualisiert.
 - Dieses englische/deutsche Record-Paar und die zugehörigen Indexlinks.
 
@@ -48,7 +53,8 @@ Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und bei
 | Wiederholungsschleife mit Ziel von zwanzig frischen Läufen von `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` mit altem Test | 1 | Nach Fehler in Lauf 5 beendet: Prefix gesehen, Tail fehlte; vier frühere Läufe bestanden | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
 | Gezielter Barrieretest nach letzter Änderung | 0 | 1/1 bestanden | `lighttpd-h1-20261211/tests/strict-helper-fix-final/targeted.log` |
 | Zwanzig frische vollständige Helper-Suiten nach letzter Änderung | 0 | 200/200 bestanden, null Fehler und Skips | `lighttpd-h1-20261211/tests/strict-helper-fix-final/suite-1.log` bis `suite-20.log` |
-| `update-inventory-bindings.py --check` und `update-test-archive.py --check` nach Regeneration | 0 | Aktive Bindungen unverändert; Spezialistenarchiv stimmt mit geändertem Helper-Test überein | lokale Generatorprüfungen |
+| Zwanzig frische vollständige Helper-Suiten nach Merge von Framework `bb471a78` | 0 | 200/200 bestanden, null Fehler, Skips und Warnungen auf PR-Head `b7e98ec1` | `lighttpd-h1-20261211/tests/strict-helper-postmerge/suite-1.log` bis `suite-20.log` |
+| `update-inventory-bindings.py --check` und `update-test-archive.py --check` nach Regeneration | 0 | Smoke-Quelldigest-Bindung aktualisiert; Inventar und Spezialistenarchiv entsprechen den aktuellen Quellen | lokale Generatorprüfungen |
 
 ## Sicherheitsauswirkung
 
