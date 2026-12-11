@@ -132,47 +132,57 @@ class StrictProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             errors = []
+            timeout = 10
             def run():
                 try:
-                    probe.serve(root, 2)
+                    probe.serve(root, timeout)
                 except BaseException as error:
                     errors.append(error)
             thread = threading.Thread(target=run, daemon=True)
+            deadline = time.monotonic() + timeout
             thread.start()
-            deadline = time.monotonic() + 2
-            while not (root / "ready.json").exists():
-                self.assertLess(time.monotonic(), deadline)
-                time.sleep(0.01)
-            port = json.loads((root / "ready.json").read_text())["upstream_port"]
-            with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
-                connection.sendall(b"GET /p4/barrier/strict HTTP/1.1\r\nHost: unit.test\r\n\r\n")
-                status, headers, _ = probe.read_headers(connection, deadline)
-                self.assertEqual(status, 200)
-                self.assertEqual(headers["content-length"], str(probe.ENTITY_SIZE))
-                body = bytearray()
-                while len(body) < len(probe.PREFIX):
-                    body.extend(connection.recv(len(probe.PREFIX)-len(body)))
-                self.assertEqual(body, probe.PREFIX)
-                connection.settimeout(0.05)
-                with self.assertRaises(TimeoutError):
-                    connection.recv(1)
-                probe.write_text_atomic(root, root / "release", "prefix-observed\n", "unit acknowledgement")
-                connection.settimeout(1)
-                while chunk := connection.recv(1024):
-                    body.extend(chunk)
-                self.assertEqual(body, probe.PREFIX + probe.TAIL)
-            with socket.create_connection(("127.0.0.1", port), timeout=1) as connection:
-                connection.sendall(b"GET /p4/barrier/followup HTTP/1.1\r\nHost: unit.test\r\n\r\n")
-                status, headers, _ = probe.read_headers(connection, time.monotonic()+1)
-                body = bytearray()
-                while chunk := connection.recv(1024):
-                    body.extend(chunk)
-                self.assertEqual(status, 200)
-                self.assertEqual(body, probe.FOLLOWUP)
-                self.assertEqual(headers["content-length"], str(len(probe.FOLLOWUP)))
-            thread.join(2)
-            self.assertFalse(thread.is_alive())
-            self.assertFalse(errors, errors)
+            try:
+                while not (root / "ready.json").exists():
+                    self.assertFalse(errors, errors)
+                    time.sleep(min(0.01, probe.remaining(deadline)))
+                port = json.loads((root / "ready.json").read_text())["upstream_port"]
+                with socket.create_connection(("127.0.0.1", port),
+                                              timeout=probe.remaining(deadline)) as connection:
+                    connection.sendall(b"GET /p4/barrier/strict HTTP/1.1\r\nHost: unit.test\r\n\r\n")
+                    status, headers, _ = probe.read_headers(connection, deadline)
+                    self.assertEqual(status, 200)
+                    self.assertEqual(headers["content-length"], str(probe.ENTITY_SIZE))
+                    body = probe.read_prefix(connection, deadline)
+                    self.assertEqual(body, probe.PREFIX)
+                    # Observe the published pause before checking that the backend
+                    # withholds its tail until the client's acknowledgement.
+                    while not (root / probe.PAUSED_FILE).exists():
+                        self.assertFalse(errors, errors)
+                        time.sleep(min(0.01, probe.remaining(deadline)))
+                    connection.settimeout(min(0.05, probe.remaining(deadline)))
+                    with self.assertRaises(TimeoutError):
+                        connection.recv(1)
+                    probe.acknowledge_prefix(root, deadline)
+                    probe.read_body_to_eof(connection, deadline, body, probe.ENTITY_SIZE,
+                                           "Strict fixture exceeded its declared entity")
+                    if body != probe.PREFIX + probe.TAIL:
+                        thread.join(max(0, deadline - time.monotonic()) + 1)
+                        self.assertFalse(errors, errors)
+                    self.assertEqual(body, probe.PREFIX + probe.TAIL)
+                with socket.create_connection(("127.0.0.1", port),
+                                              timeout=probe.remaining(deadline)) as connection:
+                    connection.sendall(b"GET /p4/barrier/followup HTTP/1.1\r\nHost: unit.test\r\n\r\n")
+                    status, headers, _ = probe.read_headers(connection, deadline)
+                    body = bytearray()
+                    probe.read_body_to_eof(connection, deadline, body, len(probe.FOLLOWUP),
+                                           "Strict fixture exceeded its followup entity")
+                    self.assertEqual(status, 200)
+                    self.assertEqual(body, probe.FOLLOWUP)
+                    self.assertEqual(headers["content-length"], str(len(probe.FOLLOWUP)))
+            finally:
+                thread.join(max(0, deadline - time.monotonic()) + 1)
+                self.assertFalse(thread.is_alive(), "Strict fixture thread did not terminate")
+                self.assertFalse(errors, errors)
             self.assertTrue(json.loads((root / "backend.json").read_text())["tail_sent"])
 
     def run_probe_double(self, root, *, full=False, reset=False, followup_framing=None):

@@ -2044,7 +2044,7 @@
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_writer_publishes_only_the_selected_correlated_strict_row"
       ],
       "source": "framework/connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
-      "source_sha256": "fd438e91527e62c1dd347ad31906f58f741046a59cf486c44bad583674d4afb7"
+      "source_sha256": "4aaeb79acea4f7f5aa9c678fed769bd7fbe297be331fc50615a4b1adef284a43"
     },
     {
       "contains_selected_definitions": [],

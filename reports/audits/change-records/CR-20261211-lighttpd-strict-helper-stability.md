@@ -1,0 +1,71 @@
+# Stabilize the Lighttpd Strict fixture barrier test
+
+**Language:** English | [Deutsch](CR-20261211-lighttpd-strict-helper-stability.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261211-lighttpd-strict-helper-stability |
+| UTC date | 2026-12-11 |
+| Framework base revision | `2dd0f9498c9bcd31431f84bd4a6e7d180d317527` |
+| Issue or pull request | Lighttpd H1 qualification; Framework PR to be assigned |
+
+## Motivation and problem statement
+
+The offline Strict helper suite intermittently lost the response tail. In the fifth fresh-interpreter run of the previous test, the client received only the prefix. The test gave its backend fixture two seconds for readiness, atomic file publications, acknowledgement, tail, and follow-up. Its body assertion hid the backend thread's error. A previous 20-run pass was therefore insufficient stability evidence.
+
+## Affected components and security boundaries
+
+Only `connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py` changes. The production Strict probe, patched connector, host runner, No-CRS guard, and result writer remain unchanged. This test exercises a local socket fixture and cannot qualify a patched host.
+
+## Acceptance criteria
+
+- The no-tail assertion runs after the fixture has published its paused state and before the client acknowledges it.
+- The existing production acknowledgement helper validates the pause and releases the tail.
+- Exact prefix, tail, declared length, follow-up, and backend receipt checks remain in force.
+- The fixture thread terminates within a bounded deadline on success or failure; its error is visible.
+- A targeted test and 20 fresh full helper-suite runs pass without errors or skips.
+
+## Alternatives considered
+
+Removing the no-tail check would weaken the barrier contract. Raising only one socket timeout would leave the shared two-second backend deadline and publication race. The selected test-only change gives the complete fixture a bounded ten-second budget and verifies the pause before the negative read.
+
+## Implementation decision
+
+The test uses one ten-second deadline for readiness and both exchanges, waits for `paused.json`, checks that the tail is still withheld, then calls `acknowledge_prefix()`. It uses the probe's bounded body readers, surfaces backend errors before comparing an incomplete body, and joins the fixture thread in `finally`. The runtime host timeout and product behavior are unchanged.
+
+## Changed files and tests
+
+- `connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py`: bounded handshake and cleanup in one existing test.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`: refreshed specialist source digest without selecting an additional test.
+- This English/German record and the matching index links.
+
+## Commands and results
+
+| Command | Exit code | Concise result | Run ID or approved evidence path |
+| --- | --- | --- | --- |
+| Twenty fresh `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` runs on the prior test | 1 | Run 5 failed: prefix observed, tail missing; earlier four runs passed | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
+| Targeted barrier test after the change | 0 | 1/1 passed | `lighttpd-h1-20261211/tests/strict-helper-fix/targeted.log` |
+| Twenty fresh full helper-suite runs after the change | 0 | 200/200 passed, zero errors and skips | `lighttpd-h1-20261211/tests/strict-helper-fix/suite-1.log` through `suite-20.log` |
+| `update-inventory-bindings.py --check` and `update-test-archive.py --check` after regeneration | 0 | Active bindings unchanged; specialist archive matches the changed helper test | local generator checks |
+
+## Security impact
+
+No production security remediation or validation bypass was made. The test now observes the pause boundary before claiming that the tail is withheld. The earlier failure remains an explicit diagnostic rather than a host qualification result.
+
+## Documentation and runtime evidence
+
+This paired record describes an offline socket fixture. No patched host runtime receipt or live No-CRS provenance was collected.
+
+## Checks not run
+
+The protected patched Full-Lifecycle host run cannot start here without a valid private namespace and independent live No-CRS provenance. PR CI and SonarCloud are checked on the final PR head before merge.
+
+## Limitations and residual risk
+
+Twenty green fresh runs increase confidence in the helper but do not prove that the fixture can never time out under extreme storage or scheduler delay. The ten-second bound remains finite. Canonical P1–P4 and Strict host evidence remains outstanding.
+
+## Final diff and review status
+
+The focused test diff, output logs, paired record, whitespace and Secrets results are reviewed before commit. Final PR checks and review state are verified at merge time.
