@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Stock-Lighttpd-Spool-Fehlervertrag (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.de.md)
 - [Stabilität der Lighttpd-Strict-Fixture-Barriere (2026-12-11)](CR-20261211-lighttpd-strict-helper-stability.de.md)
 
 - [Triage der Abruf-Tests, Speicherwurzel und Repository-Lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.de.md)
