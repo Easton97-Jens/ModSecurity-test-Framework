@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "df3bf2b667b10afdf828f54a46e7601b4e251718894af35056b207618c84bae3",
+  "inventory_sha256": "55f3d40bbf533388fec38f93b4402c53f74bcc5326700209619c48a993005c84",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9258,
+  "on_demand_definition_count": 9266,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5335,6 +5335,21 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
       "source_sha256": "64af26f2e0110d07b475e040e8b910b132a90b8f75b42f3c804f3fa9024422c8"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_valid_split_keeps_original_event",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_absent_counter_is_an_evidence_failure",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_present_invalid_counter_is_evidence_failure",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_missing_counter_does_not_hide_wrong_native_body_size",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_shorter_predicate_cannot_attest_inspection",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_rules_from_a_different_runtime_are_rejected",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_duplicate_completion_is_rejected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
+      "source_sha256": "1fa687407a505c163d6b870a100178eb5a27ac908b85549d519520640cbdb0c4"
     },
     {
       "contains_selected_definitions": [],
@@ -9407,6 +9422,7 @@
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_authority_precedes_identity_and_seal_validation",
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_source_hash_unknown_fields_and_missing_seal_are_independent",
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_original_wrapper_identity_and_raw_survive_without_promotion",
+        "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_new_native_operations_reopen_the_original_receipt",
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_missing_authority_and_foreign_bundle_fail_closed",
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_unknown_wrapper_identity_and_exit_types_fail",
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_nonzero_actual_exit_is_retained_as_failure",
@@ -9421,7 +9437,7 @@
         "modsecurity_connector_tests.test_nginx_native_operation_collection.NativeCollectionTests.test_pass_claim_unknown_case_and_mixed_duplicate_do_not_fall_back"
       ],
       "source": "tests/test_nginx_native_operation_collection.py",
-      "source_sha256": "a5456585c995f530613579a0c691adced67200cbbb8dca00ef4aa7f989f4add5"
+      "source_sha256": "cb3a582645e1101773ed1d77e3aa8f114d3c2e802745154228858de42df6a4a1"
     },
     {
       "contains_selected_definitions": [],
