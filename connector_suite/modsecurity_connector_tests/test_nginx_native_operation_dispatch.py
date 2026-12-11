@@ -31,10 +31,10 @@ class DispatcherTests(unittest.TestCase):
 
     def test_closed_registry_and_selection(self):
         d = self.driver
-        self.assertEqual(len(d.CONTRACTS), 42)
+        self.assertEqual(len(d.CONTRACTS), 55)
         rows = [{"case_id": key, "native_invocations": {"nginx": value}}
                 for key, value in d.CONTRACTS.items()]
-        self.assertEqual(len(d.selected_invocations(rows, list(d.CONTRACTS))), 42)
+        self.assertEqual(len(d.selected_invocations(rows, list(d.CONTRACTS))), 55)
         self.assertEqual(d.selected_invocations(rows, ["allow_without_marker"]), [])
         for missing in ([], [{"case_id": "single_request_cleanup"}]):
             with self.assertRaises(ValueError):
@@ -71,13 +71,13 @@ class DispatcherTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self.driver.selected_invocations([{"case_id": case, "native_invocations": {"nginx": changed}}], [case])
 
-    def test_exact_current_framework_registry_selects_all42(self):
+    def test_exact_current_framework_registry_selects_all(self):
         framework = Path(os.environ.get("NGINX_NATIVE_REGISTRY_FRAMEWORK_ROOT", source_path('modules/ModSecurity-test-Framework', root=ROOT)))
         catalog = framework / "tests/cases/no-crs-baseline/catalog.json"
         if not catalog.is_file():
             self.skipTest("current Framework registry checkout or explicit NGINX_NATIVE_REGISTRY_FRAMEWORK_ROOT required")
         rows = [row for row in json.loads(catalog.read_text())["cases"] if "nginx" in row.get("native_invocations", {})]
-        self.assertEqual(len(rows), 42)
+        self.assertEqual(len(rows), 55)
         self.assertEqual(set(self.driver.selected_invocations(rows, [row["case_id"] for row in rows])), set(self.driver.CONTRACTS))
 
     def test_actual_closed_command_and_fault_requirements(self):
@@ -95,8 +95,27 @@ class DispatcherTests(unittest.TestCase):
             args = d.command(case, paths, "run", identities,
                              {key: "/owned/fault.so" for key in d.FAULT_ENV.values()})
             self.assertEqual(args[args.index("--case-id") + 1], case)
-            if case not in d.RAW:
+            if case in d.RAW | d.P2_LIMITS:
+                self.assertNotIn("--projection-parent", args)
+            else:
                 self.assertIn("--projection-parent", args)
+
+    def test_limit_commands_use_their_own_runner_and_projection_contract(self):
+        driver = self.driver
+        paths = dict(prefix=Path("/native"), framework=Path("/framework"),
+                     output=Path("/owned/out"), projection=Path("/owned/projection"))
+        identities = {key: "a" * 40 for key in ("parent_sha", "framework_sha", "mrts_sha")}
+        families = ((driver.HEADER_LIMITS, "run-nginx-h1-header-limit-cases.py", True),
+                    (driver.P2_LIMITS, "run-nginx-p2-limit-cases.py", False))
+        for cases, script, projection_required in families:
+            for case in cases:
+                with self.subTest(case=case):
+                    arguments = driver.command(case, paths, "run", identities, {})
+                    self.assertEqual(Path(arguments[1]).name, script)
+                    self.assertEqual(arguments[arguments.index("--framework-root") + 1], "/framework")
+                    self.assertEqual(arguments[arguments.index("--case-id") + 1], case)
+                    self.assertEqual("--projection-parent" in arguments, projection_required)
+                    self.assertNotIn("--fault-library", arguments)
 
     def test_source_preserves_bytes_and_never_passes(self):
         s = self.source
