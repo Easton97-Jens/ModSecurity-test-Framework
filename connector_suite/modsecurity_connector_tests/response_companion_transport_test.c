@@ -1006,6 +1006,7 @@ static void setup_mock_transport(msconnector_response_companion_transport *trans
     assert(msconnector_response_companion_transport_start(transport, &error));
 }
 
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
 static void run_native_limit_result_test(int variant)
 {
     static const char handle[] =
@@ -1060,6 +1061,7 @@ static void run_native_limit_result_test(int variant)
     TEST_REQUIRE(pthread_mutex_destroy(&backend.lock) == 0);
     TEST_REQUIRE(rmdir(directory) == 0);
 }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
 
 static void run_precommit_outcome_release_mismatch_test(void)
 {
@@ -2149,9 +2151,11 @@ int main(void)
     msconnector_runtime_destroy(&runtime);
     assert_metadata_only_events(event_path);
     run_explicit_backend_contract_test();
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
     for (int variant = 0; variant <= 5; ++variant) {
         run_native_limit_result_test(variant);
     }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
     run_precommit_outcome_release_mismatch_test();
     run_response_header_wire_capacity_test();
     run_response_header_count_contract_test();

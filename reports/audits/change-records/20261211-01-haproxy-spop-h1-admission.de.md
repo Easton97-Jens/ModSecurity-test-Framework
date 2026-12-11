@@ -67,9 +67,9 @@ Native-Owner-Konvertierung und P2-Ereignisse.
 prüfen die Protokollgrenze einschließlich Reject und doppelter oder
 widersprüchlicher Outcomes. Die Transport-Fixture verwendet eine explizite,
 begrenzte `uint16_t`-Konvertierung für ihre Headeranzahl null oder eins.
-Die neuen v3-Client-Mutationsaustausche werden nur gegen Parent-MRC1-v3
-kompiliert; die vorhandenen v2-Clienttests bleiben für Framework-CI gegen
-den Parent-Master aktiv.
+Die neuen v3-Client- und Transport-Mutationsaustausche werden nur gegen
+Parent-MRC1-v3 kompiliert; die vorhandenen v2-Tests bleiben für Framework-CI
+gegen den Parent-Master aktiv.
 Der Versionsprüfer des benannten Lifecycles initialisiert nun eine
 ModSecurity-Instanz, fragt sie über die deklarierte C-API ab und gibt sie
 immer wieder frei.
@@ -108,7 +108,7 @@ Python 3.15.2, expliziten Parent-/Framework-Wurzeln und einem kurzen externen
 | `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 Tests nach den Cleanup-, Reject-Provenienz- und nativen Versionsprüfer-Regressionen bestanden. | `chat05-continuation-20261211` |
 | `python3 -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
 | `response_companion_client_test_v2` und `_v3` | 0 | Client-Protokolltests gegen Parent-v2 und Kandidat-v3 bestanden; C17 mit `-Wall -Wextra -Werror -Wconversion`. | `chat05-continuation-20261211/c-tests` |
-| `response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
+| `response_companion_transport_test` | 0 | Transport-Protokolltest vor dem Versionsguard bestanden; die geschützte Quelle besteht strenge C17-Syntaxprüfungen gegen Parent-v2 und -v3. | `chat05-continuation-20261211/c-tests` |
 | `msc_init → msc_who_am_i(instance) → msc_cleanup` | 0 | Exakte manifestgebundene native Bibliothek lieferte ModSecurity v3.0.17 und gab die Instanz frei. | `h1-dec11-04` |
 
 | `update-inventory-bindings.py --apply` und `--check` | 0 | Vier geänderte Quelldigests aktualisiert; anschließender Check verifiziert. | `chat05-continuation-20261211` |

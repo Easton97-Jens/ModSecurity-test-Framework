@@ -62,8 +62,9 @@ events. `response_companion_client_test.c` and
 `response_companion_transport_test.c` cover the protocol boundary, including
 Reject and duplicate/contradictory outcomes. The transport fixture uses an
 explicit bounded `uint16_t` conversion for its zero-or-one header count.
-The new v3 client mutation exchanges compile only against Parent MRC1 v3;
-existing v2 client tests remain active for Framework CI against Parent master.
+The new v3 client and transport mutation exchanges compile only against
+Parent MRC1 v3; existing v2 tests remain active for Framework CI against
+Parent master.
 The named lifecycle version probe now initializes a ModSecurity instance,
 queries it through the declared C API and always releases the instance.
 
@@ -97,7 +98,7 @@ Task evidence is retained under the approved external task root.
 | `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 tests passed after cleanup, Reject provenance and native version probe regressions. | `chat05-continuation-20261211` |
 | `python3 -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 tests passed after updating three stale source-shape assertions. | `chat05-continuation-20261211` |
 | `response_companion_client_test_v2` and `_v3` | 0 | Client protocol tests passed against Parent v2 and candidate v3; C17 with `-Wall -Wextra -Werror -Wconversion`. | `chat05-continuation-20261211/c-tests` |
-| `response_companion_transport_test` | 0 | Transport protocol test passed after the explicit header-count conversion; same strict C flags. | `chat05-continuation-20261211/c-tests` |
+| `response_companion_transport_test` | 0 | Transport protocol test passed before the version guard; the guarded source passes strict C17 syntax checks against Parent v2 and v3. | `chat05-continuation-20261211/c-tests` |
 | `msc_init → msc_who_am_i(instance) → msc_cleanup` | 0 | Exact manifest-hashed native library returned ModSecurity v3.0.17 and cleaned up. | `h1-dec11-04` |
 
 | `update-inventory-bindings.py --apply` and `--check` | 0 | Four changed source digests refreshed; subsequent check verified. | `chat05-continuation-20261211` |
