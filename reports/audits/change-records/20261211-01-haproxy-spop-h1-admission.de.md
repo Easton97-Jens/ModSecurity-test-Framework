@@ -67,6 +67,9 @@ Native-Owner-Konvertierung und P2-Ereignisse.
 prüfen die Protokollgrenze einschließlich Reject und doppelter oder
 widersprüchlicher Outcomes. Die Transport-Fixture verwendet eine explizite,
 begrenzte `uint16_t`-Konvertierung für ihre Headeranzahl null oder eins.
+Die neuen v3-Client-Mutationsaustausche werden nur gegen Parent-MRC1-v3
+kompiliert; die vorhandenen v2-Clienttests bleiben für Framework-CI gegen
+den Parent-Master aktiv.
 
 Der echte P1-Hostlauf `h1-dec11-02` zeigte vor der Zulassung zwei native
 Cleanup-Zeilen: Ziel mit leerer ID und Folgeanfrage mit gebundener ID. Die
@@ -75,20 +78,26 @@ und verwirft fehlende, zusätzliche oder widersprüchliche Ereignisse. Dieser
 fehlgeschlagene Lauf wird nicht als PASS gezählt. Inventar-Digests, verkleinerte
 Unused-Imports-Baseline und das generierte Testarchiv wurden durch ihre
 Repository-Werkzeuge an die geänderten Framework-Quellen angepasst.
+Der anschließende Hostlauf `h1-dec11-03` erreichte Reject und deckte eine
+erfundene Common-BODY_LIMIT-JSON-Erwartung auf. Der saubere terminale Pfad
+liefert ein gebundenes P4/403-Owner-EOS und einen typisierten nativen
+Host-Abort ohne OUTCOME-Zeile. Die Zulassung prüft nun diese Originalbelege
+und projiziert P2-Request-Zähler nicht als P4-Response-Ereignisse. Dieser
+fehlgeschlagene Lauf zählt nicht als PASS.
 
 ## Befehle und Ergebnisse
 
 Der Hauptagent führte diese Befehle im isolierten Kandidatenkontext mit
 Python 3.15.2, expliziten Parent-/Framework-Wurzeln und einem kurzen externen
 `TMPDIR` aus. Die zulässige Task-Evidenzwurzel ist
-`/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211`.
+`chat05-continuation-20261211`.
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
-| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_observer connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_admission connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_dispatch connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 69 Tests nach der Cleanup-Regression im gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
-| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
-| `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_client_test` | 0 | Client-Protokolltests bestanden; als C17 mit `-Wall -Wextra -Werror -Wconversion` gebaut. | `chat05-continuation-20261211/c-tests` |
-| `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
+| `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 Tests nach den Cleanup- und Reject-Provenienz-Regressionen im gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
+| `python3 -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
+| `response_companion_client_test_v2` und `_v3` | 0 | Client-Protokolltests gegen Parent-v2 und Kandidat-v3 bestanden; C17 mit `-Wall -Wextra -Werror -Wconversion`. | `chat05-continuation-20261211/c-tests` |
+| `response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
 
 | `update-inventory-bindings.py --apply` und `--check` | 0 | Vier geänderte Quelldigests aktualisiert; anschließender Check verifiziert. | `chat05-continuation-20261211` |
 | `update-test-archive.py` und `--check` | 0 | Generiertes Spezialistenarchiv aktualisiert und verifiziert. | `chat05-continuation-20261211` |
@@ -107,12 +116,13 @@ Die englischen/deutschen H1-Observer-Dokumente beschreiben sieben
 Originalfälle, acht kanonische Pflichten, Strict/Reject und
 Zulassungsvoraussetzungen. Sie stellen klar, dass bestandene Unit-Tests und
 native Kompilierung keinen Hostbeleg zulassen. Für diesen Framework-Kandidaten
-wurde keine neue native Host- oder Lifecycle-Qualifikationsevidenz erhoben;
-die kanonische Übernahme bleibt offen.
+lieferten die Hostversuche `h1-dec11-02` und `h1-dec11-03` diagnostische
+Originale, bestanden aber die Zulassung nicht. Ein qualifizierter Hostbeleg
+oder Retention-Receipt wurde noch nicht übernommen.
 
 ## Nicht ausgeführte Prüfungen
 
-Vollständige Repository-Dokumentations-/Linkgates, CI der aktuellen Revision und SonarQubeCloud-Quality-Gates stehen aus. Native Hostausführung und Zulassung der aufbewahrten Originale benötigen committete passende Produktartefakte. Die fokussierten EN/DE-Paar-, Change-Record-Struktur- und Staged-Whitespace-Prüfungen bestanden; der Secrets-Scan des Hauptagenten bestand vor dem Recordreview.
+Das vollständige Repository-Dokumentations-/Linkgate bestand. CI der aktuellen Revision und SonarQubeCloud-Quality-Gates stehen aus. Ein frischer benannter Hostlauf und die Zulassung der aufbewahrten Originale benötigen committete passende Artefakte. Die fokussierten EN/DE-Paar- und Staged-Whitespace-Prüfungen bestanden; der Secrets-Scan des Hauptagenten bestand vor dem Recordreview.
 
 ## Einschränkungen und Restrisiko
 

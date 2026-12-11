@@ -401,21 +401,6 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
         require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
                 "unobserved Strict outcome cannot substitute its native action")
     else:
-        limits = [row for row in decisions if row.get("message_id") == "MSCONN_EVENT_BODY_LIMIT"]
-        require(len(limits) == 1 and limits[0].get("transaction_id") == target,
-                "one original target native body-limit event required")
-        limit = limits[0]
-        required = {"connector": "haproxy", "status": "blocked", "requested_action": "deny",
-                    "http_status": 403, "body_limit_outcome": "reject",
-                    # The final Common JSONL protocol view sets this typed cause.
-                    "reason": "response_body_limit_exceeded",
-                    "body_bytes_seen": len(REJECT_RESPONSE),
-                    "body_bytes_inspected": len(REJECT_RESPONSE)}
-        require(all(type(limit.get(key)) is type(value) and limit.get(key) == value
-                    for key, value in required.items())
-                and (type(limit.get("phase")) is int and limit["phase"] == 4
-                     or limit.get("phase") == "response_body"),
-                "native Reject cause, outcome or original offered-byte counts mismatch")
         marker = "response-companion phase-4 native body-limit intervention;"
         actions = re.findall(re.escape(marker) + r" transaction_id=([^ \r\n]+) requested=([^ \r\n]+)"
                              r" host_action=([^ \r\n]+) body_limit=([01])(?=\r?\n|$)", native)
@@ -432,6 +417,8 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
     expected = {(selected["followup"]["spop_transaction_id"], "4", "0", "200", "0")}
     if case == "phase4_strict":
         expected.add((target, "4", "1100301", "403", "1"))
+    else:
+        expected.add((target, "4", "0", "403", "1"))
     require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == len(expected)
             and set(eos) == expected, "foreign/duplicate original terminal EOS decision")
 
@@ -525,8 +512,6 @@ def validate_original_decision_taxonomy(case, decisions):
             expected = ("MSCONN_EVENT_RESPONSE_BLOCKED", "phase3_intervention")
         elif case == "phase4_safe" and phase == "response_body":
             expected = ("MSCONN_EVENT_PHASE4_LATE_INTERVENTION", "phase4_intervention")
-        elif case == "phase4_reject" and (type(phase) is int and phase == 4 or phase == "response_body"):
-            expected = ("MSCONN_EVENT_BODY_LIMIT", "body_limit")
         else:
             require(False, "foreign/technical native decision kind")
         require((row.get("message_id"), row.get("event")) == expected,
@@ -561,7 +546,7 @@ def validate_case(case, run_id, raw, *, case_root):
     validate_process_identity(roles)
     require(upstream.get("driver_error") is None and len(access) == 3,
             "upstream error or incomplete native H1 access")
-    expected_decisions = 2 if case in ("phase4_off", "phase4_strict") else 3
+    expected_decisions = 2 if case in ("phase4_off", *TERMINAL_CASES) else 3
     require(len(decisions) == expected_decisions
             and all(row.get("event") in (None, "phase3_intervention", "phase4_intervention", "body_limit")
                     and row.get("status") in (None, "", "ok", "blocked")

@@ -74,6 +74,12 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
             self.assertEqual(strict["native_event_fields"], [])
             self.assertIs(strict["verified_evidence_fields"]["native_terminal_action"], True)
             self.assertTrue(strict["verified_evidence_origins"]["native_terminal_action"]["artifact"].endswith("native.log"))
+            reject = result["canonical_cases"]["phase4_body_reject"]
+            self.assertEqual(reject["native_event_fields"], [])
+            self.assertEqual(reject["native_event_origins"], {})
+            self.assertEqual(reject["native_semantics"]["body_limit_outcome"], "reject")
+            self.assertTrue(reject["verified_evidence_origins"]["engine_reject_limit"]["artifact"].endswith("native.log"))
+            self.assertTrue(reject["verified_evidence_origins"]["reject_owner_eos"]["artifact"].endswith("agent.log"))
             self.assertIs(result["measured_obligations"]["phase4_safe_same_transaction_companion_join"]
                           ["first_byte_before_eos"], True)
             self.assertNotIn("first_byte_before_eos", result["pending_obligations"])
@@ -116,6 +122,28 @@ class H1ReceiptAdmissionTests(unittest.TestCase):
                     sha = self.seal(root, receipt, {**originals, case: {**raw, **changes}})
                     with self.subTest(case=case, changed=list(changes)), self.assertRaises(ValueError):
                         self.admit(root, ids, selected, sha)
+
+    def test_resealed_reject_requires_original_owner_and_typed_host_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ids, selected, receipt, originals = self.make_originals(root)
+            raw = originals["phase4_reject"]
+            target_eos = next(line for line in raw["agent.log"].splitlines(keepends=True)
+                              if b"event=owner_eos" in line and b"status=403" in line)
+            invented = {"transaction_id": "00000001-0000-4000-8000-000000000001",
+                        "connector": "haproxy", "phase": "response_body", "status": "blocked",
+                        "message_id": "MSCONN_EVENT_BODY_LIMIT", "event": "body_limit"}
+            controls = [
+                {"agent.log": raw["agent.log"].replace(target_eos, b"")},
+                {"agent.log": raw["agent.log"].replace(target_eos,
+                    target_eos.replace(b"status=403", b"status=200"))},
+                {"native.log": raw["native.log"].replace(b"body_limit=1", b"body_limit=0")},
+                {"decision.jsonl": raw["decision.jsonl"] + encoded(invented)},
+            ]
+            for index, changes in enumerate(controls):
+                sha = self.seal(root, receipt, {**originals, "phase4_reject": {**raw, **changes}})
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    self.admit(root, ids, selected, sha)
 
     def test_resealed_off_terminal_host_action_cannot_be_admitted(self):
         with tempfile.TemporaryDirectory() as directory:

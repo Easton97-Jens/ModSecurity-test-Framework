@@ -1319,7 +1319,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/response_companion_client_test.c",
       "source": "tests/response_companion_client_test.c",
-      "source_sha256": "45450e59e5c54a486a484c072ee0abc94bcab9eb739df1e74b30d5baaf0dfef3"
+      "source_sha256": "2cadcc51a48fb1737fbe8a67fa22336b226ae68139aebe2669cfff2db8bee879"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/response_companion_transport_test.c",
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9255,
+  "on_demand_definition_count": 9256,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6807,6 +6807,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_valid_originals_preserve_measured_and_missing_obligations",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_alternate_native_contract_is_closed_and_requires_every_original_dimension",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_terminal_wire_or_missing_native_action_cannot_be_imported",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_reject_requires_original_owner_and_typed_host_action",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_off_terminal_host_action_cannot_be_admitted",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_off_mode_cannot_borrow_safe_outcome_or_another_followup_connection",
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_request_denial_without_matching_engine_or_upstream_absence_fails",
@@ -6816,7 +6817,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_admission.H1ReceiptAdmissionTests.test_resealed_source_mismatch_and_changed_original_hash_fail"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_admission.py",
-      "source_sha256": "7b5c8b5eab72c9818059a1a58a3237bd9f90cb379a8d7113f4057a00c146395b"
+      "source_sha256": "5361d5d1ff020c57148880a8de2c304f5dd2c294ef4434b7889442d0d79afdbf"
     },
     {
       "contains_selected_definitions": [],
@@ -6839,7 +6840,7 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_terminal_cases_reopen_action_wire_owner_and_fresh_followup",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_terminal_case_requires_original_native_action_and_unfinished_wire",
-        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_reject_requires_typed_original_limit_outcome_counters_and_native_action",
+        "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_reject_requires_exact_owner_eos_and_typed_native_action",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_strict_requires_a_closed_single_native_intervention_set",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_terminal_observation_cannot_borrow_a_connection_or_peer_terminal",
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1ObserverProofTests.test_off_proves_owner_deny_without_terminal_host_action",
@@ -6887,7 +6888,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_explicit_reject_target_uses_the_same_observation_only_boundary"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
-      "source_sha256": "189953d16bc7624bd0e3020cf42e95da2cb64bb2e552d3f0ccc0810a8d3fde04"
+      "source_sha256": "7b9d616edf24ac81ff4e7c083a08b24f855d576be97faa1447f11e182f74e26a"
     },
     {
       "contains_selected_definitions": [],

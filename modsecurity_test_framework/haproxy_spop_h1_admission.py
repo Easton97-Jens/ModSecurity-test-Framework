@@ -81,7 +81,8 @@ CASE_EVIDENCE_FILES = {
     "phase4_safe": {**RESPONSE_EVIDENCE_FILES, "safe_eos_decision": "decision.jsonl",
                     "first_byte_barrier": "upstream.json", "complete_client_entity": "response-0.bin"},
     "phase4_strict": {**TERMINAL_EVIDENCE_FILES, "strict_owner_eos": "agent.log"},
-    "phase4_reject": {**TERMINAL_EVIDENCE_FILES, "engine_reject_limit": "decision.jsonl"},
+    "phase4_reject": {**TERMINAL_EVIDENCE_FILES, "engine_reject_limit": "native.log",
+                      "reject_owner_eos": "agent.log"},
 }
 VALIDATED_NATIVE_SEMANTIC_KEYS = {
     "phase1": ("http_status",), "phase2": ("http_status",),
@@ -117,7 +118,9 @@ def _original_native_fields(observer, root, case_id, transaction):
     case, _, _, rule = CANONICAL_CASES[case_id]
     raw = observer.evidence._regular_bytes(Path(root) / case / "decision.jsonl")
     rows = observer.evidence._rows(raw)
-    candidates = [] if case_id == "allow_without_marker" else [
+    # Terminal actions are verified in the bound host and owner logs. Their P2
+    # request rows cannot be projected as a P4 native response event.
+    candidates = [] if case_id == "allow_without_marker" or case in TERMINAL_CASES else [
         row for row in rows if row.get("transaction_id") == transaction
         and (rule is None or str(row.get("rule_id")) == str(rule))]
     fields = sorted(set().union(*(set(row) for row in candidates))) if candidates else []

@@ -404,6 +404,7 @@ static void test_exchange_uses_one_deadline(const char *path)
     assert(msconnector_response_companion_client_close(&client, &error));
 }
 
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
 /* Exercise original RESULT frames through the public EOS exchange.  These
  * cases distinguish an authenticated native limit from ordinary rule denies
  * and prove that malformed policy metadata retires the stream. */
@@ -492,6 +493,7 @@ static void test_native_limit_result(unsigned char operation, int variant)
     msconnector_response_companion_result_destroy(&result);
     TEST_REQUIRE(close(sockets[1]) == 0);
 }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
 
 int main(void)
 {
@@ -557,6 +559,7 @@ int main(void)
     test_exchange_uses_one_deadline(path);
     stop_server(&server, path);
     TEST_REQUIRE(rmdir(directory) == 0);
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
     static const unsigned char limit_operations[] = {
         TEST_RESPONSE_EOS, TEST_OUTCOME, TEST_RESPONSE_HEADERS
     };
@@ -565,6 +568,7 @@ int main(void)
             test_native_limit_result(limit_operations[operation], variant);
         }
     }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
     puts("response companion client tests: PASS");
     return 0;
 }

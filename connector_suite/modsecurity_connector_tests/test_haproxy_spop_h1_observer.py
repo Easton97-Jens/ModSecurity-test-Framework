@@ -87,17 +87,12 @@ class H1ObserverProofTests(unittest.TestCase):
                         action = "log_only" if case == "phase4_safe" else "abort_connection"
                         native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action={action}")
                 elif case == "phase4_reject":
-                    decision = {"transaction_id": transaction, "connector": "haproxy", "phase": "response_body",
-                                "http_status": 403, "status": "blocked", "requested_action": "deny", "rule_id": 0,
-                                "message_id": "MSCONN_EVENT_BODY_LIMIT", "event": "body_limit",
-                                "reason": "response_body_limit_exceeded", "body_limit_outcome": "reject",
-                                "body_bytes_seen": len(PROOF.REJECT_RESPONSE),
-                                "body_bytes_inspected": len(PROOF.REJECT_RESPONSE)}
+                    agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=403 disruptive=1")
                     native.append(f"modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id={htx} requested=deny host_action=abort_connection body_limit=1")
                 else:
                     decision.update(actual_action="deny", original_http_status=200, visible_http_status=403,
                                     headers_sent=False, response_committed=False, transport_result="http_status")
-                if case not in ("phase4_off", "phase4_strict"):
+                if case not in ("phase4_off", "phase4_strict", "phase4_reject"):
                     decisions.append(decision)
             elif not early:
                 agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=200 disruptive=0")
@@ -165,50 +160,54 @@ class H1ObserverProofTests(unittest.TestCase):
                 client["requests"][0]["response_sha256"] = PROOF.digest(wire)
                 client["requests"][0]["terminal_observation"]["response_sha256"] = PROOF.digest(wire)
                 controls = [{"response-0.bin": wire, "client.json": encoded(client)},
-                            {"native.log": raw["native.log"].replace(b"abort_connection", b"log_only")}
-                            if case == "phase4_strict" else
-                            {"decision.jsonl": raw["decision.jsonl"].replace(b"MSCONN_EVENT_BODY_LIMIT", b"unrelated")},
+                            {"native.log": raw["native.log"].replace(b"abort_connection", b"log_only")},
                             {"native.log": raw["native.log"] + b'{"event":"connector_error"}\n'}]
                 for index, changed in enumerate(controls):
                     with self.subTest(case=case, control=index), self.assertRaises(ValueError):
                         PROOF.validate_case(case, run, {**raw, **changed}, case_root=root)
 
-    def test_reject_requires_typed_original_limit_outcome_counters_and_native_action(self):
+    def test_reject_requires_exact_owner_eos_and_typed_native_action(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "phase4_reject"
             run, raw = self.fixture("phase4_reject", root)
             rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
-            limit_index = next(index for index, row in enumerate(rows)
-                               if row.get("message_id") == "MSCONN_EVENT_BODY_LIMIT")
-            controls = []
-            for key, value in (("reason", "unrelated"), ("reason", ""),
-                               ("body_limit_outcome", "partial"), ("body_limit_outcome", "none"),
-                               ("body_bytes_seen", 0), ("body_bytes_inspected", 0),
-                               ("body_bytes_seen", True), ("body_bytes_inspected", True),
-                               ("body_bytes_seen", len(PROOF.REJECT_RESPONSE) + 1),
-                               ("body_bytes_inspected", len(PROOF.REJECT_RESPONSE) - 1),
-                               ("transaction_id", rows[-1]["transaction_id"]),
-                               ("phase", True), ("phase", 2), ("http_status", 200),
-                               ("status", "error"), ("rule_id", 1100301),
-                               ("event", "connector_error"), ("error_code", "native_error")):
+            self.assertEqual(len(rows), 2)
+            self.assertTrue(all(row["phase"] == 2 and row["status"] == "ok" for row in rows))
+            target_eos = next(line for line in raw["agent.log"].splitlines(keepends=True)
+                              if b"event=owner_eos" in line and b"status=403" in line)
+            controls = [{"agent.log": raw["agent.log"].replace(target_eos, b"")},
+                        {"agent.log": raw["agent.log"] + target_eos}]
+            for old, new in ((rows[0]["transaction_id"].encode(), rows[1]["transaction_id"].encode()),
+                             (b"phase=4", b"phase=2"), (b"rule_id=0", b"rule_id=1100301"),
+                             (b"status=403", b"status=200"), (b"disruptive=1", b"disruptive=0")):
+                controls.append({"agent.log": raw["agent.log"].replace(target_eos, target_eos.replace(old, new))})
+            for key, value in (("phase", 4), ("status", "error"),
+                               ("error_code", "native_error"), ("eos_seen", False)):
                 changed = [dict(row) for row in rows]
-                changed[limit_index][key] = value
+                changed[0][key] = value
                 controls.append({"decision.jsonl": jsonl(changed)})
-            for key in ("reason", "body_limit_outcome", "body_bytes_seen", "body_bytes_inspected"):
-                changed = [dict(row) for row in rows]
-                del changed[limit_index][key]
-                controls.append({"decision.jsonl": jsonl(changed)})
+            invented = {"transaction_id": rows[0]["transaction_id"], "connector": "haproxy",
+                        "phase": "response_body", "http_status": 403, "status": "blocked",
+                        "requested_action": "deny", "rule_id": 0,
+                        "message_id": "MSCONN_EVENT_BODY_LIMIT", "event": "body_limit",
+                        "reason": "response_body_limit_exceeded", "body_limit_outcome": "reject"}
+            controls.append({"decision.jsonl": jsonl(rows + [invented])})
             action = next(line for line in raw["native.log"].splitlines(keepends=True)
                           if b"native body-limit intervention;" in line)
-            for extra in (action, action.replace(b"abort_connection", b"log_only"),
-                          action.replace(b"haproxy-htx-1", b"haproxy-htx-2"),
-                          action.replace(b"body_limit=1", b"body_limit=0")):
-                controls.append({"native.log": raw["native.log"] + extra})
-            controls.append({"native.log": raw["native.log"] +
-                b'{"message_id":"MSCONN_EVENT_CONNECTOR_ERROR","status":"blocked"}\n'})
-            controls.extend([{"native.log": raw["native.log"].replace(action, b"")},
-                {"native.log": raw["native.log"].replace(b"body_limit=1", b"body_limit=0")},
-                {"native.log": raw["native.log"] + b"modsecurity-htx: fail-closed postcommit response-companion body; transaction_id=haproxy-htx-1\n"}])
+            for old, new in ((b"abort_connection", b"log_only"),
+                             (b"haproxy-htx-1", b"haproxy-htx-2"),
+                             (b"body_limit=1", b"body_limit=0"),
+                             (b"requested=deny", b"requested=allow")):
+                changed_action = action.replace(old, new)
+                controls.extend(({"native.log": raw["native.log"].replace(action, changed_action)},
+                                 {"native.log": raw["native.log"] + changed_action}))
+            controls.extend([
+                {"native.log": raw["native.log"] + action},
+                {"native.log": raw["native.log"].replace(action, b"")},
+                {"native.log": raw["native.log"] +
+                    b'{"message_id":"MSCONN_EVENT_CONNECTOR_ERROR","status":"blocked"}\n'},
+                {"native.log": raw["native.log"] +
+                    b"modsecurity-htx: fail-closed postcommit response-companion body; transaction_id=haproxy-htx-1\n"}])
             for index, changed in enumerate(controls):
                 with self.subTest(control=index), self.assertRaises(ValueError):
                     PROOF.validate_case("phase4_reject", run, {**raw, **changed}, case_root=root)
