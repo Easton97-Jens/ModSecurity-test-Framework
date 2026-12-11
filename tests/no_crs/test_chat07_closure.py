@@ -152,16 +152,18 @@ class Chat07ClosureTest(unittest.TestCase):
             closure.read_artifact_bytes(self.root, path.name, digest)
         oversized = b"x" * (closure.MAX_ARTIFACT_BYTES + 1)
         path.write_bytes(oversized)
+        oversized_digest = hashlib.sha256(oversized).hexdigest()
         with self.assertRaisesRegex(closure.ClosureError, "size or SHA-256"):
-            closure.read_artifact_bytes(self.root, path.name, hashlib.sha256(oversized).hexdigest())
+            closure.read_artifact_bytes(self.root, path.name, oversized_digest)
 
     def test_json_artifact_rejects_duplicate_properties_and_nonfinite_constants(self) -> None:
         for raw in (b'{"exit":0,"exit":2}', b'{"exit":NaN}',
                     b'{"exit":Infinity}', b'{"exit":-Infinity}'):
             with self.subTest(raw=raw):
                 (self.root / "invalid.json").write_bytes(raw)
+                digest = hashlib.sha256(raw).hexdigest()
                 with self.assertRaises(closure.ClosureError):
-                    closure.read_artifact(self.root, "invalid.json", hashlib.sha256(raw).hexdigest())
+                    closure.read_artifact(self.root, "invalid.json", digest)
 
     def cleanup_events(self) -> list[dict]:
         common = {"connector": "traefik", "integration_mode": "native-traefik-middleware",
@@ -183,6 +185,289 @@ class Chat07ClosureTest(unittest.TestCase):
         raw = b"".join(json.dumps(event).encode() + b"\n" for event in events)
         (self.root / "native-events.jsonl").write_bytes(raw)
         return {"path": "native-events.jsonl", "sha256": hashlib.sha256(raw).hexdigest()}
+
+    def write_client_artifacts(self, source: dict | None = None,
+                               manifest_changes: dict | None = None,
+                               events: list[dict] | None = None) -> dict:
+        self.identity["mode"] = "safe"
+        run_id = self.row["run_id"]
+        observation = {
+            "case_id": "allow_without_marker", "actual_status": 200,
+            "status": "PASS", "live_executed": True, "run_id": run_id,
+            "source_revision": self.pins["parent_sha"],
+            "integration_mode": "native-traefik-middleware",
+            "evidence_type": "traefik_http_client_probe",
+            "request_id": "native-allow", "transaction_id": "native-allow",
+        }
+        if source is None:
+            source = {
+                "schema_version": 1, "connector": "traefik", "run_id": run_id,
+                "connector_commit": self.pins["parent_sha"], "status": "PASS",
+                "stage_exit_code": 0, "started": True, "requests_sent": True,
+                "executed_request_count": 1,
+                "executed_request_observations": [observation],
+                "cases": [{
+                    **copy.deepcopy(observation), "expected_status": 200,
+                    "http_status": 200, "visible_http_status": 200, "original_http_status": 200,
+                    "transport_result": "http_status", "source_status": "PASS",
+                    "promotion_allowed": True, "response_committed": True,
+                    "headers_sent": True, "body_started": True, "late_intervention": False,
+                    "connection_aborted": False,
+                }],
+                "hostruntime_observations": {
+                    "run_id": run_id, "source_revision": self.pins["parent_sha"],
+                    "framework_revision": self.pins["framework_sha"],
+                    "integration_mode": "native-traefik-middleware",
+                    "host_profile": "native-middleware",
+                    "selection_profile": "traefik_native_h1_v1", "phase4_mode": "safe",
+                    "transport_protocol": "http1", "artifact_profile": "full_lifecycle",
+                },
+            }
+        raw = json.dumps(source).encode()
+        (self.root / "source.json").write_bytes(raw)
+        source_ref = {"path": "source.json", "sha256": hashlib.sha256(raw).hexdigest(),
+                      "state": "produced"}
+        if events is None:
+            events = self.cleanup_events()
+            for record in events[:-1]:
+                phase = record["phase"]
+                record.update({
+                    "original_http_status": 200 if phase >= 3 else 0,
+                    "visible_http_status": 200 if phase >= 3 else 0,
+                    "http_status": 0, "late_intervention": False,
+                    "response_committed": phase == 4, "headers_sent": phase == 4,
+                    "body_started": phase == 4, "eos_seen": phase in (2, 4),
+                })
+            events[-1].update({
+                "visible_http_status": 200, "original_http_status": 200, "http_status": 0,
+                "response_committed": True, "headers_sent": True, "body_started": True,
+                "eos_seen": True, "late_intervention": False, "fallback_used": False,
+            })
+        event_ref = {**self.write_cleanup_events(events), "state": "produced"}
+        rules = b"SecRuleEngine On\n"
+        (self.root / "rules.conf").write_bytes(rules)
+        self.row["ruleset_sha256"] = hashlib.sha256(rules).hexdigest()
+        manifest = {
+            "schema_version": 1, "connector": "traefik", "run_id": run_id,
+            "status": "PASS", "artifact_profile": "full_lifecycle",
+            "host_profile": "native-middleware",
+            "integration_mode": "native-traefik-middleware",
+            "selection_profile": "traefik_native_h1_v1", "ruleset": "no-crs-baseline",
+            "connector_commit": self.pins["parent_sha"],
+            "connector_commit_at_finalize": self.pins["parent_sha"],
+            "framework_commit": self.pins["framework_sha"],
+            "framework_commit_at_finalize": self.pins["framework_sha"],
+            "connector_worktree_clean": True, "framework_worktree_clean": True,
+            "provenance_required": True, "cases": ["allow_without_marker"],
+            "rules": ["rules.conf"],
+            "executed_targets": ["full-lifecycle-traefik-native"],
+            "artifacts": {
+                "source_result_0": source_ref, "events": event_ref,
+                "rules": {"path": "rules.conf", "sha256": self.row["ruleset_sha256"],
+                          "state": "produced"},
+            },
+            **(manifest_changes or {}),
+        }
+        raw = json.dumps(manifest).encode()
+        (self.root / "manifest.json").write_bytes(raw)
+        return {
+            "schema_version": 2, "identity": self.identity, "pins": self.pins,
+            "run_id": run_id, "ruleset_sha256": self.row["ruleset_sha256"],
+            "producer_case_id": "allow_without_marker", "kind": "client", "status": "PASS",
+            "observed": True, "validated": True, "condition": None,
+            "artifacts": {"manifest": {"path": "manifest.json",
+                                       "sha256": hashlib.sha256(raw).hexdigest()}},
+        }
+
+    def validate_client_receipt(self, receipt: dict) -> None:
+        closure.validate_receipt(receipt, self.row, receipt["kind"], self.pins,
+                                 self.obligation, self.root)
+
+    def test_native_allow_client_checks_producer_artifacts_without_closing_other_proofs(self) -> None:
+        receipt = self.write_client_artifacts()
+        self.validate_client_receipt(receipt)
+        # Other proof dimensions and the real unresolved registry are unaffected.
+        self.assertEqual(self.result()["status"], "BLOCKED")
+        (self.root / "source.json").write_bytes(b"{}")
+        with self.assertRaisesRegex(closure.ClosureError, "SHA-256"):
+            self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_stale_dirty_and_wrong_profile_manifest(self) -> None:
+        for name, value in (
+                ("connector_commit_at_finalize", "e" * 40),
+                ("framework_commit", "e" * 40), ("connector_worktree_clean", False),
+                ("framework_worktree_clean", 1), ("run_id", "foreign-run"),
+                ("selection_profile", "traefik_mrc1_h1_v1"),
+                ("executed_targets", ["full-lifecycle-traefik-mrc1"]),
+                ("ruleset", "crs")):
+            with self.subTest(field=name):
+                receipt = self.write_client_artifacts(manifest_changes={name: value})
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_wrong_outcomes_duplicate_and_cross_transaction(self) -> None:
+        for variant in ("http_error", "boolean_status", "foreign_run", "foreign_revision",
+                        "not_live", "duplicate", "count", "boolean_count", "case_mismatch",
+                        "foreign_transaction", "wrong_mode", "wrong_protocol", "failed_stage"):
+            with self.subTest(variant=variant):
+                self.write_client_artifacts()
+                source = json.loads((self.root / "source.json").read_bytes())
+                observation = source["executed_request_observations"][0]
+                if variant == "http_error":
+                    observation["actual_status"] = 403
+                elif variant == "boolean_status":
+                    observation["actual_status"] = True
+                elif variant == "foreign_run":
+                    observation["run_id"] = "foreign-run"
+                elif variant == "foreign_revision":
+                    observation["source_revision"] = "e" * 40
+                elif variant == "not_live":
+                    observation["live_executed"] = False
+                elif variant == "duplicate":
+                    source["executed_request_observations"].append(copy.deepcopy(observation))
+                    source["executed_request_count"] = 2
+                elif variant == "count":
+                    source["executed_request_count"] = 2
+                elif variant == "boolean_count":
+                    source["executed_request_count"] = True
+                elif variant == "case_mismatch":
+                    source["cases"][0]["actual_status"] = 403
+                elif variant == "foreign_transaction":
+                    observation["transaction_id"] = observation["request_id"] = "foreign-tx"
+                    source["cases"][0]["transaction_id"] = "foreign-tx"
+                    source["cases"][0]["request_id"] = "foreign-tx"
+                elif variant == "wrong_mode":
+                    source["hostruntime_observations"]["phase4_mode"] = "off"
+                elif variant == "wrong_protocol":
+                    source["hostruntime_observations"]["transport_protocol"] = "h2"
+                else:
+                    source["stage_exit_code"] = 2
+                receipt = self.write_client_artifacts(source=source)
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_missing_or_inconsistent_manifest_scope(self) -> None:
+        for name, value in (
+                ("cases", []), ("cases", ["deny_header_marker_403"]),
+                ("cases", ["allow_without_marker", "allow_without_marker"]),
+                ("cases", ["allow_without_marker", {}]),
+                ("rules", []), ("rules", ["different-rules.conf"]),
+                ("rules", ["rules.conf", "extra-rules.conf"]),
+                ("provenance_required", False), ("provenance_required", 1)):
+            with self.subTest(field=name, value=value):
+                receipt = self.write_client_artifacts(manifest_changes={name: value})
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_case_outcome_contradictions_with_rebound_hashes(self) -> None:
+        mutations = {
+            "visible_http_status": 403, "http_status": 403, "original_http_status": 403,
+            "transport_result": "stream_reset", "source_status": "FAIL",
+            "promotion_allowed": False, "response_committed": False, "headers_sent": False,
+            "body_started": False, "late_intervention": True, "connection_aborted": True,
+            "expected_status": 403,
+        }
+        for name, value in mutations.items():
+            with self.subTest(field=name):
+                self.write_client_artifacts()
+                source = json.loads((self.root / "source.json").read_bytes())
+                source["cases"][0][name] = value
+                receipt = self.write_client_artifacts(source=source)
+                with self.assertRaisesRegex(closure.ClosureError, "contradictory outcome"):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_cross_case_request_and_transaction_aliases(self) -> None:
+        for field in ("request_id", "transaction_id"):
+            with self.subTest(field=field):
+                self.write_client_artifacts()
+                source = json.loads((self.root / "source.json").read_bytes())
+                alias = copy.deepcopy(source["executed_request_observations"][0])
+                alias.update(case_id="deny_header_marker_403", actual_status=403,
+                             request_id="deny-request", transaction_id="deny-transaction")
+                alias[field] = "native-allow"
+                source["executed_request_observations"].append(alias)
+                source["executed_request_count"] = 2
+                receipt = self.write_client_artifacts(source=source)
+                with self.assertRaisesRegex(closure.ClosureError, "identity is reused"):
+                    self.validate_client_receipt(receipt)
+        self.write_client_artifacts()
+        source = json.loads((self.root / "source.json").read_bytes())
+        alias = copy.deepcopy(source["cases"][0])
+        alias["case_id"] = "deny_header_marker_403"
+        source["cases"].append(alias)
+        receipt = self.write_client_artifacts(source=source)
+        with self.assertRaisesRegex(closure.ClosureError, "identity is reused"):
+            self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_terminal_outcome_contradictions_with_rebound_hashes(self) -> None:
+        mutations = {
+            "visible_http_status": 403, "original_http_status": 403, "http_status": 403,
+            "response_committed": False, "headers_sent": False, "body_started": False,
+            "eos_seen": False, "late_intervention": True, "fallback_used": True,
+            "transport_result": "stream_reset",
+        }
+        for name, value in mutations.items():
+            with self.subTest(field=name):
+                self.write_client_artifacts()
+                events = [json.loads(line) for line in
+                          (self.root / "native-events.jsonl").read_bytes().splitlines()]
+                events[-1][name] = value
+                receipt = self.write_client_artifacts(events=events)
+                with self.assertRaisesRegex(closure.ClosureError, "terminal"):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_rejects_phase_only_outcome_contradictions_with_rebound_hashes(self) -> None:
+        for phase in (1, 2, 3, 4):
+            for field in ("visible_http_status", "original_http_status", "http_status",
+                          "late_intervention", "response_committed", "headers_sent",
+                          "body_started", "eos_seen", "transport_result"):
+                with self.subTest(phase=phase, field=field):
+                    self.write_client_artifacts()
+                    events = [json.loads(line) for line in
+                              (self.root / "native-events.jsonl").read_bytes().splitlines()]
+                    record = events[phase - 1]
+                    if field.endswith("http_status"):
+                        record[field] = 403
+                    elif field == "transport_result":
+                        record[field] = "stream_reset"
+                    else:
+                        record[field] = not record[field]
+                    receipt = self.write_client_artifacts(events=events)
+                    with self.assertRaisesRegex(closure.ClosureError, "phase"):
+                        self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_requires_bound_rules_and_complete_engine_transaction(self) -> None:
+        receipt = self.write_client_artifacts()
+        self.row["ruleset_sha256"] = receipt["ruleset_sha256"] = "e" * 64
+        with self.assertRaisesRegex(closure.ClosureError, "ruleset differs"):
+            self.validate_client_receipt(receipt)
+        for variant in ("missing_phase", "missing_cleanup", "early_deny"):
+            with self.subTest(variant=variant):
+                events = self.cleanup_events()
+                if variant == "missing_phase":
+                    del events[1]
+                elif variant == "missing_cleanup":
+                    events.pop()
+                else:
+                    events[1]["event"] = "intervention"
+                receipt = self.write_client_artifacts(events=events)
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_allow_client_adapter_cannot_be_reused_for_other_obligations_or_kinds(self) -> None:
+        for name, value in (("mode", "off"), ("downstream_protocol", "http2"),
+                            ("fixture_variant", "crs"), ("obligation_id", "p2-deny")):
+            with self.subTest(field=name):
+                receipt = self.write_client_artifacts()
+                original = self.identity[name]
+                self.identity[name] = value
+                with self.assertRaisesRegex(closure.ClosureError, "does not cover"):
+                    self.validate_client_receipt(receipt)
+                self.identity[name] = original
+        receipt = self.write_client_artifacts()
+        receipt["kind"] = "cleanup"
+        with self.assertRaisesRegex(closure.ClosureError, "independent artifact validation"):
+            self.validate_client_receipt(receipt)
 
     def test_normal_native_transaction_cleanup_checks_actual_event_bytes(self) -> None:
         reference = self.write_cleanup_events(self.cleanup_events())
