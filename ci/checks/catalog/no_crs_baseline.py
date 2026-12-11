@@ -6613,6 +6613,9 @@ def derive_deprecated_alias_targets(
             not target_id
             or target_id in existing
             or record.get("status") != "PASS"
+            # Native receipts seal one actual case identity. Legacy alias
+            # derivation cannot relabel that invocation as another target.
+            or "native_operation_receipt" in record
             or selections.get(target_id, {}).get("selection_status") != "SELECTED"
         ):
             continue
@@ -6662,6 +6665,7 @@ def resolve_deprecated_alias(
     target = deprecated_alias_record(records, positions, target_id)
     if target is not None and (
         target.get("evidence_identity") == "request_bound"
+        or "native_operation_receipt" in target
         or (target.get("connector") == "envoy" and "protocol_bundle" in target)
     ):
         # An independently verified transport case has its own request
@@ -6669,10 +6673,10 @@ def resolve_deprecated_alias(
         return
     alias_index = positions.get(alias_id)
     alias = records[alias_index] if alias_index is not None else None
-    if alias is not None and "protocol_bundle" in alias:
-        # This legacy operation observed its own allow-200 request. Never
-        # relabel the replacement's deny-403 bundle as another request/case.
-        # Final protocol binding independently reopens this explicit bundle.
+    if alias is not None and ("protocol_bundle" in alias or "native_operation_receipt" in alias):
+        # This operation retains its own original request and case identity.
+        # Native and protocol finalizers independently reopen that exact
+        # envelope; copying the target would overwrite its observed outcome.
         return
     if target is not None and target.get("status") == "PASS":
         replacement = deprecated_alias_replacement(target, alias_id, case, target_id)
@@ -10778,7 +10782,7 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
-def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+def expected_spop_h1_canonical_records(reference, projection, observer):
     catalog = {case["case_id"]: case for case in catalog_cases(load_catalog())}
     expected = {}
     expected_events = []
@@ -10792,6 +10796,11 @@ def require_spop_h1_canonical_retention(run_dir, result, reference, projection, 
         for event in facts["canonical_events"]:
             if event not in expected_events:
                 expected_events.append(event)
+    return expected, expected_events
+
+
+def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+    expected, expected_events = expected_spop_h1_canonical_records(reference, projection, observer)
     records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
     actual = {record["case_id"]: record for record in records if record.get("status") == "PASS"}
     if actual != expected or result.get("cases_passed") != len(expected):
@@ -10800,11 +10809,14 @@ def require_spop_h1_canonical_retention(run_dir, result, reference, projection, 
         raise ValueError("canonical SPOP H1 events differ from original native mappings")
 
 
+def spop_h1_named_receipt_missing(result):
+    return (selection_profile(result) == SPOP_H1_SELECTION_PROFILE
+            and result.get("status") in ("PASS", "NOT_EXECUTED")
+            and "spop_h1_observer_receipt" not in result)
+
+
 def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
-    if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
-        result.get("status") in ("PASS", "NOT_EXECUTED")
-        and "spop_h1_observer_receipt" not in result
-    ):
+    if spop_h1_named_receipt_missing(result):
         return ["named SPOP H1 result requires its original receipt"]
     reference = result.get("spop_h1_observer_receipt")
     sources = [payload for payload in source_payloads if "spop_h1_observer_receipt" in payload]

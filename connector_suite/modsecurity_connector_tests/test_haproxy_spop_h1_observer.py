@@ -90,7 +90,9 @@ class H1ObserverProofTests(unittest.TestCase):
                     agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=403 disruptive=1")
                     native.append(f"modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id={htx} requested=deny host_action=abort_connection body_limit=1")
                 else:
-                    decision.update(actual_action="deny", original_http_status=200, visible_http_status=403,
+                    decision.update(connector="haproxy", integration_mode="spop-htx-response-companion",
+                                    reason="native_response_intervention", action="deny", connection_aborted=False,
+                                    actual_action="deny", original_http_status=200, visible_http_status=403,
                                     headers_sent=False, response_committed=False, transport_result="http_status")
                 if case not in ("phase4_off", "phase4_strict", "phase4_reject"):
                     decisions.append(decision)
@@ -315,6 +317,25 @@ class H1ObserverProofTests(unittest.TestCase):
                 self.assertTrue(result["same_transaction_companion_join"])
                 self.assertEqual(result["legitimate_followup_status"], 200)
                 self.assertEqual(result["first_byte_before_eos"], True if case == "phase4_safe" else "NOT_MEASURED")
+
+    def test_phase3_requires_complete_native_precommit_denial_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase3"
+            run, raw = self.fixture("phase3", root)
+            self.assertEqual(PROOF.validate_case("phase3", run, raw, case_root=root)["status"], "PASS")
+            contradictions = (("connector", "nginx"), ("integration_mode", "spoe-spop-agent"),
+                              ("reason", "technical_failure"), ("action", "log_only"),
+                              ("connection_aborted", True))
+            for key, value in contradictions:
+                for missing in (True, False):
+                    rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                    target = next(row for row in rows if row.get("phase") == "response_headers")
+                    if missing:
+                        target.pop(key)
+                    else:
+                        target[key] = value
+                    with self.subTest(field=key, missing=missing), self.assertRaises(ValueError):
+                        PROOF.validate_case("phase3", run, {**raw, "decision.jsonl": jsonl(rows)}, case_root=root)
 
     def test_first_byte_requires_original_target_prefix_before_upstream_release(self):
         import copy
