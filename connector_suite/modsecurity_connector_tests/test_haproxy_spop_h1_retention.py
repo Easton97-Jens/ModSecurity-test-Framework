@@ -81,7 +81,7 @@ class H1ObserverRetentionTests(unittest.TestCase):
                 shutil.rmtree(producer)
                 raw_projection = admission.validate_transported_receipt(payload["spop_h1_observer_receipt"],
                                                                         parent=connector_root(), framework=test_root())
-                self.assertEqual(raw_projection["status"], "NOT_EXECUTED")
+                self.assertEqual(raw_projection["status"], "PASS")
                 capability = connector_root() / "connectors/haproxy/capabilities.json"
                 canonical = root / "canonical"
                 common = ["--connector-root", str(connector_root()), "--capabilities", str(capability)]
@@ -96,10 +96,9 @@ class H1ObserverRetentionTests(unittest.TestCase):
                 result = json.loads((canonical / "result.json").read_text())
                 self.assertEqual(result["status"], "NOT_EXECUTED")
                 self.assertEqual(result["cases_passed"], 0)
-                self.assertEqual(result["spop_h1_observer_receipt"]["canonical_import"], "NOT_EXECUTED")
-                for name in admission.PENDING_OBLIGATIONS:
-                    copied = json.loads((canonical / "inventory/spop-h1-observer/admission.json").read_text())
-                    self.assertEqual(copied["pending_obligations"][name], "NOT_EXECUTED")
+                self.assertEqual(result["spop_h1_observer_receipt"]["canonical_import"], "PASS")
+                copied = json.loads((canonical / "inventory/spop-h1-observer/admission.json").read_text())
+                self.assertEqual(copied["pending_obligations"], {})
                 shutil.rmtree(source.parent)
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     self.assertEqual(BASELINE.main(["validate", "--evidence-root", str(canonical), "--connector", "haproxy",
@@ -112,6 +111,55 @@ class H1ObserverRetentionTests(unittest.TestCase):
                 with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     self.assertEqual(BASELINE.main(["validate", "--evidence-root", str(canonical), "--connector", "haproxy",
                                                     "--check", "all", *common]), 1)
+
+    def test_named_canonical_eight_cases_reopen_originals_and_reject_forged_mapping(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.original(root) as (producer, sha, _, _):
+                source, _ = self.collect(root, producer, sha)
+                capability = BASELINE.load_json(connector_root() / "connectors/haproxy/capabilities.json")
+                capability["integration_mode"] = BASELINE.SPOP_H1_INTEGRATION_MODE
+                catalog = BASELINE.load_catalog()
+                for case in BASELINE.catalog_cases(catalog):
+                    if case["case_id"] in BASELINE.SPOP_H1_CASE_IDS:
+                        for name in case["required_capabilities"]:
+                            capability["capabilities"][name] = {"state": "configured_not_exercised",
+                                "reason": "Unit fixture for the separately selected original native H1 proof."}
+                cap_path = root / "native-h1-capabilities.json"
+                cap_path.write_text(json.dumps(capability))
+                canonical = root / "canonical"
+                common = ["--connector-root", str(connector_root()), "--capabilities", str(cap_path)]
+                diagnostics = io.StringIO()
+                with redirect_stdout(io.StringIO()), redirect_stderr(diagnostics):
+                    self.assertEqual(BASELINE.main(["init", "--connector", "haproxy", "--run-dir", str(canonical),
+                        "--run-id", "unit-h1-observer", "--selection-profile", BASELINE.SPOP_H1_SELECTION_PROFILE,
+                        "--host-profile", BASELINE.SPOP_H1_HOST_PROFILE, "--downstream-protocol", "http1",
+                        "--host-version", "3.2.0-unit", "--libmodsecurity-version", "3.0.14-unit", *common]), 0,
+                        diagnostics.getvalue())
+                    self.assertEqual(BASELINE.main(["finalize", "--run-dir", str(canonical), "--stage-rc", "0",
+                        "--source-result", str(source), *common]), 0, diagnostics.getvalue())
+                    self.assertEqual(BASELINE.main(["validate", "--evidence-root", str(canonical), "--connector", "haproxy",
+                        "--check", "all", *common]), 0, diagnostics.getvalue())
+                result = BASELINE.load_json(canonical / "result.json")
+                self.assertEqual((result["status"], result["cases_passed"], result["cases_not_executed"]), ("PASS", 8, 0))
+                records_path = canonical / BASELINE.CASE_RESULTS_FILE_NAME
+                records = BASELINE.read_jsonl(records_path)
+                self.assertEqual({row["case_id"] for row in records}, BASELINE.SPOP_H1_CASE_IDS)
+                self.assertEqual(BASELINE.read_jsonl(canonical / BASELINE.EVENTS_FILE_NAME), [])
+                strict = next(row for row in records if row["case_id"] == "phase4_deny_after_commit_abort_strict")
+                self.assertEqual(strict["observed_event_fields"], [])
+                original = deepcopy(records)
+                strict["spop_h1_evidence_mapping"]["verified_evidence_fields"]["native_terminal_action"] = False
+                BASELINE.write_jsonl(records_path, records)
+                self.assertTrue(BASELINE.spop_h1_case_record_errors(strict,
+                    next(case for case in BASELINE.catalog_cases(catalog) if case["case_id"] == strict["case_id"]), canonical))
+                self.assertTrue(BASELINE.spop_h1_observer_retention_errors(canonical, result, [BASELINE.load_json(source)]))
+                BASELINE.write_jsonl(records_path, original)
+                shutil.rmtree(producer)
+                shutil.rmtree(source.parent)
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(BASELINE.main(["validate", "--evidence-root", str(canonical), "--connector", "haproxy",
+                        "--check", "all", *common]), 0)
 
     def test_resealed_copies_cannot_accept_changed_owner_cleanup_or_projection(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -154,11 +202,11 @@ class H1ObserverRetentionTests(unittest.TestCase):
                     admission.validate_transported_receipt(reference, parent=connector_root(), framework=test_root())
                 manifest.write_bytes(original_manifest)
                 for changed in ({"run_id": "foreign"}, {"source_identities": {"parent_sha": "c" * 40}},
-                                {"canonical_import": "PASS"}, {"extra": True}):
+                                {"canonical_import": "NOT_EXECUTED"}, {"extra": True}):
                     with self.subTest(reference=changed), self.assertRaises(ValueError):
                         admission.validate_transported_receipt({**reference, **changed}, parent=connector_root(), framework=test_root())
                 projection = json.loads((bundle / "admission.json").read_text())
-                projection["status"] = "PASS"
+                projection["status"] = "NOT_EXECUTED"
                 (bundle / "admission.json").write_text(json.dumps(projection))
                 with self.assertRaisesRegex(ValueError, "projection differs"):
                     admission.validate_transported_receipt(reference, parent=connector_root(), framework=test_root())
@@ -170,7 +218,7 @@ class H1ObserverRetentionTests(unittest.TestCase):
                 _, payload = self.collect(root, producer, sha)
                 reference = payload["spop_h1_observer_receipt"]
                 self.assertEqual(BASELINE.spop_h1_observer_schema_errors(reference), [])
-                for changed in ({"status": "PASS"}, {"canonical_import": "PASS"}, {"extra": True},
+                for changed in ({"status": "NOT_EXECUTED"}, {"canonical_import": "NOT_EXECUTED"}, {"extra": True},
                                 {"selection_profile": "native-htx-filter"}, {"bundle_root": "../foreign"}):
                     with self.subTest(changed=changed):
                         self.assertTrue(BASELINE.spop_h1_observer_schema_errors({**reference, **changed}))
