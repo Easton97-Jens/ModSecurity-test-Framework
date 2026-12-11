@@ -14,6 +14,17 @@ UPSTREAM = load_source(connector_root() / 'ci/runtime/lifecycle/nginx_sequence_u
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.server.connections += 1
+        if hasattr(self.server, "wire_responses"):
+            request = bytearray()
+            while not request.endswith(b"\r\n\r\n"):
+                line = self.rfile.readline(4096)
+                if not line or len(request) + len(line) > 8192:
+                    return
+                request.extend(line)
+            self.server.request_bytes.append(bytes(request))
+            self.wfile.write(self.server.wire_responses[self.server.connections - 1])
+            self.wfile.flush()
+            return
         for _ in range(3):
             first = self.rfile.readline(4096)
             if not first:
@@ -62,6 +73,31 @@ class ClientTests(unittest.TestCase):
         server = self.server()
         CLIENT.run_sequence(server.server_address[1], ["/no-crs/sequence/0", "/no-crs/sequence/1"], (200, 200), keepalive=False)
         self.assertEqual(server.connections, 2)
+
+    def test_strict_abort_and_fresh_followup_retain_actual_full_wire(self):
+        server = self.server(close=True)
+        partial = (b"HTTP/1.1 200 Test\r\nTransfer-Encoding: chunked\r\n"
+                   b"Connection: close\r\n\r\n3\r\npre\r\n")
+        complete = (b"HTTP/1.1 200 Test\r\nContent-Length: 15\r\n"
+                    b"Connection: close\r\n\r\nowned-followup\n")
+        server.wire_responses = [partial, complete]
+        server.request_bytes = []
+        paths = ["/no-crs/sequence/strict/0", "/no-crs/sequence/strict/1"]
+        actual = CLIENT.run_sequence(server.server_address[1], paths, (200, 200),
+                                     keepalive=False, expect_first_abort=True, retain_wire=True)
+        self.assertEqual(server.connections, 2)
+        self.assertEqual([bytes.fromhex(row["response_hex"]) for row in actual], [partial, complete])
+        self.assertEqual([bytes.fromhex(row["request_hex"]) for row in actual], server.request_bytes)
+        self.assertEqual([row["client_error"] for row in actual], ["incomplete_read", None])
+        self.assertEqual([row["transport_result"] for row in actual], ["connection_aborted", "completed"])
+        self.assertEqual([row["bytes_received"] for row in actual], [3, 15])
+        self.assertEqual(actual[1]["body_sha256"], CLIENT.hashlib.sha256(b"owned-followup\n").hexdigest())
+        self.assertNotEqual(actual[0]["client_port"], actual[1]["client_port"])
+        self.assertLessEqual(actual[0]["start_ns"], actual[0]["end_ns"])
+        self.assertLessEqual(actual[0]["end_ns"], actual[1]["start_ns"])
+        self.assertLessEqual(actual[1]["start_ns"], actual[1]["end_ns"])
+        for raw in server.request_bytes:
+            self.assertIn(b"Connection: close\r\n", raw)
 
     def test_path_injection_is_rejected_before_connection(self):
         with self.assertRaises(ValueError):
