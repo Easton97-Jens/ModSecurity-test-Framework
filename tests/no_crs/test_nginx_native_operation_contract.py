@@ -95,9 +95,9 @@ class NativeContractTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 contract.derive_native_operation_contract(case, changed)
 
-    def test_closed55_semantics_and_catalog_remain_unchanged(self):
+    def test_closed70_semantics_and_catalog_remain_unchanged(self):
         self.assertEqual(set(contract.CASE_RESULTS), set(fixtures.NativeProjectionTests.cases))
-        self.assertEqual(len(contract.CASE_RESULTS), 55)
+        self.assertEqual(len(contract.CASE_RESULTS), 70)
         catalog = contract.projection.ROOT / "tests/cases/no-crs-baseline/catalog.json"
         self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 169)
 

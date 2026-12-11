@@ -31,10 +31,10 @@ class DispatcherTests(unittest.TestCase):
 
     def test_closed_registry_and_selection(self):
         d = self.driver
-        self.assertEqual(len(d.CONTRACTS), 55)
+        self.assertEqual(len(d.CONTRACTS), 70)
         rows = [{"case_id": key, "native_invocations": {"nginx": value}}
                 for key, value in d.CONTRACTS.items()]
-        self.assertEqual(len(d.selected_invocations(rows, list(d.CONTRACTS))), 55)
+        self.assertEqual(len(d.selected_invocations(rows, list(d.CONTRACTS))), 70)
         self.assertEqual(d.selected_invocations(rows, ["allow_without_marker"]), [])
         for missing in ([], [{"case_id": "single_request_cleanup"}]):
             with self.assertRaises(ValueError):
@@ -77,7 +77,7 @@ class DispatcherTests(unittest.TestCase):
         if not catalog.is_file():
             self.skipTest("current Framework registry checkout or explicit NGINX_NATIVE_REGISTRY_FRAMEWORK_ROOT required")
         rows = [row for row in json.loads(catalog.read_text())["cases"] if "nginx" in row.get("native_invocations", {})]
-        self.assertEqual(len(rows), 55)
+        self.assertEqual(len(rows), 70)
         self.assertEqual(set(self.driver.selected_invocations(rows, [row["case_id"] for row in rows])), set(self.driver.CONTRACTS))
 
     def test_actual_closed_command_and_fault_requirements(self):

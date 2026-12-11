@@ -24,7 +24,7 @@ class NativeSelectionTests(unittest.TestCase):
 
     def test_all_closed_native_descriptors_and_aliases_are_projected(self):
         native = [case for case in self.catalog["cases"] if "native_invocations" in case]
-        self.assertEqual(len(native), 55)
+        self.assertEqual(len(native), 70)
         for case in native:
             with self.subTest(case_id=case["case_id"]):
                 selected = self.select(case["case_id"])

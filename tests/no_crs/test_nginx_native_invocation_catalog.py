@@ -19,10 +19,27 @@ SEQUENCE |= frozenset(('parallel_requests', 'transport_parallel_requests', 'para
 EVENT = frozenset("event_metadata_truncation event_json_limit".split())
 HEADER_LIMITS = frozenset("header_count_at_limit header_count_over_limit total_header_bytes_at_limit total_header_bytes_over_limit".split())
 P2_LIMITS = frozenset("phase2_at_limit phase2_over_limit phase2_truncated".split())
+TRANSPORT = frozenset({
+    "transport_client_abort",
+    "transport_upstream_abort",
+    "client_disconnect_before_request_body_eos",
+    "client_disconnect_during_request_body",
+    "client_disconnect_after_response_headers",
+    "client_disconnect_after_first_response_chunk",
+    "client_disconnect_before_response_eos",
+    "client_cancelled_during_request_body",
+    "upstream_reset_before_headers",
+    "upstream_reset_after_headers",
+    "upstream_reset_during_body",
+    "upstream_close_without_eos",
+    "upstream_content_length_short",
+    "upstream_timeout",
+    "client_idle_timeout",
+})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCE,
           "native_event_boundary_request": EVENT,
-          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS}
+          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS, "native_h1_transport": TRANSPORT}
 IDS = frozenset().union(*GROUPS.values())
 ALIASES = {"phase4_end_of_stream_evaluation": "phase4_marker_split_across_chunks",
            "full_lifecycle_event_metadata_bounded": "phase4_body_over_limit"}
@@ -39,7 +56,7 @@ class NativeInvocationCatalogTests(unittest.TestCase):
         return no_crs.json_schema_errors(value, self.schema, root_schema=self.schema, location="catalog")
 
     def test_exact_closed_registrations_bind_existing_case_identity(self):
-        self.assertEqual(len(IDS), 55)
+        self.assertEqual(len(IDS), 70)
         registered = {key for key, case in self.cases.items() if "native_invocations" in case}
         self.assertEqual(registered, IDS)
         for operation, ids in GROUPS.items():

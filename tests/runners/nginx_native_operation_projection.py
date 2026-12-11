@@ -72,7 +72,9 @@ def validate_identity(case, proof):
     bundle.exact(proof, {"layer_verified": True, "errors": [], "case_id": case_id, "operation": operation}, "verified operation proof")
     run_id = proof.get("run_id")
     bundle.require(isinstance(run_id, str) and bundle.RUN_ID.fullmatch(run_id), "bounded verified run required")
-    bundle.require(type(proof.get("actual_status")) is int and 100 <= proof["actual_status"] <= 599, "actual visible HTTP status required")
+    status = proof.get("actual_status")
+    no_http_response = case_id in bundle.TRANSPORT_CASES and "actual_status" in proof and status is None
+    bundle.require(no_http_response or type(status) is int and 100 <= status <= 599, "actual visible HTTP status required")
     receipt = proof.get("receipt")
     bundle.exact(receipt, {"case_id": case_id, "operation": operation, "run_id": run_id}, "actual main receipt identity")
     names = {"at", "over"} if case_id == "event_json_limit" else {"main"}
@@ -147,6 +149,10 @@ def native_facts(proof, case_id):
                                  "transport_result": "not_observable"}, "actual request deny Rule/action/status")
         if case_id in bundle.INPUT_CASES:
             bundle.require(event["event"] in {"connector_error", "transaction_cleanup"}, "pointer terminal proof contains foreign native operation")
+    if case_id in bundle.TRANSPORT_CASES:
+        primary = proof["primary_transaction_id"]
+        bundle.require(primary in transactions and primary in cleaned, "target native transport cleanup required")
+        return [event for event in events if event["transaction_id"] == primary]
     selected = selected_events(case_id, events, transactions)
     if case_id in bundle.LIMIT_CASES:
         return [event for event in selected if event["transaction_id"] == proof["primary_transaction_id"]]
@@ -220,9 +226,11 @@ def project_native_operation(case, proof):
         selected = native_facts(proof, case_id)
         visible_status(proof, case_id, selected)
         descriptor = NATIVE_DESCRIPTORS[case_id]
+        transactions = ([proof["primary_transaction_id"]] if case_id in bundle.TRANSPORT_CASES
+                        else proof["transaction_ids"])
         return {"case_id": case_id, "run_id": run_id, "operation": operation,
                 "native_descriptor": descriptor, "native_expected_overrides": descriptor.get("expected_overrides", MappingProxyType({})),
-                "actual_status": proof["actual_status"], "transaction_ids": deepcopy(proof["transaction_ids"]),
+                "actual_status": proof["actual_status"], "transaction_ids": deepcopy(transactions),
                 "native_events": deepcopy(proof["events"]), "selected_native_events": deepcopy(selected),
                 "cleanup_native_events": deepcopy([event for event in proof["events"] if event["event"] == "transaction_cleanup"]),
                 "observed_event_fields": sorted({key for event in selected for key in event}),

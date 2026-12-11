@@ -42,10 +42,28 @@ HEADER_LIMITS = frozenset({
     "total_header_bytes_at_limit", "total_header_bytes_over_limit",
 })
 P2_LIMITS = frozenset({"phase2_at_limit", "phase2_over_limit", "phase2_truncated"})
+TRANSPORT = frozenset({
+    "transport_client_abort",
+    "transport_upstream_abort",
+    "client_disconnect_before_request_body_eos",
+    "client_disconnect_during_request_body",
+    "client_disconnect_after_response_headers",
+    "client_disconnect_after_first_response_chunk",
+    "client_disconnect_before_response_eos",
+    "client_cancelled_during_request_body",
+    "upstream_reset_before_headers",
+    "upstream_reset_after_headers",
+    "upstream_reset_during_body",
+    "upstream_close_without_eos",
+    "upstream_content_length_short",
+    "upstream_timeout",
+    "client_idle_timeout",
+})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCES,
           "native_event_boundary_request": EVENTS,
-          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS}
+          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS,
+          "native_h1_transport": TRANSPORT}
 CONTRACTS = {case: {"operation": operation, "contract_case_id": case}
              for operation, cases in GROUPS.items() for case in cases}
 for case, source in SOURCE.ALIASES.items():
@@ -88,6 +106,7 @@ SCRIPT_BY_CASE = {
         (EVENTS, "run-nginx-event-boundary-cases.py"),
         (HEADER_LIMITS, "run-nginx-h1-header-limit-cases.py"),
         (P2_LIMITS, "run-nginx-p2-limit-cases.py"),
+        (TRANSPORT, "run-nginx-h1-transport-cases.py"),
     )
     for case in cases
 }

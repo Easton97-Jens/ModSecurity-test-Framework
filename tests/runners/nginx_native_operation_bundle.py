@@ -78,7 +78,6 @@ HEADER_LIMIT_CASES = frozenset({
 })
 P2_LIMIT_CASES = frozenset({"phase2_at_limit", "phase2_over_limit", "phase2_truncated"})
 LIMIT_CASES = HEADER_LIMIT_CASES | P2_LIMIT_CASES
-CASE_IDS = RAW_CASES | INPUT_CASES | MIME_CASES | PHASE4_CASES | EVENT_CASES | SEQUENCE_CASES | LIMIT_CASES
 LIMIT_DRIVERS = {
     "native_h1_header_limits": "run-nginx-h1-header-limit-cases.py",
     "native_p2_body_limit": "run-nginx-p2-limit-cases.py",
@@ -94,6 +93,23 @@ P2_LIMIT_LEAVES = frozenset({
     STARTUP_STDOUT_LEAF, STARTUP_STDERR_LEAF, PHASE1_EVENTS_LEAF, NGINX_ERROR_LEAF,
     "request-result.json", "preflight.log", ROLES_LEAF, CLEANUP_LEAF,
 })
+TRANSPORT_CASES = frozenset({
+    "transport_client_abort", "transport_upstream_abort",
+    "client_disconnect_before_request_body_eos", "client_disconnect_during_request_body",
+    "client_disconnect_after_response_headers", "client_disconnect_after_first_response_chunk",
+    "client_disconnect_before_response_eos", "client_cancelled_during_request_body",
+    "upstream_reset_before_headers", "upstream_reset_after_headers", "upstream_reset_during_body",
+    "upstream_close_without_eos", "upstream_content_length_short", "upstream_timeout", "client_idle_timeout",
+})
+TRANSPORT_DRIVER = "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-h1-transport-cases.py"
+TRANSPORT_RAW = frozenset({
+    NGINX_CONFIG_LEAF, BASELINE_CONFIG_LEAF, CONFIGTEST_STDOUT_LEAF, CONFIGTEST_STDERR_LEAF,
+    STARTUP_STDOUT_LEAF, STARTUP_STDERR_LEAF, NGINX_ERROR_LEAF, NATIVE_ACCESS_LEAF, PHASE1_EVENTS_LEAF,
+    ROLES_LEAF, CLEANUP_LEAF, "client-observations.json", "origin-observations.json",
+    "target-response.bin", CONTROL_RESPONSE_LEAF, "target-request.bin", CONTROL_REQUEST_LEAF,
+    "barrier-events.jsonl", "preflight.log",
+})
+CASE_IDS = RAW_CASES | INPUT_CASES | MIME_CASES | PHASE4_CASES | EVENT_CASES | SEQUENCE_CASES | LIMIT_CASES | TRANSPORT_CASES
 FAULT_SOURCES = {
     "transaction_begin_failure_cleanup": NGINX_TRANSACTION_FAULT_SOURCE,
     "finish_failure_propagation": NGINX_FINISH_FAULT_SOURCE,
@@ -221,6 +237,7 @@ def route(case_id):
         (SEQUENCE_CASES, "request_sequence", "nginx_lifecycle_sequence"),
         (HEADER_LIMIT_CASES, "native_h1_header_limits", "nginx_native_limit_evidence"),
         (P2_LIMIT_CASES, "native_p2_body_limit", "nginx_native_limit_evidence"),
+        (TRANSPORT_CASES, "native_h1_transport", "nginx_native_transport_evidence"),
     ):
         if case_id in cases:
             return operation, helper
@@ -249,6 +266,12 @@ def required_source_paths(case_id):
                "nginx_event_boundary_operations": "run-nginx-event-boundary-cases.py", "nginx_lifecycle_sequence": "run-nginx-lifecycle-sequences.py"}
     if case_id in LIMIT_CASES:
         framework.add("connector_suite/modsecurity_connector_ci/runtime/lifecycle/" + LIMIT_DRIVERS[operation])
+    elif case_id in TRANSPORT_CASES:
+        framework.update({
+            TRANSPORT_DRIVER,
+            "connector_suite/modsecurity_connector_ci/runtime/common/hostruntime_preflight.py",
+            "modsecurity_test_framework/storage.py",
+        })
     else:
         parent.add("ci/runtime/lifecycle/" + drivers[helper])
     if case_id not in PHASE4_CASES | EVENT_CASES:
@@ -551,7 +574,8 @@ def read_invocation(reader, descriptor, case_id, operation, sources):
             require(sealed.get(leaf, checksum) == checksum, "contradictory limit artifact digest: " + leaf)
             raw[leaf] = reader.read(prefix + leaf, checksum, ARTIFACT_LIMIT)
     else:
-        raw.update(read_hash_map(reader, prefix, receipt.get("raw_sha256"), COMMON_RAW))
+        leaves = TRANSPORT_RAW if case_id in TRANSPORT_CASES else COMMON_RAW
+        raw.update(read_hash_map(reader, prefix, receipt.get("raw_sha256"), leaves))
         for field, leaf in (("binary_sha256", NGINX_BINARY_LEAF), ("module_sha256", NGINX_MODULE_LEAF)):
             if field in receipt:
                 raw[leaf] = reader.read(prefix + leaf, receipt[field], ARTIFACT_LIMIT)
@@ -601,6 +625,8 @@ def _config_directive_values(config, name):
 
 
 def _projection_directory_name(case_id, token):
+    if case_id in TRANSPORT_CASES:
+        return "transport-" + token[:32]
     if case_id in SEQUENCE_CASES:
         return "sequence-" + token[:24]
     if case_id in INPUT_CASES:
@@ -641,6 +667,9 @@ def producer_fields(receipt, case_id, source_bytes):
         driver = LIMIT_DRIVERS[route(case_id)[0]]
         runtime = "framework:connector_suite/modsecurity_connector_ci/runtime/lifecycle/" + driver
         exact(receipt, {"driver_sha256": digest(source_bytes[runtime])}, "actual limit driver source")
+        return
+    if case_id in TRANSPORT_CASES:
+        exact(receipt, {"driver_sha256": digest(source_bytes["framework:" + TRANSPORT_DRIVER])}, "actual transport driver")
         return
     if case_id not in PHASE4_CASES | MIME_CASES | EVENT_CASES:
         return
@@ -1045,6 +1074,10 @@ def _validate_native_operation_bundle(record, authority: Path, sources: dict, ca
         facts["primary_transaction_id"] = transactions[primary]
         facts["transaction_ids"] = list(transactions.values())
         observed_roles(json_object(raw[ROLES_LEAF]), json_object(raw[CLEANUP_LEAF]), run_id)
+    elif case_id in TRANSPORT_CASES:
+        require_leaves(raw, TRANSPORT_RAW)
+        observed_roles(json_object(raw[ROLES_LEAF]), json_object(raw[CLEANUP_LEAF]), run_id)
+        facts = helper.validate_transport(case_id=case_id, run_id=run_id, raw=raw, receipt=receipt)
     else:
         validators = {"native_h1_parser_rejection": validate_raw_h1, "common_mapper_input_fault": validate_input,
                       "request_sequence": validate_sequence, "native_phase4_request": validate_phase4_layer}
