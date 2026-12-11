@@ -73,8 +73,8 @@ UPSTREAM_CASES = LATE | PARALLEL | {"engine_timeout_after_commit", "transport_ht
 RULES_LEAF = "no-crs-baseline.conf"
 ACCESS_LEAF = "native-access.jsonl"
 EVENTS_LEAF = "phase1-events.jsonl"
-# The parallel schedules retain native event streams for up to 16 transactions.
-PARALLEL_EVENT_CAPTURE_LIMIT = 128 * 1024
+# Parallel requests and the backpressure fixture can produce many native append events.
+EXTENDED_EVENT_CAPTURE_LIMIT = 128 * 1024
 CONFIG_LEAF = "nginx.conf"
 BINARY_LEAF = "nginx-binary"
 MODULE_LEAF = "nginx-module.so"
@@ -222,8 +222,8 @@ def begin_ledger_environment(output, environment, transaction, negative_control)
 
 
 def sequence_event_capture(path, case_id):
-    if case_id in PARALLEL:
-        return STARTUP.bounded_capture(path, limit=PARALLEL_EVENT_CAPTURE_LIMIT)
+    if case_id in PARALLEL or case_id == "response_write_would_block_resume":
+        return STARTUP.bounded_capture(path, limit=EXTENDED_EVENT_CAPTURE_LIMIT)
     return STARTUP.bounded_capture(path)
 
 
