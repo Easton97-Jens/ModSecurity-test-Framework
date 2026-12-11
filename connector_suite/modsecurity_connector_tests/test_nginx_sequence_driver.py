@@ -16,6 +16,21 @@ DRIVER = load_source(DIRECTORY / 'run-nginx-lifecycle-sequences.py')
 
 
 class DriverTests(unittest.TestCase):
+    def test_backpressure_retains_events_within_its_extended_bound(self):
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
+            events = Path(temporary) / "phase1-events.jsonl"
+            native_trace = b"x" * (64 * 1024 + 333)
+            events.write_bytes(native_trace)
+            self.assertEqual(
+                DRIVER.sequence_event_capture(events, "response_write_would_block_resume"),
+                native_trace,
+            )
+            with self.assertRaisesRegex(ValueError, "bounded regular file"):
+                DRIVER.sequence_event_capture(events, "keepalive_allow_allow")
+            events.write_bytes(b"x" * (128 * 1024 + 1))
+            with self.assertRaisesRegex(ValueError, "bounded regular file"):
+                DRIVER.sequence_event_capture(events, "response_write_would_block_resume")
+
     def test_static_sequence_probes_do_not_create_internal_redirect_contexts(self):
         output = Path("/var/tmp/codex/sequence")
         projection = Path("/var/tmp/codex/projection/child")
