@@ -11,9 +11,9 @@ SMOKE_DIR=${LIGHTTPD_PATCHED_SMOKE_DIR:-$PATCHED_ROOT/smoke}
 NO_CRS_NAMESPACE_RUNNER=$SCRIPT_DIR/run_no_crs_fixture_trusted_namespace.py
 
 # The canonical full-lifecycle route is intentionally separate from the
-# compatibility Phase-1 smoke below.  It runs P1/P2/P3 through the real
-# patched host and emits selected-case metadata; P4 remains unavailable
-# because the current output callback exposes HTTP/1 wire bytes.
+# compatibility Phase-1 smoke below. It runs P1-P4, including the synchronized
+# safe and Strict P4 paths, through the real patched host. Canonical No-CRS
+# qualification still requires independent live-rule provenance and receipts.
 if [ "${NO_CRS_ARTIFACT_PROFILE:-}" = full_lifecycle ]; then
     case "${MSCONNECTOR_CRS_RUNTIME:-0}" in
         0)

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "de641c42a9235ab08be9be61a1426b10196943ef6b36ae3ffec72896ba683aff",
+  "inventory_sha256": "4e998f9fa358079dd84c09841d815af59a925f639caae16818155673c615d2ab",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2044,7 +2044,7 @@
         "connector_suite.adapters.lighttpd.harness.test_patched_strict_probe.StrictProbeTests.test_writer_publishes_only_the_selected_correlated_strict_row"
       ],
       "source": "framework/connector_suite/adapters/lighttpd/harness/test_patched_strict_probe.py",
-      "source_sha256": "fd438e91527e62c1dd347ad31906f58f741046a59cf486c44bad583674d4afb7"
+      "source_sha256": "0bd93f6e1ef372fc267883749f5ea08f3330da771cad18ff88c4b50a35a9a65a"
     },
     {
       "contains_selected_definitions": [],
