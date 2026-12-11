@@ -44,8 +44,7 @@ SEQUENCES = {
         ((200, 200), ("keepalive_allow_allow",)),
         ((200, 403, 200), ("keepalive_allow_deny_allow",)),
         ((500,), ("early_mapping_failure_cleanup", "transaction_begin_failure_cleanup")),
-        ((200,), ("phase4_strict_http1_client_abort",)),
-        ((200, 200), ("phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
+        ((200, 200), ("phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
                       "keepalive_after_strict_new_connection", "keepalive_safe_followup")),
         ((200,), ("response_short_write_resume", "response_write_would_block_resume")),
         ((200, 200), ("transport_keep_alive",)),
@@ -392,7 +391,8 @@ def capture_sequence_requests(args, port, token, upstream, validator, response_w
         observations = run_sequence(port, paths, statuses, keepalive=args.case_id in KEEPALIVE,
             headers_seen=upstream.headers_seen if upstream is not None else None,
             expect_first_abort=args.case_id in STRICT | {"engine_timeout_after_commit"},
-            backpressure=args.case_id == "response_write_would_block_resume")
+            backpressure=args.case_id == "response_write_would_block_resume",
+            retain_wire=args.case_id in STRICT)
         return observations
     parsed = validator.WIRE.parse_http11_response(response_wire)
     parsed.pop("body")

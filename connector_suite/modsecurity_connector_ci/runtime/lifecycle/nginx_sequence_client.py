@@ -69,8 +69,41 @@ def read_response_body(response, body_limit, abort_allowed, declared):
     return body, aborted
 
 
-def observe_response(connection, index, path, *, headers_seen, expect_first_abort, backpressure):
-    response = http.client.HTTPResponse(connection, method="GET")
+class _RecordingReader:
+    """Record bytes consumed by HTTPResponse, including original chunk framing."""
+    def __init__(self, source, captured):
+        self.source = source
+        self.captured = captured
+
+    def _record(self, data):
+        if len(self.captured) + len(data) > 1024 * 1024:
+            raise ValueError("bounded sequence wire capture exceeded one MiB")
+        self.captured.extend(data)
+        return data
+
+    def read(self, size=-1):
+        return self._record(self.source.read(size))
+
+    def readline(self, size=-1):
+        return self._record(self.source.readline(size))
+
+    def close(self):
+        self.source.close()
+
+
+class _RecordingSocket:
+    def __init__(self, connection, captured):
+        self.connection = connection
+        self.captured = captured
+
+    def makefile(self, mode):
+        return _RecordingReader(self.connection.makefile(mode), self.captured)
+
+
+def observe_response(connection, index, path, *, headers_seen, expect_first_abort, backpressure, retain_wire=False):
+    wire = bytearray()
+    source = _RecordingSocket(connection, wire) if retain_wire else connection
+    response = http.client.HTTPResponse(source, method="GET")
     response.begin()
     declared = response.length
     framing = "chunked" if response.chunked else "content_length"
@@ -90,10 +123,12 @@ def observe_response(connection, index, path, *, headers_seen, expect_first_abor
         raise ValueError("strict abort requires observed partial declared framing")
     close = response.will_close
     response.close()
+    if retain_wire:
+        observation["response_hex"] = bytes(wire).hex()
     return observation, close
 
 
-def run_sequence(port, paths, statuses, *, keepalive, headers_seen=None, expect_first_abort=False, backpressure=False):
+def run_sequence(port, paths, statuses, *, keepalive, headers_seen=None, expect_first_abort=False, backpressure=False, retain_wire=False):
     validate_sequence_inputs(port, paths, statuses)
     connection = None
     observations = []
@@ -105,9 +140,16 @@ def run_sequence(port, paths, statuses, *, keepalive, headers_seen=None, expect_
                     connection.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
                 connection.settimeout(3)
                 connection.connect(("127.0.0.1", port))
-            connection.sendall(sequence_request(path, expected, keepalive))
+            request = sequence_request(path, expected, keepalive)
+            started = time.monotonic_ns()
+            client_port = connection.getsockname()[1] if retain_wire else None
+            connection.sendall(request)
             observation, close = observe_response(connection, index, path, headers_seen=headers_seen,
-                                                  expect_first_abort=expect_first_abort, backpressure=backpressure)
+                                                  expect_first_abort=expect_first_abort, backpressure=backpressure,
+                                                  retain_wire=retain_wire)
+            if retain_wire:
+                observation.update(request_hex=request.hex(), client_port=client_port,
+                                   start_ns=started, end_ns=time.monotonic_ns())
             observations.append(observation)
             if close and keepalive and len(observations) != len(paths):
                 raise ValueError("server closed the connection before sequence completion")

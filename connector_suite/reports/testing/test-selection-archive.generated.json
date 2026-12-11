@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f7003294882b3e3572ffcd2d62e092720d357bc4297e572841239764460fd939",
+  "inventory_sha256": "8e276dbdcd5a0774b551649657a14f871372cbec58608ca7881fb35b5abebb2b",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9287,
+  "on_demand_definition_count": 9308,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10010,6 +10010,7 @@
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_actual_three_requests_use_one_connection",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_close_is_not_repaired_by_hidden_reconnect",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_sequential_independent_connections_are_distinct",
+        "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_strict_abort_and_fresh_followup_retain_actual_full_wire",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_path_injection_is_rejected_before_connection",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_actual_unclosed_partial_content_length_is_not_accepted",
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_body_accounting_keeps_pre_read_declared_length",
@@ -10023,7 +10024,7 @@
         "modsecurity_connector_tests.test_nginx_sequence_client.ClientTests.test_parallel_rejects_duplicate_paths_and_oversize_before_connect"
       ],
       "source": "tests/test_nginx_sequence_client.py",
-      "source_sha256": "5bd1fa317127a27bae533ceb69840e87c96120bbbed9c119933f5cd38556ec2a"
+      "source_sha256": "d9c034d5c4c4cee0c7893444017d3101f7f550013d494f6dd8362833790e559d"
     },
     {
       "contains_selected_definitions": [],
@@ -14735,6 +14736,11 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_early_mapping_failure_requires_exact_native_reason",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_begin_failure_requires_native_allocation_rejection",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_abort_and_fresh_followup_and_safe_reuse",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_all_strict_scenarios_require_two_captured_real_requests",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_followup_rejects_missing_incomplete_foreign_and_errored_wire",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_followup_requires_sequential_distinct_socket_and_live_worker",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_first_wire_preserves_partial_prefix_and_rejects_complete_response",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_original_wire_status_framing_and_body_cannot_be_relabelled",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_driver_knowing_marker_cannot_replace_native_intervention",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_strict_abort_does_not_accept_complete_http_200",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_foreign_native_transaction_cannot_bind_followup",
@@ -14744,7 +14750,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_lifecycle_sequence.SequenceContractTests.test_post_response_finish_failure_preserves_200_and_requires_cleanup"
       ],
       "source": "framework/tests/no_crs/test_nginx_lifecycle_sequence.py",
-      "source_sha256": "2609d99b07a2e5650e57fb2907167cdf8b36d1327bd146a18452539ad4ef5a85"
+      "source_sha256": "47bdb257974677e956206dcce8d15058ecb44811b8ba9280d44b2e6c8d38fc4f"
     },
     {
       "contains_selected_definitions": [],
@@ -15285,10 +15291,25 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_missing_duplicate_or_modified_canonical_target_is_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_receipt_only_case_needs_no_synthetic_global_event",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_native_event_after_cleanup_is_rejected",
-        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_competing_native_sidecar_claim_is_rejected"
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_competing_native_sidecar_claim_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_existing_sequence_contract_is_independently_reopened",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_reopened_rule_or_fault_contract_failure_is_preserved",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_authority_failure_is_preserved",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_exact_scope_leaves_strict_controls_and_prefix_matches_on_generic_path",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_wrong_connector_mode_and_operation_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_foreign_duplicate_or_nonterminal_cleanup_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_non_numeric_status_and_access_mismatch_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_canonical_event_must_match_only_when_contract_projects_it",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_direct_legacy_strict_record_keeps_generic_checks",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_canonical_null_protocol_placeholders_are_removed_only_after_revalidation",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeSequenceReadbackTest.test_post_strict_keepalive_requires_exact_complete_original_followup",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.StrictNativeReadbackTest.test_reopens_original_prefix_and_complete_independent_followup",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.StrictNativeReadbackTest.test_missing_or_partial_followup_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.StrictNativeReadbackTest.test_native_eos_cannot_make_client_abort_complete",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.StrictNativeReadbackTest.test_wrong_rule_or_reused_socket_is_rejected"
       ],
       "source": "framework/tests/no_crs/test_transport_hardening_evidence.py",
-      "source_sha256": "38dc5458d2e69df6112598790c731b9a072b391e7b0a9437f7066454a70f78e5"
+      "source_sha256": "55242c4b38fc6aa217fb6721f48bda44a71753c4d179256f30c6c6e2ea0d1465"
     },
     {
       "contains_selected_definitions": [],
