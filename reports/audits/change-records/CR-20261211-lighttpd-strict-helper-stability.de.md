@@ -9,7 +9,7 @@
 | Change-ID | CR-20261211-lighttpd-strict-helper-stability |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `2dd0f9498c9bcd31431f84bd4a6e7d180d317527` |
-| Issue oder Pull Request | Lighttpd-H1-Abnahme; Framework-PR noch zugeordnet |
+| Issue oder Pull Request | Lighttpd-H1-Abnahme; separater Framework-PR |
 
 ## Motivation und Problemstellung
 
@@ -45,7 +45,7 @@ Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und bei
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Belegpfad |
 | --- | --- | --- | --- |
-| Zwanzig frische Läufe von `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` mit altem Test | 1 | Lauf 5 scheiterte: Prefix gesehen, Tail fehlte; vier frühere Läufe bestanden | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
+| Wiederholungsschleife mit Ziel von zwanzig frischen Läufen von `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` mit altem Test | 1 | Nach Fehler in Lauf 5 beendet: Prefix gesehen, Tail fehlte; vier frühere Läufe bestanden | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
 | Gezielter Barrieretest nach letzter Änderung | 0 | 1/1 bestanden | `lighttpd-h1-20261211/tests/strict-helper-fix-final/targeted.log` |
 | Zwanzig frische vollständige Helper-Suiten nach letzter Änderung | 0 | 200/200 bestanden, null Fehler und Skips | `lighttpd-h1-20261211/tests/strict-helper-fix-final/suite-1.log` bis `suite-20.log` |
 | `update-inventory-bindings.py --check` und `update-test-archive.py --check` nach Regeneration | 0 | Aktive Bindungen unverändert; Spezialistenarchiv stimmt mit geändertem Helper-Test überein | lokale Generatorprüfungen |
