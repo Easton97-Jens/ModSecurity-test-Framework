@@ -17,7 +17,7 @@ The No-CRS catalog and later shell dispatch already defined `traefik_native_h1_v
 
 ## Affected components and security boundaries
 
-The Framework change covers the No-CRS shell runner and inner host stage, archived regression fixtures, inventory bindings, the generated archive, one generated unused-import baseline correction, and bounded closure-evidence readers and tests. The closed selector boundary continues to reject unknown names. Parent connector changes and its Framework gitlink have separate delivery boundaries; MRTS remains read-only.
+The Framework change covers the No-CRS shell runner and inner host stage, archived regression fixtures, inventory bindings, the generated archive, one generated unused-import baseline correction, and bounded closure-evidence readers, one narrow Native H1 Safe allow client-artifact adapter, and tests. The closed selector boundary continues to reject unknown names. Parent connector changes and its Framework gitlink have separate delivery boundaries; MRTS remains read-only.
 
 ## Acceptance criteria
 
@@ -42,9 +42,13 @@ The root-Make regression additionally executes both Framework launch targets wit
 
 Framework master `6da25bf4` was merged with conflicts confined to generated inventory and archive files. Both were regenerated from the combined sources. Inventory and archive checks exited 0, and the catalog passed all 169 cases. The archive was generated again after the closure tests were integrated and its check passed.
 
-The closure groundwork from local commit `81b64e20` was integrated as `04887d370dfe5b1673d0100e4fccbac546c99602`. `chat07_closure.py` now reads original bytes under the bounded no-follow artifact root and verifies SHA-256 before parsing. JSON readers require UTF-8 without BOM, reject duplicate keys and nonfinite constants, and limit nesting to 64 containers. Parser resource errors become `ClosureError`. The narrow Native H1 normal-cleanup helper requires exact phase and message identities, P1–P4 in order, and terminal normal cleanup with explicit false failure flags. It cannot attest process reaping, socket ownership, aborts or ACKs; receipt dispatch remains blocked.
+The closure groundwork from local commit `81b64e20` was integrated as `04887d370dfe5b1673d0100e4fccbac546c99602`. `chat07_closure.py` now reads original bytes under the bounded no-follow artifact root and verifies SHA-256 before parsing. JSON readers require UTF-8 without BOM, reject duplicate keys and nonfinite constants, and limit nesting to 64 containers. Parser resource errors become `ClosureError`. The narrow Native H1 normal-cleanup helper requires exact phase and message identities, P1–P4 in order, and terminal normal cleanup with explicit false failure flags. It cannot attest process reaping, socket ownership, aborts or ACKs. One narrow Native H1 Safe allow client receipt is now checked against digest-bound producer artifacts; all other proof kinds remain rejected.
 
 On the integrated local Framework source at `04887d37`, the complete archived runner module passed 14/14 and the closure module passed 34/34 (both Exit 0). Pinned Ruff and whitespace checks passed for the closure source before integration. Test logs and receipts are under task `t07-resume-20261211` at `framework-final-048/selected-runner.*` and `framework-final-048/test_chat07_closure.*`. An earlier selected-runner attempt before the merge commit exited 1 because the invocation omitted `CONNECTOR_REVISION`; it stopped during context setup before test selection. The final invocation supplied both exact revisions and passed.
+
+Framework master `526f5ed8` and then `2dd0f949` were merged into the isolated PR branch. Each merge conflicted only in the generated inventory and archive; both generators were applied, and their checks, the 169-case catalog, shell syntax and staged diff checks passed. The second merge is `68e24f3f`.
+
+A separate closure commit `7e6c88d4` was integrated as `12edd73b`. Its schema-v2 adapter accepts only the Native H1 Safe `allow_without_marker` client proof after checking manifest, source-result, rules and event bytes, revisions, clean provenance, the HTTP outcome, unique transaction identity and P1–P4 normal trace. The other 13 proof kinds, other cases and all 456 unresolved producer mappings remain blocked. On the separate implementation worktree, 44/44 closure tests, pinned Ruff 0.17.4 and an isolated McCabe limit of 15 passed (Exit 0). A real candidate-f artifact probe passed; independent rebinding of the actual artifacts rejected the reported contradictions and 36 individual phase-field mutations. These checks precede the final integrated-head retest and Cloud analysis. Logs and receipts are under task `t07-resume-20261211/closure-client-adapter/` with the `phase-` prefix.
 
 ## Commands and results
 
@@ -61,7 +65,7 @@ On the integrated local Framework source at `04887d37`, the complete archived ru
 
 ## Security impact
 
-The closed selection boundary remains explicit and rejects unknown profiles. The selector correction retains its closed boundary. Closure readers add bounded, digest-bound parsing without promoting any receipt; no validation, authentication, or evidence gate was weakened.
+The closed selection boundary remains explicit and rejects unknown profiles. The selector correction retains its closed boundary. Closure readers add bounded, digest-bound parsing. The single Native H1 Safe allow client adapter validates producer bytes before accepting that proof; all other proof kinds remain rejected. No validation, authentication, or evidence gate was weakened.
 
 ## Documentation and runtime evidence
 
@@ -69,13 +73,15 @@ Native H1 Safe candidate `t07nativeh1safe20261211f` ran from 20:27:25 to 20:57:0
 
 Under task `t07-resume-20261211`, the outer receipt is `host-native-safe-candidate-f/native-run-f.exit.json`; the canonical result is `host-native-safe-candidate-f/evidence/no-crs-evidence/traefik/t07nativeh1safe20261211f/result.json`. Candidate f proves those exact revisions. Master integration and closure changes followed it, so a final integrated-revision retake is required. Earlier candidate d remains FAIL/Exit 2 because its Framework worktree changed during execution; it is not promoted.
 
+Classic MRC1 H1 Safe candidate `t07mrc1h1safe20261211b` ran from 21:42:09 to 21:53:12 UTC on Parent `b2b6b40c6e34f2eee85079d8e97a059ba7c3cc75` and Framework `87d2940d467a0584436761f5ef00346381f69fdb`. Its outer command and canonical result exited 0 without timeout: 6/6 PASS, no FAIL, BLOCKED, NOT_EXECUTED or UNSUPPORTED case, clean worktrees at start/finalization, Traefik 3.7.17, and no pass-gate failures. Process, readiness, interaction, config, result and cleanup evidence passed; the private socket parent was empty and host lock free afterward. The outer receipt is `host-mrc1-safe-candidate-b/mrc1-run-b.exit.json` and the canonical result is `host-mrc1-safe-candidate-b/evidence/no-crs-evidence/traefik/t07mrc1h1safe20261211b/result.json`. Candidate a remains BLOCKED/Exit 77 before execution because its Response Observer build attempted a read-only Go cache. Candidate b used an external cache and succeeded. Its optional security-tool preflight still reported a Go pin mismatch; exact Go 1.27.4 is prepared for the final-code retake. Candidate b proves only its recorded revisions.
+
 On PR #246 head `65b4b551`, Python quality failed on a stale `test_root` unused-import baseline entry. The checksum-verified pinned Ruff 0.17.4 and `check-unused-imports.py --update` removed exactly that entry. This correction was included in Framework `3b13d4b2`; its historical local checks do not establish current-head CI success.
 
 ## Checks not run
 
-At this record update, Parent PR #516 had 20/22 successful workflows on `3f7f0b69`; Native-target Sonar was queued and the CRS runtime workflow was running. The Apache bootstrap retry passed after a transient external package-mirror HTTP 403. Framework PR #246 CI and SonarCloud on the integrated revision remain pending. Historical Cloud results do not establish current-head null findings.
+Framework PR #246 had 8/8 successful PR workflows on `87d2940d`, but its SonarCloud query returned Quality Gate OK, five new OPEN/CONFIRMED issues in closure code/tests and zero hotspots. The fixes require fresh analysis on the new integrated head. Parent PR #516 on `b2b6b40c` had 21/22 successful PR workflows at this update; the main Cloud project had Quality Gate OK, zero new OPEN/CONFIRMED issues and zero hotspots, while Native-target analysis was still running. These historical head results cannot be promoted to later revisions.
 
-The final Native retake, MRC1 and remaining host profiles, complete closure validation, required Cloud null findings and master delivery remain open. The full closure register has 456 unresolved obligations and 3,342 required proof instances across 14 proof kinds. No independent receipt adapter is dispatched; the complete closure result remains blocked.
+Final-code Native and MRC1 retakes, remaining host profiles, complete closure validation, current-head Cloud null findings and master delivery remain open. The full closure register has 456 unresolved obligations and 3,342 required proof instances across 14 proof kinds. One narrow client receipt adapter is available; all mappings remain unresolved and the complete closure result remains blocked.
 
 ## Limitations and residual risk
 
