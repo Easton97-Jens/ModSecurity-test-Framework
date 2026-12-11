@@ -681,13 +681,15 @@ class H1ObserverProofTests(unittest.TestCase):
                                        ("body_bytes_inspected", 8), ("body_bytes_inspected", len(PROOF.BODY) + 1)):
                         changed = [dict(value) for value in rows]
                         changed[index][key] = value
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, key=key, value=value), self.assertRaises(ValueError):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
                     for key in ("status", "connector", "integration_mode", "eos_seen", "body_truncated", "body_bytes_seen", "body_bytes_inspected"):
                         changed = [dict(value) for value in rows]
                         del changed[index][key]
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, missing=key), self.assertRaises(ValueError):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
 
     def test_early_request_denial_cannot_be_relabelled_as_healthy_p2(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -698,8 +700,9 @@ class H1ObserverProofTests(unittest.TestCase):
                 rows[0].update(connector="haproxy", integration_mode="spoe-spop-agent", status="ok", eos_seen=True,
                                body_bytes_seen=len(PROOF.request_body(case, "target")),
                                body_bytes_inspected=len(PROOF.request_body(case, "target")))
+                decision_bytes = jsonl(rows)
                 with self.subTest(case=case), self.assertRaises(ValueError):
-                    PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(rows)}, case_root=root)
+                    PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
 
     def test_every_explicit_native_decision_connector_must_be_haproxy(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -721,8 +724,9 @@ class H1ObserverProofTests(unittest.TestCase):
                     for connector in ("nginx", "", None, False, 7):
                         changed = [dict(row) for row in rows]
                         changed[index]["connector"] = connector
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, connector=connector), self.assertRaisesRegex(ValueError, "connector"):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
 
     def test_host_and_agent_logs_admit_no_extra_structured_event_kind(self):
         message_ids = ("MSCONN_EVENT_INTERNAL_ERROR", "MSCONN_EVENT_CONFIG_ERROR", "MSCONN_EVENT_RULE_PARSE_ERROR",
@@ -762,22 +766,25 @@ class H1ObserverProofTests(unittest.TestCase):
                     for message_id in forbidden:
                         changed = [dict(value) for value in rows]
                         changed[index]["message_id"] = message_id
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, message_id=message_id), self.assertRaises(ValueError):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
                     original_pair = (row.get("message_id"), row.get("event"))
                     for message_id, event in pairs:
                         if (message_id, event) == original_pair:
                             continue
                         changed = [dict(value) for value in rows]
                         changed[index].update(message_id=message_id, event=event)
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, pair=(message_id, event)), self.assertRaises(ValueError):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
                     for event in ("engine_timeout", "config_error", "rule_parse_error", "unsupported_capability",
                                   "client_cancel", "upstream_disconnect", "unknown_event"):
                         changed = [dict(value) for value in rows]
                         changed[index]["event"] = event
+                        decision_bytes = jsonl(changed)
                         with self.subTest(case=case, index=index, event=event), self.assertRaises(ValueError):
-                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": jsonl(changed)}, case_root=root)
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
 
     def test_technical_decision_message_ids_cannot_supply_any_native_phase_pass(self):
         technical_ids = ("MSCONN_EVENT_ENGINE_TIMEOUT", "MSCONN_EVENT_ENGINE_UNAVAILABLE",

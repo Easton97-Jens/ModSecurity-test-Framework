@@ -10778,6 +10778,28 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+    catalog = {case["case_id"]: case for case in catalog_cases(load_catalog())}
+    expected = {}
+    expected_events = []
+    for case_id, facts in projection.get("canonical_cases", {}).items():
+        case = catalog[case_id]
+        if observer.canonical_case_contract_errors(case_id, facts, case) or any(
+                canonical_event_errors(event, connector="haproxy", integration_mode=SPOP_H1_INTEGRATION_MODE)
+                for event in facts["canonical_events"]):
+            continue
+        expected[case_id] = spop_h1_case_record(case, facts, reference)
+        for event in facts["canonical_events"]:
+            if event not in expected_events:
+                expected_events.append(event)
+    records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
+    actual = {record["case_id"]: record for record in records if record.get("status") == "PASS"}
+    if actual != expected or result.get("cases_passed") != len(expected):
+        raise ValueError("canonical SPOP H1 cases differ from reopened originals")
+    if read_jsonl(run_dir / EVENTS_FILE_NAME, required=False) != expected_events:
+        raise ValueError("canonical SPOP H1 events differ from original native mappings")
+
+
 def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
     if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
         result.get("status") in ("PASS", "NOT_EXECUTED")
@@ -10810,25 +10832,7 @@ def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
         projection = observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
                                                           artifact_root=run_dir)
         if selection_profile(result) == SPOP_H1_SELECTION_PROFILE:
-            catalog = {case["case_id"]: case for case in catalog_cases(load_catalog())}
-            expected = {}
-            expected_events = []
-            for case_id, facts in projection.get("canonical_cases", {}).items():
-                case = catalog[case_id]
-                if observer.canonical_case_contract_errors(case_id, facts, case) or any(
-                        canonical_event_errors(event, connector="haproxy", integration_mode=SPOP_H1_INTEGRATION_MODE)
-                        for event in facts["canonical_events"]):
-                    continue
-                expected[case_id] = spop_h1_case_record(case, facts, reference)
-                for event in facts["canonical_events"]:
-                    if event not in expected_events:
-                        expected_events.append(event)
-            records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
-            actual = {record["case_id"]: record for record in records if record.get("status") == "PASS"}
-            if actual != expected or result.get("cases_passed") != len(expected):
-                raise ValueError("canonical SPOP H1 cases differ from reopened originals")
-            if read_jsonl(run_dir / EVENTS_FILE_NAME, required=False) != expected_events:
-                raise ValueError("canonical SPOP H1 events differ from original native mappings")
+            require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer)
     except (OSError, ValueError, KeyError, TypeError) as error:
         errors.append("SPOP H1 observer retained proof: " + str(error))
     return errors

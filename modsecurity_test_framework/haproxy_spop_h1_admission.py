@@ -26,6 +26,12 @@ PENDING_OBLIGATIONS = (
 )
 RECEIPT_SHA256 = re.compile(r"[0-9a-f]{64}")
 OBSERVER_RELATIVE = Path("connector_suite/adapters/haproxy/harness/combined_spop_htx/observer_h1.py")
+CLIENT_FILENAME = "client.json"
+AGENT_LOG_FILENAME = "agent.log"
+UPSTREAM_FILENAME = "upstream.json"
+NATIVE_LOG_FILENAME = "native.log"
+TARGET_RESPONSE_FILENAME = "response-0.bin"
+DECISION_FILENAME = "decision.jsonl"
 
 
 def admit_original_receipt(root: Path, *, parent: Path, framework: Path,
@@ -61,28 +67,28 @@ CANONICAL_CASES = {
 }
 TERMINAL_CASES = frozenset(("phase4_strict", "phase4_reject"))
 HOST_OBSERVATION_FILES = {
-    "legitimate_followup_status": "response-1.bin", "same_tcp_connection": "client.json",
-    "same_transaction_companion_join": "agent.log", "first_byte_before_eos": "upstream.json",
-    "target_host_action": "native.log", "target_client_observation": "client.json",
-    "target_terminal": "client.json", "target_framing": "response-0.bin",
-    "target_received_body_bytes": "response-0.bin", "target_declared_body_bytes": "response-0.bin",
+    "legitimate_followup_status": "response-1.bin", "same_tcp_connection": CLIENT_FILENAME,
+    "same_transaction_companion_join": AGENT_LOG_FILENAME, "first_byte_before_eos": UPSTREAM_FILENAME,
+    "target_host_action": NATIVE_LOG_FILENAME, "target_client_observation": CLIENT_FILENAME,
+    "target_terminal": CLIENT_FILENAME, "target_framing": TARGET_RESPONSE_FILENAME,
+    "target_received_body_bytes": TARGET_RESPONSE_FILENAME, "target_declared_body_bytes": TARGET_RESPONSE_FILENAME,
 }
 
 
-REQUEST_EVIDENCE_FILES = {"engine_phase_rule": "decision.jsonl", "target_upstream_absent": "upstream.json",
-                          "target_response_lease_absent": "agent.log"}
-RESPONSE_EVIDENCE_FILES = {"same_transaction_companion_join": "agent.log"}
-TERMINAL_EVIDENCE_FILES = {**RESPONSE_EVIDENCE_FILES, "native_terminal_action": "native.log",
-                           "incomplete_client_entity": "response-0.bin", "first_byte_barrier": "upstream.json",
-                           "fresh_followup_connection": "client.json"}
+REQUEST_EVIDENCE_FILES = {"engine_phase_rule": DECISION_FILENAME, "target_upstream_absent": UPSTREAM_FILENAME,
+                          "target_response_lease_absent": AGENT_LOG_FILENAME}
+RESPONSE_EVIDENCE_FILES = {"same_transaction_companion_join": AGENT_LOG_FILENAME}
+TERMINAL_EVIDENCE_FILES = {**RESPONSE_EVIDENCE_FILES, "native_terminal_action": NATIVE_LOG_FILENAME,
+                           "incomplete_client_entity": TARGET_RESPONSE_FILENAME, "first_byte_barrier": UPSTREAM_FILENAME,
+                           "fresh_followup_connection": CLIENT_FILENAME}
 CASE_EVIDENCE_FILES = {
     "phase1": REQUEST_EVIDENCE_FILES, "phase2": REQUEST_EVIDENCE_FILES,
-    "phase3": {**RESPONSE_EVIDENCE_FILES, "precommit_denial": "decision.jsonl"},
-    "phase4_safe": {**RESPONSE_EVIDENCE_FILES, "safe_eos_decision": "decision.jsonl",
-                    "first_byte_barrier": "upstream.json", "complete_client_entity": "response-0.bin"},
-    "phase4_strict": {**TERMINAL_EVIDENCE_FILES, "strict_owner_eos": "agent.log"},
-    "phase4_reject": {**TERMINAL_EVIDENCE_FILES, "engine_reject_limit": "native.log",
-                      "reject_owner_eos": "agent.log"},
+    "phase3": {**RESPONSE_EVIDENCE_FILES, "precommit_denial": DECISION_FILENAME},
+    "phase4_safe": {**RESPONSE_EVIDENCE_FILES, "safe_eos_decision": DECISION_FILENAME,
+                    "first_byte_barrier": UPSTREAM_FILENAME, "complete_client_entity": TARGET_RESPONSE_FILENAME},
+    "phase4_strict": {**TERMINAL_EVIDENCE_FILES, "strict_owner_eos": AGENT_LOG_FILENAME},
+    "phase4_reject": {**TERMINAL_EVIDENCE_FILES, "engine_reject_limit": NATIVE_LOG_FILENAME,
+                      "reject_owner_eos": AGENT_LOG_FILENAME},
 }
 VALIDATED_NATIVE_SEMANTIC_KEYS = {
     "phase1": ("http_status",), "phase2": ("http_status",),
@@ -116,7 +122,7 @@ def canonical_case_facts(observer, result, root):
 
 def _original_native_fields(observer, root, case_id, transaction):
     case, _, _, rule = CANONICAL_CASES[case_id]
-    raw = observer.evidence._regular_bytes(Path(root) / case / "decision.jsonl")
+    raw = observer.evidence._regular_bytes(Path(root) / case / DECISION_FILENAME)
     rows = observer.evidence._rows(raw)
     # Terminal actions are verified in the bound host and owner logs. Their P2
     # request rows cannot be projected as a P4 native response event.
@@ -138,7 +144,7 @@ def _first_byte_observations(observer, root, case_id):
     if case_id != "phase4_first_byte_before_response_end":
         return {}
     case = CANONICAL_CASES[case_id][0]
-    upstream = observer.evidence._json(observer.evidence._regular_bytes(Path(root) / case / "upstream.json"))
+    upstream = observer.evidence._json(observer.evidence._regular_bytes(Path(root) / case / UPSTREAM_FILENAME))
     observation = upstream["first_byte"]["client_observation"]
     return {"client_first_byte_received": True, "first_byte_before_response_end": True,
             "first_chunk_size": observation["body_bytes"], "upstream_paused": True,
@@ -154,9 +160,9 @@ def _host_observations(record, case):
 
 
 def _case_evidence_files(case, role):
-    files = {"native_transaction_identity": "access.log", "legitimate_followup": "client.json",
+    files = {"native_transaction_identity": "access.log", "legitimate_followup": CLIENT_FILENAME,
              "native_wire_status": "response-" + ("1" if role == "followup" else "0") + ".bin"}
-    files.update({"followup_owner_join": "agent.log"} if role == "followup" else CASE_EVIDENCE_FILES[case])
+    files.update({"followup_owner_join": AGENT_LOG_FILENAME} if role == "followup" else CASE_EVIDENCE_FILES[case])
     return files
 
 

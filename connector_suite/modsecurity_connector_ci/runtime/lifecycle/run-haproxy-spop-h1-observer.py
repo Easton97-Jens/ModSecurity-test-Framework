@@ -163,7 +163,7 @@ def native_versions(context):
     result = subprocess.run([binary, "-v"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, timeout=5, check=True)
     require(len(result.stdout) <= 16384, "native HAProxy version output exceeds bound")
-    host = re.search(r"(?m)^HAProxy version ([0-9][A-Za-z0-9_.+-]*)[ \r\n]", result.stdout)
+    host = re.search(r"^HAProxy version (\d[\w.+-]*)[ \r\n]", result.stdout, re.ASCII | re.MULTILINE)
     require(host is not None, "concrete admitted HAProxy version missing")
     library = Path(manifest["modsecurity_library"])
     require(context.observer.PREPARED.digest(library) == manifest["modsecurity_library_sha256"],
@@ -185,7 +185,7 @@ def native_versions(context):
     except (OSError, AttributeError) as error:
         raise ValueError("native ModSecurity version API unavailable") from error
     require(isinstance(raw, bytes) and len(raw) <= 1024, "bounded native ModSecurity version missing")
-    engine = re.search(r"ModSecurity v([0-9][A-Za-z0-9_.+-]*)", raw.decode("ascii"))
+    engine = re.search(r"ModSecurity v(\d[\w.+-]*)", raw.decode("ascii"), re.ASCII)
     require(engine is not None, "concrete admitted ModSecurity version missing")
     return {"host_version": host[1], "libmodsecurity_version": engine[1],
             "run_id": context.run_id, "source_identities": context.admission["source_identities"],

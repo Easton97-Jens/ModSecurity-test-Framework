@@ -50,6 +50,9 @@ AGENT_CONFIG_FILE = 'agent.conf'
 RECEIPT_FILE = 'h1-observer.json'
 DECISION_FILE = 'decision.jsonl'
 PREFLIGHT_STATUS_FILE = 'preflight/status.json'
+COMPANION_INTERVENTION = "response-companion phase-4 intervention;"
+COMPANION_BODY_LIMIT_INTERVENTION = "response-companion phase-4 native body-limit intervention;"
+LATE_INTERVENTION = "response-body late intervention observed;"
 LEAVES = frozenset(("request-0.bin", "request-1.bin", "response-0.bin", "response-1.bin",
                     CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, DECISION_FILE,
                     UPSTREAM_FILE, CLEANUP_FILE, ROLES_FILE, RULES_FILE, SPOE_FILE,
@@ -179,8 +182,16 @@ def rules(case):
             'SecRule RESPONSE_BODY "@contains combined-response-body" "id:1100301,phase:4,deny,status:403,log,t:none"\n')
 
 
+def phase4_mode(case):
+    if case == "phase4_strict":
+        return "strict"
+    if case == "phase4_off":
+        return "off"
+    return "safe"
+
+
 def configuration(root, port, upstream, agent_port, socket_path, *, case=None):
-    mode = "strict" if case == "phase4_strict" else "off" if case == "phase4_off" else "safe"
+    mode = phase4_mode(case)
     return f"""global
     log stdout format raw local0
     nbthread 1
@@ -387,29 +398,29 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
             "terminal target reused its connection for a legitimate followup")
     if case == "phase4_strict":
         owner._validate_rule(case, selected, native, agent, decisions)
-        marker = "response-companion phase-4 intervention;"
+        marker = COMPANION_INTERVENTION
         actions = re.findall(re.escape(marker) + r" transaction_id=([^ \r\n]+) rule_id=([^ \r\n]*)"
                              r" requested=([^ \r\n]+) host_action=([^ \r\n]+)(?=\r?\n|$)", native)
         require(len(actions) == native.count(marker) == 1
                 and actions == [(host_target, "", "deny", "abort_connection")],
                 "foreign, duplicate or contradictory original Strict host action")
-        require("response-body late intervention observed;" not in native
-                and "response-companion phase-4 native body-limit intervention;" not in native,
+        require(LATE_INTERVENTION not in native
+                and COMPANION_BODY_LIMIT_INTERVENTION not in native,
                 "foreign native intervention cannot prove a companion Strict action")
         require("fail-closed postcommit" not in native,
                 "technical fail-closed path cannot prove a healthy Strict intervention")
         require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
                 "unobserved Strict outcome cannot substitute its native action")
     else:
-        marker = "response-companion phase-4 native body-limit intervention;"
+        marker = COMPANION_BODY_LIMIT_INTERVENTION
         actions = re.findall(re.escape(marker) + r" transaction_id=([^ \r\n]+) requested=([^ \r\n]+)"
                              r" host_action=([^ \r\n]+) body_limit=([01])(?=\r?\n|$)", native)
         require(len(actions) == native.count(marker) == 1
                 and actions == [(host_target, "deny", "abort_connection", "1")],
                 "foreign, duplicate or contradictory typed native Reject host action")
         require("fail-closed postcommit" not in native
-                and "response-companion phase-4 intervention;" not in native
-                and "response-body late intervention observed;" not in native,
+                and COMPANION_INTERVENTION not in native
+                and LATE_INTERVENTION not in native,
                 "technical failure or marker-rule action cannot prove a native Reject")
         require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
                 "marker-rule intervention cannot prove an Engine Reject limit")
@@ -433,7 +444,7 @@ def validate_intervention(case, selected, native, agent, decisions):
         require(len({row["client_port"] for row in selected.values()}) == 1,
                 "Off legitimate followup replaced the original H1 connection")
         require(not interventions, "Off unexpectedly recorded an intervention outcome")
-        require("response-companion phase-4 intervention;" not in native
+        require(COMPANION_INTERVENTION not in native
                 and "fail-closed postcommit" not in native,
                 "Off unexpectedly applied a terminal host action")
     else:
@@ -520,10 +531,7 @@ def validate_original_decision_taxonomy(case, decisions):
             require(row.get("status") == "blocked", "foreign/technical native response status")
 
 
-def validate_case(case, run_id, raw, *, case_root):
-    require(case in CASES, "unknown H1 observer case")
-    if case in REQUEST_CASES:
-        return validate_request_case(case, run_id, raw, case_root=case_root)
+def _response_envelope(case, run_id, raw, case_root):
     evidence.validate_run_id(run_id)
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw[ACCESS_FILE], access_log=True)
@@ -559,6 +567,29 @@ def validate_case(case, run_id, raw, *, case_root):
             and client.get("run_id") == run_id and client.get("case") == case
             and len(client.get("requests", [])) == 2, "foreign H1 client operation")
     access = validate_readiness(access, client, endpoints)
+    return {"access": access, "decisions": decisions, "native": native, "agent": agent,
+            "client": client, "upstream": upstream, "paths": paths}
+
+
+def _terminal_result(case, client):
+    if case not in TERMINAL_CASES:
+        return {}
+    observed = client["requests"][0]["terminal_observation"]
+    return {"target_phase": 4, "target_rule_id": 1100301 if case == "phase4_strict" else 0,
+            "target_http_status": 200, "target_host_action": "abort_connection",
+            "target_client_observation": "truncated_response", "target_terminal": observed["terminal"],
+            "target_framing": observed["framing"], "target_received_body_bytes": observed["received_body_bytes"],
+            "target_declared_body_bytes": observed["declared_body_bytes"],
+            "target_engine_reason": "rule_intervention" if case == "phase4_strict" else "response_body_limit_exceeded"}
+
+
+def validate_case(case, run_id, raw, *, case_root):
+    require(case in CASES, "unknown H1 observer case")
+    if case in REQUEST_CASES:
+        return validate_request_case(case, run_id, raw, case_root=case_root)
+    context = _response_envelope(case, run_id, raw, case_root)
+    access, decisions, native, agent, client, upstream, paths = (
+        context[key] for key in ("access", "decisions", "native", "agent", "client", "upstream", "paths"))
     selected = {}
     for index, role in enumerate(("target", "followup")):
         value, response = validate_operation(raw, index, role, paths, access, client, case, upstream)
@@ -567,22 +598,13 @@ def validate_case(case, run_id, raw, *, case_root):
         selected[role] = value
     validate_companion_join(selected, agent, native, decisions)
     validate_intervention(case, selected, native, agent, decisions)
-    terminal_result = {}
-    if case in TERMINAL_CASES:
-        observed = client["requests"][0]["terminal_observation"]
-        terminal_result = {"target_phase": 4, "target_rule_id": 1100301 if case == "phase4_strict" else 0,
-            "target_http_status": 200, "target_host_action": "abort_connection",
-            "target_client_observation": "truncated_response", "target_terminal": observed["terminal"],
-            "target_framing": observed["framing"], "target_received_body_bytes": observed["received_body_bytes"],
-            "target_declared_body_bytes": observed["declared_body_bytes"],
-            "target_engine_reason": "rule_intervention" if case == "phase4_strict" else "response_body_limit_exceeded"}
     return {"case_id": PROFILE + "_" + case, "status": "PASS", "run_id": run_id,
-            **terminal_result, "same_transaction_companion_join": True, "transactions": selected,
+            **_terminal_result(case, client), "same_transaction_companion_join": True, "transactions": selected,
             "legitimate_followup_status": 200,
             "same_tcp_connection": len({row["client_port"] for row in selected.values()}) == 1,
             "request_body_contract": "host_buffered",
             "first_byte_before_eos": True if case in STREAMING_CASES else "NOT_MEASURED",
-            "effective_phase4_mode": "strict" if case == "phase4_strict" else "off" if case == "phase4_off" else "safe",
+            "effective_phase4_mode": phase4_mode(case),
             "generic_catalog_promotion": "not_performed"}
 
 
@@ -994,30 +1016,36 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(response)))
         self.send_header("X-Modsec-Upstream", "block" if target and state.case == "phase3" else "allow")
         self.end_headers()
+        self.write_response(state, target, response)
+
+    def write_response(self, state, target, response):
         try:
             if target and state.case in STREAMING_CASES:
-                with state.lock:
-                    state.proof["first_byte"] = {"path": self.path,
-                        "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
-                        "prefix_sent_ns": time.monotonic_ns()}
-                self.wfile.write((f"{len(FIRST_PREFIX):x}\r\n".encode() + FIRST_PREFIX + b"\r\n")
-                                 if state.case in TERMINAL_CASES else FIRST_PREFIX)
-                self.wfile.flush()
-                if not state.release_tail.wait(timeout=4):
-                    state.proof["driver_error"] = "client did not observe prefix before EOS release"
-                    return
-                tail = response[len(FIRST_PREFIX):]
-                self.wfile.write((f"{len(tail):x}\r\n".encode() + tail + b"\r\n0\r\n\r\n")
-                                 if state.case in TERMINAL_CASES else tail)
-                self.wfile.flush()
-                with state.lock:
-                    state.proof["first_byte"]["eos_sent_ns"] = time.monotonic_ns()
+                self.write_streaming_response(state, response)
             else:
                 self.wfile.write(response)
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             if not target or state.case not in ("phase3", *TERMINAL_CASES):
                 state.proof["driver_error"] = "unexpected upstream disconnect"
+
+    def write_streaming_response(self, state, response):
+        with state.lock:
+            state.proof["first_byte"] = {"path": self.path,
+                "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
+                "prefix_sent_ns": time.monotonic_ns()}
+        self.wfile.write((f"{len(FIRST_PREFIX):x}\r\n".encode() + FIRST_PREFIX + b"\r\n")
+                         if state.case in TERMINAL_CASES else FIRST_PREFIX)
+        self.wfile.flush()
+        if not state.release_tail.wait(timeout=4):
+            state.proof["driver_error"] = "client did not observe prefix before EOS release"
+            return
+        tail = response[len(FIRST_PREFIX):]
+        self.wfile.write((f"{len(tail):x}\r\n".encode() + tail + b"\r\n0\r\n\r\n")
+                         if state.case in TERMINAL_CASES else tail)
+        self.wfile.flush()
+        with state.lock:
+            state.proof["first_byte"]["eos_sent_ns"] = time.monotonic_ns()
 
     def log_message(self, _format, *_args):
         return
@@ -1081,33 +1109,37 @@ def stop_native_processes(processes):
     return forced
 
 
+def exchange_request(client, case, role, index, paths, root, operations, upstream):
+    observation = {}
+    def observe_first_byte(value, observation=observation):
+        observation.update(value)
+        upstream.observe_first_byte(value)
+    terminal = None
+    callback = observe_first_byte if case in STREAMING_CASES and role == "target" else None
+    if case in TERMINAL_CASES and role == "target":
+        request, response, terminal = client.request_incomplete(paths[role], case=case, role=role,
+                                                               observe_first_byte=callback)
+    else:
+        request, response = client.request(paths[role], case=case, role=role,
+                                           observe_first_byte=callback)
+    (root / f"request-{index}.bin").write_bytes(request)
+    (root / f"response-{index}.bin").write_bytes(response)
+    operation = {"path": paths[role], "client_port": client.port,
+                 "request_sha256": digest(request), "response_sha256": digest(response)}
+    if observation:
+        operation["first_byte"] = observation
+    if terminal is not None:
+        operation["terminal_observation"] = terminal
+    operations.append(operation)
+
+
 def exchange_requests(port, case, paths, root, operations, upstream):
     client = None
     try:
         for index, role in enumerate(("target", "followup")):
             if client is None:
                 client = H1Client(port)
-            observation = {}
-            def observe_first_byte(value, observation=observation):
-                observation.update(value)
-                upstream.observe_first_byte(value)
-            terminal = None
-            callback = observe_first_byte if case in STREAMING_CASES and role == "target" else None
-            if case in TERMINAL_CASES and role == "target":
-                request, response, terminal = client.request_incomplete(paths[role], case=case, role=role,
-                                                                       observe_first_byte=callback)
-            else:
-                request, response = client.request(paths[role], case=case, role=role,
-                                                   observe_first_byte=callback)
-            (root / f"request-{index}.bin").write_bytes(request)
-            (root / f"response-{index}.bin").write_bytes(response)
-            operation = {"path": paths[role], "client_port": client.port,
-                         "request_sha256": digest(request), "response_sha256": digest(response)}
-            if observation:
-                operation["first_byte"] = observation
-            if terminal is not None:
-                operation["terminal_observation"] = terminal
-            operations.append(operation)
+            exchange_request(client, case, role, index, paths, root, operations, upstream)
             if case in (*REQUEST_CASES, "phase3", *TERMINAL_CASES):
                 client.close()
                 client = None
