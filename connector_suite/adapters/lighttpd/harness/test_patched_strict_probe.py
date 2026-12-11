@@ -180,9 +180,16 @@ class StrictProbeTests(unittest.TestCase):
                     self.assertEqual(body, probe.FOLLOWUP)
                     self.assertEqual(headers["content-length"], str(len(probe.FOLLOWUP)))
             finally:
+                active_error = sys.exception()
                 thread.join(max(0, deadline - time.monotonic()) + 1)
-                self.assertFalse(thread.is_alive(), "Strict fixture thread did not terminate")
-                self.assertFalse(errors, errors)
+                if active_error is not None:
+                    if thread.is_alive():
+                        active_error.add_note("Strict fixture thread did not terminate")
+                    if errors:
+                        active_error.add_note(f"Strict fixture backend errors: {errors!r}")
+                else:
+                    self.assertFalse(thread.is_alive(), "Strict fixture thread did not terminate")
+                    self.assertFalse(errors, errors)
             self.assertTrue(json.loads((root / "backend.json").read_text())["tail_sent"])
 
     def run_probe_double(self, root, *, full=False, reset=False, followup_framing=None):

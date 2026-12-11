@@ -33,7 +33,7 @@ Removing the no-tail check would weaken the barrier contract. Raising only one s
 
 ## Implementation decision
 
-The test uses one ten-second deadline for readiness and both exchanges, waits for `paused.json`, checks that the tail is still withheld, then calls `acknowledge_prefix()`. It uses the probe's bounded body readers, surfaces backend errors before comparing an incomplete body, and joins the fixture thread in `finally`. The runtime host timeout and product behavior are unchanged.
+The test uses one ten-second deadline for readiness and both exchanges, waits for `paused.json`, checks that the tail is still withheld, then calls `acknowledge_prefix()`. It uses the probe's bounded body readers, surfaces backend errors before comparing an incomplete body, and joins the fixture thread in `finally`. An active protocol exception remains primary, with later backend errors attached as notes. The runtime host timeout and product behavior are unchanged.
 
 ## Changed files and tests
 
@@ -46,8 +46,8 @@ The test uses one ten-second deadline for readiness and both exchanges, waits fo
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
 | Twenty fresh `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` runs on the prior test | 1 | Run 5 failed: prefix observed, tail missing; earlier four runs passed | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
-| Targeted barrier test after the change | 0 | 1/1 passed | `lighttpd-h1-20261211/tests/strict-helper-fix/targeted.log` |
-| Twenty fresh full helper-suite runs after the change | 0 | 200/200 passed, zero errors and skips | `lighttpd-h1-20261211/tests/strict-helper-fix/suite-1.log` through `suite-20.log` |
+| Targeted barrier test after the final change | 0 | 1/1 passed | `lighttpd-h1-20261211/tests/strict-helper-fix-final/targeted.log` |
+| Twenty fresh full helper-suite runs after the final change | 0 | 200/200 passed, zero errors and skips | `lighttpd-h1-20261211/tests/strict-helper-fix-final/suite-1.log` through `suite-20.log` |
 | `update-inventory-bindings.py --check` and `update-test-archive.py --check` after regeneration | 0 | Active bindings unchanged; specialist archive matches the changed helper test | local generator checks |
 
 ## Security impact

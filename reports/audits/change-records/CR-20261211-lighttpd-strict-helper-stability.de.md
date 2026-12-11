@@ -33,7 +33,7 @@ Das Entfernen der No-Tail-Prüfung würde den Barrierevertrag schwächen. Nur ei
 
 ## Implementierungsentscheidung
 
-Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und beide Austausche, wartet auf `paused.json`, prüft den noch zurückgehaltenen Tail und ruft dann `acknowledge_prefix()` auf. Er verwendet die begrenzten Body-Reader des Probes, zeigt Backend-Fehler vor dem Vergleich eines unvollständigen Bodys und wartet im `finally` begrenzt auf den Fixture-Thread. Host-Timeout und Produktverhalten bleiben unverändert.
+Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und beide Austausche, wartet auf `paused.json`, prüft den noch zurückgehaltenen Tail und ruft dann `acknowledge_prefix()` auf. Er verwendet die begrenzten Body-Reader des Probes, zeigt Backend-Fehler vor dem Vergleich eines unvollständigen Bodys und wartet im `finally` begrenzt auf den Fixture-Thread. Eine aktive Protokollausnahme bleibt primär; spätere Backend-Fehler werden als Hinweise angehängt. Host-Timeout und Produktverhalten bleiben unverändert.
 
 ## Geänderte Dateien und Tests
 
@@ -46,8 +46,8 @@ Der Test verwendet eine gemeinsame Zehn-Sekunden-Frist für Bereitschaft und bei
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Belegpfad |
 | --- | --- | --- | --- |
 | Zwanzig frische Läufe von `unittest -q adapters.lighttpd.harness.test_patched_strict_probe` mit altem Test | 1 | Lauf 5 scheiterte: Prefix gesehen, Tail fehlte; vier frühere Läufe bestanden | `lighttpd-h1-20261211/tests/strict-helper-master-b83/strict-20-runs.log` |
-| Gezielter Barrieretest nach Änderung | 0 | 1/1 bestanden | `lighttpd-h1-20261211/tests/strict-helper-fix/targeted.log` |
-| Zwanzig frische vollständige Helper-Suiten nach Änderung | 0 | 200/200 bestanden, null Fehler und Skips | `lighttpd-h1-20261211/tests/strict-helper-fix/suite-1.log` bis `suite-20.log` |
+| Gezielter Barrieretest nach letzter Änderung | 0 | 1/1 bestanden | `lighttpd-h1-20261211/tests/strict-helper-fix-final/targeted.log` |
+| Zwanzig frische vollständige Helper-Suiten nach letzter Änderung | 0 | 200/200 bestanden, null Fehler und Skips | `lighttpd-h1-20261211/tests/strict-helper-fix-final/suite-1.log` bis `suite-20.log` |
 | `update-inventory-bindings.py --check` und `update-test-archive.py --check` nach Regeneration | 0 | Aktive Bindungen unverändert; Spezialistenarchiv stimmt mit geändertem Helper-Test überein | lokale Generatorprüfungen |
 
 ## Sicherheitsauswirkung
