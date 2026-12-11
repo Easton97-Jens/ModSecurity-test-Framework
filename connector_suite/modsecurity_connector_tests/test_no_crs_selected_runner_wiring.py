@@ -82,8 +82,9 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             framework_common.write_text("# hermetic framework presence marker\n", encoding="utf-8")
             connector_root = temporary_root / "connector"
             target_runner = (
-                connector_root
-                / "ci"
+                framework_root
+                / "connector_suite"
+                / "modsecurity_connector_ci"
                 / "runtime"
                 / "lifecycle"
                 / "run-remaining-connector-target.sh"
@@ -94,14 +95,20 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                 "printf 'target=%s connector=%s selected=%s\\n' \"$2\" \"$1\" \"${NO_CRS_SELECTED_CASES:-}\"\n",
                 encoding="utf-8",
             )
+            private_socket_root = temporary_root / "private-sockets"
+            private_socket_root.mkdir(mode=0o700)
             environment = os.environ.copy()
             environment.update(
                 {
                     "CONNECTOR_ROOT": str(connector_root),
                     "FRAMEWORK_ROOT": str(framework_root),
+                    "TEST_ROOT": str(framework_root),
+                    "MSCONNECTOR_PRIVATE_SOCKET_ROOT": str(private_socket_root),
                     "VERIFIED_RUN_ROOT": str(temporary_root / "verified"),
                     "BUILD_ROOT": str(temporary_root / "build"),
                     "NO_CRS_ARTIFACT_PROFILE": "generic",
+                    "NO_CRS_SELECTION_PROFILE": "full_catalog",
+                    "FIVE_CONNECTOR_PROFILE": "",
                 }
             )
             environment.pop("NO_CRS_SELECTED_CASES", None)
@@ -316,20 +323,17 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
         stage_runner = source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)
         with tempfile.TemporaryDirectory(prefix="msconnector-closed-profile-stage-") as temporary:
             temporary_root = Path(temporary)
-            connector_root = temporary_root / "connector"
-            connector_root.mkdir()
-            (connector_root / "ci").symlink_to(source_path('ci', root=ROOT), target_is_directory=True)
-            framework_common = temporary_root / "framework" / "ci" / "lib" / "common.sh"
-            framework_common.parent.mkdir(parents=True)
-            framework_common.write_text("# hermetic framework presence marker\n", encoding="utf-8")
             environment = os.environ.copy()
             environment.update(
                 {
-                    "CONNECTOR_ROOT": str(connector_root),
-                    "FRAMEWORK_ROOT": str(temporary_root / "framework"),
+                    "CONNECTOR_ROOT": str(ROOT),
+                    "FRAMEWORK_ROOT": str(test_root()),
+                    "TEST_ROOT": str(test_root()),
                     "VERIFIED_RUN_ROOT": str(temporary_root / "verified"),
+                    "BUILD_ROOT": str(temporary_root / "build"),
                     "FIVE_CONNECTOR_PROFILE": "no-crs",
                     "NO_CRS_ARTIFACT_PROFILE": "generic",
+                    "NO_CRS_SELECTION_PROFILE": "full_catalog",
                 }
             )
             environment.pop("NO_CRS_SELECTED_CASES", None)
@@ -432,15 +436,23 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             "export TRAEFIK_BIN TRAEFIK_NATIVE_RUNTIME_ROOT TRAEFIK_ENGINE_SOCKET_PARENT TRAEFIK_ENGINE_SOCKET_TEST_PARENT PYTHON",
             native_makefile,
         )
-        self.assertEqual(native_recipe, "\tsh scripts/runtime-native-middleware.sh")
-        engine_service_recipe = native_makefile.split("test-engine-service:\n", 1)[1].split(
+        self.assertIn(
+            '\tsh "$(FRAMEWORK_ROOT)/connector_suite/adapters/traefik/scripts/runtime-native-middleware.sh"',
+            native_recipe,
+        )
+        self.assertIn('if [ "$(ON_DEMAND_TESTS)" != 1 ]', native_recipe)
+        self.assertIn("--check --execution runtime.crs.traefik", native_recipe)
+        engine_service_recipe = native_makefile.split("test-engine-service: build-engine-service\n", 1)[1].split(
             "\n\nclean:",
             1,
         )[0]
         self.assertNotIn('PYTHON="$(PYTHON)"', engine_service_recipe)
         self.assertEqual(
             engine_service_recipe,
-            "\tbuild/build-engine-service.sh test\n\tbuild/test-engine-service-runtime.sh",
+            "ifeq ($(ON_DEMAND_TESTS),1)\n"
+            "\t$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=traefik-engine\n"
+            '\tsh "$(FRAMEWORK_ROOT)/connector_suite/adapters/traefik/build/test-engine-service-runtime.sh"\n'
+            "else\n\t$(ACTIVE_TEST_RUNNER) --group traefik-python\nendif",
         )
         temporary_directory = tempfile.TemporaryDirectory(
             prefix="msconnector-traefik-make-values-"
@@ -723,7 +735,17 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
         lighttpd_harness = (
             source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT)
         ).read_text(encoding="utf-8")
-        self.assertIn('cd "$SCRIPT_DIR/../../.."', lighttpd_harness)
+        self.assertIn('REPO_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}', lighttpd_harness)
+        environment = os.environ.copy()
+        environment.pop("CONNECTOR_ROOT", None)
+        missing_root = subprocess.run(
+            ["sh", str(source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT))],
+            cwd=ROOT, env=environment, check=False,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertNotEqual(missing_root.returncode, 0)
+        self.assertIn("CONNECTOR_ROOT is required explicitly", missing_root.stderr)
+        self.assertEqual(missing_root.stdout, "")
 
         haproxy_harness = (
             source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)

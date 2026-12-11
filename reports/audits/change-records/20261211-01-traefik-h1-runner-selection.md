@@ -9,7 +9,7 @@
 | Change ID | 20261211-01-traefik-h1-runner-selection |
 | UTC date | 2026-12-11 |
 | Framework base revision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
-| Issue or pull request | Framework PR pending; current delivery state is tracked in GitHub and the task handoff |
+| Issue or pull request | Framework PR #246; current delivery state is tracked in GitHub and the task handoff |
 
 ## Motivation and problem statement
 
@@ -23,7 +23,7 @@ The change is limited to the Framework No-CRS shell runner and inner host stage,
 
 - Both reviewed Traefik H1 selectors pass the real outer shell entrypoint and inner host-stage selection check.
 - Unknown selectors and selectors paired with the wrong connector, artifact profile, or stage stop before runtime setup.
-- Catalog, inventory binding, generated archive, shell syntax, and the focused regression test pass.
+- Catalog, inventory binding, generated archive, shell syntax, the focused regression tests and the complete 13-test archived runner module pass.
 - No selected case or host result is promoted by this wiring change alone.
 
 ## Alternatives considered
@@ -36,7 +36,7 @@ Both early `NO_CRS_SELECTION_PROFILE` cases now include the two Traefik H1 names
 
 ## Changed files and tests
 
-`run-no-crs-baseline.sh` and `run-connector-stage.sh` contain the two allowlist changes. `test_no_crs_selected_runner_wiring.py` adds hermetic outer and inner shell-entry regressions for both accepted selectors and the rejected combinations. `active-cases.json` and `test-selection-archive.generated.json` were updated with their checked-in generators. The new test is retained on demand; the default active selection budget is unchanged.
+`run-no-crs-baseline.sh` and `run-connector-stage.sh` contain the two allowlist changes. `test_no_crs_selected_runner_wiring.py` adds hermetic outer and inner shell-entry regressions for both accepted selectors and the rejected combinations. `active-cases.json` and `test-selection-archive.generated.json` were updated with their checked-in generators. The tests are retained on demand; the default active selection budget is unchanged. Existing archived fixtures now provide explicit `TEST_ROOT`, use the current Framework dispatch path and a private socket parent, and validate the canonical manifest against the actual selected checkout. Native/engine recipe expectations follow the current Framework launchers; the Lighttpd check verifies the explicit Connector-root failure path. All hostile Make/Python/socket input assertions remain.
 
 ## Commands and results
 
@@ -47,7 +47,7 @@ Both early `NO_CRS_SELECTION_PROFILE` cases now include the two Traefik H1 names
 | `make check-no-crs-catalog` | 0 | 169 cases passed | Same task root |
 | `update-inventory-bindings.py --check` after generator | 0 | Bindings verified | Same task root |
 | `update-test-archive.py --check` after generator | 0 | Archive matches sources | Same task root |
-| Full archived selected-runner test module | 1 | 12 tests ran, 6 unrelated existing fixture assertions failed; no suite PASS claimed | Same task root |
+| Full archived selected-runner test module after fixture and Parent Make repairs | 0 | All 13 tests passed; hostile-input assertions retained | Run `t07-resume-20261211`; artifact-relative `framework-tests/selected-runner-after-root-make-fix.log` and matching `.exit.json` |
 
 ## Security impact
 
@@ -55,15 +55,15 @@ The closed selection boundary remains explicit and rejects unknown profiles. Thi
 
 ## Documentation and runtime evidence
 
-This English/German record pair and both indexes document the change. A first host candidate stopped before host start at the inner selection check (Exit 2); this was the reason for the second allowlist change. No current Traefik host PASS evidence was collected at this stage.
+This English/German record pair and both indexes document the change. A first host candidate stopped before host start at the inner selection check (Exit 2); this was the reason for the second allowlist change. Candidate `t07nativeh1safe20261211d` subsequently ran on Parent `149e9a6de88723594632e46566e46d94e4f07c34` and Framework `6367946c0a43d20f0a17172a87fa1c8102b71028`: the source stage exited 0, all 11 selected cases passed, and host process, readiness, client interaction and cleanup were verified. The canonical result remains FAIL and the enclosing command exited 2 because this Framework test file changed during the run. The result is not promoted; a clean final-commit retake is required. Within task run `t07-resume-20261211`, the artifact-relative evidence root is `host-native-safe-candidate/`; it contains `native-run-d.exit.json` and `evidence/no-crs-evidence/traefik/t07nativeh1safe20261211d/result.json`.
 
 ## Checks not run
 
-Current-head Framework CI and SonarCloud are pending PR delivery. A canonical Native or MRC1 host retake is pending the prepared runtime prerequisites. The complete Chat07 closure bundle remains blocked by unresolved obligations and missing independent proof adapters.
+The 13-test pass uses local edits after Framework `6367946c` and Parent `149e9a6d`; a final-commit retest, current-head Framework CI and SonarCloud are pending. Clean canonical Native and MRC1 host retakes remain pending. The complete Chat07 closure bundle remains blocked by unresolved obligations and missing independent proof adapters.
 
 ## Limitations and residual risk
 
-The prior gate prevented host execution, so accepting the selectors does not establish host success. Other tests in the archived selected-runner module still fail in fixture paths outside the new selector case; those results require separate triage before any full-suite PASS claim. Parent gitlink update is required for a Parent release using this Framework change.
+The prior gate prevented host execution, so accepting the selectors does not establish host success. The complete archived module now passes after fixture corrections and the separately owned Parent Make hardening; this result does not establish a full Chat07 host or matrix pass. Parent gitlink update is required for a Parent release using this Framework change.
 
 ## Final diff and review status
 

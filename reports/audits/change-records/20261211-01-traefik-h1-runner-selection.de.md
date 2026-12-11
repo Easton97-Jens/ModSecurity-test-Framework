@@ -9,7 +9,7 @@
 | Change-ID | 20261211-01-traefik-h1-runner-selection |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
-| Issue oder Pull Request | Framework-PR ausstehend; der aktuelle Lieferstand steht in GitHub und der Aufgabenübergabe |
+| Issue oder Pull Request | Framework-PR #246; der aktuelle Lieferstand steht in GitHub und der Aufgabenübergabe |
 
 ## Motivation und Problemstellung
 
@@ -23,7 +23,7 @@ Die Änderung betrifft nur den Framework-No-CRS-Shell-Runner und die innere Host
 
 - Beide geprüften Traefik-H1-Selektoren passieren den echten äußeren Shell-Einstieg und die Auswahlprüfung der inneren Host-Stage.
 - Unbekannte Selektoren und falsche Kombinationen aus Connector, Artefaktprofil oder Stage stoppen vor der Runtime-Einrichtung.
-- Katalog, Inventarbindung, generiertes Archiv, Shell-Syntax und der gezielte Regressionstest bestehen.
+- Katalog, Inventarbindung, generiertes Archiv, Shell-Syntax, gezielte Regressionstests und das vollständige archivierte Runner-Modul mit 13 Tests bestehen.
 - Die Verdrahtung allein promoviert keinen Fall und keinen Hostnachweis.
 
 ## Untersuchte Alternativen
@@ -36,7 +36,7 @@ Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt di
 
 ## Geänderte Dateien und Tests
 
-`run-no-crs-baseline.sh` und `run-connector-stage.sh` enthalten die beiden Auswahlkorrekturen. `test_no_crs_selected_runner_wiring.py` ergänzt hermetische Tests für den äußeren und inneren Shell-Einstieg, beide erlaubten Selektoren und die abgewiesenen Kombinationen. `active-cases.json` und `test-selection-archive.generated.json` wurden mit den eingecheckten Generatoren aktualisiert. Der neue Test bleibt on demand; das aktive Standardauswahlbudget ändert sich nicht.
+`run-no-crs-baseline.sh` und `run-connector-stage.sh` enthalten die beiden Auswahlkorrekturen. `test_no_crs_selected_runner_wiring.py` ergänzt hermetische Tests für den äußeren und inneren Shell-Einstieg, beide erlaubten Selektoren und die abgewiesenen Kombinationen. `active-cases.json` und `test-selection-archive.generated.json` wurden mit den eingecheckten Generatoren aktualisiert. Die Tests bleiben on demand; das aktive Standardauswahlbudget ändert sich nicht. Bestehende archivierte Fixtures setzen nun `TEST_ROOT` explizit, verwenden den aktuellen Framework-Dispatchpfad und einen privaten Socket-Parent und prüfen das kanonische Manifest gegen den tatsächlich ausgewählten Checkout. Native-/Engine-Rezepterwartungen folgen den aktuellen Framework-Launchern; die Lighttpd-Prüfung verifiziert den Fehlerpfad für die explizite Connector-Wurzel. Alle Assertions für feindliche Make-/Python-/Socket-Eingaben bleiben erhalten.
 
 ## Befehle und Ergebnisse
 
@@ -47,7 +47,7 @@ Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt di
 | `make check-no-crs-catalog` | 0 | 169 Fälle bestanden | Dieselbe Aufgabenwurzel |
 | `update-inventory-bindings.py --check` nach Generator | 0 | Bindungen verifiziert | Dieselbe Aufgabenwurzel |
 | `update-test-archive.py --check` nach Generator | 0 | Archiv entspricht Quellen | Dieselbe Aufgabenwurzel |
-| Vollständiges archiviertes Selected-Runner-Testmodul | 1 | 12 Tests liefen, 6 andere bestehende Fixture-Assertions schlugen fehl; kein Suite-PASS behauptet | Dieselbe Aufgabenwurzel |
+| Vollständiges archiviertes Selected-Runner-Testmodul nach Fixture- und Parent-Make-Korrekturen | 0 | Alle 13 Tests bestanden; Assertions für feindliche Eingaben erhalten | Lauf `t07-resume-20261211`; artefaktrelativ `framework-tests/selected-runner-after-root-make-fix.log` und zugehörige `.exit.json` |
 
 ## Sicherheitsauswirkung
 
@@ -55,15 +55,15 @@ Die geschlossene Auswahlgrenze bleibt ausdrücklich und weist unbekannte Profile
 
 ## Dokumentation und Runtime-Evidenz
 
-Dieses englisch/deutsche Record-Paar und beide Indexe dokumentieren die Änderung. Ein erster Hostkandidat stoppte vor Hoststart an der inneren Auswahlprüfung (Exit 2); dies begründete die zweite Auswahlkorrektur. Ein aktueller Traefik-Host-PASS wurde in diesem Schritt nicht erhoben.
+Dieses englisch/deutsche Record-Paar und beide Indexe dokumentieren die Änderung. Ein erster Hostkandidat stoppte vor Hoststart an der inneren Auswahlprüfung (Exit 2); dies begründete die zweite Auswahlkorrektur. Kandidat `t07nativeh1safe20261211d` lief anschließend auf Parent `149e9a6de88723594632e46566e46d94e4f07c34` und Framework `6367946c0a43d20f0a17172a87fa1c8102b71028`: Die Quellstage endete mit Exit 0, alle 11 ausgewählten Fälle bestanden und Hostprozess, Readiness, Clientinteraktion und Cleanup wurden verifiziert. Das kanonische Ergebnis bleibt FAIL und der umschließende Befehl endete mit Exit 2, weil diese Framework-Testdatei während des Laufs geändert wurde. Das Ergebnis wird nicht hochgestuft; ein sauberer Retake auf finalen Commits ist erforderlich. Im Aufgabenlauf `t07-resume-20261211` lautet die artefaktrelative Belegwurzel `host-native-safe-candidate/`; sie enthält `native-run-d.exit.json` und `evidence/no-crs-evidence/traefik/t07nativeh1safe20261211d/result.json`.
 
 ## Nicht ausgeführte Prüfungen
 
-Framework-CI und SonarCloud auf dem aktuellen Head warten auf die PR-Lieferung. Ein kanonischer Native- oder MRC1-Hostlauf wartet auf vorbereitete Runtime-Voraussetzungen. Der vollständige Chat07-Abschlussbund bleibt durch ungelöste Pflichten und fehlende unabhängige Belegadapter blockiert.
+Der 13-Test-PASS verwendet lokale Änderungen nach Framework `6367946c` und Parent `149e9a6d`; ein Retest auf finalen Commits sowie Framework-CI und SonarCloud auf aktuellem Head stehen aus. Saubere kanonische Native- und MRC1-Host-Retakes stehen weiter aus. Der vollständige Chat07-Abschlussbund bleibt durch ungelöste Pflichten und fehlende unabhängige Belegadapter blockiert.
 
 ## Einschränkungen und Restrisiko
 
-Die bisherige Schranke verhinderte Hostausführung; ihre Korrektur beweist keinen Hosterfolg. Andere Tests des archivierten Selected-Runner-Moduls scheitern noch in Fixture-Pfaden außerhalb des neuen Auswahlfalls; diese Ergebnisse müssen vor einem Suite-PASS getrennt untersucht werden. Ein Parent-Release mit dieser Framework-Änderung benötigt ein separates Gitlink-Update.
+Die bisherige Schranke verhinderte Hostausführung; ihre Korrektur beweist keinen Hosterfolg. Das vollständige archivierte Modul besteht nun nach Fixturekorrekturen und der separat verantworteten Parent-Make-Härtung; dieses Ergebnis belegt keinen vollständigen Chat07-Host- oder Matrix-PASS. Ein Parent-Release mit dieser Framework-Änderung benötigt ein separates Gitlink-Update.
 
 ## Finaler Diff- und Review-Status
 
