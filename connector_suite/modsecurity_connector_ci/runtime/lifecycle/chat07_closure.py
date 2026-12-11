@@ -29,6 +29,7 @@ TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}\Z")
 SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 MAX_ARTIFACT_BYTES = 1024 * 1024
+MAX_JSON_DEPTH = 64
 REGISTRY = Path(__file__).resolve().parents[3] / "config/testing/chat07-traefik-obligations.json"
 _runtime_safety = runpy.run_path(
     str(Path(__file__).resolve().parents[4] / "ci/lib/mrts_path_safety.py")
@@ -110,9 +111,12 @@ def open_artifact_root(root: Path) -> int:
     return descriptor
 
 
-def read_artifact(root: Path, relative: Any, digest: Any) -> dict[str, Any]:
+def read_artifact_bytes(root: Path, relative: Any, digest: Any) -> bytes:
+    """Read exact producer bytes through the authorized, bounded no-follow root."""
     if not isinstance(relative, str) or not isinstance(digest, str) or not DIGEST.fullmatch(digest):
         raise ClosureError("artifact requires a relative path and SHA-256")
+    if "\x00" in relative:
+        raise ClosureError("artifact path is unsafe")
     path = PurePosixPath(relative)
     if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
         raise ClosureError("artifact path is unsafe")
@@ -135,11 +139,163 @@ def read_artifact(root: Path, relative: Any, digest: Any) -> dict[str, Any]:
         os.close(descriptor)
     if len(raw) > MAX_ARTIFACT_BYTES or hashlib.sha256(raw).hexdigest() != digest:
         raise ClosureError("artifact size or SHA-256 does not match")
+    return raw
+
+
+def reject_json_constant(_value: str) -> None:
+    raise ClosureError("artifact is not strict JSON")
+
+
+def decode_json_text(raw: bytes) -> str:
+    """Require one JSON encoding before applying lexical resource limits."""
     try:
-        result = json.loads(raw, object_pairs_hook=unique_json)
-    except (UnicodeError, json.JSONDecodeError) as exc:
+        text = raw.decode("utf-8", errors="strict")
+    except UnicodeError as exc:
+        raise ClosureError("artifact is not strict UTF-8 JSON") from exc
+    if text.startswith(chr(0xFEFF)) or chr(0) in text:
+        raise ClosureError("artifact is not strict UTF-8 JSON")
+    return text
+
+
+def check_json_depth(raw: str) -> None:
+    """Bound parser nesting independently of interpreter recursion settings."""
+    depth = 0
+    quoted = False
+    escaped = False
+    for character in raw:
+        value = ord(character)
+        if quoted:
+            if escaped:
+                escaped = False
+            elif value == 92:  # JSON escape byte.
+                escaped = True
+            elif value == 34:
+                quoted = False
+        elif value == 34:
+            quoted = True
+        elif value in (91, 123):  # Array or object open.
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                raise ClosureError("artifact exceeds maximum JSON nesting depth")
+        elif value in (93, 125):
+            depth -= 1
+            # Malformed delimiter/string structure is rejected by json.loads.
+
+
+def read_artifact(root: Path, relative: Any, digest: Any) -> dict[str, Any]:
+    raw = read_artifact_bytes(root, relative, digest)
+    text = decode_json_text(raw)
+    check_json_depth(text)
+    try:
+        result = json.loads(text, object_pairs_hook=unique_json,
+                            parse_constant=reject_json_constant)
+    except ClosureError:
+        raise
+    except (UnicodeError, ValueError, RecursionError) as exc:
         raise ClosureError("artifact is not strict JSON") from exc
     return dict(require_object(result, "artifact"))
+
+
+
+def validate_native_h1_normal_transaction_cleanup(
+        root: Path, reference: Mapping[str, Any], run_id: str,
+        transaction_ids: list[str]) -> None:
+    """Check successful P1-P4 and terminal events, without attesting process cleanup.
+
+    Callers must derive transaction_ids independently from their case producer.
+    This narrow check does not attest socket ownership, process reaping, ACKs,
+    cancellation, or abort cleanup and therefore cannot satisfy a cleanup receipt.
+    Engine decisions and intervention events require separate semantic adapters;
+    they are rejected by this normal-successful-phase trace checker.
+    """
+    exact_fields(reference, ("path", "sha256"), "event reference")
+    if not isinstance(run_id, str) or not TOKEN.fullmatch(run_id):
+        raise ClosureError("cleanup run_id must be bounded")
+    if (not isinstance(transaction_ids, list) or not transaction_ids
+            or any(not isinstance(item, str) or not TOKEN.fullmatch(item)
+                   for item in transaction_ids)
+            or len(transaction_ids) != len(set(transaction_ids))):
+        raise ClosureError("cleanup transaction IDs must be unique bounded tokens")
+    raw = read_artifact_bytes(root, reference["path"], reference["sha256"])
+    lines = raw.splitlines()
+    if not lines or len(lines) > 8192:
+        raise ClosureError("cleanup event stream must be nonempty and bounded")
+    selected = set(transaction_ids)
+    last_phase: dict[str, int] = {}
+    finished: set[str] = set()
+    for line in lines:
+        text = decode_json_text(line)
+        check_json_depth(text)
+        try:
+            record = require_object(json.loads(
+                text, object_pairs_hook=unique_json, parse_constant=reject_json_constant,
+            ), "cleanup event")
+        except ClosureError:
+            raise
+        except (UnicodeError, ValueError, RecursionError) as exc:
+            raise ClosureError("cleanup event stream is not strict JSONL") from exc
+        if (record.get("run_id") != run_id or record.get("connector") != "traefik"
+                or record.get("integration_mode") != "native-traefik-middleware"):
+            raise ClosureError("cleanup event run or Native integration differs")
+        transaction = record.get("transaction_id")
+        if not isinstance(transaction, str) or not TOKEN.fullmatch(transaction):
+            raise ClosureError("cleanup event transaction ID must be bounded")
+        if transaction not in selected:
+            continue
+        if any(name in record and record[name] is not False for name in (
+                "cancelled", "client_disconnected", "connection_aborted",
+                "upstream_disconnected", "stream_reset", "truncated")):
+            raise ClosureError("normal cleanup contradicts a transaction failure event")
+        # Host-summary observations may be appended after normalized engine
+        # events. They are not chronological lifecycle events; their ordering
+        # cannot establish transaction reuse or prove cleanup on its own.
+        supplemental = {
+            "native_traefik_host_forward": "TRAEFIK_NATIVE_P1_ALLOW",
+            "traefik_native_first_byte_barrier": "TRAEFIK_NATIVE_P4_FIRST_BYTE",
+            "native_audit_rule_match": "TRAEFIK_NATIVE_AUDIT_SENTINEL",
+        }
+        event = record.get("event")
+        if not isinstance(event, str) or not TOKEN.fullmatch(event):
+            raise ClosureError("transaction event kind must be a bounded token")
+        if event in supplemental:
+            if record.get("message_id") != supplemental[event]:
+                raise ClosureError("supplemental host event identity differs")
+            lifecycle = False
+        elif event in ("phase_complete", "transaction_cleanup"):
+            expected_message = {
+                "phase_complete": "MSCONN_EVENT_TRANSACTION_PHASE",
+                "transaction_cleanup": "MSCONN_EVENT_TRANSACTION_CLEANUP",
+            }[event]
+            if record.get("message_id") != expected_message:
+                raise ClosureError("engine lifecycle event identity differs")
+            lifecycle = True
+        else:
+            raise ClosureError("unsupported transaction event kind")
+        if transaction in finished and lifecycle:
+            raise ClosureError("transaction has an event after terminal cleanup")
+        if record.get("event") == "transaction_cleanup":
+            if (last_phase.get(transaction) != 4
+                    or record.get("message_id") != "MSCONN_EVENT_TRANSACTION_CLEANUP"
+                    or type(record.get("phase")) is not int or record["phase"] != 5
+                    or record.get("status") != "ok"
+                    or record.get("cleanup_reason") != "normal"
+                    or any(record.get(name) is not False for name in (
+                        "cancelled", "client_disconnected", "connection_aborted",
+                        "upstream_disconnected", "stream_reset", "truncated"))):
+                raise ClosureError("transaction normal cleanup event is incomplete")
+            finished.add(transaction)
+        elif record.get("event") == "phase_complete":
+            if (record.get("message_id") != "MSCONN_EVENT_TRANSACTION_PHASE"
+                    or type(record.get("phase")) is not int
+                    or record["phase"] not in (1, 2, 3, 4)
+                    or record.get("status") != "ok"):
+                raise ClosureError("transaction phase event is incomplete")
+            previous = last_phase.get(transaction, 0)
+            if record["phase"] != previous + 1:
+                raise ClosureError("transaction phases are missing, duplicated, or out of order")
+            last_phase[transaction] = record["phase"]
+    if finished != selected:
+        raise ClosureError("transaction terminal cleanup is missing")
 
 
 def validate_obligation_mapping(row: Mapping[str, Any]) -> None:
