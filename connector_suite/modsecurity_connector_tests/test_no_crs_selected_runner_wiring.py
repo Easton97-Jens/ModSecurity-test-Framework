@@ -685,6 +685,61 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             self.assertFalse(runtime_root.exists())
         self.assertNotIn("traefik-engine-socket-parent.XXXXXX", target_runner)
 
+    def test_root_framework_recipes_execute_hostile_python_paths_as_one_argument(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="msconnector-root-python-argv-") as temporary:
+            temporary_root = Path(temporary)
+            framework_root = temporary_root / "framework fixture"
+            framework_root.mkdir()
+            marker = temporary_root / "shell-injection-marker"
+            argument_log = temporary_root / "interpreter-arguments"
+            interpreter = temporary_root / (
+                'python-$(touch "$ROOT_PYTHON_MARKER")-'
+                '`touch "$ROOT_PYTHON_MARKER"`-\'";'
+            )
+            interpreter.write_text(
+                '#!/bin/sh\nprintf \'%s\\0\' "$@" > "$ROOT_PYTHON_ARGV"\n',
+                encoding="utf-8",
+            )
+            interpreter.chmod(0o700)
+            for target, launcher in (
+                ("framework-native-selftest", "invoke.py"),
+                ("framework-go-test", "go_invoke.py"),
+            ):
+                for origin in ("environment", "command-line"):
+                    with self.subTest(target=target, origin=origin):
+                        environment = os.environ.copy()
+                        for variable in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"):
+                            environment.pop(variable, None)
+                        environment.update(
+                            ROOT_PYTHON_MARKER=str(marker),
+                            ROOT_PYTHON_ARGV=str(argument_log),
+                        )
+                        command = [
+                            "make", "--no-print-directory", "-s", "-C", str(ROOT),
+                            "PYTHON_ENV_AUTO=0", "SECURITY_TOOLS_AUTO=0",
+                            f"FRAMEWORK_ROOT={framework_root}",
+                            # Callers cannot replace the frozen executable snapshot.
+                            "PYTHON_EXEC=/bin/false",
+                        ]
+                        if origin == "environment":
+                            environment["PYTHON"] = str(interpreter)
+                        else:
+                            command.append(f"PYTHON={interpreter}")
+                        command.append(target)
+                        argument_log.unlink(missing_ok=True)
+                        result = subprocess.run(
+                            command, cwd=ROOT, env=environment, check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        self.assertFalse(marker.exists(), "interpreter path executed shell syntax")
+                        self.assertEqual(
+                            argument_log.read_bytes(),
+                            b"-P\0" + str(
+                                framework_root / "connector_native_tests" / launcher
+                            ).encode() + b"\0",
+                        )
+
     def test_each_connector_baseline_target_enables_the_selection_consumer(self) -> None:
         contracts = {
             "envoy": (

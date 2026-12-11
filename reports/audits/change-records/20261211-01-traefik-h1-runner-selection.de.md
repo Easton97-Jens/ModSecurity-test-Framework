@@ -23,7 +23,7 @@ Die Änderung betrifft nur den Framework-No-CRS-Shell-Runner und die innere Host
 
 - Beide geprüften Traefik-H1-Selektoren passieren den echten äußeren Shell-Einstieg und die Auswahlprüfung der inneren Host-Stage.
 - Unbekannte Selektoren und falsche Kombinationen aus Connector, Artefaktprofil oder Stage stoppen vor der Runtime-Einrichtung.
-- Katalog, Inventarbindung, generiertes Archiv, Shell-Syntax, gezielte Regressionstests und das vollständige archivierte Runner-Modul mit 13 Tests bestehen.
+- Katalog, Inventarbindung, generiertes Archiv, Shell-Syntax, gezielte Regressionstests und das vollständige archivierte Runner-Modul bestehen.
 - Die Verdrahtung allein promoviert keinen Fall und keinen Hostnachweis.
 
 ## Untersuchte Alternativen
@@ -38,6 +38,8 @@ Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt di
 
 `run-no-crs-baseline.sh` und `run-connector-stage.sh` enthalten die beiden Auswahlkorrekturen. `test_no_crs_selected_runner_wiring.py` ergänzt hermetische Tests für den äußeren und inneren Shell-Einstieg, beide erlaubten Selektoren und die abgewiesenen Kombinationen. `active-cases.json` und `test-selection-archive.generated.json` wurden mit den eingecheckten Generatoren aktualisiert. Die Tests bleiben on demand; das aktive Standardauswahlbudget ändert sich nicht. Bestehende archivierte Fixtures setzen nun `TEST_ROOT` explizit, verwenden den aktuellen Framework-Dispatchpfad und einen privaten Socket-Parent und prüfen das kanonische Manifest gegen den tatsächlich ausgewählten Checkout. Native-/Engine-Rezepterwartungen folgen den aktuellen Framework-Launchern; die Lighttpd-Prüfung verifiziert den Fehlerpfad für die explizite Connector-Wurzel. Alle Assertions für feindliche Make-/Python-/Socket-Eingaben bleiben erhalten.
 
+Die Root-Make-Regression führt zusätzlich beide Framework-Startziele mit einer echten Interpreter-Fixture aus, deren Pfad Command-Substitution, Backticks, Anführungszeichen und ein Semikolon enthält. Eingaben aus Umgebung und Befehlszeile müssen die exakten Launcherargumente erhalten und dürfen keinen Shell-Seiteneffekt erzeugen; ein vom Aufrufer gesetzter Ausführungssnapshot darf den gewählten Interpreter nicht überschreiben. Der Hauptagent führte die neue Regression erfolgreich aus (Exit 0); anschließend bestanden alle 14 Tests des vollständigen archivierten Moduls (Exit 0). Archiverzeugung und nachfolgende Prüfung bestanden (Exit 0), ebenso der Katalog mit 169 Fällen und die Framework-Dokumentationsprüfung. Im Aufgabenlauf `t07-resume-20261211` lauten die artefaktrelativen Logs `framework-tests/root-recipe/targeted.log`, `framework-tests/root-recipe/selected-full.log`, `framework-tests/root-recipe/archive-generate.log` und `final-local-current/archive-check.log`. Diese Prüfungen decken die aktuellen lokalen Änderungen ab; ein Retest auf finalen committeten Heads bleibt erforderlich.
+
 ## Befehle und Ergebnisse
 
 | Befehl | Exitcode | Kurzes Ergebnis | Lauf-ID oder geprüfter Belegpfad |
@@ -47,7 +49,9 @@ Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt di
 | `make check-no-crs-catalog` | 0 | 169 Fälle bestanden | Dieselbe Aufgabenwurzel |
 | `update-inventory-bindings.py --check` nach Generator | 0 | Bindungen verifiziert | Dieselbe Aufgabenwurzel |
 | `update-test-archive.py --check` nach Generator | 0 | Archiv entspricht Quellen | Dieselbe Aufgabenwurzel |
-| Vollständiges archiviertes Selected-Runner-Testmodul nach Fixture- und Parent-Make-Korrekturen | 0 | Alle 13 Tests bestanden; Assertions für feindliche Eingaben erhalten | Lauf `t07-resume-20261211`; artefaktrelativ `framework-tests/selected-runner-after-root-make-fix.log` und zugehörige `.exit.json` |
+| Historisches vollständiges archiviertes Selected-Runner-Testmodul nach Fixture- und Parent-Make-Korrekturen | 0 | Alle 13 Tests bestanden; Assertions für feindliche Eingaben erhalten | Lauf `t07-resume-20261211`; artefaktrelativ `framework-tests/selected-runner-after-root-make-fix.log` und zugehörige `.exit.json` |
+| Aktuelle Root-Make-Interpreterregression und vollständiges archiviertes Modul | 0 | Gezielte Regression und alle 14 Modultests auf lokalen Änderungen bestanden | Aufgabenlauf `t07-resume-20261211`; `framework-tests/root-recipe/targeted.log` und `framework-tests/root-recipe/selected-full.log` |
+| Aktuelle Archiverzeugung und Prüfung | 0 | Generiertes Archiv entspricht den Quelldefinitionen | Derselbe Lauf; `framework-tests/root-recipe/archive-generate.log` und `final-local-current/archive-check.log` |
 
 ## Sicherheitsauswirkung
 
@@ -59,11 +63,11 @@ Dieses englisch/deutsche Record-Paar und beide Indexe dokumentieren die Änderun
 
 ## Nicht ausgeführte Prüfungen
 
-Der 13-Test-PASS verwendet lokale Änderungen nach Framework `6367946c` und Parent `149e9a6d`; ein Retest auf finalen Commits sowie Framework-CI und SonarCloud auf aktuellem Head stehen aus. Saubere kanonische Native- und MRC1-Host-Retakes stehen weiter aus. Der vollständige Chat07-Abschlussbund bleibt durch ungelöste Pflichten und fehlende unabhängige Belegadapter blockiert.
+Der aktuelle 14-Test-PASS verwendet lokale Änderungen nach Framework `67b093e5` und Parent `a285df1b`; ein Retest auf finalen Commits sowie Framework-CI und SonarCloud auf aktuellem Head stehen aus. Saubere kanonische Native- und MRC1-Host-Retakes stehen weiter aus. Der vollständige Chat07-Abschlussbund bleibt durch ungelöste Pflichten und fehlende unabhängige Belegadapter blockiert.
 
 ## Einschränkungen und Restrisiko
 
-Die bisherige Schranke verhinderte Hostausführung; ihre Korrektur beweist keinen Hosterfolg. Das vollständige archivierte Modul besteht nun nach Fixturekorrekturen und der separat verantworteten Parent-Make-Härtung; dieses Ergebnis belegt keinen vollständigen Chat07-Host- oder Matrix-PASS. Ein Parent-Release mit dieser Framework-Änderung benötigt ein separates Gitlink-Update.
+Die Selektorfreigabe allein beweist keinen Hosterfolg; Kandidat e ist ein gesonderter erfolgreicher Native-H1-Safe-Hostbeleg für frühere saubere Revisionen. Das vollständige archivierte Modul besteht nun nach Fixturekorrekturen und der separat verantworteten Parent-Make-Härtung; dieses Ergebnis belegt keinen vollständigen Chat07-Host- oder Matrix-PASS. Ein Parent-Release mit dieser Framework-Änderung benötigt ein separates Gitlink-Update.
 
 ## Finaler Diff- und Review-Status
 

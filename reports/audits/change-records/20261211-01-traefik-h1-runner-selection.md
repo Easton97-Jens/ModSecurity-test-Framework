@@ -23,7 +23,7 @@ The change is limited to the Framework No-CRS shell runner and inner host stage,
 
 - Both reviewed Traefik H1 selectors pass the real outer shell entrypoint and inner host-stage selection check.
 - Unknown selectors and selectors paired with the wrong connector, artifact profile, or stage stop before runtime setup.
-- Catalog, inventory binding, generated archive, shell syntax, the focused regression tests and the complete 13-test archived runner module pass.
+- Catalog, inventory binding, generated archive, shell syntax, the focused regression tests and the complete archived runner module pass.
 - No selected case or host result is promoted by this wiring change alone.
 
 ## Alternatives considered
@@ -38,6 +38,8 @@ Both early `NO_CRS_SELECTION_PROFILE` cases now include the two Traefik H1 names
 
 `run-no-crs-baseline.sh` and `run-connector-stage.sh` contain the two allowlist changes. `test_no_crs_selected_runner_wiring.py` adds hermetic outer and inner shell-entry regressions for both accepted selectors and the rejected combinations. `active-cases.json` and `test-selection-archive.generated.json` were updated with their checked-in generators. The tests are retained on demand; the default active selection budget is unchanged. Existing archived fixtures now provide explicit `TEST_ROOT`, use the current Framework dispatch path and a private socket parent, and validate the canonical manifest against the actual selected checkout. Native/engine recipe expectations follow the current Framework launchers; the Lighttpd check verifies the explicit Connector-root failure path. All hostile Make/Python/socket input assertions remain.
 
+The root-Make regression additionally executes both Framework launch targets with a real interpreter fixture whose path contains command substitution, backticks, quotes and a semicolon. Environment and command-line inputs must preserve exact launcher arguments and produce no shell side effect; a caller-supplied executable snapshot must not override the selected interpreter. The main agent ran the new regression successfully (Exit 0), followed by the complete archived module with all 14 tests passing (Exit 0). Archive generation and its subsequent check passed (Exit 0), as did the 169-case catalog and Framework documentation checks. Within task `t07-resume-20261211`, the artifact-relative logs are `framework-tests/root-recipe/targeted.log`, `framework-tests/root-recipe/selected-full.log`, `framework-tests/root-recipe/archive-generate.log`, and `final-local-current/archive-check.log`. These checks cover the current local edits; a final committed-head retest remains required.
+
 ## Commands and results
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
@@ -47,7 +49,9 @@ Both early `NO_CRS_SELECTION_PROFILE` cases now include the two Traefik H1 names
 | `make check-no-crs-catalog` | 0 | 169 cases passed | Same task root |
 | `update-inventory-bindings.py --check` after generator | 0 | Bindings verified | Same task root |
 | `update-test-archive.py --check` after generator | 0 | Archive matches sources | Same task root |
-| Full archived selected-runner test module after fixture and Parent Make repairs | 0 | All 13 tests passed; hostile-input assertions retained | Run `t07-resume-20261211`; artifact-relative `framework-tests/selected-runner-after-root-make-fix.log` and matching `.exit.json` |
+| Historical full archived selected-runner test module after fixture and Parent Make repairs | 0 | All 13 tests passed; hostile-input assertions retained | Run `t07-resume-20261211`; artifact-relative `framework-tests/selected-runner-after-root-make-fix.log` and matching `.exit.json` |
+| Current root-Make interpreter regression and complete archived module | 0 | Targeted regression and all 14 module tests passed on local edits | Task `t07-resume-20261211`; `framework-tests/root-recipe/targeted.log` and `framework-tests/root-recipe/selected-full.log` |
+| Current archive generation and check | 0 | Generated archive matches source definitions | Same task; `framework-tests/root-recipe/archive-generate.log` and `final-local-current/archive-check.log` |
 
 ## Security impact
 
@@ -59,11 +63,11 @@ This English/German record pair and both indexes document the change. A first ho
 
 ## Checks not run
 
-The 13-test pass uses local edits after Framework `6367946c` and Parent `149e9a6d`; a final-commit retest, current-head Framework CI and SonarCloud are pending. Clean canonical Native and MRC1 host retakes remain pending. The complete Chat07 closure bundle remains blocked by unresolved obligations and missing independent proof adapters.
+The current 14-test pass uses local edits after Framework `67b093e5` and Parent `a285df1b`; a final-commit retest, current-head Framework CI and SonarCloud are pending. Clean canonical Native and MRC1 host retakes remain pending. The complete Chat07 closure bundle remains blocked by unresolved obligations and missing independent proof adapters.
 
 ## Limitations and residual risk
 
-The prior gate prevented host execution, so accepting the selectors does not establish host success. The complete archived module now passes after fixture corrections and the separately owned Parent Make hardening; this result does not establish a full Chat07 host or matrix pass. Parent gitlink update is required for a Parent release using this Framework change.
+Selector acceptance alone does not establish host success; candidate e is a separate successful Native-H1-Safe host result for earlier clean revisions. The complete archived module now passes after fixture corrections and the separately owned Parent Make hardening; this result does not establish a full Chat07 host or matrix pass. Parent gitlink update is required for a Parent release using this Framework change.
 
 ## Final diff and review status
 

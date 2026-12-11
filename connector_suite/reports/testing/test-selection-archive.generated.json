@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9232,
+  "on_demand_definition_count": 9233,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10283,12 +10283,13 @@
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_closed_profile_rejects_future_profiles_and_nginx_before_runtime_setup",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_closed_profile_stage_uses_the_resolver_canonical_capability_manifest",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_remaining_connectors_keep_compatibility_and_native_targets_distinct",
+        "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_root_framework_recipes_execute_hostile_python_paths_as_one_argument",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_each_connector_baseline_target_enables_the_selection_consumer",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_apache_maps_selected_late_phase4_cases_to_real_host_fixtures",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_lighttpd_runner_uses_the_checkout_root_and_haproxy_preserves_status"
       ],
       "source": "tests/test_no_crs_selected_runner_wiring.py",
-      "source_sha256": "529629aed94e82f806706e20615631295518a6207072b289a125c8be2d949307"
+      "source_sha256": "39279c4ee05e8832f8004e9a28a0036dbb10276a44397993d96e6d25e76fcb52"
     },
     {
       "contains_selected_definitions": [],
