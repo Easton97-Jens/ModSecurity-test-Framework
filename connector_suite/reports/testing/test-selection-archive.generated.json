@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9270,
+  "on_demand_definition_count": 9287,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10314,7 +10314,7 @@
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_lighttpd_runner_uses_the_checkout_root_and_haproxy_preserves_status"
       ],
       "source": "tests/test_no_crs_selected_runner_wiring.py",
-      "source_sha256": "39279c4ee05e8832f8004e9a28a0036dbb10276a44397993d96e6d25e76fcb52"
+      "source_sha256": "867cf1108e9f06746ff5d9a7b2a0c49c1b79352e8d6b4276f3df9f26fe034485"
     },
     {
       "contains_selected_definitions": [],
@@ -14393,6 +14393,23 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_missing_client_and_false_cleanup_proof_block",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_tampering_and_cross_run_receipts_block",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_traversal_and_symlinks_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_byte_reader_preserves_actual_non_json_producer_bytes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_byte_reader_rejects_tampering_oversize_and_symlink",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_json_artifact_rejects_duplicate_properties_and_nonfinite_constants",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_native_transaction_cleanup_checks_actual_event_bytes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_native_transaction_cleanup_rejects_missing_stale_and_reused",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_rejects_contradictory_failure_and_phase_order",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_tracks_interleaved_transactions_independently",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_accepts_bound_actual_native_allow_trace",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_rejects_unknown_and_spoofed_supplemental_events",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_rejects_non_string_event_before_lookup",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_json_resource_limits_report_closure_errors",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_rejects_engine_decisions_and_interventions",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_json_nesting_limit_ignores_escaped_string_delimiters",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_json_artifacts_require_utf8_without_bom",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_requires_exact_false_for_present_event_failure_flags",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_normal_cleanup_requires_every_successful_phase_before_terminal_event",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_path_rejects_nul_before_open",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_root_preserves_valid_posix_component_names",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_root_rejects_traversal_and_symlink_components",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_root_requires_independent_build_root",
@@ -14405,7 +14422,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "6cb7e5a4db40e1dab3a50b0776bf1cb00eaaa428e01c1956ce29657c4dc2be7d"
+      "source_sha256": "3d579ed925fb6679bc454fa55a1bc26618f662e1006efcf988908e94dc776ea4"
     },
     {
       "contains_selected_definitions": [],
