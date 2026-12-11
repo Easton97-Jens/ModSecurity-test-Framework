@@ -9,7 +9,7 @@
 | Change-ID | 20261211-01-lighttpd-spool-failure-contract |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `8ecfbf2a29608c8d28cf772dcf42b103e36a91b3` |
-| Issue oder Pull Request | Framework-PR ausstehend; Parent-Produktfix PR #521 |
+| Issue oder Pull Request | Framework-PR #252; Parent-Produktfix PR #521 |
 
 ## Motivation und Problemstellung
 
