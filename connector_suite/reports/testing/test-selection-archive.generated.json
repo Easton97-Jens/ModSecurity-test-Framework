@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9286,
+  "on_demand_definition_count": 9287,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15276,6 +15276,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_event_error_groups_preserve_canonical_order",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_invalid_required_counter_still_short_circuits_bound_checks",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_closed_native_contract_is_independently_reopened",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_canonical_null_protocol_fields_reopen_as_absent_invocation_fields",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_claimed_receipt_does_not_hide_reopened_contract_failure",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_authority_failure_is_not_an_exemption",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_nonclosed_case_keeps_generic_checks",
@@ -15287,7 +15288,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_competing_native_sidecar_claim_is_rejected"
       ],
       "source": "framework/tests/no_crs/test_transport_hardening_evidence.py",
-      "source_sha256": "ddea4e7a45a0db085a87db322589e3e0297c3f3a36cfca1047832566b0760afd"
+      "source_sha256": "38dc5458d2e69df6112598790c731b9a072b391e7b0a9437f7066454a70f78e5"
     },
     {
       "contains_selected_definitions": [],
