@@ -43,7 +43,7 @@ enum { NGX_OK = 0, NGX_ERROR = -1, NGX_LOG_ERR = 4 };
 static ngx_http_modsecurity_ctx_t context;
 static ngx_http_request_t *active_request;
 static int raw_result = 1, finish_result, calls, finishes, failures, diagnostics;
-static int restores, reenter, nested_result = 99, no_context, technical_events;
+static int restores, reenter, nested_result = 99, no_context, technical_events, transport_calls;
 static ngx_int_t ngx_http_modsecurity_log_technical_failure(ngx_http_request_t *r,
         ngx_http_modsecurity_ctx_t *ctx, enum msconnector_phase phase,
         msconnector_transaction_error_class cause, ngx_int_t http_status) {
@@ -77,6 +77,15 @@ static int msc_process_logging(void *transaction) {
     return raw_result;
 }
 '''
+# Native transport classification has its own regressions. This seam checks
+# the logging call boundary while the transaction is still live.
+TRANSPORT_SEAM = r'''
+static void ngx_http_modsecurity_log_request_body_transport(ngx_http_modsecurity_ctx_t *ctx) {
+    if (ctx == NULL || ctx->modsec_transaction == NULL || !ctx->logged ||
+        !ctx->native_logging_failed || transport_calls) abort();
+    ++transport_calls;
+}
+'''
 MAIN = r'''
 int main(int argc, char **argv) {
     connection_t connection = {NULL};
@@ -101,9 +110,9 @@ int main(int argc, char **argv) {
     second = ngx_http_modsecurity_log_handler(active_request);
     printf("{\"first\":%d,\"second\":%d,\"calls\":%d,\"finishes\":%d,"
         "\"failures\":%d,\"diagnostics\":%d,\"restores\":%d,\"nested\":%d,"
-        "\"logged\":%d,\"failed\":%d,\"cause\":%d,\"technical_events\":%d}\n",
+        "\"logged\":%d,\"failed\":%d,\"cause\":%d,\"technical_events\":%d,\"transport_calls\":%d}\n",
         first, second, calls, finishes, failures, diagnostics, restores, nested_result,
-        context.logged, context.native_logging_failed, context.contract.error_class,technical_events);
+        context.logged, context.native_logging_failed, context.contract.error_class,technical_events,transport_calls);
     return 0;
 }
 '''
@@ -120,10 +129,13 @@ class NativeLoggingTests(unittest.TestCase):
         directory = Path(temporary.name)
         cls.binary = directory / "audit"
         source = SOURCE.read_text(encoding="utf-8")
+        cls.has_transport = "ngx_http_modsecurity_log_request_body_transport(ctx)" in function_definition(
+            source, "ngx_http_modsecurity_log_context")
+        transport = TRANSPORT_SEAM if cls.has_transport else ""
         functions = ("ngx_http_modsecurity_logging_failure", "ngx_http_modsecurity_log_context",
                      "ngx_http_modsecurity_log_handler")
         fixture = directory / "audit.c"
-        fixture.write_text(PREAMBLE + "\n" + "\n".join(
+        fixture.write_text(PREAMBLE + transport + "\n" + "\n".join(
             "static ngx_int_t\n" + function_definition(source, name) for name in functions
         ) + MAIN, encoding="utf-8")
         result = subprocess.run(compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror",
@@ -137,6 +149,17 @@ class NativeLoggingTests(unittest.TestCase):
                              capture_output=True, text=True, timeout=5, check=False)
         self.assertEqual(run.returncode, 0, run.stderr)
         return json.loads(run.stdout)
+
+    def test_transport_observation_precedes_finish_once_with_live_native_owner(self) -> None:
+        if not self.has_transport:
+            self.skipTest("selected Parent has no request-body transport logging hook")
+        for mode, expected in (("normal", 1), ("reentry", 1), ("missing", 0), ("disabled", 0)):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.case(mode)["transport_calls"], expected)
+        source = SOURCE.read_text(encoding="utf-8")
+        function = function_definition(source, "ngx_http_modsecurity_log_context")
+        self.assertLess(function.index("ngx_http_modsecurity_log_request_body_transport(ctx)"),
+                        function.index("msconnector_transaction_contract_finish("))
 
     def test_success_is_one_native_call_and_one_completion(self) -> None:
         event = self.case()
@@ -304,7 +327,10 @@ class NativeSupersededScopeTests(unittest.TestCase):
         directory = Path(temporary.name)
         source = SOURCE.read_text(encoding="utf-8")
         fixture = directory / "scope.c"
-        fixture.write_text(RETIREMENT_PREAMBLE + "\n" + "\n".join(
+        transport = ("\nstatic int transport_calls;\n" + TRANSPORT_SEAM
+                     if "ngx_http_modsecurity_log_request_body_transport(ctx)" in function_definition(
+                         source, "ngx_http_modsecurity_log_context") else "")
+        fixture.write_text(RETIREMENT_PREAMBLE + transport + "\n" + "\n".join(
             "static ngx_int_t\n" + function_definition(source, name)
             for name in ("ngx_http_modsecurity_logging_failure", "ngx_http_modsecurity_log_context")
         ) + RETIREMENT_MAIN, encoding="utf-8")

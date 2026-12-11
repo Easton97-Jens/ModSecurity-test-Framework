@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 
 from modsecurity_test_framework.connector_context import load_source
 
@@ -22,6 +23,13 @@ CASES = {
     "phase2_over_limit": ("Reject", 17, 403, 0, "reject"),
     "phase2_truncated": ("ProcessPartial", 17, 200, 16, "process_partial"),
 }
+SPLIT_CASE = "phase2_marker_split_across_chunks"
+SPLIT_FIRST = b"ordinary prefix p2-benign-"
+SPLIT_SECOND = b"marker ordinary suffix"
+SPLIT_MARKER = b"p2-benign-marker"
+SPLIT_RULE_ID = "1100101"
+CASES[SPLIT_CASE] = ("Reject", len(SPLIT_FIRST + SPLIT_SECOND), 403,
+                     len(SPLIT_FIRST + SPLIT_SECOND), None)
 REPLY = b"native-p2-control\n"
 
 
@@ -79,6 +87,105 @@ def post(port, path, size):
                 "response_sha256": hashlib.sha256(body).hexdigest()}
     finally:
         connection.close()
+
+
+def captured_post(output, port, path, body, label, split=False):
+    head = (f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+            f"Content-Type: text/plain\r\nContent-Length: {len(body)}\r\n"
+            "Connection: close\r\n\r\n").encode("ascii")
+    observation = {"method": "POST", "path": path, "request_body_bytes": len(body),
+                   "request_body_sha256": hashlib.sha256(body).hexdigest(),
+                   "began_ns": time.monotonic_ns()}
+    response = bytearray()
+    with socket.create_connection(("127.0.0.1", port), timeout=4) as connection:
+        connection.settimeout(4)
+        observation["client_port"] = connection.getsockname()[1]
+        connection.sendall(head + (SPLIT_FIRST if split else body))
+        if split:
+            deadline = time.monotonic() + 2
+            admitted = False
+            while time.monotonic() < deadline:
+                leaf = output / HOST.NATIVE_EVENTS_NAME
+                rows = (HOST.bounded_capture(leaf).splitlines(keepends=True)
+                        if leaf.exists() else [])
+                selected = [json.loads(row, object_pairs_hook=unique_object) for row in rows
+                            if row.endswith(b"\n")]
+                selected = [row for row in selected if row.get("uri") == path]
+                appends = [row for row in selected if row.get("event") == "request_body_append"]
+                require(not any(row.get("event") == "request_body_complete" for row in selected),
+                        "request body completed before final fragment")
+                if appends:
+                    require(len(appends) == 1 and appends[0].get("phase") == "request_body"
+                            and appends[0].get("status") == "ok"
+                            and type(appends[0].get("body_bytes_seen")) is int
+                            and appends[0]["body_bytes_seen"] == len(SPLIT_FIRST)
+                            and type(appends[0].get("body_bytes_inspected")) is int
+                            and appends[0]["body_bytes_inspected"] == len(SPLIT_FIRST)
+                            and appends[0].get("eos_seen") is False,
+                            "first fragment did not enter the native engine before EOS")
+                    admitted = True
+                    break
+                time.sleep(0.005)
+            require(admitted, "first fragment native append barrier timed out")
+            observation["native_append_observed_ns"] = time.monotonic_ns()
+            observation["first_fragment_bytes"] = len(SPLIT_FIRST)
+            observation["last_fragment_sent_ns"] = time.monotonic_ns()
+            connection.sendall(SPLIT_SECOND)
+        while True:
+            fragment = connection.recv(4096)
+            if not fragment:
+                break
+            response.extend(fragment)
+            require(len(response) <= 8192, "native P2 wire response exceeds bound")
+    wire = bytes(response)
+    headers, separator, received = wire.partition(b"\r\n\r\n")
+    require(separator, "native P2 wire response headers are incomplete")
+    rows = headers.split(b"\r\n")
+    fields = dict((name.strip().lower(), value.strip()) for name, value in
+                  (row.split(b":", 1) for row in rows[1:]))
+    require(b"content-length" in fields and int(fields[b"content-length"]) == len(received),
+            "native P2 wire response is incomplete")
+    (output / (label + "-request.bin")).write_bytes(head + body)
+    (output / (label + "-response.bin")).write_bytes(wire)
+    observation.update({"observed_http_status": int(rows[0].split()[1]),
+                        "response_bytes_received": len(received),
+                        "response_sha256": hashlib.sha256(received).hexdigest(),
+                        "response_complete": True, "ended_ns": time.monotonic_ns()})
+    return observation
+
+
+def validate_split_transaction(events, path):
+    transaction, selected = transaction_events(events, path)
+    appends = [row for row in selected if row.get("event") == "request_body_append"]
+    require(len(appends) == 2
+            and [row.get("body_bytes_seen") for row in appends]
+                == [len(SPLIT_FIRST), len(SPLIT_FIRST + SPLIT_SECOND)]
+            and [row.get("body_bytes_inspected") for row in appends]
+                == [len(SPLIT_FIRST), len(SPLIT_FIRST + SPLIT_SECOND)]
+            and all(row.get("phase") == "request_body" and row.get("status") == "ok"
+                    for row in appends), "two incremental native engine appends required")
+    complete = [row for row in selected if row.get("event") == "request_body_complete"]
+    require(len(complete) == 1 and complete[0].get("status") == "blocked"
+            and complete[0].get("reason") ==
+                f"native_return=1;common_completed=1;engine_retained_bytes={len(SPLIT_FIRST + SPLIT_SECOND)};append_calls=2;append_return_zero=0"
+            and selected.index(appends[1]) < selected.index(complete[0]),
+            "complete split marker must be evaluated after both real appends")
+    decisions = [row for row in selected if row.get("event") == "engine_decision"]
+    require(len(decisions) == 1 and decisions[0].get("phase") == "request_body"
+            and decisions[0].get("rule_id") == SPLIT_RULE_ID
+            and decisions[0].get("requested_action") == "deny"
+            and decisions[0].get("http_status") == 403
+            and selected.index(complete[0]) < selected.index(decisions[0]),
+            "native split-marker Phase2 deny is missing")
+    cleanups = [row for row in selected if row.get("event") == "transaction_cleanup"]
+    require(len(cleanups) == 1 and selected[-1] == cleanups[0]
+            and cleanups[0].get("status") == "ok"
+            and cleanups[0].get("reason") ==
+                "common_return=0;common_complete=1;native_cleanup_completed=1;error_class=none",
+            "split-marker native release must occur exactly once")
+    require(not any(row.get("event") == "body_limit" for row in selected),
+            "split-marker deny must not be a request-body limit rejection")
+    return transaction
 
 
 def unique_object(pairs):
@@ -149,18 +256,31 @@ def validate_transaction(events, path, size, retained, outcome):
     return transaction
 
 
-def configuration(output, port, upstream_port, policy, run_id):
+def configuration(output, port, upstream_port, policy, run_id, case_id=None):
     rules = (f"SecRuleEngine On\nSecRequestBodyAccess On\nSecRequestBodyLimit 16\n"
              f"SecRequestBodyNoFilesLimit 16\nSecRequestBodyLimitAction {policy}\nSecAuditEngine Off\n")
+    if case_id == SPLIT_CASE:
+        rules = ("SecRuleEngine On\nSecRequestBodyAccess On\nSecRequestBodyLimit 128\n"
+                 "SecRequestBodyNoFilesLimit 128\nSecRequestBodyLimitAction Reject\nSecAuditEngine Off\n"
+                 f'SecRule REQUEST_BODY "@contains {SPLIT_MARKER.decode()}" '
+                 f'"id:{SPLIT_RULE_ID},phase:2,deny,status:403,log,msg:\'ordinary split body marker\'"\n')
     (output / HOST.BASELINE_RULES_NAME).write_text(rules)
     text = HOST.config_template(output, port, str(output))
     location = "location / { try_files $uri /index.html; }"
     require(text.count(location) == 1 and text.count("  access_log off;") == 1,
             "native startup configuration template differs")
+    access = "  access_log off;"
+    if case_id == SPLIT_CASE:
+        fields = ('{"uri":"$request_uri","status":$status,'
+                  f'"transaction_id":"{run_id}-$request_id",'
+                  '"remote_port":$remote_port,"connection":"$connection"}')
+        access = (f"  log_format p2_split escape=json '{fields}';\n"
+                  f'  access_log "{output}/access.jsonl" p2_split;')
     return text.replace(location,
         f"location / {{ proxy_pass http://127.0.0.1:{upstream_port}; proxy_http_version 1.1; }}"
     ).replace("  access_log off;",
-              f'  access_log off;\n  modsecurity_transaction_id "{run_id}-$request_id";')
+              access + f'\n  modsecurity_transaction_id "{run_id}-$request_id";')
+
 
 
 def preflight(output):
@@ -206,7 +326,7 @@ def run(args):
     failure = None
     thread.start()
     try:
-        config.write_text(configuration(output, port, origin.server_port, policy, args.run_id))
+        config.write_text(configuration(output, port, origin.server_port, policy, args.run_id, args.case_id))
         argv = [str(output / "nginx-binary"), "-e", "stderr", "-c", str(config),
                 "-p", str(output) + "/"]
         code, stdout, stderr, error = HOST.BASE.invoke(
@@ -221,8 +341,14 @@ def run(args):
             roles = HOST.observe_roles(process, args.run_id, port, output, handles)
             startup_receipt["readiness_observed"] = True
             path = "/no-crs/p2/" + args.run_id
-            requests["target"] = post(port, path, size)
-            requests["control"] = post(port, path + "-control", 16)
+            if args.case_id == SPLIT_CASE:
+                requests["target"] = captured_post(output, port, path,
+                                                    SPLIT_FIRST + SPLIT_SECOND, "target", split=True)
+                requests["control"] = captured_post(output, port, path + "-control",
+                                                     b"x" * 16, "control")
+            else:
+                requests["target"] = post(port, path, size)
+                requests["control"] = post(port, path + "-control", 16)
     except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError) as error:
         failure = str(error)
     finally:
@@ -252,12 +378,14 @@ def run(args):
                     and target["response_sha256"] == hashlib.sha256(REPLY).hexdigest(),
                     "accepted target response differs")
         expected_paths = {control["path"]}
-        if outcome != "reject":
+        if expected_status == 200:
             expected_paths.add(target["path"])
         require(len(origin.received) == len(expected_paths)
                 and {item["path"] for item in origin.received} == expected_paths,
                 "origin observations differ from target/control disposition")
-        transactions["target"] = validate_transaction(events, target["path"], size, retained, outcome)
+        transactions["target"] = (validate_split_transaction(events, target["path"])
+                                  if args.case_id == SPLIT_CASE else
+                                  validate_transaction(events, target["path"], size, retained, outcome))
         transactions["control"] = validate_transaction(events, control["path"], 16, 16, None)
         require(transactions["target"] != transactions["control"],
                 "target and control share a native transaction")
@@ -270,16 +398,21 @@ def run(args):
     leaves = ("nginx.conf", HOST.BASELINE_RULES_NAME, "configtest.stdout", "configtest.stderr",
               "startup.stdout", "startup.stderr", HOST.NATIVE_EVENTS_NAME, "nginx-error.log",
               "request-result.json", "roles.json", "cleanup.json", "preflight.log")
+    if args.case_id == SPLIT_CASE:
+        leaves += ("access.jsonl", "target-request.bin", "target-response.bin",
+                   "control-request.bin", "control-response.bin")
     captures = {name: HOST.BASE.digest(HOST.bounded_capture(output / name))
                 for name in leaves if (output / name).exists()}
     receipt = {
-        "case_id": args.case_id, "run_id": args.run_id, "operation": "native_p2_body_limit",
+        "case_id": args.case_id, "run_id": args.run_id, "operation": ("native_p2_split_marker" if args.case_id == SPLIT_CASE
+                                                                            else "native_p2_body_limit"),
         "connector": "nginx", "integration_mode": "native-nginx-http-module",
         "parent_sha": args.parent_sha, "framework_sha": args.framework_sha, "mrts_sha": args.mrts_sha,
         "driver_sha256": HOST.BASE.digest(Path(__file__).read_bytes()),
         "binary_sha256": binary_sha, "module_sha256": module_sha,
         "native_parser_invocation": parser_receipt, "native_startup_invocation": startup_receipt,
-        "request_body_limit": 16, "request_body_limit_action": policy,
+        "request_body_limit": 128 if args.case_id == SPLIT_CASE else 16,
+        "request_body_limit_action": policy,
         "request_body_bytes": size, "expected_engine_retained_bytes": retained,
         "request_method": "POST", "requests": requests, "transaction_ids": transactions,
         "listen_port": port, "upstream": origin.received, "native_events": events,
@@ -287,6 +420,11 @@ def run(args):
         "driver_error": failure, "native_observation_valid": failure is None,
         "contract_validation_pending": True,
     }
+    if args.case_id == SPLIT_CASE:
+        receipt["split_marker"] = {"rule_id": SPLIT_RULE_ID,
+                                   "marker": SPLIT_MARKER.decode(),
+                                   "first_fragment_bytes": len(SPLIT_FIRST),
+                                   "second_fragment_bytes": len(SPLIT_SECOND)}
     HOST.write_json(output / "source-result.json", receipt)
     if failure:
         print("native P2 limit failure: " + failure, file=sys.stderr)
