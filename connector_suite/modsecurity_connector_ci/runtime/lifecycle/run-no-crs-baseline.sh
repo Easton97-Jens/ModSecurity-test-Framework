@@ -728,11 +728,13 @@ fi
 NO_CRS_SELECTED_CASES=$("$PYTHON" -c '
 import json, sys
 plan = json.load(open(sys.argv[1], encoding="utf-8"))
+native_nginx_h1 = sys.argv[2] == "nginx:full_lifecycle:http1"
 print(" ".join(
     str(item["runner_case"]) for item in plan.get("cases", [])
     if item.get("selection_status") == "SELECTED" and item.get("runner_case")
+    and not (native_nginx_h1 and item.get("native_invocation"))
 ))
-' "$PLAN")
+' "$PLAN" "$connector:$NO_CRS_ARTIFACT_PROFILE:${NGINX_DOWNSTREAM_PROTOCOL:-http1}")
 NO_CRS_SELECTED_CASE_IDS=$("$PYTHON" -c '
 import json, sys
 plan = json.load(open(sys.argv[1], encoding="utf-8"))
