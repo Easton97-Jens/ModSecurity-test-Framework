@@ -70,6 +70,9 @@ begrenzte `uint16_t`-Konvertierung für ihre Headeranzahl null oder eins.
 Die neuen v3-Client-Mutationsaustausche werden nur gegen Parent-MRC1-v3
 kompiliert; die vorhandenen v2-Clienttests bleiben für Framework-CI gegen
 den Parent-Master aktiv.
+Der Versionsprüfer des benannten Lifecycles initialisiert nun eine
+ModSecurity-Instanz, fragt sie über die deklarierte C-API ab und gibt sie
+immer wieder frei.
 
 Der echte P1-Hostlauf `h1-dec11-02` zeigte vor der Zulassung zwei native
 Cleanup-Zeilen: Ziel mit leerer ID und Folgeanfrage mit gebundener ID. Die
@@ -85,6 +88,14 @@ Host-Abort ohne OUTCOME-Zeile. Die Zulassung prüft nun diese Originalbelege
 und projiziert P2-Request-Zähler nicht als P4-Response-Ereignisse. Dieser
 fehlgeschlagene Lauf zählt nicht als PASS.
 
+Der frische Lauf `h1-dec11-04` schloss alle sieben Original-Hostfälle mit
+jeweils PASS ab. Die direkte Originalzulassung lieferte acht kanonische Fakten
+ohne offene Pflichten. Der benannte Lifecycle endete danach vor der
+kanonischen Initialisierung mit Exit 139, weil der Versionsprüfer
+`msc_who_am_i` ohne die erforderliche ModSecurity-Instanz aufrief. Eine
+isolierte korrigierte Probe lieferte v3.0.17 und schloss das Cleanup ab.
+Der vollständige benannte Lauf muss nach dem Fix wiederholt werden.
+
 ## Befehle und Ergebnisse
 
 Der Hauptagent führte diese Befehle im isolierten Kandidatenkontext mit
@@ -94,10 +105,11 @@ Python 3.15.2, expliziten Parent-/Framework-Wurzeln und einem kurzen externen
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
-| `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 Tests nach den Cleanup- und Reject-Provenienz-Regressionen im gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
+| `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 Tests nach den Cleanup-, Reject-Provenienz- und nativen Versionsprüfer-Regressionen bestanden. | `chat05-continuation-20261211` |
 | `python3 -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
 | `response_companion_client_test_v2` und `_v3` | 0 | Client-Protokolltests gegen Parent-v2 und Kandidat-v3 bestanden; C17 mit `-Wall -Wextra -Werror -Wconversion`. | `chat05-continuation-20261211/c-tests` |
 | `response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
+| `msc_init → msc_who_am_i(instance) → msc_cleanup` | 0 | Exakte manifestgebundene native Bibliothek lieferte ModSecurity v3.0.17 und gab die Instanz frei. | `h1-dec11-04` |
 
 | `update-inventory-bindings.py --apply` und `--check` | 0 | Vier geänderte Quelldigests aktualisiert; anschließender Check verifiziert. | `chat05-continuation-20261211` |
 | `update-test-archive.py` und `--check` | 0 | Generiertes Spezialistenarchiv aktualisiert und verifiziert. | `chat05-continuation-20261211` |
@@ -117,8 +129,10 @@ Originalfälle, acht kanonische Pflichten, Strict/Reject und
 Zulassungsvoraussetzungen. Sie stellen klar, dass bestandene Unit-Tests und
 native Kompilierung keinen Hostbeleg zulassen. Für diesen Framework-Kandidaten
 lieferten die Hostversuche `h1-dec11-02` und `h1-dec11-03` diagnostische
-Originale, bestanden aber die Zulassung nicht. Ein qualifizierter Hostbeleg
-oder Retention-Receipt wurde noch nicht übernommen.
+Originale, bestanden aber die Zulassung nicht. Lauf `h1-dec11-04` bestand
+sieben Originalfälle und die direkte Zulassung, stoppte aber vor der
+kanonischen Initialisierung am Versionsprüfer. Ein vollständiger benannter
+Lifecycle oder Retention-Receipt wurde noch nicht übernommen.
 
 ## Nicht ausgeführte Prüfungen
 

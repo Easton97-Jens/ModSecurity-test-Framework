@@ -64,6 +64,8 @@ Reject and duplicate/contradictory outcomes. The transport fixture uses an
 explicit bounded `uint16_t` conversion for its zero-or-one header count.
 The new v3 client mutation exchanges compile only against Parent MRC1 v3;
 existing v2 client tests remain active for Framework CI against Parent master.
+The named lifecycle version probe now initializes a ModSecurity instance,
+queries it through the declared C API and always releases the instance.
 
 The real P1 host run `h1-dec11-02` exposed two native cleanup rows before
 admission: an empty-ID target and a bound follow-up. Admission now requires
@@ -77,6 +79,13 @@ P4/403 owner EOS and typed native host abort without an OUTCOME row. Admission
 now checks those original witnesses and does not project P2 request counters
 as P4 response events. That failed run is not counted as PASS.
 
+The fresh `h1-dec11-04` run completed all seven original host cases with
+individual PASS. Direct original admission returned eight canonical facts and
+no pending obligations. The named lifecycle then exited 139 before canonical
+initialization because its version probe called `msc_who_am_i` without the
+required ModSecurity instance. An isolated corrected probe returned v3.0.17
+and completed cleanup. The full named run must be repeated after this fix.
+
 ## Commands and results
 
 The main agent executed these commands in the isolated candidate context with
@@ -85,10 +94,11 @@ Task evidence is retained under the approved external task root.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 tests passed after the cleanup and Reject provenance regressions. | `chat05-continuation-20261211` |
+| `python3 -m unittest modsecurity_connector_tests.test_haproxy_spop_h1_observer modsecurity_connector_tests.test_haproxy_spop_h1_admission modsecurity_connector_tests.test_haproxy_spop_h1_dispatch modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 70 tests passed after cleanup, Reject provenance and native version probe regressions. | `chat05-continuation-20261211` |
 | `python3 -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 tests passed after updating three stale source-shape assertions. | `chat05-continuation-20261211` |
 | `response_companion_client_test_v2` and `_v3` | 0 | Client protocol tests passed against Parent v2 and candidate v3; C17 with `-Wall -Wextra -Werror -Wconversion`. | `chat05-continuation-20261211/c-tests` |
 | `response_companion_transport_test` | 0 | Transport protocol test passed after the explicit header-count conversion; same strict C flags. | `chat05-continuation-20261211/c-tests` |
+| `msc_init → msc_who_am_i(instance) → msc_cleanup` | 0 | Exact manifest-hashed native library returned ModSecurity v3.0.17 and cleaned up. | `h1-dec11-04` |
 
 | `update-inventory-bindings.py --apply` and `--check` | 0 | Four changed source digests refreshed; subsequent check verified. | `chat05-continuation-20261211` |
 | `update-test-archive.py` and `--check` | 0 | Generated specialist archive refreshed and verified. | `chat05-continuation-20261211` |
@@ -106,7 +116,9 @@ security-remediation or production-runtime claim.
 The English/German H1 observer documents describe seven original cases, eight
 canonical obligations, Strict/Reject and admission prerequisites. They state
 that unit passes and native compilation do not admit a host receipt. Host attempts `h1-dec11-02` and `h1-dec11-03` produced diagnostic originals
-but failed admission. No qualified host or retained receipt has been promoted.
+but failed admission. Run `h1-dec11-04` passed seven original cases and direct
+admission, then stopped at the version probe before canonical initialization.
+No complete named lifecycle or retained receipt has been promoted.
 
 ## Checks not run
 

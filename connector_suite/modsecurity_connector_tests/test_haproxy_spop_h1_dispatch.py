@@ -215,6 +215,8 @@ class NamedH1DispatchTests(unittest.TestCase):
                 selected["binaries"]["haproxy"] = str(binary)
                 command = subprocess.CompletedProcess([str(binary), "-v"], 0, "HAProxy version 3.2.0-unit 2026-12-03\n")
                 native = mock.Mock()
+                instance = 0x1234
+                native.msc_init.return_value = instance
                 native.msc_who_am_i.return_value = b"ModSecurity v3.0.14-unit (unit fixture)"
                 with mock.patch.object(RUNNER.subprocess, "run", return_value=command) as execute, \
                         mock.patch.object(RUNNER.ctypes, "CDLL", return_value=native) as loaded:
@@ -225,9 +227,34 @@ class NamedH1DispatchTests(unittest.TestCase):
                     self.assertEqual(version["build_manifest_sha256"], selected["build_manifests"]["haproxy"]["sha256"])
                     self.assertEqual(execute.call_args.args[0], [str(binary), "-v"])
                     loaded.assert_called_once_with(str(library))
+                    self.assertEqual(native.mock_calls, [mock.call.msc_init(),
+                        mock.call.msc_who_am_i(instance), mock.call.msc_cleanup(instance)])
+                    self.assertEqual(native.msc_init.argtypes, [])
+                    self.assertIs(native.msc_init.restype, RUNNER.ctypes.c_void_p)
+                    self.assertEqual(native.msc_who_am_i.argtypes, [RUNNER.ctypes.c_void_p])
+                    self.assertIs(native.msc_who_am_i.restype, RUNNER.ctypes.c_char_p)
+                    self.assertEqual(native.msc_cleanup.argtypes, [RUNNER.ctypes.c_void_p])
+                    self.assertIsNone(native.msc_cleanup.restype)
+                    native.reset_mock()
                     native.msc_who_am_i.return_value = b"foreign version output"
                     with self.assertRaisesRegex(ValueError, "concrete admitted ModSecurity version"):
                         NATIVE_VERSIONS(context)
+                    self.assertEqual(native.mock_calls, [mock.call.msc_init(),
+                        mock.call.msc_who_am_i(instance), mock.call.msc_cleanup(instance)])
+                    native.reset_mock()
+                    native.msc_who_am_i.side_effect = OSError("synthetic native identity failure")
+                    with self.assertRaises(ValueError):
+                        NATIVE_VERSIONS(context)
+                    self.assertEqual(native.mock_calls, [mock.call.msc_init(),
+                        mock.call.msc_who_am_i(instance), mock.call.msc_cleanup(instance)])
+                    native.reset_mock()
+                    native.msc_who_am_i.side_effect = None
+                    native.msc_init.return_value = None
+                    with self.assertRaises(ValueError):
+                        NATIVE_VERSIONS(context)
+                    native.msc_init.assert_called_once_with()
+                    native.msc_who_am_i.assert_not_called()
+                    native.msc_cleanup.assert_not_called()
                     loaded.reset_mock()
                     library.write_bytes(b"changed-native-library")
                     with self.assertRaisesRegex(ValueError, "ModSecurity library changed"):

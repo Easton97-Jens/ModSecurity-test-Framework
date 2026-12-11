@@ -6832,7 +6832,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_dispatch.NamedH1DispatchTests.test_both_shell_dispatches_have_no_connector_or_profile_fallback"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_dispatch.py",
-      "source_sha256": "bd353bea75535df5fe4f7a57ee7f997ea5029a2471b37bf705cf0c372dd39c56"
+      "source_sha256": "d5deb83af10b5aa70f3c39ad93f52931b43afe06d4c23393cc52a60c7e9b1d7f"
     },
     {
       "contains_selected_definitions": [],

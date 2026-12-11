@@ -169,9 +169,19 @@ def native_versions(context):
     require(context.observer.PREPARED.digest(library) == manifest["modsecurity_library_sha256"],
             "native version ModSecurity library changed")
     try:
-        identity = ctypes.CDLL(str(library)).msc_who_am_i
-        identity.argtypes, identity.restype = [], ctypes.c_char_p
-        raw = identity()
+        api = ctypes.CDLL(str(library))
+        initialize = api.msc_init
+        initialize.argtypes, initialize.restype = [], ctypes.c_void_p
+        identity = api.msc_who_am_i
+        identity.argtypes, identity.restype = [ctypes.c_void_p], ctypes.c_char_p
+        cleanup = api.msc_cleanup
+        cleanup.argtypes, cleanup.restype = [ctypes.c_void_p], None
+        instance = initialize()
+        require(bool(instance), "native ModSecurity version instance missing")
+        try:
+            raw = identity(instance)
+        finally:
+            cleanup(instance)
     except (OSError, AttributeError) as error:
         raise ValueError("native ModSecurity version API unavailable") from error
     require(isinstance(raw, bytes) and len(raw) <= 1024, "bounded native ModSecurity version missing")
