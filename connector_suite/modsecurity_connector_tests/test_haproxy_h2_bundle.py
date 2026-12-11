@@ -66,7 +66,7 @@ class H2BundleTests(unittest.TestCase):
         observed_hashes = {}
         for name, transform in (("haproxy_spop_response_companion_backend.c", self.spop_builder.observe_backend),
                                 ("haproxy_modsecurity_binding.c", self.spop_builder.observe_binding),
-                                ("haproxy_spop_diagnostic_runtime.c", self.spop_builder.observe_runtime)):
+                                (self.spop_builder.runtime_observer_source(source / "src"), self.spop_builder.observe_runtime)):
             target = materialized / "src" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(transform((source / "src" / name).read_text()))
@@ -101,7 +101,7 @@ class H2BundleTests(unittest.TestCase):
                      "run_id": "unit", "case": "allow", "profile": profile}
             (case / "configtest.stdout").write_text("")
             (case / "configtest.stderr").write_text("")
-            (case / "common.jsonl").write_text("")
+            (case / "common.jsonl").write_text("".join(json.dumps(value) + "\n" for value in common))
             manifests = {"haproxy": self.manifests["haproxy"]}
             socket_root = None
         else:
@@ -127,11 +127,8 @@ class H2BundleTests(unittest.TestCase):
         self.write(case / "roles.json", roles)
         self.write(case / "preflight/status.json", {"status": "PASS", "connector": "haproxy", "evidence_kind": "preflight", "profile": "haproxy-htx" if profile == "haproxy_htx_h2" else "haproxy-spoe-spop-h2"})
         (case / "haproxy.cfg").write_text(config)
-        (case / "rules.conf").write_bytes((self.framework / "tests/rules/protocol-acceptance.conf").read_bytes())
-        if profile != "haproxy_htx_h2":
-            with (case / "rules.conf").open("a") as out:
-                out.write('\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n')
-                out.write('\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n')
+        (case / "rules.conf").write_text(bundle.rendered_rules(
+            self.framework, "allow", companion=profile == "haproxy_spop_htx_h2"))
         hashes = bundle.case_evidence_hashes(case, profile)
         proof = bundle._case_proof(case, profile, "allow", "unit", self.framework, hashes, str(socket_root) if socket_root else None)
         self.write(case / "result.json", proof)
@@ -184,6 +181,22 @@ class H2BundleTests(unittest.TestCase):
             self.assertEqual(proof["request_body_contract"], "host_buffered")
             baseline = load_source(self.framework / "ci/checks/catalog/no_crs_baseline.py")
             self.assertEqual(baseline.json_schema_errors(json.loads((root / bundle.RECEIPT).read_text()), schema), [])
+
+    def test_partial_bundle_cannot_satisfy_required_complete_profile(self):
+        root = self.fixture()
+        proof = self.validate(root, required_cases=("allow",))
+        self.assertFalse(proof["complete_profile"])
+        with self.assertRaisesRegex(ValueError, "required H2 profile cases are incomplete"):
+            self.validate(root, required_cases=bundle.CASES)
+        for selection in (("allow", "allow"), ("foreign",), "allow"):
+            with self.subTest(selection=selection), self.assertRaisesRegex(ValueError, "required H2 case selection"):
+                self.validate(root, required_cases=selection)
+
+    def test_off_and_limit_controls_are_required_for_complete_profile(self):
+        required = set(bundle.CASES)
+        self.assertEqual(len(required), 12)
+        self.assertEqual(required - set(bundle.DEFAULT_CASES),
+                         {"phase4_off", "limit_reject", "limit_high_control", "limit_mime_control"})
 
     def test_run_profile_source_and_receipt_authority_cannot_be_substituted(self):
         root = self.fixture()
@@ -327,6 +340,25 @@ class H2BundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):bundle._json(text)
         for run in ("../escape", "foreign id", "x"*129):
             with self.assertRaises(ValueError):bundle.validate_run_id(run)
+
+
+class H2SPOPOwnerObserverAnchorTests(unittest.TestCase):
+    def test_owner_observer_preserves_following_native_match_writer(self):
+        builder = load_source(test_root() / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")
+        tail = "\n        if (context->success) { native_match_writer(); }\n        break;"
+        source = "case RESPONSE_EOS:\n" + builder.RUNTIME_OBSERVER_ANCHOR + tail
+        observed = builder.observe_runtime(source)
+        self.assertEqual(observed.count("event=owner_eos"), 1)
+        self.assertTrue(observed.endswith(tail))
+        self.assertLess(observed.index("event=owner_eos"), observed.index("native_match_writer"))
+        self.assertEqual(observed.count(builder.RUNTIME_OBSERVER_ANCHOR), 1)
+
+    def test_owner_observer_rejects_missing_or_ambiguous_eos_anchor(self):
+        builder = load_source(test_root() / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")
+        for source in ("", builder.RUNTIME_OBSERVER_ANCHOR.replace("== 0", "!= 0"),
+                       builder.RUNTIME_OBSERVER_ANCHOR * 2):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "owner EOS observer anchor"):
+                builder.observe_runtime(source)
 
 
 class H2SourceGitBoundaryTests(unittest.TestCase):

@@ -48,6 +48,7 @@ def rendered_rules(framework, case, *, companion=False):
         rules = rules.replace("SecResponseBodyMimeType text/plain", "SecResponseBodyMimeType " + mime)
         limit = 64 if case == "limit_high_control" else 32
         rules += f"\nSecResponseBodyLimit {limit}\nSecResponseBodyLimitAction Reject\n"
+    rules += '\nSecRule RESPONSE_BODY "@contains acceptance-prefix-" "id:1100302,phase:4,pass,log,t:none"\n'
     if companion:
         rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
     elif case == "phase1":
@@ -460,7 +461,8 @@ def _reopen_case_entries(root, profile, run_id, framework, socket_root, report, 
     return proofs
 
 
-def validate_bundle(root, *, profile, run_id, parent, framework, expected_receipt_sha256=None):
+def validate_bundle(root, *, profile, run_id, parent, framework, expected_receipt_sha256=None,
+                    required_cases=()):
     """Reopen the original bytes and recompute each selected host result."""
     _root(root)
     validate_run_id(run_id)
@@ -472,16 +474,21 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
     identities, manifests, admitted, socket_root = _admit_receipt_context(
         receipt, root, profile, run_id, parent, framework)
     report, entries = _admit_report(receipt, root, profile, run_id, identities, manifests, admitted)
+    require(isinstance(required_cases, (tuple, list, set, frozenset))
+            and set(required_cases) <= set(CASES) and len(required_cases) == len(set(required_cases)),
+            "invalid required H2 case selection")
+    require(set(required_cases) <= set(entries), "required H2 profile cases are incomplete")
     proofs = _reopen_case_entries(root, profile, run_id, framework, socket_root, report, entries)
     require(receipt["framework_source_sha256"] == source_hashes(framework)
             and identities == source_identities(parent, framework), "source changed during H2 validation")
     return {"status": "PASS", "profile": profile, "run_id": run_id, "identities": identities,
-            "evaluated": len(proofs), "complete_profile": set(DEFAULT_CASES) <= set(entries),
+            "evaluated": len(proofs), "complete_profile": set(CASES) <= set(entries),
             "catalog_promotion": "not_performed", "request_body_contract": "host_buffered",
             "receipt_sha256": digest(raw), "results": proofs}
 
 
-def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests, socket_root=None):
+def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests, socket_root=None,
+                   required_cases=()):
     """Seal only terminal original host files, then validate the sealed bundle."""
     _root(root)
     validate_run_id(run_id)
@@ -508,7 +515,8 @@ def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests,
         json.dump(receipt, stream, indent=2, sort_keys=True)
         stream.write("\n")
     return validate_bundle(root, profile=profile, run_id=run_id, parent=parent, framework=framework,
-                           expected_receipt_sha256=digest(_regular_bytes(root / RECEIPT)))
+                           expected_receipt_sha256=digest(_regular_bytes(root / RECEIPT)),
+                           required_cases=required_cases)
 
 
 def main():
@@ -519,9 +527,11 @@ def main():
     parser.add_argument("--connector-root", type=Path, required=True)
     parser.add_argument("--framework-root", type=Path, required=True)
     parser.add_argument("--receipt-sha256")
+    parser.add_argument("--require-complete-profile", action="store_true")
     args = parser.parse_args()
     proof = validate_bundle(args.root, profile=args.profile, run_id=args.run_id, parent=args.connector_root,
-                            framework=args.framework_root, expected_receipt_sha256=args.receipt_sha256)
+                            framework=args.framework_root, expected_receipt_sha256=args.receipt_sha256,
+                            required_cases=CASES if args.require_complete_profile else ())
     print(json.dumps({key: value for key, value in proof.items() if key != "results"}, sort_keys=True))
     return 0
 

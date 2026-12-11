@@ -28,6 +28,63 @@ from metadata events and keeps `capability_promotion=not_permitted`; it is not
 safe/strict late-action, first-byte, Common-runtime-bridge, or capability-
 promotion evidence.
 
+## Explicit H2 specialist acceptance
+
+The separate adapters [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)
+(`haproxy_htx_h2`) and
+[`haproxy_spop_h2_acceptance.py`](haproxy_spop_h2_acceptance.py)
+(`haproxy_spop_htx_h2`) validate each route against its own prepared binaries,
+original host/client observations and source identities. Their explicit H2
+campaign without `--case` selects twelve cases: `allow`, `phase1`, `phase2`,
+`phase3`, `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`,
+`phase4_off`, `limit_reject`, `limit_high_control` and `limit_mime_control`.
+This specialist selection does not activate additional default inventory cases.
+
+An explicit `--case` selection supplies a partial profile result. Its selected
+originals may validate with `status=PASS`, while `complete_profile` remains
+`false` until all twelve cases are present. Bundle consumers requiring the
+whole profile must use `--require-complete-profile` or `required_cases=CASES`;
+a missing required case fails validation. The
+[`haproxy_h2_bundle.py`](../../../../modsecurity_test_framework/haproxy_h2_bundle.py)
+validator reopens the original files, verifies their hashes and source/run
+identity, and recomputes the selected results. `catalog_promotion` remains
+`not_performed`.
+
+P2 binds the sent body bytes and hash to the target rule/phase decision.
+A benign follow-up POST independently requires native healthy EOS,
+`body_bytes_seen`, `body_bytes_inspected` and `body_truncated`, together with
+the upstream method, body length and SHA256. The denied HTX P2 target requires
+native EOS. The legacy denied SPOP target records its native rule/phase block
+without healthy EOS/counter fields; validation preserves that evidence limit
+and still requires the exact client body. It does not derive native inspection
+counters from client bytes.
+
+For healthy P4 owners, admission requires the expected native `rule_match`
+records followed by exactly one `phase_complete` with reason
+`native_phase4_matches_complete`. The benign logged rule is `1100302`;
+the MIME control requires a complete zero-match observation. Missing or
+incomplete observations, including `observation_incomplete`, fail admission.
+Phase, transaction, body counters and expected response bytes must agree.
+SPOP additionally joins native owner EOS through unique handle/lease claims
+to the HTX transaction and independently observed wire behavior. A later
+`host_outcome` must follow the snapshot and agree with the same owner;
+contradictory Allow/Abort, transport or visible-status records fail validation.
+Without OUTCOME, native snapshots leave actual host action unobserved.
+
+Companion Reject follows the MRC1 v3 typed body-limit path: admission requires
+the actual native owner EOS, target host abort and original client/stream
+observations. It rejects a fabricated Common BODY_LIMIT record for this route.
+Engine decisions, native host actions and client effects remain separate
+observations, including the peer and legitimate follow-up streams.
+
+Earlier component checkpoints passed 31 HTX/P4 validator tests and 30
+SPOP/bundle tests. Subsequent security fixes added negative mutations for
+retained disruptive P4 outcomes, extra abort/error rows, precommit denials,
+interrupted targets and duplicate/foreign Common records. The final combined
+HTX/SPOP validator run after source freeze passed 39/39 tests (`fix6`). These
+fixtures verify admission rules; fresh native H2 host execution, both routes'
+actual stream effects and canonical catalog promotion remain pending.
+
 The framework can prepare a local HAProxy binary without global installation
 through `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.
 The generic SPOA/SPOP compatibility harness uses the Framework-synchronized

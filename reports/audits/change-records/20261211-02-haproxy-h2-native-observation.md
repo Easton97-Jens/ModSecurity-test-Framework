@@ -1,0 +1,143 @@
+# Change record
+
+**Language:** English | [Deutsch](20261211-02-haproxy-h2-native-observation.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | 20261211-02-haproxy-h2-native-observation |
+| UTC date | 2026-12-11 |
+| Framework base revision | `6ba50a73bd4e828218d2e0a8518e44db62972e6a` |
+| Issue or pull request | H2 follow-up candidate; PR delivery pending. |
+
+## Motivation and problem statement
+
+The HAProxy H2 validators must reject missing or contradictory native P4
+observations. A rule decision or a report label alone cannot establish match
+completeness, the actual host action or isolation of another stream. Native
+P2 evidence also needs a legitimate POST control with independently observed
+upstream body identity.
+
+## Affected components and security boundaries
+
+The change affects the separate HTX and SPOP/HTX H2 adapters, their reusable
+bundle validator, the SPOP observer builder and focused regression tests.
+It joins original Common/native records, owner/handle/lease identities,
+client wire observations and upstream facts. The Parent owns the native P4
+producer and runtime behavior; this Framework change validates their evidence.
+
+## Acceptance criteria
+
+Healthy P4 owner snapshots require the expected native matches and one complete
+observation, including a complete zero-match MIME control. Incomplete,
+foreign, duplicated, misphased or contradictory records fail admission.
+Any later host outcome must preserve owner identity and ordering. The benign
+POST requires native EOS/counters and independent upstream body identity.
+Full H2 profile admission requires all twelve selected cases. A selected
+subset remains a partial profile result and cannot establish completeness.
+
+## Alternatives considered
+
+A healthy Allow result without complete native observations would accept a
+missing producer path. Requiring healthy EOS/counters on the legacy denied
+SPOP P2 row would invent evidence unavailable from that producer. The chosen
+contract verifies the real denial and exact client bytes there, while keeping
+complete healthy EOS/counter proof mandatory for the legitimate POST.
+
+## Implementation decision
+
+Both explicit H2 specialist campaigns without `--case` select all twelve
+cases, including Off, Reject, high-limit and MIME controls. Bundle validation
+accepts explicit `required_cases`; its CLI provides
+`--require-complete-profile`. Selected originals may pass independently,
+while `complete_profile` is false until the entire case set is present.
+Default active-inventory selection is unaffected.
+
+Native P4 `rule_match` rows must precede exactly one `phase_complete` with
+reason `native_phase4_matches_complete`. The logged benign rule is `1100302`;
+the MIME control expects no match. `observation_incomplete`, incorrect body
+counters and unexpected phases fail validation. A later `host_outcome` must
+follow the snapshot and agree on owner, host action, transport and visible
+status. Absent OUTCOME leaves host effect unobserved.
+
+SPOP closes the native handoff/claim sets and joins unique handle/lease
+identities to owner EOS and the HTX transaction. Companion Reject uses its
+actual v3 owner-EOS and typed native abort witnesses with original wire
+observations; a fabricated Common BODY_LIMIT record is rejected. The SPOP
+observer builder inserts logging immediately after the native EOS call and
+preserves following production statements; missing, changed and duplicate
+anchors fail its regression tests.
+
+## Changed files and tests
+
+Changes cover `haproxy_h2_acceptance.py`, `haproxy_spop_h2_acceptance.py`,
+`haproxy_h2_bundle.py`, `prepare-haproxy-spop-h2-test-build.py`, four H2 test
+modules and the paired HAProxy harness READMEs. Negative tests mutate
+completeness, phase, owner claims, counter values, upstream body identity,
+OUTCOME ordering and contradictions, required case selection and builder
+anchors.
+
+## Commands and results
+
+The implementing workers ran the focused modules with Python 3.15.2, explicit
+Parent/Framework roots and revisions, and external task storage. The main
+agent performed Secrets scans before protected source and log reads.
+
+| Check | Exit code | Result | Portable task reference |
+| --- | --- | --- | --- |
+| HTX and P4-mode unittest modules | 0 | 31/31 tests PASS at the earlier component checkpoint. | `chat05-continuation-20261211/h2-htx-validator/test05.stderr.log` |
+| SPOP and bundle unittest modules | 0 | 30/30 tests PASS at the earlier component checkpoint. | `chat05-continuation-20261211/spop-bundle-h2-validator-04.stderr.log` |
+
+The earlier checkpoints precede subsequent security corrections. The final
+combined validator check after source freeze (`fix6`) passed 39/39 tests,
+exit 0, with the following reproducible module selection in the explicit
+Parent/Framework environment:
+
+```sh
+python -m unittest \
+  connector_suite.modsecurity_connector_tests.test_haproxy_h2_acceptance \
+  connector_suite.modsecurity_connector_tests.test_haproxy_spop_h2_acceptance
+```
+
+The added negative mutations cover retained disruptive P4 outcomes, extra
+abort or technical-error rows, precommit denials, interrupted targets and
+duplicate/foreign Common records. The retained stderr reports a nonfatal
+ResourceWarning for a preflight log handle; the unittest result is `OK`.
+This component result supplies no native host or H2 stream proof.
+
+## Security impact
+
+Admission fails when a healthy snapshot, source identity or native/host/client
+correlation is missing or contradictory. The bounded observation contract
+preserves the distinction between an engine decision and its physical host
+and client effects. These fixture tests do not establish connector security
+remediation or production readiness.
+
+## Documentation and runtime evidence
+
+The EN/DE harness README additions describe the twelve-case specialist
+selection, partial-profile semantics, P2 producer boundary, native P4
+completeness and separate host outcomes. Bundle reopening and source/run
+binding remain required. `catalog_promotion` remains `not_performed`.
+Fresh native H2 host evidence has not yet been admitted for this change.
+
+## Checks not run
+
+The final native HTX and SPOP/HTX H2 host campaigns, current-revision CI,
+SonarQubeCloud quality gate, documentation/link gate and PR delivery remain
+pending. No result from those checks is claimed here.
+
+## Limitations and residual risk
+
+The component tests establish validator behavior on their fixtures. Actual
+H2 reset scope, peer/follow-up survival, cleanup and native producer output
+must still pass both profile-owned host campaigns. A single-case PASS remains
+a partial profile result. Canonical catalog promotion requires its own
+execution and admission path.
+
+## Final diff and review status
+
+This record covers the H2 candidate only. Main-agent review, current-revision
+gates and delivery remain pending. Logs, request/response payloads and secrets
+are retained outside this record.

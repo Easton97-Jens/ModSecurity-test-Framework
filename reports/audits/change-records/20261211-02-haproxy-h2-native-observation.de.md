@@ -1,0 +1,154 @@
+# Änderungsnachweis
+
+**Sprache:** [English](20261211-02-haproxy-h2-native-observation.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Änderungs-ID | 20261211-02-haproxy-h2-native-observation |
+| UTC-Datum | 2026-12-11 |
+| Framework-Basisrevision | `6ba50a73bd4e828218d2e0a8518e44db62972e6a` |
+| Issue oder Pull Request | H2-Folgekandidat; PR-Auslieferung offen. |
+
+## Motivation und Problemstellung
+
+Die HAProxy-H2-Validatoren müssen fehlende oder widersprüchliche native
+P4-Beobachtungen abweisen. Eine Regelentscheidung oder eine Ergebnisangabe
+allein belegt weder Matchvollständigkeit noch tatsächliche Hostaktion oder
+Isolation eines anderen Streams. Der native P2-Nachweis benötigt außerdem
+einen legitimen POST-Kontrollfall mit unabhängig beobachteter
+Upstream-Bodyidentität.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Die Änderung betrifft die getrennten HTX- und SPOP/HTX-H2-Adapter, ihren
+wiederverwendbaren Bundle-Validator, den SPOP-Beobachterbuilder und gezielte
+Regressionstests. Sie verbindet originale Common-/native Einträge,
+Owner-/Handle-/Lease-Identitäten, Client-Wirebeobachtungen und Upstream-Fakten.
+Der Parent besitzt nativen P4-Produzenten und Laufzeitverhalten; diese
+Framework-Änderung prüft deren Belege.
+
+## Abnahmekriterien
+
+Gesunde P4-Owner-Snapshots verlangen die erwarteten nativen Matches und eine
+vollständige Beobachtung, einschließlich vollständiger MIME-Kontrolle ohne
+Match. Unvollständige, fremde, doppelte, phasenfremde oder widersprüchliche
+Einträge lassen die Zulassung scheitern. Ein späteres Host-Outcome muss
+Owner-Identität und Reihenfolge erhalten. Der legitime POST verlangt natives
+EOS/Zähler und unabhängige Upstream-Bodyidentität. Eine vollständige
+H2-Profilabnahme verlangt alle zwölf ausgewählten Fälle. Eine Teilmenge
+bleibt Teilnachweis des Profils und begründet keine Vollständigkeit.
+
+## Betrachtete Alternativen
+
+Ein gesundes Allow-Ergebnis ohne vollständige native Beobachtung würde einen
+fehlenden Produzentenpfad zulassen. Gesunde EOS-/Zählerfelder für den
+bestehenden abgelehnten SPOP-P2-Eintrag zu verlangen, würde dort nicht
+verfügbare Belege erfinden. Der gewählte Vertrag prüft dessen echte Ablehnung
+und exakte Clientbytes und verlangt vollständiges gesundes EOS/Zähler
+weiterhin für den legitimen POST.
+
+## Implementierungsentscheidung
+
+Beide expliziten H2-Spezialkampagnen ohne `--case` wählen alle zwölf Fälle,
+einschließlich Off, Reject, hoher Prüfgrenze und MIME-Kontrolle. Die
+Bundle-Prüfung akzeptiert explizite `required_cases`; ihre CLI bietet
+`--require-complete-profile`. Ausgewählte Originale können einzeln bestehen;
+`complete_profile` bleibt jedoch false, bis der gesamte Fallsatz vorliegt.
+Die Standardauswahl des aktiven Inventars ist davon unberührt.
+
+Native P4-`rule_match`-Zeilen müssen vor genau einem `phase_complete` mit dem
+Grund `native_phase4_matches_complete` stehen. Die protokollierte legitime
+Regel ist `1100302`; die MIME-Kontrolle erwartet keinen Match.
+`observation_incomplete`, falsche Bodyzähler und unerwartete Phasen lassen die
+Prüfung scheitern. Ein späteres `host_outcome` muss nach dem Snapshot stehen
+und zu Owner, Hostaktion, Transport und sichtbarem Status passen. Ohne
+OUTCOME bleibt die Hostwirkung unbeobachtet.
+
+SPOP schließt die nativen Handoff-/Claim-Mengen und ordnet eindeutige
+Handle-/Lease-Identitäten dem Owner-EOS und der HTX-Transaktion zu.
+Companion-Reject verwendet tatsächliche v3-Owner-EOS- und typisierte native
+Abbruchbelege zusammen mit originalen Wirebeobachtungen. Ein erfundener
+Common-BODY_LIMIT-Eintrag wird abgewiesen. Der SPOP-Beobachterbuilder fügt
+Logging direkt nach dem nativen EOS-Aufruf ein und erhält nachfolgende
+Produktionsanweisungen. Fehlende, geänderte und doppelte Anker lassen seine
+Regressionstests scheitern.
+
+## Geänderte Dateien und Tests
+
+Die Änderung umfasst `haproxy_h2_acceptance.py`,
+`haproxy_spop_h2_acceptance.py`, `haproxy_h2_bundle.py`,
+`prepare-haproxy-spop-h2-test-build.py`, vier H2-Testmodule und die
+zusammengehörigen HAProxy-Harness-READMEs. Negativtests verändern
+Vollständigkeit, Phase, Owner-Claims, Zählerwerte, Upstream-Bodyidentität,
+OUTCOME-Reihenfolge und Widersprüche, Pflichtfallauswahl und Builder-Anker.
+
+## Befehle und Ergebnisse
+
+Die implementierenden Unteragenten führten die gezielten Module mit Python
+3.15.2, expliziten Parent-/Framework-Wurzeln und Revisionen sowie externem
+Task-Speicher aus. Der Hauptagent führte Secrets-Scans vor geschützten
+Quell- und Loglesungen durch.
+
+| Prüfung | Exitcode | Ergebnis | Portable Task-Referenz |
+| --- | --- | --- | --- |
+| HTX- und P4-Modus-Unittest-Module | 0 | 31/31 Tests PASS bei der früheren Komponentenprüfung. | `chat05-continuation-20261211/h2-htx-validator/test05.stderr.log` |
+| SPOP- und Bundle-Unittest-Module | 0 | 30/30 Tests PASS bei der früheren Komponentenprüfung. | `chat05-continuation-20261211/spop-bundle-h2-validator-04.stderr.log` |
+
+Die früheren Prüfstände liegen vor nachfolgenden Sicherheitskorrekturen.
+Die abschließende gemeinsame Validatorprüfung nach dem Einfrieren der Quellen
+(`fix6`) bestand 39/39 Tests, Exit 0, mit folgender reproduzierbarer
+Modulauswahl in der expliziten Parent-/Framework-Umgebung:
+
+```sh
+python -m unittest \
+  connector_suite.modsecurity_connector_tests.test_haproxy_h2_acceptance \
+  connector_suite.modsecurity_connector_tests.test_haproxy_spop_h2_acceptance
+```
+
+Die ergänzten Negativmutationen decken aufbewahrte disruptive P4-Outcomes,
+zusätzliche Abort- oder technische Fehlerzeilen, Precommit-Ablehnungen,
+unterbrochene Zielanfragen und doppelte/fremde Common-Einträge ab. Das
+aufbewahrte stderr meldet eine nicht fatale ResourceWarning für ein
+Preflight-Loghandle; das Unittest-Ergebnis lautet `OK`. Dieses
+Komponentenergebnis liefert keinen nativen Host- oder H2-Streamnachweis.
+
+## Sicherheitswirkung
+
+Die Zulassung scheitert, wenn ein gesunder Snapshot, eine Quellidentität oder
+eine native/Host-/Client-Zuordnung fehlt oder widersprüchlich ist. Der begrenzte
+Beobachtungsvertrag erhält den Unterschied zwischen Engineentscheidung und
+physischer Host- sowie Clientwirkung. Diese Fixture-Tests belegen keine
+Sicherheitsbehebung am Connector und keine Produktionsreife.
+
+## Dokumentation und Laufzeitbelege
+
+Die EN/DE-Ergänzungen der Harness-READMEs beschreiben die Spezialauswahl von
+zwölf Fällen, Teilprofilsemantik, P2-Produzentengrenze, native
+P4-Vollständigkeit und getrennte Host-Outcomes. Erneutes Öffnen des Bundles
+und Quell-/Laufbindung bleiben erforderlich. `catalog_promotion` bleibt
+`not_performed`. Neue native H2-Hostbelege wurden für diese Änderung noch
+nicht zugelassen.
+
+## Nicht ausgeführte Prüfungen
+
+Die abschließenden nativen HTX- und SPOP/HTX-H2-Hostkampagnen, CI für die
+aktuelle Revision, SonarQubeCloud Quality Gate, Dokumentations-/Linkprüfung
+und PR-Auslieferung bleiben offen. Hier wird kein Ergebnis dieser Prüfungen
+behauptet.
+
+## Grenzen und Restrisiko
+
+Die Komponententests belegen Validatorverhalten an ihren Fixtures.
+Tatsächliche H2-Resetreichweite, Weiterbetrieb von Nachbar-/Folgestream,
+Cleanup und native Produzentenausgabe müssen beide profilspezifischen
+Hostkampagnen noch bestehen. Ein Einzelfall-PASS bleibt Teilnachweis des
+Profils. Die kanonische Katalogübernahme verlangt ihren eigenen Ausführungs-
+und Zulassungspfad.
+
+## Abschließender Diff- und Reviewstatus
+
+Dieser Nachweis betrifft nur den H2-Kandidaten. Hauptagentenreview,
+Prüfungen der aktuellen Revision und Auslieferung bleiben offen. Logs,
+Anfrage-/Antwortnutzlasten und Secrets verbleiben außerhalb dieses Nachweises.

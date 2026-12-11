@@ -77,9 +77,10 @@ static int validate_common_mapped_request'''
 
 
 
+# Observe the native EOS result before the production match writer runs. Keep
+# the following writer/cleanup statements byte-for-byte; they remain authority.
 RUNTIME_OBSERVER_ANCHOR = """        context->success = haproxy_modsecurity_transaction_finish_response_body(
-            context->transaction, native_decision) == 0;
-        break;"""
+            context->transaction, native_decision) == 0;"""
 
 
 def runtime_observer_source(source_directory):
@@ -98,8 +99,7 @@ def observe_runtime(source):
                 context->transaction_id, native_decision->phase, native_decision->rule_id,
                 native_decision->status, native_decision->disruptive);
             fflush(stderr);
-        }
-        break;"""
+        }"""
     if source.count(anchor) != 1:
         raise ValueError("native SPOP owner EOS observer anchor changed")
     return source.replace(anchor, observed)

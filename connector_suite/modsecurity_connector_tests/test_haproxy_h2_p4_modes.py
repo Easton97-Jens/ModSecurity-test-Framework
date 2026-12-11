@@ -29,6 +29,11 @@ def extra_fixture(case, companion=False):
     ht.complete_wire_fixture(wire, case, companion=companion)
     wire["tls_version"] = "TLSv1.3"
     target = access[1]["spop_transaction_id"] if companion else access[1]["transaction_id"]
+    identities = {role: row["spop_transaction_id" if companion else "transaction_id"]
+                  for role, row in zip(("peer", "target", "followup"), access)}
+    decisions = [row for row in decisions if row.get("phase") != "response_body"]
+    decisions.extend(ht.native_observation_fixture(case, identities,
+        request_mode="spoe-spop-agent", response_mode="spop-htx-response-companion" if companion else "native-htx"))
     metadata = upstream["paths"][path_prefix + "target"]
     body = (b"acceptance-prefix-no-crs-response-body-marker" if case == "phase4_off" else
             b"acceptance-prefix-bounded-response-tail-00000")
@@ -38,9 +43,7 @@ def extra_fixture(case, companion=False):
     upstream["first_byte_observation"] = {"stream_id": 3, "wire_data_monotonic_ns": 20,
         "monotonic_ns": 25, "target_eos_held": True, "target_eos_sent": False, "target_response_finished": False}
     if case == "phase4_off":
-        if companion:
-            owner += f"\nspop-h2-test: event=owner_eos transaction_id={target} phase=4 rule_id=1100301 status=403 disruptive=1"
-        else:
+        if not companion:
             decisions.append({"transaction_id": target, "connector": "haproxy", "integration_mode": "native-htx",
                 "rule_id": "1100301", "phase": "response_body", "eos_seen": True, "response_committed": True,
                 "status": "blocked", "http_status": 403, "reason": "native_rule_intervention",
@@ -50,9 +53,13 @@ def extra_fixture(case, companion=False):
                  "phase": "response_body", "rule_id": "", "status": "blocked", "requested_action": "deny"}
         if not companion:
             event.update(reason="response_body_limit_exceeded", http_status=403, response_committed=True)
-        decisions.append(event)
-        stage = "response-companion body" if companion else "native response body failure"
-        native += f"\nmodsecurity-htx: fail-closed postcommit {stage}; transaction_id={access[1]['transaction_id']}\n"
+        if companion:
+            native += ("\nmodsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id="
+                       + access[1]["transaction_id"] + " requested=deny host_action=abort_connection body_limit=1\n")
+        else:
+            decisions.append(event)
+            native += ("\nmodsecurity-htx: fail-closed postcommit native response body failure; transaction_id="
+                       + access[1]["transaction_id"] + "\n")
         # Defined HTTP/2 code5 is a unit value, not a host-code assumption.
         wire["terminal"]["3"]["reset_code"] = 5
     return [case, wire, access, native, owner, decisions, upstream, cleanup] if companion else [case, wire, access, native, decisions, upstream, cleanup, "unit"]
@@ -125,10 +132,11 @@ class H2ExtraModeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(values, companion)
 
-    def test_explicit_extra_cases_preserve_eight_case_default(self):
+    def test_full_campaign_contains_eight_base_and_four_mode_cases(self):
         expected = ("allow", "phase1", "phase2", "phase3", "phase4_safe", "phase4_strict", "client_cancel", "upstream_reset")
-        self.assertEqual(htx.DEFAULT_CASES, expected)
-        self.assertEqual(spop.DEFAULT_CASES, expected)
+        self.assertEqual(bundle.DEFAULT_CASES, expected)
+        self.assertEqual(htx.CASES, bundle.CASES)
+        self.assertEqual(spop.CASES, bundle.CASES)
         self.assertEqual(set(bundle.EXTRA_CASES), {"phase4_off", "limit_reject", "limit_high_control", "limit_mime_control"})
 
     def test_closed_rules_select_exact_mime_and_limit_without_clear(self):
@@ -189,15 +197,18 @@ class H2ExtraModeTests(unittest.TestCase):
         for companion in (False, True):
             original = extra_fixture("limit_reject", companion)
             transaction = original[2][1]["transaction_id"]
-            stage = "response-companion body" if companion else "native response body failure"
-            witness = f"modsecurity-htx: fail-closed postcommit {stage}; transaction_id={transaction}"
+            stage = "native response body failure"
+            witness = ("modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id="
+                       + transaction + " requested=deny host_action=abort_connection body_limit=1" if companion else
+                       "modsecurity-htx: fail-closed postcommit " + stage + "; transaction_id=" + transaction)
             self.assertEqual(original[3].count(witness), 1)
             mutations = {
                 "missing": lambda text: text.replace(witness, ""),
                 "duplicate": lambda text: text + witness + "\n",
                 "foreign_transaction": lambda text: text.replace(witness, witness.replace(transaction, "foreign")),
-                "transaction_suffix": lambda text: text.replace(witness, witness + "-foreign"),
-                "wrong_stage": lambda text: text.replace(witness, witness.replace(stage, "response body")),
+                "transaction_suffix": lambda text: text.replace(witness, witness.replace(transaction, transaction + "-foreign")),
+                "wrong_stage": lambda text: text.replace(witness, witness.replace(
+                    "native body-limit intervention" if companion else stage, "response body")),
             }
             for name, mutate in mutations.items():
                 values = deepcopy(original)
@@ -212,7 +223,8 @@ class H2ExtraModeTests(unittest.TestCase):
             for mutation in (lambda a: a[event_index][-1].update(transaction_id="foreign"),
                              lambda a: a[event_index][-1].update(message_id="MSCONN_EVENT_CONNECTOR_ERROR"),
                              lambda a: a[event_index][-1].update(rule_id="1100301"),
-                             lambda a: a.__setitem__(3, a[3].replace("postcommit", "unobserved")),
+                             lambda a: a.__setitem__(3, a[3].replace(
+                                 "body_limit=1" if companion else "postcommit", "unobserved")),
                              lambda a: a[1]["terminal"]["3"].update(reset_code=99),
                              lambda a: a[1]["terminal"]["3"].update(size=99)):
                 values = extra_fixture("limit_reject", companion); mutation(values)
@@ -264,12 +276,12 @@ class H2ExtraOriginalBundleTests(unittest.TestCase):
         receipt["cases"][case] = {"evidence_sha256": hashes, "result_sha256": bundle.digest((directory / "result.json").read_bytes())}
         receipt["report_sha256"] = bundle.digest((root / "report.json").read_bytes());b.write(root / bundle.RECEIPT, receipt)
 
-    def test_default_completeness_retains_the_original_eight_case_boundary(self):
+    def test_default_completeness_requires_the_full_twelve_case_campaign(self):
         root = self.base.fixture()
         report = json.loads((root / "report.json").read_text())
         # Only the summary aggregation is isolated here; original-proof checks
         # are exercised without mocks by the resealed bundle tests below.
-        for names, complete in ((bundle.DEFAULT_CASES, True), (bundle.EXTRA_CASES, False),
+        for names, complete in ((bundle.DEFAULT_CASES, False), (bundle.EXTRA_CASES, False),
                                 (bundle.DEFAULT_CASES[:-1], False), (bundle.CASES, True)):
             with patch.object(bundle, "_admit_report", return_value=(report, dict.fromkeys(names))), patch.object(
                     bundle, "_reopen_case_entries", return_value=[{} for _ in names]):

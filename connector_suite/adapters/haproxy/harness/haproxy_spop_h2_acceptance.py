@@ -24,7 +24,7 @@ from tests.runners.native_h2_probe import WireClient, frame
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from modsecurity_test_framework.haproxy_h2_bundle import case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 
-from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, phase4_mode, rendered_rules
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, phase4_mode, rendered_rules
 ACCESS_LOG = "access.log"
 NATIVE_LOG = "native.log"
 AGENT_LOG = "agent.log"
@@ -241,8 +241,9 @@ def _validate_role(wire, value, stream, spoa, decisions, sent):
     require(re.fullmatch(r"haproxy-htx-\d+", value.get("transaction_id", "")) is not None, "invalid native HTX ID")
     require(re.fullmatch(r"[a-f0-9-]{36}", value.get("spop_transaction_id", "")) is not None, "invalid server-issued SPOP ID")
     transaction = value["spop_transaction_id"]
-    require(any(row.get("transaction_id") == transaction and row.get("modsecurity_processed") is True for row in decisions),
-            "real SPOP engine request evaluation missing")
+    request_rows = [row for row in decisions if row.get("transaction_id") == transaction
+                    and row.get("modsecurity_processed") is True]
+    require(len(request_rows) == 1, "real SPOP engine request evaluation missing/duplicated")
     native_path = value["uri"]
     if not native_path.startswith("/"):
         parsed = urlsplit(native_path)
@@ -255,6 +256,27 @@ def _validate_role(wire, value, stream, spoa, decisions, sent):
     require(len(released) == 1, "native SPOP cleanup missing or duplicated")
 
 
+def _validate_native_early_denial(case, row):
+    if case in ("phase1", "phase2"):
+        require(row.get("connector") == "haproxy" and row.get("integration_mode") == "spoe-spop-agent"
+                and row.get("modsecurity_processed") is True and row.get("live_executed") is True
+                and row.get("decision") == "deny" and row.get("disruptive") is True
+                and row.get("intervention_status") == row.get("http_status") == 403
+                and row.get("reason_code") == row.get("reason") == "modsecurity_disruptive_intervention",
+                "native SPOP target is not a disruptive request denial")
+    else:
+        require(row.get("connector") == "haproxy"
+                and row.get("integration_mode") == "spop-htx-response-companion"
+                and row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED"
+                and row.get("event", "") == "" and row.get("reason") == "native_response_intervention"
+                and row.get("status") == "blocked" and row.get("http_status") == 403
+                and row.get("action") == row.get("requested_action") == row.get("actual_action") == "deny"
+                and row.get("transport_result") == "http_status" and row.get("visible_http_status") == 403
+                and row.get("original_http_status") == 200 and row.get("response_committed") is False
+                and row.get("connection_aborted") is False,
+                "native SPOP P3 denial contradicts precommit host outcome")
+
+
 def _validate_rule(case, selected, native, spoa, decisions):
     expected_rule = {"phase1": 1100001, "phase2": 1100101, "phase3": 1100201, "phase4_safe": 1100301, "phase4_strict": 1100301, "phase4_off": 1100301}.get(case)
     if expected_rule and case not in ("phase4_safe", "phase4_strict", "phase4_off"):
@@ -263,6 +285,7 @@ def _validate_rule(case, selected, native, spoa, decisions):
                             and row.get("rule_id") not in (None, 0, "", "0")]
         require(len(native_decisions) == 1 and str(native_decisions[0].get("rule_id")) == str(expected_rule)
                 and native_decisions[0].get("phase") == expected_phase, "native SPOP rule correlation missing/duplicated/wrong phase")
+        _validate_native_early_denial(case, native_decisions[0])
     if case in ("phase4_safe", "phase4_strict", "phase4_off"):
         expected_action = "log_only" if case == "phase4_safe" else "abort_connection"
         owner = selected["target"]["spop_transaction_id"]
@@ -277,6 +300,97 @@ def _validate_rule(case, selected, native, spoa, decisions):
         require(re.search(r"response-companion phase-4 intervention; transaction_id="
                 + re.escape(selected["target"]["transaction_id"]) + r" rule_id= requested=deny host_action="
                 + expected_action + r"\b", native) is not None, "native HTX host-action witness missing")
+
+
+
+
+def _validate_common_identity(case, decisions, transactions):
+    """Close original Common row classes before any phase-specific selection."""
+    target = transactions["target"]
+    snapshots = {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"}
+    for row in decisions:
+        owner = row.get("transaction_id")
+        require(owner in transactions.values(), "foreign SPOP decision transaction")
+        response = (row.get("reason") == "native_response_intervention"
+                    or row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED")
+        if response:
+            phase = "response_headers" if case == "phase3" else "response_body"
+            require(owner == target and case in ("phase3", "phase4_safe") and row.get("phase") == phase,
+                    "native response outcome crossed its case/role/phase")
+        elif row.get("modsecurity_processed") is True:
+            phase = 1 if owner == target and case == "phase1" else 2
+            require(row.get("integration_mode") == "spoe-spop-agent" and row.get("phase") == phase,
+                    "native SPOP request evaluation crossed its phase")
+        elif row.get("event") in snapshots or str(row.get("reason", "")).startswith("native_phase4_"):
+            require(row.get("phase") == "response_body", "native P4 snapshot crossed its phase")
+        else:
+            expected = {"client_cancel": "MSCONN_EVENT_CLIENT_CANCEL",
+                        "upstream_reset": "MSCONN_EVENT_UPSTREAM_DISCONNECT"}.get(case)
+            require(owner == target and expected is not None and row.get("message_id") == expected
+                    and row.get("phase") == "response_body",
+                    "unknown or misplaced native Common/technical event")
+
+
+def _validate_target_phase4_common(case, decisions, transaction):
+    """Retained Common outcomes must agree with the independent host witnesses."""
+    rows = [row for row in decisions if row.get("transaction_id") == transaction
+            and row.get("phase") == "response_body"]
+    healthy = case in ("allow", "limit_high_control", "limit_mime_control")
+    if healthy:
+        return  # The shared complete-snapshot validator closes this taxonomy.
+    require(len(rows) <= 1, "duplicate target native P4 outcome")
+    for row in rows:
+        if case in ("client_cancel", "upstream_reset"):
+            message = ("MSCONN_EVENT_CLIENT_CANCEL" if case == "client_cancel"
+                       else "MSCONN_EVENT_UPSTREAM_DISCONNECT")
+            require(row.get("connector") == "haproxy" and row.get("message_id") == message
+                    and row.get("event", "") == ""
+                    and row.get("status") == "error" and row.get("requested_action") == "error"
+                    and row.get("action") == "error" and row.get("actual_action", "") == ""
+                    and str(row.get("rule_id", "")) in ("", "0", "None")
+                    and row.get("transport_result", "") == "",
+                    "unexpected native P4 cancellation/disconnect event")
+            continue
+        # Strict/Reject shut down the stream without sending OUTCOME: the
+        # shutdown request is not an observed transport abort. Off also
+        # deliberately sends no disruptive outcome.
+        require(case == "phase4_safe", "unexpected target native P4 event")
+        require(row.get("connector") == "haproxy"
+                and row.get("integration_mode") == "spop-htx-response-companion"
+                and row.get("reason") == "native_response_intervention"
+                and row.get("message_id") == "MSCONN_EVENT_RESPONSE_BLOCKED" and row.get("event", "") == ""
+                and row.get("status") == "blocked" and row.get("http_status") == 403
+                and row.get("requested_action") == "deny" and row.get("action") == "deny"
+                and str(row.get("rule_id", "")) in ("", "0", "None")
+                and row.get("eos_seen") is True and row.get("response_committed") is True
+                and row.get("late_intervention") is True
+                and row.get("actual_action") == "log_only"
+                and row.get("transport_result") == "log_only"
+                and row.get("connection_aborted") is False
+                and row.get("original_http_status") == 200
+                and row.get("visible_http_status") == 200,
+                "native P4 outcome contradicts owner/host/wire intervention")
+
+
+def _validate_owner_eos(case, selected, spoa):
+    """Keep every native owner decision joined to its uniquely claimed lease."""
+    observed = re.findall(
+        r"spop-h2-test: event=owner_eos transaction_id=([^ \r\n]+) phase=(\d+) "
+        r"rule_id=(\d+) status=(\d+) disruptive=([01])(?=\s|$)", spoa)
+    require(len(observed) == spoa.count("spop-h2-test: event=owner_eos "),
+            "malformed original owner EOS observation")
+    expected = {}
+    for role, value in selected.items():
+        if role == "target" and case in ("phase1", "phase2", "phase3", "client_cancel", "upstream_reset"):
+            continue
+        rule, status, disruptive = (1100301, 403, 1) if role == "target" and case in (
+            "phase4_safe", "phase4_strict", "phase4_off") else (0, 200, 0)
+        if role == "target" and case == "limit_reject":
+            rule, status, disruptive = 0, 403, 1
+        expected[value["spop_transaction_id"]] = ("4", str(rule), str(status), str(disruptive))
+    require(len(observed) == len(expected) and len({row[0] for row in observed}) == len(observed)
+            and {row[0]: row[1:] for row in observed} == expected,
+            "foreign, missing, duplicate or contradictory original owner EOS")
 
 
 def _validate_stream_terminals(case, wire, selected, sent):
@@ -322,8 +436,22 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
     handoffs = observed_handoffs(spoa)
     expected_owners = {row["spop_transaction_id"] for role, row in selected.items()
                        if not (role == "target" and case in ("phase1", "phase2"))}
-    require(len(handoffs) == len(expected_owners) and {row[0] for row in handoffs} == expected_owners
-            and len({row[1] for row in handoffs}) == len(handoffs), "foreign/reused cross-process response handle")
+    require(len(handoffs) == spoa.count("spop-h2-test: event=handoff ") == len(expected_owners)
+            and {row[0] for row in handoffs} == expected_owners
+            and len({row[1] for row in handoffs}) == len(handoffs)
+            and all(re.fullmatch(r"[1-9][0-9]*", row[2]) for row in handoffs),
+            "foreign/reused cross-process response handle")
+    claimed = re.findall(r"spop-h2-test: event=claim transaction_id=none handle_sha256=([a-f0-9]{64}) "
+                         r"lease=([1-9][0-9]*)(?=\s|$)", spoa)
+    expected_claims = {(handle, lease) for _, handle, lease in handoffs}
+    require(len(claimed) == spoa.count("spop-h2-test: event=claim ") == len(expected_claims)
+            and set(claimed) == expected_claims, "foreign/duplicate/malformed SPOP owner lease claim")
+    host_claims = re.findall(r"modsecurity-htx-test: claim transaction_id=([^ \r\n]+) "
+                            r"handle_sha256=([a-f0-9]{64})(?=\s|$)", native)
+    host_by_owner = {value["spop_transaction_id"]: value["transaction_id"] for value in selected.values()}
+    expected_host_claims = {(host_by_owner[transaction], handle) for transaction, handle, _ in handoffs}
+    require(len(host_claims) == native.count("modsecurity-htx-test: claim ") == len(expected_host_claims)
+            and set(host_claims) == expected_host_claims, "foreign/duplicate/malformed HTX handle claim")
     require(len({row["client_port"] for row in selected.values()}) == 1, "physical connection replaced")
     require(len({row["transaction_id"] for row in selected.values()}) == len({row["spop_transaction_id"] for row in selected.values()}) == 3,
             "transaction reused across streams")
@@ -333,11 +461,18 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
     require(upstream.get("target_cleanup_before_peer_release") is True and upstream.get("all_cleanup_before_tls_close") is True,
             "cleanup was deferred beyond active-peer/TLS barrier")
     _validate_rule(case, selected, native, spoa, decisions)
+    _validate_owner_eos(case, selected, spoa)
     from connector_suite.adapters.haproxy.harness import haproxy_h2_acceptance as shared
+    transactions = {role: row["spop_transaction_id"] for role, row in selected.items()}
+    _validate_common_identity(case, decisions, transactions)
+    shared.validate_native_request_body(case, decisions, transactions, sent, integration_mode="spoe-spop-agent")
+    shared.validate_benign_post_upstream(case, upstream, next(row["path"] for row in sent if row["stream_id"] == 5))
+    _validate_target_phase4_common(case, decisions, transactions["target"])
+    shared.validate_native_phase4_observations(case, decisions, transactions,
+                                              integration_mode="spop-htx-response-companion")
     if case in shared.EXTRA_CASES:
-        owners = {row["spop_transaction_id"] for row in selected.values()}
-        require(all(row.get("transaction_id") in owners for row in decisions), "foreign extra-case SPOP decision")
-        require(all(str(row.get("rule_id", "")) in ("", "0", "None") for row in decisions),
+        request_rows = [row for row in decisions if row.get("modsecurity_processed") is True]
+        require(all(str(row.get("rule_id", "")) in ("", "0", "None") for row in request_rows),
                 "extra-case request decision cannot substitute an owner response witness")
     shared.validate_extra_upstream(case, wire, upstream)
     shared.validate_extra_decisions(case, decisions, selected["target"]["spop_transaction_id"], native, companion=True, host_transaction=selected["target"]["transaction_id"])
@@ -425,7 +560,11 @@ def exercise(client, case, paths, upstream, wait, completed):
     upstream.release.set()
     upstream.peer_release.set()
     client.wait(lambda: 1 in client.terminal)
-    client.request(5, paths["followup"], "followup", headers=(("content-length", "0"),))
+    if case == "phase2":
+        from connector_suite.adapters.haproxy.harness.haproxy_h2_acceptance import BENIGN_REQUEST_BODY
+        client.request(5, paths["followup"], "followup", body=BENIGN_REQUEST_BODY)
+    else:
+        client.request(5, paths["followup"], "followup", headers=(("content-length", "0"),))
     client.wait(lambda: 5 in client.terminal)
     wait(lambda: all(completed(role) for role in ("peer", "target", "followup")), "native cleanup missing before TLS close")
     upstream.proof["all_cleanup_before_tls_close"] = True
@@ -589,8 +728,12 @@ def main():
                    (("haproxy", args.haproxy_provenance), ("spoa", args.spoa_provenance))},
               "driver_sha256": digest(Path(__file__)), "full_acceptance_campaign": "NOT_RUN",
               "request_sample_contract": "Empty HTTP/2 bodies carry explicit Content-Length:0; SPOP NOTIFY has no trusted HTTP END_STREAM marker.",
-              "phase4_evidence_contract": "Native owner EOS UUID/phase/rule/status is logged before MRC1 serialization and joined through unique SHA256(handle)/lease to HTX host action and independent wire. Current MRC1 owner bridge omits forwarded RuleID. Strict native HTX shutdown returns without Common OUTCOME; no observed Common abort is invented."}
-    for case in (args.case,) if args.case else DEFAULT_CASES:
+              "phase4_evidence_contract": "Native owner EOS UUID/phase/rule/status is joined through unique SHA256(handle)/lease to HTX host action and independent wire. Healthy owner EOS emits bounded native match rows and one complete snapshot before RELEASE. Absent OUTCOME leaves host effect unobserved; any later host_outcome is separately correlated. The MRC1 owner bridge omits forwarded RuleID; Strict shutdown does not invent a Common OUTCOME.",
+              "selected_cases": list((args.case,) if args.case else CASES),
+              "selection_scope": "single_case" if args.case else "all_h2_profile_cases"}
+    # This explicit specialist campaign covers all modes and limit controls.
+    # Active test inventory selection remains independent; --case is partial.
+    for case in (args.case,) if args.case else CASES:
         try:
             report["results"].append(run_case(args, case, root / case, sockets / case, shared))
         except (OSError, ValueError, subprocess.SubprocessError) as exception:
@@ -603,7 +746,7 @@ def main():
         produce_bundle(root, profile="haproxy_spop_htx_h2", run_id=args.run_id,
                        parent=args.connector_root, framework=args.framework_root,
                        build_manifests={"haproxy": args.haproxy_provenance, "spoa": args.spoa_provenance},
-                       socket_root=sockets)
+                       socket_root=sockets, required_cases=(args.case,) if args.case else CASES)
     print(json.dumps({"status": report["status"], "report": str(root / 'report.json')}))
     return 0 if report["status"] == "PASS" else 1
 
