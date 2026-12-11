@@ -30,6 +30,8 @@ Reusing normalized events would omit client wire details. Sealed original sequen
 
 Four Strict sequences now capture two requests and responses with separate socket identities and measured time bounds. The validator checks the partial first response and independently parses the follow-up. The hardening reader reopens the existing closed sequence cases and preserves the generic transport contract for other cases.
 
+The Strict access log retains the actual numeric worker PID. The NGINX Common adoption checker recognizes the reviewed local first-chain P4 path and guards its eligibility, terminal handling and immediate streaming fallback.
+
 ## Changed files and tests
 
 The change updates the runtime sequence client and driver, the sealed sequence validator, the hardening checker and their focused regression tests.

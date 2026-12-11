@@ -166,6 +166,8 @@ def sequence_config(output, port, projection, case_id, fault_transaction=None, u
            '"transaction_id":"$request_id"}\';\n'
            f'  access_log "{output}/native-access.jsonl" sequence;\n'
            '  modsecurity_transaction_id "$request_id";')
+    if case_id in STRICT:
+        log = log.replace('"remote_port":$remote_port,', '"remote_port":$remote_port,"pid":$pid,')
     if case_id == "early_mapping_failure_cleanup":
         log = log.replace('modsecurity_transaction_id "$request_id";',
                           'modsecurity_transaction_id "$http_x_modsec_test_transaction";')

@@ -30,6 +30,8 @@ Normalisierte Ereignisse enthalten die HTTP-Rahmung des Clients nicht. Versiegel
 
 Vier Strict-Sequenzen erfassen jeweils zwei Anfragen und Antworten mit getrennten Sockets und gemessenen Zeitgrenzen. Der Validator prüft die unvollständige Erstantwort und parst die Folgeantwort unabhängig. Der Hardening-Leser öffnet die bestehenden geschlossenen Sequenzfälle und erhält den generischen Transportvertrag für die übrigen Fälle.
 
+Das Strict-Access-Log hält die tatsächlich gemessene Worker-PID als Zahl fest. Die NGINX-Common-Prüfung kennt den geprüften lokalen P4-Pfad für die erste vollständige Chain und prüft seine Zulassung, den Abschluss und die direkte Fortsetzung beim Streaming.
+
 ## Geänderte Dateien und Tests
 
 Sequenzclient, Hosttreiber, Validator für versiegelte Sequenzen, Hardening-Prüfer und gezielte Regressionstests wurden geändert.
