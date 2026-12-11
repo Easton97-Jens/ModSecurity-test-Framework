@@ -550,6 +550,34 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     return generated
 
 
+# Parser fuzzers include one product source through a macro and may rename
+# its main(); a product source of None means the SPOP runtime unity header.
+PARSER_FUZZ_SOURCES = {
+    "http_authorization_request_fuzz.c": (
+        "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
+    "traefik_engine_protocol_fuzz.c": (
+        "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
+        "traefik_engine_service_main_unused"),
+    "haproxy_spop_payload_fuzz.c": (
+        "SPOP_SOURCE", None, "haproxy_spoa_runtime_main_unused"),
+}
+
+
+def parser_fuzz_defines(capture: argparse.Namespace, source: Path) -> list[str]:
+    """Return the defines a parser fuzzer needs; other sources need none."""
+    parser_fuzz = PARSER_FUZZ_SOURCES.get(source.name)
+    if parser_fuzz is None or source.parent != capture.suite / "fuzz":
+        return []
+    macro, product_source, renamed_main = parser_fuzz
+    # The SPOP fuzzer includes every runtime unit through the projection.
+    included = (capture.projection / SPOP_RUNTIME_UNITY if product_source is None
+                else capture.product / product_source)
+    defines = [f'-D{macro}="{included}"']
+    if renamed_main is not None:
+        defines.append(f"-Dmain={renamed_main}")
+    return defines
+
+
 def compile_unit(
     capture: argparse.Namespace, run: Path, source: Path
 ) -> tuple[dict, dict]:
@@ -607,24 +635,7 @@ def compile_unit(
             ):
                 runtime = capture.product / "common/runtime/msconnector_runtime.c"
                 arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
-            parser_fuzz = {
-                "http_authorization_request_fuzz.c": (
-                    "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
-                "traefik_engine_protocol_fuzz.c": (
-                    "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
-                    "traefik_engine_service_main_unused"),
-                "haproxy_spop_payload_fuzz.c": (
-                    "SPOP_SOURCE", None, "haproxy_spoa_runtime_main_unused"),
-            }.get(source.name) if source.parent == capture.suite / "fuzz" else None
-            if parser_fuzz is not None:
-                macro, product_source, renamed_main = parser_fuzz
-                # The SPOP fuzzer includes every runtime unit through the projection.
-                included = (capture.projection / SPOP_RUNTIME_UNITY if product_source is None
-                            else capture.product / product_source)
-                defines = [f'-D{macro}="{included}"']
-                if renamed_main is not None:
-                    defines.append(f"-Dmain={renamed_main}")
-                arguments[:0] = defines
+            arguments[:0] = parser_fuzz_defines(capture, source)
             if (
                 source
                 == capture.suite

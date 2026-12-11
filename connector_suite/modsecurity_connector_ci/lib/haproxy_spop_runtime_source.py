@@ -18,12 +18,14 @@ of the part layout stood, so both layouts yield the same text order. That
 text is also one valid translation unit. Mutation tests and build observers
 edit the one file that holds a fragment.
 
-Run as a script, ``haproxy_spop_runtime_source.py <runtime.c> <directory>``
-writes the unity header (see ``write_runtime_unity_header``) and prints its
-path, for shell recipes that compile the runtime as one translation unit.
+Run as a script without arguments, it prints the unity header (see
+``runtime_unity_header``) of the runtime in the Parent at ``CONNECTOR_ROOT``.
+Shell recipes that compile the runtime as one translation unit write that
+output to the header file.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -168,15 +170,20 @@ def runtime_unity_includes(runtime: Path) -> str:
 UNITY_HEADER = "haproxy_spop_runtime_unity.h"
 
 
-def write_runtime_unity_header(runtime: Path, directory: Path) -> Path:
-    """Write ``haproxy_spop_runtime_unity.h`` that includes every runtime unit.
+def runtime_unity_header(runtime: Path) -> str:
+    """Return the text of ``haproxy_spop_runtime_unity.h`` for ``runtime``.
 
     Harnesses that need the runtime's private functions include this header
     from a private build directory instead of the main file alone.
     """
+    return ("/* Generated: the SPOP runtime as one translation unit. */\n"
+            + runtime_unity_includes(runtime))
+
+
+def write_runtime_unity_header(runtime: Path, directory: Path) -> Path:
+    """Write ``haproxy_spop_runtime_unity.h`` for ``runtime`` into ``directory``."""
     path = directory / UNITY_HEADER
-    path.write_text("/* Generated: the SPOP runtime as one translation unit. */\n"
-                    + runtime_unity_includes(runtime), encoding="utf-8")
+    path.write_text(runtime_unity_header(runtime), encoding="utf-8")
     return path
 
 
@@ -244,15 +251,24 @@ def runtime_file_containing(runtime: Path, fragment: str) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    """Write the unity header for ``<runtime.c>`` into ``<directory>``."""
-    if len(argv) != 2:
-        print("usage: haproxy_spop_runtime_source.py <runtime.c> <directory>", file=sys.stderr)
+    """Print the unity header of the runtime in the Parent at ``CONNECTOR_ROOT``.
+
+    The script takes no paths: the caller writes stdout to the header file.
+    """
+    if argv:
+        print(f"usage: CONNECTOR_ROOT=<parent> haproxy_spop_runtime_source.py > <directory>/{UNITY_HEADER}",
+              file=sys.stderr)
         return 2
+    root = os.environ.get("CONNECTOR_ROOT", "")
+    if not root:
+        print("SPOP runtime unity header: FAIL: CONNECTOR_ROOT is required", file=sys.stderr)
+        return 1
     try:
-        print(write_runtime_unity_header(Path(argv[0]), Path(argv[1])))
+        header = runtime_unity_header(Path(root) / RUNTIME)
     except (OSError, ValueError) as error:
         print(f"SPOP runtime unity header: FAIL: {error}", file=sys.stderr)
         return 1
+    sys.stdout.write(header)
     return 0
 
 

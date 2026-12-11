@@ -39,12 +39,12 @@ The change touches the SPOP runtime reader, the SPOP source contracts and harnes
 ## Implementation decision
 
 - `connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py`:
-  - `runtime_module_paths`, `runtime_translation_units`, `runtime_unity_includes`, `write_runtime_unity_header`;
+  - `runtime_module_paths`, `runtime_translation_units`, `runtime_unity_includes`, `runtime_unity_header`, `write_runtime_unity_header`;
   - `definition_index`, `definition_span`, `runtime_file_defining`;
-  - run as a script, it writes the unity header for shell recipes.
+  - run as a script, it takes no paths: it reads the runtime under `CONNECTOR_ROOT` and prints the unity header. The shell recipe writes the file, so no command-line argument reaches a file read or write (SonarQube Cloud `pythonsecurity:S8707`).
 - `connector_native_tests/run.py`: the `haproxy-spop-runtime` target includes the modules after the main file and binds them as inputs.
-- `check-connector-parser-fuzz.sh` and `prepare-sonar-cfamily.py`: the SPOP fuzzer includes the generated unity header. The SonarQube Cloud projection writes it next to `PRODUCT_RUNTIME`.
-- `sonar-native-security/build-target.py`: the HAProxy source list follows `SPOP_RUNTIME_SOURCES` when the Makefile declares it.
+- `check-connector-parser-fuzz.sh` and `prepare-sonar-cfamily.py`: the SPOP fuzzer includes the generated unity header. The SonarQube Cloud projection writes it next to `PRODUCT_RUNTIME`. The fuzzer defines moved from `compile_unit` into `parser_fuzz_defines` (`python:S3776`).
+- `sonar-native-security/build-target.py`: the HAProxy source list follows `SPOP_RUNTIME_SOURCES` when the Makefile declares it. `spop_runtime_sources` reads that list and also rejects an empty one; `haproxy_sources` keeps its complexity (`python:S3776`).
 - `check-haproxy-common-adoption.py` and `connector_config_reference.py`: look up definitions with or without `static`.
 - `i12_current_capture.py` and `prepare-haproxy-spop-h2-test-build.py`: wording for the module layout. The H2 bundle test now names the runtime file that holds the observer anchor. Before, it named the main file and failed on Parent `master`.
 
@@ -70,11 +70,13 @@ The change touches the SPOP runtime reader, the SPOP source contracts and harnes
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| `python -P -m unittest test_haproxy_spop_runtime_source` | 0 | 12 tests OK | `b9spop` |
-| 24 SPOP test files with `ON_DEMAND_TESTS=1`, Parent with modules | 1 | 16 files OK; 8 fail | `b9spop` (`fwtest/new6`) |
-| Same, Parent `master` (part layout) | 1 | the same 16 files OK; the same 8 fail with the same test cases | `b9spop` (`fwtest/old6`) |
+| `python -P -m unittest test_haproxy_spop_runtime_source` | 0 | 13 tests OK, including the script without paths | `b9spop` (`fwtest/sfnew`, `fwtest/sfold`) |
+| `test_sonar_native_ci`, `test_sonar_native_security_mapping`, `test_haproxy_spop_request_target`, `test_haproxy_transaction_contract_binding`, both Parent states | 0 | OK | `b9spop` (`fwtest/sfnew`, `fwtest/sfold`) |
+| `test_sonar_analysis_contract` | 0 | 21 tests OK | `b9spop` |
+| 24 SPOP test files with `ON_DEMAND_TESTS=1`, Parent with modules, after merging `master` | 1 | 16 files OK; 8 fail | `b9spop` (`fwtest/new7`) |
+| Same, Parent `master` (part layout) | 1 | the same 16 files OK; the same 8 fail with the same 26 test cases | `b9spop` (`fwtest/old7`) |
 | `connector_native_tests/run.py --target haproxy-spop-runtime`, both Parent states | 0 | native self-test `passed` | `b9spop` (`native/`) |
-| `check-connector-parser-fuzz.sh`, `FUZZ_SECONDS=5`, both Parent states | 0 | three targets passed, `PASS` | `b9spop` (`fuzz-new`, `fuzz-old`) |
+| `check-connector-parser-fuzz.sh`, `FUZZ_SECONDS=5`, both Parent states, recipe writes the unity header | 0 | three targets passed, `PASS` | `b9spop` (`fuzz-sfnew`, `fuzz-sfold`) |
 | `sonar-native-security/build-target.py`, HAProxy source list | 0 | 60 sources with modules, 48 in the part layout | `b9spop` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` after regeneration | 0 | verified, archive matches | n/a |
 

@@ -1,5 +1,8 @@
 """The SPOP runtime reader must reproduce one source text from every layout."""
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
+import io
 import os
 import tempfile
 import unittest
@@ -7,10 +10,13 @@ import unittest
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import (
     definition_index,
     expand_runtime_text,
+    main,
     runtime_file_containing,
     runtime_part_paths,
     runtime_translation_units,
+    runtime_unity_header,
     runtime_unity_includes,
+    write_runtime_unity_header,
 )
 
 RUNTIME_NAME = "haproxy_spop_diagnostic_runtime.c"
@@ -184,6 +190,32 @@ class HaproxySpopRuntimeSourceTests(unittest.TestCase):
         self.write(RUNTIME_NAME, "int main(void) { return 0; }\n")
         with self.assertRaises(ValueError):
             expand_runtime_text(self.runtime)
+
+    def test_script_prints_the_unity_header_of_connector_root(self) -> None:
+        root = self.directory.parent / "parent"
+        self.directory = root / "connectors/haproxy/src"
+        self.directory.mkdir(parents=True)
+        self.runtime = self.directory / RUNTIME_NAME
+        self.write_module_layout()
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {"CONNECTOR_ROOT": str(root)}), redirect_stdout(output):
+            self.assertEqual(main([]), 0)
+        self.assertEqual(output.getvalue(), runtime_unity_header(self.runtime))
+        self.assertEqual(output.getvalue().splitlines()[1:],
+                         runtime_unity_includes(self.runtime).splitlines())
+        header = write_runtime_unity_header(self.runtime, root)
+        self.assertEqual(header.read_text(encoding="utf-8"), output.getvalue())
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()) as rejected:
+            self.assertEqual(main([str(self.runtime)]), 2)
+            with mock.patch.dict(os.environ, {"CONNECTOR_ROOT": ""}):
+                self.assertEqual(main([]), 1)
+            (self.directory / "haproxy_spop_runtime_wire.c").unlink()
+            with mock.patch.dict(os.environ, {"CONNECTOR_ROOT": str(root)}):
+                self.assertEqual(main([]), 1)
+        self.assertEqual(rejected.getvalue(), "")
+        self.assertIn("CONNECTOR_ROOT is required", errors.getvalue())
+        self.assertEqual(errors.getvalue().count("SPOP runtime unity header: FAIL:"), 2)
 
     def test_fragment_holder_must_be_unique(self) -> None:
         part = self.write("haproxy_spop_runtime_config.h", "static int config_set(void) { return 0; }\n")

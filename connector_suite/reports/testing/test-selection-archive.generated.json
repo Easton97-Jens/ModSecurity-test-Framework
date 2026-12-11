@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "818cd739bf0c97a48f79a04c64b8e8e9315860b6663fcdfd79d914ae20cf3fb0",
+  "inventory_sha256": "631a53127c61210317389856ad19a82db3c8a59a5a2efa5bc8ceaf650a8143bd",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9234,
+  "on_demand_definition_count": 9235,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6983,10 +6983,11 @@
         "modsecurity_connector_tests.test_haproxy_spop_runtime_source.HaproxySpopRuntimeSourceTests.test_definition_index_skips_prototypes_and_ignores_linkage",
         "modsecurity_connector_tests.test_haproxy_spop_runtime_source.HaproxySpopRuntimeSourceTests.test_makefile_must_list_exactly_the_modules_on_disk",
         "modsecurity_connector_tests.test_haproxy_spop_runtime_source.HaproxySpopRuntimeSourceTests.test_broken_module_layouts_are_rejected",
+        "modsecurity_connector_tests.test_haproxy_spop_runtime_source.HaproxySpopRuntimeSourceTests.test_script_prints_the_unity_header_of_connector_root",
         "modsecurity_connector_tests.test_haproxy_spop_runtime_source.HaproxySpopRuntimeSourceTests.test_fragment_holder_must_be_unique"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_runtime_source.py",
-      "source_sha256": "7ceddbe3ff9dc6c69b16f23f578566453948d20df170ad923fef4548d9cabff5"
+      "source_sha256": "031a72058fc652ebe70c3452de33b7aa1a0cf88a25d565d52b9d93cc98b08200"
     },
     {
       "contains_selected_definitions": [],

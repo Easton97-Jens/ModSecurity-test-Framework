@@ -98,9 +98,11 @@ run_target() {
 
 mkdir -p "$OUT_DIR"
 # The SPOP runtime is a main file plus separately compiled modules; the
-# harness includes all of them through one generated unity header.
-SPOP_UNITY=$("$PYTHON" -I "$TEST_ROOT/connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py" \
-    "$REPO_ROOT/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c" "$OUT_DIR")
+# harness includes all of them through one generated unity header. The
+# script only prints the header; this recipe writes the file.
+SPOP_UNITY="$OUT_DIR/haproxy_spop_runtime_unity.h"
+CONNECTOR_ROOT="$REPO_ROOT" "$PYTHON" -I \
+    "$TEST_ROOT/connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py" > "$SPOP_UNITY"
 build_target http-authorization-request http_authorization_request_fuzz.c \
     "-DAUTH_SOURCE=\"$REPO_ROOT/common/runtime/http_authorization_service.c\""
 build_target traefik-engine-protocol traefik_engine_protocol_fuzz.c \

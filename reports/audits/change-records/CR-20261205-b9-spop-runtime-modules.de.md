@@ -39,12 +39,12 @@ Die Änderung betrifft den Leser der SPOP-Runtime, die SPOP-Quellverträge und -
 ## Implementierungsentscheidung
 
 - `connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py`:
-  - `runtime_module_paths`, `runtime_translation_units`, `runtime_unity_includes`, `write_runtime_unity_header`;
+  - `runtime_module_paths`, `runtime_translation_units`, `runtime_unity_includes`, `runtime_unity_header`, `write_runtime_unity_header`;
   - `definition_index`, `definition_span`, `runtime_file_defining`;
-  - als Skript aufgerufen, schreibt es den Unity-Header für Shell-Rezepte.
+  - als Skript aufgerufen, nimmt es keine Pfade: Es liest die Runtime unter `CONNECTOR_ROOT` und gibt den Unity-Header aus. Das Shell-Rezept schreibt die Datei, damit kein Kommandozeilenargument einen Lese- oder Schreibzugriff erreicht (SonarQube Cloud `pythonsecurity:S8707`).
 - `connector_native_tests/run.py`: Das Ziel `haproxy-spop-runtime` inkludiert die Module nach der Hauptdatei und bindet sie als Eingaben.
-- `check-connector-parser-fuzz.sh` und `prepare-sonar-cfamily.py`: Der SPOP-Fuzzer inkludiert den erzeugten Unity-Header. Die Projektion für SonarQube Cloud schreibt ihn neben `PRODUCT_RUNTIME`.
-- `sonar-native-security/build-target.py`: Die HAProxy-Quellliste folgt `SPOP_RUNTIME_SOURCES`, wenn das Makefile sie deklariert.
+- `check-connector-parser-fuzz.sh` und `prepare-sonar-cfamily.py`: Der SPOP-Fuzzer inkludiert den erzeugten Unity-Header. Die Projektion für SonarQube Cloud schreibt ihn neben `PRODUCT_RUNTIME`. Die Fuzzer-Defines stehen nicht mehr in `compile_unit`, sondern in `parser_fuzz_defines` (`python:S3776`).
+- `sonar-native-security/build-target.py`: Die HAProxy-Quellliste folgt `SPOP_RUNTIME_SOURCES`, wenn das Makefile sie deklariert. `spop_runtime_sources` liest diese Liste und lehnt auch eine leere ab; `haproxy_sources` behält seine Komplexität (`python:S3776`).
 - `check-haproxy-common-adoption.py` und `connector_config_reference.py`: Definitionssuche mit oder ohne `static`.
 - `i12_current_capture.py` und `prepare-haproxy-spop-h2-test-build.py`: Formulierungen für das Modullayout. Der H2-Bundle-Test nennt jetzt die Runtime-Datei, die den Beobachter-Anker enthält. Vorher nannte er die Hauptdatei und scheiterte an Parent-`master`.
 
@@ -70,11 +70,13 @@ Die Änderung betrifft den Leser der SPOP-Runtime, die SPOP-Quellverträge und -
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder freigegebener Evidenzpfad |
 | --- | --- | --- | --- |
-| `python -P -m unittest test_haproxy_spop_runtime_source` | 0 | 12 Tests OK | `b9spop` |
-| 24 SPOP-Testdateien mit `ON_DEMAND_TESTS=1`, Parent mit Modulen | 1 | 16 Dateien OK; 8 scheitern | `b9spop` (`fwtest/new6`) |
-| Dasselbe, Parent-`master` (Teile-Layout) | 1 | dieselben 16 Dateien OK; dieselben 8 scheitern mit denselben Testfällen | `b9spop` (`fwtest/old6`) |
+| `python -P -m unittest test_haproxy_spop_runtime_source` | 0 | 13 Tests OK, einschließlich des Skripts ohne Pfade | `b9spop` (`fwtest/sfnew`, `fwtest/sfold`) |
+| `test_sonar_native_ci`, `test_sonar_native_security_mapping`, `test_haproxy_spop_request_target`, `test_haproxy_transaction_contract_binding`, beide Parent-Stände | 0 | OK | `b9spop` (`fwtest/sfnew`, `fwtest/sfold`) |
+| `test_sonar_analysis_contract` | 0 | 21 Tests OK | `b9spop` |
+| 24 SPOP-Testdateien mit `ON_DEMAND_TESTS=1`, Parent mit Modulen, nach dem Merge von `master` | 1 | 16 Dateien OK; 8 scheitern | `b9spop` (`fwtest/new7`) |
+| Dasselbe, Parent-`master` (Teile-Layout) | 1 | dieselben 16 Dateien OK; dieselben 8 scheitern mit denselben 26 Testfällen | `b9spop` (`fwtest/old7`) |
 | `connector_native_tests/run.py --target haproxy-spop-runtime`, beide Parent-Stände | 0 | nativer Selbsttest `passed` | `b9spop` (`native/`) |
-| `check-connector-parser-fuzz.sh`, `FUZZ_SECONDS=5`, beide Parent-Stände | 0 | drei Ziele bestanden, `PASS` | `b9spop` (`fuzz-new`, `fuzz-old`) |
+| `check-connector-parser-fuzz.sh`, `FUZZ_SECONDS=5`, beide Parent-Stände, Rezept schreibt den Unity-Header | 0 | drei Ziele bestanden, `PASS` | `b9spop` (`fuzz-sfnew`, `fuzz-sfold`) |
 | `sonar-native-security/build-target.py`, HAProxy-Quellliste | 0 | 60 Quellen mit Modulen, 48 im Teile-Layout | `b9spop` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` nach der Neuerzeugung | 0 | verifiziert, Archiv stimmt | n/a |
 
