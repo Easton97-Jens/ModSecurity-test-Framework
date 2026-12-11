@@ -562,6 +562,17 @@ class NativeTransportReadbackTest(unittest.TestCase):
         (remaining, native_ids, errors), calls = self.readback()
         self.assertEqual((remaining, native_ids, errors, calls), ([], {"upstream_timeout"}, [], 1))
 
+    def test_canonical_null_protocol_fields_reopen_as_absent_invocation_fields(self) -> None:
+        record = {**self.record, "protocol": None, "downstream_protocol": None,
+                  "requested_protocol": "http1"}
+        with (mock.patch.object(transport_check.no_crs, "native_operation_record_errors", return_value=[]) as verify,
+              mock.patch.object(transport_check.no_crs, "native_operation_projection", return_value=self.facts) as reopen):
+            actual = transport_check._reopen_native_case(record, self.case, {})
+        verify.assert_called_once_with(record, {}, self.case)
+        reopen.assert_called_once_with({**self.record, "requested_protocol": "http1"}, self.case, {})
+        self.assertEqual(actual, self.facts)
+        self.assertIsNone(record["protocol"])
+
     def test_claimed_receipt_does_not_hide_reopened_contract_failure(self) -> None:
         (_, _, errors), _ = self.readback(failures=["original wire checksum mismatch"])
         self.assertIn("original wire checksum mismatch", " ".join(errors))

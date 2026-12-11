@@ -918,6 +918,21 @@ def _barrier_binding_errors(
     return errors
 
 
+def _reopen_native_case(
+    record: Mapping[str, Any], case: Mapping[str, Any], authority: Mapping[str, Any],
+) -> dict[str, Any]:
+    failures = no_crs.native_operation_record_errors(record, authority, case)
+    if failures:
+        raise ValueError("; ".join(failures))
+    # Canonical records explicitly represent absent protocol fields as null.
+    # The native invocation validator represents the same absence by omission.
+    invocation = dict(record)
+    for field in ("protocol", "downstream_protocol", "requested_protocol"):
+        if invocation.get(field) is None:
+            invocation.pop(field, None)
+    return no_crs.native_operation_projection(invocation, case, authority)
+
+
 def _native_transport_readback(
     run_dir: Path,
     result: Mapping[str, Any],
@@ -948,10 +963,7 @@ def _native_transport_readback(
                 authority = no_crs.retained_native_operation_authority(
                     run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
                 )
-            failures = no_crs.native_operation_record_errors(record, authority, case or {})
-            if failures:
-                raise ValueError("; ".join(failures))
-            facts = no_crs.native_operation_projection(record, case or {}, authority)
+            facts = _reopen_native_case(record, case or {}, authority)
             if facts.get("operation") != "native_h1_transport":
                 raise ValueError("reopened operation is not native_h1_transport")
             transactions = facts.get("transaction_ids")
