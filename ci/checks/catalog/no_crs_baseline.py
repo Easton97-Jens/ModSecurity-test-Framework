@@ -5756,6 +5756,17 @@ def verified_envoy_protocol_proof(raw, case, artifact_root):
             "transaction_ids": [proof["transaction_id"]]}
 
 
+def envoy_protocol_host_fields(host, semantics, case_id):
+    # Keep the canonical projection limited to its schema while the original
+    # bundle retains the complete client and lifecycle observations.
+    allowed = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
+    if case_id == "phase2_marker_split_across_chunks":
+        # The sealed request receipt proves both values. The native Common
+        # event, including its generic inspected counter, stays intact.
+        allowed.update(("body_bytes_seen", "body_bytes_inspected"))
+    return {key: value for key, value in host.items() if key in allowed}
+
+
 def normalize_protocol_record(raw, case, connector, artifact_root):
     """Verify independent host facts without adding them to native events."""
     from tests.runners import nginx_protocol as protocol
@@ -5774,14 +5785,7 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
     if native:
         semantics, _ = semantic_runtime_fields({}, native[0])
     if connector == "envoy":
-        # Set only the fields of the case-result schema. The original bundle
-        # retains the other client and lifecycle facts used by revalidation.
-        report_fields = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
-        if case["case_id"] == "phase2_marker_split_across_chunks":
-            # The sealed request receipt proves both values. Keep the original
-            # Common event, including its generic inspected counter, intact.
-            report_fields.update(("body_bytes_seen", "body_bytes_inspected"))
-        host = {key: value for key, value in host.items() if key in report_fields}
+        host = envoy_protocol_host_fields(host, semantics, case["case_id"])
     # Explicitly named mapped fields are independently verified host facts;
     # observed_event_fields lists only fields present in original native bytes.
     details = {"run_id": raw.get("run_id"), "integration_mode": mode,

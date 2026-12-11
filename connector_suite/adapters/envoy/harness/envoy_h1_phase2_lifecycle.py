@@ -21,6 +21,7 @@ RULES_FILE = "phase2-rules.conf"
 COMMON_FILE = "common.jsonl"
 REPORT_FILE = "report.json"
 REQUEST_PATH = "/no-crs/full-lifecycle/request-chunks"
+REQUEST_CONTENT_TYPE = "text/plain"
 REQUEST_PARTS = (b"no-crs-request-", b"body-marker")
 REQUEST_BODY = b"".join(REQUEST_PARTS)
 BODY_SHA256 = sha256(REQUEST_BODY).hexdigest()
@@ -40,11 +41,11 @@ def read_client(root, port, cert, run_id):
     context.set_alpn_protocols([strict.H1_ALPN])
     transaction = run_id + "-target"
     wire = {"run_id": run_id, "transaction_id": transaction, "method": "POST",
-            "path": REQUEST_PATH, "content_type": "text/plain", "sent_parts": []}
+            "path": REQUEST_PATH, "content_type": REQUEST_CONTENT_TYPE, "sent_parts": []}
     try:
         with closing(http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=6)) as client:
             client.putrequest("POST", REQUEST_PATH)
-            client.putheader("Content-Type", "text/plain")
+            client.putheader("Content-Type", REQUEST_CONTENT_TYPE)
             client.putheader("Content-Length", str(len(REQUEST_BODY)))
             client.putheader(strict.STRICT_TRANSACTION_HEADER, transaction)
             client.putheader("Connection", "close")
@@ -88,7 +89,7 @@ def validate_client(wire, run_id):
     transaction = run_id + "-target"
     native.require(wire.get("run_id") == run_id and wire.get("transaction_id") == transaction
                    and wire.get("method") == "POST" and wire.get("path") == REQUEST_PATH
-                   and wire.get("content_type") == "text/plain" and wire.get("alpn") == strict.H1_ALPN,
+                   and wire.get("content_type") == REQUEST_CONTENT_TYPE and wire.get("alpn") == strict.H1_ALPN,
                    "P2 client request identity differs")
     native.require(wire.get("request_body_bytes") == len(REQUEST_BODY)
                    and wire.get("request_body_sha256") == BODY_SHA256,

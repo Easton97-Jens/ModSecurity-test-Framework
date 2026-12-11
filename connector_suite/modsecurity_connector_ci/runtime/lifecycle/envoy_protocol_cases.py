@@ -74,6 +74,20 @@ def validate_phase1_bundle(root, case, run_id, parent_revision, framework_revisi
     return proof
 
 
+def validate_phase2_bundle(root, request, run_id, parent_revision, framework_revision, expected_sha256):
+    from connector_suite.adapters.envoy.harness.envoy_h1_phase2_lifecycle import validate_bundle as validate_phase2
+
+    if request != {
+        "fixture": "full-lifecycle/phase2_marker_split_across_chunks.yaml",
+        "chunk_contract": "marker_spans_two_chunks",
+    }:
+        raise ValueError("Envoy P2 bundle differs from the declared chunk fixture")
+    return validate_phase2(
+        root, run_id=run_id, parent_revision=parent_revision,
+        framework_revision=framework_revision, expected_sha256=expected_sha256,
+    )
+
+
 def open_transport_bundle(root, case, run_id, parent_revision, framework_revision, expected_sha256):
     case_id = case["case_id"]
     request = case["request"]
@@ -95,16 +109,10 @@ def open_transport_bundle(root, case, run_id, parent_revision, framework_revisio
         proof = validate_h1(root, run_id=run_id, parent_revision=parent_revision,
                             framework_revision=framework_revision, expected_sha256=expected_sha256)
     elif case_id == P2_SPLIT_CASE:
-        from connector_suite.adapters.envoy.harness.envoy_h1_phase2_lifecycle import validate_bundle as validate_phase2
-
         rule_id, phase, result = 1100101, 2, "request_marker_split_across_chunks"
-        if request != {
-            "fixture": "full-lifecycle/phase2_marker_split_across_chunks.yaml",
-            "chunk_contract": "marker_spans_two_chunks",
-        }:
-            raise ValueError("Envoy P2 bundle differs from the declared chunk fixture")
-        proof = validate_phase2(root, run_id=run_id, parent_revision=parent_revision,
-                                framework_revision=framework_revision, expected_sha256=expected_sha256)
+        proof = validate_phase2_bundle(
+            root, request, run_id, parent_revision, framework_revision, expected_sha256,
+        )
     elif case_id in H1_LIFECYCLE_CASES:
         from connector_suite.adapters.envoy.harness.envoy_h1_sequence_lifecycle import validate_bundle as validate_sequence
 

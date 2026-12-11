@@ -56,4 +56,4 @@ Die P2-Split-Aussage braucht einen Producer mit dem Zähler nichtleerer Callback
 
 ## Finaler Diff- und Review-Status
 
-Die Änderung akzeptiert eine nachgewiesene Ausführung der bestehenden P2-Fixture.
+Die Änderung akzeptiert eine nachgewiesene Ausführung der bestehenden P2-Fixture. Die SonarCloud-Nachbesserung trennt P2-Bundle-Zulassung und kanonische Projektion in eigene Funktionen und benennt den Fixture-Content-Type einmal. Die Prüfungen und Evidenzfelder gelten weiter.

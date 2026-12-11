@@ -56,4 +56,4 @@ The P2 split claim needs a producer that emits the nonempty callback count.
 
 ## Final diff and review status
 
-The change only admits a verified execution of the existing P2 fixture.
+The change only admits a verified execution of the existing P2 fixture. The SonarCloud follow-up extracts the P2 bundle admission and canonical projection, and names the fixture content type once. These changes keep the same checks and evidence fields.
