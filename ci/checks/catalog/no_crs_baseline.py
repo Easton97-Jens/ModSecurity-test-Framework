@@ -10778,7 +10778,7 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
-def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+def expected_spop_h1_canonical_records(reference, projection, observer):
     catalog = {case["case_id"]: case for case in catalog_cases(load_catalog())}
     expected = {}
     expected_events = []
@@ -10792,6 +10792,11 @@ def require_spop_h1_canonical_retention(run_dir, result, reference, projection, 
         for event in facts["canonical_events"]:
             if event not in expected_events:
                 expected_events.append(event)
+    return expected, expected_events
+
+
+def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+    expected, expected_events = expected_spop_h1_canonical_records(reference, projection, observer)
     records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
     actual = {record["case_id"]: record for record in records if record.get("status") == "PASS"}
     if actual != expected or result.get("cases_passed") != len(expected):

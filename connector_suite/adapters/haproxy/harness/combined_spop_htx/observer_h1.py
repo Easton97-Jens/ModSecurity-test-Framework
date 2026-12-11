@@ -53,6 +53,7 @@ PREFLIGHT_STATUS_FILE = 'preflight/status.json'
 COMPANION_INTERVENTION = "response-companion phase-4 intervention;"
 COMPANION_BODY_LIMIT_INTERVENTION = "response-companion phase-4 native body-limit intervention;"
 LATE_INTERVENTION = "response-body late intervention observed;"
+FAIL_CLOSED_POSTCOMMIT = "fail-closed postcommit"
 LEAVES = frozenset(("request-0.bin", "request-1.bin", "response-0.bin", "response-1.bin",
                     CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, DECISION_FILE,
                     UPSTREAM_FILE, CLEANUP_FILE, ROLES_FILE, RULES_FILE, SPOE_FILE,
@@ -407,7 +408,7 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
         require(LATE_INTERVENTION not in native
                 and COMPANION_BODY_LIMIT_INTERVENTION not in native,
                 "foreign native intervention cannot prove a companion Strict action")
-        require("fail-closed postcommit" not in native,
+        require(FAIL_CLOSED_POSTCOMMIT not in native,
                 "technical fail-closed path cannot prove a healthy Strict intervention")
         require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
                 "unobserved Strict outcome cannot substitute its native action")
@@ -418,7 +419,7 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
         require(len(actions) == native.count(marker) == 1
                 and actions == [(host_target, "deny", "abort_connection", "1")],
                 "foreign, duplicate or contradictory typed native Reject host action")
-        require("fail-closed postcommit" not in native
+        require(FAIL_CLOSED_POSTCOMMIT not in native
                 and COMPANION_INTERVENTION not in native
                 and LATE_INTERVENTION not in native,
                 "technical failure or marker-rule action cannot prove a native Reject")
@@ -445,7 +446,7 @@ def validate_intervention(case, selected, native, agent, decisions):
                 "Off legitimate followup replaced the original H1 connection")
         require(not interventions, "Off unexpectedly recorded an intervention outcome")
         require(COMPANION_INTERVENTION not in native
-                and "fail-closed postcommit" not in native,
+                and FAIL_CLOSED_POSTCOMMIT not in native,
                 "Off unexpectedly applied a terminal host action")
     else:
         require(len(interventions) == 1 and interventions[0].get("transaction_id") == target
