@@ -432,6 +432,7 @@ def derive_transport_contract(result, proof, expected):
         semanticValues={"phase": phase, "phase_scope": "host_observation", "expected_result": result["case_id"],
                         "wire_status": result["actual_status"], "rule_ids": [],
                         "host_status": proof["host_status"], "response_complete": proof["response_complete"],
+                        "transport_phase": proof["transport_phase"],
                         "native_release_count": proof["native_release_count"]},
         semantic_evidence_origins={
             "expected_result": {"kind": "closed_verified_operation", "case_id": result["case_id"],

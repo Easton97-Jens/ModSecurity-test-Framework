@@ -918,6 +918,102 @@ def _barrier_binding_errors(
     return errors
 
 
+def _reopen_native_case(
+    record: Mapping[str, Any], case: Mapping[str, Any], authority: Mapping[str, Any],
+) -> dict[str, Any]:
+    failures = no_crs.native_operation_record_errors(record, authority, case)
+    if failures:
+        raise ValueError("; ".join(failures))
+    # Canonical records explicitly represent absent protocol fields as null.
+    # The native invocation validator represents the same absence by omission.
+    invocation = dict(record)
+    for field in ("protocol", "downstream_protocol", "requested_protocol"):
+        if invocation.get(field) is None:
+            invocation.pop(field, None)
+    return no_crs.native_operation_projection(invocation, case, authority)
+
+
+def _native_transport_readback(
+    run_dir: Path,
+    result: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    passes: Sequence[tuple[Mapping[str, Any], Mapping[str, Any] | None]],
+    events: Sequence[Mapping[str, Any]],
+) -> tuple[list[tuple[Mapping[str, Any], Mapping[str, Any] | None]], set[str], list[str]]:
+    """Use sealed native originals for the closed rule-independent H1 contract.
+
+    This is an independent reopen, not an exemption based on a producer claim.
+    Other transport contracts retain their event/sidecar evidence requirements.
+    """
+    from tests.runners.nginx_native_operation_bundle import TRANSPORT_CASES
+
+    remaining = []
+    native_ids: set[str] = set()
+    errors: list[str] = []
+    authority = None
+    for record, case in passes:
+        case_id = str(record.get("case_id") or "")
+        if case_id not in TRANSPORT_CASES or "native_operation_receipt" not in record:
+            remaining.append((record, case))
+            continue
+        native_ids.add(case_id)
+        errors.extend(_record_run_context_errors(record, manifest))
+        try:
+            if authority is None:
+                authority = no_crs.retained_native_operation_authority(
+                    run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
+                )
+            facts = _reopen_native_case(record, case or {}, authority)
+            if facts.get("operation") != "native_h1_transport":
+                raise ValueError("reopened operation is not native_h1_transport")
+            transactions = facts.get("transaction_ids")
+            originals = facts.get("native_events")
+            cleanups = facts.get("cleanup_native_events")
+            if (not isinstance(transactions, list) or len(transactions) != 1
+                    or record.get("transaction_ids") != transactions
+                    or not isinstance(originals, list) or not isinstance(cleanups, list)
+                    or len(cleanups) != 2):
+                raise ValueError("original target/control transaction lifecycle cardinality differs")
+            released = [row.get("transaction_id") for row in cleanups]
+            if (len(set(released)) != 2 or transactions[0] not in released
+                    or any(row.get("transaction_id") not in released for row in originals)
+                    or facts.get("semanticValues", {}).get("native_release_count") != 1):
+                raise ValueError("original target/control release ownership differs")
+            for transaction_id in released:
+                scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
+                terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
+                if len(terminal) != 1 or scoped[-1] != terminal[0]:
+                    raise ValueError("original native cleanup is not exactly once and terminal")
+            expected_event = facts.get("native_protocol_event")
+            matches = [event for event in events
+                       if event.get("transaction_id") in released]
+            if expected_event is None:
+                if no_crs.case_protocol_profile(case or {}) == "http1" or matches:
+                    raise ValueError("unexpected canonical event or missing required H1 event")
+            elif (not isinstance(expected_event, Mapping) or len(matches) != 1
+                  or matches[0] != expected_event):
+                raise ValueError("canonical target event differs from independently reopened original")
+        except (OSError, ValueError, TypeError, KeyError, no_crs.ContractError) as exc:
+            errors.append(f"{case_id}: native transport readback failed: {exc}")
+    return remaining, native_ids, errors
+
+
+def _native_sidecar_claim_errors(
+    native_ids: set[str], observations: Mapping[str, Any] | None,
+    lifecycle: Mapping[str, Any] | None,
+) -> list[str]:
+    # These cases use sealed original receipts. A competing declaration must
+    # not escape the normal checks merely because a receipt also exists.
+    errors = []
+    for payload, field, label in ((observations, "observations", "transport-observations"),
+                                  (lifecycle, "records", "connection-lifecycle")):
+        for row in _sidecar_mapping_records(payload, field):
+            case_id = row.get("transport_case_id") or row.get("case_id")
+            if case_id in native_ids:
+                errors.append(f"{label}: native transport {case_id} has a competing sidecar declaration")
+    return errors
+
+
 def transport_hardening_errors(run_dir: Path) -> list[str]:
     result, result_errors = _load_object(run_dir / "result.json", "result.json")
     manifest, manifest_errors = _load_object(run_dir / "manifest.json", "manifest.json")
@@ -934,18 +1030,23 @@ def transport_hardening_errors(run_dir: Path) -> list[str]:
     errors.extend(event_errors)
     catalog = _catalog_by_id()
     passes = _transport_passes(records, catalog)
+    passes, native_ids, readback_errors = _native_transport_readback(
+        run_dir, result, manifest, passes, events,
+    )
+    errors.extend(readback_errors)
 
     observations, lifecycle, barrier_events, counters, transaction_counts, inventory_errors = _inventory_errors(
         run_dir, manifest, required=bool(passes)
     )
     errors.extend(inventory_errors)
-    # With no real transport PASS, supplied sidecars are diagnostic only.  We
+    errors.extend(_native_sidecar_claim_errors(native_ids, observations, lifecycle))
+    # With no event/sidecar transport PASS, supplied sidecars are diagnostic only.  We
     # still validate their schemas, local lifecycle cardinality, duplicate
     # correlation keys, and any declared aggregate accounting; however, an
     # abort/reset observed by a host must not be rejected just because it has
     # no canonical client-visible PASS to bind it to.  It remains
     # non-promoting because ``passes`` is empty and the corresponding result
-    # stays NOT_EXECUTED.
+    # stays NOT_EXECUTED unless independently proven by sealed native receipts.
     if not passes:
         errors.extend(_diagnostic_sidecar_errors(observations, lifecycle, counters))
         return errors
