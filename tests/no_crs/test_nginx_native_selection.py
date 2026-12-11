@@ -22,9 +22,9 @@ class NativeSelectionTests(unittest.TestCase):
     def select(self, case_id, connector="nginx"):
         return CORE.select_catalog_case(self.cases[case_id], self.capabilities, "http1", connector)
 
-    def test_all_42_closed_native_descriptors_and_aliases_are_projected(self):
+    def test_all_closed_native_descriptors_and_aliases_are_projected(self):
         native = [case for case in self.catalog["cases"] if "native_invocations" in case]
-        self.assertEqual(len(native), 42)
+        self.assertEqual(len(native), 55)
         for case in native:
             with self.subTest(case_id=case["case_id"]):
                 selected = self.select(case["case_id"])
@@ -110,6 +110,16 @@ class NativeSelectionTests(unittest.TestCase):
         advisory = {"capabilities": self.capabilities}
         self.assertTrue(CORE.validate_capability_manifest(advisory, "nginx"))
         self.assertTrue(CORE.capability_manifest_header_errors(advisory, "nginx"))
+
+    def test_native_nginx_limits_and_parallel_require_h1(self):
+        for case_id in ("header_count_at_limit", "phase2_over_limit", "transport_parallel_requests"):
+            with self.subTest(case_id=case_id):
+                case = self.cases[case_id]
+                self.assertEqual(self.select(case_id)["selection_status"], "SELECTED")
+                for protocol in ("h2", "h2c", "h3"):
+                    plan = CORE.select_catalog_case(case, self.capabilities, protocol, "nginx")
+                    self.assertEqual(plan["selection_status"], "NOT_APPLICABLE")
+                self.assertEqual(CORE.select_catalog_case(case, self.capabilities, "h2", "apache")["selection_status"], "SELECTED")
 
     def test_h2_h3_only_cases_remain_not_applicable_on_http1(self):
         for case in self.catalog["cases"]:
