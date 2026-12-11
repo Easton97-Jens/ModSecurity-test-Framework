@@ -194,7 +194,7 @@
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/build_capture.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.source_path": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/ledger.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/qualify.py": {"importlib.util": 1},
-  "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/report.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.source_path": 1, "modsecurity_test_framework.connector_context.test_root": 1},
+  "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/report.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/review_observations.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/run_cases.py": {"importlib.util": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/test_capture_sources.py": {"importlib.util": 1, "modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},

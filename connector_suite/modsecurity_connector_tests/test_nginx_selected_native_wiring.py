@@ -26,9 +26,12 @@ class SelectedNativeWiringTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.base = Path(self.temporary.name)
         self.parent = self.base / 'parent'
-        self.life = self.parent / 'ci/runtime/lifecycle'
-        self.life.mkdir(parents=True)
+        self.parent.mkdir()
         self.framework = self.base / 'framework'
+        # The stage runner selects its host and component wrapper from TEST_ROOT.
+        self.suite = self.framework / 'connector_suite/modsecurity_connector_ci'
+        self.life = self.suite / 'runtime/lifecycle'
+        self.life.mkdir(parents=True)
         runtime = self.framework / 'ci/runtime'
         runtime.mkdir(parents=True)
         common = self.framework / 'ci/lib/common.sh'
@@ -49,6 +52,7 @@ sys.exit(int(os.environ.get(NAME.upper()+'_RC','0')))
             (self.life / filename).write_text('NAME=%r\n' % name + probe)
         self.environment = os.environ.copy()
         self.environment.update(dict(CONNECTOR_ROOT=str(self.parent), FRAMEWORK_ROOT=str(self.framework),
+            TEST_ROOT=str(self.framework),
             BUILD_ROOT=str(self.base / 'build'), RESULTS_DIR=str(self.base / 'build/results'),
             VERIFIED_RUN_ROOT=str(self.base / 'run'), PYTHON=sys.executable, TRACE=str(self.trace),
             NO_CRS_ARTIFACT_PROFILE='full_lifecycle', FULL_LIFECYCLE_HOST_PROFILE='native-nginx-http-module',
@@ -94,7 +98,7 @@ sys.exit(int(os.environ.get(NAME.upper()+'_RC','0')))
         self.assertEqual([r['name'] for r in self.records()], ['smoke', 'config'])
 
     def stage(self, environment=None, unset_prefix=False):
-        wrapper = self.parent / 'ci/provisioning/cache/with-runtime-components.sh'
+        wrapper = self.suite / 'provisioning/cache/with-runtime-components.sh'
         wrapper.parent.mkdir(parents=True, exist_ok=True)
         wrapper.write_text('#!/bin/sh\nNGINX_PREFIX="$SNAPSHOT_PREFIX"; export NGINX_PREFIX\n'
                            'NO_CRS_RUN_ID=wrong-snapshot; export NO_CRS_RUN_ID\n'
