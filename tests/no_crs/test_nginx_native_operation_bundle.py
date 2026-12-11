@@ -52,6 +52,96 @@ def local_precommit_fixture(record):
     return receipt, raw
 
 
+class NativeAliasIdentityTests(unittest.TestCase):
+    """Alias compatibility must never relabel an original native invocation."""
+
+    CASES = ("deny_response_body_marker_403", "phase4_deny_before_commit",
+             "phase4_deny_before_commit_if_supported")
+
+    @staticmethod
+    def baseline():
+        from ci.checks.catalog import no_crs_baseline
+        return no_crs_baseline
+
+    def record(self, case, status="PASS"):
+        return {
+            "case_id": case, "run_id": "unit-distinct-p4", "status": status,
+            "connector": "nginx", "integration_mode": bundle.MODE,
+            "operation": "native_phase4_request", "driver_exit_code": 0,
+            "native_operation_receipt": {
+                "schema_version": 1, "case_id": case, "run_id": "unit-distinct-p4",
+                "operation": "native_phase4_request", "integration_mode": bundle.MODE,
+                "bundle_root": "inventory/native-operations/" + case,
+                "invocations": [{"name": "main", "receipt_path": "source-result.json",
+                                 "receipt_sha256": bundle.digest(case.encode())}],
+                "source_sha256": {},
+            },
+        }
+
+    def aliases(self):
+        return {case: {"deprecated_alias_for": "phase4_deny_before_commit"}
+                for case in self.CASES if case != "phase4_deny_before_commit"}
+
+    def test_three_original_p4_envelopes_survive_alias_resolution(self):
+        records = [self.record(case) for case in self.CASES]
+        original = copy.deepcopy(records)
+        self.baseline().resolve_deprecated_aliases(records, self.aliases())
+        self.assertEqual(records, original)
+        self.assertEqual(len({row["native_operation_receipt"]["invocations"][0]["receipt_sha256"]
+                              for row in records}), 3)
+        for row in records:
+            self.assertEqual(bundle.bundle_envelope(row)[0], row["case_id"])
+
+    def test_target_pass_cannot_replace_failed_independent_alias(self):
+        records = [self.record(self.CASES[0], "FAIL"),
+                   {"case_id": self.CASES[1], "status": "PASS"}]
+        original = copy.deepcopy(records)
+        self.baseline().resolve_deprecated_aliases(records, self.aliases(), {self.CASES[0]})
+        self.assertEqual(records, original)
+        self.assertEqual(records[0]["status"], "FAIL")
+
+    def test_foreign_target_envelope_remains_rejected(self):
+        row = self.record(self.CASES[0])
+        row["native_operation_receipt"] = self.record(self.CASES[1])["native_operation_receipt"]
+        with self.assertRaisesRegex(ValueError, "native bundle envelope mismatch"):
+            bundle.bundle_envelope(row)
+
+    def test_invalid_native_alias_envelope_is_preserved_for_strict_rejection(self):
+        alias = self.record(self.CASES[0])
+        alias["native_operation_receipt"] = {}
+        records = [alias, {"case_id": self.CASES[1], "status": "PASS"}]
+        original = copy.deepcopy(records)
+        self.baseline().resolve_deprecated_aliases(records, self.aliases(), {self.CASES[0]})
+        self.assertEqual(records, original)
+        with self.assertRaisesRegex(ValueError, "native bundle envelope mismatch"):
+            bundle.bundle_envelope(records[0])
+
+    def test_native_target_cannot_supply_a_missing_alias_invocation(self):
+        records = [self.record(self.CASES[1])]
+        original = copy.deepcopy(records)
+        self.baseline().resolve_deprecated_aliases(records, self.aliases())
+        self.assertEqual(records, original)
+
+    def test_native_alias_cannot_seed_a_missing_target_invocation(self):
+        records = [self.record(self.CASES[0])]
+        original = copy.deepcopy(records)
+        plan = {"cases": [{"case_id": self.CASES[1], "selection_status": "SELECTED"}]}
+        with mock.patch.object(self.baseline(), "normalize_case_record") as normalize:
+            self.baseline().derive_deprecated_alias_targets(records, plan, self.aliases(), [])
+        normalize.assert_not_called()
+        self.assertEqual(records, original)
+
+    def test_unbound_legacy_alias_fallback_is_preserved(self):
+        records = [{"case_id": "legacy", "status": "FAIL"},
+                   {"case_id": "canonical", "status": "PASS", "reason": "legacy runtime evidence"}]
+        self.baseline().resolve_deprecated_aliases(
+            records, {"legacy": {"deprecated_alias_for": "canonical", "expected_status": 403}})
+        self.assertEqual(records[0]["status"], "PASS")
+        self.assertEqual(records[0]["case_id"], "legacy")
+        self.assertEqual(records[0]["expected_status"], 403)
+        self.assertIn("canonical replacement passed", records[0]["reason"])
+
+
 class SecureBundleFileTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="native-bundle-", dir=os.environ["TMPDIR"])
