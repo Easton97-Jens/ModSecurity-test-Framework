@@ -62,7 +62,8 @@ class H1ObserverProofTests(unittest.TestCase):
                                      body_bytes_seen=len(PROOF.BODY), body_bytes_inspected=len(PROOF.BODY))
             agent.append(f"spop-h2-test: event=cleanup transaction_id={transaction} native_cleanup_returned=1 contract_cleared=1")
             if early:
-                native.append(f"modsecurity-htx-test: context_detached host_stream_id={index + 1} handle_present=0 native_released=1 companion_closed=0")
+                native += ["modsecurity-htx-test: cleanup transaction_id= native_released=1 companion_closed=0",
+                           f"modsecurity-htx-test: context_detached host_stream_id={index + 1} handle_present=0 native_released=1 companion_closed=0"]
             else:
                 agent += [f"spop-h2-test: event=handoff transaction_id={transaction} handle_sha256={handle} lease={lease}",
                           f"spop-h2-test: event=claim transaction_id=none handle_sha256={handle} lease={lease}"]
@@ -501,6 +502,31 @@ class H1ObserverProofTests(unittest.TestCase):
                 for index, changed in enumerate(controls):
                     with self.subTest(case=case, control=index), self.assertRaises(ValueError):
                         PROOF.validate_case(case, run, {**raw, **changed}, case_root=root)
+
+    def test_early_denial_cleanup_requires_both_native_rows_and_ordered_detach(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.REQUEST_CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                lines = raw["native.log"].splitlines(keepends=True)
+                target_cleanup, target_detach, followup_claim, followup_cleanup, followup_detach = lines
+                self.assertIn(b"cleanup transaction_id= native_released=1 companion_closed=0", target_cleanup)
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                controls = [
+                    raw["native.log"].replace(target_cleanup, b"", 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"transaction_id= ", b"transaction_id=foreign "), 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"native_released=1", b"native_released=0"), 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"companion_closed=0", b"companion_closed=1"), 1),
+                    raw["native.log"] + target_cleanup,
+                    raw["native.log"] + target_detach,
+                    followup_claim + followup_cleanup + followup_detach + target_cleanup + target_detach,
+                    target_cleanup + followup_detach + followup_claim + followup_cleanup + target_detach,
+                    target_cleanup + followup_claim + followup_cleanup + target_detach + followup_detach,
+                    target_cleanup + target_detach + followup_claim + followup_detach + followup_cleanup,
+                ]
+                for index, native in enumerate(controls):
+                    with self.subTest(case=case, control=index), self.assertRaises(ValueError):
+                        PROOF.validate_case(case, run, {**raw, "native.log": native}, case_root=root)
 
     def test_request_denial_needs_complete_independent_control_and_cleanup(self):
         with tempfile.TemporaryDirectory() as directory:

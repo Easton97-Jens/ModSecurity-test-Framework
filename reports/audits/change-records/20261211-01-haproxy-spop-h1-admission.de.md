@@ -9,7 +9,7 @@
 | Change-ID | 20261211-01-haproxy-spop-h1-admission |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
-| Issue oder Pull Request | Zu diesem Zwischenstand noch nicht erstellt; Referenz vor der Auslieferung ergänzen. |
+| Issue oder Pull Request | Framework-PR #247 (Draft). |
 
 ## Motivation und Problemstellung
 
@@ -68,6 +68,14 @@ prüfen die Protokollgrenze einschließlich Reject und doppelter oder
 widersprüchlicher Outcomes. Die Transport-Fixture verwendet eine explizite,
 begrenzte `uint16_t`-Konvertierung für ihre Headeranzahl null oder eins.
 
+Der echte P1-Hostlauf `h1-dec11-02` zeigte vor der Zulassung zwei native
+Cleanup-Zeilen: Ziel mit leerer ID und Folgeanfrage mit gebundener ID. Die
+Zulassung verlangt jetzt genau diese zwei Cleanup-/Detach-Paare in Reihenfolge
+und verwirft fehlende, zusätzliche oder widersprüchliche Ereignisse. Dieser
+fehlgeschlagene Lauf wird nicht als PASS gezählt. Inventar-Digests, verkleinerte
+Unused-Imports-Baseline und das generierte Testarchiv wurden durch ihre
+Repository-Werkzeuge an die geänderten Framework-Quellen angepasst.
+
 ## Befehle und Ergebnisse
 
 Der Hauptagent führte diese Befehle im isolierten Kandidatenkontext mit
@@ -77,10 +85,14 @@ Python 3.15.2, expliziten Parent-/Framework-Wurzeln und einem kurzen externen
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
-| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_observer connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_admission connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_dispatch connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 68 Tests im abschließenden gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
+| `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_observer connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_admission connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_dispatch connector_suite.modsecurity_connector_tests.test_haproxy_spop_h1_retention` | 0 | 69 Tests nach der Cleanup-Regression im gemeinsamen Lauf bestanden. | `chat05-continuation-20261211` |
 | `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P -m unittest -q connector_suite.modsecurity_connector_tests.test_haproxy_htx_filter_security_contract connector_suite.modsecurity_connector_tests.test_haproxy_native_companion_events` | 0 | 19 Tests nach Anpassung dreier veralteter Quellform-Prüfungen bestanden. | `chat05-continuation-20261211` |
 | `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_client_test` | 0 | Client-Protokolltests bestanden; als C17 mit `-Wall -Wextra -Werror -Wconversion` gebaut. | `chat05-continuation-20261211/c-tests` |
 | `/var/tmp/codex/ModSecurity-conector/runs/chat05-continuation-20261211/c-tests/response_companion_transport_test` | 0 | Transport-Protokolltest nach expliziter Headeranzahl-Konvertierung bestanden; dieselben strengen C-Flags. | `chat05-continuation-20261211/c-tests` |
+
+| `update-inventory-bindings.py --apply` und `--check` | 0 | Vier geänderte Quelldigests aktualisiert; anschließender Check verifiziert. | `chat05-continuation-20261211` |
+| `update-test-archive.py` und `--check` | 0 | Generiertes Spezialistenarchiv aktualisiert und verifiziert. | `chat05-continuation-20261211` |
+| `check-unused-imports.py --update` und anschließender Check mit Ruff 0.17.4 | 0 | Baseline nur verkleinert; keine neuen ungenutzten Importe. | `chat05-continuation-20261211` |
 
 ## Sicherheitsauswirkung
 

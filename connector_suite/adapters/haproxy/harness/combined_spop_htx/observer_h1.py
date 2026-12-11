@@ -760,15 +760,21 @@ def _request_owner_witnesses(selected, native, agent):
     require(len(owner_cleanup) == agent.count("spop-h2-test: event=cleanup ") == 2
             and set(owner_cleanup) == {(target, "1", "1"), (followup, "1", "1")},
             "foreign/contradictory SPOP cleanup")
-    native_cleanup = re.findall(r"modsecurity-htx-test: cleanup transaction_id=([^ ]+) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
-    require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 1
-            and native_cleanup == [(selected["followup"]["transaction_id"], "1", "1")],
-            "foreign/contradictory native followup cleanup")
-    detached = re.findall(r"modsecurity-htx-test: context_detached host_stream_id=((?a:\d)+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
-    expected_detached = {(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
-                         (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")}
+    # An early request denial never initializes the response lifecycle ID, but
+    # the native detach observer still records its cleanup before the stream ID.
+    native_cleanup = list(re.finditer(r"modsecurity-htx-test: cleanup transaction_id=([^ \r\n]*) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native))
+    require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 2
+            and [match.groups() for match in native_cleanup]
+                == [("", "1", "0"), (selected["followup"]["transaction_id"], "1", "1")],
+            "foreign/contradictory native request cleanup")
+    detached = list(re.finditer(r"modsecurity-htx-test: context_detached host_stream_id=((?a:\d)+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native))
+    expected_detached = [(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
+                         (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")]
     require(len(detached) == native.count("modsecurity-htx-test: context_detached ") == 2
-            and set(detached) == expected_detached,
+            and [match.groups() for match in detached] == expected_detached
+            and native_cleanup[0].end() < detached[0].start()
+            and detached[0].end() < native_cleanup[1].start()
+            and native_cleanup[1].end() < detached[1].start(),
             "foreign/contradictory early-denial context detach")
     eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d)+) rule_id=((?a:\d)+) status=((?a:\d)+) disruptive=([01])(?=\r?\n|$)", agent)
     require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == 1
