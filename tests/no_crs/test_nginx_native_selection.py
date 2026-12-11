@@ -24,13 +24,13 @@ class NativeSelectionTests(unittest.TestCase):
 
     def test_all_closed_native_descriptors_and_aliases_are_projected(self):
         native = [case for case in self.catalog["cases"] if "native_invocations" in case]
-        self.assertEqual(len(native), 55)
+        self.assertEqual(len(native), 74)
         for case in native:
             with self.subTest(case_id=case["case_id"]):
                 selected = self.select(case["case_id"])
                 self.assertEqual(selected["native_invocation"], case["native_invocations"]["nginx"])
                 self.assertEqual(selected["selection_status"], "SELECTED")
-                self.assertIsNone(selected["runner_case"])
+                self.assertEqual(selected["runner_case"], case.get("runner_case"))
                 self.assertEqual(CORE.selected_case_invocation_errors(selected, case, "nginx"), [])
         for connector in ("apache", "haproxy", "envoy", "lighttpd", None):
             self.assertNotIn("native_invocation", self.select("phase4_body_reject", connector))

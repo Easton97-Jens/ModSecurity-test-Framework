@@ -20,7 +20,8 @@ PROJECTION = load_source(HERE.parent / 'common/prepare-nginx-docroot-projection.
 RAW = frozenset({"invalid_content_length", "conflicting_content_length",
                  "duplicate_transfer_encoding", "content_length_overflow"})
 POINTER = frozenset({"header_count_nonzero_with_null_headers", "body_size_nonzero_with_null_data"})
-PHASE4 = frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
+LOCAL_PRECOMMIT = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
+PHASE4 = LOCAL_PRECOMMIT | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
     "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit",
     "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
 MIME = frozenset({"phase4_in_scope_content_type", "phase4_content_type_with_charset",
@@ -42,10 +43,29 @@ HEADER_LIMITS = frozenset({
     "total_header_bytes_at_limit", "total_header_bytes_over_limit",
 })
 P2_LIMITS = frozenset({"phase2_at_limit", "phase2_over_limit", "phase2_truncated"})
+TRANSPORT = frozenset({
+    "transport_client_abort",
+    "transport_upstream_abort",
+    "client_disconnect_before_request_body_eos",
+    "client_disconnect_during_request_body",
+    "client_disconnect_after_response_headers",
+    "client_disconnect_after_first_response_chunk",
+    "client_disconnect_before_response_eos",
+    "client_cancelled_during_request_body",
+    "upstream_reset_before_headers",
+    "upstream_reset_after_headers",
+    "upstream_reset_during_body",
+    "upstream_close_without_eos",
+    "upstream_content_length_short",
+    "upstream_timeout",
+    "client_idle_timeout",
+})
+P2_SPLIT = frozenset({"phase2_marker_split_across_chunks"})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCES,
           "native_event_boundary_request": EVENTS,
-          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS}
+          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS,
+          "native_h1_transport": TRANSPORT, "native_p2_split_marker": P2_SPLIT}
 CONTRACTS = {case: {"operation": operation, "contract_case_id": case}
              for operation, cases in GROUPS.items() for case in cases}
 for case, source in SOURCE.ALIASES.items():
@@ -87,7 +107,8 @@ SCRIPT_BY_CASE = {
         (SEQUENCES, "run-nginx-lifecycle-sequences.py"),
         (EVENTS, "run-nginx-event-boundary-cases.py"),
         (HEADER_LIMITS, "run-nginx-h1-header-limit-cases.py"),
-        (P2_LIMITS, "run-nginx-p2-limit-cases.py"),
+        (P2_LIMITS | P2_SPLIT, "run-nginx-p2-limit-cases.py"),
+        (TRANSPORT, "run-nginx-h1-transport-cases.py"),
     )
     for case in cases
 }
@@ -143,7 +164,7 @@ def command(case, paths, run_id, identities, environment):
             "--framework-root", str(paths["framework"])]
     for key in ("parent_sha", "framework_sha", "mrts_sha"):
         args += ["--" + key.replace("_", "-"), identities[key]]
-    if case not in RAW | P2_LIMITS:
+    if case not in RAW | P2_LIMITS | P2_SPLIT:
         args += ["--projection-parent", str(paths["projection"])]
     if environment.get("MODSECURITY_LIB_DIR"):
         args += ["--library-dir", environment["MODSECURITY_LIB_DIR"]]
