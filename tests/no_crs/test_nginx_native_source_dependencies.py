@@ -25,7 +25,7 @@ class NativeSourceDependencyTests(unittest.TestCase):
         }
         required.update("framework:tests/schemas/no-crs-baseline/" + name + ".schema.json"
                         for name in ("case-catalog", "case-result", "result", "manifest", "inventory", "event"))
-        self.assertEqual(len(bundle.CASE_IDS), 70)
+        self.assertEqual(len(bundle.CASE_IDS), 74)
         for case_id in bundle.CASE_IDS:
             with self.subTest(case_id=case_id):
                 self.assertLessEqual(required, bundle.required_source_paths(case_id))

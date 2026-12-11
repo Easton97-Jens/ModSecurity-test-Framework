@@ -14,6 +14,44 @@ ROOT = Path(__file__).resolve().parents[2]
 from modsecurity_test_framework.runners import nginx_native_operation_bundle as bundle
 
 
+def local_precommit_fixture(record):
+    """Build controlled local-response inputs with the measured native ordering."""
+    from modsecurity_test_framework.runners import nginx_phase4_contracts as contracts
+    from modsecurity_test_framework.runners import test_nginx_phase4_operations as phase4_tests
+
+    if record not in contracts.LOCAL_PRECOMMIT_IDS:
+        raise ValueError("local precommit fixture requires its exact record family")
+    receipt, raw = phase4_tests.fixture(record)
+    spec = contracts.operation(record)
+    body = "".join(spec["response_chunks"]).encode()
+    appends = [event for event in receipt["native_events"] if event["event"] == "phase4_append"]
+    completion = next(event for event in receipt["native_events"] if event["event"] == "phase4_completion")
+    intervention = next(event for event in receipt["native_events"] if event["event"] == "phase4_intervention")
+    intervention.update(
+        message_id="MSCONN_EVENT_RESPONSE_BLOCKED", status="blocked", action="deny",
+        actual_action="deny", original_http_status=200, visible_http_status=403,
+        headers_sent=False, response_committed=False, response_started=False,
+        connection_aborted=False, late_intervention=False, transport_result="http_status",
+        reason="response_not_committed",
+    )
+    receipt["native_events"] = appends + [completion, intervention]
+    receipt.update(
+        observed_http_status=403, response_bytes_received=6,
+        local_response={"fixture_leaf": "local-response.bin", "fixture_sha256": bundle.digest(body),
+                        "projection_leaf": "__modsec_smoke_ready", "marker_visible": False,
+                        "response_complete": True},
+    )
+    receipt.pop("upstream", None)
+    raw.update({
+        "local-response.bin": body,
+        "response.bin": b"denied",
+        "response.headers": b"HTTP/1.1 403 Forbidden\r\nContent-Length: 6\r\nContent-Type: text/html\r\n\r\n",
+        "client.stdout": b"403",
+    })
+    phase4_tests.rebind(receipt, raw)
+    return receipt, raw
+
+
 class SecureBundleFileTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="native-bundle-", dir=os.environ["TMPDIR"])
@@ -380,8 +418,8 @@ class NativeBundleRouterTests(unittest.TestCase):
                 self.validate()
             envelope.pop(field)
 
-    def test_exact_70_routes_and_closed_source_paths(self):
-        self.assertEqual(len(bundle.CASE_IDS), 70)
+    def test_exact_74_routes_and_closed_source_paths(self):
+        self.assertEqual(len(bundle.CASE_IDS), 74)
         for case in bundle.CASE_IDS:
             self.assertTrue(bundle.required_source_paths(case))
             self.assertTrue(bundle.route(case)[0])
@@ -421,6 +459,12 @@ class NativeBundleRouterTests(unittest.TestCase):
                   f'root "{projection}";\n').encode()
         if b"modsecurity on;" not in raw["nginx.conf"]:
             header += b"modsecurity on;\n"
+        if case in bundle.LOCAL_PRECOMMIT_CASES:
+            raw["nginx.conf"] += (
+                f'location = {receipt["request_path"]} {{\n'
+                f'    alias "{projection}/__modsec_smoke_ready";\n'
+                '}\n'
+            ).encode()
         raw["nginx.conf"] = header + raw["nginx.conf"]
         raw.update({"nginx-binary": b"unit binary", "nginx-module.so": b"unit module", "configtest.stdout": b"",
                     "configtest.stderr": (str(output / "nginx.conf") + " syntax is ok\ntest is successful\n").encode(),
@@ -511,6 +555,8 @@ class NativeBundleRouterTests(unittest.TestCase):
                 receipt, raw = mime_tests.unit_operation(case)
             elif case == "phase4_body_reject":
                 receipt, raw = phase4_tests.rejection_fixture()
+            elif case in bundle.LOCAL_PRECOMMIT_CASES:
+                receipt, raw = local_precommit_fixture(case)
             else:
                 receipt, raw = phase4_tests.fixture(case)
             self.prepare_case(case, receipt["run_id"])
@@ -518,8 +564,32 @@ class NativeBundleRouterTests(unittest.TestCase):
             self.write_child(receipt, raw, self.output, "main", "source-result.json")
             with self.subTest(case=case):
                 proof = self.validate()
-                self.assertEqual(proof["actual_status"], 200)
+                expected_status = 403 if case in bundle.LOCAL_PRECOMMIT_CASES else 200
+                self.assertEqual(proof["actual_status"], expected_status)
                 self.assertEqual(proof["events"][-1]["event"], "transaction_cleanup")
+
+    def test_local_precommit_rejects_foreign_fixture_and_committed_native_decision(self):
+        for case in sorted(bundle.LOCAL_PRECOMMIT_CASES):
+            for mutation in ("fixture_body", "visible_status", "headers_sent", "decision_before_completion"):
+                with self.subTest(case=case, mutation=mutation):
+                    receipt, raw = local_precommit_fixture(case)
+                    if mutation == "fixture_body":
+                        raw["local-response.bin"] += b"x"
+                    else:
+                        decision = next(event for event in receipt["native_events"]
+                                        if event["event"] == "phase4_intervention")
+                        if mutation == "visible_status":
+                            decision["visible_http_status"] = 200
+                        elif mutation == "headers_sent":
+                            decision["headers_sent"] = True
+                        else:
+                            receipt["native_events"].remove(decision)
+                            receipt["native_events"].insert(0, decision)
+                    self.prepare_case(case, receipt["run_id"])
+                    self.decorate_phase4(receipt, raw, self.output)
+                    self.write_child(receipt, raw, self.output, "main", "source-result.json")
+                    with self.assertRaises(ValueError):
+                        self.validate()
 
     def test_all_raw_h1_routes_reopen_wire_without_inventing_transactions(self):
         from modsecurity_test_framework.runners import nginx_raw_h1

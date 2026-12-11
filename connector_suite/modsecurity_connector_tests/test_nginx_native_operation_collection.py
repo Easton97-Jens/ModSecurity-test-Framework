@@ -80,6 +80,23 @@ class NativeCollectionTests(unittest.TestCase):
         self.assertEqual(self.row, original)
         self.assertEqual(self.receipt.read_bytes(), self.raw)
 
+    def test_new_native_operations_reopen_the_original_receipt(self):
+        for case, operation in {
+            'header_count_at_limit': 'native_h1_header_limits',
+            'phase2_at_limit': 'native_p2_body_limit',
+            'phase2_marker_split_across_chunks': 'native_p2_split_marker',
+            'transport_client_abort': 'native_h1_transport',
+        }.items():
+            row = copy.deepcopy(self.row)
+            row.update(case_id=case, operation=operation)
+            row['native_operation_receipt'].update(case_id=case, operation=operation)
+            with self.subTest(case=case):
+                cases, events = collector.case_row_observations(
+                    row, 'nginx', {case: (None, None, 2)}, None, [], None,
+                    allowed_native_operation_root=self.authority)
+                self.assertEqual(cases, [row])
+                self.assertEqual(events, [])
+
     def test_missing_authority_and_foreign_bundle_fail_closed(self):
         with self.assertRaises(ValueError):
             collector.case_row_observations(self.row, 'nginx', {'invalid_content_length': (400, None, 1)}, None, [], None)

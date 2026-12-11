@@ -43,6 +43,10 @@ CASE_RESULTS = MappingProxyType({
     "phase2_at_limit": "request_body_at_limit",
     "phase2_over_limit": "request_body_over_limit",
     "phase2_truncated": "request_body_process_partial",
+    "phase2_marker_split_across_chunks": "request_marker_split_across_chunks",
+    "deny_response_body_marker_403": "legacy_phase4_deny_before_commit",
+    "phase4_deny_before_commit": "deny_before_commit",
+    "phase4_deny_before_commit_if_supported": "deny_before_commit",
     **{case_id: case_id for case_id in bundle.TRANSPORT_CASES},
 })
 bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed native semantic contracts required")
@@ -311,6 +315,11 @@ def mapped_field(field, case_id, proof, selected):
         return _mapped_host_field(field, case_id, proof, selected)
     if field == "content_type_scope":
         return _mapped_content_type_scope(proof, selected)
+    if field == "marker_split_across_chunks" and case_id in bundle.P2_SPLIT_CASES:
+        appends = [event for event in selected if event["event"] == "request_body_append"]
+        bundle.require(len(appends) == 2, "two original target request-body append events required")
+        return [True], [event_origin(proof, event, proof["events"].index(event), "body_bytes_seen")
+                        for event in appends] + [receipt_origin(proof, "main", "split_marker")]
     if field in {"end_of_stream_evaluation", "body_started", "marker_split_across_chunks"}:
         return _mapped_streaming_boundary(field, proof, selected)
     if field == "body_limit_outcome":
@@ -332,7 +341,7 @@ def semantic_event(proof, result, expected):
         kind, phase, rule = "rule_match", "request_headers", "1100402"
     elif expected["phase"] == 5:
         kind, rule = "transaction_cleanup", ""
-    elif rule == "1100001":
+    elif rule == "1100001" or case_id in bundle.P2_SPLIT_CASES:
         kind = "engine_decision"
     elif rule == "1100301":
         kind = "phase4_intervention"

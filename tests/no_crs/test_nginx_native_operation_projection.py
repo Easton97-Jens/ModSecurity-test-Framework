@@ -62,6 +62,25 @@ class NativeProjectionTests(unittest.TestCase):
                                           "reason": "budget_ms=10;elapsed_ns=25000001;native_return=1;common_completed=0"})
                 if case_id.endswith("before_commit"):
                     proof["actual_status"] = 504
+        elif case_id in bundle.P2_SPLIT_CASES:
+            proof["actual_status"] = 403
+            proof["primary_transaction_id"] = "unit-tx"
+            proof["events"].insert(0, {**event, "phase": "request_body", "event": "engine_decision",
+                                      "message_id": "MSCONN_EVENT_ENGINE_DECISION", "rule_id": "1100101",
+                                      "status": "blocked", "action": "deny", "requested_action": "deny",
+                                      "actual_action": "", "http_status": 403, "visible_http_status": 0,
+                                      "transport_result": "not_observable"})
+            for size in (20, 10):
+                proof["events"].insert(0, {**event, "phase": "request_body", "event": "request_body_append",
+                                          "message_id": "MSCONN_PHASE2_APPEND", "body_bytes_seen": size,
+                                          "body_bytes_inspected": size})
+        elif case_id in bundle.LOCAL_PRECOMMIT_CASES:
+            proof["actual_status"] = 403
+            proof["events"].insert(0, {**event, "phase": "response_body", "event": "phase4_intervention",
+                                      "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
+                                      "status": "blocked", "action": "deny", "requested_action": "deny",
+                                      "actual_action": "deny", "http_status": 403, "original_http_status": 200,
+                                      "visible_http_status": 403, "headers_sent": False, "connection_aborted": False})
         elif case_id in bundle.PHASE4_CASES | bundle.MIME_CASES:
             proof["events"].insert(0, {**event, "phase": "response_body", "event": "phase4_completion", "message_id": "MSCONN_PHASE4_COMPLETE",
                                       "reason": "engine_retained_bytes=22;append_calls=1", "body_bytes_seen": 22, "eos_seen": True})
@@ -112,9 +131,9 @@ class NativeProjectionTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 projection.project_native_operation(case, changed)
 
-    def test_all70_exact_descriptors_routes_and_genuine_native_keys(self):
+    def test_all74_exact_descriptors_routes_and_genuine_native_keys(self):
         self.assertEqual(set(projection.NATIVE_DESCRIPTORS), bundle.CASE_IDS)
-        self.assertEqual(len(self.cases), 70)
+        self.assertEqual(len(self.cases), 74)
         for case_id in sorted(bundle.CASE_IDS):
             case, proof = self.fixture(case_id)
             with self.subTest(case=case_id):

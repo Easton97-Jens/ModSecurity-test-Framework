@@ -64,7 +64,8 @@ RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 RAW_CASES = frozenset({"invalid_content_length", "conflicting_content_length", "duplicate_transfer_encoding", "content_length_overflow"})
 INPUT_CASES = frozenset({"body_size_nonzero_with_null_data", "header_count_nonzero_with_null_headers"})
 MIME_CASES = frozenset({"phase4_in_scope_content_type", "phase4_content_type_with_charset", "phase4_out_of_scope_content_type", "phase4_missing_content_type"})
-PHASE4_CASES = frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
+LOCAL_PRECOMMIT_CASES = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
+PHASE4_CASES = LOCAL_PRECOMMIT_CASES | frozenset({"phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation", "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit", "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject", "full_lifecycle_event_metadata_bounded"})
 EVENT_CASES = frozenset({"event_metadata_truncation", "event_json_limit"})
 SEQUENCE_CASES = frozenset({"single_request_cleanup", "multiple_sequential_requests", "keep_alive_requests_if_supported", "clean_shutdown", "keepalive_allow_allow", "keepalive_allow_deny_allow", "early_mapping_failure_cleanup", "transaction_begin_failure_cleanup", "phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds", "keepalive_after_strict_new_connection", "keepalive_safe_followup", "response_short_write_resume", "response_write_would_block_resume", "transport_keep_alive", "transport_sequential_requests", "finish_failure_propagation", "engine_timeout_before_commit", "engine_timeout_after_commit", "transport_http11_content_length", "transport_http11_chunked"})
 PARALLEL_CASES = frozenset({
@@ -77,10 +78,13 @@ HEADER_LIMIT_CASES = frozenset({
     "total_header_bytes_at_limit", "total_header_bytes_over_limit",
 })
 P2_LIMIT_CASES = frozenset({"phase2_at_limit", "phase2_over_limit", "phase2_truncated"})
+P2_SPLIT_CASES = frozenset({"phase2_marker_split_across_chunks"})
 LIMIT_CASES = HEADER_LIMIT_CASES | P2_LIMIT_CASES
+LIMIT_DRIVER_CASES = LIMIT_CASES | P2_SPLIT_CASES
 LIMIT_DRIVERS = {
     "native_h1_header_limits": "run-nginx-h1-header-limit-cases.py",
     "native_p2_body_limit": "run-nginx-p2-limit-cases.py",
+    "native_p2_split_marker": "run-nginx-p2-limit-cases.py",
 }
 HEADER_LIMIT_LEAVES = frozenset({
     BASELINE_CONFIG_LEAF, NGINX_CONFIG_LEAF, STDOUT_LOG_LEAF, STDERR_LOG_LEAF,
@@ -109,7 +113,7 @@ TRANSPORT_RAW = frozenset({
     "target-response.bin", CONTROL_RESPONSE_LEAF, "target-request.bin", CONTROL_REQUEST_LEAF,
     "barrier-events.jsonl", "preflight.log",
 })
-CASE_IDS = RAW_CASES | INPUT_CASES | MIME_CASES | PHASE4_CASES | EVENT_CASES | SEQUENCE_CASES | LIMIT_CASES | TRANSPORT_CASES
+CASE_IDS = RAW_CASES | INPUT_CASES | MIME_CASES | PHASE4_CASES | EVENT_CASES | SEQUENCE_CASES | LIMIT_DRIVER_CASES | TRANSPORT_CASES
 FAULT_SOURCES = {
     "transaction_begin_failure_cleanup": NGINX_TRANSACTION_FAULT_SOURCE,
     "finish_failure_propagation": NGINX_FINISH_FAULT_SOURCE,
@@ -237,6 +241,7 @@ def route(case_id):
         (SEQUENCE_CASES, "request_sequence", "nginx_lifecycle_sequence"),
         (HEADER_LIMIT_CASES, "native_h1_header_limits", "nginx_native_limit_evidence"),
         (P2_LIMIT_CASES, "native_p2_body_limit", "nginx_native_limit_evidence"),
+        (P2_SPLIT_CASES, "native_p2_split_marker", "nginx_native_limit_evidence"),
         (TRANSPORT_CASES, "native_h1_transport", "nginx_native_transport_evidence"),
     ):
         if case_id in cases:
@@ -264,7 +269,7 @@ def required_source_paths(case_id):
     drivers = {"nginx_raw_h1": "run-nginx-raw-h1.py", "nginx_common_input_faults": "run-nginx-common-input-fault.py",
                "nginx_mime_operations": "run-nginx-mime-cases.py", "nginx_phase4_operations": "run-nginx-phase4-cases.py",
                "nginx_event_boundary_operations": "run-nginx-event-boundary-cases.py", "nginx_lifecycle_sequence": "run-nginx-lifecycle-sequences.py"}
-    if case_id in LIMIT_CASES:
+    if case_id in LIMIT_DRIVER_CASES:
         framework.add("connector_suite/modsecurity_connector_ci/runtime/lifecycle/" + LIMIT_DRIVERS[operation])
     elif case_id in TRANSPORT_CASES:
         framework.update({
@@ -562,10 +567,12 @@ def read_invocation(reader, descriptor, case_id, operation, sources):
         _read_sequence_invocation(reader, prefix, receipt, case_id, raw)
     elif case_id in INPUT_CASES:
         _read_input_invocation(reader, prefix, receipt, sources, raw)
-    elif case_id in LIMIT_CASES:
+    elif case_id in LIMIT_DRIVER_CASES:
         sealed = receipt.get("raw_sha256")
         require(isinstance(sealed, dict), "actual limit artifact digests required")
         leaves = HEADER_LIMIT_LEAVES if case_id in HEADER_LIMIT_CASES else P2_LIMIT_LEAVES
+        if case_id in P2_SPLIT_CASES:
+            leaves |= {"access.jsonl", "target-request.bin", "target-response.bin", CONTROL_REQUEST_LEAF, CONTROL_RESPONSE_LEAF}
         snapshots = {NGINX_BINARY_LEAF: "binary_sha256", NGINX_MODULE_LEAF: "module_sha256"}
         captures = {leaf: checksum for leaf, checksum in sealed.items() if leaf not in snapshots}
         raw.update(read_hash_map(reader, prefix, captures, leaves))
@@ -575,6 +582,8 @@ def read_invocation(reader, descriptor, case_id, operation, sources):
             raw[leaf] = reader.read(prefix + leaf, checksum, ARTIFACT_LIMIT)
     else:
         leaves = TRANSPORT_RAW if case_id in TRANSPORT_CASES else COMMON_RAW
+        if case_id in LOCAL_PRECOMMIT_CASES:
+            leaves |= {"local-response.bin"}
         raw.update(read_hash_map(reader, prefix, receipt.get("raw_sha256"), leaves))
         for field, leaf in (("binary_sha256", NGINX_BINARY_LEAF), ("module_sha256", NGINX_MODULE_LEAF)):
             if field in receipt:
@@ -642,7 +651,7 @@ def projection_and_config(receipt, raw, case_id, run_id, sources):
             and _config_directive_values(config, b"worker_processes") == [b"1"]
             and _config_directive_values(config, b"daemon") == [b"off"]
             and _config_directive_values(config, b"modsecurity") == [b"on"], "closed owned native host configuration required")
-    if case_id in RAW_CASES | LIMIT_CASES:
+    if case_id in RAW_CASES | LIMIT_DRIVER_CASES:
         return
     parent_field = "docroot_projection_parent" if case_id in PHASE4_CASES | MIME_CASES | EVENT_CASES else "projection_parent"
     root_field = "docroot_projection_root" if case_id in PHASE4_CASES | MIME_CASES | EVENT_CASES else "projection_root"
@@ -663,7 +672,7 @@ def projection_and_config(receipt, raw, case_id, run_id, sources):
 
 
 def producer_fields(receipt, case_id, source_bytes):
-    if case_id in LIMIT_CASES:
+    if case_id in LIMIT_DRIVER_CASES:
         driver = LIMIT_DRIVERS[route(case_id)[0]]
         runtime = "framework:connector_suite/modsecurity_connector_ci/runtime/lifecycle/" + driver
         exact(receipt, {"driver_sha256": digest(source_bytes[runtime])}, "actual limit driver source")
@@ -826,7 +835,7 @@ def validate_input(helper, receipt, raw, case_id, run_id):
 def validate_configtest(receipt, raw, case_id):
     exit_field = "observed_exit_code" if case_id in SEQUENCE_CASES else "configtest_exit_code"
     parser = receipt
-    if case_id in P2_LIMIT_CASES:
+    if case_id in P2_LIMIT_CASES | P2_SPLIT_CASES:
         parser = receipt.get("native_parser_invocation")
         require(isinstance(parser, dict) and parser.get("invoked") is True
                 and parser.get("signal") is None and parser.get("capture_failure") is None,
@@ -1066,8 +1075,13 @@ def _validate_native_operation_bundle(record, authority: Path, sources: dict, ca
     receipt, raw = receipts[names[0]], raws[names[0]]
     if case_id in EVENT_CASES:
         receipt, facts = validate_event_layer(reader, envelope, helper, case_id, run_id, sources, source_bytes, names, receipts, raws, originals)
-    elif case_id in LIMIT_CASES:
-        validate = helper.validate_header_limits if case_id in HEADER_LIMIT_CASES else helper.validate_p2_limits
+    elif case_id in LIMIT_DRIVER_CASES:
+        if case_id in HEADER_LIMIT_CASES:
+            validate = helper.validate_header_limits
+        elif case_id in P2_SPLIT_CASES:
+            validate = helper.validate_p2_split_marker
+        else:
+            validate = helper.validate_p2_limits
         facts = validate(case_id=case_id, run_id=run_id, raw=raw, receipt=receipt)
         transactions = facts["transaction_ids"]
         primary = "probe" if case_id in HEADER_LIMIT_CASES else "target"

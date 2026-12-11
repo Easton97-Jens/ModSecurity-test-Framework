@@ -7,7 +7,12 @@ Every consumer must retain and validate those independent native artifacts.
 from copy import deepcopy
 
 MARKER = "no-crs-response-body-marker"
-RECORD_IDS = frozenset({
+LOCAL_PRECOMMIT_IDS = frozenset({
+    "deny_response_body_marker_403",
+    "phase4_deny_before_commit",
+    "phase4_deny_before_commit_if_supported",
+})
+RECORD_IDS = LOCAL_PRECOMMIT_IDS | frozenset({
     "phase4_marker_split_across_chunks", "phase4_end_of_stream_evaluation",
     "phase4_deny_after_commit_log_only_minimal", "phase4_body_at_limit",
     "phase4_body_over_limit", "phase4_body_process_partial", "phase4_body_reject",
@@ -46,7 +51,13 @@ def operation(record_id: str) -> dict:
         "response_content_type": "text/plain", "configured_rule_id": 1100301,
         "rules": rules,
     }
-    if source in {SPLIT_ID, LEGACY_SAFE_ID}:
+    if source in LOCAL_PRECOMMIT_IDS:
+        result.update(
+            response_origin="native_local_static",
+            response_chunks=[MARKER],
+            pause_between_chunks=False,
+        )
+    elif source in {SPLIT_ID, LEGACY_SAFE_ID}:
         result["response_chunks"] = ["no-crs-response-", "body-marker"]
         result["pause_between_chunks"] = True
     else:
