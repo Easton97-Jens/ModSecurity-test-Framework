@@ -213,6 +213,8 @@ def main_source_paths(operation, run_id):
               "native_phase4_request": SOURCE_RESULT,
               "native_h1_header_limits": SOURCE_RESULT,
               "native_p2_body_limit": SOURCE_RESULT,
+              "native_p2_split_marker": SOURCE_RESULT,
+              "native_h1_transport": SOURCE_RESULT,
               "request_sequence": "sequence-source.json",
               "common_mapper_input_fault": "input-fault-source.json"}
     if operation not in leaves:

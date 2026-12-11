@@ -2047,9 +2047,9 @@ def select_catalog_case(
     request = case.get("request")
     required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
     if connector == "nginx" and not required_protocol:
-        from tests.runners.nginx_native_operation_bundle import LIMIT_CASES, PARALLEL_CASES
+        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_PRECOMMIT_CASES, PARALLEL_CASES, TRANSPORT_CASES
 
-        if case["case_id"] in LIMIT_CASES | PARALLEL_CASES:
+        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_PRECOMMIT_CASES | PARALLEL_CASES | TRANSPORT_CASES:
             required_protocol = "http1"
     protocol_mismatch = bool(
         required_protocol and downstream_protocol != "any"
