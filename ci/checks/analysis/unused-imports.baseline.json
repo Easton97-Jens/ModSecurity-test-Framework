@@ -521,7 +521,6 @@
   "connector_suite/modsecurity_connector_tests/test_nginx_write_fault_socket_scope.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_no_crs_baseline_shell_environment.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_no_crs_native_authority_wiring.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
-  "connector_suite/modsecurity_connector_tests/test_no_crs_selected_runner_wiring.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_optional_prerequisite_status.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},
   "connector_suite/modsecurity_connector_tests/test_p1_p4_vector_catalog.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1, "pathlib.Path": 1},
   "connector_suite/modsecurity_connector_tests/test_phase4_all_connector_budget.py": {"modsecurity_test_framework.connector_context.load_tool": 1, "modsecurity_test_framework.connector_context.test_root": 1},

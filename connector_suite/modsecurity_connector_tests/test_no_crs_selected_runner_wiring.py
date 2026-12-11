@@ -1,5 +1,5 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 
 from pathlib import Path
 import os
@@ -82,8 +82,9 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             framework_common.write_text("# hermetic framework presence marker\n", encoding="utf-8")
             connector_root = temporary_root / "connector"
             target_runner = (
-                connector_root
-                / "ci"
+                framework_root
+                / "connector_suite"
+                / "modsecurity_connector_ci"
                 / "runtime"
                 / "lifecycle"
                 / "run-remaining-connector-target.sh"
@@ -94,14 +95,20 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                 "printf 'target=%s connector=%s selected=%s\\n' \"$2\" \"$1\" \"${NO_CRS_SELECTED_CASES:-}\"\n",
                 encoding="utf-8",
             )
+            private_socket_root = temporary_root / "private-sockets"
+            private_socket_root.mkdir(mode=0o700)
             environment = os.environ.copy()
             environment.update(
                 {
                     "CONNECTOR_ROOT": str(connector_root),
                     "FRAMEWORK_ROOT": str(framework_root),
+                    "TEST_ROOT": str(framework_root),
+                    "MSCONNECTOR_PRIVATE_SOCKET_ROOT": str(private_socket_root),
                     "VERIFIED_RUN_ROOT": str(temporary_root / "verified"),
                     "BUILD_ROOT": str(temporary_root / "build"),
                     "NO_CRS_ARTIFACT_PROFILE": "generic",
+                    "NO_CRS_SELECTION_PROFILE": "full_catalog",
+                    "FIVE_CONNECTOR_PROFILE": "",
                 }
             )
             environment.pop("NO_CRS_SELECTED_CASES", None)
@@ -163,6 +170,119 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                 "target=runtime-smoke-envoy-ext-proc connector=envoy selected=\n",
             )
 
+    def test_traefik_h1_selection_reaches_runtime_resolution_only_for_its_profile(self) -> None:
+        runner = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)
+        with tempfile.TemporaryDirectory(prefix="msconnector-traefik-selection-") as temporary:
+            temporary_root = Path(temporary)
+            framework_root = temporary_root / "framework"
+            for relative in (
+                "ci/checks/catalog/no_crs_baseline.py",
+                "tests/runners/synchronized_upstream.py",
+                "tests/rules/no-crs-baseline.conf",
+                "connector_suite/modsecurity_connector_ci/runtime/common/resolve-runtime-paths.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-full-lifecycle-profile.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/sanitize-full-lifecycle-log.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-engine-lifecycle-artifacts.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-transport-lifecycle-artifacts.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-hostruntime-record.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-lighttpd-host-binary.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-traefik-host-binary.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py",
+            ):
+                marker = framework_root / relative
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.touch()
+            connector_checkout = temporary_root / "connector"
+            for connector in ("traefik", "apache"):
+                capabilities = connector_checkout / "connectors" / connector / "capabilities.json"
+                capabilities.parent.mkdir(parents=True)
+                capabilities.touch()
+            sentinel = temporary_root / "python-sentinel"
+            sentinel.write_text(
+                "#!/bin/sh\nprintf '%s\\n' 'selection reached runtime resolver' >&2\nexit 73\n",
+                encoding="utf-8",
+            )
+            sentinel.chmod(0o700)
+            for selection, host_profile in (
+                ("traefik_native_h1_v1", "native-middleware"),
+                ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer"),
+            ):
+                for connector, artifact_profile, stage, expected_error in (
+                    ("traefik", "full_lifecycle", "no_crs_baseline", "selection reached runtime resolver"),
+                    ("apache", "generic", "no_crs_baseline", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "generic", "no_crs_baseline", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "full_lifecycle", "minimal_runtime_smoke", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "full_lifecycle", "no_crs_baseline", "unknown NoCRS selection profile"),
+                ):
+                    unknown = expected_error == "unknown NoCRS selection profile"
+                    with self.subTest(selection=selection, connector=connector, artifact=artifact_profile,
+                                      stage=stage, unknown=unknown):
+                        environment = os.environ.copy()
+                        environment.update(
+                            CONNECTOR_ROOT=str(connector_checkout),
+                            TEST_ROOT=str(framework_root),
+                            PYTHON=str(sentinel),
+                            NO_CRS_RUN_ID="traefik-selection-101",
+                            NO_CRS_SELECTION_PROFILE="unknown_traefik_h1" if unknown else selection,
+                            NO_CRS_ARTIFACT_PROFILE=artifact_profile,
+                            NO_CRS_RULES_FILE=str(framework_root / "tests/rules/no-crs-baseline.conf"),
+                            FULL_LIFECYCLE_HOST_PROFILE=host_profile if artifact_profile == "full_lifecycle" else "",
+                            FULL_LIFECYCLE_EXECUTED_TARGET="",
+                            FIVE_CONNECTOR_PROFILE="",
+                            NO_CRS_PROTOCOL_CLIENT="0",
+                            NO_CRS_PROTOCOL_CLIENT_ARTIFACT_DIR="",
+                            VERIFIED_RUN_ROOT=str(temporary_root / "verified"),
+                        )
+                        result = subprocess.run(
+                            ["sh", str(runner), connector, stage], cwd=ROOT, env=environment,
+                            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        self.assertEqual(result.returncode, 2 if unknown else 1, result.stderr)
+                        self.assertIn(expected_error, result.stderr)
+                        self.assertEqual(result.stdout, "")
+                        if expected_error != "selection reached runtime resolver":
+                            self.assertNotIn("selection reached runtime resolver", result.stderr)
+                        self.assertFalse((temporary_root / "verified").exists())
+
+    def test_stage_accepts_traefik_h1_selections_and_preserves_profile_rejection(self) -> None:
+        stage_runner = source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)
+        with tempfile.TemporaryDirectory(prefix="msconnector-traefik-stage-selection-") as temporary:
+            temporary_root = Path(temporary)
+            for selection, host_profile, target in (
+                ("traefik_native_h1_v1", "native-middleware", "full-lifecycle-traefik-native"),
+                ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer", "full-lifecycle-traefik-mrc1"),
+            ):
+                for invalid in ("", "selection", "host-profile", "target"):
+                    with self.subTest(selection=selection, invalid=invalid):
+                        environment = os.environ.copy()
+                        environment.update(
+                            CONNECTOR_ROOT=str(temporary_root / "connector"),
+                            TEST_ROOT=str(temporary_root / "missing-framework"),
+                            NO_CRS_SELECTION_PROFILE="unknown_traefik_h1" if invalid == "selection" else selection,
+                            NO_CRS_ARTIFACT_PROFILE="full_lifecycle",
+                            FULL_LIFECYCLE_HOST_PROFILE="wrong-host-profile" if invalid == "host-profile" else host_profile,
+                            FULL_LIFECYCLE_EXECUTED_TARGET="wrong-target" if invalid == "target" else target,
+                            FIVE_CONNECTOR_PROFILE="",
+                            VERIFIED_RUN_ROOT=str(temporary_root / "verified"),
+                            BUILD_ROOT=str(temporary_root / "build"),
+                        )
+                        result = subprocess.run(
+                            ["sh", str(stage_runner), "traefik", "no_crs_baseline"],
+                            cwd=ROOT, env=environment, check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        expected_code = 77 if not invalid else 2 if invalid == "selection" else 1
+                        expected_error = (
+                            "BLOCKED: framework common.sh is missing" if not invalid else
+                            "FAIL: unknown NoCRS selection profile" if invalid == "selection" else
+                            "FAIL: full-lifecycle stage profile/target mismatch for traefik"
+                        )
+                        self.assertEqual(result.returncode, expected_code, result.stderr)
+                        self.assertIn(expected_error, result.stderr)
+                        self.assertEqual(result.stdout, "")
+                        self.assertFalse((temporary_root / "verified").exists())
+                        self.assertFalse((temporary_root / "build").exists())
+
     def test_closed_profile_rejects_future_profiles_and_nginx_before_runtime_setup(self) -> None:
         runner = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)
         with tempfile.TemporaryDirectory(prefix="msconnector-closed-profile-") as temporary:
@@ -203,20 +323,17 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
         stage_runner = source_path('ci/runtime/lifecycle/run-connector-stage.sh', root=ROOT)
         with tempfile.TemporaryDirectory(prefix="msconnector-closed-profile-stage-") as temporary:
             temporary_root = Path(temporary)
-            connector_root = temporary_root / "connector"
-            connector_root.mkdir()
-            (connector_root / "ci").symlink_to(source_path('ci', root=ROOT), target_is_directory=True)
-            framework_common = temporary_root / "framework" / "ci" / "lib" / "common.sh"
-            framework_common.parent.mkdir(parents=True)
-            framework_common.write_text("# hermetic framework presence marker\n", encoding="utf-8")
             environment = os.environ.copy()
             environment.update(
                 {
-                    "CONNECTOR_ROOT": str(connector_root),
-                    "FRAMEWORK_ROOT": str(temporary_root / "framework"),
+                    "CONNECTOR_ROOT": str(ROOT),
+                    "FRAMEWORK_ROOT": str(test_root()),
+                    "TEST_ROOT": str(test_root()),
                     "VERIFIED_RUN_ROOT": str(temporary_root / "verified"),
+                    "BUILD_ROOT": str(temporary_root / "build"),
                     "FIVE_CONNECTOR_PROFILE": "no-crs",
                     "NO_CRS_ARTIFACT_PROFILE": "generic",
+                    "NO_CRS_SELECTION_PROFILE": "full_catalog",
                 }
             )
             environment.pop("NO_CRS_SELECTED_CASES", None)
@@ -319,15 +436,23 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             "export TRAEFIK_BIN TRAEFIK_NATIVE_RUNTIME_ROOT TRAEFIK_ENGINE_SOCKET_PARENT TRAEFIK_ENGINE_SOCKET_TEST_PARENT PYTHON",
             native_makefile,
         )
-        self.assertEqual(native_recipe, "\tsh scripts/runtime-native-middleware.sh")
-        engine_service_recipe = native_makefile.split("test-engine-service:\n", 1)[1].split(
+        self.assertIn(
+            '\tsh "$(FRAMEWORK_ROOT)/connector_suite/adapters/traefik/scripts/runtime-native-middleware.sh"',
+            native_recipe,
+        )
+        self.assertIn('if [ "$(ON_DEMAND_TESTS)" != 1 ]', native_recipe)
+        self.assertIn("--check --execution runtime.crs.traefik", native_recipe)
+        engine_service_recipe = native_makefile.split("test-engine-service: build-engine-service\n", 1)[1].split(
             "\n\nclean:",
             1,
         )[0]
         self.assertNotIn('PYTHON="$(PYTHON)"', engine_service_recipe)
         self.assertEqual(
             engine_service_recipe,
-            "\tbuild/build-engine-service.sh test\n\tbuild/test-engine-service-runtime.sh",
+            "ifeq ($(ON_DEMAND_TESTS),1)\n"
+            "\t$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=traefik-engine\n"
+            '\tsh "$(FRAMEWORK_ROOT)/connector_suite/adapters/traefik/build/test-engine-service-runtime.sh"\n'
+            "else\n\t$(ACTIVE_TEST_RUNNER) --group traefik-python\nendif",
         )
         temporary_directory = tempfile.TemporaryDirectory(
             prefix="msconnector-traefik-make-values-"
@@ -560,6 +685,61 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
             self.assertFalse(runtime_root.exists())
         self.assertNotIn("traefik-engine-socket-parent.XXXXXX", target_runner)
 
+    def test_root_framework_recipes_execute_hostile_python_paths_as_one_argument(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="msconnector-root-python-argv-") as temporary:
+            temporary_root = Path(temporary)
+            framework_root = temporary_root / "framework fixture"
+            framework_root.mkdir()
+            marker = temporary_root / "shell-injection-marker"
+            argument_log = temporary_root / "interpreter-arguments"
+            interpreter = temporary_root / (
+                'python-$(touch "$ROOT_PYTHON_MARKER")-'
+                '`touch "$ROOT_PYTHON_MARKER"`-\'";'
+            )
+            interpreter.write_text(
+                '#!/bin/sh\nprintf \'%s\\0\' "$@" > "$ROOT_PYTHON_ARGV"\n',
+                encoding="utf-8",
+            )
+            interpreter.chmod(0o700)
+            for target, launcher in (
+                ("framework-native-selftest", "invoke.py"),
+                ("framework-go-test", "go_invoke.py"),
+            ):
+                for origin in ("environment", "command-line"):
+                    with self.subTest(target=target, origin=origin):
+                        environment = os.environ.copy()
+                        for variable in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"):
+                            environment.pop(variable, None)
+                        environment.update(
+                            ROOT_PYTHON_MARKER=str(marker),
+                            ROOT_PYTHON_ARGV=str(argument_log),
+                        )
+                        command = [
+                            "make", "--no-print-directory", "-s", "-C", str(ROOT),
+                            "PYTHON_ENV_AUTO=0", "SECURITY_TOOLS_AUTO=0",
+                            f"FRAMEWORK_ROOT={framework_root}",
+                            # Callers cannot replace the frozen executable snapshot.
+                            "PYTHON_EXEC=/bin/false",
+                        ]
+                        if origin == "environment":
+                            environment["PYTHON"] = str(interpreter)
+                        else:
+                            command.append(f"PYTHON={interpreter}")
+                        command.append(target)
+                        argument_log.unlink(missing_ok=True)
+                        result = subprocess.run(
+                            command, cwd=ROOT, env=environment, check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        self.assertFalse(marker.exists(), "interpreter path executed shell syntax")
+                        self.assertEqual(
+                            argument_log.read_bytes(),
+                            b"-P\0" + str(
+                                framework_root / "connector_native_tests" / launcher
+                            ).encode() + b"\0",
+                        )
+
     def test_each_connector_baseline_target_enables_the_selection_consumer(self) -> None:
         contracts = {
             "envoy": (
@@ -610,7 +790,17 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
         lighttpd_harness = (
             source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT)
         ).read_text(encoding="utf-8")
-        self.assertIn('cd "$SCRIPT_DIR/../../.."', lighttpd_harness)
+        self.assertIn('REPO_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}', lighttpd_harness)
+        environment = os.environ.copy()
+        environment.pop("CONNECTOR_ROOT", None)
+        missing_root = subprocess.run(
+            ["sh", str(source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT))],
+            cwd=ROOT, env=environment, check=False,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertNotEqual(missing_root.returncode, 0)
+        self.assertIn("CONNECTOR_ROOT is required explicitly", missing_root.stderr)
+        self.assertEqual(missing_root.stdout, "")
 
         haproxy_harness = (
             source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)

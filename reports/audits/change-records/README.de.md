@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-H1-Runner-Auswahl (2026-12-11)](20261211-01-traefik-h1-runner-selection.de.md)
 - [Stock-Lighttpd-Spool-Fehlervertrag (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.de.md)
 
 - [Triage der Abruf-Tests, Speicherwurzel und Repository-Lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.de.md)
