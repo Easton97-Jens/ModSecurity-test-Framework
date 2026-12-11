@@ -1,5 +1,6 @@
 """Pure copied-source identity/context controls; compiler proof is build-only."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import importlib.util
 import os
@@ -22,7 +23,7 @@ with patch.dict(sys.modules, {"source_mapping": MAPPING, "go_provenance": GO_PRO
 
 class NativeSourceMappingTest(unittest.TestCase):
     def setUp(self):
-        storage = Path(os.environ.get("CODEX_TEMP_ROOT", "/var/tmp/codex/ModSecurity-conector"))
+        storage = storage_root()
         self.temporary = tempfile.TemporaryDirectory(prefix="sonar-source-map-unit-", dir=storage)
         self.addCleanup(self.temporary.cleanup)
         root = Path(self.temporary.name)

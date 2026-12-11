@@ -1,5 +1,6 @@
 """Controlled native collection tests; no NGINX or Framework proof execution."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import copy
 import argparse
 import hashlib
@@ -12,7 +13,7 @@ import unittest
 
 ROOT = connector_root()
 collector = load_source(source_path('ci/runtime/lifecycle/collect-no-crs-source.py', root=ROOT))
-STORAGE = Path('/var/tmp/codex/ModSecurity-conector')
+STORAGE = storage_root()
 
 
 class NativeCollectionTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 """synthetic physical Apache review flows; no native execution evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import json
 import os
 from pathlib import Path

@@ -1,5 +1,6 @@
 """Physical file transport contracts; no host lifecycle or oracle qualification."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_test_framework.storage import storage_root
 
 import contextlib
 import errno
@@ -35,7 +36,7 @@ ACCEPTANCE = load("acceptance")
 class FileSourceTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="traefik-file-test-",
-                                                     dir="/var/tmp/codex/ModSecurity-conector")
+                                                     dir=storage_root())
         self.root = Path(self.temporary.name)
         self.private = self.root / "private"
         self.evidence = self.root / "evidence"

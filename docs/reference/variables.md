@@ -12,6 +12,7 @@ reference for repeated names.
 |---|---|---:|---|---|---|
 | [`FRAMEWORK_ROOT`](#framework_root) | paths | No | Framework checkout | absolute directory | Framework repository root |
 | [`CONNECTOR_ROOT`](#connector_root) | paths | Target-dependent | current directory | absolute directory | Connector repository root |
+| [`TEST_STORAGE_ROOT`](#test_storage_root) | paths | No | `RUNNER_TEMP`, else a private directory below `TMPDIR` | absolute writable directory | External root for builds and test scratch data |
 | [`BUILD_ROOT`](#build_root-source_root-tmp_root-and-log_root) | build | No | state-local directory | absolute writable directory | Generated build artifacts |
 | [`SOURCE_ROOT`](#build_root-source_root-tmp_root-and-log_root) | provisioning | No | state-local directory | absolute directory | Source acquisition location |
 | [`TMP_ROOT`](#build_root-source_root-tmp_root-and-log_root) | runtime | No | below `BUILD_ROOT` | absolute directory | Temporary runtime files |
@@ -55,6 +56,19 @@ reference for repeated names.
 | Effect | Selects `connectors/<connector>/` and `reports/testing/`. |
 | Security | Must be trusted; writers validate output paths. |
 
+### `TEST_STORAGE_ROOT`
+
+| Property | Meaning |
+|---|---|
+| Purpose | The one external root for builds and test scratch data. Tests, specialist tools and the Make defaults derive their writable paths from it instead of a fixed host path. |
+| Format | Absolute directory without `..`; not `/`, `/home` or `/root` itself, and not an existing directory that every user can write to, such as `/tmp` or `/var/tmp`. |
+| Required | Optional. |
+| Default | `RUNNER_TEMP` when set (GitHub Actions), otherwise `ModSecurity-conector-tests-<uid>` below `TMPDIR` or `/tmp`, created with mode 0700. It is never derived from `HOME`. |
+| Set by | Caller or CI; read by `modsecurity_test_framework.storage.storage_root()` and the Makefile. |
+| Scope | One command and its child processes. `STATE_HOME`, and with it `BUILD_ROOT` and `SOURCE_ROOT`, default to `TEST_STORAGE_ROOT/state` unless `XDG_STATE_HOME` is set. |
+| Example | `TEST_STORAGE_ROOT=<temporary-work-root>` |
+| Security | The private default must be a real directory owned by the current user and not writable by group or others. Do not point it at a checkout. |
+
 ### `BUILD_ROOT`, `SOURCE_ROOT`, `TMP_ROOT`, and `LOG_ROOT`
 
 | Property | `BUILD_ROOT` | `SOURCE_ROOT` | `TMP_ROOT` | `LOG_ROOT` |
@@ -62,7 +76,7 @@ reference for repeated names.
 | Purpose | Build output | Sources | Temporary files | Diagnostics |
 | Format | absolute writable directory | absolute directory | absolute writable directory | absolute writable directory |
 | Required | optional | optional | optional | optional |
-| Repository default | state-local | state-local | `BUILD_ROOT/tmp` | `BUILD_ROOT/logs` |
+| Repository default | `STATE_HOME/ModSecurity-conector-build` | `STATE_HOME/ModSecurity-conector-src` | `BUILD_ROOT/tmp` | `BUILD_ROOT/logs` |
 | Set by | Makefile, `ci/lib/common.sh`, or caller | same | same | same |
 | Example | `<temporary-work-root>/build` | `<temporary-work-root>/src` | `<temporary-work-root>/tmp` | `<temporary-work-root>/logs` |
 | Effect | Keeps generated output outside Git | selects source location | isolates transient files | selects log location |
@@ -465,6 +479,7 @@ inputs still require provenance review before use.
 | `CANONICAL_EVENTS`, `HOST_RC`, `HOST_VERSION`, `NAME`, `NO_CRS_BASELINE`, `RUN_ID` | evidence metadata value or `--source-log NAME=PATH` label | evidence tool or caller | `RUN_ID=six-connectors-core-20260712T164725Z`; do not place secrets in metadata. |
 | `GITHUB_WORKSPACE`, `RUNNER_TEMP` | CI-provided absolute paths | GitHub Actions runner | set by the runner; never assume them on a local host. |
 | `HOME`, `PWD`, `TMPDIR` | host shell paths | host shell | inherited from the shell; use an explicit Framework root for reproducibility. |
+| `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | triage output directory or positive child count | `TEST_STORAGE_ROOT/on-demand-triage` and `nproc`; caller | Output stays outside both checkouts and inside `TEST_STORAGE_ROOT`; the summary holds test IDs and first error lines only. |
 | `TARGET` | Make target name | supplied by `make` or the caller | `TARGET=linux-glibc`; allowed values depend on the invoked upstream build. |
 | `USER_TOKEN` | sensitive authentication value | no repository default | `<secret-from-secure-store>`; never commit, log, or pass it in a visible process argument. |
 

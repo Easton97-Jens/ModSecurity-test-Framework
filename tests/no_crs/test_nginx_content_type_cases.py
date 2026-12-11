@@ -1,4 +1,5 @@
 """Executable MIME variants must retain distinct, sourced native operations."""
+from modsecurity_test_framework.storage import storage_root
 
 from pathlib import Path
 import sys
@@ -22,7 +23,7 @@ VARIANTS = {
 
 class NginxContentTypeCaseTests(unittest.TestCase):
     def test_native_materializer_preserves_each_distinct_operation(self):
-        external = Path("/var/tmp/codex/ModSecurity-conector/analysis")
+        external = storage_root("analysis")
         with tempfile.TemporaryDirectory(prefix="mime-cases-", dir=external) as temporary:
             output = Path(temporary)
             for case_id, (content_type, _) in VARIANTS.items():

@@ -1,7 +1,7 @@
 from __future__ import annotations
+import importlib.util
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
-import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -172,9 +172,9 @@ class RuntimePathPolicyTest(unittest.TestCase):
         finally:
             checker.shell_status = original_shell_status
 
-        for source_path in source_paths:
+        for candidate in source_paths:
             self.assertNotIn(
-                f"assert_safe_runtime_path {checker.sh_quote(source_path)} test_path",
+                f"assert_safe_runtime_path {checker.sh_quote(candidate)} test_path",
                 calls,
             )
 
@@ -241,11 +241,11 @@ class RuntimePathPolicyTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_open_connector_workflow_keeps_runtime_reports_outside_source_checkout(self) -> None:
-        workflow = (source_path('.github/workflows/open-connectors-smoke.yml', root=ROOT)).read_text(
-            encoding="utf-8"
-        )
-        start = workflow.index("      - name: Initialize runtime paths\n")
-        end = workflow.index("\n      - name: Install local Python dependencies\n", start)
+        # The Parent workflow delegates to this pinned Framework composite action.
+        workflow = (test_root() / ".github/actions/connector-ci/open-connectors-smoke"
+                    / "open-connectors-smoke/action.yml").read_text(encoding="utf-8")
+        start = workflow.index("    - name: Initialize runtime paths\n")
+        end = workflow.index("\n    - name: ", start + 1)
         initialize_paths = workflow[start:end]
 
         self.assertIn(
@@ -263,10 +263,10 @@ class RuntimePathPolicyTest(unittest.TestCase):
         self.assertNotIn("$GITHUB_WORKSPACE", initialize_paths)
         self.assertNotIn("ci-artifacts/open-connectors/runtime-cache-reports", initialize_paths)
 
-        run_marker = "        run: |\n"
+        run_marker = "      run: |\n"
         run_script = initialize_paths.split(run_marker, 1)[1]
         run_script = "\n".join(
-            line.removeprefix("          ") for line in run_script.splitlines()
+            line.removeprefix("        ") for line in run_script.splitlines()
         )
         with tempfile.TemporaryDirectory(prefix="open-connectors-runtime-paths-") as temporary:
             github_env = Path(temporary) / "github-env"

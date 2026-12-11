@@ -1,6 +1,6 @@
 """Bounded identity/overlay tests; no second native build or host claim."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 import json
 import os
 from pathlib import Path
@@ -96,7 +96,7 @@ class CanonicalCommandTests(unittest.TestCase):
 class ElfValidationTests(unittest.TestCase):
     def test_apache_wrapper_scope_is_explicit_and_implemented(self):
         symbols = builder.apache_wrapped_symbols(
-            connector_root() / "tests/test_native_lifecycle_observer.py")
+            source_path("tests/test_native_lifecycle_observer.py", root=connector_root()))
         self.assertEqual(symbols, list(
             builder.APACHE_NATIVE_WRAPPED_SYMBOLS + builder.APACHE_HOST_WRAPPED_SYMBOLS))
         self.assertEqual(len(symbols), 28)

@@ -1,9 +1,9 @@
 """Real private-loopback wire controls for the independent acceptance backend."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import io
 import json
-import os
 from pathlib import Path
 import socket
 import tempfile
@@ -13,8 +13,8 @@ from unittest import mock
 
 
 REPO = connector_root()
-SOURCE = REPO / 'connectors/traefik/harness/i12/native/acceptance_backend.py'
-EXTERNAL = Path(os.environ.get('CODEX_TEMP_ROOT', '/var/tmp/codex/ModSecurity-conector'))
+SOURCE = source_path('connectors/traefik/harness/i12/native/acceptance_backend.py', root=REPO)
+EXTERNAL = storage_root()
 
 
 class ProductionDispatchTests(unittest.TestCase):

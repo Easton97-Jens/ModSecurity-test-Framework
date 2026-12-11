@@ -6,6 +6,7 @@ native detach cleanup. It does not replace cleanup, decisions or host actions.
 The production and observed filter hashes are retained separately.
 """
 from __future__ import annotations
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import hashlib
@@ -152,7 +153,7 @@ def main() -> int:
     root = args.build_root.absolute()
     if not 1 <= args.jobs <= (os.cpu_count() or 1):
         parser.error("jobs must fit available CPUs")
-    if (".." in root.parts or not root.is_relative_to(Path("/var/tmp/codex/ModSecurity-conector"))
+    if (".." in root.parts or not root.is_relative_to(storage_root())
             or any(path.is_symlink() for path in (root, *root.parents))
             or parent in root.parents or framework in root.parents):
         parser.error("private external build root required")

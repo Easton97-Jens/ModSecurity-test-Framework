@@ -7,6 +7,7 @@ connector runtimes, invokes a scanner, or accesses provider credentials.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import argparse
 import ast
@@ -43,7 +44,7 @@ TARGETS = (
     "envoy-ext-authz", "traefik-forwardauth",
     "common-targeted-evaluator",
 )
-NATIVE_STORAGE_ROOT = Path("/var/tmp/codex/ModSecurity-conector")
+NATIVE_STORAGE_ROOT = storage_root()
 PROJECT_PREFIX = "Easton97-Jens_ModSecurity-conector_native_"
 PROJECT_BASE_DIR = "sonar.projectBaseDir"
 SDK_PREFIX_SUBTREE = "sdk/cache-v2/shared/prefix"

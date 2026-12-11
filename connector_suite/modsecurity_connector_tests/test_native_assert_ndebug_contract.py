@@ -7,6 +7,7 @@ sources undefine NDEBUG before any preprocessor include and use TEST_REQUIRE()
 where the asserted expression itself performs required work.
 """
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import os
 import re
@@ -70,7 +71,7 @@ class NativeAssertNdebugContract(unittest.TestCase):
         assert_line = "assert(budget.elapsed_ns == UINT64_C(10000000));"
         self.assertIn(require_line, text)
         self.assertIn(assert_line, text)
-        parent = Path(os.environ.get("TMPDIR", "/var/tmp/codex/ModSecurity-conector/tmp"))
+        parent = Path(os.environ.get("TMPDIR", str(storage_root("tmp"))))
         parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="native-assert-ndebug-", dir=parent) as directory:
             work = Path(directory)

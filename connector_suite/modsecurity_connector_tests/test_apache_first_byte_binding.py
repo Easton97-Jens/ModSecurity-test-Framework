@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from modsecurity_test_framework.connector_context import load_source, source_path, test_root
+from modsecurity_test_framework.storage import storage_root
 from modsecurity_test_framework.runners import case_cli
 from modsecurity_connector_tests.test_collect_no_crs_source_helpers import COLLECTOR
 
@@ -19,7 +20,7 @@ WRITER = load_source(source_path("ci/runtime/lifecycle/write-first-byte-source-r
 class ApacheFirstByteRequestBindingTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(
-            prefix="apache-first-byte-binding-", dir="/var/tmp/codex/ModSecurity-conector",
+            prefix="apache-first-byte-binding-", dir=storage_root(),
         )
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)

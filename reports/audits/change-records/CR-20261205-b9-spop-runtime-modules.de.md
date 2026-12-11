@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261205-b9-spop-runtime-modules |
 | UTC-Datum | 2026-12-05 |
-| Framework-Basisrevision | `02db2e5fc12c1ff84a28b9108764020a8c184887` |
+| Framework-Basisrevision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
 
 ## Motivation und Problemstellung
 

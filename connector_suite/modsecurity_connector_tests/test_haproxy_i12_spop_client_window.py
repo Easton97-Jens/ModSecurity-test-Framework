@@ -1,4 +1,5 @@
 """Actual original SPOP client windows; no HAProxy runtime is involved."""
+from modsecurity_test_framework.storage import storage_root
 from pathlib import Path
 import json
 import hashlib
@@ -17,7 +18,7 @@ from modsecurity_connector_tests.test_haproxy_i12_spop_wire import HOST, CASES
 
 class OriginalClientWindow(unittest.TestCase):
     def capture(self, client):
-        root=Path(os.environ.get("TMPDIR","/var/tmp/codex/ModSecurity-conector/tmp"))
+        root=Path(os.environ.get("TMPDIR",str(storage_root("tmp"))))
         root.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="spop-client-window-",dir=root) as directory:
             output=Path(directory)
@@ -121,7 +122,7 @@ class OriginalClientWindow(unittest.TestCase):
 
 class OriginalClientProcess(unittest.TestCase):
     def run_child(self, source, timeout=2):
-        root=Path(os.environ.get("TMPDIR","/var/tmp/codex/ModSecurity-conector/tmp"))
+        root=Path(os.environ.get("TMPDIR",str(storage_root("tmp"))))
         root.mkdir(parents=True,exist_ok=True)
         argv=[sys.executable,"-c",source]
         with tempfile.TemporaryDirectory(prefix="spop-client-process-",dir=root) as directory:
@@ -172,7 +173,7 @@ class OriginalClientProcess(unittest.TestCase):
             HOST.run_original_client()
 
     def test_launch_failure_has_explicit_null_identity_without_fabricated_exit(self):
-        root=Path(os.environ.get("TMPDIR","/var/tmp/codex/ModSecurity-conector/tmp"))
+        root=Path(os.environ.get("TMPDIR",str(storage_root("tmp"))))
         root.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="spop-client-launch-",dir=root) as directory:
             output=Path(directory);argv=[str(output/"missing-client")]

@@ -16,11 +16,13 @@ import yaml
 FRAMEWORK_ROOT = Path(__file__).resolve().parents[2]
 RUNNER_DIR = FRAMEWORK_ROOT / "tests" / "runners"
 LIB_DIR = FRAMEWORK_ROOT / "ci" / "lib"
-for path in (RUNNER_DIR, LIB_DIR):
+REPORTING_DIR = FRAMEWORK_ROOT / "ci" / "reporting"
+for path in (RUNNER_DIR, LIB_DIR, REPORTING_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
 from case_roots import all_report_case_files, infer_report_scope
+import coverage_summary_stamp
 from report_output_paths import (
     report_root_for as shared_report_root_for,
     resolve_allowed_output_root as shared_resolve_allowed_output_root,
@@ -3298,6 +3300,9 @@ def main(argv: list[str] | None = None) -> int:
         render_overview(cases, import_status, runtime_snapshot, by_scope, by_status, by_runtime, by_phase, by_var, response_body_count),
     )
     report_layout.write_root_summary(render_root_summary(cases, import_status, runtime_snapshot, by_scope, by_status, by_runtime, by_phase))
+    if report_layout.root_summary is not None:
+        # The English summary is regenerated here; its German companion is not.
+        coverage_summary_stamp.stamp_generated(report_layout.root_summary.parent)
     normalize_localized_overview_report_links()
     return 0
 

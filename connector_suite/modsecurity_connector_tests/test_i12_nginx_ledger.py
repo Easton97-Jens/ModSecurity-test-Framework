@@ -1,5 +1,6 @@
 """NGINX evidence identity regressions, using synthetic measurements only."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 
 import copy
 import hashlib
@@ -20,7 +21,7 @@ class NginxLedgerTests(unittest.TestCase):
     def setUp(self):
         scratch = Path(os.environ.get(
             "I12_NGINX_LEDGER_TEST_ROOT",
-            "/var/tmp/codex/ModSecurity-conector/runs/i12-nginx-410-20261015/ledger-tests",
+            str(storage_root("runs/i12-nginx-410-20261015/ledger-tests")),
         ))
         scratch.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=scratch)

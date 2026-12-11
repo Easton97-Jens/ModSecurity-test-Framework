@@ -1,4 +1,5 @@
 """Real SDK/MRC1/JSONL telemetry controls; this does not qualify host cases."""
+from modsecurity_test_framework.storage import storage_root
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from modsecurity_connector_tests.test_engine_response_limits import ROOT, native
 class TraefikCompanionMetadata(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.root = Path(os.environ.get('CODEX_RUN_ROOT', '/var/tmp/codex/ModSecurity-conector/runs'))
+        cls.root = Path(os.environ.get('CODEX_RUN_ROOT', str(storage_root("runs"))))
         cls.root.mkdir(parents=True, exist_ok=True)
         cls.build = tempfile.TemporaryDirectory(prefix='cm-', dir=cls.root)
         cls.addClassCleanup(cls.build.cleanup)

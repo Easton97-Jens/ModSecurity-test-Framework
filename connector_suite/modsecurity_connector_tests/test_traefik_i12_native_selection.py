@@ -1,10 +1,10 @@
 """Exact execution selection must not silently expand supplementary stimuli."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import copy
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -13,8 +13,8 @@ from unittest import mock
 
 
 REPO = connector_root()
-MODULE = REPO / 'connectors/traefik/harness/i12/native/acceptance_plan.py'
-EXTERNAL = Path(os.environ.get('CODEX_TEMP_ROOT', '/var/tmp/codex/ModSecurity-conector'))
+MODULE = source_path('connectors/traefik/harness/i12/native/acceptance_plan.py', root=REPO)
+EXTERNAL = storage_root()
 
 
 class NativeSelectionTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 from modsecurity_test_framework.connector_context import connector_root
-#!/usr/bin/env python3
 from pathlib import Path
+#!/usr/bin/env python3
 import sys
 root=connector_root()
 text='\n'.join((root/p).read_text(errors='ignore') for p in ['common/include/msconnector/flow_guard.h','common/src/flow_guard.c','common/include/msconnector/integrity_event.h','common/src/integrity_event.c','common/include/msconnector/event_jsonl.h','common/src/event_jsonl.c','common/src/event.c'])

@@ -3,8 +3,8 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import argparse
 import hashlib
 import json
-import os
 import sys
+import os
 import re
 from pathlib import Path
 import shutil

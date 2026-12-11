@@ -1,5 +1,6 @@
 """Prevent silent fixture omissions before original-ID real-host execution."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import json
 from pathlib import Path
@@ -66,7 +67,7 @@ class AcceptanceControls(unittest.TestCase):
         native_spec = importlib.util.spec_from_file_location('auth_real_stop_owner', native_path)
         stopper = importlib.util.module_from_spec(native_spec)
         with mock.patch.dict(sys.modules, {'base_driver': owner}): native_spec.loader.exec_module(stopper)
-        external = Path(os.environ.get('CODEX_TEMP_ROOT', '/var/tmp/codex/ModSecurity-conector'))
+        external = storage_root()
         with tempfile.TemporaryDirectory(dir=external) as directory:
             root = Path(directory); fixtures = root / 'fixtures'; fixtures.mkdir()
             case = self.file_case('response'); self.bind_file(case, fixtures)

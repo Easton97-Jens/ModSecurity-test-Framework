@@ -2,9 +2,9 @@
 """Regression tests for generated test-matrix report path validation."""
 
 from __future__ import annotations
+import importlib.util
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
 
-import importlib.util
 import tempfile
 import unittest
 from pathlib import Path

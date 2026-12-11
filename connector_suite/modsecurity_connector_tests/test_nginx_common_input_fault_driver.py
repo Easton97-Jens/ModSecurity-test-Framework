@@ -1,5 +1,6 @@
 """Driver shape controls do not prove a real native injected operation."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.storage import storage_root
 import importlib.util
 import copy
 import json
@@ -27,7 +28,7 @@ class InputFaultDriverTest(unittest.TestCase):
         invalid = [(12345, path + suffix) for suffix in ("/foreign", "?query", "#fragment", "\n", "%2f..")]
         invalid += [(12345, "--output=/foreign"), (12345, "http://foreign"),
                     (True, path), ("12345", path), (0, path), (65536, path)]
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             for port, request_path in invalid:
                 with self.subTest(port=port, path=request_path), patch.object(self.driver.subprocess, "run",
                         return_value=SimpleNamespace(returncode=0, stdout=b"200", stderr=b"")) as running:
@@ -37,7 +38,7 @@ class InputFaultDriverTest(unittest.TestCase):
 
     def test_request_preserves_actual_capture_exit_and_strips_fault_environment(self):
         environment = {"LD_PRELOAD": "fixture", "MSCONNECTOR_OWNED_INPUT_TXID": "a" * 32, "KEEP": "yes"}
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             output = Path(temporary)
             for case in self.driver.CASES:
                 path = "/no-crs/input-fault/" + case
@@ -53,7 +54,7 @@ class InputFaultDriverTest(unittest.TestCase):
 
     def test_native_environment_keeps_fresh_owned_fd_not_path_authority(self):
         args = SimpleNamespace(case_id=self.driver.CASES[0], library_dir=None, fault_negative_control=False)
-        with tempfile.TemporaryDirectory(dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             output = Path(temporary)
             result = self.driver.native_environment(args, output, "a" * 32)
             self.assertIsInstance(result, tuple)
@@ -82,7 +83,7 @@ class InputFaultDriverTest(unittest.TestCase):
             self.assertEqual(len(kwargs['pass_fds']), 1)
             self.assertEqual(os.fstat(captured[0]).st_size, 0)
             raise OSError('controlled startup failure')
-        with tempfile.TemporaryDirectory(dir='/var/tmp/codex/ModSecurity-conector') as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             output = Path(temporary)
             prepared = (output, validator, {}, 'a' * 32, 12345, b'unit-config', Path('/owned/projection/child'))
             with patch.object(driver, 'prepare', return_value=prepared), \
@@ -115,7 +116,7 @@ class InputFaultDriverTest(unittest.TestCase):
                 captured.append(descriptor)
             return descriptor
 
-        with tempfile.TemporaryDirectory(dir='/var/tmp/codex/ModSecurity-conector') as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             try:
                 with patch.object(driver, 'open_private_runtime_root', side_effect=failing_root), \
                         patch.object(driver.os, 'open', side_effect=observing_open):
@@ -145,7 +146,7 @@ class InputFaultDriverTest(unittest.TestCase):
             environment, descriptor = original(*values)
             captured.append(descriptor)
             return environment, descriptor
-        with tempfile.TemporaryDirectory(dir='/var/tmp/codex/ModSecurity-conector') as temporary:
+        with tempfile.TemporaryDirectory(dir=storage_root()) as temporary:
             prepared = (Path(temporary), validator, {}, 'a' * 32, 12345, b'unit-config', Path('/owned/projection/child'))
             with patch.object(driver, 'prepare', return_value=prepared), \
                     patch.object(driver, 'native_environment', side_effect=observing_environment), \
@@ -191,7 +192,7 @@ class InputFaultDriverTest(unittest.TestCase):
         self.assertEqual(selected, [event])
         self.assertEqual(helper.native_event_errors(selected, transaction), [])
         self.assertEqual(rows, retained)
-        with tempfile.TemporaryDirectory(prefix="pointer-selection-", dir="/var/tmp/codex/ModSecurity-conector") as temporary:
+        with tempfile.TemporaryDirectory(prefix="pointer-selection-", dir=storage_root()) as temporary:
             output = Path(temporary)
             leaf = output / "phase1-events.jsonl"
             raw = b"".join((json.dumps(row) + "\n").encode() for row in rows)
