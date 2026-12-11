@@ -174,13 +174,16 @@ class ApacheInterventionCleanupTests(unittest.TestCase):
 
     def test_changed_translation_unit_and_regression_are_in_required_wiring(self) -> None:
         source_list = C17_CHECK.read_text(encoding="utf-8")
-        makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        parent_makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        suite_makefile = (test_root() / 'connector_suite/connector.mk').read_text(encoding="utf-8")
         lint_match = re.search(
-            r"^lint:[^\n]*\n(?P<body>(?:\t.*\n)+)", makefile, re.MULTILINE
+            r"^lint:[^\n]*\n(?P<body>(?:\t.*\n)+)", suite_makefile, re.MULTILINE
         )
 
         self.assertIn("connectors/apache/src/mod_security3.c", source_list)
-        self.assertIn("check-apache-intervention-cleanup:", makefile)
+        self.assertIn("%: FORCE", parent_makefile)
+        self.assertIn('$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk"', parent_makefile)
+        self.assertIn("check-apache-intervention-cleanup:", suite_makefile)
         self.assertIsNotNone(lint_match)
         self.assertIn(
             "$(MAKE) check-apache-intervention-cleanup", lint_match.group("body")

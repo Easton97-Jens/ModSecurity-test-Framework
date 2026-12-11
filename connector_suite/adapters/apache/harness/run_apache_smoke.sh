@@ -84,6 +84,7 @@ APACHE_PHASE4_ERROR_DOCUMENT="${APACHE_PHASE4_ERROR_DOCUMENT:-0}"
 APACHE_PHASE4_ROGUE_EXPECT="${APACHE_PHASE4_ROGUE_EXPECT:-deny}"
 APACHE_PHASE4_ROGUE_PHASE="${APACHE_PHASE4_ROGUE_PHASE:-p4}"
 APACHE_PHASE4_ROGUE_HEADER_MUTATION="${APACHE_PHASE4_ROGUE_HEADER_MUTATION:-0}"
+APACHE_PHASE4_ROGUE_PRECOMMIT="${APACHE_PHASE4_ROGUE_PRECOMMIT:-0}"
 APACHE_PHASE4_INTERNAL_REDIRECT_TEST="${APACHE_PHASE4_INTERNAL_REDIRECT_TEST:-0}"
 APACHE_PHASE4_INTERNAL_REDIRECT_EXPECT="${APACHE_PHASE4_INTERNAL_REDIRECT_EXPECT:-abort}"
 APACHE_PHASE4_INTERNAL_REDIRECT_TARGET_CONFIG_TEST="${APACHE_PHASE4_INTERNAL_REDIRECT_TARGET_CONFIG_TEST:-0}"
@@ -160,7 +161,8 @@ fail() {
 require_audit_rule() {
     audit_rule_id=$1
     audit_failure=$2
-    "$PYTHON_BIN" - "$AUDIT_LOG_FILE" "$audit_rule_id" "$REQUEST_PATH" <<'PY_AUDIT' || fail "$audit_failure"
+    audit_request_path=${3:-$REQUEST_PATH}
+    "$PYTHON_BIN" - "$AUDIT_LOG_FILE" "$audit_rule_id" "$audit_request_path" <<'PY_AUDIT' || fail "$audit_failure"
 import re
 import sys
 from pathlib import Path
@@ -1672,7 +1674,8 @@ assert_phase4_rogue_producer_trace() {
             ;;
         *) fail "unsupported Phase-4 rogue phase/expectation combination: $APACHE_PHASE4_ROGUE_PHASE/$APACHE_PHASE4_ROGUE_EXPECT" ;;
     esac
-    grep -E "$expected_trace" "$LOG_DIR/error.log" >/dev/null 2>&1 || \
+    grep -E "$expected_trace header_mutation=[01] precommit=$APACHE_PHASE4_ROGUE_PRECOMMIT" \
+        "$LOG_DIR/error.log" >/dev/null 2>&1 || \
         fail "Phase-4 rogue producer did not follow the required first/EOS/late sequence"
 }
 
@@ -1712,7 +1715,8 @@ raise SystemExit(
     "Phase-4 rogue terminal test lacks one matching pre-commit deny event")
 PY
             require_audit_rule "$rogue_rule_id" \
-                "Phase-4 rogue terminal test audit log lacks the matching rule"
+                "Phase-4 rogue terminal test audit log lacks the matching rule" \
+                "/__phase4_rogue"
             ;;
         allow) ;;
         *) fail "unsupported APACHE_PHASE4_ROGUE_EXPECT=$APACHE_PHASE4_ROGUE_EXPECT" ;;
@@ -2618,6 +2622,16 @@ write_phase4_terminal_test_support() {
         0|1) ;;
         *) fail "APACHE_PHASE4_ROGUE_HEADER_MUTATION must be 0 or 1" ;;
     esac
+    case "$APACHE_PHASE4_ROGUE_PRECOMMIT" in
+        0|1) ;;
+        *) fail "APACHE_PHASE4_ROGUE_PRECOMMIT must be 0 or 1" ;;
+    esac
+    if [ "$APACHE_PHASE4_ROGUE_PRECOMMIT" = "1" ] && \
+        { [ "$APACHE_PHASE4_ROGUE_TEST" != "1" ] || \
+          [ "$APACHE_PHASE4_ROGUE_EXPECT" != "deny" ] || \
+          [ "$APACHE_PHASE4_ROGUE_PHASE" != "p4" ]; }; then
+        fail "precommit rogue producer requires a Phase-4 deny test"
+    fi
     case "$APACHE_PHASE4_INTERNAL_REDIRECT_EXPECT" in
         bypass|abort|target_config_bypass|target_config_abort|uri_policy_bypass|uri_policy_abort|target_handler_abort) ;;
         *) fail "unsupported APACHE_PHASE4_INTERNAL_REDIRECT_EXPECT=$APACHE_PHASE4_INTERNAL_REDIRECT_EXPECT" ;;
@@ -2698,6 +2712,11 @@ write_phase4_terminal_test_support() {
     fi
     [ -f "$PHASE4_ROGUE_MODULE" ] || \
         not_executable "APXS did not produce the Phase-4 rogue test module"
+    if [ "$APACHE_PHASE4_ROGUE_PRECOMMIT" = "1" ]; then
+        phase4_rogue_handler=phase4-terminal-rogue-precommit
+    else
+        phase4_rogue_handler=phase4-terminal-rogue
+    fi
     printf '%s\n' 'phase4-rogue-allow-body' > \
         "$DOCROOT/__phase4_rogue_allow.txt"
     printf '%s' "$PHASE4_RESPONSE_BODY_MARKER" > \
@@ -2705,10 +2724,10 @@ write_phase4_terminal_test_support() {
     {
         printf 'LoadModule phase4_terminal_rogue_module "%s"\n' "$PHASE4_ROGUE_MODULE"
         printf '%s\n' '<Location "/__phase4_rogue">'
-        printf '%s\n' '    SetHandler phase4-terminal-rogue'
+        printf '    SetHandler %s\n' "$phase4_rogue_handler"
         printf '%s\n' "$APACHE_LOCATION_END"
         printf '%s\n' '<Location "/__phase4_rogue_header">'
-        printf '%s\n' '    SetHandler phase4-terminal-rogue'
+        printf '    SetHandler %s\n' "$phase4_rogue_handler"
         printf '%s\n' "$APACHE_LOCATION_END"
         if [ "$APACHE_PHASE4_FRAGMENTED_BUCKETS_TEST" = "1" ] || \
             [ "$APACHE_PHASE4_FRAGMENTED_BUCKET_BOUNDARY_TEST" = "1" ]; then

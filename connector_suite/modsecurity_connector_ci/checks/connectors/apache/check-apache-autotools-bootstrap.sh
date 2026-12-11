@@ -356,6 +356,9 @@ chmod 0644 "$RUNTIME_ROOT/conf/mime.types"
 printf 'Apache Autotools smoke control\n' > "$RUNTIME_ROOT/htdocs/index.html"
 chmod 0644 "$RUNTIME_ROOT/htdocs/index.html"
 mkdir -p "$RUNTIME_ROOT/htdocs${TXID_LENGTH_PREFIX%/}"
+# The private test umask must not prevent Apache's worker from reaching the
+# 127-byte allow control; the files below remain confined to this runtime.
+chmod 0755 "$RUNTIME_ROOT/htdocs${TXID_LENGTH_PREFIX%/}"
 printf '127-byte transaction id control\n' > "$RUNTIME_ROOT/htdocs$TXID_127_PATH"
 printf '128-byte transaction id must not reach handler\n' > "$RUNTIME_ROOT/htdocs$TXID_128_PATH"
 printf 'oversized transaction id must not reach handler\n' > "$RUNTIME_ROOT/htdocs$TXID_LONG_PATH"

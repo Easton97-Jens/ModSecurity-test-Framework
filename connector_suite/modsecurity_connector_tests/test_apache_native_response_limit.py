@@ -226,7 +226,10 @@ class ApacheNativeResponseLimitTests(unittest.TestCase):
             "#define ap_get_module_config(vector, module) (vector)",
             "#define ap_get_module_config(vector, module) ((void *)(vector))",
         )
-        for name in ("msc_append_request_body", "msc_append_response_body",
+        # This fixture supplies its own downstream implementation below,
+        # which counts real APR buckets instead of the sink fixture's
+        # fail-fast unhosted transport boundary.
+        for name in ("ap_pass_brigade", "msc_append_request_body", "msc_append_response_body",
                      "msc_apache_contract_begin", "msc_apache_contract_complete", "msc_apache_contract_record_body",
                      "msc_add_response_header", "msc_process_response_headers",
                      "msc_process_request_body", "msc_process_response_body",
@@ -267,7 +270,7 @@ class ApacheNativeResponseLimitTests(unittest.TestCase):
         # Preserve the demonstrated former behavior as an executable negative
         # control, without changing the native engine or the surrounding callers.
         start = fixture.index("    /* Native Reject is a terminal inspection failure")
-        end = fixture.index("    if (conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF)", start)
+        end = fixture.index("    if (msc_config_effective_phase4_mode(&conf->common_config) ==", start)
         negative_fixture = fixture[:start] + fixture[end:]
         # Recreate the former Safe downgrade by removing both independent
         # native-error guards; the production fixture retains both guards.
