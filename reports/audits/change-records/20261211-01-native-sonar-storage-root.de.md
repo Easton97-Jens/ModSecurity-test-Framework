@@ -104,6 +104,8 @@ Run-Root `fw-f3-sonar-pin-20261211` außerhalb des Repositorys.
 | Parent `run-active-tests.py --check` und `--group inventory --group supply-chain --group common --group protocol` auf der Parent-Änderung mit Gitlink `02db2e5f` | 0 | Inventar gültig; 23 von 23 Ausführungen bestanden (Parent `2e036865`) | `logs/pa-final-*.log` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Aktuell nach `--apply` und Neuerzeugung | `logs/fw-*.log` |
 | Gepinntes Ruff 0.17.4 `check --select F821,F823 .`; `check-unused-imports.py` | 0 | Kein Fund; 1.592 erfasst, keiner neu | `logs/ruff-f821.log`, `logs/unused-imports.log` |
+| Framework-PR-CI und SonarQube Cloud auf `b86a6b32` | – | 16 Checks: 13 bestanden, 3 Advisory-Jobs übersprungen, keiner gescheitert; Quality Gate OK, 0 Issues, 0 Hotspots | GitHub, SonarQube Cloud |
+| Parent-PR #518 CI und SonarQube Cloud auf `2e036865` | – | 58 Checks: 53 bestanden (alle 12 Native-Security-Jobs, Sonar C++17/20/23), 5 übersprungen, keiner gescheitert; Quality Gate OK, 0 Issues, 0 Hotspots | GitHub, SonarQube Cloud |
 
 ## Sicherheitsauswirkung
 
