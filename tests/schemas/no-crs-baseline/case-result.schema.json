@@ -70,6 +70,8 @@
     "content_type_scope": {"type": ["string", "null"], "enum": ["in_scope", "out_of_scope", "missing", null]},
     "body_limit_outcome": {"type": ["string", "null"], "enum": ["at_limit", "over_limit", "process_partial", "reject", null]},
     "marker_split_across_chunks": {"type": ["boolean", "null"]},
+    "body_bytes_seen": {"type": "integer", "minimum": 0},
+    "body_bytes_inspected": {"type": "integer", "minimum": 0},
     "end_of_stream_evaluation": {"type": ["boolean", "null"]},
     "no_full_response_buffering": {"type": ["boolean", "null"]},
     "first_byte_before_response_end": {"type": ["boolean", "null"]},

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8799e64331d1f034b24c0c3674af08ad42d2a53d45a9794fe4a47ce7b01210bf",
+  "inventory_sha256": "1d528be5cdf71b0f97b46a7ed6130a0c9f93cbdf06a1f49b075a540e8b5926b7",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9269,
+  "on_demand_definition_count": 9276,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5335,6 +5335,21 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase1_lifecycle.py",
       "source_sha256": "64af26f2e0110d07b475e040e8b910b132a90b8f75b42f3c804f3fa9024422c8"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_valid_split_keeps_original_event",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_absent_counter_is_an_evidence_failure",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_present_invalid_counter_is_evidence_failure",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_missing_counter_does_not_hide_wrong_native_body_size",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_shorter_predicate_cannot_attest_inspection",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_rules_from_a_different_runtime_are_rejected",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_duplicate_completion_is_rejected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
+      "source_sha256": "1fa687407a505c163d6b870a100178eb5a27ac908b85549d519520640cbdb0c4"
     },
     {
       "contains_selected_definitions": [],
