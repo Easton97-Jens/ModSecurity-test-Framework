@@ -564,6 +564,179 @@ def validate_native_h1_allow_client(
     )
 
 
+
+
+def collector_optional_revisions(record: Mapping[str, Any], expected_pins: Mapping[str, str]) -> None:
+    # These aliases are not mandatory producer fields. A present alias must not
+    # contradict the independently selected revisions.
+    aliases = {
+        "source_revision": "parent_sha", "connector_commit": "parent_sha",
+        "framework_revision": "framework_sha", "framework_commit": "framework_sha",
+    }
+    if any(name in record and record[name] != expected_pins[pin] for name, pin in aliases.items()):
+        raise ClosureError("collector optional source revision contradicts selected pins")
+
+
+def collector_events(root: Path, reference: Mapping[str, Any], run_id: str,
+                     source: Mapping[str, Any], expected_pins: Mapping[str, str]) -> set[str]:
+    raw = read_artifact_bytes(root, reference["path"], reference["sha256"])
+    lines = raw.splitlines()
+    count = source.get("event_records")
+    if (not lines or len(lines) > 8192 or type(count) is not int or count != len(lines)):
+        raise ClosureError("collector event count differs")
+    # Reuse the producer's reviewed privacy contract from this checkout.
+    # The source-owned path cannot be supplied by a receipt or artifact.
+    producer_contract = runpy.run_path(str(Path(__file__).with_name(
+        "collect-no-crs-source.py",
+    )))
+    privacy_check = producer_contract["event_record_violation"]
+    project_event = producer_contract["sanitized_event"]
+    transactions: set[str] = set()
+    records: set[str] = set()
+    terminals: dict[str, int] = {}
+    for line in lines:
+        record = cleanup_event(line, run_id)
+        collector_optional_revisions(record, expected_pins)
+        if privacy_check(record, "collector-event") is not None:
+            raise ClosureError("collector event violates producer privacy contract")
+        fingerprint = json.dumps(record, sort_keys=True, separators=(",", ":"))
+        projected = json.dumps(project_event(dict(record)), sort_keys=True, separators=(",", ":"))
+        if fingerprint != projected:
+            raise ClosureError("collector event differs from canonical sanitized projection")
+        if fingerprint in records:
+            raise ClosureError("collector contains a duplicate event")
+        records.add(fingerprint)
+        event = record.get("event")
+        if not isinstance(event, str) or not TOKEN.fullmatch(event):
+            raise ClosureError("collector event kind must be bounded")
+        transaction = record["transaction_id"]
+        transactions.add(transaction)
+        if event == "transaction_cleanup":
+            terminals[transaction] = terminals.get(transaction, 0) + 1
+    if set(terminals) != transactions or any(count != 1 for count in terminals.values()):
+        raise ClosureError("collector transaction terminal inventory differs")
+    declared = source.get("transaction_ids")
+    if (not isinstance(declared, list) or not declared or len(declared) > 1024
+            or any(not isinstance(item, str) or not TOKEN.fullmatch(item) for item in declared)
+            or len(declared) != len(set(declared)) or set(declared) != transactions):
+        raise ClosureError("collector transaction inventory differs")
+    return transactions
+
+
+
+def collector_case_inventory(source: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    cases = source.get("cases")
+    if not isinstance(cases, list) or not cases or len(cases) > 4096:
+        raise ClosureError("collector source cases must be nonempty and bounded")
+    result: dict[str, Mapping[str, Any]] = {}
+    for case in cases:
+        case = require_object(case, "collector source case")
+        case_id = case.get("case_id")
+        if not isinstance(case_id, str) or not TOKEN.fullmatch(case_id) or case_id in result:
+            raise ClosureError("collector source case identity is missing or duplicated")
+        if case.get("status") != "PASS" or case.get("live_executed") is not True:
+            raise ClosureError("collector source case contains a failed or unexecuted outcome")
+        result[case_id] = case
+    return result
+
+
+def collector_case_observation(case: Mapping[str, Any], observation: Mapping[str, Any]) -> None:
+    for name in ("actual_status", "status", "live_executed", "run_id", "source_revision",
+                 "request_id", "transaction_id"):
+        if type(case.get(name)) is not type(observation.get(name)) or case.get(name) != observation.get(name):
+            raise ClosureError("collector source case contradicts its observation")
+    status = observation.get("actual_status")
+    if type(status) is not int or not 100 <= status <= 599:
+        raise ClosureError("collector HTTP observation status must be an integer")
+    if observation.get("status") != "PASS":
+        raise ClosureError("collector observation contains a failed outcome")
+
+
+
+def collector_source_case_roles(cases: Mapping[str, Mapping[str, Any]], observed: set[str]) -> None:
+    derived = {
+        "phase4_rule_observed", "phase4_end_of_stream_evaluation",
+        "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering",
+    }
+    http_cases: set[str] = set()
+    for case_id, case in cases.items():
+        request = case.get("request_id")
+        transaction = case.get("transaction_id")
+        if request is not None or transaction is not None:
+            if (not isinstance(request, str) or not TOKEN.fullmatch(request)
+                    or not isinstance(transaction, str) or not TOKEN.fullmatch(transaction)
+                    or case.get("promotion_allowed") is not True):
+                raise ClosureError("collector HTTP source case identity or promotion differs")
+            http_cases.add(case_id)
+        elif case_id not in derived or case.get("promotion_allowed") is not False:
+            raise ClosureError("collector derived source case is not a reviewed non-HTTP summary")
+    if http_cases != observed:
+        raise ClosureError("collector HTTP source case has no unique observation and manifest entry")
+
+
+def collector_observations(source: Mapping[str, Any], manifest: Mapping[str, Any],
+                           run_id: str, expected_pins: Mapping[str, str],
+                           transactions: set[str]) -> None:
+    # The client adapter already checks count, unique request/transaction IDs and
+    # the selected allow outcome. This adds collection-wide identity consistency.
+    observations = source["executed_request_observations"]
+    digest = hashlib.sha256(json.dumps(
+        observations, sort_keys=True, separators=(",", ":"),
+    ).encode()).hexdigest()
+    if source.get("executed_request_observations_sha256") != digest:
+        raise ClosureError("collector observation digest differs")
+    expected = {
+        "run_id": run_id, "source_revision": expected_pins["parent_sha"],
+        "integration_mode": "native-traefik-middleware",
+        "evidence_type": "traefik_http_client_probe", "live_executed": True,
+    }
+    case_ids: set[str] = set()
+    cases = collector_case_inventory(source)
+    for case in cases.values():
+        collector_optional_revisions(case, expected_pins)
+        if "run_id" in case and case["run_id"] != run_id:
+            raise ClosureError("collector source case run identity differs")
+    for observation in observations:
+        case_id = observation.get("case_id")
+        if not isinstance(case_id, str) or not TOKEN.fullmatch(case_id) or case_id in case_ids:
+            raise ClosureError("collector observation case is missing or duplicated")
+        case_ids.add(case_id)
+        if case_id not in cases:
+            raise ClosureError("collector observation has no source case")
+        if any(type(observation.get(name)) is not type(value) or observation[name] != value
+               for name, value in expected.items()):
+            raise ClosureError("collector observation provenance differs")
+        collector_case_observation(cases[case_id], observation)
+        if observation["transaction_id"] not in transactions:
+            raise ClosureError("collector observation transaction has no events")
+    if case_ids != set(manifest["cases"]):
+        raise ClosureError("collector selected case inventory differs")
+    collector_source_case_roles(cases, case_ids)
+
+
+def validate_native_h1_allow_collector(
+        root: Path, artifacts: Mapping[str, Any], row: Mapping[str, Any],
+        expected_pins: Mapping[str, str], obligation: Mapping[str, Any]) -> None:
+    """Check collection integrity for the narrow Safe H1 allow obligation.
+
+    This reconciles actual producer bytes and inventories. It does not attest
+    other cases' runtime semantics or process, socket, wire or config behavior.
+    """
+    validate_native_h1_allow_client(root, artifacts, row, expected_pins, obligation)
+    reference = artifacts["manifest"]
+    manifest = read_artifact(root, reference["path"], reference["sha256"])
+    source_ref = manifest_artifact(root, manifest, "source_result_0")
+    event_ref = manifest_artifact(root, manifest, "events")
+    source = read_artifact(root, source_ref["path"], source_ref["sha256"])
+    if (source.get("event_metadata_verified") is not True
+            or source.get("event_validation_errors") != []
+            or source.get("forbidden_event_keys") != []):
+        raise ClosureError("collector metadata validation is incomplete")
+    collector_optional_revisions(source, expected_pins)
+    transactions = collector_events(root, event_ref, row["run_id"], source, expected_pins)
+    collector_observations(source, manifest, row["run_id"], expected_pins, transactions)
+
+
 def validate_obligation_mapping(row: Mapping[str, Any]) -> None:
     if row.get("mapping_state") not in ("reviewed", "unresolved"):
         raise ClosureError("invalid producer mapping state")
@@ -621,6 +794,12 @@ def validate_receipt(receipt: Mapping[str, Any], row: Mapping[str, Any], kind: s
     if artifact_receipt and kind == "client":
         validate_native_h1_allow_client(
             root, require_object(receipt["artifacts"], "client artifacts"), row,
+            expected_pins, obligation,
+        )
+        return
+    if artifact_receipt and kind == "collector":
+        validate_native_h1_allow_collector(
+            root, require_object(receipt["artifacts"], "collector artifacts"), row,
             expected_pins, obligation,
         )
         return

@@ -469,6 +469,302 @@ class Chat07ClosureTest(unittest.TestCase):
         with self.assertRaisesRegex(closure.ClosureError, "independent artifact validation"):
             self.validate_client_receipt(receipt)
 
+    def collector_fixture(self) -> dict:
+        receipt = self.write_client_artifacts()
+        receipt["kind"] = "collector"
+        source = json.loads((self.root / "source.json").read_bytes())
+        source.update(event_records=5, transaction_ids=["native-allow"],
+                      event_metadata_verified=True, event_validation_errors=[], forbidden_event_keys=[])
+        self.rebind_collector(receipt, source)
+        return receipt
+
+    def rebind_collector(self, receipt: dict, source: dict, *, observation_digest: bool = True) -> None:
+        if observation_digest:
+            source["executed_request_observations_sha256"] = hashlib.sha256(json.dumps(
+                source["executed_request_observations"], sort_keys=True, separators=(",", ":"),
+            ).encode()).hexdigest()
+        raw = json.dumps(source).encode()
+        (self.root / "source.json").write_bytes(raw)
+        manifest = json.loads((self.root / "manifest.json").read_bytes())
+        manifest["artifacts"]["source_result_0"]["sha256"] = hashlib.sha256(raw).hexdigest()
+        events = (self.root / "native-events.jsonl").read_bytes()
+        manifest["artifacts"]["events"]["sha256"] = hashlib.sha256(events).hexdigest()
+        raw = json.dumps(manifest).encode()
+        (self.root / "manifest.json").write_bytes(raw)
+        receipt["artifacts"]["manifest"]["sha256"] = hashlib.sha256(raw).hexdigest()
+
+    def test_collector_checks_actual_bytes_without_promoting_full_bundle(self) -> None:
+        receipt = self.collector_fixture()
+        self.validate_client_receipt(receipt)
+        self.assertEqual(self.result()["status"], "BLOCKED")
+        (self.root / "source.json").write_bytes(b"{}")
+        with self.assertRaisesRegex(closure.ClosureError, "SHA-256"):
+            self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_rebound_source_inventory_contradictions(self) -> None:
+        changes = (
+            ("event_records", 4), ("event_records", True),
+            ("transaction_ids", []), ("transaction_ids", ["foreign"]),
+            ("transaction_ids", ["native-allow", "native-allow"]),
+            ("event_metadata_verified", 1), ("event_validation_errors", ["bad"]),
+            ("forbidden_event_keys", ["body"]),
+        )
+        for name, value in changes:
+            with self.subTest(field=name, value=value):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                source[name] = value
+                self.rebind_collector(receipt, source)
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+        receipt = self.collector_fixture()
+        source = json.loads((self.root / "source.json").read_bytes())
+        source["executed_request_observations_sha256"] = "e" * 64
+        self.rebind_collector(receipt, source, observation_digest=False)
+        with self.assertRaisesRegex(closure.ClosureError, "observation digest"):
+            self.validate_client_receipt(receipt)
+
+    def assert_collector_client_chain_valid(self, receipt: dict) -> None:
+        closure.validate_native_h1_allow_client(
+            self.root, receipt["artifacts"], self.row, self.pins, self.obligation,
+        )
+
+    def collected_client_events(self) -> list[dict]:
+        # Preserve the selected client's complete phase/terminal outcome fields.
+        return [json.loads(line) for line in (self.root / "native-events.jsonl").read_bytes().splitlines()]
+
+    def test_collector_rejects_cross_run_and_duplicate_unselected_observations(self) -> None:
+        expected_errors = {
+            "cross_run": "collector observation provenance differs",
+            "cross_revision": "collector observation provenance differs",
+            "duplicate_case": "collector observation case is missing or duplicated",
+            "unselected_case": "collector selected case inventory differs",
+            "no_events": "collector observation transaction has no events",
+        }
+        for variant, error in expected_errors.items():
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                events = self.collected_client_events()
+                source = json.loads((self.root / "source.json").read_bytes())
+                extra = copy.deepcopy(source["executed_request_observations"][0])
+                extra.update(case_id="another-case", request_id="extra", transaction_id="extra")
+                if variant == "cross_run":
+                    extra["run_id"] = "other-run"
+                elif variant == "cross_revision":
+                    extra["source_revision"] = "e" * 40
+                elif variant == "no_events":
+                    extra["transaction_id"] = "missing"
+                source["executed_request_observations"].append(extra)
+                source["cases"].append({
+                    **copy.deepcopy(extra), "promotion_allowed": True,
+                    "run_id": self.row["run_id"], "source_revision": self.pins["parent_sha"],
+                })
+                manifest = json.loads((self.root / "manifest.json").read_bytes())
+                if variant != "unselected_case":
+                    manifest["cases"].append("another-case")
+                (self.root / "manifest.json").write_text(json.dumps(manifest))
+                events += [{**event, "transaction_id": "extra"} for event in copy.deepcopy(events)]
+                transactions = ["native-allow", "extra"]
+                if variant == "duplicate_case":
+                    duplicate = {**extra, "request_id": "extra2", "transaction_id": "extra2"}
+                    source["executed_request_observations"].append(duplicate)
+                    events += [{**event, "transaction_id": "extra2"} for event in events[:5]]
+                    transactions.append("extra2")
+                self.write_cleanup_events(events)
+                source.update(executed_request_count=len(source["executed_request_observations"]),
+                              event_records=len(events), transaction_ids=transactions)
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, error):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_rebound_unselected_case_contradictions(self) -> None:
+        expected_errors = {
+            "missing": "collector observation has no source case",
+            "duplicate": "collector source case identity is missing or duplicated",
+            "cross_transaction": "collector source case contradicts its observation",
+            "http_status": "collector source case contradicts its observation",
+            "failed": "collector source case contains a failed or unexecuted outcome",
+        }
+        for variant, error in expected_errors.items():
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                events = self.collected_client_events()
+                source = json.loads((self.root / "source.json").read_bytes())
+                extra = copy.deepcopy(source["executed_request_observations"][0])
+                extra.update(case_id="another-case", request_id="extra", transaction_id="extra")
+                source["executed_request_observations"].append(extra)
+                source["executed_request_count"] = 2
+                case = {**copy.deepcopy(extra), "promotion_allowed": True}
+                if variant == "cross_transaction":
+                    case["transaction_id"] = "foreign"
+                elif variant == "http_status":
+                    case["actual_status"] = 403
+                elif variant == "failed":
+                    case["status"] = "FAIL"
+                if variant != "missing":
+                    source["cases"].append(case)
+                if variant == "duplicate":
+                    source["cases"].append(copy.deepcopy(case))
+                events += [{**event, "transaction_id": "extra"} for event in copy.deepcopy(events)]
+                self.write_cleanup_events(events)
+                source.update(event_records=len(events), transaction_ids=["native-allow", "extra"])
+                manifest = json.loads((self.root / "manifest.json").read_bytes())
+                manifest["cases"].append("another-case")
+                (self.root / "manifest.json").write_text(json.dumps(manifest))
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, error):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_duplicate_and_cross_run_events_after_rebinding(self) -> None:
+        expected_errors = {
+            "duplicate": "collector contains a duplicate event",
+            "cross_run": "cleanup event run or Native integration differs",
+            "missing_terminal": "collector transaction terminal inventory differs",
+        }
+        for variant, error in expected_errors.items():
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                events = self.collected_client_events()
+                source = json.loads((self.root / "source.json").read_bytes())
+                extra = {**events[-1], "transaction_id": "extra"}
+                events.append(extra)
+                if variant == "duplicate":
+                    events.append(copy.deepcopy(extra))
+                elif variant == "cross_run":
+                    extra["run_id"] = "foreign-run"
+                else:
+                    extra["event"] = "phase_complete"
+                    extra["phase"] = 1
+                self.write_cleanup_events(events)
+                source.update(event_records=len(events), transaction_ids=["native-allow", "extra"])
+                self.rebind_collector(receipt, source)
+                # Cross-run events intentionally fail the shared identity gate.
+                # Other mutations must pass client validation and reach collector.
+                if variant != "cross_run":
+                    self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, error):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_failed_unobserved_source_case(self) -> None:
+        receipt = self.collector_fixture()
+        source = json.loads((self.root / "source.json").read_bytes())
+        source["cases"].append({"case_id": "unobserved-failure", "status": "FAIL", "live_executed": True})
+        self.rebind_collector(receipt, source)
+        self.assert_collector_client_chain_valid(receipt)
+        with self.assertRaisesRegex(closure.ClosureError, "collector source case contains a failed"):
+            self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_optional_revision_contradictions(self) -> None:
+        for variant in ("source", "event"):
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                if variant == "source":
+                    source["framework_commit"] = "e" * 40
+                else:
+                    events = self.collected_client_events()
+                    events[0]["source_revision"] = "e" * 40
+                    self.write_cleanup_events(events)
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, "collector optional source revision"):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_rechecks_producer_event_privacy(self) -> None:
+        for variant in ("unapproved_body", "forbidden_nested", "normalized_forbidden"):
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                events = self.collected_client_events()
+                if variant == "unapproved_body":
+                    events[0]["body"] = "payload"
+                elif variant == "forbidden_nested":
+                    events[0]["decision"] = {"response_body": "payload"}
+                else:
+                    events[0][" Body-Payload "] = "payload"
+                self.write_cleanup_events(events)
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, "collector event violates producer privacy"):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_rejects_unobserved_http_source_row_with_rebound_hashes(self) -> None:
+        receipt = self.collector_fixture()
+        source = json.loads((self.root / "source.json").read_bytes())
+        extra = {**copy.deepcopy(source["cases"][0]), "case_id": "unobserved-http",
+                 "request_id": "unobserved-http", "transaction_id": "unobserved-http"}
+        source["cases"].append(extra)
+        self.rebind_collector(receipt, source)
+        self.assert_collector_client_chain_valid(receipt)
+        with self.assertRaisesRegex(closure.ClosureError, "collector HTTP source case has no unique observation"):
+            self.validate_client_receipt(receipt)
+
+    def test_collector_accepts_nonpromoted_derived_summaries_and_rejects_http_disguise(self) -> None:
+        derived_ids = ("phase4_rule_observed", "phase4_end_of_stream_evaluation",
+                       "phase4_first_byte_before_response_end", "phase4_no_full_response_buffering")
+        for variant in ("valid", "promoted", "request_only", "transaction_only", "unknown"):
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                summaries = [{"case_id": name, "status": "PASS", "live_executed": True,
+                              "actual_status": 200, "promotion_allowed": False,
+                              "observed_rule_ids": [1100301]} for name in derived_ids]
+                if variant == "promoted":
+                    summaries[0]["promotion_allowed"] = True
+                elif variant == "request_only":
+                    summaries[0]["request_id"] = "disguised-http"
+                elif variant == "transaction_only":
+                    summaries[0]["transaction_id"] = "disguised-http"
+                elif variant == "unknown":
+                    summaries[0]["case_id"] = "unreviewed-summary"
+                source["cases"].extend(summaries)
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                if variant == "valid":
+                    self.validate_client_receipt(receipt)
+                else:
+                    with self.assertRaisesRegex(closure.ClosureError, "collector (?:HTTP|derived) source case"):
+                        self.validate_client_receipt(receipt)
+
+    def test_collector_requires_exact_canonical_event_projection(self) -> None:
+        for variant in ("message", "uri", "nested_message", "coerced_scalar"):
+            with self.subTest(variant=variant):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                events = self.collected_client_events()
+                extra = {**events[-1], "transaction_id": "extra"}
+                if variant == "message":
+                    extra["message"] = "payload"
+                elif variant == "uri":
+                    extra["uri"] = "/private-payload"
+                elif variant == "nested_message":
+                    extra["decision"] = {"message": "payload"}
+                else:
+                    extra["body_bytes_seen"] = "0"
+                events.append(extra)
+                self.write_cleanup_events(events)
+                source.update(event_records=len(events), transaction_ids=["native-allow", "extra"])
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, "canonical sanitized projection"):
+                    self.validate_client_receipt(receipt)
+
+    def test_collector_checks_optional_identity_on_derived_source_rows(self) -> None:
+        for name, value in (("run_id", "foreign-run"), ("source_revision", "e" * 40),
+                            ("framework_revision", "e" * 40)):
+            with self.subTest(field=name):
+                receipt = self.collector_fixture()
+                source = json.loads((self.root / "source.json").read_bytes())
+                source["cases"].append({"case_id": "phase4_rule_observed", "status": "PASS",
+                                        "live_executed": True, "promotion_allowed": False,
+                                        "actual_status": 200, name: value})
+                self.rebind_collector(receipt, source)
+                self.assert_collector_client_chain_valid(receipt)
+                with self.assertRaisesRegex(closure.ClosureError, "collector (?:optional source revision|source case run identity)"):
+                    self.validate_client_receipt(receipt)
+
     def test_normal_native_transaction_cleanup_checks_actual_event_bytes(self) -> None:
         reference = self.write_cleanup_events(self.cleanup_events())
         closure.validate_native_h1_normal_transaction_cleanup(
