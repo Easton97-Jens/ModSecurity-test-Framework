@@ -54,6 +54,7 @@ COMPANION_INTERVENTION = "response-companion phase-4 intervention;"
 COMPANION_BODY_LIMIT_INTERVENTION = "response-companion phase-4 native body-limit intervention;"
 LATE_INTERVENTION = "response-body late intervention observed;"
 FAIL_CLOSED_POSTCOMMIT = "fail-closed postcommit"
+OWNER_EOS_PREFIX = "spop-h2-test: event=owner_eos "
 LEAVES = frozenset(("request-0.bin", "request-1.bin", "response-0.bin", "response-1.bin",
                     CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, DECISION_FILE,
                     UPSTREAM_FILE, CLEANUP_FILE, ROLES_FILE, RULES_FILE, SPOE_FILE,
@@ -431,7 +432,7 @@ def validate_terminal_intervention(case, selected, native, agent, decisions):
         expected.add((target, "4", "1100301", "403", "1"))
     else:
         expected.add((target, "4", "0", "403", "1"))
-    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == len(expected)
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == len(expected)
             and set(eos) == expected, "foreign/duplicate original terminal EOS decision")
 
 
@@ -470,7 +471,7 @@ def validate_intervention(case, selected, native, agent, decisions):
     expected_eos = {(followup, "4", "0", "200", "0")}
     if case in STREAMING_CASES:
         expected_eos.add((target, "4", "1100301", "403", "1"))
-    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == len(expected_eos)
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == len(expected_eos)
             and set(eos) == expected_eos, "foreign/duplicate original EOS decision")
 
 
@@ -785,7 +786,7 @@ def _request_owner_witnesses(selected, native, agent):
             and native_cleanup[1].end() < detached[1].start(),
             "foreign/contradictory early-denial context detach")
     eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d)+) rule_id=((?a:\d)+) status=((?a:\d)+) disruptive=([01])(?=\r?\n|$)", agent)
-    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == 1
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == 1
             and eos == [(followup, "4", "0", "200", "0")],
             "foreign/duplicate original followup EOS")
 

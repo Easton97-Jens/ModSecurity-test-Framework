@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "60a44af6338edb88c3ae71314bc61bac215265441d4580dce85e08392a8c6949",
+  "inventory_sha256": "25c44fc02ae68ca3f62ef7e8f552fef42b8b94416da46f5609b0c556fa86f647",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9293,
+  "on_demand_definition_count": 9313,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14900,6 +14900,13 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_nginx_native_operation_bundle.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_three_original_p4_envelopes_survive_alias_resolution",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_target_pass_cannot_replace_failed_independent_alias",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_foreign_target_envelope_remains_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_invalid_native_alias_envelope_is_preserved_for_strict_rejection",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_native_target_cannot_supply_a_missing_alias_invocation",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_native_alias_cannot_seed_a_missing_target_invocation",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeAliasIdentityTests.test_unbound_legacy_alias_fallback_is_preserved",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.SecureBundleFileTests.test_exact_owned_regular_bytes",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.SecureBundleFileTests.test_traversal_absolute_and_empty_paths_fail",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.SecureBundleFileTests.test_final_and_directory_symlinks_fail",
@@ -14930,7 +14937,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_bundle.NativeBundleRouterTests.test_early_mapping_and_begin_bridges_require_real_scoped_source_facts"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_operation_bundle.py",
-      "source_sha256": "f14f8f9906a29112bdb6919efb491ac65d17635ff27e64fce0f0571dc90da1b9"
+      "source_sha256": "facb277b889d0a953575a42ea9dedf3bc3db4df9d4a083854933e53d70a7cf44"
     },
     {
       "contains_selected_definitions": [],
@@ -14967,10 +14974,12 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_explicit_overrides_immutable_and_generic_case_not_migrated",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_receipt_measurements_never_become_native_event_keys_or_payload",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_counterfactual_terminal_cleanup_and_deny_contradictions_fail",
-        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_finish_budget_wire_distinction_and_raw_framing_measurements"
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_finish_budget_wire_distinction_and_raw_framing_measurements",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_transport_origins_name_original_records_and_lines",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_native_operation_projection.NativeProjectionTests.test_transport_semantics_keep_measured_phase_separate_from_cleanup"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_operation_projection.py",
-      "source_sha256": "8a5a22a1049dd388adbc93cbead9f76b3f6b66f5bedb16c09764ae4cda73b783"
+      "source_sha256": "f6ba274f3ecb8583272d086168108bf4acc7f7a7d8311e5543a0d61328a19aff"
     },
     {
       "contains_selected_definitions": [],
@@ -15291,10 +15300,21 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_rejects_duplicate_lifecycle_finish_in_diagnostic_sidecar",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_rejects_unbound_stream_reset",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_event_error_groups_preserve_canonical_order",
-        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_invalid_required_counter_still_short_circuits_bound_checks"
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_invalid_required_counter_still_short_circuits_bound_checks",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_closed_native_contract_is_independently_reopened",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_canonical_null_protocol_fields_reopen_as_absent_invocation_fields",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_claimed_receipt_does_not_hide_reopened_contract_failure",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_authority_failure_is_not_an_exemption",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_nonclosed_case_keeps_generic_checks",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_wrong_operation_and_missing_or_duplicate_release_fail",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_foreign_original_event_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_missing_duplicate_or_modified_canonical_target_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_receipt_only_case_needs_no_synthetic_global_event",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_native_event_after_cleanup_is_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_competing_native_sidecar_claim_is_rejected"
       ],
       "source": "framework/tests/no_crs/test_transport_hardening_evidence.py",
-      "source_sha256": "4fb5295c1049935d188956e5c220d56a8ce2eb3354ff74f33e90b1ed89b7843a"
+      "source_sha256": "38dc5458d2e69df6112598790c731b9a072b391e7b0a9437f7066454a70f78e5"
     },
     {
       "contains_selected_definitions": [],

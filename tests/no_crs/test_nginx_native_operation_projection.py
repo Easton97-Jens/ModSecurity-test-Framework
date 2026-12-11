@@ -242,5 +242,50 @@ class NativeProjectionTests(unittest.TestCase):
         self.assertNotIn("framing", value["observed_event_fields"])
 
 
+    def test_transport_origins_name_original_records_and_lines(self):
+        from modsecurity_test_framework.runners import nginx_native_transport_evidence as transport
+        target = {"uri": "/unit-target"}
+        host = {"uri": "/unit-target", "status": 200}
+        control = {"uri": "/unit-control", "status": 200}
+        origins = [{"uri": "/unit-control", "action": "request_received"},
+                   {"uri": "/unit-target", "action": "close_incomplete_body"}]
+        access_lines = [json.dumps(control).encode(), json.dumps(host).encode()]
+        error_lines = [b"unrelated diagnostic", b"/unit-target upstream timed out"]
+        raw = {"client-observations.json": json.dumps({"target": target}).encode(),
+               "origin-observations.json": json.dumps(origins).encode(),
+               "native-access.jsonl": b"\n".join(access_lines) + b"\n",
+               "nginx-error.log": b"\n".join(error_lines) + b"\n"}
+        values = transport.observation_origins(raw, target, origins, [control, host], host, "upstream timed out")
+        self.assertEqual([value["source_pointer"] for value in values],
+                         ["/target", "/1/action", "/lines/1/status", "/lines/1"])
+        for value in values:
+            self.assertRegex(value["source_pointer"], r"^/[A-Za-z0-9_/-]+$")
+            self.assertEqual(value["artifact_sha256"], bundle.digest(raw[value["artifact"]]))
+        self.assertEqual(values[2]["line_sha256"], bundle.digest(access_lines[1]))
+        self.assertEqual(values[3]["line_sha256"], bundle.digest(error_lines[1]))
+        # Request-body interruptions never invent a target origin or diagnostic.
+        values = transport.observation_origins(raw, target, [], [control, host], host, None)
+        self.assertEqual([value["artifact"] for value in values],
+                         ["client-observations.json", "native-access.jsonl"])
+
+    def test_transport_semantics_keep_measured_phase_separate_from_cleanup(self):
+        from modsecurity_test_framework.runners import nginx_native_operation_contract as contract
+        case, proof = self.fixture("client_idle_timeout")
+        event = proof["events"][0]
+        event["requested_action"] = "allow"
+        proof["raw_artifacts"]["main"]["phase1-events.jsonl"] = json.dumps(event).encode() + b"\n"
+        origin = {"kind": "host_observation", "invocation": "main", "artifact": "client-observations.json",
+                  "artifact_sha256": bundle.digest(b"{}"), "source_pointer": "/target"}
+        proof.update(transport_phase="request_body", transport_fields={"transport_result": ["timeout"]},
+                     transport_origins={"transport_result": [origin]}, response_complete=False,
+                     native_release_count=1)
+        result = projection.project_native_operation(case, proof)
+        value = contract.derive_transport_contract(result, proof, {"phase": 5})
+        self.assertEqual(value["semanticValues"]["transport_phase"], "request_body")
+        self.assertEqual(value["semanticValues"]["phase"], 5)
+        self.assertEqual(value["semantic_native_event"]["phase"], "logging")
+        self.assertFalse(value["semanticValues"]["response_complete"])
+
+
 if __name__ == "__main__":
     unittest.main()
