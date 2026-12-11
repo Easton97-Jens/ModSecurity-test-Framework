@@ -8,8 +8,8 @@
 | --- | --- |
 | Change-ID | CR-20261211-apache-precommit-terminal-regression |
 | UTC-Datum | 2026-12-11; Validierung läuft |
-| Framework-Basisrevision | `583545b2aed3ca0fdf8f75843f729b5b640eaf03` |
-| Issue oder Pull Request | Aufgabenbranch; Pull-Request-Referenz steht aus |
+| Framework-Basisrevision | `2dd0f9498c9bcd31431f84bd4a6e7d180d317527` |
+| Issue oder Pull Request | [PR #256](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/256) |
 
 ## Motivation und Problemstellung
 
@@ -35,6 +35,8 @@ Native Test-Fixtures werden an das aktuelle Parent-Wiring angepasst: Die Event-S
 
 Der EN/DE-Konfigurationsreferenzgenerator wird aktualisiert; Inventarbindungen und Testauswahlarchiv werden aus ihren Quellverträgen neu erzeugt.
 
+Die Auditprüfung des Smoke-Harness bindet die Rogue-Anfrage an den tatsächlichen Fixture-Pfad `/__phase4_rogue`. Der offizielle Generator für die Unused-Import-Baseline entfernt genau zwei veraltete F401-Einträge für `test_root` aus den Cleanup-Fixtures. Prüfkriterien und Validatoren bleiben erhalten.
+
 Die von der vorgeschriebenen Suite aufgedeckten gemeinsamen nativen Fixtures werden korrigiert: Transportpfade verwenden eine kurze private externe Speicherwurzel und weisen Pfadabschneidung ausdrücklich zurück. Die Envoy-Profil-Fixture wird an die aktuelle Fähigkeitsdeklaration angepasst: Sie prüft erfolgreiche Zulassung für das unterstützte Profil und behält die Ablehnung bei deaktivierter Postcommit-Fähigkeit.
 
 ## Geänderte Dateien und Tests
@@ -47,11 +49,12 @@ Die von der vorgeschriebenen Suite aufgedeckten gemeinsamen nativen Fixtures wer
 - `connector_suite/modsecurity_connector_ci/checks/documentation/connector_config_reference.py`: aktuelle EN/DE-Semantik terminaler Brigaden.
 - `connector_suite/config/testing/active-cases.json` und `connector_suite/reports/testing/test-selection-archive.generated.json`: Aktualisierung generierter Metadaten.
 - `connector_suite/modsecurity_connector_tests/response_companion_transport_test.c` und `transaction_phase_runtime_companion_test.c`: kurze Transportpfade mit Zurückweisung abgeschnittener Pfade, aktuelle positive Envoy-Zulassung und negative Prüfungen bei deaktivierter Fähigkeit.
+- `ci/checks/analysis/unused-imports.baseline.json`: genau zwei veraltete F401-Einträge durch den offiziellen Generator entfernt.
 - Dieses EN/DE-Change-Record-Paar.
 
 ## Befehle und Ergebnisse
 
-Dies sind vom koordinierenden Agenten gemeldete beobachtete Ergebnisse des Aufgabenlaufs. Die Evidenz gehört zum Lauf `apache-closeout-20261211` unter `<verified-run-root>`; der Kandidat enthält lokale Änderungen und diese Ergebnisse belegen keine finale Commitidentität.
+Dies sind vom koordinierenden Agenten gemeldete beobachtete Ergebnisse. Die Nachweise liegen unter `candidate-de557/` in der externen Laufwurzel des Auftrags. Aktuelle Prüfungen gehören zu Parent `2547a4f5` und Framework `de557e2a`; die aktuelle Apache-Autotools-Bootstrap-Prüfung bestand. Ergebnisse früherer Revisionen werden weder auf dieses Paar noch auf spätere Heads übertragen.
 
 | Befehl oder Prüfung | Exit-Code | Kurzes Ergebnis | Evidenzreferenz |
 | --- | --- | --- | --- |
@@ -63,23 +66,27 @@ Dies sind vom koordinierenden Agenten gemeldete beobachtete Ergebnisse des Aufga
 | Parent `make check-connector-config-reference` und `make check-bilingual-docs` | 0 | Generierte Referenzen und Sprachparität bestanden | `apache-closeout-20261211` |
 | Apache-C-Standard-Wiring, C-Standards und Common-Adoption-Prüfungen | 0 | Gezielte Prüfungen bestanden | `apache-closeout-20261211` |
 | Apache-Intervention-, Response-Limit-, Event-Sink-, Request-Transaction- und RulesSet-Cleanup-Prüfungen | 0 | Gezielte Suiten und native Harnesses nach Fixture-Reparaturen bestanden | `apache-closeout-20261211` |
-| Apache-Autotools-Bootstrap-Prüfung im Hostkontext | 0 | Nativer Bootstrap und Hostkontrollen nach Verzeichnismoduskorrektur bestanden | `apache-closeout-20261211` |
+| Parent `make check-apache-autotools-bootstrap` im Hostkontext | 0 | Aktuelles Kandidatenmodul kompiliert, geladen und bestanden | `candidate-de557/logs/autotools-bootstrap-final-retry.log` |
 | Common-SDK-, Security-, Flow-Integrity- und Helper-Prüfungen | 0 | Gezielte Prüfungen bestanden | `apache-closeout-20261211` |
 | `make check-native-engine-body-inspection` (früherer Diagnoseversuch) | 2 | 17 Tests ausgeführt; Transportstart- und Strict-Envoy-Profil-Prüfungen deckten später behobene Fixture-Fehler auf | `apache-closeout-20261211`, `logs/check-native-engine-body-inspection.log` |
 | `make check-native-engine-body-inspection` mit `TEST_STORAGE_ROOT` auf der privaten kurzen externen Wurzel | 0 | Vollständige Suite nach Fixture-Reparaturen auf den ausgewählten Worktrees bestanden, 17/17 | `apache-closeout-20261211` |
-| `make build-apache` | 0 | Apache-Build vor Konfigurations- und Traffic-Prüfungen abgeschlossen | `apache-closeout-20261211` |
+| `make build-apache`, `make check-config-apache`, `make start-smoke-apache` | 0 | Aktueller Kandidaten-Build, Konfigurationsladung und Start bestanden | `candidate-de557/logs/` |
+| `make smoke-apache` | 0 | Alle 54 Apache-Smoke-Fälle bestanden | `candidate-de557/logs/smoke-apache.log` |
+| Registrierte H2-Wire-Suite | 0 | Alle 15 Fälle mit ursprünglichen Bundle-Validatoren bestanden | `candidate-de557/h2-final/h2-final-summary.json` |
+| H1-Config-, Current-Response- und SDK-Append-Fehlerkontrollen | 0 | 5/5 Config, fünf Current-Modi und ursprüngliches SDK-Fehlerorakel bestanden | `candidate-de557/controls/` |
+| Ursprüngliche H1- und H2-ErrorDocument-Regressionsmodi | 0 | Beide bestanden; H2 403 und H2-200-Folgeaufruf auf derselben Verbindung | `candidate-de557/controls/error-document-h1/`, `error-document-h2/` |
 
 ## Sicherheitsauswirkung
 
-Diese Änderung liefert ausdrückliche adversariale Precommit- und Terminalbyte-Fixtures für die separate Parent-Korrektur. Sie belegt selbst noch nicht den Erfolg der Connector-Behebung. Der ursprüngliche Hostpfad und der H2-ErrorDocument-Test benötigen weiterhin erfolgreiche Läufe auf der Kandidatenrevision. Kein Validator und kein Ablehnungskriterium wird für einen Erfolg abgeschwächt.
+Diese Änderung liefert ausdrückliche adversariale Precommit- und Terminalbyte-Fixtures für die separate Parent-Korrektur. Die ursprünglichen H1-/H2-ErrorDocument-Hostregressionen bestanden auf dem aktuellen Kandidaten ohne Änderung ihrer Ablehnungskriterien. Vollständiger H1-Lifecycle, H2-SDK-Append-Fehler und die Abnahme auf finalem Head und integriertem Master bleiben offen. Kein Validator und kein Ablehnungskriterium wurde abgeschwächt.
 
 ## Dokumentation und Runtime-Evidenz
 
-Der Generator aktualisiert den englischen und deutschen Apache-Konfigurationsreferenztext gemeinsam. Dieser Bericht besitzt ein abgestimmtes englisches Gegenstück. Die Autotools-Hostprüfung, der Apache-Build und die vollständige Native-Engine-Body-Suite mit 17 Tests haben bestanden. Die Konfigurationsprüfung läuft. Vollständige H1/H2-Lifecycle-Abnahme, vier Zusatzgruppen und unabhängiger Schlussaudit besitzen in diesem Bericht noch kein abgeschlossenes Ergebnis auf der Kandidatenrevision. Ergebnisse früherer Revisionen werden nicht auf diesen Kandidaten übertragen.
+Der Generator aktualisiert den englischen und deutschen Apache-Konfigurationsreferenztext gemeinsam. Dieser Bericht besitzt ein abgestimmtes englisches Gegenstück. Aktueller Apache-Build, Konfiguration, Start, Smoke 54/54, registrierte H2 15/15, H1-Config 5/5, fünf H1-Current-Modi, H1-SDK-Fehlerorakel, beide ErrorDocument-Regressionen, Autotools und Native-Engine-Body 17/17 bestanden auf Parent `2547a4f5` / Framework `de557e2a`. Der H2-ErrorDocument-Trace zeigt Stream 1 mit 403 und Stream 3 mit 200 auf derselben Verbindung. Der vollständige H1-Lifecycle mit 21 Fällen, die H2-SDK-Fehlergruppe, vollständige Suiten und der unabhängige Audit bleiben auf dem Kandidaten offen. Ein späterer Head und der integrierte Master brauchen passende Nachweise.
 
 ## Nicht ausgeführte Prüfungen
 
-Die Validierung läuft. Der Koordinator muss die verbleibenden vorgeschriebenen Suiten, H1, H2, alle vier Zusatzgruppen, den unabhängigen Schlussaudit und die bekannte H2-ErrorDocument-Regression abschließen, Fehler beheben und CI sowie eine abgeschlossene SonarQube-Cloud-Analyse mit null neuen PR-Issues und grünem Quality Gate für den ausgelieferten Head nachweisen. Dies sind offene Abschlussanforderungen.
+Die Validierung läuft. Der Koordinator muss die verbleibenden vollständigen Suiten, den H1-Lifecycle mit 21 Fällen, die H2-SDK-Fehlergruppe und den unabhängigen Schlussaudit abschließen, Fehler beheben sowie CI und die abgeschlossene SonarQube-Cloud-Analyse mit null neuen PR-Issues und grünem Quality Gate für den ausgelieferten Head nachweisen. Dies sind offene Abschlussanforderungen.
 
 ## Einschränkungen und Restrisiko
 
@@ -87,4 +94,4 @@ Statische Wiring-Prüfungen belegen Fixture-Struktur und Quellverträge, nicht d
 
 ## Finaler Diff- und Review-Status
 
-Der Koordinator hat die abgegrenzten Arbeitsbaumänderungen geprüft und vor dem Hinzufügen dieses Berichts erfolgreiche Whitespace-Prüfungen beobachtet. Das neue Berichtspaar wird für Secrets-Scan, finalen Diff-Review und Validierungsaktualisierungen zurückgegeben. Dieser Bericht behauptet keinen Commit oder Pull Request.
+Der Koordinator hat die abgegrenzten Arbeitsbaumänderungen geprüft und vor dem Hinzufügen dieses Berichts erfolgreiche Whitespace-Prüfungen beobachtet. Die Framework-Änderung liegt in PR #256 mit Kandidatenstand `de557e2a`. Die Python-CI meldete zwei veraltete F401-Baseline-Einträge; der offizielle Generator hat diese entfernt, und die lokale Prüfung meldet keine neuen Einträge. Nach Übernahme dieser Korrektur müssen CI und SonarQube Cloud für den neuen PR-Head erneut abgeschlossen werden. Dieses Berichtspaar wird für Secrets-Scan, finalen Diff-Review und weitere Validierungsnachweise zurückgegeben; Integration ist noch offen.
