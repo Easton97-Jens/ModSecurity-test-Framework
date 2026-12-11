@@ -13,6 +13,8 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Traefik H1 runner selection (2026-12-11)](20261211-01-traefik-h1-runner-selection.md)
+
 - [On-demand test triage, storage root and repository lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.md)
 
 - [Traefik hostruntime and closure contract (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.md)

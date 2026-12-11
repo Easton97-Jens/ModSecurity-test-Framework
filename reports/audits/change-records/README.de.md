@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Traefik-H1-Runner-Auswahl (2026-12-11)](20261211-01-traefik-h1-runner-selection.de.md)
+
 - [Triage der Abruf-Tests, Speicherwurzel und Repository-Lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.de.md)
 
 - [Traefik-Hostruntime- und Abschlussvertrag (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.de.md)

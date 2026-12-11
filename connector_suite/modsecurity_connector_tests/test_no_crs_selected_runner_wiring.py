@@ -163,6 +163,80 @@ class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
                 "target=runtime-smoke-envoy-ext-proc connector=envoy selected=\n",
             )
 
+    def test_traefik_h1_selection_reaches_runtime_resolution_only_for_its_profile(self) -> None:
+        runner = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)
+        with tempfile.TemporaryDirectory(prefix="msconnector-traefik-selection-") as temporary:
+            temporary_root = Path(temporary)
+            framework_root = temporary_root / "framework"
+            for relative in (
+                "ci/checks/catalog/no_crs_baseline.py",
+                "tests/runners/synchronized_upstream.py",
+                "tests/rules/no-crs-baseline.conf",
+                "connector_suite/modsecurity_connector_ci/runtime/common/resolve-runtime-paths.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-full-lifecycle-profile.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/sanitize-full-lifecycle-log.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-engine-lifecycle-artifacts.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-transport-lifecycle-artifacts.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-hostruntime-record.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-lighttpd-host-binary.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-traefik-host-binary.py",
+                "connector_suite/modsecurity_connector_ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py",
+            ):
+                marker = framework_root / relative
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.touch()
+            connector_checkout = temporary_root / "connector"
+            for connector in ("traefik", "apache"):
+                capabilities = connector_checkout / "connectors" / connector / "capabilities.json"
+                capabilities.parent.mkdir(parents=True)
+                capabilities.touch()
+            sentinel = temporary_root / "python-sentinel"
+            sentinel.write_text(
+                "#!/bin/sh\nprintf '%s\\n' 'selection reached runtime resolver' >&2\nexit 73\n",
+                encoding="utf-8",
+            )
+            sentinel.chmod(0o700)
+            for selection, host_profile in (
+                ("traefik_native_h1_v1", "native-middleware"),
+                ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer"),
+            ):
+                for connector, artifact_profile, stage, expected_error in (
+                    ("traefik", "full_lifecycle", "no_crs_baseline", "selection reached runtime resolver"),
+                    ("apache", "generic", "no_crs_baseline", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "generic", "no_crs_baseline", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "full_lifecycle", "minimal_runtime_smoke", "Traefik H1 selection requires Traefik full lifecycle"),
+                    ("traefik", "full_lifecycle", "no_crs_baseline", "unknown NoCRS selection profile"),
+                ):
+                    unknown = expected_error == "unknown NoCRS selection profile"
+                    with self.subTest(selection=selection, connector=connector, artifact=artifact_profile,
+                                      stage=stage, unknown=unknown):
+                        environment = os.environ.copy()
+                        environment.update(
+                            CONNECTOR_ROOT=str(connector_checkout),
+                            TEST_ROOT=str(framework_root),
+                            PYTHON=str(sentinel),
+                            NO_CRS_RUN_ID="traefik-selection-101",
+                            NO_CRS_SELECTION_PROFILE="unknown_traefik_h1" if unknown else selection,
+                            NO_CRS_ARTIFACT_PROFILE=artifact_profile,
+                            NO_CRS_RULES_FILE=str(framework_root / "tests/rules/no-crs-baseline.conf"),
+                            FULL_LIFECYCLE_HOST_PROFILE=host_profile if artifact_profile == "full_lifecycle" else "",
+                            FULL_LIFECYCLE_EXECUTED_TARGET="",
+                            FIVE_CONNECTOR_PROFILE="",
+                            NO_CRS_PROTOCOL_CLIENT="0",
+                            NO_CRS_PROTOCOL_CLIENT_ARTIFACT_DIR="",
+                            VERIFIED_RUN_ROOT=str(temporary_root / "verified"),
+                        )
+                        result = subprocess.run(
+                            ["sh", str(runner), connector, stage], cwd=ROOT, env=environment,
+                            check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                        )
+                        self.assertEqual(result.returncode, 2 if unknown else 1, result.stderr)
+                        self.assertIn(expected_error, result.stderr)
+                        self.assertEqual(result.stdout, "")
+                        if expected_error != "selection reached runtime resolver":
+                            self.assertNotIn("selection reached runtime resolver", result.stderr)
+                        self.assertFalse((temporary_root / "verified").exists())
+
     def test_closed_profile_rejects_future_profiles_and_nginx_before_runtime_setup(self) -> None:
         runner = source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)
         with tempfile.TemporaryDirectory(prefix="msconnector-closed-profile-") as temporary:

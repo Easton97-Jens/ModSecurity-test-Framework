@@ -37,7 +37,7 @@ export CONNECTOR_REVISION FRAMEWORK_REVISION
 EXPECTED_RULE_ID=1100001
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1) ;;
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
 
