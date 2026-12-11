@@ -227,6 +227,29 @@ def field_origin(raw, leaf, pointer):
             "artifact_sha256": digest(raw[leaf]), "source_pointer": pointer}
 
 
+def observation_origins(raw, target, origins, accesses, host, diagnostic):
+    """Point to the actual retained target records, not an empty root path.
+
+    JSON arrays use their original indices. JSONL and text use original line
+    indices and hashes, as do the existing native-event provenance records.
+    """
+    evidence = [field_origin(raw, "client-observations.json", "/target")]
+    for index, row in enumerate(origins):
+        if row.get("uri") == target["uri"]:
+            evidence.append(field_origin(raw, "origin-observations.json", f"/{index}/action"))
+    for index, line in enumerate(raw["native-access.jsonl"].splitlines()):
+        if line.strip() and json.loads(line) == host:
+            evidence.append({**field_origin(raw, "native-access.jsonl", f"/lines/{index}/status"),
+                             "line_index": index, "line_sha256": digest(line)})
+    if diagnostic:
+        for index, line in enumerate(raw["nginx-error.log"].splitlines()):
+            text = line.decode("utf-8")
+            if target["uri"] in text and diagnostic in text:
+                evidence.append({**field_origin(raw, "nginx-error.log", f"/lines/{index}"),
+                                 "line_index": index, "line_sha256": digest(line)})
+    return evidence
+
+
 def validate_transport(*, case_id, run_id, raw, receipt):
     require(case_id in CASES and isinstance(run_id, str) and TOKEN.fullmatch(run_id),
             "closed native H1 transport identity required")
@@ -410,12 +433,7 @@ def validate_transport(*, case_id, run_id, raw, receipt):
     }
     if timeout:
         fields["timeout_stage"] = [timeout]
-    evidence = [
-        field_origin(raw, "client-observations.json", "/target"),
-        field_origin(raw, "origin-observations.json", "/"),
-        field_origin(raw, "native-access.jsonl", "/"),
-        field_origin(raw, "nginx-error.log", "/"),
-    ]
+    evidence = observation_origins(raw, target, origins, accesses, host, diagnostic)
     field_origins = {name: list(evidence) for name in fields}
     final_index = events.index(final)
     field_origins["cleanup_reason"] = [{

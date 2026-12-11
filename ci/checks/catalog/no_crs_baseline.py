@@ -6613,6 +6613,9 @@ def derive_deprecated_alias_targets(
             not target_id
             or target_id in existing
             or record.get("status") != "PASS"
+            # Native receipts seal one actual case identity. Legacy alias
+            # derivation cannot relabel that invocation as another target.
+            or "native_operation_receipt" in record
             or selections.get(target_id, {}).get("selection_status") != "SELECTED"
         ):
             continue
@@ -6662,6 +6665,7 @@ def resolve_deprecated_alias(
     target = deprecated_alias_record(records, positions, target_id)
     if target is not None and (
         target.get("evidence_identity") == "request_bound"
+        or "native_operation_receipt" in target
         or (target.get("connector") == "envoy" and "protocol_bundle" in target)
     ):
         # An independently verified transport case has its own request
@@ -6669,10 +6673,10 @@ def resolve_deprecated_alias(
         return
     alias_index = positions.get(alias_id)
     alias = records[alias_index] if alias_index is not None else None
-    if alias is not None and "protocol_bundle" in alias:
-        # This legacy operation observed its own allow-200 request. Never
-        # relabel the replacement's deny-403 bundle as another request/case.
-        # Final protocol binding independently reopens this explicit bundle.
+    if alias is not None and ("protocol_bundle" in alias or "native_operation_receipt" in alias):
+        # This operation retains its own original request and case identity.
+        # Native and protocol finalizers independently reopen that exact
+        # envelope; copying the target would overwrite its observed outcome.
         return
     if target is not None and target.get("status") == "PASS":
         replacement = deprecated_alias_replacement(target, alias_id, case, target_id)
