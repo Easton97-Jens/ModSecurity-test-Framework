@@ -47,6 +47,9 @@ Der Test erzeugt zwei Spool-Dateien, vergrößert eine von 4096 auf 4097 Bytes u
 | Gezielt ausgeführter Stock-Quelltest, Parent-Basis `b18ce3d1` | 1 | Erwarteter Fehler: Deskriptor der gewachsenen Spool-Datei bleibt offen | `lighttpd-spool-regression-20261211/red-final.log` |
 | Gezielt ausgeführter Stock-Quelltest, Parent-PR #521 `d7edd49c` | 0 | Bestanden: Deskriptor- und Budget-Cleanup geprüft | `lighttpd-spool-regression-20261211/green.log` |
 | Vollständiges Stock-Sidecar-Testmodul, Parent-PR #521 `d7edd49c` | 1 | 76 Methoden: 75 bestanden; eine Service-UID-Methode scheiterte in vier Profilen, weil die private Testwurzel für UID 65534 nicht traversierbar war | `lighttpd-spool-regression-20261211/full-fixed.log` |
+| Gezielter Regressionstest, gemergter Parent `5e9d8589`, Framework-Kandidat `660863f` | 0 | Ohne Skip gegen den integrierten Produktfix bestanden | `lighttpd-h1-20261211/tests/framework-pr252-on-parent-master/test.log` |
+| Stock-Modul ohne Service-UID, gemergter Parent `5e9d8589`, Framework-Kandidat `660863f` | 0 | 75/75 unter privater Projekt-Testwurzel bestanden, null Skips | `lighttpd-h1-20261211/tests/framework-pr252-on-parent-master/full-stock-except-uid.log` |
+| Service-UID-Methode, gleiches Revisionspaar | 0 | 1/1 in allen vier Profilen unter kurzlebigem root-eigenem nicht-sticky `/run`-Fixture bestanden, null Skips | `lighttpd-h1-20261211/tests/framework-pr252-on-parent-master/service-uid.log` |
 | `update-inventory-bindings.py --apply` | 0 | Ein Quell-Digest aktualisiert | lokaler Generator |
 | `update-test-archive.py` | 0 | Selektionsarchiv neu erzeugt | lokaler Generator |
 | Beide Generatoren mit `--check` und `check-change-records.py` | 0 | Inventar, Archiv und zweisprachiger Record gültig | lokale Prüfungen |
@@ -61,12 +64,12 @@ Dieses zweisprachige Record-Paar dokumentiert den Framework-Test. Diese Framewor
 
 ## Nicht ausgeführte Prüfungen
 
-PR-CI und die einschlägigen Link-/Lint-Prüfungen sind bei Erstellung dieses Records noch ausstehend. Das vollständige Modul wurde ausgeführt, bestand aber nicht, weil sein Service-UID-Fixture unter einer privaten `0700`-Testwurzel lag. Die kanonische Stock-Host-Abnahme bleibt separat und benötigt eine unabhängige Attestierung.
+Der erste kombinierte Modullauf scheiterte, weil seine private `0700`-Testwurzel für die Service-UID nicht traversierbar war. Ein späterer geteilter Lauf führte auf dem gemergten Parent-Commit alle 76 Methoden ohne Skip aus und bestand; die beiden Fixture-Wurzeln behalten ihren unterschiedlichen Pfadschutz. Aktuelle PR-CI- und SonarCloud-Ergebnisse müssen vor dem Merge geprüft werden. Die kanonische Stock-Host-Abnahme bleibt separat und benötigt eine unabhängige Attestierung.
 
 ## Einschränkungen und Restrisiko
 
-Der C-Test benötigt Compiler, ModSecurity-Header und OpenSSL-Bibliotheken. Er deckt einen Fehlerpfad nach der Allokation ab, nicht jedes Dateisystem-Rennen. Die Service-UID-Methode benötigt eine separat traversierbare Fixture-Wurzel und einen geschützten Privilegienwechsel für eine schlüssige Ausführung. Der aktuelle lokale Vollmodullauf erfüllt diese Voraussetzung nicht.
+Der C-Test benötigt Compiler, ModSecurity-Header und OpenSSL-Bibliotheken. Er deckt einen Fehlerpfad nach der Allokation ab, nicht jedes Dateisystem-Rennen. Die Service-UID-Methode bestand in einer getrennt traversierbaren Fixture-Wurzel nach UID-/GID-Wechsel; dieser Komponententest ist kein unabhängig attestierter Stock-Hostlauf.
 
 ## Finaler Diff- und Review-Status
 
-Das gezielte Rot/Grün-Ergebnis und der Test-Diff wurden geprüft. Finaler Diff, Whitespace, Secrets-Scan und PR-Review werden vor dem Merge ergänzt.
+Das gezielte Rot/Grün-Ergebnis, der Retest auf Parent-master, Generatorprüfungen, das zweisprachige Record-Paar und der Whitespace-Check wurden geprüft. Aktuelle CI-, SonarCloud- und PR-Review-Zustände werden vor dem Merge geprüft.
