@@ -9,7 +9,7 @@
 | Change-ID | 20261211-01-native-sonar-storage-root |
 | UTC-Datum | 2026-12-11 |
 | Framework-Basisrevision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
-| Issue oder Pull Request | Framework-Pull-Request zu diesem Record; gepaarte Parent-Änderung `ci(sonar): name the storage root of the native Sonar workflow` |
+| Issue oder Pull Request | Framework #244; gepaarter Parent-Pull-Request Easton97-Jens/ModSecurity-conector#518 |
 | Lieferstand | Draft-Pull-Request; aktueller PR-, CI- und SonarQube-Cloud-Status steht in GitHub |
 
 ## Motivation und Problemstellung
@@ -101,7 +101,7 @@ Run-Root `fw-f3-sonar-pin-20261211` außerhalb des Repositorys.
 | Dieselbe Probe mit `TEST_STORAGE_ROOT` als Elternordner | 0 | Akzeptiert | Derselbe Lauf |
 | Update-submodules-Schritte auf Parent `2e036865` → Framework `c6f4ad2e`: `verify-framework-candidate-contract.py` (alt), `sync-framework-component-versions.py --sync`, `--check`, `verify-framework-candidate-contract.py` (neu), `--verify-primary` | 0 | Alle bestanden; `FRAMEWORK_PRIMARY_VERIFIED` | `logs/sim2*.log` |
 | Fünf Native- und Sonar-Vertragstests (`ON_DEMAND_TESTS=1`) im simulierten Parent nach dem Update | 0 | 5 Tests OK | `logs/post-update-native.log` |
-| Parent `run-active-tests.py --check` und `--group inventory --group supply-chain --group common --group protocol` auf der Parent-Änderung mit Gitlink `02db2e5f` | 0 | Inventar gültig; jede Ausführung bestanden | `logs/pa-final-*.log` |
+| Parent `run-active-tests.py --check` und `--group inventory --group supply-chain --group common --group protocol` auf der Parent-Änderung mit Gitlink `02db2e5f` | 0 | Inventar gültig; 23 von 23 Ausführungen bestanden (Parent `2e036865`) | `logs/pa-final-*.log` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Aktuell nach `--apply` und Neuerzeugung | `logs/fw-*.log` |
 | Gepinntes Ruff 0.17.4 `check --select F821,F823 .`; `check-unused-imports.py` | 0 | Kein Fund; 1.592 erfasst, keiner neu | `logs/ruff-f821.log`, `logs/unused-imports.log` |
 

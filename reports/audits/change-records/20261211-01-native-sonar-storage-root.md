@@ -9,7 +9,7 @@
 | Change ID | 20261211-01-native-sonar-storage-root |
 | UTC date | 2026-12-11 |
 | Framework base revision | `c6f4ad2eca003a369eba798b6d0f293dae9592e7` |
-| Issue or pull request | Framework pull request for this record; paired Parent change `ci(sonar): name the storage root of the native Sonar workflow` |
+| Issue or pull request | Framework #244; paired Parent pull request Easton97-Jens/ModSecurity-conector#518 |
 | Delivery state | Draft pull request; the current PR, CI and SonarQube Cloud status is in GitHub |
 
 ## Motivation and problem statement
@@ -98,7 +98,7 @@ run root `fw-f3-sonar-pin-20261211` outside the repository.
 | Same probe with `TEST_STORAGE_ROOT` as the parent of the root | 0 | Approved | Same run |
 | Update-submodules steps on Parent `2e036865` → Framework `c6f4ad2e`: `verify-framework-candidate-contract.py` (old), `sync-framework-component-versions.py --sync`, `--check`, `verify-framework-candidate-contract.py` (new), `--verify-primary` | 0 | All passed; `FRAMEWORK_PRIMARY_VERIFIED` | `logs/sim2*.log` |
 | Five native and Sonar contract tests (`ON_DEMAND_TESTS=1`) on the simulated post-update Parent | 0 | 5 tests OK | `logs/post-update-native.log` |
-| Parent `run-active-tests.py --check` and `--group inventory --group supply-chain --group common --group protocol` on the Parent change with gitlink `02db2e5f` | 0 | Inventory valid; every execution passed | `logs/pa-final-*.log` |
+| Parent `run-active-tests.py --check` and `--group inventory --group supply-chain --group common --group protocol` on the Parent change with gitlink `02db2e5f` | 0 | Inventory valid; 23 of 23 executions passed (Parent `2e036865`) | `logs/pa-final-*.log` |
 | `update-inventory-bindings.py --check`, `update-test-archive.py --check` | 0 | Current after `--apply` and regeneration | `logs/fw-*.log` |
 | Pinned Ruff 0.17.4 `check --select F821,F823 .`; `check-unused-imports.py` | 0 | No finding; 1,592 recorded, none new | `logs/ruff-f821.log`, `logs/unused-imports.log` |
 
