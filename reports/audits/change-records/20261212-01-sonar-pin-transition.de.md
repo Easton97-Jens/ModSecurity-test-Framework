@@ -142,6 +142,8 @@ Alle Läufe nutzten private `TMPDIR` und `RUNNER_TEMP` im Laufwurzelverzeichnis
 | Gleiche Paarung: `test_ci_security_workflows`, `ci_security.test_update_workflow_tools`, `test_framework_workflow_pin_projection`; jeweils auch auf der unveränderten Basis `cdb7c6bf` | 1 | 10 Fehlschläge; 2 Fehler; 2 Fehlschläge und 2 Fehler. Auf der Basis dieselben Tests und Meldungen, also älter als diese Änderung (siehe Einschränkungen) | `logs/pa-tests/` |
 | Sonar `analyze secrets` auf dem Diff | 0 | Kein Secret | `logs/secrets.log` |
 | Update-submodules-Simulation: Parent-`master` `4a2a7872` mit Kandidat `ee1b8a06` als verschachteltem Checkout; `verify-framework-candidate-contract.py` vor und nach dem Sync, `sync-framework-component-versions.py --sync`, `--check` und `--verify-primary`, `generate_compiler_guides.py` | 0 | Alle Schritte bestanden. Die Parent-Zeile `sonar-private@4967d2af…` bleibt unverändert. | `sim3/sim.log`, `sim3/sim-tail.log`, `sim3/guides.log` |
+| Nach dem Merge von Framework-`master` `74c6c3f4` (#241) und der einmaligen Benennung des wiederholten Vertragsfehlers (SonarCloud S1192): Ruff, ungenutzte Importe, Inventar, `test_sonar_diagnostics_callers`, `test_sonar_analysis_contract`, `test_workflow_sources` | 0 | Bestanden; 26 und 25 Tests OK; `make test-ci-security-contract` 458 OK | `logs/s1192.log`, `logs/fw-tests/ci_security-s1192.log` |
+| Gleicher Stand: Update-submodules-Simulation mit Parent-`master` `a09efd03` (Gitlink `74c6c3f4`) und Kandidat `73184b23`; Parent-Paarung `test_verify_framework_candidate_contract` | 0 | Alle sechs Simulationsschritte bestanden; die Parent-Zeile `sonar-private@4967d2af…` bleibt unverändert; 40 Tests OK | `sim4/sim.log`, `logs/pa-tests/s1192-verify-candidate.log` |
 
 ## Sicherheitsauswirkung
 

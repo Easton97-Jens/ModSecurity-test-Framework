@@ -135,6 +135,8 @@ All runs used private `TMPDIR` and `RUNNER_TEMP` in the run root
 | Same pairing: `test_ci_security_workflows`, `ci_security.test_update_workflow_tools`, `test_framework_workflow_pin_projection`; each also on unchanged base `cdb7c6bf` | 1 | 10 failures; 2 errors; 2 failures and 2 errors. The same tests and messages on the base, so they predate this change (see limitations) | `logs/pa-tests/` |
 | Sonar `analyze secrets` on the diff | 0 | No secret | `logs/secrets.log` |
 | Update-submodules simulation: Parent `master` `4a2a7872` plus candidate `ee1b8a06` as its nested checkout; `verify-framework-candidate-contract.py` before and after the sync, `sync-framework-component-versions.py --sync`, `--check` and `--verify-primary`, `generate_compiler_guides.py` | 0 | All steps pass. The Parent's `sonar-private@4967d2af…` line stays unchanged. | `sim3/sim.log`, `sim3/sim-tail.log`, `sim3/guides.log` |
+| After merging Framework `master` `74c6c3f4` (#241) and naming the repeated contract error once (SonarCloud S1192): Ruff, unused imports, inventory, `test_sonar_diagnostics_callers`, `test_sonar_analysis_contract`, `test_workflow_sources` | 0 | Passed; 26 and 25 tests OK; `make test-ci-security-contract` 458 OK | `logs/s1192.log`, `logs/fw-tests/ci_security-s1192.log` |
+| Same state: update-submodules simulation with Parent `master` `a09efd03` (gitlink `74c6c3f4`) and candidate `73184b23`; Parent pairing `test_verify_framework_candidate_contract` | 0 | All six simulation steps pass; the Parent's `sonar-private@4967d2af…` line stays unchanged; 40 tests OK | `sim4/sim.log`, `logs/pa-tests/s1192-verify-candidate.log` |
 
 ## Security impact
 
