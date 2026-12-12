@@ -8,14 +8,48 @@
 | --- | --- |
 | Change ID | CR-20261212-updater-workflow-env |
 | Date (UTC) | 2026-12-12 |
-| Framework base | `6a0e4037c009ad9970676a0c2d4eec7809eb2a7e` |
+| Base revision | `6a0e4037c009ad9970676a0c2d4eec7809eb2a7e` |
 
-## Motivation and decision
+## Motivation and problem statement
 
-The local Git tests extract a shell step from the Parent `Update submodules` workflow. GitHub Actions starts those steps with the workflow-level environment. Supply that environment in the resolver and checkout tests as well, retaining the local fixtures for repository paths, mock responses and output files. This lets the tests exercise shared workflow constants from their declared source.
+The local Git tests extract resolver and checkout steps from the Parent workflow. GitHub Actions also supplies the workflow environment to those steps.
 
-## Acceptance and evidence
+## Implementation decision and rationale
 
-All 13 tests in `modsecurity_connector_tests.test_update_submodules_local_git` passed against Parent `dae4edfa28b4be2e722bfc56b7a016df58c4ef53` and against the local Parent proposal with shared constants. The invalid remote-ref, non-descendant and publisher-identity controls ran in both executions. `git diff --check` passed.
+Load the workflow environment for the two local shell fixtures and then apply their explicit local overrides.
 
-The change affects the Framework test harness. The fixture overrides continue to use local Git inputs, and the publisher tests use read-only stubs. The local runs provide no production host evidence. Framework CI and exact-head Sonar are evaluated on the pull request.
+## Acceptance criteria
+
+The same cases must pass on the current workflow and the candidate that shares validation constants.
+
+## Changed files
+
+The local Git test, its inventory bindings and the generated specialist archive.
+
+## Commands executed
+
+All 13 updater tests passed against Parent `dae4edfa` and against the candidate workflow. Inventory and archive generation and their `--check` runs passed.
+
+## Security impact
+
+Fixture paths and mock responses retain explicit local values. Publisher subprocesses use the existing read-only stubs.
+
+## Runtime evidence
+
+The tests use real local repositories and exercise malformed refs, revision ancestry and publisher identity.
+
+## Known limitations
+
+The checks cover the updater shell contract and local fixtures.
+
+## Remaining risks
+
+Framework CI and Sonar must confirm the proposed revision.
+
+## Checks not run and rationale
+
+Production host acceptance is outside this test-harness change.
+
+## Final diff and review status
+
+The new inherited environment is restricted to the workflow under test and remains below the fixture overrides in precedence.

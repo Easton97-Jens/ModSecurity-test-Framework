@@ -8,14 +8,48 @@
 | --- | --- |
 | Change-ID | CR-20261212-updater-workflow-env |
 | Datum (UTC) | 2026-12-12 |
-| Framework-Basis | `6a0e4037c009ad9970676a0c2d4eec7809eb2a7e` |
+| Basis-Revision | `6a0e4037c009ad9970676a0c2d4eec7809eb2a7e` |
 
-## Motivation und Entscheidung
+## Motivation und Problemstellung
 
-Die lokalen Git-Tests lesen je einen Shell-Schritt aus dem Parent-Workflow `Update submodules`. GitHub Actions startet diese Schritte mit der Workflow-Umgebung. Resolver- und Checkout-Tests übernehmen dieselbe Umgebung. Die Fixtures geben weiterhin die lokalen Repositorypfade, simulierten Antworten und Ausgabedateien vor. Damit prüfen die Tests gemeinsam verwendete Workflow-Konstanten aus ihrer Deklaration.
+Die lokalen Git-Tests lesen Resolver- und Checkout-Schritte aus dem Parent-Workflow. GitHub Actions stellt den Schritten zusätzlich die Workflow-Umgebung bereit.
 
-## Abnahme und Evidenz
+## Implementierungsentscheidung und Begründung
 
-Alle 13 Tests in `modsecurity_connector_tests.test_update_submodules_local_git` bestanden gegen Parent `dae4edfa28b4be2e722bfc56b7a016df58c4ef53` und gegen den lokalen Parent-Vorschlag mit gemeinsamen Konstanten. Beide Läufe enthielten die Negativkontrollen für Remote-Refs, Kandidatenabstammung und Publisher-Identität. `git diff --check` bestand.
+Beide lokalen Shell-Fixtures laden die Workflow-Umgebung und verwenden anschließend ihre expliziten lokalen Vorgaben.
 
-Die Änderung betrifft den Framework-Testaufbau. Fixtures verwenden weiterhin lokale Git-Eingaben. Publisher-Tests verwenden schreibgeschützte Stubs. Laufzeitbelege am Produkthost stehen außerhalb dieser lokalen Tests. Framework-CI und Sonar auf dem exakten Head werden im Pull Request geprüft.
+## Akzeptanzkriterien
+
+Dieselben Fälle bestehen mit dem aktuellen Workflow und mit dem Kandidaten, der Validierungskonstanten gemeinsam verwendet.
+
+## Geänderte Dateien
+
+Lokaler Git-Test, Inventarbindungen und generiertes Spezialtestarchiv.
+
+## Ausgeführte Befehle
+
+Alle 13 Updater-Tests bestanden gegen Parent `dae4edfa` und den Kandidatenworkflow. Inventar- und Archivgeneratoren sowie ihre `--check`-Aufrufe bestanden.
+
+## Security-Auswirkung
+
+Fixture-Pfade und Mock-Antworten behalten explizite lokale Werte. Die Publisher-Prüfungen verwenden weiterhin schreibgeschützte Stubs.
+
+## Runtime-Evidence
+
+Die Tests verwenden echte lokale Repositorys und prüfen fehlerhafte Refs, Commit-Abstammung und Publisher-Identität.
+
+## Bekannte Einschränkungen
+
+Die Prüfungen decken den Updater-Shell-Vertrag und seine lokalen Fixtures ab.
+
+## Verbleibende Risiken
+
+Framework-CI und Sonar müssen den vorgeschlagenen Stand bestätigen.
+
+## Nicht ausgeführte Prüfungen mit Begründung
+
+Die Produktabnahme am Host liegt außerhalb dieser Änderung des Testaufbaus.
+
+## Finaler Diff- und Review-Status
+
+Die geerbte Umgebung stammt aus dem getesteten Workflow. Die lokalen Fixture-Werte haben weiterhin Vorrang.
