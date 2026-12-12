@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ef65eee08f77cdbb4d5fa7d62bab27a8d5c50a870ccc78c2f68ad8e8f9108aad",
+  "inventory_sha256": "e01027081cb78ccb408485fbf3d98c0f84662f666e40fcd783494d18e276a78f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2405,7 +2405,7 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "8edd153b5bc7d7354daa9ceea479d5cae5f1686ae526923b71cf4f35e7100e80"
+      "source_sha256": "cabe450afa62251a9629e932b8eb0faa2556ee636bd215b31f95206938415315"
     },
     {
       "contains_selected_definitions": [],
