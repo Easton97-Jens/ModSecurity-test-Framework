@@ -314,9 +314,12 @@ class EvidenceBoundaryTests(unittest.TestCase):
 
     def test_report_publication_is_limited_to_its_exact_tracked_destination(self):
         name = "ci/runtime/lifecycle/i12/nginx/evidence-20261015.json"
-        self.assertEqual(REPORT.output_path(ROOT / name, name), ROOT / name)
+        tracked = source_path(name)
+        self.assertEqual(REPORT.output_path(tracked, name), tracked)
+        # The logical ID resolves through the source map, never to a stale Parent copy.
+        self.assertNotEqual(tracked, ROOT / name)
         for destination in (self.scratch / "report.json", source_path('docs/unrelated.md', root=ROOT),
-                            ROOT / "docs/../" / name):
+                            ROOT / "docs/../" / name, ROOT / name):
             with self.subTest(destination=destination):
                 with self.assertRaises(ValueError):
                     REPORT.output_path(destination, name)

@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import yaml
-from modsecurity_test_framework.sonar_diagnostics_contract import REFERENCE as SONAR_PRIVATE_REFERENCE, scanner_allowed
+from modsecurity_test_framework.sonar_diagnostics_contract import PARENT_REFERENCES as SONAR_PARENT_REFERENCES, scanner_allowed
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError, expand_workflow_source, read_connector_workflow,
 )
@@ -65,7 +65,7 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
 SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "ca21fd86d12ba5bd7fc489073a3e26fdfdcab702e24ba4c4ea918c49a575e38f"
-SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8346bcb3261d71210ff28687c15bd1e9b69e848ec0316dec966878f524fc56ff"
+SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "c78076780d0942b72c8b448992203a164a8d1594f771613a29c2daef1c1334c3"
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -1657,7 +1657,7 @@ class CiSecurityWorkflowTest(unittest.TestCase):
                 reference = line.split("uses:", 1)[1].strip()
                 framework_owner = "Easton97-Jens/ModSecurity-test-Framework/"
                 if reference.startswith(framework_owner):
-                    if reference == SONAR_PRIVATE_REFERENCE:
+                    if reference in SONAR_PARENT_REFERENCES:
                         self.assertEqual(path.name, "sonarqube.yml")
                         self.assertEqual(sonar_pr_secret_errors(path.read_text(encoding="utf-8")), [])
                         continue
@@ -2925,6 +2925,7 @@ jobs:
             ("different preparation wrapper", "prepare-sonar-native-ci.py analyze", "unreviewed-native-wrapper.py analyze"),
             ("global token", "permissions: {}", "env:\n  SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}'\npermissions: {}"),
             ("global source environment", "env:\n  NATIVE_CI_ROOT:", "env:\n  BASH_ENV: /unreviewed.sh\n  NATIVE_CI_ROOT:"),
+            ("different storage root", "  TEST_STORAGE_ROOT: /var/tmp/codex/ModSecurity-conector\n", "  TEST_STORAGE_ROOT: /var/tmp\n"),
             ("write permission", "      contents: read", "      contents: write"),
             ("wrong source revision", "ref: ${{ github.event.pull_request.head.sha || github.sha }}", "ref: master"),
             ("persisted credentials", "persist-credentials: false", "persist-credentials: true"),
