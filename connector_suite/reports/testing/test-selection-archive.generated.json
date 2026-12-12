@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9e1092313f78196eaa1cc8c8c713e1db7c8a3f3cdae741360cf459a9fd8d0fe5",
+  "inventory_sha256": "8d7f9e1f4d67dcf532c5c378af23451d6214f4adb14e844c2e09f9fa3ba6e15f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9565,
+  "on_demand_definition_count": 9570,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2563,7 +2563,7 @@
         "TestConstructorReceiptSelectionMatchesIndependentGoldenVector"
       ],
       "source": "framework/connector_suite/adapters/traefik/native_middleware/constructor_receipt_test.go",
-      "source_sha256": "882dbfc6edc302d89ea3c8895fb9bab69e4efea9a0a7cec3a0b43e9fc39818ed"
+      "source_sha256": "c2f664916f37313068cc9dff0e034e323989850a779b3acb537f6440e8bba9fb"
     },
     {
       "contains_selected_definitions": [],
@@ -2704,7 +2704,7 @@
         "TestStrictACKRejectsCommonResponseHeadersWirePhase"
       ],
       "source": "connectors/traefik/native_middleware/strict_h1_test.go",
-      "source_sha256": "82738e10996ae760b23b132bcb74643784ed0e9805c521b1989fa1ab71429cf5"
+      "source_sha256": "a40a317fce393f9d8d1184759847f1f57cccf5fe51de5439074e39032a868191"
     },
     {
       "contains_selected_definitions": [],
@@ -12761,7 +12761,7 @@
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_off_p4_outcome_rejects_later_conflicting_and_duplicate_actions"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_canonical.py",
-      "source_sha256": "210269672cd6762fe5017c85601cb600b0ff20d5a95239763a09aa8c7a3980eb"
+      "source_sha256": "655116652109d3ded4cbb4dbb7a7e57db205cf71075104c3d1ba5a52e6c249dd"
     },
     {
       "contains_selected_definitions": [],
@@ -12910,6 +12910,11 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_actual_child_executable_and_mapped_library_are_observed",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_distinct_inode_loader_alias_binds_selected_linker_bytes",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_actual_child_loads_distinct_inode_soname_alias",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_selected_library_alias_cannot_escape_directory_even_with_matching_bytes",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_selected_library_alias_change_during_binding_fails",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_real_loader_alias_mapping_keeps_exact_inode_and_rejects_foreign_map",
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_actual_child_dead_or_foreign_process_identity_fails",
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_foreign_executable_or_modified_library_fails",
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_missing_foreign_deleted_and_ambiguous_mappings_fail",
@@ -12922,7 +12927,7 @@
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_unknown_failure_retains_class_without_exception_payload"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
-      "source_sha256": "c21ae89fd89b773e5191a9860836077728b97bd0563c5a54bfec1b7cab64e703"
+      "source_sha256": "57df2bdc26031769ad2fb8f552a5764e371455bd3f98efca658dc3406eaaafcf"
     },
     {
       "contains_selected_definitions": [],
@@ -12998,7 +13003,7 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.NativeCanonicalRunIdentityTest.test_operator_run_id_is_passed_only_for_canonical_native_execution"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "2001313fcff8453bb76184a9d33f82b1a39f01d65d5bccf4fd2535158e29fb70"
+      "source_sha256": "db1bf60eed940ca49be14b6d81d67f49c69b48c0aaa75b26bfc9883f582917cc"
     },
     {
       "contains_selected_definitions": [],
@@ -13035,7 +13040,7 @@
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_requires_incomplete_chunked_entity_and_recovers"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
-      "source_sha256": "87880f59ad2c5b539c4a1bf6393fda06bb01e37ec01d875c2ae1f5c6cc557a12"
+      "source_sha256": "1f82a490243ec5df2cbc87d5fe8162eef215d848c92957333f9d80cb2e7a3fa1"
     },
     {
       "contains_selected_definitions": [],
@@ -14682,7 +14687,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "69725395ee84ef8c349b0dbb18d895864322fbd8edd3a89f1a6c6aa83094b156"
+      "source_sha256": "fe3cbc764ef1a2c86fdeb831a95485e566eba8bed6ee93ac90fa8f845461d10e"
     },
     {
       "contains_selected_definitions": [],

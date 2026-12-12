@@ -1754,6 +1754,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             ), mock.patch.object(runner, "native_process_start",
                                  return_value={"pid": 101, "process_identity": {"start_ticks": 42}}), \
                     mock.patch.object(runner, "native_loaded_file_binding", return_value={"fixture": True}), \
+                    mock.patch.object(runner, "native_loaded_library_binding", return_value={"fixture": True}), \
                     mock.patch.object(runner, "record_native_loaded_processes"), \
                     mock.patch.object(runner, "request_through_traefik", side_effect=request):
                 results = runner.run_crs_requests(inputs, artifacts, setup, processes)
@@ -1807,7 +1808,9 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 runner, "native_process_start", side_effect=(engine_start, traefik_start)
             ) as process_start, mock.patch.object(
                 runner, "native_loaded_file_binding", return_value={"fixture": True}
-            ), mock.patch.object(runner, "record_native_loaded_processes") as loaded:
+            ), mock.patch.object(
+                runner, "native_loaded_library_binding", return_value={"fixture": True}
+            ) as library_binding, mock.patch.object(runner, "record_native_loaded_processes") as loaded:
                 with runner.running_traefik_host(
                     inputs,
                     artifacts,
@@ -1827,6 +1830,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                              [mock.call(engine_process), mock.call(traefik_process)])
             self.assertEqual(processes.starts, {"engine": engine_start, "traefik": traefik_start})
             self.assertEqual(popen.call_count, 2)
+            library_binding.assert_called_once_with(inputs.library_dir)
             self.assertEqual([call.args[-1] for call in loaded.call_args_list], ["ready", "before_shutdown"])
             self.assertEqual(popen.call_args_list[0].kwargs["cwd"], root)
             self.assertEqual(

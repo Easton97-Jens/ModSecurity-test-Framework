@@ -438,18 +438,22 @@ def native_cleanup_filesystem_entry(entry: Any, path: str, uid: int, role: str) 
             or entry["observed_ns"] <= 0 or entry["state"] not in ("present", "absent")):
         raise ClosureError("Native cleanup path or observation time differs")
     if entry["state"] == "present":
-        if (type(entry["device"]) is not int or entry["device"] < 0
-                or type(entry["inode"]) is not int or entry["inode"] <= 0
-                or type(entry["uid"]) is not int or entry["uid"] != uid
-                or type(entry["mode"]) is not int or not 0 <= entry["mode"] <= 0o777):
-            raise ClosureError("Native cleanup filesystem identity is invalid")
-        expected_kind = "socket" if role == "socket" else "directory"
-        mode = entry["mode"]
-        private_mode = mode == (0o600 if role == "socket" else 0o700)
-        workspace_mode = role in NATIVE_CLEANUP_PATH_ROLES[4:] and mode & 0o022 == 0 and mode & 0o700 == 0o700
-        if entry["kind"] != expected_kind or not (private_mode or workspace_mode):
-            raise ClosureError("Native cleanup filesystem kind or privacy differs")
+        validate_native_cleanup_present_entry(entry, uid, role)
     return entry
+
+
+def validate_native_cleanup_present_entry(entry, uid, role):
+    if (type(entry["device"]) is not int or entry["device"] < 0
+            or type(entry["inode"]) is not int or entry["inode"] <= 0
+            or type(entry["uid"]) is not int or entry["uid"] != uid
+            or type(entry["mode"]) is not int or not 0 <= entry["mode"] <= 0o777):
+        raise ClosureError("Native cleanup filesystem identity is invalid")
+    expected_kind = "socket" if role == "socket" else "directory"
+    mode = entry["mode"]
+    private_mode = mode == (0o600 if role == "socket" else 0o700)
+    workspace_mode = role in NATIVE_CLEANUP_PATH_ROLES[4:] and mode & 0o022 == 0 and mode & 0o700 == 0o700
+    if entry["kind"] != expected_kind or not (private_mode or workspace_mode):
+        raise ClosureError("Native cleanup filesystem kind or privacy differs")
 
 
 def native_cleanup_stable_identity(first, second) -> bool:
@@ -504,26 +508,34 @@ def validate_native_filesystem_cleanup_artifact(artifact, run_id, expected_pins,
         exact_fields(inventory, NATIVE_CLEANUP_PATH_ROLES, "Native cleanup inventory")
         phases[phase] = {role: native_cleanup_filesystem_entry(inventory[role], path, artifact["uid"], role)
                          for role, path in paths.items()}
+    validate_native_cleanup_phase_identities(phases)
+    results = require_object(artifact["removal_results"], "Native removal results")
+    exact_fields(results, ("socket_directory", "workspaces"), "Native removal results")
+    if any(value is not True for value in results.values()):
+        raise ClosureError("Native filesystem removal operation failed")
+    return artifact
+
+
+def validate_native_cleanup_phase_identities(phases):
     for role in NATIVE_CLEANUP_PATH_ROLES:
         allocated, before, after = (phases[phase][role]
                                    for phase in ("allocation", "before_removal", "after_removal"))
         if (allocated["state"] != "present"
                 or not allocated["observed_ns"] < before["observed_ns"] < after["observed_ns"]):
             raise ClosureError("Native cleanup allocation or observation ordering differs")
-        if role in ("runtime_root", "socket_parent"):
-            if not (native_cleanup_stable_identity(allocated, before)
-                    and native_cleanup_stable_identity(allocated, after)):
-                raise ClosureError("Native cleanup preserved directory identity differs")
-        elif role == "socket":
-            if before["state"] != "absent" or after["state"] != "absent":
-                raise ClosureError("Native engine socket remained after process shutdown")
-        elif not native_cleanup_stable_identity(allocated, before) or after["state"] != "absent":
-            raise ClosureError("Native owned directory was replaced or remained after cleanup")
-    results = require_object(artifact["removal_results"], "Native removal results")
-    exact_fields(results, ("socket_directory", "workspaces"), "Native removal results")
-    if any(value is not True for value in results.values()):
-        raise ClosureError("Native filesystem removal operation failed")
-    return artifact
+        validate_native_cleanup_role_identity(role, allocated, before, after)
+
+
+def validate_native_cleanup_role_identity(role, allocated, before, after):
+    if role in ("runtime_root", "socket_parent"):
+        if not (native_cleanup_stable_identity(allocated, before)
+                and native_cleanup_stable_identity(allocated, after)):
+            raise ClosureError("Native cleanup preserved directory identity differs")
+    elif role == "socket":
+        if before["state"] != "absent" or after["state"] != "absent":
+            raise ClosureError("Native engine socket remained after process shutdown")
+    elif not native_cleanup_stable_identity(allocated, before) or after["state"] != "absent":
+        raise ClosureError("Native owned directory was replaced or remained after cleanup")
 
 
 def validate_native_generated_config_snapshot(
@@ -1166,6 +1178,17 @@ def validate_native_upstream_receipts(root, event_reference, terminal_reference,
             or terminal["events_sha256"] != event_reference["sha256"]):
         raise ClosureError("Native upstream event count or digest differs")
     expected = native_upstream_expected(terminal)
+    connections, requests = replay_native_upstream_events(lines, run_id, expected_pins, expected)
+    allowed = {key for key, value in expected.items() if value["upstream_allowed"]}
+    if (not allowed or set(requests) != allowed or any(value["stage"] != 3 for value in requests.values())
+            or terminal["observed_request_ids"] != sorted(allowed)):
+        raise ClosureError("Native upstream request inventory is incomplete")
+    native_upstream_terminal_connections(terminal, connections)
+    return terminal
+
+
+
+def replay_native_upstream_events(lines, run_id, expected_pins, expected):
     connections, requests = {}, {}
     previous_ns = 0
     for sequence, line in enumerate(lines, 1):
@@ -1180,13 +1203,7 @@ def validate_native_upstream_receipts(root, event_reference, terminal_reference,
             connection["closed"] = True
         elif event != "connection_opened":
             native_upstream_request(record, connection, expected, requests)
-    allowed = {key for key, value in expected.items() if value["upstream_allowed"]}
-    if (not allowed or set(requests) != allowed or any(value["stage"] != 3 for value in requests.values())
-            or terminal["observed_request_ids"] != sorted(allowed)):
-        raise ClosureError("Native upstream request inventory is incomplete")
-    native_upstream_terminal_connections(terminal, connections)
-    return terminal
-
+    return connections, requests
 
 
 def native_allow_manifest_source(root, artifacts, row, expected_pins, obligation):
@@ -1447,7 +1464,7 @@ def validate_nginx_admission_structural(root, artifacts, row, expected_pins, obl
     admission = read_artifact(root, admission_ref["path"], admission_ref["sha256"])
     apache_admission_context(admission, row, expected_pins, profile, catalog_ref["sha256"])
     capabilities = require_object(admission["capabilities"], "admission capabilities")
-    expected_capabilities = {name: "unsupported" for name in case["required_capabilities"]}
+    expected_capabilities = dict.fromkeys(case["required_capabilities"], "unsupported")
     if capabilities != expected_capabilities:
         raise ClosureError("NGINX-only admission replay must not claim verified capabilities")
     replay = nginx_admission_selection(case, capabilities, profile)
@@ -1514,7 +1531,7 @@ def produce_catalog_structural(root, obligation, selected_pins, run_id, ruleset_
         raise ClosureError("structural producer requires one fixed source case")
     case = matches[0]
     # These are conservative replay inputs, never a runtime capability claim.
-    capabilities = {name: "unsupported" for name in case["required_capabilities"]}
+    capabilities = dict.fromkeys(case["required_capabilities"], "unsupported")
     select = nginx_admission_selection if nginx_admission else apache_catalog_selection
     selection = select(case, capabilities, profile)
     prefix = profile + "-" + case_id

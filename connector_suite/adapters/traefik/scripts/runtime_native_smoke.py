@@ -646,11 +646,13 @@ def native_process_start(process) -> dict[str, Any]:
 LOADED_PROCESS_NAME = "native-loaded-process.json"
 LOADED_MAPS_MAX_BYTES = 4 * 1024 * 1024
 LOADED_FILE_MAX_BYTES = 256 * 1024 * 1024
+NATIVE_MAPPING_INPUT_CHANGED = "Native expected mapping input changed"
+SOURCE_REVISION_PATTERN = re.compile(r"[0-9a-f]{40}")
 
 NATIVE_LOADED_ERROR_REASONS = {
     "Native loaded file must be bounded and regular": "loaded-file-bounds",
     "Native loaded file changed while hashing": "loaded-file-changed",
-    "Native expected mapping input changed": "mapping-input-changed",
+    NATIVE_MAPPING_INPUT_CHANGED: "mapping-input-changed",
     "Native expected mapping device is missing or ambiguous": "mapping-device-unavailable",
     "Native expected loaded file path changed": "expected-path-changed",
     "Native loaded process no longer matches original child": "original-child-mismatch",
@@ -671,6 +673,9 @@ NATIVE_LOADED_ERROR_REASONS = {
     "Native loaded executable changed during command-line observation": "argv-executable-race",
     "Native process PID is invalid": "process-pid-invalid",
     "Native process directory identity is unsafe": "process-directory-unsafe",
+    "Native library alias escapes selected directory": "library-alias-directory-mismatch",
+    "Native loader library differs from selected linker input": "library-link-input-mismatch",
+    "Native selected library aliases changed during binding": "library-alias-binding-race",
 }
 
 
@@ -711,7 +716,7 @@ def native_mapping_device(path, observed):
     with os.fdopen(descriptor, "rb") as handle:
         identity = {key: observed[key] for key in loaded_file_identity(os.fstat(handle.fileno()))}
         if loaded_file_identity(os.fstat(handle.fileno())) != identity:
-            raise RuntimeError("Native expected mapping input changed")
+            raise RuntimeError(NATIVE_MAPPING_INPUT_CHANGED)
         with mmap.mmap(handle.fileno(), 1, access=mmap.ACCESS_READ):
             devices = set()
             for line in read_native_loaded_maps(os.getpid()):
@@ -721,7 +726,7 @@ def native_mapping_device(path, observed):
                 major, minor = (int(value, 16) for value in parts[3].split(":"))
                 devices.add(os.makedev(major, minor))
         if loaded_file_identity(os.fstat(handle.fileno())) != identity:
-            raise RuntimeError("Native expected mapping input changed")
+            raise RuntimeError(NATIVE_MAPPING_INPUT_CHANGED)
     if len(devices) != 1:
         raise RuntimeError("Native expected mapping device is missing or ambiguous")
     return devices.pop()
@@ -737,6 +742,27 @@ def native_loaded_file_binding(path):
         raise RuntimeError("Native expected loaded file path changed")
     return {"path": str(selected), "resolved_path": str(resolved),
             "mapping_device": mapping_device, **observed}
+
+
+def native_loaded_library_binding(library_dir):
+    """Bind the pinned Linux ABI loader file to the selected linker input."""
+    directory = Path(library_dir).absolute().resolve(strict=True)
+    linker = native_loaded_file_binding(directory / "libmodsecurity.so")
+    loader = native_loaded_file_binding(directory / "libmodsecurity.so.3")
+    if any(Path(item["resolved_path"]).parent != directory for item in (linker, loader)):
+        raise RuntimeError("Native library alias escapes selected directory")
+    if (loader["sha256"], loader["size"]) != (linker["sha256"], linker["size"]):
+        raise RuntimeError("Native loader library differs from selected linker input")
+    if (native_loaded_file_binding(linker["path"]) != linker
+            or native_loaded_file_binding(loader["path"]) != loader):
+        raise RuntimeError("Native selected library aliases changed during binding")
+    return {**loader, "linker_input": linker, "soname": "libmodsecurity.so.3"}
+
+
+def current_native_library_binding(expected):
+    if "linker_input" in expected:
+        return native_loaded_library_binding(Path(expected["path"]).parent)
+    return native_loaded_file_binding(expected["path"])
 
 
 def check_native_loaded_child(process, start):
@@ -822,10 +848,10 @@ def observe_native_loaded_child(process, start, executable, library=None, expect
     actual = native_loaded_executable(process.pid, executable)
     mappings = []
     if library is not None:
-        if native_loaded_file_binding(library["path"]) != library:
+        if current_native_library_binding(library) != library:
             raise RuntimeError("Native expected library changed since spawn")
         mappings = native_library_mappings(read_native_loaded_maps(process.pid), library)
-        if native_loaded_file_binding(library["path"]) != library:
+        if current_native_library_binding(library) != library:
             raise RuntimeError("Native expected library changed during observation")
     command_line = None
     if expected_argv is not None:
@@ -969,7 +995,7 @@ class NativeUpstreamReceipts:
 
     def __init__(self, directory, run_id, source_revision, framework_revision):
         if (not isinstance(run_id, str) or not SAFE_RUN_ID_PATTERN.fullmatch(run_id)
-                or any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value)
+                or any(not isinstance(value, str) or not SOURCE_REVISION_PATTERN.fullmatch(value)
                        for value in (source_revision, framework_revision))):
             raise RuntimeError("upstream receipt context is incomplete")
         self.directory = directory
@@ -1287,7 +1313,7 @@ class NativeUpstreamHandler(http.server.BaseHTTPRequestHandler):
     def read_request_body_bytes(self) -> int:
         lengths = self.headers.get_all("Content-Length", [])
         if (self.headers.get("Transfer-Encoding") is not None or len(lengths) > 1
-                or lengths and not re.fullmatch(r"[0-9]{1,6}", lengths[0])):
+                or lengths and not re.fullmatch(r"\d{1,6}", lengths[0], flags=re.ASCII)):
             raise RuntimeError("upstream body framing is unsupported")
         expected = int(lengths[0]) if lengths else 0
         if expected > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
@@ -2601,7 +2627,7 @@ def decode_native_receipt_json(raw):
         return value
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
-    except (ValueError, UnicodeError, RecursionError) as error:
+    except (ValueError, RecursionError) as error:
         raise RuntimeError("Native runtime receipt JSON is invalid") from error
     if not isinstance(value, dict):
         raise RuntimeError("Native runtime receipt object is required")
@@ -2712,7 +2738,7 @@ def record_native_runtime_value_receipts(inputs, artifacts, setup, processes):
         check_native_loaded_child(child, processes.starts[role])
         records[role] = {"process_start": processes.starts[role], channel: source, "record": record}
     revisions = {name: os.environ.get(name, "") for name in ("CONNECTOR_REVISION", "FRAMEWORK_REVISION")}
-    if any(not re.fullmatch(r"[0-9a-f]{40}", value) for value in revisions.values()):
+    if any(not SOURCE_REVISION_PATTERN.fullmatch(value) for value in revisions.values()):
         raise RuntimeError("Native runtime receipt revisions are invalid")
     write_json(artifacts.result_path.parent / NATIVE_VALUE_RECEIPTS_NAME, {
         "schema_version": 1, "kind": "native-runtime-value-receipts", "run_id": inputs.run_id,
@@ -2743,7 +2769,7 @@ def running_traefik_host(
     traefik_command = [str(inputs.binary), f"--configFile={artifacts.static_config}"]
     expected_loaded = {"engine": native_loaded_file_binding(engine_binary),
                        "traefik": native_loaded_file_binding(inputs.binary),
-                       "library": native_loaded_file_binding(inputs.library_dir / "libmodsecurity.so"),
+                       "library": native_loaded_library_binding(inputs.library_dir),
                        "command_lines": {"engine": engine_command, "traefik": traefik_command}}
     if snapshot is not None:
         expected_loaded["generated_config_selection"] = {
@@ -3169,9 +3195,12 @@ def native_cleanup_path_observation(path: Path) -> dict[str, Any]:
         details = path.lstat()
     except FileNotFoundError:
         return {**observed, "state": "absent"}
-    kind = ("directory" if stat.S_ISDIR(details.st_mode)
-            else "socket" if stat.S_ISSOCK(details.st_mode)
-            else "symlink" if stat.S_ISLNK(details.st_mode) else "other")
+    kind = "other"
+    for selected, matches in (("directory", stat.S_ISDIR), ("socket", stat.S_ISSOCK),
+                              ("symlink", stat.S_ISLNK)):
+        if matches(details.st_mode):
+            kind = selected
+            break
     return {**observed, "state": "present", "kind": kind,
             "device": int(details.st_dev), "inode": int(details.st_ino),
             "uid": int(details.st_uid), "mode": stat.S_IMODE(details.st_mode)}
@@ -3216,7 +3245,7 @@ def begin_native_cleanup_observation(inputs, setup, processes) -> bool:
         return True
     try:
         observation["before_removal"] = native_cleanup_filesystem_inventory(inputs, setup)
-    except (OSError, RuntimeError, MissingDependency) as error:
+    except (OSError, RuntimeError) as error:
         observation["observation_error"] = type(error).__name__
         return False
     return True
@@ -3229,7 +3258,7 @@ def finish_native_cleanup_observation(inputs, artifacts, setup, processes, socke
     observed = True
     try:
         observation["after_removal"] = native_cleanup_filesystem_inventory(inputs, setup)
-    except (OSError, RuntimeError, MissingDependency) as error:
+    except (OSError, RuntimeError) as error:
         observation["observation_error"] = type(error).__name__
         observed = False
     observation["removal_results"] = {"socket_directory": socket_ok, "workspaces": workspace_ok}
@@ -3723,8 +3752,8 @@ def native_hostruntime_lifecycle(
     if os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle" or selected_phase4_mode() != "safe":
         raise RuntimeError("canonical hostruntime requires the full-lifecycle Safe selection")
     if (run_id != inputs.run_id or not SAFE_RUN_ID_PATTERN.fullmatch(run_id)
-            or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
-            or not re.fullmatch(r"[0-9a-f]{40}", framework_revision)):
+            or not SOURCE_REVISION_PATTERN.fullmatch(source_revision)
+            or not SOURCE_REVISION_PATTERN.fullmatch(framework_revision)):
         raise RuntimeError("canonical hostruntime identity is incomplete or inconsistent")
     if (not processes.readiness_verified or not live_observation.plugin_loaded
             or processes.traefik is None or processes.traefik.poll() is not None
@@ -3817,6 +3846,25 @@ def finalize_native_runtime_result(inputs, artifacts, outcome: int, pending_succ
     return outcome
 
 
+def run_native_canonical_lifecycle(inputs, artifacts, setup, processes):
+    """Collect actual canonical observations and stop both children before finalization."""
+    results = run_native_requests(inputs, artifacts, setup, processes)
+    live_observation = observe_live_native_host(artifacts, setup, processes)
+    lifecycle = native_hostruntime_lifecycle(inputs, artifacts, processes, live_observation)
+    if lifecycle is not None:
+        capture_native_cleanup_allocation(inputs, setup, processes)
+    traefik_stopped, engine_stopped = stop_native_processes(processes)
+    stopped_before_cleanup = traefik_stopped and engine_stopped
+    if not stopped_before_cleanup:
+        raise RuntimeError("canonical host processes did not stop")
+    outcome_count = finalize_native_host_observations(inputs, artifacts, results, live_observation)
+    if lifecycle is not None:
+        lifecycle["process_terminal_receipts"] = dict(processes.terminals)
+        lifecycle["result"]["host_outcome_events"] = outcome_count
+        lifecycle["evidence"]["result_verified"] = outcome_count > 0
+    return (results, live_observation, outcome_count), lifecycle, stopped_before_cleanup
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -3842,24 +3890,8 @@ def run() -> int:
         elif os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
             run_native_crs_lifecycle(inputs, artifacts, setup, processes)
         else:
-            results = run_native_requests(inputs, artifacts, setup, processes)
-            live_observation = observe_live_native_host(artifacts, setup, processes)
-            lifecycle = native_hostruntime_lifecycle(inputs, artifacts, processes, live_observation)
-            if lifecycle is not None:
-                capture_native_cleanup_allocation(inputs, setup, processes)
-            traefik_stopped, engine_stopped = stop_native_processes(processes)
-            stopped_before_cleanup = traefik_stopped and engine_stopped
-            if not stopped_before_cleanup:
-                raise RuntimeError("canonical host processes did not stop")
-            outcome_count = finalize_native_host_observations(
-                inputs, artifacts, results, live_observation
-            )
-            pending_success = (results, live_observation, outcome_count)
-            if lifecycle is not None:
-                lifecycle["process_terminal_receipts"] = dict(processes.terminals)
-            if lifecycle is not None:
-                lifecycle["result"]["host_outcome_events"] = outcome_count
-                lifecycle["evidence"]["result_verified"] = outcome_count > 0
+            pending_success, lifecycle, stopped_before_cleanup = run_native_canonical_lifecycle(
+                inputs, artifacts, setup, processes)
         outcome = 0
     except Exception as exc:
         traefik_stopped, engine_stopped = stop_native_processes(processes)

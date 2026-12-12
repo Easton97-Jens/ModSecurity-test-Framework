@@ -31,6 +31,7 @@ class MissingDependency(RuntimeError):
 
 RUNTIME_ROOT_ENVIRONMENTS = ("BUILD_ROOT", "CONNECTOR_COMPONENT_CACHE")
 RESULT_FILE_NAME = "result.json"
+EVENT_FILE_NAME = "events.jsonl"
 SERVICE_CONFIG_FILE_NAME = "traefik-forwardauth.conf"
 OBSERVER_MODULE = "github.com/Easton97-Jens/ModSecurity-conector/connectors/traefik/response_observer"
 FORWARDAUTH_P2_BODY_LIMIT = 4096
@@ -464,16 +465,11 @@ def write_concrete_service_config(
     return write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, concrete)
 
 
-def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
-                   *, provenance_socket: Path | None = None,
-                   run_id: str | None = None,
-                   selection_profile: str = MRC1_PROVENANCE_SELECTION) -> str:
-    """Use the supported outer/auth/inner chain only for a selected host run.
-
-    The transport case identifies this multi-request H1 selection. Individual
-    catalog cases remain bound by request/transaction IDs and client receipts.
-    No HTTP header supplies run or transport-case provenance.
-    """
+def validate_mrc1_dynamic_provenance(
+    provenance_socket: Path | None, run_id: str | None,
+    companion_socket: Path, selection_profile: str,
+) -> bool:
+    """Validate the trusted host selection before rendering its configuration."""
     if (provenance_socket is None) != (run_id is None):
         raise ValueError("MRC1 provenance socket and run ID must be set together")
     provenance = provenance_socket is not None
@@ -488,6 +484,21 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
     if provenance and any(ord(c) < 0x20 or ord(c) == 0x7f
                           for c in str(provenance_socket)):
         raise ValueError("MRC1 provenance socket path contains control characters")
+    return provenance
+
+
+def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
+                   *, provenance_socket: Path | None = None,
+                   run_id: str | None = None,
+                   selection_profile: str = MRC1_PROVENANCE_SELECTION) -> str:
+    """Use the supported outer/auth/inner chain only for a selected host run.
+
+    The transport case identifies this multi-request H1 selection. Individual
+    catalog cases remain bound by request/transaction IDs and client receipts.
+    No HTTP header supplies run or transport-case provenance.
+    """
+    provenance = validate_mrc1_dynamic_provenance(
+        provenance_socket, run_id, companion_socket, selection_profile)
     chain = ("      - modsecurity-response-observer\n"
              "      - modsecurity-forwardauth\n"
              "      - modsecurity-response-observer-confirm" if provenance else
@@ -841,7 +852,7 @@ def prepare_smoke_workspace(repo_root: Path, result_root: Path,
     if observer_check.returncode != 0:
         raise MissingDependency(f"response observer build failed with code {observer_check.returncode}")
     traefik_config = config_dir / "traefik-dynamic.yml"
-    event_path = log_dir / "events.jsonl"
+    event_path = log_dir / EVENT_FILE_NAME
     service_config = write_concrete_service_config(template, config_dir, rules_file, event_path)
     return log_dir, config_dir, companion_socket, traefik_config, event_path, service_config
 
@@ -1665,13 +1676,13 @@ def prepare_mrc1_diagnostic_rules(canonical, logs, configs, base_rules, service_
         (logs / FILES["rules"]).write_bytes(base_rules.read_bytes())
         canonical["loaded_base_rules"] = str(base_rules)
     text = service_config.read_text()
-    fields = mrc1_bound_config(text, {"rules_file": str(base_rules), "event_path": str(logs / "events.jsonl")})
+    fields = mrc1_bound_config(text, {"rules_file": str(base_rules), "event_path": str(logs / EVENT_FILE_NAME)})
     if mode not in MRC1_MODE_SELECTIONS or fields.get("phase4_mode") not in MRC1_MODE_SELECTIONS:
         raise MissingDependency("MRC1 runtime requires an explicit Off or Safe config mode")
     text = text.replace(f"rules_file={base_rules}\n", f"rules_file={rules}\n")
     text = text.replace(f"phase4_mode={fields['phase4_mode']}\n", f"phase4_mode={mode}\n")
     mrc1_bound_config(text, {"phase4_mode": mode, "rules_file": str(rules),
-                            "event_path": str(logs / "events.jsonl")})
+                            "event_path": str(logs / EVENT_FILE_NAME)})
     service_config.write_text(text)
     return audit, rules
 
@@ -1824,7 +1835,7 @@ def run_mrc1_strict_admission(args: argparse.Namespace) -> int:
     result_root.mkdir(mode=0o700, parents=True, exist_ok=False)
     config_dir = result_root / "config"
     config_dir.mkdir(mode=0o700)
-    config = write_concrete_service_config(template, config_dir, rules, result_root / "events.jsonl")
+    config = write_concrete_service_config(template, config_dir, rules, result_root / EVENT_FILE_NAME)
     base = config.read_text(encoding="utf-8")
     configurations = {mode: mrc1_admission_mode_config(base, mode) for mode in ("safe", "strict")}
     safe = write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, configurations["safe"])
@@ -1970,7 +1981,7 @@ def run_mrc1_crs(args: argparse.Namespace) -> int:
         started = True
         launches = (
             ("service", connector.arguments("--serve", "--config", str(service_config), "--listen",
-                f"127.0.0.1:{auth_port}"), repo, mrc1_service_environment(sock), auth_port),
+                f"127.0.0.1:{auth_port}"), repo, mrc1_service_environment(sock, None), auth_port),
             ("host", traefik_command(host, host_port, dynamic, logs / "access.log"),
                 result_root, os.environ.copy(), host_port))
         start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload, None)

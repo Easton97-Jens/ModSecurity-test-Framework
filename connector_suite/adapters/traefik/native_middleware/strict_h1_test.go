@@ -80,6 +80,27 @@ func (writer *strictH1TestWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) 
 	return writer.connection, nil, nil
 }
 
+func assertStrictH1ConfirmationIdempotent(t *testing.T, writer interface{ confirmStrictH1Abort() }, trace *[]string, want []string, acknowledged bool) {
+	t.Helper()
+	if !acknowledged {
+		return
+	}
+	writer.confirmStrictH1Abort()
+	if !reflect.DeepEqual(*trace, want) {
+		t.Fatal("duplicate close or acknowledgement")
+	}
+}
+
+func assertStrictH1ConfirmationState(t *testing.T, state *streamState, transaction *strictH1TestTransaction, trace []string, incomplete bool) {
+	t.Helper()
+	if state.responseIncomplete != incomplete || state.responseEOS {
+		t.Fatal("confirmation changed EOS/incomplete semantics")
+	}
+	if len(trace) > 0 && trace[len(trace)-1] == "ack" && transaction.status != 200 {
+		t.Fatalf("visible status=%d", transaction.status)
+	}
+}
+
 func TestStrictH1ConfirmationRequiresExecutedClose(t *testing.T) {
 	cases := []struct {
 		name, mode, protocol, late  string
@@ -121,18 +142,8 @@ func TestStrictH1ConfirmationRequiresExecutedClose(t *testing.T) {
 			if (state.lateAction == "strict_abort_acknowledged") != test.acknowledged {
 				t.Fatalf("lateAction=%q", state.lateAction)
 			}
-			if state.responseIncomplete != test.incomplete || state.responseEOS {
-				t.Fatal("confirmation changed EOS/incomplete semantics")
-			}
-			if len(trace) > 0 && trace[len(trace)-1] == "ack" && transaction.status != 200 {
-				t.Fatalf("visible status=%d", transaction.status)
-			}
-			if test.acknowledged {
-				writer.confirmStrictH1Abort()
-				if !reflect.DeepEqual(trace, test.want) {
-					t.Fatal("duplicate close or acknowledgement")
-				}
-			}
+			assertStrictH1ConfirmationState(t, state, transaction, trace, test.incomplete)
+			assertStrictH1ConfirmationIdempotent(t, writer, &trace, test.want, test.acknowledged)
 		})
 	}
 }
@@ -153,37 +164,42 @@ func strictH1Pending() udsResult {
 	return udsResult{action: udsActionDeny, status: 403, phase: 5, transactionID: "server-txn", ruleID: "rule-4"}
 }
 
+func serveStrictH1AbortLifecycle(peer net.Conn) error {
+	for _, want := range []byte{udsOpcodeOutcome, udsOpcodeFinish, udsOpcodeDestroy} {
+		opcode, payload, err := readUDSFrame(peer)
+		if err != nil {
+			return err
+		}
+		if opcode != want {
+			return errors.New("wrong lifecycle opcode")
+		}
+		action, err := strictH1LifecycleAction(want, payload)
+		if err != nil {
+			return err
+		}
+		if err := writeUDSConnectionFrame(peer, udsOpcodeResult, strictH1Result(want, action, 200, "server-txn", "rule-4")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func strictH1LifecycleAction(opcode byte, payload []byte) (byte, error) {
+	if opcode != udsOpcodeOutcome {
+		return udsActionAllow, nil
+	}
+	if len(payload) != 4 || payload[0] != udsActionConnectionAbort || payload[1] != udsOutcomeApplied || binary.BigEndian.Uint16(payload[2:]) != 200 {
+		return 0, errors.New("wrong abort outcome")
+	}
+	return udsActionConnectionAbort, nil
+}
+
 func TestStrictH1AbortACKClosesIncompleteLifecycleWithCancelledRequest(t *testing.T) {
 	local, peer := net.Pipe()
 	defer peer.Close()
 	_ = peer.SetDeadline(time.Now().Add(2 * time.Second))
 	done := make(chan error, 1)
-	go func() {
-		for _, want := range []byte{udsOpcodeOutcome, udsOpcodeFinish, udsOpcodeDestroy} {
-			opcode, payload, err := readUDSFrame(peer)
-			if err != nil {
-				done <- err
-				return
-			}
-			if opcode != want {
-				done <- errors.New("wrong lifecycle opcode")
-				return
-			}
-			action := udsActionAllow
-			if want == udsOpcodeOutcome {
-				if len(payload) != 4 || payload[0] != udsActionConnectionAbort || payload[1] != udsOutcomeApplied || binary.BigEndian.Uint16(payload[2:]) != 200 {
-					done <- errors.New("wrong abort outcome")
-					return
-				}
-				action = udsActionConnectionAbort
-			}
-			if err := writeUDSConnectionFrame(peer, udsOpcodeResult, strictH1Result(want, action, 200, "server-txn", "rule-4")); err != nil {
-				done <- err
-				return
-			}
-		}
-		done <- nil
-	}()
+	go func() { done <- serveStrictH1AbortLifecycle(peer) }()
 	transaction := &unixSocketTransaction{connection: local, metadata: Metadata{HTTPVersion: "HTTP/1.1"}, timeout: time.Second, begun: true, pendingLate: strictH1Pending()}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

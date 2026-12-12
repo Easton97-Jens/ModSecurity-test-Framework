@@ -715,9 +715,11 @@ class Chat07ClosureTest(unittest.TestCase):
         terminal["events_sha256"] = hashlib.sha256(raw).hexdigest()
         terminal_raw = json.dumps(terminal).encode()
         (self.root / terminal_ref["path"]).write_bytes(terminal_raw)
+        altered_event_ref = {**event_ref, "sha256": hashlib.sha256(raw).hexdigest()}
+        altered_terminal_ref = {**terminal_ref, "sha256": hashlib.sha256(terminal_raw).hexdigest()}
         with self.assertRaises(closure.ClosureError):
-            closure.validate_native_upstream_receipts(self.root, {**event_ref, "sha256": hashlib.sha256(raw).hexdigest()},
-                {**terminal_ref, "sha256": hashlib.sha256(terminal_raw).hexdigest()}, self.row["run_id"], self.pins)
+            closure.validate_native_upstream_receipts(self.root, altered_event_ref,
+                altered_terminal_ref, self.row["run_id"], self.pins)
 
     def add_manifest_artifact(self, receipt, name, relative, raw):
         path = self.root / relative

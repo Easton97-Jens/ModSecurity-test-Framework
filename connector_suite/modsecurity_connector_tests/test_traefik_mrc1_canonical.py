@@ -601,8 +601,9 @@ class MRC1ConfigAuthorityTests(unittest.TestCase):
                     with self.subTest(field=field, line=line):
                         with self.assertRaises(runner.MissingDependency):
                             runner.mrc1_config_fields(self.base + line)
+                        replacement = self.base.replace(f"{field}={value}\n", line)
                         with self.assertRaises(runner.MissingDependency):
-                            runner.mrc1_config_fields(self.base.replace(f"{field}={value}\n", line))
+                            runner.mrc1_config_fields(replacement)
             with self.assertRaises(runner.MissingDependency):
                 runner.mrc1_admission_mode_config(self.base + f"{field}={value}\n", "strict")
         for extra in ("phase4_event_log=/foreign\n", " rules_inline=SecRuleEngine Off\n",
@@ -620,8 +621,9 @@ class MRC1ConfigAuthorityTests(unittest.TestCase):
                         "phase4_mode": "safe"}
             runner.mrc1_bound_config(config.read_text(), expected)
             for changed in ({"rules_file": "/foreign"}, {"event_path": "/foreign"}, {"phase4_mode": "off"}):
+                contents = config.read_text()
                 with self.subTest(changed=changed), self.assertRaises(runner.MissingDependency):
-                    runner.mrc1_bound_config(config.read_text(), {**expected, **changed})
+                    runner.mrc1_bound_config(contents, {**expected, **changed})
             template.write_text(self.base + " phase4_mode=safe\n")
             with self.assertRaises(runner.MissingDependency):
                 runner.write_concrete_service_config(template, root, root / "selected.rules", root / "selected.events")
@@ -655,8 +657,9 @@ class MRC1ConfigAuthorityTests(unittest.TestCase):
         records = json.loads(json.dumps([event]))
         runner.verify_diagnostic_outcome(records, "mrc1-off-p4-deny", "1100301", "log_only", True, "off")
         for wrong in ("safe", "strict", None, False):
+            records = json.loads(json.dumps([{**event, "late_intervention_mode": wrong}]))
             with self.subTest(wrong=wrong), self.assertRaisesRegex(RuntimeError, "late mode"):
-                runner.verify_diagnostic_outcome(json.loads(json.dumps([{**event, "late_intervention_mode": wrong}])),
+                runner.verify_diagnostic_outcome(records,
                                                 "mrc1-off-p4-deny", "1100301", "log_only", True, "off")
         with self.assertRaisesRegex(RuntimeError, "late mode"):
             runner.verify_diagnostic_outcome([event, {**event, "late_intervention_mode": "safe"}],
@@ -675,8 +678,8 @@ class MRC1ConfigAuthorityTests(unittest.TestCase):
             {**expected, "actual_action": "", "connection_aborted": True},
         )
         for later in variants:
+            records = json.loads(json.dumps([expected, later]))
             with self.subTest(later=later), self.assertRaises(RuntimeError):
-                records = json.loads(json.dumps([expected, later]))
                 runner.verify_diagnostic_outcome(records, "mrc1-off-p4-deny", "1100301", "log_only", True, "off")
         # The decision before host acknowledgement can carry no actual action.
         decision = {**expected, "actual_action": ""}

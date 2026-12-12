@@ -19,7 +19,7 @@ runner = load_source(source_path("connectors/traefik/scripts/runtime_native_smok
 
 
 @contextlib.contextmanager
-def actual_loaded_child():
+def actual_loaded_child(*, soname_alias=False):
     with tempfile.TemporaryDirectory(prefix="loaded-native-") as temporary:
         root = Path(temporary)
         library = root / "libmodsecurity-observer-fixture.so"
@@ -27,6 +27,12 @@ def actual_loaded_child():
         # connector host or fabricating a successful /proc observation.
         original = Path("/usr/lib/x86_64-linux-gnu/libm.so.6")
         shutil.copyfile(original.resolve(strict=True), library)
+        if soname_alias:
+            linker = root / "libmodsecurity.so"
+            shutil.copyfile(library, linker)
+            library = root / "libmodsecurity.so.3"
+            shutil.copyfile(linker, library)
+            (root / "libmodsecurity-observer-fixture.so").unlink()
         child = subprocess.Popen([sys.executable, "-c",
             "import ctypes,sys,time; loaded=ctypes.CDLL(sys.argv[1]); print('ready',flush=True); time.sleep(60)",
             str(library)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -35,7 +41,8 @@ def actual_loaded_child():
                 raise RuntimeError("actual mapped-library child failed to become ready")
             start = runner.native_process_start(child)
             executable = runner.native_loaded_file_binding(Path(sys.executable))
-            expected_library = runner.native_loaded_file_binding(library)
+            expected_library = (runner.native_loaded_library_binding(root) if soname_alias
+                                else runner.native_loaded_file_binding(library))
             yield root, child, start, executable, expected_library
         finally:
             if child.poll() is None:
@@ -54,6 +61,92 @@ class NativeLoadedProcessTest(unittest.TestCase):
             self.assertTrue(any("x" in row["permissions"] for row in actual["library_mappings"]))
             self.assertTrue(all(row["inode"] == library["inode"] for row in actual["library_mappings"]))
             self.assertIs(actual["resident_memory_digest_attested"], False)
+
+    def test_distinct_inode_loader_alias_binds_selected_linker_bytes(self):
+        with tempfile.TemporaryDirectory(prefix="loaded-alias-") as temporary:
+            root = Path(temporary)
+            linker = root / "libmodsecurity.so"
+            loader = root / "libmodsecurity.so.3"
+            linker.write_bytes(b"selected pinned library bytes")
+            shutil.copyfile(linker, loader)
+            self.assertNotEqual(linker.stat().st_ino, loader.stat().st_ino)
+            binding = runner.native_loaded_library_binding(root)
+            self.assertEqual(binding["resolved_path"], str(loader))
+            self.assertEqual(binding["inode"], loader.stat().st_ino)
+            self.assertEqual(binding["linker_input"]["inode"], linker.stat().st_ino)
+            self.assertEqual(binding["sha256"], binding["linker_input"]["sha256"])
+            self.assertEqual(runner.current_native_library_binding(binding), binding)
+            shutil.copyfile(Path("/usr/lib/x86_64-linux-gnu/libm.so.6").resolve(), loader)
+            with self.assertRaisesRegex(RuntimeError, "differs from selected linker input"):
+                runner.native_loaded_library_binding(root)
+
+    def test_actual_child_loads_distinct_inode_soname_alias(self):
+        with actual_loaded_child(soname_alias=True) as (_root, child, start, executable, library):
+            self.assertNotEqual(library["inode"], library["linker_input"]["inode"])
+            actual = runner.observe_native_loaded_child(child, start, executable, library)
+            self.assertTrue(actual["library_mappings"])
+            self.assertTrue(all(row["resolved_path"] == library["resolved_path"]
+                                and row["inode"] == library["inode"]
+                                and row["device"] == library["mapping_device"]
+                                for row in actual["library_mappings"]))
+
+    def test_selected_library_alias_cannot_escape_directory_even_with_matching_bytes(self):
+        with tempfile.TemporaryDirectory(prefix="loaded-alias-") as temporary:
+            root = Path(temporary)
+            selected = root / "selected"
+            selected.mkdir()
+            foreign = root / "foreign.so"
+            foreign.write_bytes(b"identical bytes")
+            for name in ("libmodsecurity.so", "libmodsecurity.so.3"):
+                (selected / name).write_bytes(foreign.read_bytes())
+            for name in ("libmodsecurity.so", "libmodsecurity.so.3"):
+                path = selected / name
+                path.unlink()
+                path.symlink_to(foreign)
+                with self.subTest(alias=name), self.assertRaisesRegex(RuntimeError, "escapes selected directory"):
+                    runner.native_loaded_library_binding(selected)
+                path.unlink()
+                path.write_bytes(foreign.read_bytes())
+
+    def test_selected_library_alias_change_during_binding_fails(self):
+        with tempfile.TemporaryDirectory(prefix="loaded-alias-") as temporary:
+            root = Path(temporary)
+            for name in ("libmodsecurity.so", "libmodsecurity.so.3"):
+                (root / name).write_bytes(b"selected bytes")
+            original = runner.native_loaded_file_binding
+            calls = 0
+            def replaced(path):
+                nonlocal calls
+                calls += 1
+                value = original(path)
+                return {**value, "inode": value["inode"] + 1} if calls == 3 else value
+            with mock.patch.object(runner, "native_loaded_file_binding", side_effect=replaced):
+                with self.assertRaisesRegex(RuntimeError, "aliases changed during binding"):
+                    runner.native_loaded_library_binding(root)
+
+    def test_real_loader_alias_mapping_keeps_exact_inode_and_rejects_foreign_map(self):
+        with actual_loaded_child() as (root, child, start, executable, library):
+            linker = root / "libmodsecurity.so"
+            loader = root / "libmodsecurity.so.3"
+            shutil.copyfile(library["path"], linker)
+            shutil.copyfile(library["path"], loader)
+            binding = runner.native_loaded_library_binding(root)
+            original = runner.read_native_loaded_maps(child.pid)
+            for mutation in (
+                lambda rows: rows,
+                lambda rows: [line.replace(library["resolved_path"], str(loader)) for line in rows],
+            ):
+                with self.subTest(mutation=mutation), self.assertRaises(RuntimeError):
+                    runner.native_library_mappings(mutation(original), binding)
+            good = (f"1000-2000 r-xp 00000000 {os.major(binding['mapping_device']):02x}:"
+                    f"{os.minor(binding['mapping_device']):02x} {binding['inode']} {loader}")
+            self.assertEqual(runner.native_library_mappings([good], binding)[0]["inode"], loader.stat().st_ino)
+            for bad in (good + " (deleted)", good.replace(str(loader), library["resolved_path"])):
+                with self.subTest(extra=bad), self.assertRaises(RuntimeError):
+                    runner.native_library_mappings([good, bad], binding)
+            linker.write_bytes(b"changed selected bytes")
+            with self.assertRaisesRegex(RuntimeError, "differs from selected linker input"):
+                runner.current_native_library_binding(binding)
 
     def test_actual_child_dead_or_foreign_process_identity_fails(self):
         with actual_loaded_child() as (_root, child, start, executable, library):

@@ -271,8 +271,8 @@ class TraefikNativePhase4ModesTest(unittest.TestCase):
                                                           "bound-run", "1100301", wire)
         for field in ("event", "message_id", "action", "requested_action", "http_status",
                       "actual_action", "transport_result", "connection_aborted"):
+            without = {name: value for name, value in event.items() if name != field}
             with self.subTest(missing=field), self.assertRaises(RuntimeError):
-                without = {name: value for name, value in event.items() if name != field}
                 runner.require_native_phase4_mode_outcome([without], "strict", "bound-run", "1100301", wire)
 
     def test_strict_wire_truncation_cannot_promote_safe_or_missing_native_action(self) -> None:

@@ -1795,35 +1795,29 @@ def validate_selection_host_profile(profile: str, host_profile: str) -> None:
         raise ContractError("apache_h1_v1 requires the native-httpd-module host profile")
 
 
+def required_catalog_cases(cases, ids, missing_message):
+    selected = [case for case in cases if case["case_id"] in ids]
+    if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):
+        raise ContractError(missing_message)
+    return selected
+
+
 def selected_catalog_cases(
     catalog: Mapping[str, Any], evidence_stage: str, profile: str = DEFAULT_SELECTION_PROFILE,
 ) -> list[dict[str, Any]]:
     cases = catalog_cases(catalog)
     if profile == SPOP_H1_SELECTION_PROFILE:
-        selected = [case for case in cases if case["case_id"] in SPOP_H1_CASE_IDS]
-        if {case["case_id"] for case in selected} != SPOP_H1_CASE_IDS or len(selected) != len(SPOP_H1_CASE_IDS):
-            raise ContractError("catalog is missing a SPOP H1 observer pending obligation")
-        return selected
+        return required_catalog_cases(cases, SPOP_H1_CASE_IDS, "catalog is missing a SPOP H1 observer pending obligation")
     if profile == TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE:
         ids = (TRAEFIK_H1_CASE_IDS - {"phase4_deny_after_commit_log_only_safe"}
                | {"traefik_phase4_off_log_only", "traefik_phase4_allow_sentinel"})
-        selected = [case for case in cases if case["case_id"] in ids]
-        if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):
-            raise ContractError("catalog is missing a Traefik MRC1 Off H1 obligation")
-        return selected
+        return required_catalog_cases(cases, ids, "catalog is missing a Traefik MRC1 Off H1 obligation")
     if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
         ids = TRAEFIK_H1_CASE_IDS | {"traefik_phase4_allow_sentinel"} | ({"deny_with_alternative_status"}
               if profile == TRAEFIK_NATIVE_H1_SELECTION_PROFILE else set())
-        selected = [case for case in cases if case["case_id"] in ids]
-        if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):
-            raise ContractError("catalog is missing a Traefik H1 obligation")
-        return selected
+        return required_catalog_cases(cases, ids, "catalog is missing a Traefik H1 obligation")
     if profile == APACHE_H1_SELECTION_PROFILE:
-        selected = [case for case in cases if case["case_id"] in APACHE_H1_CASE_IDS]
-        if (len(selected) != len(APACHE_H1_CASE_IDS)
-                or {case["case_id"] for case in selected} != APACHE_H1_CASE_IDS):
-            raise ContractError("catalog is missing an apache_h1_v1 obligation")
-        return selected
+        return required_catalog_cases(cases, APACHE_H1_CASE_IDS, "catalog is missing an apache_h1_v1 obligation")
     if evidence_stage == "minimal_runtime_smoke":
         return [case for case in cases if case["case_id"] in MINIMAL_RUNTIME_CASE_IDS]
     return cases
@@ -7100,7 +7094,7 @@ def validate_native_config_snapshot_source(
     try:
         raw = native_config_snapshot.read_regular(source, native_config_snapshot.MAX_SNAPSHOT_BYTES)
         snapshot = native_config_snapshot.decode_snapshot(raw, identity)
-        summary_bytes = native_config_snapshot.read_regular(source.parent / "result.json", 2 * 1024 * 1024)
+        summary_bytes = native_config_snapshot.read_regular(source.parent / RESULT_FILE_NAME, 2 * 1024 * 1024)
         summary = json.loads(summary_bytes.decode("utf-8"), object_pairs_hook=reject_duplicate_json_keys)
         if not isinstance(summary, dict) or not isinstance(summary.get("hostruntime_observations"), dict):
             raise ValueError("Native config snapshot lacks its producer lifecycle")
@@ -7163,11 +7157,13 @@ def native_upstream_metadata_types(row):
     if "terminal_reason" in row and row["terminal_reason"] not in {
             "handler_error", "short_write", "barrier_timeout", "writes_completed", "peer_disconnected"}:
         raise ValueError("Native upstream response reason differs")
-    if "socket_identity" in row:
-        identity = row["socket_identity"]
-        if (not isinstance(identity, dict) or set(identity) != {"device", "inode"}
-                or any(type(value) is not int or value < 0 for value in identity.values())):
-            raise ValueError("Native upstream socket metadata differs")
+    if "socket_identity" in row and not native_upstream_socket_identity_valid(row["socket_identity"]):
+        raise ValueError("Native upstream socket metadata differs")
+
+
+def native_upstream_socket_identity_valid(identity):
+    return (isinstance(identity, dict) and set(identity) == {"device", "inode"}
+            and all(type(value) is int and value >= 0 for value in identity.values()))
 
 
 def native_upstream_terminal_metadata(terminal):
@@ -7180,16 +7176,7 @@ def native_upstream_terminal_metadata(terminal):
     for key in ("server_thread_stopped", "listener_socket_closed", "identity_inventory_verified", "cleanup_verified"):
         if type(terminal[key]) is not bool:
             raise ValueError("Native upstream terminal flags differ")
-    connections = terminal["connections"]
-    if not isinstance(connections, list) or len(connections) > 256:
-        raise ValueError("Native upstream connections differ")
-    for row in connections:
-        if not isinstance(row, dict) or set(row) != {"connection_id", "socket_identity", "socket_closed", "forced_close", "handler_thread_stopped"}:
-            raise ValueError("Native upstream connection fields differ")
-        native_upstream_metadata_types(row)
-        if (type(row["handler_thread_stopped"]) is not bool
-                or re.fullmatch(r"upstream-connection-[1-9][0-9]{0,2}", str(row["connection_id"])) is None):
-            raise ValueError("Native upstream connection terminal differs")
+    native_upstream_terminal_connections(terminal["connections"])
     errors = terminal["errors"]
     known_errors = {"receipt_bound_or_lifetime_exceeded", "receipt_write_failed", "untracked_connection",
                     "foreign_or_missing_request_identity", "blocked_request_reached_upstream", "duplicate_request_identity",
@@ -7198,6 +7185,17 @@ def native_upstream_terminal_metadata(terminal):
     if (not isinstance(errors, list) or len(errors) > len(known_errors)
             or any(not isinstance(value, str) or value not in known_errors for value in errors)):
         raise ValueError("Native upstream error inventory differs")
+
+def native_upstream_terminal_connections(connections):
+    if not isinstance(connections, list) or len(connections) > 256:
+        raise ValueError("Native upstream connections differ")
+    for row in connections:
+        if not isinstance(row, dict) or set(row) != {"connection_id", "socket_identity", "socket_closed", "forced_close", "handler_thread_stopped"}:
+            raise ValueError("Native upstream connection fields differ")
+        native_upstream_metadata_types(row)
+        if (type(row["handler_thread_stopped"]) is not bool
+                or re.fullmatch(r"upstream-connection-[1-9]\d{0,2}", str(row["connection_id"]), re.ASCII) is None):
+            raise ValueError("Native upstream connection terminal differs")
 
 def native_upstream_event_rows(raw, identity, expected):
     lines = raw.splitlines()
@@ -7222,14 +7220,19 @@ def native_upstream_event_rows(raw, identity, expected):
             raise ValueError("Native upstream event context or sequence differs")
         previous = row["observed_monotonic_ns"]
         native_upstream_metadata_types(row)
-        if re.fullmatch(r"upstream-connection-[1-9][0-9]{0,2}", str(row["connection_id"])) is None:
+        if re.fullmatch(r"upstream-connection-[1-9]\d{0,2}", str(row["connection_id"]), re.ASCII) is None:
             raise ValueError("Native upstream connection identity differs")
-        if "transaction_id" in row:
-            bound = expected.get(row["transaction_id"])
-            if (bound is None or bound["upstream_allowed"] is not True
-                    or row["request_id"] != row["transaction_id"] or row["case_id"] != bound["case_id"]):
-                raise ValueError("Native upstream event differs from registered case")
+        native_upstream_event_request_binding(row, expected)
     return rows
+
+
+def native_upstream_event_request_binding(row, expected):
+    if "transaction_id" not in row:
+        return
+    bound = expected.get(row["transaction_id"])
+    if (bound is None or bound["upstream_allowed"] is not True
+            or row["request_id"] != row["transaction_id"] or row["case_id"] != bound["case_id"]):
+        raise ValueError("Native upstream event differs from registered case")
 
 
 def native_upstream_request_complete(rows):
@@ -7263,17 +7266,19 @@ def native_upstream_connections_complete(terminal, rows):
         return False
     for key, connection in by_id.items():
         events = [row for row in rows if row["connection_id"] == key]
-        if (events[0]["event"] != "connection_opened" or events[-1]["event"] != "connection_closed"
-                or sum(row["event"] == "connection_opened" for row in events) != 1
-                or sum(row["event"] == "connection_closed" for row in events) != 1
-                or events[0]["socket_identity"] != connection["socket_identity"]
-                or events[-1]["socket_closed"] is not True or events[-1]["forced_close"] is not False):
-            return False
-        socket_identity = connection["socket_identity"]
-        if (not isinstance(socket_identity, dict) or set(socket_identity) != {"device", "inode"}
-                or any(type(value) is not int or value < 0 for value in socket_identity.values())):
+        if not native_upstream_connection_events_complete(connection, events):
             return False
     return terminal.get("server_thread_stopped") is True and terminal.get("listener_socket_closed") is True
+
+
+def native_upstream_connection_events_complete(connection, events):
+    if (events[0]["event"] != "connection_opened" or events[-1]["event"] != "connection_closed"
+            or sum(row["event"] == "connection_opened" for row in events) != 1
+            or sum(row["event"] == "connection_closed" for row in events) != 1
+            or events[0]["socket_identity"] != connection["socket_identity"]
+            or events[-1]["socket_closed"] is not True or events[-1]["forced_close"] is not False):
+        return False
+    return native_upstream_socket_identity_valid(connection["socket_identity"])
 
 
 def validate_native_upstream_source(source, manifest):
@@ -7324,7 +7329,7 @@ def validate_native_cleanup_source(source, manifest):
         raw = {name: native_config_snapshot.read_regular(source.parent / leaf, 128 * 1024)
                for name, leaf in (("native_process_terminal", "process-terminal.json"),
                                   ("native_filesystem_cleanup", source.name))}
-        source_raw = native_config_snapshot.read_regular(source.parent / "result.json", 2 * 1024 * 1024)
+        source_raw = native_config_snapshot.read_regular(source.parent / RESULT_FILE_NAME, 2 * 1024 * 1024)
         summary = json.loads(source_raw, object_pairs_hook=reject_duplicate_json_keys)
         if not isinstance(summary, dict) or not isinstance(summary.get("hostruntime_observations"), dict):
             raise ValueError("Native cleanup source lifecycle is missing")
@@ -9236,6 +9241,10 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
             or not _traefik_ledger_scalar(row.get("actual_status"), "status")
             or not _traefik_ledger_scalar(row.get("decision_log_path"), "text")):
         raise ContractError("Traefik request observation ledger identity or client observation is invalid")
+    _validate_traefik_request_observation_details(row, identity, mode, mrc1_fields)
+
+
+def _validate_traefik_request_observation_details(row, identity, mode, mrc1_fields):
     if mode == "forwardAuth" and any(not _traefik_ledger_scalar(row[name], kind) for name, kind in mrc1_fields.items()):
         raise ContractError("Traefik request observation ledger has invalid MRC1 client metadata")
     if "phase4_mode" in row and (mode != "forwardAuth" or row["phase4_mode"] not in {"safe", "off"}):

@@ -210,6 +210,21 @@ func TestConstructorReceiptPathAloneCannotEnableEvidence(t *testing.T) {
 	}
 }
 
+func assertConstructorDestinationRetained(t *testing.T, target, path string, original []byte, linked bool) {
+	t.Helper()
+	got, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(got, original) {
+		t.Fatal("existing destination bytes changed")
+	}
+	if !linked {
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("existing symlink was replaced")
+	}
+}
+
 func TestConstructorReceiptCannotOverwriteExistingLeafOrSymlink(t *testing.T) {
 	config, runID, name := receiptConfig(), "t07Existing", "native@file"
 	digest := independentConstructorSelection(t, runID, name, config)
@@ -233,16 +248,7 @@ func TestConstructorReceiptCannotOverwriteExistingLeafOrSymlink(t *testing.T) {
 			if err == nil || handler != nil {
 				t.Fatal("existing destination was accepted")
 			}
-			got, err := os.ReadFile(target)
-			if err != nil || !bytes.Equal(got, original) {
-				t.Fatal("existing destination bytes changed")
-			}
-			if linked {
-				info, err := os.Lstat(path)
-				if err != nil || info.Mode()&os.ModeSymlink == 0 {
-					t.Fatal("existing symlink was replaced")
-				}
-			}
+			assertConstructorDestinationRetained(t, target, path, original, linked)
 		})
 	}
 }
