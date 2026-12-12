@@ -12,25 +12,42 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
 
+from modsecurity_test_framework import traefik_native_config_snapshot as config_snapshot
+
+
 CI_LIB = source_path('ci') / "lib"
 
 
-from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runtime_artifact_atomic, prepare_verified_runtime_artifact_root, runtime_artifact_path
+from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runtime_artifact_atomic, prepare_verified_runtime_artifact_root, runtime_artifact_path, write_runtime_artifact_text_atomic
 
 
+RESULT_LEAF = "result.json"
 PROBE_OBSERVATIONS_LEAF = "probe-observations.jsonl"
 TRAEFIK_RUNTIME_DIRECTORY = Path("traefik-runtime")
+NATIVE_RUNTIME_VALUES_LEAF = "native-runtime-value-receipts.json"
+MAX_NATIVE_RUNTIME_VALUES_BYTES = 128 * 1024
+NATIVE_RUNTIME_UNATTESTED = (
+    "canonical_evidence", "full_effective_config_attested", "rules_loaded_attested",
+    "host_protocol_attested", "terminal_status_attested", "engine_values_compared_to_expected",
+)
 TRAEFIK_ARTIFACTS = (
+    (Path(NATIVE_RUNTIME_VALUES_LEAF), Path("traefik-source") / NATIVE_RUNTIME_VALUES_LEAF, "Native runtime value receipts"),
+    *((Path(leaf), Path("traefik-source") / leaf, "Native cleanup " + leaf)
+      for leaf in ("process-terminal.json", "native-filesystem-cleanup.json")),
+    *((Path(leaf), Path("traefik-source") / leaf, "Native upstream " + leaf)
+      for leaf in ("upstream-receipts.jsonl", "upstream-terminal.json")),
+    (Path(config_snapshot.LEAF), Path("traefik-source") / config_snapshot.LEAF, "Native config snapshot"),
     *((Path("logs") / leaf, Path("traefik-source") / leaf, "Traefik sentinel " + leaf)
       for leaf in ("phase4-audit.log", "phase4-base-rules.conf", "phase4-probe-rules.conf")),
     (Path(PROBE_OBSERVATIONS_LEAF), Path("traefik-source") / PROBE_OBSERVATIONS_LEAF, "Traefik client observations"),
-    (Path("result.json"), Path("traefik-source") / "result.json", "Traefik result"),
+    (Path(RESULT_LEAF), Path("traefik-source") / RESULT_LEAF, "Traefik result"),
     (
         Path("logs") / "events.jsonl",
         Path("traefik-source") / "events.jsonl",
@@ -69,6 +86,128 @@ def relocate_sentinel_proof(row, runtime_root: Path, raw_root: Path, staged: lis
         proof["files"][name] = str(destination)
 
 
+def native_config_artifact(runtime_root):
+    """Validate the fixed generated snapshot before any artifact is relocated."""
+    result = runtime_root / RESULT_LEAF
+    if not optional_source_exists(result):
+        if optional_source_exists(runtime_root / config_snapshot.LEAF):
+            raise ValueError("Native config snapshot requires its source result")
+        return None
+    summary = json.loads(config_snapshot.read_regular(result, 2 * 1024 * 1024))
+    lifecycle = summary.get("hostruntime_observations", {})
+    reference = lifecycle.get("config", {}).get("native_config_snapshot")
+    path = runtime_root / config_snapshot.LEAF
+    required = lifecycle.get("host_profile") == "native-middleware"
+    if reference is None and not optional_source_exists(path) and not required:
+        return None
+    if not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
+        raise ValueError("Native config snapshot reference is missing")
+    if reference["path"] != str(path):
+        raise ValueError("Native config snapshot references a foreign path")
+    data = config_snapshot.read_regular(path, config_snapshot.MAX_SNAPSHOT_BYTES)
+    if reference["sha256"] != hashlib.sha256(data).hexdigest():
+        raise ValueError("Native config snapshot digest differs")
+    snapshot = config_snapshot.decode_snapshot(data, {key: lifecycle.get(key) for key in config_snapshot.IDENTITY})
+    context = snapshot["context"]
+    if context["runtime_root"] != str(runtime_root) or context["phase4_mode"] != lifecycle.get("phase4_mode"):
+        raise ValueError("Native config snapshot runtime or mode differs")
+    hashes = {role: record["sha256"] for role, record in snapshot["configs"].items()}
+    if hashes != lifecycle.get("config", {}).get("effective_config_sha256"):
+        raise ValueError("Native config snapshot differs from loaded config inventory")
+    return reference
+
+
+
+def unique_json_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("Native runtime value artifact contains duplicate fields")
+        value[key] = item
+    return value
+
+
+def native_runtime_value_artifact(runtime_root):
+    """Bind fixed diagnostic bytes without promoting their partial claims."""
+    result = runtime_root / RESULT_LEAF
+    path = runtime_root / NATIVE_RUNTIME_VALUES_LEAF
+    if not optional_source_exists(result):
+        if optional_source_exists(path):
+            raise ValueError("Native runtime values require their source result")
+        return None
+    summary = json.loads(config_snapshot.read_regular(result, 2 * 1024 * 1024),
+                         object_pairs_hook=unique_json_object)
+    if not isinstance(summary, dict):
+        raise ValueError("Native runtime value source result must be an object")
+    lifecycle = summary.get("hostruntime_observations", {})
+    if not isinstance(lifecycle, dict):
+        raise ValueError("Native runtime value lifecycle must be an object")
+    reference = summary.get("native_runtime_value_receipts")
+    required = (lifecycle.get("host_profile") == "native-middleware"
+                and lifecycle.get("phase4_mode") == "safe")
+    if reference is None and not optional_source_exists(path) and not required:
+        return None
+    if not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
+        raise ValueError("Native runtime value receipt reference is missing")
+    if reference["path"] != str(path):
+        raise ValueError("Native runtime value receipt references a foreign path")
+    data = config_snapshot.read_regular(path, MAX_NATIVE_RUNTIME_VALUES_BYTES)
+    if reference["sha256"] != hashlib.sha256(data).hexdigest():
+        raise ValueError("Native runtime value receipt digest differs")
+    envelope = json.loads(data, object_pairs_hook=unique_json_object)
+    validate_native_runtime_value_envelope(envelope, lifecycle)
+    return dict(reference)
+
+
+def validate_native_runtime_value_envelope(envelope, lifecycle):
+    fields = {"schema_version", "kind", "run_id", "source_revision", "framework_revision", "selection", "roles"}
+    if not isinstance(envelope, dict) or set(envelope) != fields | set(NATIVE_RUNTIME_UNATTESTED):
+        raise ValueError("Native runtime value receipt envelope differs")
+    if (type(envelope["schema_version"]) is not int or envelope["schema_version"] != 1
+            or envelope["kind"] != "native-runtime-value-receipts"
+            or any(envelope.get(key) != lifecycle.get(key) for key in config_snapshot.IDENTITY)
+            or any(envelope[key] is not False for key in NATIVE_RUNTIME_UNATTESTED)
+            or not isinstance(envelope["selection"], dict)
+            or not isinstance(envelope["roles"], dict) or set(envelope["roles"]) != {"engine", "traefik"}
+            or any(not isinstance(value, dict) for value in envelope["roles"].values())):
+        raise ValueError("Native runtime value receipt identity or partial claims differ")
+
+
+def relocate_native_runtime_value_reference(raw_root, reference, staged):
+    if reference is None:
+        return
+    target = raw_root / "traefik-source" / NATIVE_RUNTIME_VALUES_LEAF
+    if target not in staged:
+        raise ValueError("Native runtime value receipt was not staged")
+    data = config_snapshot.read_regular(target, MAX_NATIVE_RUNTIME_VALUES_BYTES)
+    if hashlib.sha256(data).hexdigest() != reference["sha256"]:
+        raise ValueError("Staged Native runtime value receipt digest differs")
+    result = raw_root / "traefik-source/result.json"
+    summary = json.loads(config_snapshot.read_regular(result, 2 * 1024 * 1024),
+                         object_pairs_hook=unique_json_object)
+    if summary.get("native_runtime_value_receipts") != reference:
+        raise ValueError("Staged Native runtime value source reference differs")
+    summary["native_runtime_value_receipts"]["path"] = str(target)
+    write_runtime_artifact_text_atomic(raw_root, result, json.dumps(summary, sort_keys=True) + "\n",
+                                       "Native runtime value result reference")
+
+
+def relocate_traefik_observations(runtime_root, raw_root, observations, result, staged):
+    rows = [json.loads(line) for line in observations.read_text().splitlines() if line.strip()]
+    expected_events = str(runtime_root / "logs/events.jsonl")
+    for row in rows:
+        if row.get("decision_log_path") != expected_events:
+            raise ValueError("Traefik observation references a foreign event stream")
+        row["decision_log_path"] = str(raw_root / "traefik-source/events.jsonl")
+        relocate_sentinel_proof(row, runtime_root, raw_root, staged)
+    summary = json.loads(result.read_text())
+    if summary.get("probe_observations_path") != str(runtime_root / PROBE_OBSERVATIONS_LEAF):
+        raise ValueError("Traefik summary references a foreign observation stream")
+    summary["probe_observations_path"] = str(observations)
+    observations.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
+    result.write_text(json.dumps(summary, sort_keys=True) + "\n")
+
+
 def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path) -> tuple[Path, ...]:
     """Move the fixed Traefik result and event stream into the raw run."""
 
@@ -99,6 +238,8 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
             "Traefik runtime event directory",
         )
 
+    runtime_values_reference = native_runtime_value_artifact(runtime_root)
+    config_reference = native_config_artifact(runtime_root)
     staged: list[Path] = []
     for source_relative, destination_relative, label in TRAEFIK_ARTIFACTS:
         source = runtime_root / source_relative
@@ -118,19 +259,13 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
     observations = raw_root / "traefik-source" / PROBE_OBSERVATIONS_LEAF
     result = raw_root / "traefik-source/result.json"
     if observations in staged:
-        rows = [json.loads(line) for line in observations.read_text().splitlines() if line.strip()]
-        expected_events = str(runtime_root / "logs/events.jsonl")
-        for row in rows:
-            if row.get("decision_log_path") != expected_events:
-                raise ValueError("Traefik observation references a foreign event stream")
-            row["decision_log_path"] = str(raw_root / "traefik-source/events.jsonl")
-            relocate_sentinel_proof(row, runtime_root, raw_root, staged)
+        relocate_traefik_observations(runtime_root, raw_root, observations, result, staged)
+    if config_reference is not None:
         summary = json.loads(result.read_text())
-        if summary.get("probe_observations_path") != str(runtime_root / PROBE_OBSERVATIONS_LEAF):
-            raise ValueError("Traefik summary references a foreign observation stream")
-        summary["probe_observations_path"] = str(observations)
-        observations.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
+        summary["hostruntime_observations"]["config"]["native_config_snapshot"]["path"] = str(
+            raw_root / "traefik-source" / config_snapshot.LEAF)
         result.write_text(json.dumps(summary, sort_keys=True) + "\n")
+    relocate_native_runtime_value_reference(raw_root, runtime_values_reference, staged)
     return tuple(staged)
 
 
