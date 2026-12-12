@@ -7,7 +7,7 @@ endpoint or localhost must never silently replace a missing request Host.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 import unittest
 from pathlib import Path
@@ -138,10 +138,10 @@ class NativeHostFallbackContractTests(unittest.TestCase):
             "static int process_request_connection(",
             "static int process_request_headers(",
         )
-        spop_builder = source_between(
+        spop_builder = definition_span(
             HAPROXY_SPOP,
-            "static void build_modsecurity_request_from_notify(",
-            "static void finish_or_store_request_transaction(",
+            "void build_modsecurity_request_from_notify(",
+            "void finish_or_store_request_transaction(",
         )
 
         self.assertIn(
