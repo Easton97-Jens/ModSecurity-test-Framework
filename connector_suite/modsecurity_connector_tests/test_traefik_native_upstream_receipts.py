@@ -90,6 +90,101 @@ class NativeUpstreamReceiptsTest(unittest.TestCase):
                 self.assertFalse(complete)
                 self.assertEqual(len(receipts.requests), 1 if variant == "duplicate" else 0)
 
+    def test_streaming_p2_contact_retains_identity_partial_bytes_and_unattested_order(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            receipts, _, server, thread = self.start_fixture(directory)
+            receipts.register_streaming_rejection("traefik-native-p2-deny", "deny_request_body_marker_403")
+            connection = socket.create_connection(("127.0.0.1", server.server_port), timeout=3)
+            try:
+                connection.sendall(b"POST / HTTP/1.1\r\nHost: fixture\r\nX-Request-Id: traefik-native-p2-deny\r\nContent-Length: 26\r\nConnection: close\r\n\r\nn")
+                connection.shutdown(socket.SHUT_WR)
+                while connection.recv(4096):
+                    pass
+            finally:
+                connection.close()
+                event = {**receipts.context, "transaction_id": "traefik-native-p2-deny",
+                         "phase": "request_body", "status": "blocked", "requested_action": "deny",
+                         "actual_action": "deny", "visible_http_status": 403, "rule_id": "1100101"}
+                receipts.confirm_streaming_rejection("traefik-native-p2-deny", 403, event, "1100101")
+                complete = self.stop_fixture(receipts, server, thread)
+            self.assertTrue(complete)
+            self.assertNotIn("blocked_request_reached_upstream", receipts.errors)
+            events = [json.loads(line) for line in (directory / runner.UPSTREAM_RECEIPTS_NAME).read_bytes().splitlines()]
+            observed = next(row for row in events if row["event"] == "streaming_rejection_received")
+            self.assertEqual(observed["transaction_id"], "traefik-native-p2-deny")
+            self.assertEqual(observed["case_id"], "deny_request_body_marker_403")
+            self.assertEqual(observed["received_body_bytes"], 1)
+            self.assertEqual(observed["received_body_sha256"], hashlib.sha256(b"n").hexdigest())
+            self.assertEqual(observed["terminal_reason"], "peer_closed")
+            self.assertFalse(observed["body_complete"])
+            self.assertFalse(observed["deny_order_attested"])
+            finished = next(row for row in events if row["event"] == "streaming_rejection_finished")
+            self.assertEqual(finished["connection_id"], observed["connection_id"])
+            self.assertEqual(finished["response_bytes_written"], 0)
+            self.assertTrue(finished["handler_returned"])
+            terminal = json.loads((directory / runner.UPSTREAM_TERMINAL_NAME).read_bytes())
+            self.assertTrue(terminal["cleanup_verified"])
+            self.assertTrue(terminal["identity_inventory_verified"])
+
+    def test_streaming_rejection_cannot_admit_foreign_case_or_duplicate_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            receipts, _, server, thread = self.start_fixture(Path(temporary))
+            try:
+                with self.assertRaises(RuntimeError):
+                    receipts.register_streaming_rejection("request-one", "allow_without_marker")
+                receipts.register_streaming_rejection("traefik-native-p2-deny", "deny_request_body_marker_403")
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    self.request(server, "traefik-native-p2-deny")
+                self.assertEqual(self.request(server, "traefik-native-p2-deny"), 400)
+            finally:
+                complete = self.stop_fixture(receipts, server, thread)
+            self.assertFalse(complete)
+            self.assertIn("duplicate_request_identity", receipts.errors)
+            self.assertIn("invalid_streaming_rejection_body", receipts.errors)
+
+    def test_streaming_rejection_requires_exact_client_and_engine_deny(self):
+        for field, value in (("run_id", "foreign-run"), ("transaction_id", "foreign-request"),
+                             ("phase", "response_body"), ("actual_action", "allow"),
+                             ("visible_http_status", 200), ("rule_id", "1100201"),
+                             ("requested_action", "allow"), ("status", "allowed")):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as temporary:
+                receipts = runner.NativeUpstreamReceipts(Path(temporary), "fixture-run", "a" * 40, "b" * 40)
+                receipts.register_streaming_rejection("traefik-native-p2-deny", "deny_request_body_marker_403")
+                event = {"run_id": "fixture-run", "transaction_id": "traefik-native-p2-deny",
+                         "phase": "request_body", "status": "blocked", "requested_action": "deny",
+                         "actual_action": "deny", "visible_http_status": 403, "rule_id": "1100101",
+                         "integration_mode": "native-traefik-middleware", field: value}
+                try:
+                    with self.assertRaises(RuntimeError):
+                        receipts.confirm_streaming_rejection("traefik-native-p2-deny", 403, event, "1100101")
+                    self.assertIn("streaming_rejection_deny_mismatch", receipts.errors)
+                finally:
+                    receipts.close_receipt_fd()
+
+    def test_streaming_rejection_invalid_prefix_timeout_or_missing_deny_cannot_pass(self):
+        for mutation in ("prefix", "timeout", "missing_deny"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                receipts = runner.NativeUpstreamReceipts(Path(temporary), "fixture-run", "a" * 40, "b" * 40)
+                receipts.register_streaming_rejection("traefik-native-p2-deny", "deny_request_body_marker_403")
+                transaction = "traefik-native-p2-deny"
+                receipts.requests[transaction] = {"identity": {"transaction_id": transaction,
+                    "request_id": transaction, "case_id": "deny_request_body_marker_403", "connection_id": "connection-one"},
+                    "received": False, "finished": False, "streaming_rejection_observation": True}
+                digest = hashlib.sha256(b"wrong" if mutation == "prefix" else b"n").hexdigest()
+                try:
+                    receipts.streaming_rejection_received(transaction, len(runner.P2_BODY), 1,
+                        digest, "read_timeout" if mutation == "timeout" else "peer_closed")
+                    receipts.finished(transaction, {"response_status": 0, "response_bytes_written": 0,
+                        "response_write_complete": False, "terminal_reason": "streaming_rejection_observed"})
+                    self.assertFalse(receipts.request_complete(transaction, receipts.requests[transaction]))
+                    if mutation != "missing_deny":
+                        self.assertIn("invalid_streaming_rejection_body", receipts.errors)
+                    with self.assertRaises(RuntimeError):
+                        receipts.streaming_rejection_received(transaction, len(runner.P2_BODY), 1, digest, "peer_closed")
+                finally:
+                    receipts.close_receipt_fd()
+
     def test_incomplete_request_body_is_retained_as_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             receipts, _, server, thread = self.start_fixture(Path(temporary))

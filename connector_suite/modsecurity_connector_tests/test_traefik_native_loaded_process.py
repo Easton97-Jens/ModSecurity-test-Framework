@@ -136,8 +136,9 @@ class NativeLoadedProcessTest(unittest.TestCase):
                 lambda rows: rows,
                 lambda rows: [line.replace(library["resolved_path"], str(loader)) for line in rows],
             ):
+                mutated = mutation(original)
                 with self.subTest(mutation=mutation), self.assertRaises(RuntimeError):
-                    runner.native_library_mappings(mutation(original), binding)
+                    runner.native_library_mappings(mutated, binding)
             good = (f"1000-2000 r-xp 00000000 {os.major(binding['mapping_device']):02x}:"
                     f"{os.minor(binding['mapping_device']):02x} {binding['inode']} {loader}")
             self.assertEqual(runner.native_library_mappings([good], binding)[0]["inode"], loader.stat().st_ino)

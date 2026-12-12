@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "7b82a42fde8bf58cb0034a50f0a92c18abb67c7f81c52f4039248149a524bfab",
+  "inventory_sha256": "53ce4a59336cb21591189f2d8db5bdde85dd1b591c845272a21356665b944b66",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9572,
+  "on_demand_definition_count": 9576,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12927,7 +12927,7 @@
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_unknown_failure_retains_class_without_exception_payload"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
-      "source_sha256": "57df2bdc26031769ad2fb8f552a5764e371455bd3f98efca658dc3406eaaafcf"
+      "source_sha256": "f994e7d55ed58e93abba2a9a1c82d08f87321da0c74a7b794496fb9fe786343a"
     },
     {
       "contains_selected_definitions": [],
@@ -13049,6 +13049,10 @@
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_real_request_receipt_binds_fixture_identity_and_terminal_cleanup",
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_missing_registered_request_cannot_be_promoted",
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_duplicate_or_foreign_request_cannot_supply_a_second_receipt",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_streaming_p2_contact_retains_identity_partial_bytes_and_unattested_order",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_streaming_rejection_cannot_admit_foreign_case_or_duplicate_receipt",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_streaming_rejection_requires_exact_client_and_engine_deny",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_streaming_rejection_invalid_prefix_timeout_or_missing_deny_cannot_pass",
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_incomplete_request_body_is_retained_as_failure",
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_premature_fixture_stop_cannot_claim_clean_request_close",
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_context_and_request_registry_fail_closed",
@@ -13059,7 +13063,7 @@
         "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_upstream_write_failure_reports_only_accepted_bytes"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_upstream_receipts.py",
-      "source_sha256": "cd78eef39545a22e72de973a7d48a126496e5f8a6ed6b59702f9abbb33a3e97e"
+      "source_sha256": "7998a30efdaae68df154e7b14a6c555bbd8071a80bf38359bf58d867dafc7c3e"
     },
     {
       "contains_selected_definitions": [],
@@ -14478,7 +14482,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "df9b9d0b250bd97b631d56ce2a66d34a5f34dd3ae6f112cc6ea62908c7b4b4ce"
+      "source_sha256": "0d72ea5ff5e5d1d2ee6ef3ab3967b0209c17dd5e93d673cec042c6dc4aa232f4"
     },
     {
       "contains_selected_definitions": [],

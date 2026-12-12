@@ -1043,6 +1043,19 @@ class NativeUpstreamReceipts:
                 raise RuntimeError("upstream expected request bound exceeded")
             self.expected[transaction] = value
 
+    def register_streaming_rejection(self, transaction, case_id):
+        """Permit only the declared Native P2 probe to observe pre-EOS contact."""
+        if (transaction, case_id) != ("traefik-native-p2-deny", "deny_request_body_marker_403"):
+            raise RuntimeError("upstream streaming rejection identity is invalid")
+        with self.lock:
+            value = {"case_id": case_id, "upstream_allowed": False,
+                     "streaming_rejection_observation": True}
+            if transaction in self.expected and self.expected[transaction] != value:
+                raise RuntimeError("upstream expected request identity changed")
+            if transaction not in self.expected and len(self.expected) >= UPSTREAM_MAX_REQUESTS:
+                raise RuntimeError("upstream expected request bound exceeded")
+            self.expected[transaction] = value
+
     def open_connection(self, connection):
         with self.lock:
             if len(self.connections) >= UPSTREAM_MAX_REQUESTS:
@@ -1069,7 +1082,8 @@ class NativeUpstreamReceipts:
                 self.errors.add("foreign_or_missing_request_identity")
                 raise RuntimeError("upstream request identity is not declared")
             transaction = transaction_values[0]
-            if not self.expected[transaction]["upstream_allowed"]:
+            expected = self.expected[transaction]
+            if not expected["upstream_allowed"] and not expected.get("streaming_rejection_observation"):
                 self.errors.add("blocked_request_reached_upstream")
                 raise RuntimeError("blocked request reached upstream")
             if transaction in self.requests:
@@ -1083,9 +1097,54 @@ class NativeUpstreamReceipts:
             identity = {"case_id": self.expected[transaction]["case_id"],
                         "transaction_id": transaction, "request_id": transaction,
                         "connection_id": bound["connection_id"]}
-            self.requests[transaction] = {"identity": identity, "received": False, "finished": False}
+            self.requests[transaction] = {"identity": identity, "received": False, "finished": False,
+                                          "streaming_rejection_observation":
+                                              expected.get("streaming_rejection_observation", False)}
             self.event("request_started", **identity)
             return transaction
+
+    def streaming_rejection_received(self, transaction, declared, observed, digest, terminal_reason):
+        with self.lock:
+            row = self.requests[transaction]
+            if (not row["streaming_rejection_observation"] or row["received"]
+                    or type(declared) is not int or type(observed) is not int
+                    or not 0 <= observed <= declared <= TRANSPORT_OBSERVATION_MAX_BODY_BYTES
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or terminal_reason not in {"peer_closed", "body_complete", "read_timeout", "read_error"}):
+                self.errors.add("invalid_streaming_rejection_observation")
+                raise RuntimeError("upstream streaming rejection observation is invalid")
+            row["received"] = True
+            row["streaming_terminal_reason"] = terminal_reason
+            prefix_ok = (declared == len(P2_BODY)
+                         and digest == hashlib.sha256(P2_BODY[:observed]).hexdigest())
+            row["streaming_prefix_verified"] = prefix_ok
+            if not prefix_ok or terminal_reason not in {"peer_closed", "body_complete"}:
+                self.errors.add("invalid_streaming_rejection_body")
+            self.event("streaming_rejection_received", **row["identity"],
+                       declared_body_bytes=declared, received_body_bytes=observed,
+                       received_body_sha256=digest, body_complete=observed == declared,
+                       terminal_reason=terminal_reason, fixture_prefix_verified=prefix_ok,
+                       deny_order_attested=False)
+
+    def confirm_streaming_rejection(self, transaction, client_status, event, rule_id):
+        with self.lock:
+            if transaction not in self.expected or not self.expected[transaction].get("streaming_rejection_observation"):
+                raise RuntimeError("upstream streaming rejection was not declared")
+            # Source revisions are bound by this observer's run context and
+            # the enclosing checkout receipt; the Engine event has no revision fields.
+            expected = {"transaction_id": transaction, "run_id": self.context["run_id"],
+                        "phase": "request_body", "status": "blocked", "requested_action": "deny",
+                        "actual_action": "deny", "visible_http_status": 403,
+                        "integration_mode": "native-traefik-middleware"}
+            if (type(client_status) is not int or client_status != 403
+                    or not isinstance(event, dict) or any(event.get(key) != value for key, value in expected.items())
+                    or str(event.get("rule_id")) != rule_id):
+                self.errors.add("streaming_rejection_deny_mismatch")
+                raise RuntimeError("upstream streaming rejection deny is inconsistent")
+            self.expected[transaction]["denial_verified"] = True
+            self.event("streaming_rejection_denied", case_id=self.expected[transaction]["case_id"],
+                       transaction_id=transaction, request_id=transaction, client_status=client_status,
+                       rule_id=rule_id, phase="request_body", actual_action="deny", deny_order_attested=False)
 
     def received(self, transaction, declared, observed):
         with self.lock:
@@ -1108,6 +1167,19 @@ class NativeUpstreamReceipts:
                 self.errors.add("duplicate_request_finish")
                 raise RuntimeError("upstream request finish is duplicated")
             row["finished"] = True
+            if row["streaming_rejection_observation"]:
+                row["response_absent"] = (response["response_status"] == 0
+                                          and response["response_bytes_written"] == 0
+                                          and response["response_write_complete"] is False
+                                          and response["terminal_reason"] == "streaming_rejection_observed")
+                if not row["response_absent"]:
+                    self.errors.add("streaming_rejection_response_observed")
+                self.event("streaming_rejection_finished", **row["identity"], handler_returned=True,
+                           response_status=response["response_status"],
+                           response_bytes_written=response["response_bytes_written"],
+                           response_write_complete=response["response_write_complete"],
+                           terminal_reason=response["terminal_reason"], deny_order_attested=False)
+                return
             row["response_complete"] = upstream_response_write_complete(response)
             if not row["response_complete"]:
                 self.errors.add("incomplete_response_write")
@@ -1177,12 +1249,22 @@ class NativeUpstreamReceipts:
             "identity_inventory_verified": False, "errors": sorted(self.errors),
             "canonical_evidence": False, "capability_promotion": "not_permitted"})
 
+    def request_complete(self, transaction, row):
+        if not row["received"] or not row["finished"]:
+            return False
+        if row["streaming_rejection_observation"]:
+            return (row.get("streaming_prefix_verified") is True and row.get("response_absent") is True
+                    and self.expected[transaction].get("denial_verified") is True
+                    and row.get("streaming_terminal_reason") in {"peer_closed", "body_complete"})
+        return row.get("response_complete") is True
+
     def finalize(self, server, server_thread):
         with self.lock:
-            expected = {key for key, value in self.expected.items() if value["upstream_allowed"]}
+            expected = {key for key, value in self.expected.items()
+                        if value["upstream_allowed"] or value.get("streaming_rejection_observation")}
             identities_ok = (bool(expected) and expected == set(self.requests)
-                             and all(row["received"] and row["finished"] and row.get("response_complete") is True
-                                     for row in self.requests.values())
+                             and all(self.request_complete(transaction, row)
+                                     for transaction, row in self.requests.items())
                              and not self.errors)
             connection_rows = [{"connection_id": row["connection_id"],
                                 "socket_identity": row["socket_identity"], "socket_closed": row["closed"],
@@ -1356,7 +1438,40 @@ class NativeUpstreamHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
         self.recorded_request(self.post_response)
 
+    def observe_streaming_rejection(self, receipts, transaction):
+        lengths = self.headers.get_all("Content-Length", [])
+        if (self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1
+                or not re.fullmatch(r"\d{1,6}", lengths[0], flags=re.ASCII)):
+            raise RuntimeError("upstream streaming rejection framing is unsupported")
+        declared = int(lengths[0])
+        if declared > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
+            raise RuntimeError("upstream streaming rejection body bound exceeded")
+        seen = 0
+        digest = hashlib.sha256()
+        reason = "body_complete"
+        self.connection.settimeout(3)
+        try:
+            while seen < declared:
+                chunk = self.rfile.read1(min(4096, declared - seen))
+                if not chunk:
+                    reason = "peer_closed"
+                    break
+                seen += len(chunk)
+                digest.update(chunk)
+        except TimeoutError:
+            reason = "read_timeout"
+        except OSError:
+            reason = "read_error"
+        receipts.streaming_rejection_received(transaction, declared, seen, digest.hexdigest(), reason)
+        self.close_connection = True
+        return {"response_status": 0, "response_bytes_written": 0,
+                "response_write_complete": False, "terminal_reason": "streaming_rejection_observed"}
+
     def post_response(self):
+        receipts = self.fixture_state.upstream_receipts
+        transaction = self.headers.get("X-Request-Id")
+        if receipts is not None and receipts.requests[transaction]["streaming_rejection_observation"]:
+            return self.observe_streaming_rejection(receipts, transaction)
         seen = self.read_request_body_bytes()
         if self.fixture_state.upstream_receipts is not None:
             self.fixture_state.upstream_receipts.received(self.headers["X-Request-Id"],
@@ -2815,16 +2930,18 @@ def running_traefik_host(
             verify_native_config_snapshot(inputs, artifacts, setup, snapshot)
 
 
-def run_native_early_phase_controls(artifacts, port: int, state=None) -> dict[str, int]:
+def run_native_early_phase_controls(artifacts, port: int, state=None, *, p2_rule_id=None) -> dict[str, int]:
     """Execute the same actual P1–P3 client controls under each selected mode."""
     for transaction, case_id, allowed in (
         (P1_ALLOW_TRANSACTION_ID, "allow_without_marker", True),
         ("traefik-native-p1-deny", "deny_header_marker_403", False),
         ("traefik-native-p1-alternative", "deny_with_alternative_status", False),
-        ("traefik-native-p2-deny", "deny_request_body_marker_403", False),
         ("traefik-native-p3-deny", "deny_response_header_marker_403", True),
     ):
         register_upstream_request(state, transaction, case_id, allowed)
+    if state is not None and state.upstream_receipts is not None:
+        state.upstream_receipts.register_streaming_rejection(
+            "traefik-native-p2-deny", "deny_request_body_marker_403")
     p1_allow_status, p1_allow_bytes = request_through_traefik(
         port, REQUEST_BODY, P1_ALLOW_TRANSACTION_ID, http.HTTPStatus.OK
     )
@@ -2849,6 +2966,9 @@ def run_native_early_phase_controls(artifacts, port: int, state=None) -> dict[st
         port, P2_BODY, "traefik-native-p2-deny", http.HTTPStatus.FORBIDDEN
     )
     append_native_client_observation(artifacts, "deny_request_body_marker_403", "traefik-native-p2-deny", p2_deny_status)
+    if state is not None and state.upstream_receipts is not None:
+        event = host_outcome(read_host_outcomes(artifacts.event_path), "request_body", "deny", 403, p2_rule_id)
+        state.upstream_receipts.confirm_streaming_rejection("traefik-native-p2-deny", p2_deny_status, event, p2_rule_id)
     p3_deny_status, _ = request_through_traefik(
         port,
         REQUEST_BODY,
@@ -2885,7 +3005,8 @@ def run_native_requests(
         engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native local-plugin host",
     ):
-        early = run_native_early_phase_controls(artifacts, setup.traefik_port, setup.state)
+        early = run_native_early_phase_controls(
+            artifacts, setup.traefik_port, setup.state, p2_rule_id=inputs.rule_ids["p2"])
         sentinel_observation = None
         if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
             sentinel_observation = phase4_wire_probe(setup.traefik_port, setup.state, "safe", sentinel=True)
@@ -3662,7 +3783,8 @@ def run_explicit_phase4_probe(
         engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native P4 diagnostic host",
     ):
-        early = run_native_early_phase_controls(artifacts, setup.traefik_port, setup.state)
+        early = run_native_early_phase_controls(
+            artifacts, setup.traefik_port, setup.state, p2_rule_id=inputs.rule_ids["p2"])
         deny = phase4_wire_probe(setup.traefik_port, setup.state, mode, sentinel=False)
         sentinel = phase4_wire_probe(setup.traefik_port, setup.state, mode, sentinel=True)
         host_survived = processes.traefik is not None and processes.traefik.poll() is None
