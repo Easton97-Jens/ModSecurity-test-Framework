@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 from pathlib import Path
 import unittest
@@ -11,18 +12,20 @@ from modsecurity_connector_tests.c_source_contract import function_definition
 ROOT = connector_root()
 BODY = source_path('connectors/nginx/src/ngx_http_modsecurity_body_filter.c', root=ROOT)
 APACHE = source_path('connectors/apache/src/msc_filters.c', root=ROOT)
-RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME = read_common_runtime(root=ROOT)
 BINDING = source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)
 HTX = source_path('connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c', root=ROOT)
 
-def function(path: Path, name: str) -> str:
-    return function_definition(path.read_text(encoding="utf-8"), name)
+def function(source, name: str) -> str:
+    if not isinstance(source, str):
+        source = source.read_text(encoding="utf-8")
+    return function_definition(source, name)
 
 
 class Phase4BudgetWiringTests(unittest.TestCase):
     def test_no_response_budget_policy_survives_in_adapters(self) -> None:
-        for path in (BODY, APACHE, RUNTIME, BINDING, HTX):
-            text = path.read_text()
+        for text in (BODY.read_text(), APACHE.read_text(), RUNTIME,
+                     BINDING.read_text(), HTX.read_text()):
             self.assertNotIn("msconnector_phase4_effective_body_limit", text)
             self.assertNotIn("config.response_body_limit", text)
 

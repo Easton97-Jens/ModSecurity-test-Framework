@@ -7,6 +7,7 @@ native owners and the three Runtime consumer families.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -262,7 +263,7 @@ class NativeResultEventProtocolTests(unittest.TestCase):
             capture_output=True, text=True, timeout=90)
         if result.returncode:
             raise AssertionError("event fixture compilation failed:\n" + result.stderr)
-        runtime = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        runtime = read_common_runtime(root=ROOT)
         definitions = "\n".join(function_definition(runtime, name) for name in
             ("native_append_request_body", "native_append_response_body", "native_finish_request_body", "native_finish_response_body"))
         (directory / "callbacks.c").write_text(CALLBACK_PREAMBLE + definitions + CALLBACK_MAIN, encoding="utf-8")
@@ -347,7 +348,12 @@ class NativeResultWiringTests(unittest.TestCase):
             "connectors/haproxy/src/haproxy_modsecurity_binding.c": ("append_body_chunk", "process_request_body"),
         }
         for relative, names in owners.items():
-            source = (ROOT / relative).read_text(encoding="utf-8")
+            # The Common runtime is one file or a main file plus modules; its
+            # functions are found in the one expanded text of both layouts.
+            if relative == "common/runtime/msconnector_runtime.c":
+                source = read_common_runtime(root=ROOT)
+            else:
+                source = (ROOT / relative).read_text(encoding="utf-8")
             for name in names:
                 with self.subTest(path=relative, function=name):
                     self.assertIn("msconnector_native_body_append_can_continue", function_definition(source, name))
@@ -362,7 +368,7 @@ class NativeResultWiringTests(unittest.TestCase):
         ):
             with self.subTest(path=relative):
                 self.assertIn("msconnector_runtime_transaction_append_response_body_chunk", (ROOT / relative).read_text(encoding="utf-8"))
-        runtime = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        runtime = read_common_runtime(root=ROOT)
         profile = function_definition(runtime, "msconnector_runtime_set_transaction_profile")
         self.assertIn("MSCONNECTOR_PHASE4_MODE_STRICT", profile)
         self.assertIn("strict_post_commit_action", profile)

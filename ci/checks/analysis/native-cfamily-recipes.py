@@ -11,6 +11,8 @@ import runpy
 _C_SOURCE_CONTRACT_PATH = 'connector_suite/modsecurity_connector_tests/c_source_contract.py'
 _SPOP_RUNTIME_SOURCE_PATH = 'connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py'
 _SPOP_RUNTIME = 'connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c'
+_COMMON_RUNTIME_SOURCE_PATH = 'connector_suite/modsecurity_connector_ci/lib/common_runtime_source.py'
+_COMMON_RUNTIME = 'common/runtime/msconnector_runtime.c'
 
 
 NATIVE_UNITS = (
@@ -325,6 +327,13 @@ def spop_runtime_unity_includes(product: Path) -> str:
     root = Path(__file__).resolve().parents[3]
     helper = runpy.run_path(str(root / _SPOP_RUNTIME_SOURCE_PATH))
     return helper["runtime_unity_includes"](product / _SPOP_RUNTIME)
+
+
+def common_runtime_unity_includes(product: Path) -> str:
+    """Return include lines for the Parent Common runtime: main file, then modules."""
+    root = Path(__file__).resolve().parents[3]
+    helper = runpy.run_path(str(root / _COMMON_RUNTIME_SOURCE_PATH))
+    return helper["runtime_unity_includes"](product / _COMMON_RUNTIME)
 
 
 def spop_fixture_helper() -> str:

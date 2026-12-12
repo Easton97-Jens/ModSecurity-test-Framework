@@ -47,9 +47,15 @@ def measurement_refs(q, case, process, args, expectation):
 
 def prepare_expectations(q, args, corrections):
     """Declare source-derived diagnostics before launching the parser controls."""
+    spec = importlib.util.spec_from_file_location("common_runtime_source", str(
+        Path(__file__).resolve().parents[4] / "lib" / "common_runtime_source.py"))
+    reader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reader)
     runtime = args.preparation / "source/common/runtime/msconnector_runtime.c"
     product_revision = json.loads((args.preparation / "preparation.json").read_text())["checkout_head"]
-    source = runtime.read_text()
+    # One expanded text in both source layouts: single file, or main file
+    # plus modules. The evidence names the unit that holds each anchor.
+    source = reader.expand_runtime_text(runtime)
     causes = {
         "missing_rules_file": "libmodsecurity rejected rules file",
         "invalid_rule_syntax": "libmodsecurity rejected rules file",
@@ -72,7 +78,7 @@ def prepare_expectations(q, args, corrections):
                 "original_contract_sha256": q.ORACLES.canonical_digest(original["selected_requirement"]),
                 "oracle_sha256": q.ORACLES.canonical_digest(expected),
                 "diagnostic_stream": "stderr", "diagnostic_contains": cause, "first_cause": cause},
-            "source_proof": [q.reference(runtime, kind="implementation_contract", revision=product_revision,
+            "source_proof": [q.reference(reader.runtime_file_containing(runtime, anchor), kind="implementation_contract", revision=product_revision,
                                            literal_anchor=anchor),
                 q.reference(args.host_source / "src/server.c", kind="official_host_contract", revision=args.host_revision),
                 q.reference(args.framework / "tests/cases/no-crs-baseline/catalog.json",

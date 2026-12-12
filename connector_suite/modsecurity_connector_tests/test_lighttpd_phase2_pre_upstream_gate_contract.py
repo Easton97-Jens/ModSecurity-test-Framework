@@ -1,6 +1,7 @@
 from __future__ import annotations
 import importlib.util
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import errno
 import json
@@ -19,7 +20,7 @@ from unittest import mock
 ROOT = connector_root()
 MODULE_SOURCE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
 GATE_HARNESS = source_path('connectors/lighttpd/harness/run_phase2_pre_upstream_gate.py', root=ROOT)
-RUNTIME_SOURCE = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME_SOURCE = read_common_runtime(root=ROOT)
 RUNTIME_HEADER = source_path('common/runtime/msconnector_runtime.h', root=ROOT)
 
 
@@ -46,7 +47,7 @@ class LighttpdPhase2PreUpstreamGateContractTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.source = MODULE_SOURCE.read_text(encoding="utf-8")
         cls.harness = GATE_HARNESS.read_text(encoding="utf-8")
-        cls.runtime_source = RUNTIME_SOURCE.read_text(encoding="utf-8")
+        cls.runtime_source = RUNTIME_SOURCE
         cls.runtime_header = RUNTIME_HEADER.read_text(encoding="utf-8")
         cls.prepare = function_body(
             cls.source,

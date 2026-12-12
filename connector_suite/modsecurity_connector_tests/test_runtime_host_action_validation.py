@@ -102,8 +102,9 @@ class RuntimeHostActionValidationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="runtime-host-action-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         directory = Path(temporary.name)
-        source = RUNTIME.read_text(encoding="utf-8")
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = RUNTIME
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         definitions = [function_definition(source, name) for name in FUNCTIONS]
         fixture = directory / "host-action.c"
         text = INCLUDES + types + EMITTER + "\n".join(definitions) + MAIN

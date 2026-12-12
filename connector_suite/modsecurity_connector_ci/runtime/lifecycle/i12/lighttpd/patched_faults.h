@@ -14,7 +14,7 @@
 
 static int i12_sink_consumed;
 
-static int i12_sink_selected(const char *operation) {
+static inline int i12_sink_selected(const char *operation) {
     const char *selected = getenv("MSCONNECTOR_LIGHTTPD_SINK_FAULT");
     return !i12_sink_consumed && selected != NULL && strcmp(selected, operation) == 0;
 }
@@ -27,7 +27,7 @@ struct i12_sink_fault {
     size_t actual_io_bytes;
 };
 
-static int i12_fault_append(const char *row, int size, size_t capacity) {
+static inline int i12_fault_append(const char *row, int size, size_t capacity) {
     const char *path = getenv("MSCONNECTOR_LIGHTTPD_DIAGNOSTIC_FAULT_LOG");
     struct stat details;
     if (path == NULL || strncmp(path, "/task/", 6U) != 0
@@ -44,7 +44,7 @@ static int i12_fault_append(const char *row, int size, size_t capacity) {
     return captured;
 }
 
-static int i12_sink_record(const struct i12_sink_fault *fault) {
+static inline int i12_sink_record(const struct i12_sink_fault *fault) {
     struct timespec now;
     char row[768];
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
@@ -61,7 +61,7 @@ static int i12_sink_record(const struct i12_sink_fault *fault) {
     return captured;
 }
 
-static int i12_pointer_null(const char *boundary, const void *actual, size_t count) {
+static inline int i12_pointer_null(const char *boundary, const void *actual, size_t count) {
     static int consumed;
     const char *selected = getenv("MSCONNECTOR_LIGHTTPD_POINTER_FAULT");
     struct timespec now;
@@ -79,7 +79,7 @@ static int i12_pointer_null(const char *boundary, const void *actual, size_t cou
     return 1;
 }
 
-static int i12_sink_open(const char *path, int *out_fd) {
+static inline int i12_sink_open(const char *path, int *out_fd) {
     int actual = msconnector_open_private_event_file(path, out_fd);
     if (actual && i12_sink_selected("open")) {
         const struct i12_sink_fault fault = {"open", actual, 0, 0U, 0U};
@@ -93,7 +93,7 @@ static int i12_sink_open(const char *path, int *out_fd) {
     return actual;
 }
 
-static int i12_sink_puts(const char *text, FILE *file) {
+static inline int i12_sink_puts(const char *text, FILE *file) {
     if (i12_sink_selected("write")) {
         const struct i12_sink_fault fault = {"write", 0, EOF, strlen(text), 0U};
         if (i12_sink_record(&fault)) {
@@ -112,7 +112,7 @@ static int i12_sink_puts(const char *text, FILE *file) {
     return fputs(text, file);
 }
 
-static int i12_sink_flush(FILE *file) {
+static inline int i12_sink_flush(FILE *file) {
     const int actual = fflush(file);
     if (i12_sink_selected("flush")) {
         const struct i12_sink_fault fault = {"flush", actual, EOF, 0U, 0U};
@@ -124,7 +124,7 @@ static int i12_sink_flush(FILE *file) {
     return actual;
 }
 
-static int i12_sink_close(FILE *file) {
+static inline int i12_sink_close(FILE *file) {
     const int actual = fclose(file);
     if (i12_sink_selected("close")) {
         const struct i12_sink_fault fault = {"close", actual, EOF, 0U, 0U};

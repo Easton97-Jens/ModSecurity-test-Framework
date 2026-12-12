@@ -3,6 +3,7 @@
 These controls qualify the measurement seam, not a hosted connector lifecycle.
 """
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_file_containing
 import json
 import hashlib
 import os
@@ -63,13 +64,21 @@ def constructor_id_type(include, output):
 
 
 def companion_runtime_source_copy(output):
-    """Add callbacks only at genuine typed boundaries in an external copy."""
-    source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
-    source = source.replace('#include "msconnector_runtime.h"',
-                            '#include "msconnector_runtime.h"\n#include "native-lifecycle-observer.h"', 1)
+    """Add callbacks only at genuine typed boundaries in an external copy.
+
+    The runtime is one file or a main file plus modules. The edited copy
+    replaces exactly the translation unit that holds the companion
+    registration; the remaining units come from the selected Parent.
+    """
+    runtime = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
     handle = "((msconnector_native_transaction *)transaction->modsecurity.native_transaction)->transaction"
     registration = "    transaction->completion.response_companion_handed_off = 1;\n"
-    assert source.count(registration) == 1
+    holder = runtime_file_containing(runtime, registration)
+    source = holder.read_text(encoding="utf-8")
+    first_include = re.search(r'^#include "[^"]+"\n', source, re.MULTILINE)
+    assert first_include is not None
+    source = (source[:first_include.end()]
+              + '#include "native-lifecycle-observer.h"\n' + source[first_include.end():])
     source = source.replace(registration, registration +
         "    (void)msconnector_lifecycle_companion_registered(&registry->entries[free_index],\n"
         "        transaction, &transaction->contract, transaction->modsecurity.native_transaction == NULL\n"
@@ -98,7 +107,7 @@ def companion_runtime_source_copy(output):
         "        (void)msconnector_lifecycle_companion_retired(observed_transaction,\n"
         "            observed_common, observed_native_handle);\n")
     output.write_text(source, encoding="utf-8")
-    return output
+    return output, holder.name
 SYMBOLS = (
     "msconnector_transaction_contract_init", "msconnector_transaction_contract_finish",
     "msconnector_transaction_contract_cleanup", "msconnector_transaction_contract_complete_phase",
@@ -1154,10 +1163,11 @@ int main(int argc,char **argv) {
     msconnector_runtime_destroy(&runtime);return 0;
 }
 ''', encoding="utf-8")
-            copied = companion_runtime_source_copy(self.work / "runtime-companion-copy.c")
+            copied, replaced = companion_runtime_source_copy(
+                self.work / "runtime-companion-copy.c")
             sources = sorted((source_path('common/src', root=ROOT)).glob("*.c"))
             sources.extend(path for path in sorted((source_path('common/runtime', root=ROOT)).glob("*.c"))
-                           if path.name != "msconnector_runtime.c")
+                           if path.name != replaced)
             sources.extend((copied, source_path('connectors/profile_registry.c', root=ROOT), source,
                             source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=ROOT)))
             helper = self.compile_sdk_helper("companion-helper")

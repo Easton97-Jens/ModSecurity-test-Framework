@@ -1,9 +1,10 @@
 """Regression contract for Phase 2 when request-body buffering is disabled."""
 from modsecurity_test_framework.connector_context import source_path
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_tests.c_source_contract import function_definition
 
 
-SOURCE = source_path("common/runtime/msconnector_runtime.c").read_text(encoding="utf-8")
+SOURCE = read_common_runtime()
 
 
 def test_body_mode_none_finishes_modsecurity_request_body_phase() -> None:

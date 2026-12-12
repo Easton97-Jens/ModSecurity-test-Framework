@@ -6,6 +6,7 @@ audit/free callbacks are replaced. This is not a live adapter/transport matrix.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -19,7 +20,7 @@ import unittest
 from modsecurity_connector_tests.c_source_contract import function_definition
 
 ROOT = connector_root()
-RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME = read_common_runtime(root=ROOT)
 FUNCTIONS = (
     "runtime_error", "replay_event_write_failure", "transaction_now_ms",
     "contract_error", "runtime_event_lock", "runtime_event_unlock",
@@ -217,7 +218,7 @@ int main(int argc, char **argv) {
 
 def runtime_fixture_definitions(source: str, names) -> list[str]:
     """Extract the synchronization helpers present in the selected Parent."""
-    legacy = "static int runtime_event_lock(" not in source
+    legacy = "int runtime_event_lock(" not in source
     selected = list(names)
     if legacy:
         selected = [name.replace("runtime_event_", "runtime_operation_") for name in selected]
@@ -231,7 +232,7 @@ def runtime_fixture_definitions(source: str, names) -> list[str]:
 
 def runtime_fixture_lock_macros(source: str) -> str:
     """Initialize the actual lock field without changing runtime behavior."""
-    if "static int runtime_event_lock(" in source:
+    if "int runtime_event_lock(" in source:
         return ("\n#define fixture_runtime_lock_init(runtime) "
                 "pthread_mutex_init(&(runtime)->event_lock, NULL)\n"
                 "#define fixture_runtime_lock_destroy(runtime) "
@@ -250,8 +251,9 @@ class RuntimeEventSinkFailureTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="runtime-event-sink-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         directory = Path(temporary.name)
-        source = RUNTIME.read_text(encoding="utf-8")
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = RUNTIME
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         definitions = runtime_fixture_definitions(source, FUNCTIONS)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         fixture_text = (INCLUDES + types + runtime_fixture_lock_macros(source) + declarations +

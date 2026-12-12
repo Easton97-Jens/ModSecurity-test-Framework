@@ -1,5 +1,6 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import ast
 import sys
@@ -16,7 +17,7 @@ import modsecurity_connector_ci.checks.documentation.connector_config_reference 
 
 class ConnectorConfigReferenceTests(unittest.TestCase):
     def test_retired_common_keys_are_rejections_instead_of_accepted_inventory(self) -> None:
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        source = read_common_runtime(root=ROOT)
         self.assertNotIn("request_body_limit", REFERENCE.common_runtime_parser_keys(source))
         start = source.index('if (strcmp(key, "request_body_limit")')
         end = source.index("result = assign_boolean_config_value", start)
@@ -202,7 +203,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         self.assertCountEqual(literal_keys, set(literal_keys))
 
     def test_response_companion_keys_are_accepted_together_or_not_at_all(self) -> None:
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        source = read_common_runtime(root=ROOT)
         group = sorted(REFERENCE.COMMON_RESPONSE_COMPANION_KEYS)
         base = source
         for key in group:
@@ -215,7 +216,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
                 REFERENCE.common_runtime_parser_keys(base + f'\nstrcmp(key, "{key}")')
 
     def test_response_companion_rows_follow_the_parent_parser_and_header(self) -> None:
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        source = read_common_runtime(root=ROOT)
         accepted = "response_companion_ttl" in REFERENCE.common_runtime_parser_keys(source)
         options = {
             option["name"]: option

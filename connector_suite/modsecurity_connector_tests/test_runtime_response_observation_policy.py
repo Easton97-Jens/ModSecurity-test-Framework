@@ -15,10 +15,11 @@ import tempfile
 import unittest
 
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_tests import test_runtime_event_sink_failures as BASE
 
 ROOT = connector_root()
-RUNTIME = source_path("common/runtime/msconnector_runtime.c", root=ROOT)
+RUNTIME = read_common_runtime(root=ROOT)
 SOURCES = ("transaction_state.c", "decision.c", "decision_action.c", "intervention.c",
            "block_statuses.c", "http_status.c", "error.c", "status.c", "event.c",
            "event_jsonl.c", "integrity_event.c", "json_escape.c", "memory.c",
@@ -35,8 +36,9 @@ def build(cls, functions, includes, main, variants=None, extra_flags=(), model32
                                              dir=os.environ.get("RUNNER_TEMP"))
     cls.addClassCleanup(temporary.cleanup)
     directory = Path(temporary.name)
-    source = RUNTIME.read_text(encoding="utf-8")
-    types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+    source = RUNTIME
+    types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
     definitions = BASE.runtime_fixture_definitions(source, functions)
     declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
     # Only the actual host-size guard arithmetic is modeled. Real pointers,

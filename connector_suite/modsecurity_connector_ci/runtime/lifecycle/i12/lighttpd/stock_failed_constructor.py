@@ -5,6 +5,7 @@ This never turns a missing join into a join, and never changes qualification.
 import argparse
 from collections import Counter
 import json
+import runpy
 from pathlib import Path
 
 from modsecurity_connector_ci.runtime.lifecycle.i12.lighttpd.stock_packet import lines, read, reference, selected_scope
@@ -14,6 +15,15 @@ import sys as _i12_sys
 # Load the maintained Parent filesystem boundary from this checkout.
 
 import modsecurity_connector_ci.lib.i12_path_safety as i12_paths
+
+
+_READER = runpy.run_path(str(
+    Path(__file__).resolve().parents[4] / 'lib' / 'common_runtime_source.py'))
+
+
+def runtime_file_defining(runtime, signature):
+    """The one runtime translation unit that defines the signature."""
+    return _READER['runtime_file_defining'](runtime, signature)
 
 
 def summarize(data, source):
@@ -54,7 +64,11 @@ def summarize(data, source):
         'actual_client': reference(data / 'client/main.receipt.json', 'client_process'),
         'actual_host_process': reference(root / 'receipts/before-main/snapshot.json', 'cleanup_observer'),
         'actual_cleanup': reference(root / 'execution-receipt.json', 'cleanup_observer'),
-        'compiled_runtime_source': {**reference(source / 'common/runtime/msconnector_runtime.c', 'source_contract'),
+        # The runtime is one file or a main file plus modules; the compiled
+        # symbols live in the unit that holds the begin implementation.
+        'compiled_runtime_source': {**reference(runtime_file_defining(
+            source / 'common/runtime/msconnector_runtime.c',
+            'int transaction_begin_internal('), 'source_contract'),
             'symbols': ['transaction_begin_internal', 'abort_transaction_begin', 'msconnector_runtime_transaction_destroy']},
         'compiled_native_cleanup_source': {**reference(source / 'common/src/modsecurity_engine.c', 'source_contract'),
             'symbols': ['msconnector_modsecurity_transaction_cleanup']},

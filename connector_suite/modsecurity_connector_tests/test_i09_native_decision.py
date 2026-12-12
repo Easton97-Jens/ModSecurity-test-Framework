@@ -1,6 +1,7 @@
 """Execute the Common libModSecurity collector with controlled native results."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import os
 from pathlib import Path
@@ -18,8 +19,9 @@ ROOT = connector_root()
 
 class NativeDecisionTests(unittest.TestCase):
     def test_connection_header_and_logging_native_results(self) -> None:
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = read_common_runtime(root=ROOT)
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         includes = INCLUDES[:INCLUDES.index("static int audit_calls, cleanup_calls;")]
         fixture = includes + r'''
 static int result, target, calls, decisions;
@@ -102,8 +104,9 @@ int main(void) {
             self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
 
     def test_exact_intervention_results_and_stale_metadata(self) -> None:
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = read_common_runtime(root=ROOT)
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         functions = "\n".join(function_definition(source, name) for name in (
             "runtime_error", "native_is_request_body_limit_rejection",
             "native_copy_redirect_target", "native_capture_rule_id", "native_intervention_validation_error", "native_decision"))

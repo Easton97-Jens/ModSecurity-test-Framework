@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.test_engine_response_limits import ROOT, native_compile_command
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_file_containing
 
 
 class TraefikCompanionMetadata(unittest.TestCase):
@@ -98,7 +99,14 @@ class TraefikCompanionMetadata(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def compile_mutation(self, name, relative, before, after):
-        source = (ROOT / relative).read_text()
+        # The Common runtime is one file or a main file plus modules; the
+        # mutation edits the one translation unit that holds the fragment,
+        # and the probe build compiles every runtime unit from the Parent.
+        target = ROOT / relative
+        if relative == 'common/runtime/msconnector_runtime.c':
+            target = runtime_file_containing(target, before)
+            relative = target.relative_to(ROOT).as_posix()
+        source = target.read_text()
         self.assertEqual(source.count(before), 1, 'mutation boundary changed')
         path = Path(self.build.name) / (name + '.c')
         path.write_text(source.replace(before, after, 1))

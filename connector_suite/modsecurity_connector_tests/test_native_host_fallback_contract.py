@@ -7,6 +7,7 @@ endpoint or localhost must never silently replace a missing request Host.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 import unittest
@@ -24,9 +25,7 @@ HAPROXY_BINDING = (
     source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)
 ).read_text(encoding="utf-8")
 HAPROXY_SPOP = read_runtime_source(ROOT)
-COMMON_RUNTIME = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(
-    encoding="utf-8"
-)
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 MAPPER_CONTRACT = (source_path('common/src/request_mapper_contract.c', root=ROOT)).read_text(
     encoding="utf-8"
 )

@@ -4,6 +4,7 @@ No ModSecurity engine or client HTTP transport is claimed by this fixture.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -120,7 +121,7 @@ class TraefikTrustedProvenanceTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="mtp-c-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         cls.directory = Path(temporary.name)
-        runtime = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
+        runtime = read_common_runtime(root=ROOT)
         fixture = cls.directory / "harness.c"
         fixture.write_text(HARNESS.replace("ANCESTORS", function_definition(runtime,
             "msconnector_runtime_private_directory_ancestors_are_safe")))

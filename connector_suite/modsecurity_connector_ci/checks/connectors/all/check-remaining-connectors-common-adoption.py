@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import argparse
 import json
@@ -250,7 +251,7 @@ def connector_checks(connector: str, errors: list[str]) -> None:
 
 
 def shared_runtime_checks(errors: list[str]) -> None:
-    runtime = read(source_path('common/runtime/msconnector_runtime.c', root=ROOT))
+    runtime = read_common_runtime(root=ROOT)
     service = read(source_path('common/runtime/http_authorization_service.c', root=ROOT))
     for token in (
         "msconnector_config_init",

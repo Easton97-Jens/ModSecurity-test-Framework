@@ -7,6 +7,7 @@ shared implementation without emitting request or response body payloads.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import ast
 import json
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = connector_root()
 EVENT_SOURCE = source_path('common/src/event.c', root=ROOT)
 EVENT_JSONL_SOURCE = source_path('common/src/event_jsonl.c', root=ROOT)
-RUNTIME_SOURCE = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME_SOURCE = read_common_runtime(root=ROOT)
 APACHE_SOURCE = source_path('connectors/apache/src/msc_filters.c', root=ROOT)
 EVENT_HEADER = source_path('common/include/msconnector/event.h', root=ROOT)
 INTEGRITY_HEADER = source_path('common/include/msconnector/integrity_event.h', root=ROOT)
@@ -127,7 +128,7 @@ class EventRuntimeSecurityContractTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.event_source = EVENT_SOURCE.read_text(encoding="utf-8")
         cls.event_jsonl_source = EVENT_JSONL_SOURCE.read_text(encoding="utf-8")
-        cls.runtime_source = RUNTIME_SOURCE.read_text(encoding="utf-8")
+        cls.runtime_source = RUNTIME_SOURCE
         cls.apache_source = APACHE_SOURCE.read_text(encoding="utf-8")
         cls.private_event_smoke = PRIVATE_EVENT_SMOKE.read_text(encoding="utf-8")
 

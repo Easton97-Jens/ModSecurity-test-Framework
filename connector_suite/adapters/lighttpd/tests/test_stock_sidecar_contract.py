@@ -8,6 +8,8 @@ Stock module remains an explicit P1/P3-only compatibility translation.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, framework_revision
+from modsecurity_connector_ci.lib.common_runtime_source import (
+    read_common_runtime, runtime_translation_units)
 
 import contextlib
 import hashlib
@@ -36,7 +38,9 @@ SIDECAR_SOURCE = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c'
 REAL_BACKEND_HARNESS = source_path('connectors/lighttpd/harness/run_stock_sidecar_real_backend.py', root=ROOT)
 BEGIN_SMOKE_SOURCE = source_path('connectors/lighttpd/stock_sidecar/runtime_begin_smoke.c', root=ROOT)
 BUILD_SCRIPT = source_path('connectors/lighttpd/build/build_stock_sidecar.sh', root=ROOT)
-COMMON_RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+COMMON_RUNTIME_PATH = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+# One expanded text in both source layouts: single file, or main file plus modules.
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 PROFILE_REGISTRY = source_path('connectors/profile_registry.c', root=ROOT)
 
 
@@ -729,9 +733,8 @@ int main(void) {
         include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
         if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
             self.skipTest("requires C compiler and libmodsecurity headers")
-        runtime = COMMON_RUNTIME.read_text(encoding="utf-8")
-        start = runtime.index("int msconnector_runtime_private_directory_ancestors_are_safe(")
-        end = runtime.index("typedef struct msconnector_runtime_owned_config", start)
+        harness_check = function_definition(COMMON_RUNTIME,
+            "msconnector_runtime_private_directory_ancestors_are_safe")
         harness = r'''
 #define MSCONNECTOR_STOCK_SIDECAR_MAIN
 #define main stock_sidecar_program_main
@@ -789,7 +792,7 @@ int main(void) {
     assert(unlink(safe)==0);assert(unlink(link)==0);assert(rmdir(moved)==0);assert(rmdir(unsafe)==0);
     return 0;
 }
-'''.replace("__ANCESTOR_CHECK__", runtime[start:end])
+'''.replace("__ANCESTOR_CHECK__", harness_check)
         self._compile_and_run_c_harness(harness, prefix="stock-private-spool-",
             filename="spool_security", compiler=compiler, include_directory=include_directory, link_crypto=True)
 
@@ -1739,7 +1742,7 @@ int main(void) {
         self.assertIn("sidecar_read_response_body", source)
         self.assertIn("unsigned char chunk[SIDECAR_IO_CHUNK]", source)
         self.assertIn("#define SIDECAR_IO_CHUNK (2U * 1024U)", source)
-        runtime_source = COMMON_RUNTIME.read_text(encoding="utf-8")
+        runtime_source = COMMON_RUNTIME
         self.assertIn("begin_or_resume_streaming_body_phase", runtime_source)
         self.assertIn("MSCONNECTOR_PHASE_RESPONSE_BODY, companion, error", runtime_source)
         self.assertNotIn("response_body = malloc(state->payload.response_headers.content_length)", source)
@@ -2090,7 +2093,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             command.extend([str(send_wrapper), "-Wl,--wrap=send"])
         if allocation_wrapper is not None:
             command.extend([str(allocation_wrapper), "-Wl,--wrap=posix_fallocate"])
-        command.extend([str(source), str(COMMON_RUNTIME), str(PROFILE_REGISTRY)])
+        command.extend([str(source), *(str(unit) for unit in runtime_translation_units(COMMON_RUNTIME_PATH)), str(PROFILE_REGISTRY)])
         command.extend(str(path) for path in COMMON_SOURCES)
         command.extend([
             f"-L{cls.library_dir}", f"-Wl,-rpath,{cls.library_dir}",

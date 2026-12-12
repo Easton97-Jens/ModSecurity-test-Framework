@@ -1,5 +1,6 @@
 """Protect disposable source and identity boundaries of diagnostic injections."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 import hashlib
 import importlib.util
 import json
@@ -19,7 +20,7 @@ class DiagnosticFaultBoundaryTests(unittest.TestCase):
             runtime = source / "common/runtime/msconnector_runtime.c"
             runtime.parent.mkdir(parents=True)
             runtime.write_text('#include "diagnostic_faults.h"\n' +
-                (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text())
+                read_common_runtime(root=ROOT))
             original = runtime.read_bytes()
             marker = source / ".i12-disposable-source-copy.json"
             marker.write_text(json.dumps({"disposable": True, "path": str(source)}))
@@ -46,7 +47,7 @@ class DiagnosticFaultBoundaryTests(unittest.TestCase):
             self.assertEqual(runtime.read_bytes(), changed)
 
     def test_missing_or_duplicate_current_begin_anchor_rejects_without_writes(self):
-        current = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
+        current = read_common_runtime(root=ROOT)
         header = "int msconnector_runtime_transaction_begin(\n"
         self.assertEqual(current.count(header), 1)
         start = current.index(header)
