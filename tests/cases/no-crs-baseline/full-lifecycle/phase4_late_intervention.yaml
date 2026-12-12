@@ -23,7 +23,7 @@ expect:
 full_lifecycle:
   response_committed_before_marker: true
   modes:
-    minimal: log_only
+    off: native_intervention
     safe: log_only
     strict: abort_connection
   required_event_fields:
@@ -34,4 +34,5 @@ full_lifecycle:
     - late_intervention_mode
   evidence_status: not_executed_until_real_host
 known_limitations:
-  - Minimal and safe must not claim a retrospective HTTP 403 after the response has committed.
+  - Safe logs a late intervention after response commit while the client receives the complete original response.
+  - Off preserves the native intervention path and configured response inspection.
