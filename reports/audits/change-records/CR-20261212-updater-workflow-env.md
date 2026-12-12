@@ -14,19 +14,27 @@
 
 The local Git tests extract resolver and checkout steps from the Parent workflow. GitHub Actions also supplies the workflow environment to those steps.
 
-## Implementation decision and rationale
+## Affected components and security boundaries
 
-Load the workflow environment for the two local shell fixtures and then apply their explicit local overrides.
+The local resolver and checkout fixtures launch the trusted Parent shell with local test repositories.
 
 ## Acceptance criteria
 
 The same cases must pass on the current workflow and the candidate that shares validation constants.
 
-## Changed files
+## Alternatives considered
+
+Reading the actual workflow environment keeps the fixture aligned when a workflow-level variable changes.
+
+## Implementation decision
+
+Load the workflow environment for the two local shell fixtures and then apply their explicit local overrides.
+
+## Changed files and tests
 
 The local Git test, its inventory bindings and the generated specialist archive.
 
-## Commands executed
+## Commands and results
 
 All 13 updater tests passed against Parent `dae4edfa` and against the candidate workflow. Inventory and archive generation and their `--check` runs passed.
 
@@ -34,21 +42,19 @@ All 13 updater tests passed against Parent `dae4edfa` and against the candidate 
 
 Fixture paths and mock responses retain explicit local values. Publisher subprocesses use the existing read-only stubs.
 
-## Runtime evidence
+## Documentation and runtime evidence
 
 The tests use real local repositories and exercise malformed refs, revision ancestry and publisher identity.
 
-## Known limitations
+## Checks not run
+
+Production host acceptance is outside this test-harness change.
+
+## Limitations and residual risk
 
 The checks cover the updater shell contract and local fixtures.
 
-## Remaining risks
-
 Framework CI and Sonar must confirm the proposed revision.
-
-## Checks not run and rationale
-
-Production host acceptance is outside this test-harness change.
 
 ## Final diff and review status
 

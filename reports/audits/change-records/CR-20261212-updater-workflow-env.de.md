@@ -14,41 +14,47 @@
 
 Die lokalen Git-Tests lesen Resolver- und Checkout-Schritte aus dem Parent-Workflow. GitHub Actions stellt den Schritten zusätzlich die Workflow-Umgebung bereit.
 
-## Implementierungsentscheidung und Begründung
+## Betroffene Komponenten und Sicherheitsgrenzen
 
-Beide lokalen Shell-Fixtures laden die Workflow-Umgebung und verwenden anschließend ihre expliziten lokalen Vorgaben.
+Die lokalen Resolver- und Checkout-Fixtures starten die geprüften Parent-Shellschritte mit lokalen Testrepositorys.
 
 ## Akzeptanzkriterien
 
 Dieselben Fälle bestehen mit dem aktuellen Workflow und mit dem Kandidaten, der Validierungskonstanten gemeinsam verwendet.
 
-## Geänderte Dateien
+## Untersuchte Alternativen
+
+Die Umgebung stammt aus dem getesteten Workflow. Änderungen an Workflow-Variablen gelangen dadurch in die Testausführung.
+
+## Implementierungsentscheidung
+
+Beide lokalen Shell-Fixtures laden die Workflow-Umgebung und verwenden anschließend ihre expliziten lokalen Vorgaben.
+
+## Geänderte Dateien und Tests
 
 Lokaler Git-Test, Inventarbindungen und generiertes Spezialtestarchiv.
 
-## Ausgeführte Befehle
+## Befehle und Ergebnisse
 
 Alle 13 Updater-Tests bestanden gegen Parent `dae4edfa` und den Kandidatenworkflow. Inventar- und Archivgeneratoren sowie ihre `--check`-Aufrufe bestanden.
 
-## Security-Auswirkung
+## Sicherheitsauswirkung
 
 Fixture-Pfade und Mock-Antworten behalten explizite lokale Werte. Die Publisher-Prüfungen verwenden weiterhin schreibgeschützte Stubs.
 
-## Runtime-Evidence
+## Dokumentation und Runtime-Evidenz
 
 Die Tests verwenden echte lokale Repositorys und prüfen fehlerhafte Refs, Commit-Abstammung und Publisher-Identität.
 
-## Bekannte Einschränkungen
+## Nicht ausgeführte Prüfungen
+
+Die Produktabnahme am Host liegt außerhalb dieser Änderung des Testaufbaus.
+
+## Einschränkungen und Restrisiko
 
 Die Prüfungen decken den Updater-Shell-Vertrag und seine lokalen Fixtures ab.
 
-## Verbleibende Risiken
-
 Framework-CI und Sonar müssen den vorgeschlagenen Stand bestätigen.
-
-## Nicht ausgeführte Prüfungen mit Begründung
-
-Die Produktabnahme am Host liegt außerhalb dieser Änderung des Testaufbaus.
 
 ## Finaler Diff- und Review-Status
 
