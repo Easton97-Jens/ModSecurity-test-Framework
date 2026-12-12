@@ -594,7 +594,7 @@ int main(void) {
     int pair[2];
     unsigned char frame[64];
     size_t sent = 99U;
-    sidecar_deadline deadline = {sidecar_now_ms() + 1000U};
+    sidecar_deadline deadline = { .at_ms = sidecar_now_ms() + 1000U };
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0);
     assert(fcntl(pair[0], F_SETFL, O_NONBLOCK) == 0);
     assert(sidecar_chunked_send(pair[0], (const unsigned char *)"hello", 5U, &deadline, &sent));
@@ -1851,7 +1851,7 @@ int main(void) {
     static char value[65536U];
     msconnector_header header;
     sidecar_headers headers;
-    sidecar_deadline deadline;
+    sidecar_deadline deadline = {0};
     size_t bytes_sent = 0U;
 
     memset(value, 'x', sizeof(value));
@@ -3181,6 +3181,138 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                     )
                     self.assertEqual(_status(sidecar.exchange(request)), 417)
                     self.assertEqual(upstream.record_count(), 0)
+
+    def test_client_reset_during_idle_backend_response_closes_upstream(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        prefix = b"abort-prefix"
+        rule = 'SecAction "id:9801203,phase:4,deny,status:429,log"'
+
+        for send_prefix in (False, True):
+            with self.subTest(send_prefix=send_prefix):
+                backend_ready = threading.Event()
+                backend_done = threading.Event()
+                backend_eof = threading.Event()
+                backend_eof_at: list[float] = []
+                backend_errors: list[str] = []
+                transaction_id = f"cancel-response-{'prefix' if send_prefix else 'headers'}"
+
+                def stalled_backend(handler) -> None:
+                    is_followup = False
+                    try:
+                        handler.request.settimeout(3.0)
+                        request = bytearray()
+                        while b"\r\n\r\n" not in request:
+                            part = handler.request.recv(4096)
+                            if not part:
+                                raise AssertionError("incomplete upstream request")
+                            request.extend(part)
+                        handler.server.record(bytes(request))
+                        is_followup = b"POST /after-client-reset HTTP/1.1" in request
+                        if is_followup:
+                            handler.request.sendall(normal)
+                            return
+                        if send_prefix:
+                            handler.request.sendall(
+                                b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                                b"Content-Length: 100\r\nConnection: close\r\n\r\n" + prefix
+                            )
+                        backend_ready.set()
+                        if handler.request.recv(1) == b"":
+                            backend_eof_at.append(time.monotonic())
+                            backend_eof.set()
+                        else:
+                            backend_errors.append("unexpected upstream request bytes")
+                    except (OSError, AssertionError) as error:
+                        backend_errors.append(f"{type(error).__name__}: {error}")
+                    finally:
+                        if not is_followup:
+                            backend_done.set()
+
+                with mock.patch.object(_RecordingUpstreamHandler, "handle", stalled_backend):
+                    with self._fixture(rule, lambda _request: b"", timeout_ms=5000,
+                        phase4_mode="safe", engine_request_limit=1048576,
+                        engine_request_limit_action="Reject", engine_response_limit=1048576,
+                        engine_response_limit_action="Reject",
+                    ) as (sidecar, upstream, events, _config):
+                        client = sidecar.connect()
+                        try:
+                            client.sendall(self._request(
+                                "/cancel-response",
+                                extra_headers=f"X-Request-ID: {transaction_id}\r\n".encode("ascii"),
+                            ))
+                            self.assertTrue(backend_ready.wait(2.0), "upstream was not ready")
+                            if send_prefix:
+                                received = bytearray()
+                                while prefix not in received:
+                                    part = client.recv(4096)
+                                    self.assertTrue(part, "response prefix was not delivered")
+                                    received.extend(part)
+                            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                              struct.pack("ii", 1, 0))
+                            started = time.monotonic()
+                        finally:
+                            client.close()
+                        self.assertTrue(backend_done.wait(2.0),
+                                        "upstream remained open until the sidecar deadline")
+                        self.assertTrue(backend_eof.is_set(), backend_errors)
+                        self.assertLess(backend_eof_at[0] - started, 2.0)
+                        text = self._wait_for_event(events, "client_cancel")
+                        records = [json.loads(line) for line in text.splitlines()]
+                        transaction_events = [record for record in records
+                                              if record.get("transaction_id") == transaction_id]
+                        terminal = [record for record in transaction_events
+                                    if record.get("message_id") == "MSCONN_EVENT_CLIENT_CANCEL"]
+                        self.assertEqual(len(terminal), 1, transaction_events)
+                        self.assertIn(b"POST /cancel-response HTTP/1.1", upstream.records[0])
+                        self.assertIn(f"X-Request-ID: {transaction_id}\r\n".encode("ascii"),
+                                      upstream.records[0])
+                        self.assertEqual(terminal[0]["event"], "client_cancel")
+                        self.assertEqual(terminal[0]["status"], "error")
+                        self.assertIs(terminal[0]["cancelled"], True)
+                        self.assertIs(terminal[0]["eos_seen"], False)
+                        self.assertEqual(terminal[0]["rule_id"], "")
+                        self.assertFalse(any(record.get("message_id") == "MSCONN_EVENT_ENGINE_TIMEOUT"
+                                             for record in transaction_events))
+                        self.assertFalse(any(record.get("rule_id") == "9801203"
+                                             for record in transaction_events))
+                        self.assertEqual(_status(sidecar.exchange(
+                            self._request("/after-client-reset"))), 200)
+                        self.assertEqual(upstream.record_count(), 2)
+                        self.assertIsNone(sidecar.process.poll())
+
+    def test_request_half_close_keeps_complete_backend_response(self) -> None:
+        backend_ready = threading.Event()
+        release = threading.Event()
+        body = b"half-close-ok"
+        normal = (b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                  + str(len(body)).encode("ascii") + b"\r\nConnection: close\r\n\r\n" + body)
+
+        def delayed_backend(_request: bytes) -> bytes:
+            backend_ready.set()
+            return normal if release.wait(2.0) else b""
+
+        with self._fixture("", delayed_backend, timeout_ms=5000,
+            engine_request_limit=1048576, engine_request_limit_action="Reject",
+            engine_response_limit=1048576, engine_response_limit_action="Reject",
+        ) as (sidecar, upstream, events, _config):
+            try:
+                with sidecar.connect() as client:
+                    client.sendall(self._request("/half-close"))
+                    client.shutdown(socket.SHUT_WR)
+                    self.assertTrue(backend_ready.wait(2.0), "upstream was not ready")
+                    release.set()
+                    received = bytearray()
+                    while True:
+                        part = client.recv(4096)
+                        if not part:
+                            break
+                        received.extend(part)
+                self.assertEqual(_status(bytes(received)), 200)
+                self.assertEqual(bytes(received).split(b"\r\n\r\n", 1)[1], body)
+                self.assertEqual(upstream.record_count(), 1)
+                self.assertNotIn("client_cancel", events.read_text() if events.exists() else "")
+            finally:
+                release.set()
 
     def test_timeout_and_client_cancel_emit_distinct_terminal_events(self) -> None:
         normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"

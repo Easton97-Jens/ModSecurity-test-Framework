@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9d6a3bca1d27f3a0731bfd295e2b964dfc1fda6c08fd500a8d6c93a184f0345a",
+  "inventory_sha256": "412110de4fd8e0cbc1c8a4766ab1bb5bdd09980a7e8352c2b818dcc7d09c804a",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9346,
+  "on_demand_definition_count": 9348,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2399,13 +2399,15 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_not_modified_representation_length_is_metadata_only",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_request_target_reaches_the_canonical_uri_boundary",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_expect_is_rejected_before_body_read_or_upstream_release",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_client_reset_during_idle_backend_response_closes_upstream",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_request_half_close_keeps_complete_backend_response",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_timeout_and_client_cancel_emit_distinct_terminal_events",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_client_reset_during_a_rule_block_does_not_invent_an_abort_host_action",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_parallel_capacity_and_connection_reuse_are_bounded",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "ef175be7a21002045e435bcfcab179131e39033efe8b1f619eaea779ef0855f4"
+      "source_sha256": "3590dcc08c3408085873991c409dca84d4739795c634f296d195bc23ab005151"
     },
     {
       "contains_selected_definitions": [],
@@ -14855,7 +14857,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_canonical_binding.NativeCanonicalBindingTests.test_authority_retention_preserves_original_bytes_and_independent_tuple"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_canonical_binding.py",
-      "source_sha256": "3e30f13880562816ea8dea5d768f9706ca6f91cd6a2399b999b828d3230a696a"
+      "source_sha256": "7f557a90cbdb57707b6a4a29ce814a1e02446f231771195a1c8e352bf2afb322"
     },
     {
       "contains_selected_definitions": [],
