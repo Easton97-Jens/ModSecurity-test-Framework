@@ -5,6 +5,7 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_file_containing
 import os
+import re
 
 from pathlib import Path
 import shutil
@@ -28,6 +29,79 @@ def replace_once(path: Path, old: str, new: str) -> None:
     if source.count(old) != 1:
         raise AssertionError(f"expected one mutable fragment in {path}: {old!r}")
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+
+PHASE4_PREDICATE = """static int decision_log_phase4_disruptive(
+        const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed) {
+    return modsecurity_processed && request->http_metadata.is_response_body &&
+        decision->phase == 4 && decision->disruptive != 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+}
+
+"""
+PHASE4_INLINE = """phase4_disruptive = modsecurity_processed && request->http_metadata.is_response_body &&
+        decision->phase == 4 && decision->disruptive != 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;"""
+PHASE4_HELPER_ASSIGNMENT = """phase4_disruptive = decision_log_phase4_disruptive(
+        request, decision, modsecurity_processed);"""
+PHASE4_RENDERER_ASSIGNMENT = 'const int ' + PHASE4_HELPER_ASSIGNMENT
+
+
+def renderer_source(mapper: Path) -> Path:
+    runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
+    return runtime_file_containing(runtime, 'static void decision_log_render_metadata(')
+
+
+def use_derived_phase4_renderer(mapper: Path) -> Path:
+    """Exercise the derived form against either supported Parent source shape."""
+    path = renderer_source(mapper)
+    source = path.read_text(encoding="utf-8")
+    if 'static int decision_log_phase4_disruptive(' in source:
+        return path
+    replace_once(path, 'static void decision_log_render_metadata(',
+                 PHASE4_PREDICATE + 'static void decision_log_render_metadata(')
+    signature = re.search(r'static void decision_log_render_metadata\([\s\S]*?\) \{', source)
+    if signature is None:
+        raise AssertionError('expected one renderer definition')
+    old_signature = signature.group(0)
+    new_signature = old_signature.replace('        int phase4_disruptive,\n', '')
+    if new_signature == old_signature:
+        new_signature = old_signature.replace(',\n        int phase4_disruptive)', ')')
+    if new_signature == old_signature:
+        raise AssertionError('expected explicit renderer Phase4 parameter')
+    replace_once(path, old_signature, new_signature)
+    replace_once(path, '    const char *actual_action = NULL;\n',
+                 '    const char *actual_action = NULL;\n    ' + PHASE4_RENDERER_ASSIGNMENT + '\n')
+    replace_once(path, PHASE4_INLINE, PHASE4_HELPER_ASSIGNMENT)
+    replace_once(path, 'modsecurity_processed, decision_text, phase4_disruptive',
+                 'modsecurity_processed, decision_text')
+    return path
+
+
+def use_explicit_phase4_renderer(mapper: Path) -> None:
+    """Keep the former renderer call contract covered after Parent refactoring."""
+    path = renderer_source(mapper)
+    source = path.read_text(encoding="utf-8")
+    if PHASE4_RENDERER_ASSIGNMENT not in source:
+        return
+    replace_once(path, '    ' + PHASE4_RENDERER_ASSIGNMENT + '\n', '')
+    replace_once(path, PHASE4_HELPER_ASSIGNMENT, PHASE4_INLINE)
+    signature = re.search(r'static void decision_log_render_metadata\([\s\S]*?\) \{', source)
+    if signature is None:
+        raise AssertionError('expected one renderer definition')
+    old_signature = signature.group(0)
+    new_signature = old_signature.replace('const char *decision_text',
+                                         'const char *decision_text,\n        int phase4_disruptive')
+    replace_once(path, old_signature, new_signature)
+    call = re.search(r'decision_log_render_metadata\(file, state, request, decision,\s*'
+                     r'modsecurity_processed, decision_text(?:, request_body_event)?\);', source)
+    if call is None:
+        raise AssertionError('expected derived renderer call')
+    replace_once(path, call.group(0), call.group(0).replace(
+        'modsecurity_processed, decision_text',
+        'modsecurity_processed, decision_text, phase4_disruptive'))
 
 
 class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
@@ -112,9 +186,15 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
     def test_removed_metadata_renderer_call_is_rejected_despite_foreign_decoys(self) -> None:
         def mutate(mapper: Path) -> None:
             runtime = mapper.with_name("haproxy_spop_diagnostic_runtime.c")
-            call = ("decision_log_render_metadata(file, state, request, decision,\n"
-                    "        modsecurity_processed, decision_text, phase4_disruptive);")
-            replace_once(runtime_file_containing(runtime, call), call, "/* renderer omitted */")
+            path = renderer_source(mapper)
+            source = path.read_text(encoding="utf-8")
+            match = re.search(
+                r'decision_log_render_metadata\(file, state, request, decision,\s*'
+                r'modsecurity_processed, decision_text(?:, phase4_disruptive)?'
+                r'(?:, request_body_event)?\);', source)
+            self.assertIsNotNone(match, "expected one live renderer call")
+            call = match.group(0)
+            replace_once(path, call, "/* renderer omitted */")
             with runtime.open("a", encoding="utf-8") as source:
                 source.write(f"\n/* {call} */\nstatic void foreign_renderer_decoy(void) {{\n{call}\n}}\n")
 
@@ -122,6 +202,68 @@ class HaproxyCommonAdoptionCheckerTests(unittest.TestCase):
             mutate,
             "HAProxy mandatory decision writer invokes the metadata renderer with current operation state",
         )
+
+    def test_derived_phase4_renderer_is_accepted(self) -> None:
+        result = self._run_checker(use_derived_phase4_renderer)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_explicit_phase4_renderer_is_accepted(self) -> None:
+        result = self._run_checker(use_explicit_phase4_renderer)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_altered_derived_phase4_predicate_is_rejected_despite_comment(self) -> None:
+        conditions = (
+            'modsecurity_processed && ',
+            'request->http_metadata.is_response_body &&',
+            'decision->phase == 4 && ',
+            'decision->disruptive != 0 &&',
+            'decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE',
+        )
+        for condition in conditions:
+            with self.subTest(condition=condition):
+                def mutate(mapper: Path) -> None:
+                    path = use_derived_phase4_renderer(mapper)
+                    replacement = '1' if condition == conditions[-1] else ''
+                    predicate = PHASE4_PREDICATE.rstrip()
+                    replace_once(path, predicate, predicate.replace(condition, replacement, 1))
+                    with path.open("a", encoding="utf-8") as source:
+                        source.write('\n/* ' + PHASE4_PREDICATE + ' */\n')
+
+                self._assert_rejected(
+                    mutate,
+                    "HAProxy derived Phase4 state uses the complete native predicate in writer and renderer",
+                )
+
+    def test_missing_derived_phase4_predicate_is_rejected_despite_comment(self) -> None:
+        def mutate(mapper: Path) -> None:
+            path = use_derived_phase4_renderer(mapper)
+            replace_once(path, PHASE4_PREDICATE.rstrip(), '/* predicate omitted */')
+            with path.open("a", encoding="utf-8") as source:
+                source.write('\n/* ' + PHASE4_PREDICATE + ' */\n')
+
+        self._assert_rejected(
+            mutate,
+            "HAProxy derived Phase4 state uses the complete native predicate in writer and renderer",
+        )
+
+    def test_unbound_derived_phase4_state_is_rejected(self) -> None:
+        for owner in ('writer', 'renderer'):
+            with self.subTest(owner=owner):
+                def mutate(mapper: Path) -> None:
+                    path = use_derived_phase4_renderer(mapper)
+                    if owner == 'renderer':
+                        replace_once(path, PHASE4_RENDERER_ASSIGNMENT, 'const int phase4_disruptive = 1;')
+                    else:
+                        source = path.read_text(encoding="utf-8")
+                        fragment = '    ' + PHASE4_HELPER_ASSIGNMENT
+                        if source.count(fragment) != 1:
+                            raise AssertionError('expected one writer predicate assignment')
+                        path.write_text(source.replace(fragment, '    phase4_disruptive = 1;', 1), encoding="utf-8")
+
+                self._assert_rejected(
+                    mutate,
+                    "HAProxy derived Phase4 state uses the complete native predicate in writer and renderer",
+                )
 
     def test_predicted_common_event_action_is_rejected_despite_safe_renderer(self) -> None:
         def mutate(mapper: Path) -> None:
