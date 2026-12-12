@@ -75,9 +75,9 @@ def validate_checkout() -> Path:
     return connector_root()
 
 
-def framework_revision() -> str:
-    """Bind Framework source to its own explicit Git checkout before guards."""
-    root = test_root()
+@lru_cache(maxsize=8)
+def _framework_checkout(root: Path, requested_revision: str) -> str:
+    """Cache only successful checks of one explicit Framework identity."""
     completed = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel", "HEAD"],
         capture_output=True,
@@ -90,10 +90,20 @@ def framework_revision() -> str:
     revision = values[1]
     if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", revision):
         raise ContextError("Framework checkout has no exact source revision")
-    requested = os.environ.get("FRAMEWORK_REVISION")
-    if requested and requested != revision:
+    if requested_revision and requested_revision != revision:
         raise ContextError("FRAMEWORK_REVISION does not match the explicit checkout")
     return revision
+
+
+def framework_revision() -> str:
+    """Reuse a verified Framework identity while offline guards are active."""
+    return _framework_checkout(test_root(), os.environ.get("FRAMEWORK_REVISION", ""))
+
+
+def validate_framework_checkout() -> str:
+    """Revalidate Framework HEAD before installing each child's offline guard."""
+    _framework_checkout.cache_clear()
+    return framework_revision()
 
 
 @lru_cache(maxsize=8)

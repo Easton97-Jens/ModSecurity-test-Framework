@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "412110de4fd8e0cbc1c8a4766ab1bb5bdd09980a7e8352c2b818dcc7d09c804a",
+  "inventory_sha256": "67b5ea6150959bfd26ff126b17ec279af3f68ea54a51af2a8fd1b385a3f1e3ac",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9348,
+  "on_demand_definition_count": 9355,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3403,6 +3403,8 @@
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_active_test_inventory.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_active_test_inventory.OfflineFrameworkBootstrapTests.test_framework_is_verified_before_guard_and_reused_by_test_body",
+        "modsecurity_connector_tests.test_active_test_inventory.OfflineFrameworkBootstrapTests.test_invalid_framework_binding_stops_before_guard_and_discovery",
         "modsecurity_connector_tests.test_active_test_inventory.ActiveTestInventoryTests.test_valid_inventory_preserves_case_identity",
         "modsecurity_connector_tests.test_active_test_inventory.ActiveTestInventoryTests.test_standard_cli_rejects_required_skip_without_opt_in",
         "modsecurity_connector_tests.test_active_test_inventory.ActiveTestInventoryTests.test_duplicate_case_id_is_rejected",
@@ -3470,7 +3472,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.InventoryCanonicalOwnerTests.test_alternate_inventory_cannot_inherit_selected_checkout_owner"
       ],
       "source": "tests/test_active_test_inventory.py",
-      "source_sha256": "ad376b6348dfb64242504c826696938de04c6c759b115b458987595e80c512c3"
+      "source_sha256": "2a69690bdc3d43cb0cc0d431e7ce00f13cca881e791d6891cac954fa0f273e46"
     },
     {
       "contains_selected_definitions": [],
@@ -4958,7 +4960,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "434a48f9ef20673f40c2cb9d44708855ebc3b97bbbbee1af2b3b03447262c239"
+      "source_sha256": "2b9c0c9f70930654f5c1fe344cc044d3ee52328d5b38a07a469f6716ba33ea44"
     },
     {
       "contains_selected_definitions": [],
@@ -7945,7 +7947,7 @@
         "modsecurity_connector_tests.test_lighttpd_i12_diagnostic_fault_capture.DiagnosticFaultBoundaryTests.test_marker_cannot_authorize_a_different_source_directory"
       ],
       "source": "tests/test_lighttpd_i12_diagnostic_fault_capture.py",
-      "source_sha256": "f1bfd189a8b71fc17d71cbe393dc066aa86ab927c4fd2785230251cfa8bc9099"
+      "source_sha256": "98c3d6f3b9e64e491ea4f880c2844459edcdfdb766ad535bd43e0c0319c59309"
     },
     {
       "contains_selected_definitions": [],
@@ -14228,6 +14230,11 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_workflow_sources.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrameworkRevisionCacheTests.test_verified_identity_is_reused_after_process_launches_are_blocked",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrameworkRevisionCacheTests.test_changed_framework_root_requires_a_new_git_check",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrameworkRevisionCacheTests.test_changed_requested_revision_cannot_reuse_a_cached_identity",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrameworkRevisionCacheTests.test_failed_checkout_checks_are_never_cached",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrameworkRevisionCacheTests.test_fresh_validation_detects_head_change_for_the_same_identity",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_actual_composition_preserves_job_permissions_conditions_and_outputs",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_wrong_pin_foreign_action_wrong_caller_or_skipped_wrapper_reject",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_first_composite_owns_checkout_without_an_outer_always_condition",
@@ -14255,7 +14262,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_rechecked_before_actionlint_process"
       ],
       "source": "framework/tests/connector_adapter/test_workflow_sources.py",
-      "source_sha256": "79f648e9d232805fc3bc9dc102f708f24c5701d15e1be6afa85527e2451d298d"
+      "source_sha256": "1987794bbf88317c6ee4c135c44f403bdf524807526037d0028ef3f99a294c71"
     },
     {
       "contains_selected_definitions": [],

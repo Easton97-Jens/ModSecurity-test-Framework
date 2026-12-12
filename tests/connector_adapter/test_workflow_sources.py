@@ -14,12 +14,78 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from modsecurity_test_framework import connector_context as context
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError,
     composite_validation_workflow,
     expand_workflow_source,
     read_connector_workflow,
 )
+
+
+class FrameworkRevisionCacheTests(unittest.TestCase):
+    def setUp(self):
+        context._framework_checkout.cache_clear()
+        self.addCleanup(context._framework_checkout.cache_clear)
+        self.root = Path("/explicit/framework-a")
+        self.revision = "a" * 40
+        self.environment = patch.dict(os.environ, {"FRAMEWORK_REVISION": self.revision})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        self.selected = patch.object(context, "test_root", return_value=self.root)
+        self.selected.start()
+        self.addCleanup(self.selected.stop)
+
+    def completed(self, root=None, revision=None):
+        return SimpleNamespace(stdout=f"{root or self.root}\n{revision or self.revision}\n")
+
+    def test_verified_identity_is_reused_after_process_launches_are_blocked(self):
+        with patch.object(context.subprocess, "run", return_value=self.completed()) as query:
+            self.assertEqual(context.validate_framework_checkout(), self.revision)
+            query.side_effect = AssertionError("offline process start")
+            self.assertEqual(context.framework_revision(), self.revision)
+        query.assert_called_once()
+
+    def test_changed_framework_root_requires_a_new_git_check(self):
+        other = Path("/explicit/framework-b")
+        with (patch.object(context, "test_root", side_effect=[self.root, other]),
+              patch.object(context.subprocess, "run", side_effect=[
+                  self.completed(), self.completed(root=other)]) as query):
+            self.assertEqual(context.framework_revision(), self.revision)
+            self.assertEqual(context.framework_revision(), self.revision)
+        self.assertEqual(query.call_count, 2)
+        self.assertEqual(query.call_args_list[1].args[0][2], str(other))
+
+    def test_changed_requested_revision_cannot_reuse_a_cached_identity(self):
+        with patch.object(context.subprocess, "run", return_value=self.completed()) as query:
+            self.assertEqual(context.framework_revision(), self.revision)
+            with patch.dict(os.environ, {"FRAMEWORK_REVISION": "b" * 40}):
+                with self.assertRaisesRegex(context.ContextError, "does not match"):
+                    context.framework_revision()
+        self.assertEqual(query.call_count, 2)
+
+    def test_failed_checkout_checks_are_never_cached(self):
+        invalid = (
+            (self.completed(root=Path("/foreign/framework")), "own Framework Git checkout"),
+            (self.completed(revision="not-a-revision"), "no exact source revision"),
+            (self.completed(revision="b" * 40), "does not match"),
+        )
+        for result, message in invalid:
+            with self.subTest(message=message):
+                context._framework_checkout.cache_clear()
+                with patch.object(context.subprocess, "run", side_effect=[result, self.completed()]) as query:
+                    with self.assertRaisesRegex(context.ContextError, message):
+                        context.framework_revision()
+                    self.assertEqual(context.framework_revision(), self.revision)
+                self.assertEqual(query.call_count, 2)
+
+    def test_fresh_validation_detects_head_change_for_the_same_identity(self):
+        with patch.object(context.subprocess, "run", side_effect=[
+                self.completed(), self.completed(revision="b" * 40)]) as query:
+            self.assertEqual(context.framework_revision(), self.revision)
+            with self.assertRaisesRegex(context.ContextError, "does not match"):
+                context.validate_framework_checkout()
+        self.assertEqual(query.call_count, 2)
 
 
 class WorkflowSourcesTests(unittest.TestCase):
