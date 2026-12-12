@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9361,
+  "on_demand_definition_count": 9365,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5330,6 +5330,18 @@
       ],
       "source": "tests/test_envoy_composite_verifier_projection.py",
       "source_sha256": "d538f2c7fef5ba3a18edba12f5b6d62d29aa2ce2ebfbbf7065da79d1d9d88a4c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_event_json_budget.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_event_json_budget.EnvoyEventJsonBudgetTests.test_native_receipt_requires_adjacent_byte_boundaries",
+        "modsecurity_connector_tests.test_envoy_h1_event_json_budget.EnvoyEventJsonBudgetTests.test_previous_generous_budget_cannot_prove_exact_boundary",
+        "modsecurity_connector_tests.test_envoy_h1_event_json_budget.EnvoyEventJsonBudgetTests.test_oversize_must_be_rejected_at_the_witnessed_native_event",
+        "modsecurity_connector_tests.test_envoy_h1_event_json_budget.EnvoyEventJsonBudgetTests.test_rejection_requires_the_native_writer_error"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_event_json_budget.py",
+      "source_sha256": "e4a6d0560d9e14a17fb8d0f6ca85b21410cf3b034c7e516486e341ecdc8fa316"
     },
     {
       "contains_selected_definitions": [],

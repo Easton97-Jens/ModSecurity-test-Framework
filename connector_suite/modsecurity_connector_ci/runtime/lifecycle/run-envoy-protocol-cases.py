@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from connector_suite.adapters.envoy.harness import envoy_h1_event_boundary
+from connector_suite.adapters.envoy.harness import envoy_h1_event_json_budget
 from connector_suite.adapters.envoy.harness import envoy_h1_phase1_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_phase2_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_sequence_lifecycle
@@ -85,6 +86,8 @@ def bundle_hashes(args, root, protocol, native_case):
         return envoy_h2_lifecycle_evidence.digest_files(envoy_h2_lifecycle_evidence.read_bundle(root, native_case))
     if native_case == "phase1":
         return envoy_h1_phase1_lifecycle.sealed_files(root, None)[1]
+    if native_case == envoy_h1_event_json_budget.CASE:
+        return envoy_h1_phase1_lifecycle.sealed_files(root, None, files=envoy_h1_event_json_budget.FILES)[1]
     if native_case in envoy_h1_event_boundary.CASES:
         return envoy_h1_phase1_lifecycle.sealed_files(root, None, files=envoy_h1_event_boundary.FILES)[1]
     identity = {"run_id": args.run_id, "parent_revision": args.parent_revision,
