@@ -232,8 +232,9 @@ def flattened_runtime(tool, path):
     """Return the SPOP runtime with its private parts inlined.
 
     Historical captures patch the runtime as one file. The current Parent may
-    split it into ordered private parts, so the port works on the inlined text
-    and writes it back as one self-contained file in the disposable copy.
+    split it into ordered private parts or separately compiled modules, so the
+    port works on the inlined text and writes it back as one self-contained
+    file in the disposable copy. The agent build compiles only that file.
     """
     from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, runtime_part_paths
     for source in runtime_part_paths(path):

@@ -66,7 +66,8 @@ class H2BundleTests(unittest.TestCase):
         observed_hashes = {}
         for name, transform in (("haproxy_spop_response_companion_backend.c", self.spop_builder.observe_backend),
                                 ("haproxy_modsecurity_binding.c", self.spop_builder.observe_binding),
-                                ("haproxy_spop_diagnostic_runtime.c", self.spop_builder.observe_runtime)):
+                                (self.spop_builder.runtime_observer_source(source / "src"),
+                                 self.spop_builder.observe_runtime)):
             target = materialized / "src" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(transform((source / "src" / name).read_text()))

@@ -102,11 +102,27 @@ TARGETS = {
 }
 
 
+def spop_runtime_sources(text):
+    """Return the SPOP runtime sources named by the HAProxy Makefile.
+
+    The runtime is one file or, with SPOP_RUNTIME_SOURCES, the main file and
+    its separately compiled modules.
+    """
+    runtime = re.findall(r"^SPOP_RUNTIME_SOURCES := (.+)$", text, re.MULTILINE)
+    if not runtime:
+        return ["src/haproxy_spop_diagnostic_runtime.c"]
+    names = runtime[0].split()
+    if len(runtime) > 1 or not names or not all(
+            re.fullmatch(r"src/haproxy_spop_[a-z0-9_]+\.c", name) for name in names):
+        raise ValueError("native HAProxy SPOP runtime source contract changed")
+    return names
+
+
 def haproxy_sources(checkout):
     """Read the native recipe's explicit source lists without evaluating Make."""
     text = (checkout / "connectors/haproxy/Makefile").read_text()
     result = ["connectors/haproxy/src/haproxy_modsecurity_binding.c",
-              "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+              *("connectors/haproxy/" + name for name in spop_runtime_sources(text)),
               "connectors/haproxy/src/haproxy_modsecurity_mapper.c"]
     replacements = {"$(COMMON_SRC)": COMMON_SOURCE_DIRECTORY, "$(REPO_ROOT)/": "",
                     "$(PROFILE_REGISTRY_SOURCE)": PROFILE_REGISTRY_SOURCE}

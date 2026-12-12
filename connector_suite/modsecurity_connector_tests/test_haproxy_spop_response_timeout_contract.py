@@ -1,5 +1,6 @@
 """Compiled regression for the unsupported SPOP response-body timeout."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_unity_includes
 
 from pathlib import Path
 import os
@@ -40,7 +41,7 @@ def _compile_and_run_contract(
         harness = temporary_root / f"{binary_name}.c"
         binary = temporary_root / binary_name
         harness.write_text(
-            harness_source.replace("__RUNTIME_SOURCE__", RUNTIME_SOURCE.as_posix())
+            harness_source.replace('#include "__RUNTIME_SOURCE__"', runtime_unity_includes(RUNTIME_SOURCE).rstrip("\n"))
             .replace("CONFIG_FILE_PLACEHOLDER", config_path.as_posix()),
             encoding="utf-8",
         )
