@@ -118,6 +118,8 @@ A separate structural adapter applies only to 18 catalog-admission rows: nine Ph
 
 The Native cleanup bundle requires bound client, collector, upstream, process-terminal and filesystem observations. Its narrow adapter applies only to Safe H1 allow; full host, effective-configuration and Engine proofs remain blocked. The MRC1 CRS producer executes three real request controls but explicitly sets full P4 CRS verification and canonical evidence false. Two Off catalog mappings retain Native and Classic accountability. These partial results do not establish full Chat 07 bundle PASS or NOT_EXECUTED=0.
 
+After integrating Framework master 6a0e4037 as local merge 103e33b0, the unchanged 16-module core run executed 464 tests with zero skips but ended Exit 1: three No-CRS assertions still expected the historical minimal mode for a catalog identity now specified as Safe, and ten environment tests could not find rtk on the test PATH. The fixture assertions now bind both Safe identities to Safe evidence and reject minimal, Off and Strict evidence. Focused 3/3 and the full No-CRS module 123/123 passed with zero skips and Exit 0 on Parent a401f3b6 / Framework 103e33b0 plus this test patch. The generated test-selection archive was refreshed from the changed source. A complete 16-module retake on the final integrated revisions remains required.
+
 Inventory bindings, the generated archive, this paired record and the integrated tests require refresh and validation after the latest local source changes. The final clean Framework revision, current CI and fresh SonarCloud analyses remain pending. Historical Parent build receipts establish only their own builds and revisions; the Parent dependency requires its own final validation.
 
 ## Checks not run

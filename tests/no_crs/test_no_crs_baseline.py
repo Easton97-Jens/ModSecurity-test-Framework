@@ -1294,14 +1294,18 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertTrue(no_crs.FULL_LIFECYCLE_REQUIRED_IDS.issubset(by_id))
         self.assertEqual(
             {
-                by_id[case_id]["request"]["late_intervention_mode"]
+                case_id: by_id[case_id]["request"]["late_intervention_mode"]
                 for case_id in (
                     "phase4_deny_after_commit_log_only_minimal",
                     "phase4_deny_after_commit_log_only_safe",
                     "phase4_deny_after_commit_abort_strict",
                 )
             },
-            {"minimal", "safe", "strict"},
+            {
+                "phase4_deny_after_commit_log_only_minimal": "safe",
+                "phase4_deny_after_commit_log_only_safe": "safe",
+                "phase4_deny_after_commit_abort_strict": "strict",
+            },
         )
         self.assertEqual(
             {
@@ -2015,28 +2019,33 @@ class NoCrsBaselineTest(unittest.TestCase):
             "late_intervention": True,
             "headers_sent": True,
         }
-        minimal = self.phase4_event(
+        # The retained minimal case ID is a Safe-mode legacy identity.
+        safe = self.phase4_event(
             **base,
             actual_action="log_only",
-            late_intervention_mode="minimal",
+            late_intervention_mode="safe",
             connection_aborted=False,
         )
-        self.assertEqual(
-            self.normalize_phase4(
-                "phase4_deny_after_commit_log_only_minimal", minimal,
-                raw={"actual_status": 200},
-            )["status"],
-            "PASS",
-        )
-        wrong_mode = dict(minimal)
-        wrong_mode["late_intervention_mode"] = "safe"
-        self.assertEqual(
-            self.normalize_phase4(
-                "phase4_deny_after_commit_log_only_minimal", wrong_mode,
-                raw={"actual_status": 200},
-            )["status"],
-            "FAIL",
-        )
+        for case_id in (
+            "phase4_deny_after_commit_log_only_minimal",
+            "phase4_deny_after_commit_log_only_safe",
+        ):
+            with self.subTest(case_id=case_id, mode="safe"):
+                self.assertEqual(
+                    self.normalize_phase4(
+                        case_id, safe, raw={"actual_status": 200},
+                    )["status"],
+                    "PASS",
+                )
+            for wrong_mode in ("minimal", "off", "strict"):
+                wrong = dict(safe, late_intervention_mode=wrong_mode)
+                with self.subTest(case_id=case_id, mode=wrong_mode):
+                    self.assertEqual(
+                        self.normalize_phase4(
+                            case_id, wrong, raw={"actual_status": 200},
+                        )["status"],
+                        "FAIL",
+                    )
         strict = self.phase4_event(
             **base,
             actual_action="abort_connection",
@@ -2859,14 +2868,14 @@ class NoCrsBaselineTest(unittest.TestCase):
                 self.assertEqual(by_id["phase4_event_contains_late_intervention_action"]["status"], "PASS")
                 self.assertTrue(absent_outcomes.isdisjoint(by_id))
 
-    def test_valid_safe_and_minimal_phase4_host_evidence_derives_narrower_facts(self) -> None:
+    def test_valid_safe_and_legacy_phase4_host_evidence_derives_narrower_facts(self) -> None:
         catalog = no_crs.load_catalog()
         case_by_id = {case["case_id"]: case for case in no_crs.catalog_cases(catalog)}
         plan = no_crs.select_cases(
             "apache", manifest("apache", executable=set(no_crs.CAPABILITIES)), catalog,
         )
         for base_case_id, mode in (
-            ("phase4_deny_after_commit_log_only_minimal", "minimal"),
+            ("phase4_deny_after_commit_log_only_minimal", "safe"),
             ("phase4_deny_after_commit_log_only_safe", "safe"),
         ):
             with self.subTest(base_case_id=base_case_id):

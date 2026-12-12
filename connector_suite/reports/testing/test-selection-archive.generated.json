@@ -15395,7 +15395,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_common_response_body_label_matches_phase4_evidence",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_statuses_and_legacy_alias_are_never_promoted_without_evidence",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_valid_phase4_outcomes_derive_only_their_narrower_facts",
-        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_valid_safe_and_minimal_phase4_host_evidence_derives_narrower_facts",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_valid_safe_and_legacy_phase4_host_evidence_derives_narrower_facts",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase4_derivation_does_not_promote_unexecuted_or_strict_outcomes",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_phase1_deny_remains_strict",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_protocol_contract_normalizes_h3_without_rewriting_legacy_transport_protocol",
@@ -15430,7 +15430,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "45060f8808c12fddb85b5225ccd07beda94aeee71c457c362c163db38b2e1827"
+      "source_sha256": "6a5fff43ff6a9bea9833d911f3f8f860ce70a97367b43cfc373dfe164ac0c090"
     },
     {
       "contains_selected_definitions": [
