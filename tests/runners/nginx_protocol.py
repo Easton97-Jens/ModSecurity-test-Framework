@@ -152,8 +152,9 @@ def verified_bundle_bytes(root, case_id, run_id, identities):
     return receipt, raws, raw_receipt
 
 
-def access_transactions(raws, observed, protocol, status, run_id):
-    """Bind independent allow/contract access rows to distinct run transactions."""
+def access_transactions(raws, observed, protocol, status, run_id, case_id):
+    """Bind both access rows to transactions unique to this run and case."""
+    transaction_pattern = re.compile(re.escape(f"{run_id}-{case_id}-") + r"[0-9]+-[0-9]+")
     accesses = [json.loads(line) for line in raws["access.jsonl"].splitlines() if line.strip()]
     require(len(accesses) == 2, "exact allow plus contract request access records required")
     transactions = []
@@ -162,9 +163,10 @@ def access_transactions(raws, observed, protocol, status, run_id):
         require(access.get("uri") == expected_path and access.get("status") == expected
                 and access.get("protocol") == {"h2": "HTTP/2.0", "h3": "HTTP/3.0"}[protocol]
                 and access.get("alpn") == protocol, "native access/client protocol or request binding mismatch")
-        require(isinstance(access.get("transaction_id"), str)
-                and access["transaction_id"].startswith(run_id + "-"), "native transaction/run binding missing")
-        transactions.append(access["transaction_id"])
+        transaction = access.get("transaction_id")
+        require(isinstance(transaction, str) and transaction_pattern.fullmatch(transaction),
+                "native transaction/run/case binding missing")
+        transactions.append(transaction)
     require(len(set(transactions)) == 2, "allow and contract request transaction collision")
     return transactions
 
@@ -249,7 +251,7 @@ def validate_bundle(root, *, case_id, run_id, identities=None):
     facts = client_facts(client, protocol)
     require(client.get("http_code") == status and observed.get("actual_status") == status,
             "actual protocol wire status differs from contract")
-    transactions = access_transactions(raws, observed, protocol, status, run_id)
+    transactions = access_transactions(raws, observed, protocol, status, run_id, case_id)
     # Both real native access records have independently established ALPN.
     # This is a server TLS observation, never a substituted client trace fact.
     facts.update(alpn=protocol, alpn_source="nginx_access_ssl_alpn_protocol")

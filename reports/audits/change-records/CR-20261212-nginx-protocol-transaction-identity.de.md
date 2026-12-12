@@ -1,0 +1,61 @@
+# Native NGINX-Protokolltransaktionen an ihre Fall-ID binden
+
+**Sprache:** Deutsch | [English](CR-20261212-nginx-protocol-transaction-identity.md)
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261212-nginx-protocol-transaction-identity |
+| Datum (UTC) | 2026-12-12 |
+| Basisrevision | `791b980f3a8c2296565fdfc0c78d8da141be493a` |
+
+## Motivation und Problemstellung
+
+Jeder ausgewählte native Protokollfall startet einen eigenen NGINX-Prozess. Die Verbindungs- und Anfragezähler beginnen in jedem Prozess erneut. Der beobachtete TLS-H2-Lauf enthielt vierzehn Falltransaktionen mit nur zwei unterschiedlichen Transaktions-IDs.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+Betroffen sind der native NGINX-Treiber für H2 und H3, die Korrelation von Access- und ModSecurity-Ereignissen sowie der Leser der aufbewahrten Protokollpakete.
+
+## Akzeptanzkriterien
+
+- Access- und ModSecurity-Ereignisse verwenden dieselbe Transaktions-ID mit Lauf- und Fallkennung.
+- Der Leser weist IDs aus einem anderen Fall und IDs ohne Fallkennung zurück.
+- Die bestehenden Protokoll-, Cleanup-, Provenienz- und Integritätsprüfungen gelten weiterhin.
+
+## Untersuchte Alternativen
+
+Ein laufweiter Zähler würde die Koordination der getrennten NGINX-Prozesse und eine zusätzliche Zuordnung zum ursprünglichen Fallinventar erfordern.
+
+## Implementierungsentscheidung
+
+Die Fall-ID aus dem Katalog geht in die konfigurierte Transaktions-ID ein. Die Access-Beobachtung wird an genau diesen Lauf, Fall, Verbindungszähler und Anfragezähler gebunden.
+
+## Geänderte Dateien und Tests
+
+Der Treiber erzeugt die fallbezogene ID. Der Protokollleser prüft die vollständige ID. Der Runner-Test versieht geänderte Fixtures mit neuen Prüfsummen und prüft die Ablehnung fremder und fehlender Fallkennungen.
+
+## Befehle und Ergebnisse
+
+Die gezielten Runner- und Transport-Hardening-Tests decken die Änderung und die bestehenden Evidenzverträge ab.
+
+## Sicherheitsauswirkung
+
+Die Fallkennung verhindert die fallübergreifende Wiederverwendung einer Transaktion als Beleg bei identischen Verbindungs- und Anfragezählern der Testprozesse.
+
+## Dokumentation und Runtime-Evidenz
+
+Die ursprünglichen nativen Pakete behalten ihre Revisionsbindung. Neu ausgeführte Profile erzeugen Transaktions-IDs mit Fallkennung.
+
+## Nicht ausgeführte Prüfungen
+
+Die abschließenden kanonischen H2-/H3-Profile benötigen die integrierte Framework-Revision mit ihrem offiziellen Parent-Pin.
+
+## Einschränkungen und Restrisiko
+
+Der eigenständige Hardening-Vertrag verlangt für jedes kanonische Transportergebnis weiterhin die wirksame Aktion und belegte Lebenszykluszähler.
+
+## Finaler Diff- und Review-Status
+
+Der Diff umfasst die Erzeugung und Prüfung der ID sowie gezielte Regressionstests.

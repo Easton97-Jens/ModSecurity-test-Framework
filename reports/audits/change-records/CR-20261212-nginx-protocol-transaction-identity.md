@@ -1,0 +1,61 @@
+# Bind native NGINX protocol transactions to their case
+
+**Language:** English | [Deutsch](CR-20261212-nginx-protocol-transaction-identity.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261212-nginx-protocol-transaction-identity |
+| Date (UTC) | 2026-12-12 |
+| Base revision | `791b980f3a8c2296565fdfc0c78d8da141be493a` |
+
+## Motivation and problem statement
+
+Each selected native protocol case starts a separate NGINX process. Connection and request counters start again in each process. The observed TLS-H2 run had fourteen case transactions with only two distinct transaction IDs.
+
+## Affected components and security boundaries
+
+The native NGINX H2/H3 driver, access-log and event correlation, and the retained protocol bundle reader.
+
+## Acceptance criteria
+
+- Access and ModSecurity events use the same transaction ID containing run and case identity.
+- The reader rejects an ID issued for a different case or missing its case identifier.
+- Existing protocol, cleanup, provenance and integrity assertions continue to apply.
+
+## Alternatives considered
+
+A run-global sequence would require lifecycle coordination across isolated NGINX processes and a separate mapping to the original case inventory.
+
+## Implementation decision
+
+Use the catalogue case ID in the configured transaction identifier and bind the access observation to the exact run, case, connection counter and request counter.
+
+## Changed files and tests
+
+The driver generates the case-qualified ID. The protocol reader checks the full ID. The executor test reseals modified fixtures with foreign and missing case IDs and verifies rejection.
+
+## Commands and results
+
+The focused executor and transport-hardening test modules cover the change and exercise the existing evidence contracts.
+
+## Security impact
+
+Case-local identity prevents cross-case reuse of a transaction witness, even when test hosts have identical connection and request counters.
+
+## Documentation and runtime evidence
+
+The original native bundles remain tied to their generating revision. New bundles from a profile run contain case-qualified IDs.
+
+## Checks not run
+
+The final canonical H2/H3 profiles require the integrated Framework revision and its official Parent pin.
+
+## Limitations and residual risk
+
+The separate Hardening contract still requires the correct action and lifecycle accounting for each canonical transport result.
+
+## Final diff and review status
+
+The diff covers the identifier producer, the reader and focused regression tests.

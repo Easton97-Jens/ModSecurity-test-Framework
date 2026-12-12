@@ -53,7 +53,7 @@ class NginxProtocolExecutorTest(unittest.TestCase):
     def fixture(self, root, case="protocol_h2_negotiated"):
         run = "protocol-selftest"
         requested, phase, expected_status, rule = protocol.CASES[case]
-        transactions = [run + "-1-1", run + "-2-1"]
+        transactions = [f"{run}-{case}-1-1", f"{run}-{case}-2-1"]
         rows = [{"uri": path, "transaction_id": transaction, "status": status,
                  "protocol": "HTTP/2.0" if requested == "h2" else "HTTP/3.0", "alpn": requested}
                 for path, transaction, status in zip(("/no-crs/protocol/allow", f"/no-crs/protocol/phase{phase}"),
@@ -127,6 +127,21 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                 (root / "receipt.json").write_text(json.dumps(receipt))
                 with self.assertRaisesRegex(ValueError, message):
                     protocol.validate_bundle(root, case_id=case, run_id=run)
+
+    def test_access_ids_cannot_be_reused_across_cases_in_one_run(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case, run, receipt = self.fixture(root)
+            leaf = "access.jsonl"
+            original = (root / leaf).read_bytes()
+            for prefix in (run, f"{run}-protocol_h2_no_http1_fallback"):
+                with self.subTest(prefix=prefix):
+                    reassigned = original.replace(f"{run}-{case}-".encode(), f"{prefix}-".encode())
+                    (root / leaf).write_bytes(reassigned)
+                    receipt["sha256"][leaf] = protocol.digest(reassigned)
+                    (root / "receipt.json").write_text(json.dumps(receipt))
+                    with self.assertRaisesRegex(ValueError, "transaction/run/case binding"):
+                        protocol.validate_bundle(root, case_id=case, run_id=run)
 
     def test_unknown_shell_protocol_is_rejected_before_host_dispatch(self):
         framework = Path(__file__).resolve().parents[2]
@@ -206,8 +221,10 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             self.assertEqual(canonical.json_schema_errors(record, schema), [])
             self.assertEqual(canonical.pass_case_completeness_errors(record, [], "nginx", protocol.MODE,
                                                                     artifact_root=authority), [])
-            canonical.bind_case_protocol_provenance([record], {"run_id": run, "integration_mode": protocol.MODE},
-                                                     {case_id: case}, [], protocol.MODE, artifact_root=authority)
+            canonical.bind_case_protocol_provenance(
+                [record], {"connector": "nginx", "run_id": run, "integration_mode": protocol.MODE},
+                {case_id: case}, [], protocol.MODE, artifact_root=authority,
+            )
             canonical.validate_protocol_client_records([record], {case_id: case}, None,
                                                          native_protocol_root=authority)
             self.assertEqual(record["status"], "PASS", record["reason"])
@@ -236,7 +253,8 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             raw = {"case_id": case_id, "run_id": run, "connector": "nginx", "status": "PASS",
                    "integration_mode": protocol.MODE, "live_executed": True,
                    "protocol_bundle": str(source), "protocol_receipt_sha256": protocol.digest((source / "receipt.json").read_bytes())}
-            context = SimpleNamespace(run_dir=destination, configtest_source_roots={id(raw): authority},
+            context = SimpleNamespace(connector="nginx", run_dir=destination,
+                                      configtest_source_roots={id(raw): authority},
                                       manifest={"run_id": run, "connector_commit": "a" * 40,
                                                 "framework_commit": "a" * 40, "artifacts": {}})
             with mock.patch.object(canonical, "git_value", return_value="a" * 40):
