@@ -157,7 +157,7 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
         self.assertTrue(CASES.inspect_notify_frame(original)["finite_sample_complete"])
 
     def test_fixture_envelope_matches_primary_product_constants(self):
-        source = expand_runtime_text(PATH.parents[1].joinpath("src/haproxy_spop_diagnostic_runtime.c"))
+        source = expand_runtime_text(source_path("connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"))
         self.assertIn("#define SPOP_FRM_NOTIFY 3U", source)
         self.assertIn("#define SPOP_FRM_ACK 103U", source)
         self.assertIn("#define SPOP_FIN_FLAG 0x00000001U", source)
@@ -194,7 +194,7 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
             self.assertFalse(result["native_request_eos"])
 
     def test_atomic_scope_primary_source_only_skips_p2_for_actual_disruption(self):
-        source = PATH.parents[1].joinpath("src/haproxy_modsecurity_binding.c").read_text()
+        source = source_path("connectors/haproxy/src/haproxy_modsecurity_binding.c").read_text()
         start = source.index("static int begin_atomic_request(")
         end = source.index("int haproxy_modsecurity_transaction_begin(", start)
         atomic = source[start:end]
@@ -395,7 +395,8 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
     def test_original_transport_scope_faults_are_main_only(self):
         selected = {"runtime": CASES.named_profile("NEED-invalid-metadata")}
         config = 'frontend request_only\n    http-request send-spoe-group modsecurity request-check\n    http-request deny deny_status 503 if { var(txn.modsec.blocked) -m bool }\nbackend be_app\n'
-        with mock.patch.object(CASES, "validate_runtime", return_value=selected["runtime"]):
+        # The host imports its cases module by package name; patch that binding.
+        with mock.patch.object(HOST.cases, "validate_runtime", return_value=selected["runtime"]):
             rendered, spoe, _ = HOST.original_configuration(selected, config, "body=req.body body_len=req.body_size", "")
         self.assertIn('int(99) unless { path -m str /i12-neighbor }', rendered)
         self.assertIn('body_len=var(txn.i12_length)', spoe)
@@ -405,7 +406,7 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
         for action in ("Reject", "ProcessPartial"):
             profile = dict(CASES.named_profile("NEED-budget-precommit"), native_request_limit_action=action)
             selected = {"runtime": profile, "rules_source": 'SecRuleEngine On\nSecRequestBodyLimit 524288\n'}
-            with mock.patch.object(CASES, "validate_runtime", return_value=profile):
+            with mock.patch.object(HOST.cases, "validate_runtime", return_value=profile):
                 rules = HOST.original_rules(selected)
             self.assertIn('SecRequestBodyLimit 16\n', rules)
             self.assertIn('SecRequestBodyLimitAction ' + action, rules)
@@ -413,9 +414,9 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
 
     def test_original_rules_enable_native_physical_observers_without_body_audit_parts(self):
         profile = CASES.named_profile("NEED-complete-sample")
-        canonical = PATH.parents[3].joinpath("modules/ModSecurity-test-Framework/tests/rules/no-crs-baseline.conf").read_text()
+        canonical = source_path("modules/ModSecurity-test-Framework/tests/rules/no-crs-baseline.conf").read_text()
         selected = {"runtime": profile, "rules_source": canonical}
-        with mock.patch.object(CASES, "validate_runtime", return_value=profile):
+        with mock.patch.object(HOST.cases, "validate_runtime", return_value=profile):
             rules = HOST.original_rules(selected)
         self.assertIn(canonical.rstrip(), rules)
         for directive in ("SecAuditEngine On", "SecAuditLogType Serial", "SecAuditLogParts ABFHZ",
