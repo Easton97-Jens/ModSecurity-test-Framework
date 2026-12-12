@@ -24,6 +24,8 @@ CONTRACT = {
     "diagnostic_fragments": [DIAGNOSTIC],
 }
 SCHEMA_FILE = "envoy-configtest-receipt.schema.json"
+STAGE_IDENTITY_LOG = "envoy-configtest-stage.log"
+STAGE_IDENTITY_FIELDS = ("service_sha256", "envoy_sha256", "options_sha256", "rules_sha256")
 ARTIFACTS = {
     "service": ("service_sha256", 40 * 1024 * 1024),
     "service.json": ("options_sha256", 65536),
@@ -85,12 +87,12 @@ def attempt_rejected_start(command, destination: Path, port: int):
     listening = False
     with destination.open("xb") as log, subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as proc:
         deadline = time.monotonic() + 10
-        while proc.poll() is None and time.monotonic() < deadline:
+        while True:
             with socket.socket() as listener:
                 listener.settimeout(.03)
                 listening = listener.connect_ex(("127.0.0.1", port)) == 0
             probes += 1
-            if listening:
+            if listening or proc.poll() is not None or time.monotonic() >= deadline:
                 break
             time.sleep(.002)
         if proc.poll() is None:

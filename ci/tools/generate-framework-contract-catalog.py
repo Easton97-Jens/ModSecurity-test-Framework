@@ -214,9 +214,17 @@ def _catalog_fallback_conditions(result: str, case: Mapping[str, Any]) -> list[d
     return [{"kind": "event", "event_type": result}]
 
 
-def _catalog_configuration_expectation(invocations: Any) -> dict[str, Any]:
-    if not isinstance(invocations, Mapping) or set(invocations) != {"nginx"}:
+def _catalog_configuration_expectation(invocations: Any, case_id: Any) -> dict[str, Any]:
+    if not isinstance(invocations, Mapping) or set(invocations) not in ({"nginx"}, {"nginx", "envoy"}):
         raise GenerationError("unsupported configuration invocation connectors")
+    if "envoy" in invocations:
+        envoy_contract = {"operation": "configtest", "directive": "--event-log",
+                          "value": "unsafe-event-directory", "expected_exit_code": 2,
+                          "expected_outcome": "config_rejected", "error_class": "unsafe_event_path",
+                          "diagnostic_fragments": ["envoy_ext_proc: event log: open event log: is a directory"]}
+        if case_id != "unsafe_event_path" or invocations["envoy"] != envoy_contract:
+            raise GenerationError("unsupported Envoy configuration invocation")
+    # The package catalog exposes the established single-host default contract.
     invocation = invocations["nginx"]
     if not isinstance(invocation, Mapping):
         raise GenerationError("invalid configuration invocation")
@@ -244,7 +252,7 @@ def _catalog_expectation(case: Mapping[str, Any]) -> dict[str, Any]:
     invocations = case.get("config_invocations")
     if invocations is not None:
         # Names/phase-zero labels never suffice without a declared host operation.
-        configuration = _catalog_configuration_expectation(invocations)
+        configuration = _catalog_configuration_expectation(invocations, case.get("case_id"))
         if configuration["operation"] == "startup":
             if (case.get("case_id") != "valid_rules_file"
                     or case.get("expected_result") != "config_accepted"

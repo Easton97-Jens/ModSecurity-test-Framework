@@ -4913,6 +4913,23 @@ def configtest_run_identity_errors(
     ]
 
 
+def envoy_configtest_stage_identity_errors(record: Mapping[str, Any], run_dir: Path) -> list[str]:
+    receipt = record["configtest_receipt"]
+    try:
+        _, identity = configtest_file_observation(
+            run_dir / "logs" / envoy_configtest_evidence.STAGE_IDENTITY_LOG, 512,
+        )
+        rules_hash = sha256_file(run_dir / RULES_ARTIFACT_FILE_PATH)
+    except (OSError, ValueError) as error:
+        return [f"Envoy configuration has no retained stage identity: {error}"]
+    expected = [receipt.get(field, "") for field in envoy_configtest_evidence.STAGE_IDENTITY_FIELDS]
+    if (not all(isinstance(value, str) and re.fullmatch(SHA256_HEX_PATTERN, value) for value in expected)
+            or identity != ("\n".join(expected) + "\n").encode()
+            or receipt.get("rules_sha256") != rules_hash):
+        return ["Envoy configuration bytes do not match the retained native stage identity"]
+    return []
+
+
 def normalized_case_provenance(
     raw: Mapping[str, Any],
 ) -> tuple[str | None, str | None, list[str]]:
@@ -5414,6 +5431,7 @@ def configtest_file_observation(path: Path, limit: int) -> tuple[str, bytes]:
             digest.update(chunk)
             if path.name in {NGINX_CONFIG_FILE_NAME, STDOUT_LOG_FILE_NAME, STDERR_LOG_FILE_NAME, *VALID_RULES_ARTIFACTS,
                              *VALID_RULES_STARTUP_CAPTURES, *envoy_configtest_evidence.TEXT_ARTIFACTS,
+                             envoy_configtest_evidence.STAGE_IDENTITY_LOG,
                              "invalid-content-type-scope.txt", "wildcard-content-type-scope.txt"}:
                 capture.extend(chunk)
         return digest.hexdigest(), bytes(capture)
@@ -10091,6 +10109,8 @@ def completeness_errors(run_dir: Path) -> list[str]:
         if record.get("configtest_receipt") is not None:
             mrts_sha = git_value(FRAMEWORK_ROOT, "rev-parse", f"{result.get('framework_commit')}:tools/MRTS")
             errors.extend(configtest_run_identity_errors(record, result, mrts_sha))
+            if record.get("status") == "PASS" and envoy_configtest_evidence.matches(record):
+                errors.extend(envoy_configtest_stage_identity_errors(record, run_dir))
     return errors
 
 
