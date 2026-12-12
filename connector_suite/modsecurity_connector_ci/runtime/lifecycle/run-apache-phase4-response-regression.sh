@@ -223,6 +223,7 @@ case "$mode" in
         sync_expectation=first_byte
         sync=0
         rogue_test=1
+        rogue_precommit=1
         rogue_protocol=http1
         ;;
     rogue-allow-h1)
@@ -266,6 +267,7 @@ case "$mode" in
         sync_expectation=first_byte
         sync=0
         rogue_test=1
+        rogue_precommit=1
         rogue_protocol=http1
         error_document=1
         ;;
@@ -274,6 +276,7 @@ case "$mode" in
         sync_expectation=first_byte
         sync=0
         rogue_test=1
+        rogue_precommit=1
         rogue_protocol=h2
         ;;
     rogue-error-document-h2)
@@ -281,6 +284,7 @@ case "$mode" in
         sync_expectation=first_byte
         sync=0
         rogue_test=1
+        rogue_precommit=1
         rogue_protocol=h2
         error_document=1
         ;;
@@ -320,6 +324,7 @@ exec env \
     APACHE_PHASE4_FRAGMENTED_BUCKETS_TEST="${fragmented_buckets_test:-0}" \
     APACHE_PHASE4_FRAGMENTED_BUCKET_BOUNDARY_TEST="${fragmented_bucket_boundary_test:-0}" \
     APACHE_PHASE4_ROGUE_TEST="${rogue_test:-0}" \
+    APACHE_PHASE4_ROGUE_PRECOMMIT="${rogue_precommit:-0}" \
     APACHE_PHASE4_ROGUE_PROTOCOL="${rogue_protocol:-http1}" \
     APACHE_PHASE4_ERROR_DOCUMENT="${error_document:-0}" \
     APACHE_PHASE4_ROGUE_EXPECT="${rogue_expect:-deny}" \

@@ -569,6 +569,7 @@ def start_hosts(args, root, env, config, runtime, service_port, processes):
                          "EXT_PROC_RUNTIME_CONFIG": str(runtime), "EVENT_LOG_PATH": str(root / COMPLETION_LOG),
                          "LISTEN_ADDRESS": "127.0.0.1", "LISTEN_PORT": str(service_port)}
     start_process(processes, root, "service", ["sh", str(args.connector_root / "connectors/envoy/scripts/serve_envoy_ext_proc.sh")], service_env)
+    wait_host_listener(service_port, processes)
     start_process(processes, root, "envoy", [str(args.envoy), "-c", str(config), "--disable-hot-restart", "--concurrency", "2", "--log-level", "error"], env)
 
 

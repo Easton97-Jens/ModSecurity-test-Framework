@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import yaml
-from modsecurity_test_framework.sonar_diagnostics_contract import REFERENCE as SONAR_PRIVATE_REFERENCE, scanner_allowed
+from modsecurity_test_framework.sonar_diagnostics_contract import PARENT_REFERENCES as SONAR_PARENT_REFERENCES, scanner_allowed
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError, expand_workflow_source, read_connector_workflow,
 )
@@ -1657,7 +1657,7 @@ class CiSecurityWorkflowTest(unittest.TestCase):
                 reference = line.split("uses:", 1)[1].strip()
                 framework_owner = "Easton97-Jens/ModSecurity-test-Framework/"
                 if reference.startswith(framework_owner):
-                    if reference == SONAR_PRIVATE_REFERENCE:
+                    if reference in SONAR_PARENT_REFERENCES:
                         self.assertEqual(path.name, "sonarqube.yml")
                         self.assertEqual(sonar_pr_secret_errors(path.read_text(encoding="utf-8")), [])
                         continue

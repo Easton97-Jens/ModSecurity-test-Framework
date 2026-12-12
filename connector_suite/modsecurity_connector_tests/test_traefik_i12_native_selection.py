@@ -119,7 +119,7 @@ class NativeSelectionTests(unittest.TestCase):
         supplements = self.plan.file_supplements(originals)
         self.assertEqual(originals, before)
         self.assertEqual(len(supplements), 4)
-        source = REPO / 'connectors/traefik/harness/i12_file/acceptance.py'
+        source = source_path('connectors/traefik/harness/i12_file/acceptance.py')
         contract = load_source(source)
         declarations = {(row['id'], row['file_spec']['relative_path']): row for row in contract.cases()}
         for case in supplements:
@@ -143,14 +143,19 @@ class NativeSelectionTests(unittest.TestCase):
             self.assertEqual(case['fixture_sha256'], self.plan.json_digest(fixture))
 
     def test_file_supplements_reject_changed_fixture_or_manifest_digest(self):
-        harness = Path(self.temporary.name) / 'harness'
-        for directory in ('i12_file', 'fixtures/i12-file-source'):
-            shutil.copytree(REPO / 'connectors/traefik/harness' / directory, harness / directory)
-        mocked_source = harness / 'i12/native/acceptance_plan.py'
+        # The plan selects its harness from the Framework root; redirect only that root.
+        framework = Path(self.temporary.name) / 'framework'
+        harness = framework / 'connector_suite/adapters/traefik/harness'
+        shutil.copytree(source_path('connectors/traefik/harness/fixtures/i12-file-source'),
+                        harness / 'fixtures/i12-file-source')
+        # Reviewed contract sources load only from the real checkout; link them unchanged.
+        (harness / 'i12_file').symlink_to(source_path('connectors/traefik/harness/i12_file'),
+                                          target_is_directory=True)
         fixture = harness / 'fixtures/i12-file-source/request-marker.txt'
         original_bytes = fixture.read_bytes()
         original_cases = self.file_originals()
-        with mock.patch.object(self.plan, '__file__', str(mocked_source)):
+        with mock.patch.object(self.plan, 'test_root', return_value=framework):
+            self.plan.file_supplements(original_cases)
             fixture.write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'exact physical file fixture'):
                 self.plan.file_supplements(original_cases)

@@ -124,7 +124,7 @@ jobs:
             --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"
 
       - name: Analyze maintained languages and wait for the Quality Gate
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@4967d2afb771c2d61b1f505a6ae153b169cbcf23
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@4113b27fe30121cd7adf7c14d560cddb5e5ed3b1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_USER_HOME: ${{ runner.temp }}/framework-sonar-cache

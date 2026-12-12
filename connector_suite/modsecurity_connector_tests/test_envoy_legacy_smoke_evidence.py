@@ -100,7 +100,7 @@ class EnvoyLegacySmokeEvidenceTests(unittest.TestCase):
                          "common/rules/modsecurity_targeted_smoke.conf"):
             destination = checkout / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / relative, destination)
+            shutil.copyfile(source_path(relative), destination)
         (harness / "run_envoy_connector_runtime.sh").write_text(PRODUCER)
         verified = base / "verified"
         verified.mkdir(mode=0o700)

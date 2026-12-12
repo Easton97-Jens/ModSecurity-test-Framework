@@ -16,7 +16,10 @@ import unittest
 from modsecurity_connector_tests.c_source_contract import matching_delimiter
 
 ROOT = connector_root()
-PROCESSOR = source_path('connectors/envoy/ext_proc/internal/processor', root=ROOT)
+PROCESSOR = 'connectors/envoy/ext_proc/internal/processor/'
+# Product and Framework-owned processor files resolve through the source map.
+PROCESSOR_SOURCE = source_path(PROCESSOR + 'processor.go')
+BUDGET_TEST = source_path(PROCESSOR + 'phase4_budget_test.go')
 
 def go_definition(source: str, name: str) -> str:
     pattern = rf"(?m)^func (?:\([^)\n]*\) )?{re.escape(name)}\("
@@ -53,7 +56,7 @@ const (
 
 class EnvoyPhase4BudgetTests(unittest.TestCase):
     def test_processor_disables_legacy_response_budget_without_removing_chunk_limit(self) -> None:
-        source = (PROCESSOR / "processor.go").read_text(encoding="utf-8")
+        source = PROCESSOR_SOURCE.read_text(encoding="utf-8")
         function = go_definition(source, "bodyLimitDecision")
         self.assertNotIn("Phase4BodyBudgetDisabler", source)
         self.assertNotIn("MaxRequestBodyBytes", function)
@@ -68,14 +71,14 @@ class EnvoyPhase4BudgetTests(unittest.TestCase):
             self.skipTest("Go toolchain unavailable")
         with tempfile.TemporaryDirectory(prefix="envoy-phase4-budget-") as directory:
             root = Path(directory)
-            source = (PROCESSOR / "processor.go").read_text(encoding="utf-8")
+            source = PROCESSOR_SOURCE.read_text(encoding="utf-8")
             functions = "\n\n".join([
                 go_definition(source, "bodyLimitDecision"),
                 go_definition(source, "cumulativeBodyBytes"),
             ])
             (root / "budget.go").write_text(FIXTURE + functions, encoding="utf-8")
             (root / "budget_test.go").write_text(
-                (PROCESSOR / "phase4_budget_test.go").read_text(encoding="utf-8"),
+                BUDGET_TEST.read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
             environment = os.environ.copy()

@@ -436,7 +436,7 @@ class RuntimePathSecurityTest(unittest.TestCase):
             "ci/runtime/lifecycle/run-full-mrts-runtime-matrix.sh",
             "ci/runtime/lifecycle/run-mrts-native-full.sh",
         ):
-            script = (ROOT / relative_path).read_text(encoding="utf-8")
+            script = source_path(relative_path).read_text(encoding="utf-8")
             with self.subTest(relative_path=relative_path):
                 self.assertIn("prepare-verified-runtime-paths.py", script)
                 self.assertLess(

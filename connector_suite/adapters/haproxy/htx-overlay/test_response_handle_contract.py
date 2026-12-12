@@ -1,12 +1,11 @@
 """Focused static contracts for HTX/MRC1 correlation and fail-closed paths."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
-from pathlib import Path
 import unittest
 
 
-SOURCE = Path(__file__).with_name("haproxy_modsecurity_htx_filter.c")
-HARNESS = source_path('connectors/haproxy') / "harness" / "run_haproxy_smoke.sh"
+SOURCE = source_path("connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c")
+HARNESS = source_path("connectors/haproxy/harness/run_haproxy_smoke.sh")
 
 
 class ResponseHandleContractTest(unittest.TestCase):

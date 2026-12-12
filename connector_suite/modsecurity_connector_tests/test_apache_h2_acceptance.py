@@ -8,6 +8,7 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 from modsecurity_test_framework.connector_context import load_source, test_root
 
@@ -15,6 +16,24 @@ RUNNER = load_source(test_root() / "connector_suite/adapters/apache/harness/apac
 
 
 class ApacheH2AcceptanceTests(unittest.TestCase):
+    def test_upstream_writer_preserves_consumed_post_entity(self):
+        handler = object.__new__(RUNNER.PostHandler)
+        handler.server = SimpleNamespace(apache_scenario="allow")
+        rows = (
+            {"method": "POST", "request_bytes": len(RUNNER.ALLOW_REQUEST_BODY),
+             "request_sha256": RUNNER.hashlib.sha256(RUNNER.ALLOW_REQUEST_BODY).hexdigest(),
+             "request_eos": True},
+            {"method": "GET", "request_bytes": 0, "request_eos": True},
+        )
+        with mock.patch.object(RUNNER.DRIVER.Handler, "write_response", autospec=True) as writer:
+            for row in rows:
+                with self.subTest(method=row["method"]):
+                    expected = dict(row)
+                    handler.write_response("target", row)
+                    self.assertEqual(row, expected)
+                    self.assertFalse(hasattr(handler, "request_entity"))
+            self.assertEqual(writer.call_count, len(rows))
+
     def test_distinct_header_and_uri_rules_and_allowed_post(self):
         self.assertIn('REQUEST_URI', RUNNER.rules("phase1"))
         self.assertNotIn('REQUEST_HEADERS:X-Modsec-P1', RUNNER.rules("phase1"))

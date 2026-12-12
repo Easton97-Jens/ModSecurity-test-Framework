@@ -86,16 +86,19 @@ class ApacheRulesSetCleanupTests(unittest.TestCase):
         c17_sources = C17_CHECK.read_text(encoding="utf-8")
         native_harness = NATIVE_HARNESS.read_text(encoding="utf-8")
         native_check = NATIVE_CHECK.read_text(encoding="utf-8")
-        makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
-        check_target = makefile.split("check-apache-ruleset-cleanup:\n", 1)[1].split(
+        parent_makefile = (source_path('Makefile', root=ROOT)).read_text(encoding="utf-8")
+        suite_makefile = (test_root() / 'connector_suite/connector.mk').read_text(encoding="utf-8")
+        check_target = suite_makefile.split("check-apache-ruleset-cleanup:\n", 1)[1].split(
             "\n\n", 1
         )[0]
-        lint_target = makefile.split(
+        lint_target = suite_makefile.split(
             "check-apache-ruleset-cleanup-lint:\n", 1
         )[1].split("\n\n", 1)[0]
         lint_match = re.search(
-            r"^lint:[^\n]*\n(?P<body>(?:\t.*\n)+)", makefile, re.MULTILINE
+            r"^lint:[^\n]*\n(?P<body>(?:\t.*\n)+)", suite_makefile, re.MULTILINE
         )
+        self.assertIn("%: FORCE", parent_makefile)
+        self.assertIn('$(MAKE) --no-print-directory -f "$(TEST_ROOT)/connector_suite/connector.mk"', parent_makefile)
 
         self.assertIn("connectors/apache/src/msc_config.c", c17_sources)
         self.assertIn("{ .name = NULL }", self.source)

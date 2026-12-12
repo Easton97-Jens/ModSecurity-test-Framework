@@ -146,8 +146,14 @@ class NativeCanonicalBindingTests(unittest.TestCase):
         from tests.no_crs import test_nginx_mime_operations as mime_tests
         from tests.runners import nginx_native_operation_bundle as bundle
         for case_id in sorted(bundle.PHASE4_CASES | bundle.MIME_CASES):
-            receipt, raw = (mime_tests.unit_operation(case_id) if case_id in bundle.MIME_CASES else
-                            phase4_tests.rejection_fixture() if case_id == "phase4_body_reject" else phase4_tests.fixture(case_id))
+            if case_id in bundle.MIME_CASES:
+                receipt, raw = mime_tests.unit_operation(case_id)
+            elif case_id in bundle.LOCAL_PRECOMMIT_CASES:
+                receipt, raw = bundle_tests.local_precommit_fixture(case_id)
+            elif case_id == "phase4_body_reject":
+                receipt, raw = phase4_tests.rejection_fixture()
+            else:
+                receipt, raw = phase4_tests.fixture(case_id)
             if case_id in {"phase4_out_of_scope_content_type", "phase4_missing_content_type"}:
                 # Model the existing native nonintervention completion shape.
                 receipt["native_events"][-1].update(requested_action="allow", actual_action="allow",

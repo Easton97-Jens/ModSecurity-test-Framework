@@ -429,8 +429,16 @@ generate-connector-config-reference:
 	$(PYTHON) ci/tools/generate-connector-config-reference.py
 
 check-connector-config-reference:
-	$(PYTHON) ci/tools/generate-connector-config-reference.py --check
-	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py
+	@if [ -n "$${VALIDATOR_EXTERNAL_ROOT:-}" ]; then \
+		if [ "$$VALIDATOR_EXTERNAL_ROOT" != /external ] || [ "$${GITHUB_WORKSPACE:-}" != /source ] || [ "$(CURDIR)" != /source ]; then \
+			echo "Document projection requires the official validator namespace." >&2; exit 1; \
+		fi; \
+		$(PYTHON) ci/tools/generate-connector-config-reference.py --check --projection-root "$$VALIDATOR_EXTERNAL_ROOT/submodule-docs" && \
+		$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py --projection-root "$$VALIDATOR_EXTERNAL_ROOT/submodule-docs"; \
+	else \
+		$(PYTHON) ci/tools/generate-connector-config-reference.py --check && \
+		$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py; \
+	fi
 
 check-doc-links: check-framework
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-repository-path-references.py
@@ -1018,6 +1026,12 @@ full-lifecycle-traefik-native: check-framework
 full-lifecycle-traefik-mrc1: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=traefik_mrc1_h1_v1 FULL_LIFECYCLE_HOST_PROFILE=classic-mrc1-response-observer FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-mrc1 TRAEFIK_MRC1_PHASE4_MODE=safe TRAEFIK_CANONICAL_OBSERVATIONS=1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
+
+
+.PHONY: full-lifecycle-traefik-mrc1-off
+full-lifecycle-traefik-mrc1-off: check-framework
+	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
+	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=traefik_mrc1_h1_off_v1 FULL_LIFECYCLE_HOST_PROFILE=classic-mrc1-response-observer FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-mrc1-off TRAEFIK_MRC1_PHASE4_MODE=off TRAEFIK_CANONICAL_OBSERVATIONS=1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
 
 full-lifecycle-lighttpd-patched: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))

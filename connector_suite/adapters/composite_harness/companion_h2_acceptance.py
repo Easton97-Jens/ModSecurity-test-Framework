@@ -523,8 +523,17 @@ def validate_terminal(case, wire, records, mapping):
             "target END_STREAM missing",
         )
     if case == "phase4_off":
-        native.require(not any(row.get("phase") in ("host_action", "host_action_request") for row in target),
-                       "Off sentinel requested a late host action")
+        native.require(
+            wire.get("body_bytes", {}).get("3") == 33,
+            "Off response incomplete",
+        )
+        native.require(
+            not any(
+                row.get("phase") in ("host_action", "host_action_request")
+                for row in target
+            ),
+            "Off sentinel requested a late host action",
+        )
     if case == "phase4_safe":
         native.require(
             any(
@@ -631,9 +640,24 @@ def validate_upstream(adapter, case, upstream, wire):
             )
 
 
+def validate_selection(adapter, case, *, execution=False):
+    native.require(adapter in PROFILES and case in CASES, "unknown opt-in profile/case")
+    native.require(
+        adapter == "envoy_ext_authz_h2"
+        or case not in native.EXTRA_CASES
+        or case == "phase4_off",
+        "additional scenario is unavailable for the selected route",
+    )
+    native.require(
+        not (execution and adapter == "traefik_forwardauth_h2" and case == "phase4_off"),
+        "Traefik Off execution requires independent parsed-runtime mode evidence",
+    )
+
+
 def validate_case(adapter, case, wire, records, mapping, access, common, upstream):
+    validate_selection(adapter, case)
     joins = validate_requests(adapter, case, wire, records, mapping, access)
-    if adapter == "envoy_ext_authz_h2":
+    if adapter == "envoy_ext_authz_h2" or case == "phase4_off":
         native.validate_body_digests(case, wire)
     validate_rule(case, common, records, mapping)
     validate_terminal(case, wire, records, mapping)
@@ -934,8 +958,7 @@ def parse_arguments():
     parser.add_argument("--require-clean", action="store_true")
     parser.add_argument("--completion-writer-fault", action="store_true")
     args = parser.parse_args()
-    native.require(args.adapter == "envoy_ext_authz_h2" or args.case not in native.EXTRA_CASES,
-                   "additional scenarios require the Envoy route")
+    validate_selection(args.adapter, args.case, execution=True)
     validate_executable(args.host)
     validate_executable(args.service)
     return args

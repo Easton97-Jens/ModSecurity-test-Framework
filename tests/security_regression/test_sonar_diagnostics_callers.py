@@ -7,8 +7,8 @@ import tempfile
 import unittest
 
 from modsecurity_test_framework.sonar_diagnostics_contract import (
-    ACTION_PATH, COMMIT, REFERENCE, UPSTREAM, canonical_role, scanner_allowed,
-    scanner_step, validate_frozen_metadata,
+    ACTION_PATH, COMMIT, PARENT_REFERENCES, PREVIOUS_COMMIT, REFERENCE, UPSTREAM,
+    canonical_role, scanner_allowed, scanner_step, validate_frozen_metadata,
 )
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError, expand_workflow_source, read_composite_action_source,
@@ -62,6 +62,33 @@ class DiagnosticCallerTests(unittest.TestCase):
             (role / "main.cjs").unlink(); (role / "main.cjs").symlink_to(ROOT / ACTION_PATH / "main.cjs")
             with self.assertRaises((ValueError, OSError)):
                 validate_frozen_metadata(root, ACTION_PATH + "/action.yml", read_composite_action_source)
+
+    def test_parent_may_call_the_previous_reviewed_revision_during_the_transition(self):
+        previous = REFERENCE.replace(COMMIT, PREVIOUS_COMMIT)
+        self.assertEqual(PARENT_REFERENCES, (REFERENCE, previous))
+        step = scanner_step("parent", reference=previous)
+        self.assertEqual(step["uses"], previous)
+        self.assertTrue(scanner_allowed(step, "parent"))
+        # The Framework itself calls only the current revision.
+        with self.assertRaises(ValueError):
+            scanner_step("framework", reference=previous)
+        self.assertFalse(scanner_allowed(dict(scanner_step("framework"), uses=previous), "framework"))
+        unreviewed = (REFERENCE[:-40] + "b" * 40, REFERENCE[:-40] + "main",
+                      REFERENCE.replace("sonar-private", "sonar-private-other"))
+        for reference in unreviewed:
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                scanner_step("parent", reference=reference)
+        with tempfile.TemporaryDirectory() as temporary:
+            document = {"name": "Source fixture", "on": "push", "jobs": {"analysis": {"steps": [step]}}}
+            text = yaml.safe_dump(document, sort_keys=False)
+            self.assertEqual(expand_workflow_source(text, framework_root=Path(temporary),
+                             framework_revision=COMMIT, workflow_name="sonarqube.yml"), text)
+            for reference in unreviewed:
+                mutant = deepcopy(document)
+                mutant["jobs"]["analysis"]["steps"][0]["uses"] = reference
+                with self.subTest(expanded=reference), self.assertRaises(WorkflowSourceError):
+                    expand_workflow_source(yaml.safe_dump(mutant), framework_root=Path(temporary),
+                                           framework_revision=COMMIT, workflow_name="sonarqube.yml")
 
     def test_expander_preserves_only_the_complete_parent_role(self):
         with tempfile.TemporaryDirectory() as temporary:

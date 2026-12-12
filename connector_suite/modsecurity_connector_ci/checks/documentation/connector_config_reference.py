@@ -334,8 +334,9 @@ APACHE_DIRECTIVE_DETAILS: dict[str, dict[str, str]] = {
     "modsecurity_phase4_mode": {
         "effect": (
             "Apache appends each normalized response bucket exactly once and forwards non-terminal "
-            "output to the next filter without waiting for EOS. It retains only the terminal EOS fragment "
-            "for phase completion. It finishes P4 exactly once at actual "
+            "output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the "
+            "current EOS-containing brigade before forwarding any of its data. It retains no response "
+            "brigades across filter calls. It finishes P4 exactly once at actual "
             "EOS. With policy off the connector keeps its native intervention path. After the next-filter "
             "commitment boundary, safe records log_only and strict "
             "requests abort_connection instead of a late status rewrite."
@@ -352,6 +353,72 @@ APACHE_DIRECTIVE_DETAILS: dict[str, dict[str, str]] = {
         ),
     },
 }
+
+
+APACHE_LEGACY_PHASE4_EFFECT = (
+    "Apache appends each normalized response bucket exactly once and forwards non-terminal "
+    "output to the next filter without waiting for EOS. It retains only the terminal EOS fragment "
+    "for phase completion. It finishes P4 exactly once at actual "
+    "EOS. With policy off the connector keeps its native intervention path. After the next-filter "
+    "commitment boundary, safe records log_only and strict "
+    "requests abort_connection instead of a late status rewrite."
+)
+
+
+APACHE_PHASE4_SOURCE_CONTRACT_ERROR = "Apache Phase-4 output-filter source contract is unknown"
+
+
+def apache_phase4_runtime_effect(root: Path) -> str:
+    """Select documentation only for a complete recognized Parent output path."""
+    source = _read(root, "connectors/apache/src/msc_filters.c")
+    # Preserve string/character literals while discarding C comments. A token
+    # mentioned in a comment cannot admit a partial or reordered implementation.
+    source = re.sub(
+        r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/|//[^\n]*',
+        lambda match: "" if match.group().startswith(("/*", "//")) else match.group(),
+        source,
+        flags=re.S,
+    )
+    functions = re.findall(
+        r"^apr_status_t\s+output_filter\s*\([^)]*\)\s*\{(.*?)^\}",
+        source,
+        flags=re.M | re.S,
+    )
+    if len(functions) != 1:
+        raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
+    body = re.sub(r"\s+", "", functions[0])
+    prepare = (
+        "rc=apache_output_filter_prepare_response_brigade(msr,conf,f,&bb_in,&eos_bucket);"
+        "if(rc!=APR_SUCCESS){returnrc;}"
+    )
+    nonterminal = (
+        "if(eos_bucket==NULL){"
+        "returnapache_phase4_release_response_brigade(msr,f,bb_in,0);}"
+    )
+    terminal = (
+        "terminal_brigade=apr_brigade_split_ex(bb_in,eos_bucket,NULL);"
+        "if(terminal_brigade==NULL){"
+        "returnapache_phase4_fail_closed(msr,f,bb_in,"
+        '\"failedtosplitresponsebrigadeatEOS\");}'
+        "if(APR_BRIGADE_FIRST(bb_in)!=APR_BRIGADE_SENTINEL(bb_in)){"
+        "rc=apache_phase4_release_response_brigade(msr,f,bb_in,0);"
+        "if(rc!=APR_SUCCESS){apr_brigade_cleanup(terminal_brigade);returnrc;}}"
+        "returnapache_output_filter_finish_response(msr,conf,f,"
+        "terminal_brigade,terminal_brigade);"
+    )
+    uncommitted = (
+        "if(!apache_phase4_response_committed(msr,r)){"
+        "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);}"
+    )
+    if body.count(prepare) != 1:
+        raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
+    tail = body[body.index(prepare):]
+    if tail == prepare + nonterminal + terminal:
+        return APACHE_LEGACY_PHASE4_EFFECT
+    if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
+                + nonterminal + uncommitted + terminal):
+        return APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"]["effect"]
+    raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
 
 
 def _directive_option(
@@ -402,6 +469,7 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
     source = "connectors/apache/src/msc_config.c"
     text = _read(root, source)
     macros = directive_macros(root)
+    phase4_effect = apache_phase4_runtime_effect(root)
     expected = re.findall(
         r"AP_INIT_(TAKE[12])\s*\(\s*(MSCONNECTOR_DIRECTIVE_[A-Z0-9_]+)\s*,\s*(?:&\s*)?(msc_[a-z0-9_]+)",
         text,
@@ -432,6 +500,8 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
             f"{handler} returns an Apache configuration error for its documented invalid input; validate the installed configuration with apachectl -t.",
             example,
         )
+        if name == "modsecurity_phase4_mode":
+            option.update(runtime_effect=phase4_effect, description=phase4_effect)
         if name == "modsecurity_rules_remote":
             option.update(
                 inheritance=REMOTE_RULE_INHERITANCE,
@@ -3835,15 +3905,16 @@ GERMAN_TEXT: dict[str, str] = {
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
     "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
     "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
-    "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. It retains only the terminal EOS fragment for phase completion. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
+    APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
+    "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",
     "P4 only. Apache commits at the next-filter boundary before it forwards a current non-terminal brigade; this setting controls the canonical pre- and post-commit decision mapping.": "Nur P4. Apache committet an der Grenze zum nächsten Filter, bevor es eine aktuelle nichtterminale Brigade weiterleitet; diese Einstellung steuert die kanonische Decision-Zuordnung vor und nach Commit.",
     "Deprecated Apache compatibility parser for a legacy MIME list. It does not narrow the universal P4 inspection path; use SecResponseBodyMimeType to select libModSecurity inspection.": "Veralteter Apache-Kompatibilitätsparser für eine Legacy-MIME-Liste. Er schränkt den universellen P4-Inspektionspfad nicht ein; SecResponseBodyMimeType wählt die libModSecurity-Inspektion.",
     "Do not use this legacy list to permit an uninspected pass-through route. The connector cannot safely query libModSecurity's effective MIME selection, so every response passes through the bounded P4 path.": "Diese Legacy-Liste darf keinen uninspektierten Pass-through-Pfad erlauben. Der Connector kann die wirksame MIME-Auswahl von libModSecurity nicht sicher abfragen, daher durchläuft jede Response den begrenzten P4-Pfad.",
     "P4 only. The parser is retained for compatibility but cannot select which Apache responses bypass the bounded inspection path.": "Nur P4. Der Parser bleibt aus Kompatibilitätsgründen erhalten, kann aber nicht auswählen, welche Apache-Responses den begrenzten Inspektionspfad umgehen.",
     "Bounds Apache response bytes offered to P4 across current normalized brigades. The configurable default is 1048576 bytes; independently, a fixed non-configurable 4096-normalized-bucket ceiling spans filter calls. A limit breach fails closed before the current offending bucket is forwarded; already committed output is not rewritten.": "Begrenzt Apache-Response-Bytes, die P4 über aktuelle normalisierte Brigades angeboten werden. Der konfigurierbare Standardwert ist 1048576 Byte; unabhängig davon gilt über Filter-Aufrufe hinweg eine feste, nicht konfigurierbare Obergrenze von 4096 normalisierten Buckets. Eine Limitverletzung schlägt fail-closed fehl, bevor der aktuelle fehlerhafte Bucket weitergeleitet wird; bereits committed Ausgabe wird nicht umgeschrieben.",
-    "The byte and fixed bucket ceilings bound payload and per-transaction APR-object/setaside memory/CPU exposure. Each accepted current bucket is appended once before direct forwarding; do not retain a full response or forward an uninspected tail.": "Die Byte- und feste Bucket-Obergrenze begrenzen Payload- sowie APR-Objekt-/Setaside-Speicher-/CPU-Exposition pro Transaktion. Jeder akzeptierte aktuelle Bucket wird vor der direkten Weiterleitung genau einmal angehängt; keine vollständige Response zurückhalten oder einen uninspektierten Tail weiterleiten.",
-    "P4 only. The byte limit and fixed bucket ceiling span filter calls. The adapter retains only the terminal EOS fragment for the one-shot finish; the bucket count resets on release or discard.": "Nur P4. Das Byte-Limit und die feste Bucket-Obergrenze gelten über Filter-Aufrufe hinweg. Der Adapter hält nur das terminale EOS-Fragment für den einmaligen Abschluss zurück; der Bucket-Zähler wird bei Release oder Discard zurückgesetzt.",
+    "The byte and fixed bucket ceilings bound payload and per-transaction APR-object/setaside memory/CPU exposure. Each accepted current bucket is appended once before forwarding. Decide an uncommitted current EOS-containing brigade before forwarding its data; do not retain response brigades across calls or forward an uninspected tail.": "Die Byte- und feste Bucket-Obergrenze begrenzen Payload- sowie APR-Objekt-/Setaside-Speicher-/CPU-Exposition pro Transaktion. Jeder akzeptierte aktuelle Bucket wird vor der Weiterleitung genau einmal angehängt. Eine aktuelle EOS enthaltende Brigade vor dem Commit vor der Weitergabe ihrer Daten entscheiden; keine Response-Brigaden über Aufrufe hinweg zurückhalten oder einen uninspektierten Tail weiterleiten.",
+    "P4 only. The byte limit and fixed bucket ceiling span filter calls. Before commitment, the adapter decides the current EOS-containing brigade before forwarding its data. It retains no response brigades across filter calls; the bucket count resets on release or discard.": "Nur P4. Das Byte-Limit und die feste Bucket-Obergrenze gelten über Filter-Aufrufe hinweg. Vor dem Commit entscheidet der Adapter die aktuelle EOS enthaltende Brigade vor der Weitergabe ihrer Daten. Er hält keine Response-Brigaden über Filteraufrufe hinweg zurück; der Bucket-Zähler wird bei Release oder Discard zurückgesetzt.",
     "Legacy compatibility value; valid Phase-4 modes do not enforce it as a connector WAF response-inspection limit.": "Alter Kompatibilitätswert; gültige Phase-4-Modi erzwingen ihn nicht als Connector-WAF-Response-Inspection-Limit.",
     "Use libModSecurity SecResponseBodyLimit/SecResponseBodyLimitAction for WAF inspection policy; independent host resource limits remain separate.": "Für die WAF-Inspection-Policy SecResponseBodyLimit/SecResponseBodyLimitAction von libModSecurity verwenden; unabhängige Host-Ressourcenlimits bleiben getrennt.",
     "Legacy compatibility value. Apache no longer uses it as a cumulative WAF response-inspection limit; libModSecurity owns SecResponseBodyLimit policy. The fixed non-configurable 4096-normalized-bucket ceiling remains a separate APR-object/resource guard.": "Alter Kompatibilitätswert. Apache verwendet ihn nicht mehr als kumuliertes WAF-Response-Inspection-Limit; libModSecurity besitzt die SecResponseBodyLimit-Policy. Die feste, nicht konfigurierbare Obergrenze von 4096 normalisierten Buckets bleibt ein getrennter APR-Objekt-/Ressourcenschutz.",

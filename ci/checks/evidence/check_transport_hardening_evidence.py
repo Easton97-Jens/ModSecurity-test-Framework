@@ -934,6 +934,50 @@ def _reopen_native_case(
     return no_crs.native_operation_projection(invocation, case, authority)
 
 
+def _require_native_terminal_cleanup(
+    originals: Sequence[Mapping[str, Any]], transaction_ids: Sequence[Any], label: str,
+) -> None:
+    for transaction_id in transaction_ids:
+        scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
+        terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
+        if len(terminal) != 1 or scoped[-1] != terminal[0]:
+            raise ValueError(f"{label} cleanup is not exactly once and terminal")
+
+
+def _require_canonical_native_event(
+    facts: Mapping[str, Any], case: Mapping[str, Any], events: Sequence[Mapping[str, Any]],
+    transaction_ids: Sequence[Any], mismatch_message: str,
+) -> None:
+    expected_event = facts.get("native_protocol_event")
+    matches = [event for event in events if event.get("transaction_id") in transaction_ids]
+    if expected_event is None:
+        if no_crs.case_protocol_profile(case) == "http1" or matches:
+            raise ValueError("unexpected canonical event or missing required H1 event")
+    elif (not isinstance(expected_event, Mapping) or len(matches) != 1
+          or matches[0] != expected_event):
+        raise ValueError(mismatch_message)
+
+
+def _native_transport_releases(record: Mapping[str, Any], facts: Mapping[str, Any]) -> list[Any]:
+    if facts.get("operation") != "native_h1_transport":
+        raise ValueError("reopened operation is not native_h1_transport")
+    transactions = facts.get("transaction_ids")
+    originals = facts.get("native_events")
+    cleanups = facts.get("cleanup_native_events")
+    if (not isinstance(transactions, list) or len(transactions) != 1
+            or record.get("transaction_ids") != transactions
+            or not isinstance(originals, list) or not isinstance(cleanups, list)
+            or len(cleanups) != 2):
+        raise ValueError("original target/control transaction lifecycle cardinality differs")
+    released = [row.get("transaction_id") for row in cleanups]
+    if (len(set(released)) != 2 or transactions[0] not in released
+            or any(row.get("transaction_id") not in released for row in originals)
+            or facts.get("semanticValues", {}).get("native_release_count") != 1):
+        raise ValueError("original target/control release ownership differs")
+    _require_native_terminal_cleanup(originals, released, "original native")
+    return released
+
+
 def _native_transport_readback(
     run_dir: Path,
     result: Mapping[str, Any],
@@ -965,36 +1009,12 @@ def _native_transport_readback(
                     run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
                 )
             facts = _reopen_native_case(record, case or {}, authority)
-            if facts.get("operation") != "native_h1_transport":
-                raise ValueError("reopened operation is not native_h1_transport")
-            transactions = facts.get("transaction_ids")
-            originals = facts.get("native_events")
-            cleanups = facts.get("cleanup_native_events")
-            if (not isinstance(transactions, list) or len(transactions) != 1
-                    or record.get("transaction_ids") != transactions
-                    or not isinstance(originals, list) or not isinstance(cleanups, list)
-                    or len(cleanups) != 2):
-                raise ValueError("original target/control transaction lifecycle cardinality differs")
-            released = [row.get("transaction_id") for row in cleanups]
-            if (len(set(released)) != 2 or transactions[0] not in released
-                    or any(row.get("transaction_id") not in released for row in originals)
-                    or facts.get("semanticValues", {}).get("native_release_count") != 1):
-                raise ValueError("original target/control release ownership differs")
-            for transaction_id in released:
-                scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
-                terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
-                if len(terminal) != 1 or scoped[-1] != terminal[0]:
-                    raise ValueError("original native cleanup is not exactly once and terminal")
-            expected_event = facts.get("native_protocol_event")
-            matches = [event for event in events
-                       if event.get("transaction_id") in released]
-            if expected_event is None:
-                if no_crs.case_protocol_profile(case or {}) == "http1" or matches:
-                    raise ValueError("unexpected canonical event or missing required H1 event")
-            elif (not isinstance(expected_event, Mapping) or len(matches) != 1
-                  or matches[0] != expected_event):
-                raise ValueError("canonical target event differs from independently reopened original")
-        except (OSError, ValueError, TypeError, KeyError, no_crs.ContractError) as exc:
+            released = _native_transport_releases(record, facts)
+            _require_canonical_native_event(
+                facts, case or {}, events, released,
+                "canonical target event differs from independently reopened original",
+            )
+        except (OSError, ValueError, TypeError, KeyError) as exc:
             errors.append(f"{case_id}: native transport readback failed: {exc}")
     return remaining, native_ids, errors
 
@@ -1044,6 +1064,65 @@ def _strict_native_sequence_errors(facts: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def _native_sequence_transactions(record: Mapping[str, Any], facts: Mapping[str, Any]) -> list[str]:
+    if facts.get("operation") != "request_sequence":
+        raise ValueError("reopened operation is not request_sequence")
+    transactions = facts.get("transaction_ids")
+    originals = facts.get("native_events")
+    cleanups = facts.get("cleanup_native_events")
+    if (not isinstance(transactions, list) or not transactions
+            or any(not isinstance(tx, str) or not tx for tx in transactions)
+            or len(set(transactions)) != len(transactions)
+            or record.get("transaction_ids") != transactions
+            or not isinstance(originals, list) or not isinstance(cleanups, list)
+            or len(cleanups) != len(transactions)
+            or {row.get("transaction_id") for row in cleanups} != set(transactions)
+            or any(row.get("transaction_id") not in transactions for row in originals)):
+        raise ValueError("original sequence transaction/release ownership differs")
+    _require_native_terminal_cleanup(originals, transactions, "original sequence")
+    return transactions
+
+
+def _native_sequence_requests(facts: Mapping[str, Any], transactions: Sequence[str]) -> list[Mapping[str, Any]]:
+    measurements = facts.get("mappingEvidenceFacts", {})
+    requests = measurements.get("actual_request_measurements")
+    accesses = measurements.get("observation_fields", {}).get("native_access")
+    statuses = measurements.get("actual_statuses")
+    if (not isinstance(requests, list) or len(requests) != len(transactions)
+            or not isinstance(accesses, list) or len(accesses) != len(transactions)
+            or {row.get("transaction_id") for row in accesses} != set(transactions)
+            or any(type(row.get("observed_status")) is not int
+                   or not 100 <= row["observed_status"] <= 599 for row in requests)
+            or statuses != [row["observed_status"] for row in requests]):
+        raise ValueError("original sequence client/access/status cardinality differs")
+    return requests
+
+
+def _require_native_sequence_case(
+    facts: Mapping[str, Any], case_id: str, requests: Sequence[Mapping[str, Any]],
+) -> None:
+    if case_id in NATIVE_STRICT_SEQUENCE_CASES:
+        strict_errors = _strict_native_sequence_errors(facts)
+        if strict_errors:
+            raise ValueError("; ".join(strict_errors))
+    if case_id == "keepalive_after_strict_new_connection":
+        followup = requests[1] if len(requests) == 2 else {}
+        body = b"owned-followup\n"
+        expected = {"observed_status": 200, "http_version": 11,
+                    "transport_result": "completed", "client_error": None,
+                    "framing": "content_length", "declared_length": len(body),
+                    "bytes_received": len(body), "body_sha256": hashlib.sha256(body).hexdigest()}
+        if any(type(followup.get(key)) is not type(value) or followup.get(key) != value
+               for key, value in expected.items()):
+            raise ValueError("complete independent post-abort follow-up response required")
+
+
+def _require_native_sequence_host(manifest: Mapping[str, Any]) -> None:
+    if (manifest.get("connector") != "nginx"
+            or manifest.get("integration_mode") != "native-nginx-http-module"):
+        raise ValueError("native sequence requires its original NGINX host integration")
+
+
 def _native_sequence_readback(
     run_dir: Path,
     result: Mapping[str, Any],
@@ -1065,69 +1144,95 @@ def _native_sequence_readback(
         native_ids.add(case_id)
         errors.extend(_record_run_context_errors(record, manifest))
         try:
-            if (manifest.get("connector") != "nginx"
-                    or manifest.get("integration_mode") != "native-nginx-http-module"):
-                raise ValueError("native sequence requires its original NGINX host integration")
+            _require_native_sequence_host(manifest)
             if authority is None:
                 authority = no_crs.retained_native_operation_authority(
                     run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
                 )
             facts = _reopen_native_case(record, case or {}, authority)
-            if facts.get("operation") != "request_sequence":
-                raise ValueError("reopened operation is not request_sequence")
-            transactions = facts.get("transaction_ids")
-            originals = facts.get("native_events")
-            cleanups = facts.get("cleanup_native_events")
-            if (not isinstance(transactions, list) or not transactions
-                    or any(not isinstance(tx, str) or not tx for tx in transactions)
-                    or len(set(transactions)) != len(transactions)
-                    or record.get("transaction_ids") != transactions
-                    or not isinstance(originals, list) or not isinstance(cleanups, list)
-                    or len(cleanups) != len(transactions)
-                    or {row.get("transaction_id") for row in cleanups} != set(transactions)
-                    or any(row.get("transaction_id") not in transactions for row in originals)):
-                raise ValueError("original sequence transaction/release ownership differs")
-            for transaction_id in transactions:
-                scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
-                terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
-                if len(terminal) != 1 or scoped[-1] != terminal[0]:
-                    raise ValueError("original sequence cleanup is not exactly once and terminal")
-            measurements = facts.get("mappingEvidenceFacts", {})
-            requests = measurements.get("actual_request_measurements")
-            accesses = measurements.get("observation_fields", {}).get("native_access")
-            statuses = measurements.get("actual_statuses")
-            if (not isinstance(requests, list) or len(requests) != len(transactions)
-                    or not isinstance(accesses, list) or len(accesses) != len(transactions)
-                    or {row.get("transaction_id") for row in accesses} != set(transactions)
-                    or any(type(row.get("observed_status")) is not int
-                           or not 100 <= row["observed_status"] <= 599 for row in requests)
-                    or statuses != [row["observed_status"] for row in requests]):
-                raise ValueError("original sequence client/access/status cardinality differs")
-            if case_id in NATIVE_STRICT_SEQUENCE_CASES:
-                strict_errors = _strict_native_sequence_errors(facts)
-                if strict_errors:
-                    raise ValueError("; ".join(strict_errors))
-            if case_id == "keepalive_after_strict_new_connection":
-                followup = requests[1] if len(requests) == 2 else {}
-                body = b"owned-followup\n"
-                expected = {"observed_status": 200, "http_version": 11,
-                            "transport_result": "completed", "client_error": None,
-                            "framing": "content_length", "declared_length": len(body),
-                            "bytes_received": len(body), "body_sha256": hashlib.sha256(body).hexdigest()}
-                if any(type(followup.get(key)) is not type(value) or followup.get(key) != value
-                       for key, value in expected.items()):
-                    raise ValueError("complete independent post-abort follow-up response required")
-            expected_event = facts.get("native_protocol_event")
-            matches = [event for event in events if event.get("transaction_id") in transactions]
-            if expected_event is None:
-                if no_crs.case_protocol_profile(case or {}) == "http1" or matches:
-                    raise ValueError("unexpected canonical event or missing required H1 event")
-            elif (not isinstance(expected_event, Mapping) or len(matches) != 1
-                  or matches[0] != expected_event):
-                raise ValueError("canonical sequence event differs from reopened original")
-        except (OSError, ValueError, TypeError, KeyError, no_crs.ContractError) as exc:
+            transactions = _native_sequence_transactions(record, facts)
+            requests = _native_sequence_requests(facts, transactions)
+            _require_native_sequence_case(facts, case_id, requests)
+            _require_canonical_native_event(
+                facts, case or {}, events, transactions,
+                "canonical sequence event differs from reopened original",
+            )
+        except (OSError, ValueError, TypeError, KeyError) as exc:
             errors.append(f"{case_id}: native sequence readback failed: {exc}")
     return remaining, native_ids, errors
+
+
+def _uses_native_h2_allow_receipt(record: Mapping[str, Any]) -> bool:
+    return (record.get("connector") == "nginx" and record.get("case_id") == "transport_http2_if_supported"
+            and "protocol_bundle" in record)
+
+
+def _native_h2_lifecycle_errors(
+    case_id: str, manifest: Mapping[str, Any], events: Sequence[Mapping[str, Any]],
+    transactions: Sequence[str],
+) -> list[str]:
+    errors = []
+    scoped = [event for event in events if event.get("transport_case_id") == case_id
+              or event.get("transaction_id") in transactions]
+    for event in scoped:
+        errors.extend(_event_run_context_errors(case_id, event, manifest))
+        if event.get("transport_case_id") != case_id or event.get("transaction_id") not in transactions:
+            errors.append(f"{case_id}: canonical lifecycle includes a foreign case or transaction")
+    for transaction in transactions:
+        rows = [event for event in scoped if event.get("transaction_id") == transaction]
+        completions = [event for event in rows if event.get("event") == "phase4_completion"]
+        cleanups = [event for event in rows if event.get("event") == "transaction_cleanup"]
+        if (len(completions) != 1 or completions[0].get("eos_seen") is not True
+                or completions[0].get("response_committed") is not True
+                or completions[0].get("actual_action") not in (None, "allow")
+                or len(cleanups) != 1 or rows[-1] != cleanups[0] or cleanups[0].get("cleanup_reason") != "normal"):
+            errors.append(f"{case_id}: canonical completion or cleanup differs for transaction {transaction}")
+    return errors
+
+
+def _native_h2_counter_errors(
+    case_id: str, transactions: Sequence[str], counters: Mapping[str, Any] | None,
+    transaction_counts: Mapping[str, Any] | None,
+) -> list[str]:
+    if counters is None or transaction_counts is None:
+        return [f"{case_id}: native H2 action requires transaction and lifecycle counter inventories"]
+    count_ids, errors = _transaction_count_ids(transaction_counts)
+    if not set(transactions) <= count_ids:
+        errors.append(f"{case_id}: H2 transactions are absent from aggregate transaction counts")
+    for field in ("transactions_started", "transactions_finished", "transactions_destroyed",
+                  "response_body_finishes", "cleanup_normal"):
+        if _counter_value(counters, field) < len(transactions):
+            errors.append(f"{case_id}: lifecycle_counters.{field} is below native H2 lifecycle accounting")
+    return errors
+
+
+def _native_h2_allow_errors(
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    record: Mapping[str, Any],
+    case: Mapping[str, Any],
+    events: Sequence[Mapping[str, Any]],
+    counters: Mapping[str, Any] | None,
+    transaction_counts: Mapping[str, Any] | None,
+) -> list[str]:
+    """Independently bind the sealed H2 allow action and lifecycle to its counters."""
+    case_id = str(record["case_id"])
+    errors = _record_run_context_errors(record, manifest)
+    try:
+        proof = no_crs.verified_protocol_record_proof(record, case, "nginx", run_dir)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return errors + [f"{case_id}: native H2 transport readback failed: {exc}"]
+    target = proof["matching_events"][0]
+    if (record.get("actual_action") != target.get("actual_action") or record.get("actual_action") != "allow"
+            or record.get("requested_action") != target.get("requested_action")):
+        errors.append(f"{case_id}: action differs from original native response completion")
+    transactions = proof["transaction_ids"]
+    if (record.get("transaction_ids") != transactions or len(transactions) != 2
+            or len(set(transactions)) != 2):
+        errors.append(f"{case_id}: transaction IDs differ from original native H2 access records")
+    errors.extend(_native_h2_lifecycle_errors(case_id, manifest, events, transactions))
+    errors.extend(_native_h2_counter_errors(case_id, transactions, counters, transaction_counts))
+    return errors
 
 
 def _native_sidecar_claim_errors(
@@ -1172,10 +1277,16 @@ def transport_hardening_errors(run_dir: Path) -> list[str]:
     native_ids.update(sequence_ids)
     errors.extend(sequence_errors)
 
+    native_h2 = [(record, case) for record, case in passes if _uses_native_h2_allow_receipt(record)]
+    passes = [(record, case) for record, case in passes if not _uses_native_h2_allow_receipt(record)]
     observations, lifecycle, barrier_events, counters, transaction_counts, inventory_errors = _inventory_errors(
         run_dir, manifest, required=bool(passes)
     )
     errors.extend(inventory_errors)
+    for record, case in native_h2:
+        native_ids.add(str(record["case_id"]))
+        errors.extend(_native_h2_allow_errors(run_dir, manifest, record, case or {}, events, counters,
+                                              transaction_counts))
     errors.extend(_native_sidecar_claim_errors(native_ids, observations, lifecycle))
     # With no event/sidecar transport PASS, supplied sidecars are diagnostic only.  We
     # still validate their schemas, local lifecycle cardinality, duplicate
