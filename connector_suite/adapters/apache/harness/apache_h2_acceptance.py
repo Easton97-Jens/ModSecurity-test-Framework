@@ -127,7 +127,8 @@ class PostHandler(DRIVER.Handler):
         super().do_GET()
 
     def write_response(self, name, row):
-        row.update(getattr(self, "request_entity", {"method": "GET", "request_bytes": 0, "request_eos": True}))
+        # The base handler has already copied and consumed the measured request entity.
+        # Replacing it here would turn a legitimate POST proof into GET/0.
         if self.server.apache_scenario not in LIMIT_SCENARIOS:
             super().write_response(name, row)
             return
