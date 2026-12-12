@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9355,
+  "on_demand_definition_count": 9360,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6070,6 +6070,11 @@
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_predicted_pre_ack_action_is_rejected_despite_comment",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_predicted_pre_ack_transport_is_rejected_despite_comment",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_metadata_renderer_call_is_rejected_despite_foreign_decoys",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_derived_phase4_renderer_is_accepted",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_explicit_phase4_renderer_is_accepted",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_altered_derived_phase4_predicate_is_rejected_despite_comment",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_missing_derived_phase4_predicate_is_rejected_despite_comment",
+        "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_unbound_derived_phase4_state_is_rejected",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_predicted_common_event_action_is_rejected_despite_safe_renderer",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_removed_preallocation_host_rejection_is_rejected_despite_decoys",
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_ignored_preallocation_host_rejection_is_rejected_despite_comment",
@@ -6080,7 +6085,7 @@
         "modsecurity_connector_tests.test_haproxy_common_adoption.HaproxyCommonAdoptionCheckerTests.test_inverted_config_merge_is_rejected_despite_comment_decoy"
       ],
       "source": "tests/test_haproxy_common_adoption.py",
-      "source_sha256": "2727ea8c6ddaa2169f1b4f31493abf86ee1cc83e0630e9dee593c536176af469"
+      "source_sha256": "c400f640b765fe348614ed91e18b9431a8b5ab825c734b31787ac37b736d439f"
     },
     {
       "contains_selected_definitions": [],
