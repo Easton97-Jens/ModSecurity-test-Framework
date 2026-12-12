@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9354,
+  "on_demand_definition_count": 9356,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5196,6 +5196,8 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_common_runtime_limits_are_extracted_from_enforced_header_caps",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_lighttpd_native_directive_inventory_is_closed_and_documents_opt_in_evidence",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_example_file_mapping_is_complete_and_stable",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_descriptions_follow_each_parent_without_shared_state",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_haproxy_spop_limits_match_runtime_contract",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_generator_preserves_disabled_remote_and_secure_nginx_file_contracts",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_german_translation_literal_keys_are_unique",
@@ -5204,7 +5206,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_header_drift_is_rejected"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "38514f084a4732fb58fa17c3b16bb77fba8bedcaf5917ca4fc9c5dfccabd4a81"
+      "source_sha256": "f781821b361758942ec812783c1074ada6cb5f5f554d15d15c3e82b2932202ea"
     },
     {
       "contains_selected_definitions": [],
