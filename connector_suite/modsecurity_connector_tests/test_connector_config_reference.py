@@ -2,8 +2,12 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import ast
+import json
+import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from unittest.mock import patch
 from pathlib import Path
 
@@ -389,6 +393,132 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, error):
                         REFERENCE.assert_response_companion_constants(root)
+
+
+class ConnectorConfigProjectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.checker = load_tool("ci/checks/documentation/check-connector-config-reference.py")
+
+    def write_projection(self, root: Path) -> dict[str, str]:
+        content = {
+            "examples/apache/configuration-reference.md": "## `current`\n",
+            "examples/apache/configuration-reference.de.md": "## `current`\n",
+            "reports/connector-configuration-inventory.json": json.dumps({"schema_version": 1, "options": []}),
+        }
+        for relative, value in content.items():
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value, encoding="utf-8")
+        return content
+
+    def test_projection_context_requires_the_exact_validator_namespace(self) -> None:
+        environment = {"VALIDATOR_EXTERNAL_ROOT": "/external", "GITHUB_WORKSPACE": "/source"}
+        with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(Path, "cwd", return_value=Path("/source")):
+            self.checker.require_projection_context(Path("/source"), Path("/external/submodule-docs"))
+            for source, projection in (
+                (Path("/elsewhere"), Path("/external/submodule-docs")),
+                (Path("/source"), Path("/external/other")),
+                (Path("/source"), Path("/source/submodule-docs")),
+            ):
+                with self.subTest(source=source, projection=projection), self.assertRaisesRegex(ValueError, "official validator"):
+                    self.checker.require_projection_context(source, projection)
+            for key, value in (("VALIDATOR_EXTERNAL_ROOT", "/elsewhere"), ("GITHUB_WORKSPACE", "/elsewhere")):
+                with self.subTest(key=key), mock.patch.dict(os.environ, {key: value}), self.assertRaisesRegex(ValueError, "official validator"):
+                    self.checker.require_projection_context(Path("/source"), Path("/external/submodule-docs"))
+            with mock.patch.object(Path, "cwd", return_value=Path("/elsewhere")), self.assertRaisesRegex(ValueError, "official validator"):
+                self.checker.require_projection_context(Path("/source"), Path("/external/submodule-docs"))
+
+    def test_projection_reads_exactly_the_registered_documents(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = self.write_projection(root)
+            self.assertEqual(self.checker.read_projection(root), expected)
+            extra = root / "unregistered.md"
+            extra.write_text("unexpected", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unregistered"):
+                self.checker.read_projection(root)
+            extra.unlink()
+            (root / "examples/apache/configuration-reference.md").unlink()
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                self.checker.read_projection(root)
+
+    def test_projection_rejects_unsafe_file_types_sizes_and_encodings(self) -> None:
+        for mutation in ("symlink", "hardlink", "executable", "size", "utf8", "json"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self.write_projection(root)
+                target = root / "examples/apache/configuration-reference.md"
+                if mutation == "symlink":
+                    target.unlink()
+                    target.symlink_to(root / "examples/apache/configuration-reference.de.md")
+                elif mutation == "hardlink":
+                    os.link(target, root / "linked")
+                elif mutation == "executable":
+                    target.chmod(0o700)
+                elif mutation == "size":
+                    target.write_bytes(b"x" * (self.checker.PROJECTION_MAX_BYTES + 1))
+                elif mutation == "utf8":
+                    target.write_bytes(b"\xff")
+                else:
+                    (root / "reports/connector-configuration-inventory.json").write_text("[]", encoding="utf-8")
+                with self.assertRaises((ValueError, UnicodeError)):
+                    self.checker.read_projection(root)
+
+    def test_projection_rejects_symlinked_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            projection = root / "projection"
+            self.write_projection(projection)
+            alias = root / "alias"
+            alias.symlink_to(projection, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                self.checker.read_projection(alias)
+            apache = projection / "examples/apache"
+            apache.rename(projection / "apache-data")
+            apache.symlink_to(projection / "apache-data", target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "unregistered"):
+                self.checker.read_projection(projection)
+
+    def test_local_path_checks_cover_projected_bytes_and_preserve_normal_decoding(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            example = root / "examples/example.md"
+            example.parent.mkdir()
+            example.write_bytes(b"\xff /root" + b"/git/example\n")
+            self.assertEqual(self.checker.profile_local_path_errors(root), ["examples/example.md: contains a local development path"])
+            example.unlink()
+            projected = self.write_projection(root / "external")
+            relative = "examples/apache/configuration-reference.md"
+            projected[relative] += "/root" + "/git/projected\n"
+            self.assertIn(relative + ": contains a local development path", self.checker.profile_local_path_errors(root, projected))
+
+    def test_projected_bytes_keep_exact_structural_and_other_output_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            table = "| Option | Layer | Type | Required | Default | Context | Short description |\n"
+            english = "examples/apache/configuration-reference.md"
+            german = "examples/apache/configuration-reference.de.md"
+            other = "examples/nginx/configuration-reference.md"
+            for relative in (english, german, other):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(table + "## `old`\n", encoding="utf-8")
+            expected = table + "## `current`\n"
+            projected = {english: expected, german: expected}
+            rendered = {root / english: expected, root / german: expected, root / other: expected}
+            names = {english: {"current"}, german: {"current"}, other: {"current"}}
+            errors = self.checker.rendered_reference_errors(root, rendered, names, projected)
+            self.assertTrue(errors)
+            self.assertTrue(all(error.startswith(other + ":") for error in errors))
+            self.assertEqual(self.checker.language_parity_errors(root, projected), [])
+            projected[german] = "## `different`\n## Scope and source of truth\n"
+            errors = self.checker.rendered_reference_errors(root, rendered, names, projected)
+            for fragment in ("generated content differs", "missing required top", "missing option sections", "untranslated renderer"):
+                self.assertTrue(any(german + ":" in error and fragment in error for error in errors))
+            self.assertIn("apache: English/German option-section parity differs", self.checker.language_parity_errors(root, projected))
+            self.assertTrue(self.checker.rendered_reference_errors(root, {root / english: expected}, names))
+            self.assertEqual((root / english).read_text(encoding="utf-8"), table + "## `old`\n")
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
