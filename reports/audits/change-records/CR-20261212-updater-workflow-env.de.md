@@ -59,3 +59,9 @@ Framework-CI und Sonar müssen den vorgeschlagenen Stand bestätigen.
 ## Finaler Diff- und Review-Status
 
 Die geerbte Umgebung stammt aus dem getesteten Workflow. Die lokalen Fixture-Werte haben weiterhin Vorrang.
+
+**Integrationsprüfung:**
+
+Der PR wurde mit Framework-`master` auf `a6528e5adf0edba2809fba91601a121ff59c96d7` zusammengeführt. Beide Konflikte betrafen generierte Dateien: Die aktuelle Inventarauswahl aus master wurde erhalten, ihr Updater-Quelldigest mit `update-inventory-bindings.py --apply` aktualisiert und das Spezialarchiv mit `update-test-archive.py` neu erzeugt. Die Regression für Dokumentprojektionen aus master bleibt im zusammengeführten Modul erhalten.
+
+Alle 14 Updater-Tests bestanden gegen den unveränderten externen Parent-Checkout `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`. Beide Generatoraufrufe mit `--check` und `git diff --check` bestanden. Diese lokalen Prüfungen verwendeten die isolierte Framework-Umgebung mit Python 3.12.16 und der gepinnten PyYAML-Abhängigkeit; sie ersetzen weder den kanonischen CI-Lauf mit Python 3.15.1 noch die SonarCloud-Analyse des aktuellen Heads. Parent-Dateien und MRTS-Quellen wurden nicht geändert; der Framework-Gitlink im Parent bleibt unverändert.

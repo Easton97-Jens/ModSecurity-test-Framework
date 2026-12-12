@@ -441,6 +441,43 @@ gh() {
             timeout=10,
         )
 
+    def test_document_projection_paths_remain_bounded_regular_modifications(self) -> None:
+        gitlink = self.workflow_env["SUBMODULE_PATH"]
+        documents = (
+            "examples/apache/configuration-reference.md",
+            "examples/apache/configuration-reference.de.md",
+            "reports/connector-configuration-inventory.json",
+        )
+        old, new = "a" * 40, "b" * 40
+        base_raw = f":160000 160000 {old} {new} M {gitlink}"
+        document_raw = [f":100644 100644 {old} {new} M {name}" for name in documents]
+
+        def run(paths: tuple[str, ...], raw: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+            environment = {
+                **os.environ,
+                **self.workflow_env,
+                "EXPECTED_PR_AUTHOR": "easton97-jens-framework[bot]",
+                "TEST_PATHS": "\n".join(paths),
+                "TEST_RAW": "\n".join(raw),
+                "BASH_ENV": "/dev/null",
+            }
+            script = "\n".join((
+                self.prelude, *self.functions,
+                'require_only_allowed_update_paths "$TEST_PATHS"',
+                'require_expected_update_raw "$TEST_RAW"',
+            ))
+            return subprocess.run(
+                ["/bin/bash", "-ceu", script], env=environment,
+                text=True, capture_output=True, check=False, timeout=10,
+            )
+
+        self.assertEqual(run((gitlink, *documents), (base_raw, *document_raw)).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents, "unregistered.txt"), (base_raw, *document_raw)).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents), (base_raw, *document_raw[:-1],
+                               document_raw[-1].replace(":100644 100644", ":100755 100755"))).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents), (base_raw, *document_raw[:-1],
+                               document_raw[-1].replace(" M ", " A "))).returncode, 0)
+
     def test_pr_identity_is_derived_from_the_app_and_not_commit_metadata(self) -> None:
         self.assertEqual(
             self.publisher["env"]["EXPECTED_PR_AUTHOR"],

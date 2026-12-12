@@ -59,3 +59,9 @@ Framework CI and Sonar must confirm the proposed revision.
 ## Final diff and review status
 
 The new inherited environment is restricted to the workflow under test and remains below the fixture overrides in precedence.
+
+**Integration verification:**
+
+The PR was combined with Framework `master` at `a6528e5adf0edba2809fba91601a121ff59c96d7`. Both conflicts were generated files: the current master inventory selection was retained, its updater-source digest was refreshed with `update-inventory-bindings.py --apply`, and the specialist archive was regenerated with `update-test-archive.py`. The master-side document-projection regression remains in the merged module.
+
+All 14 updater tests passed against the unchanged external Parent checkout `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`. Both generator `--check` calls and `git diff --check` passed. These local checks used the isolated Framework environment with Python 3.12.16 and the locked PyYAML dependency; they do not replace the canonical Python 3.15.1 CI run or current-head SonarCloud analysis. No Parent files or MRTS sources were changed, and the Parent Framework gitlink remains unchanged.

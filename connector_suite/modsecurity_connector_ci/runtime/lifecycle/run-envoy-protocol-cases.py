@@ -13,7 +13,7 @@ from connector_suite.adapters.envoy.harness import envoy_h1_phase2_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_sequence_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_strict_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h2_lifecycle_evidence
-from modsecurity_connector_ci.runtime.lifecycle import envoy_protocol_cases
+from modsecurity_connector_ci.runtime.lifecycle import envoy_configtest_evidence, envoy_protocol_cases
 
 
 def arguments():
@@ -153,6 +153,18 @@ def main():
         phase1_catalog = {case["case_id"]: case for case in catalog["cases"]
                           if case["case_id"] in envoy_protocol_cases.phase1_probe_cases()}
     with (root / "results.jsonl").open("x", encoding="utf-8") as results:
+        selected = {row["case_id"]: row for row in plan["cases"] if row["selection_status"] == "SELECTED"}
+        selected_config = selected.get(envoy_configtest_evidence.CASE_ID)
+        if selected_config is not None:
+            if selected_config.get("config_invocation") != envoy_configtest_evidence.CONTRACT:
+                raise ValueError("Selected Envoy configuration case lacks the exact native contract")
+            try:
+                row = envoy_configtest_evidence.run(args, root / "event-directory", envoy_sha256)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                row = {"case_id": envoy_configtest_evidence.CASE_ID, "connector": "envoy",
+                       "integration_mode": "ext_proc", "run_id": args.run_id, "status": "FAIL",
+                       "reason": f"native Envoy configuration probe failed: {error}"}
+            results.write(json.dumps(row, sort_keys=True) + "\n")
         for (protocol, native_case), case_ids in groups.items():
             for row in run_group(args, protocol, native_case, case_ids, envoy_sha256, phase1_catalog):
                 results.write(json.dumps(row, sort_keys=True) + "\n")
