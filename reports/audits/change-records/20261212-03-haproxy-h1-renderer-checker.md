@@ -21,8 +21,8 @@ and eight canonical cases. This change teaches the checker the new safe form.
 
 ## Affected components and security boundaries
 
-Only the Framework HAProxy source checker, its mutation tests, and this paired
-Change Record are in scope. The Parent owns the connector implementation and
+The Framework HAProxy source checker, its mutation tests, the regenerated
+selection archive, and this paired Change Record are in scope. The Parent owns the connector implementation and
 host evidence. The checker must retain payload redaction, bounded reason code,
 current transaction binding, and the rule that pre-ACK metadata never asserts
 a physical host action or transport outcome.
@@ -49,8 +49,8 @@ Keep all existing Common event, redaction and host-observability assertions.
 
 ## Changed files and tests
 
-The checker and its focused mutation test module are updated. All 17 focused
-tests passed against the H1 candidate. The matrix covers the previous form,
+The checker, focused mutation test module, and generated selection archive
+are updated. All 17 focused tests passed against the H1 candidate. The matrix covers the previous form,
 the new H1 form and targeted unsafe mutations.
 
 ## Commands and results
@@ -59,6 +59,7 @@ the new H1 form and targeted unsafe mutations.
 | --- | --- |
 | Focused checker and mutation tests against Parent H1 `00ce6e8e` and master `dae4edfa` | 17/17 passed on each |
 | Standalone checker against Parent H1 `00ce6e8e` and master `dae4edfa` | 58/58 and 57/57 assertions passed |
+| Generated archive and inventory binding checks | Both passed after regenerating five new test definitions |
 | Framework documentation and diff checks | Links, bilingual text, paths, Change Record, coverage freshness and diffcheck passed |
 | Current-head CI and explicit-key SonarQubeCloud zero-new-issue gate | Pending PR analysis |
 

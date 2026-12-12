@@ -22,8 +22,9 @@ bestanden hat. Diese Änderung ergänzt die sichere neue Form im Checker.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Im Umfang liegen nur der Framework-Quelltextchecker für HAProxy, seine
-Mutationstests und dieser zweisprachige Change Record. Der Parent besitzt die
+Im Umfang liegen der Framework-Quelltextchecker für HAProxy, seine
+Mutationstests, das neu erzeugte Testarchiv und dieser zweisprachige
+Change Record. Der Parent besitzt die
 Connector-Implementierung und Hostbelege. Der Checker muss Payload-Ausschluss,
 begrenzten Reason-Code, Bindung an die aktuelle Transaktion und die Grenze
 erhalten, dass Metadaten vor dem ACK keine physische Hostaktion oder
@@ -53,8 +54,8 @@ Payload-Ausschluss und Host-Beobachtbarkeit erhalten.
 
 ## Geänderte Dateien und Tests
 
-Checker und fokussiertes Mutationstestmodul sind aktualisiert. Alle 17
-fokussierten Tests bestanden gegen den H1-Kandidaten. Die Matrix umfasst
+Checker, fokussiertes Mutationstestmodul und generiertes Testarchiv sind
+aktualisiert. Alle 17 fokussierten Tests bestanden gegen den H1-Kandidaten. Die Matrix umfasst
 bisherige und neue H1-Form sowie gezielte unsichere Mutationen.
 
 ## Befehle und Ergebnisse
@@ -63,6 +64,7 @@ bisherige und neue H1-Form sowie gezielte unsichere Mutationen.
 | --- | --- |
 | Fokussierte Checker- und Mutationstests gegen Parent-H1 `00ce6e8e` und Master `dae4edfa` | Jeweils 17/17 bestanden |
 | Eigenständiger Checker gegen Parent-H1 `00ce6e8e` und Master `dae4edfa` | 58/58 und 57/57 Assertions bestanden |
+| Generatorprüfungen für Testarchiv und Inventarbindung | Beide bestanden nach Neuerzeugung von fünf Testdefinitionen |
 | Framework-Dokumentations- und Diff-Prüfungen | Links, Sprachparität, Pfade, Change Record, Coverage-Aktualität und Diffcheck bestanden |
 | CI des aktuellen Heads und SonarQubeCloud mit explizitem Projektschlüssel und null neuen Issues | PR-Analyse ausstehend |
 
