@@ -1,5 +1,6 @@
 """Compiled resource-bound regressions for the HAProxy SPOP agent."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import runtime_unity_includes
 
 from pathlib import Path
 import os
@@ -98,7 +99,7 @@ int main(void) {
     assert(config_set(&config, "worker-count", "8workers") != 0);
     return 0;
 }
-'''.replace("__RUNTIME_SOURCE__", RUNTIME_SOURCE.as_posix())
+'''.replace('#include "__RUNTIME_SOURCE__"', runtime_unity_includes(RUNTIME_SOURCE).rstrip("\n"))
 
         with tempfile.TemporaryDirectory(
             prefix="haproxy-spop-resource-limits-",

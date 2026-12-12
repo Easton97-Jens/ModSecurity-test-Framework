@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import signal
 import stat
 import subprocess
@@ -17,6 +18,8 @@ import tempfile
 
 
 _COMMON_RUNTIME_PATH = 'common/runtime'
+_SPOP_RUNTIME = 'connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c'
+_SPOP_RUNTIME_SOURCE_LIB = 'connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py'
 
 
 SIMPLE_TARGETS = {
@@ -82,6 +85,12 @@ def process(command: list[str], *, timeout: int, log: Path, cwd: Path) -> int:
             raise
 
 
+def spop_runtime_modules(connector: Path, tests: Path) -> tuple[Path, ...]:
+    """Return the separately compiled SPOP runtime modules; none in the part layout."""
+    helper = runpy.run_path(str(tests.parent / _SPOP_RUNTIME_SOURCE_LIB))
+    return helper["runtime_module_paths"](connector / _SPOP_RUNTIME)
+
+
 def translation_unit(target: str, connector: Path, tests: Path) -> str:
     if target in SIMPLE_TARGETS:
         family, stem, invocation = SIMPLE_TARGETS[target]
@@ -107,10 +116,12 @@ def translation_unit(target: str, connector: Path, tests: Path) -> str:
                 f'#include "{driver}"\n')
     prelude = (f'#include "{tests / "connectors/traefik/src/traefik_engine_test_hooks.h"}"\n'
                if target == "traefik-engine" else "")
+    modules = spop_runtime_modules(connector, tests) if target == "haproxy-spop-runtime" else ()
     return (prelude + "#define main msconnector_product_main\n"
             f'#include "{connector / source}"\n'
             "#undef main\n"
-            f'#include "{tests / source.replace(".c", ".inc")}"\n'
+            + "".join(f'#include "{module}"\n' for module in modules)
+            + f'#include "{tests / source.replace(".c", ".inc")}"\n'
             f"int main(int argc, char **argv) {{ {invocation} }}\n")
 
 
@@ -155,6 +166,8 @@ def _native_bound_inputs(args: argparse.Namespace, connector: Path, tests: Path,
         stem = "haproxy_spop_diagnostic_runtime" if args.target == "haproxy-spop-runtime" else "haproxy_modsecurity_binding"
         product_source = connector / f"connectors/haproxy/src/{stem}.c"
     bound.add(product_source)
+    if args.target == "haproxy-spop-runtime":
+        bound.update(spop_runtime_modules(connector, tests))
     bound.update((connector / f"connectors/{family}/src").glob("*.h"))
     bound.add(tests / product_source.relative_to(connector).with_suffix(".inc"))
     if args.target == "traefik-engine":

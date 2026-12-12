@@ -125,6 +125,10 @@ def admitted_directory(path: Path, label: str) -> Path:
     return path.resolve()
 
 
+# Generated in the include projection: the SPOP runtime main file and modules.
+SPOP_RUNTIME_UNITY = "haproxy_spop_runtime_unity.h"
+
+
 def file_hash(path: Path) -> str:
     if any(component.is_symlink() for component in (path, *path.parents)):
         raise ValueError(f"native input has a symlinked component: {path}")
@@ -481,13 +485,12 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     ):
         file_hash(capture.product / relative)
         if name == "PRODUCT_RUNTIME":
+            # The SPOP runtime main file and, in the module layout, its modules.
+            runtime_units = capture.recipes["spop_runtime_unity_includes"](capture.product)
             (capture.projection / name).write_text(
-                '#include "'
-                + str(capture.product / relative)
-                + '"\n'
-                + capture.recipes["spop_fixture_helper"]()
-                + "\n"
+                runtime_units + capture.recipes["spop_fixture_helper"]() + "\n"
             )
+            (capture.projection / SPOP_RUNTIME_UNITY).write_text(runtime_units)
         else:
             (capture.projection / name).symlink_to(capture.product / relative)
     runtime_hash = file_hash(capture.projection / "PRODUCT_RUNTIME")
@@ -499,6 +502,7 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
         capture.projection,
     )
     generated["PRODUCT_RUNTIME"] = runtime_hash
+    generated[SPOP_RUNTIME_UNITY] = file_hash(capture.projection / SPOP_RUNTIME_UNITY)
     parts = capture.recipes["lighttpd_parts"](
         native=(
             capture.product / "connectors/lighttpd/module/mod_msconnector.c"
@@ -544,6 +548,34 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     capture.includes += [capture.product / "connectors/lighttpd/stock_sidecar"]
     capture.environment = {"PATH": os.defpath, "LC_ALL": "C", "TMPDIR": str(run)}
     return generated
+
+
+# Parser fuzzers include one product source through a macro and may rename
+# its main(); a product source of None means the SPOP runtime unity header.
+PARSER_FUZZ_SOURCES = {
+    "http_authorization_request_fuzz.c": (
+        "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
+    "traefik_engine_protocol_fuzz.c": (
+        "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
+        "traefik_engine_service_main_unused"),
+    "haproxy_spop_payload_fuzz.c": (
+        "SPOP_SOURCE", None, "haproxy_spoa_runtime_main_unused"),
+}
+
+
+def parser_fuzz_defines(capture: argparse.Namespace, source: Path) -> list[str]:
+    """Return the defines a parser fuzzer needs; other sources need none."""
+    parser_fuzz = PARSER_FUZZ_SOURCES.get(source.name)
+    if parser_fuzz is None or source.parent != capture.suite / "fuzz":
+        return []
+    macro, product_source, renamed_main = parser_fuzz
+    # The SPOP fuzzer includes every runtime unit through the projection.
+    included = (capture.projection / SPOP_RUNTIME_UNITY if product_source is None
+                else capture.product / product_source)
+    defines = [f'-D{macro}="{included}"']
+    if renamed_main is not None:
+        defines.append(f"-Dmain={renamed_main}")
+    return defines
 
 
 def compile_unit(
@@ -603,22 +635,7 @@ def compile_unit(
             ):
                 runtime = capture.product / "common/runtime/msconnector_runtime.c"
                 arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
-            parser_fuzz = {
-                "http_authorization_request_fuzz.c": (
-                    "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
-                "traefik_engine_protocol_fuzz.c": (
-                    "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
-                    "traefik_engine_service_main_unused"),
-                "haproxy_spop_payload_fuzz.c": (
-                    "SPOP_SOURCE", "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
-                    "haproxy_spoa_runtime_main_unused"),
-            }.get(source.name) if source.parent == capture.suite / "fuzz" else None
-            if parser_fuzz is not None:
-                macro, product_source, renamed_main = parser_fuzz
-                defines = [f'-D{macro}="{capture.product / product_source}"']
-                if renamed_main is not None:
-                    defines.append(f"-Dmain={renamed_main}")
-                arguments[:0] = defines
+            arguments[:0] = parser_fuzz_defines(capture, source)
             if (
                 source
                 == capture.suite

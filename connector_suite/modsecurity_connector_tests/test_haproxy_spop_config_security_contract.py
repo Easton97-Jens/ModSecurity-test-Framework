@@ -1,6 +1,6 @@
 """Regression contracts for the SPOP production configuration boundary."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source
 
 import os
 from pathlib import Path
@@ -14,11 +14,11 @@ SOURCE = read_runtime_source(connector_root())
 
 class HaproxySPOPConfigSecurityContractTests(unittest.TestCase):
     def test_fail_mode_is_exact_and_validated_before_configuration_mutation(self):
-        start = SOURCE.index("static int valid_fail_mode(")
+        start = definition_index(SOURCE, "int valid_fail_mode(")
         end = SOURCE.index("static int config_set_scalar_flags(", start)
         helpers = SOURCE[start:end]
         scalar_start = SOURCE.index("static int config_set_scalar_identity(")
-        scalar_end = SOURCE.index("static int config_set(", scalar_start)
+        scalar_end = definition_index(SOURCE, "int config_set(", scalar_start)
         scalar = SOURCE[scalar_start:scalar_end]
         config_start = scalar_end
         config_end = SOURCE.index("static char *trim_in_place(", config_start)
@@ -35,11 +35,11 @@ class HaproxySPOPConfigSecurityContractTests(unittest.TestCase):
         )
 
     def test_response_companion_identity_uses_strict_bounded_decimal_parser(self):
-        parser_start = SOURCE.index("static int parse_bounded_uint_range(")
+        parser_start = definition_index(SOURCE, "int parse_bounded_uint_range(")
         parser_end = SOURCE.index("static int parse_bounded_uint(", parser_start)
         parser = SOURCE[parser_start:parser_end]
         scalar_start = SOURCE.index("static int config_set_scalar_identity(")
-        scalar_end = SOURCE.index("static int config_set(", scalar_start)
+        scalar_end = definition_index(SOURCE, "int config_set(", scalar_start)
         scalar = SOURCE[scalar_start:scalar_end]
 
         self.assertIn("value[0] < '0' || value[0] > '9'", parser)
@@ -63,10 +63,10 @@ class HaproxySPOPConfigSecurityContractTests(unittest.TestCase):
 
     def test_config_loader_rejects_embedded_nul_before_string_validation(self):
         reader_start = SOURCE.index("static int read_config_line(")
-        reader_end = SOURCE.index("static int load_config_file(", reader_start)
+        reader_end = definition_index(SOURCE, "int load_config_file(", reader_start)
         reader = SOURCE[reader_start:reader_end]
         loader_start = reader_end
-        loader_end = SOURCE.index("static int mode_enforces(", loader_start)
+        loader_end = definition_index(SOURCE, "int mode_enforces(", loader_start)
         loader = SOURCE[loader_start:loader_end]
 
         self.assertIn("character == '\\0'", reader)

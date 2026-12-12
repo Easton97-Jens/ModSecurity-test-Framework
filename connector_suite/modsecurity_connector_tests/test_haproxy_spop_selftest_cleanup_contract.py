@@ -1,6 +1,6 @@
 """Compiled regression for SPOP self-test metadata cleanup."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, expand_runtime_text, runtime_unity_includes
 
 from pathlib import Path
 import os
@@ -57,8 +57,8 @@ class HAProxySPOPSelfTestCleanupContractTests(unittest.TestCase):
         self.assertIn("pthread_mutex_lock(&state->decision_log_lock)", source)
         self.assertIn("pthread_mutex_unlock(&state->decision_log_lock)", source)
         self.assertIn("pthread_mutex_destroy(&state->decision_log_lock)", source)
-        decision_start = source.index("static int decision_log_write(")
-        decision_end = source.index("static int production_config_has_safe_peer_limits", decision_start)
+        decision_start = definition_index(source, "int decision_log_write(")
+        decision_end = definition_index(source, "int production_config_has_safe_peer_limits(", decision_start)
         decision_body = source[decision_start:decision_end]
         self.assertLess(
             decision_body.index("pthread_mutex_lock(&state->decision_log_lock)"),
@@ -126,6 +126,8 @@ int main(void) {
                 "__PORT__": (root / "spop-diagnostic-runtime.port").as_posix(),
                 "__LOG__": (root / "self-test.log").as_posix(),
             }
+            harness_source = harness_source.replace(
+                '#include "__SOURCE__"', runtime_unity_includes(SOURCE).rstrip("\n"))
             for marker, value in paths.items():
                 harness_source = harness_source.replace(marker, value)
             harness = root / "cleanup_contract.c"
@@ -219,6 +221,8 @@ int main(void) {
                 "__SELF_TEST__": SELF_TEST.as_posix(),
                 "__ROOT__": (root / "shared-tmp").as_posix(),
             }
+            harness_source = harness_source.replace(
+                '#include "__SOURCE__"', runtime_unity_includes(SOURCE).rstrip("\n"))
             for marker, value in paths.items():
                 harness_source = harness_source.replace(marker, value)
             harness = root / "selftest_ownership_contract.c"
@@ -286,6 +290,8 @@ int main(void) {
                 "__LOG__": log_path.as_posix(),
                 "__LOG_TEXT__": "self-test metadata cleanup FAILED",
             }
+            harness_source = harness_source.replace(
+                '#include "__SOURCE__"', runtime_unity_includes(SOURCE).rstrip("\n"))
             for marker, value in paths.items():
                 harness_source = harness_source.replace(marker, value)
             harness = root / "eisdir_contract.c"

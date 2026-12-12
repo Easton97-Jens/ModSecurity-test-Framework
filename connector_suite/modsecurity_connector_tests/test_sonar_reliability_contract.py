@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source, runtime_unity_includes
 
 import os
 import shutil
@@ -383,8 +383,8 @@ int main(void)
     def test_haproxy_append_bytes_checks_the_source_extent_before_copying(self) -> None:
         source = read_runtime_source(ROOT)
         append_bytes = source[
-            source.index("static int append_bytes")
-            : source.index("static int append_uint32")
+            definition_index(source, "int append_bytes(")
+            : definition_index(source, "int append_uint32(")
         ]
         self.assertIn(
             "const void *data, size_t data_len, size_t len",
@@ -430,7 +430,7 @@ int main(void)
 
     def test_haproxy_accept_loop_retries_only_interrupted_accepts(self) -> None:
         source = read_runtime_source(ROOT)
-        accept_loop_start = source.index("static int accept_loop(")
+        accept_loop_start = definition_index(source, "int accept_loop(")
         accept_loop_end = source.index(
             "\n}\n\nstatic int client_expect_frame", accept_loop_start
         )
@@ -473,7 +473,7 @@ int main(void)
         self.assertNotIn("handled++;", failed_accept)
 
         worker_start = source.index("static int spawn_spop_connection_worker(")
-        worker_end = source.index("\n}\n\nstatic int accept_loop", worker_start)
+        worker_end = definition_index(source, "int accept_loop(", worker_start)
         worker_spawn = source[worker_start:worker_end]
         self.assertIn("if (gate->active >= gate->limit)", worker_spawn)
         self.assertIn(
@@ -487,7 +487,7 @@ int main(void)
         result_handler_start = source.index(
             "static spop_accept_iteration_result process_spop_worker_result"
         )
-        result_handler_end = source.index("\n}\n\nstatic int accept_loop", result_handler_start)
+        result_handler_end = definition_index(source, "int accept_loop(", result_handler_start)
         result_handler = source[result_handler_start:result_handler_end]
         self.assertIn("SPOP_CONNECTION_WORKER_CAPACITY_REJECTED", result_handler)
         self.assertIn("SPOP_CONNECTION_WORKER_STOPPED", result_handler)
@@ -511,9 +511,7 @@ int main(void)
         source = read_runtime_source(ROOT)
         self.assertIn("#define SPOP_LEGACY_TIMEOUT_MS 2000U", source)
         handle_start = source.index("static int handle_connection(")
-        handle_end = source.index(
-            "\n}\n\nstatic int bind_localhost", handle_start
-        )
+        handle_end = definition_index(source, "int bind_localhost(", handle_start)
         handle = source[handle_start:handle_end]
         self.assertIn("unsigned int timeout_ms = peer_timeout_ms;", handle)
         self.assertIn("if (timeout_ms == 0U) {", handle)
@@ -553,7 +551,7 @@ int main(void)
         )
         self.assertNotIn("strtoul", config_branch)
 
-        cache_start = source.index("static int transaction_cache_init")
+        cache_start = definition_index(source, "int transaction_cache_init(")
         cache_end = source.index(
             "static transaction_slot *transaction_slot_find", cache_start
         )
@@ -570,11 +568,11 @@ int main(void)
         source = read_runtime_source(ROOT)
         varint_encoded_length = source[
             source.index("static size_t varint_encoded_length")
-            : source.index("static int append_varint")
+            : definition_index(source, "int append_varint(")
         ]
         append_string = source[
-            source.index("static int append_string")
-            : source.index("static int append_typed_string")
+            definition_index(source, "int append_string(")
+            : definition_index(source, "int append_typed_string(")
         ]
 
         self.assertIn("if (value >= 240U)", varint_encoded_length)
@@ -2005,7 +2003,7 @@ int main(void) {
     test_spop_hanging_transport_stop_is_outer_bounded();
     return 0;
 }
-'''.replace("__RUNTIME_SOURCE__", runtime_source.as_posix()).replace(
+'''.replace('#include "__RUNTIME_SOURCE__"', runtime_unity_includes(runtime_source).rstrip("\n")).replace(
             "__TRANSACTION_STATE_SOURCE__",
             (source_path('common/src/transaction_state.c', root=ROOT)).as_posix(),
         )

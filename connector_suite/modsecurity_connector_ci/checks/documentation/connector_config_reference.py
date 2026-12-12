@@ -9,7 +9,7 @@ kept separate and carry their checked-in example as the source anchor.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import RUNTIME, runtime_file_containing
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, RUNTIME, runtime_file_defining
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -673,11 +673,12 @@ def extract_haproxy(root: Path) -> list[dict[str, Any]]:
                 phase_relevance="Compatibility request path; it is not a native HTX P3/P4 configuration.", security_relevance="Do not promote this historical path as the selected native core.",
                 runtime_effect="Routes to the separate SPOE/SPOP compatibility service.", example_file="examples/haproxy/compatibility-spoe/haproxy-request-only.cfg", description="Compatibility-only SPOE filter.", compatibility_only=True),
     ]
-    # The SPOP runtime may keep its config parser in a private part file.
-    compatibility_path = runtime_file_containing(root / RUNTIME, "static int config_set(")
+    # The SPOP runtime may keep its config parser in a private part or module.
+    # The parser body starts at the first config_set* helper definition.
+    compatibility_path = runtime_file_defining(root / RUNTIME, "int config_set(")
     compatibility_source = compatibility_path.relative_to(root).as_posix()
     compatibility_text = compatibility_path.read_text(encoding="utf-8")
-    parser_body = compatibility_text[compatibility_text.index("static int config_set"):compatibility_text.index("static char *trim_in_place")]
+    parser_body = compatibility_text[definition_index(compatibility_text, "int config_set"):compatibility_text.index("static char *trim_in_place")]
     retired_keys = {"request-body-limit", "response-body-limit", "body-limit-action"}
     rejection = re.search(
         r'if\s*\(strcmp\(key, "request-body-limit"\) == 0\s*\|\|\s*'
