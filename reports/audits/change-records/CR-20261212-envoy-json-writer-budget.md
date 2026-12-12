@@ -18,11 +18,11 @@
 
 The test starts the pinned Envoy host and the native ext_proc service for four isolated exchanges. The private fixture fixes only the service's wall-clock input for deterministic native event hashes. The control measures the maximum original line including LF. Replay sets the configured limit one byte higher, equal to the measured line, and one byte lower.
 
-The accepted and equal-limit runs must produce identical bytes to the control, independently show ModSecurity rule 1100402, complete HTTP/1.1 with status 200 and release the fixture resources. The over-limit run must retain exactly the preceding lines, report the native response-header event size error in Envoy, return HTTP 500 and release its resources after the service's expected fatal exit. The request URI stays below the metadata limit and the native event must show query redaction.
+The accepted and equal-limit runs must produce identical bytes to the control, independently show ModSecurity rule 1100402, complete HTTP/1.1 with status 200 and release the fixture resources. The over-limit run must retain exactly the preceding lines, report the native size error in the service log and the resulting gRPC failure in Envoy, return HTTP 500 and release its resources after the service's expected fatal exit. The request URI stays below the metadata limit and the native event must show query redaction.
 
 ## Commands and results
 
-The focused Python regression suite passes four assertions, including rejection of evidence with the old 4096-byte budget on each replay. A native run measured a 1300-byte response-header event. Configured limits of 1301 and 1300 bytes preserved the full events, and 1299 bytes rejected the event. The separate metadata-truncation probe also passed.
+The focused Python regression suite passes five checks, including rejection of evidence with the old 4096-byte budget on each replay. A native run measured a 1300-byte response-header event. Configured limits of 1301 and 1300 bytes preserved the full events, and 1299 bytes rejected the event. The separate metadata-truncation probe also passed.
 
 ## Integration and remaining checks
 

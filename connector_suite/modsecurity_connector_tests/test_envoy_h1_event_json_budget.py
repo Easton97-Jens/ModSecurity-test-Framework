@@ -19,7 +19,8 @@ def example_samples():
         role: {
             "common.conf": f"max_event_json_bytes={limits[role]}\n".encode(),
             "common.jsonl": prefix if role == "over" else full,
-            "envoy.log": budget.ERROR if role == "over" else b"",
+            "envoy.log": budget.RESPONSE_ERROR if role == "over" else b"",
+            "service.log": budget.SERVICE_ERROR if role == "over" else b"",
         } for role in budget.ROLES
     }
 
@@ -47,6 +48,14 @@ class EnvoyEventJsonBudgetTests(unittest.TestCase):
 
     def test_rejection_requires_the_native_writer_error(self):
         samples = example_samples()
+        samples["over"]["service.log"] = b"unrelated shutdown"
+        with self.assertRaisesRegex(ValueError, "missing native service event-size diagnostic"):
+            budget.validate_size_boundary(samples)
+
+    def test_fatal_service_exit_can_precede_the_grpc_error_trailer(self):
+        samples = example_samples()
+        samples["over"]["envoy.log"] = budget.SERVICE_TERMINATION
+        budget.validate_size_boundary(samples)
         samples["over"]["envoy.log"] = b"unrelated transport reset"
-        with self.assertRaisesRegex(ValueError, "missing independent ext_proc event-size diagnostic"):
+        with self.assertRaisesRegex(ValueError, "Envoy did not observe"):
             budget.validate_size_boundary(samples)

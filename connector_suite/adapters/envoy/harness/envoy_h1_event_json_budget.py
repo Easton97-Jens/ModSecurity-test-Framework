@@ -19,8 +19,14 @@ time_t time(time_t *value) {
 }
 """
 CLOCK_TIMESTAMP = "2025-10-09T08:53:20Z"
-ERROR = b"ext_proc request rejected: process response headers: Common response headers: Event JSON is too large"
-SAMPLE_FILES = (*event.FILES, "envoy.log")
+SERVICE_ERROR = b"envoy_ext_proc: unrecoverable ext_proc transaction cleanup: Common runtime finish: Event JSON is too large"
+GRPC_ERROR = b"Received gRPC error on stream: "
+RESPONSE_ERROR = (
+    GRPC_ERROR + b"3, message ext_proc request rejected: process response headers: "
+    b"Common response headers: Event JSON is too large"
+)
+SERVICE_TERMINATION = GRPC_ERROR + b"13, message upstream_reset_after_response_started{connection_termination}"
+SAMPLE_FILES = (*event.FILES, "envoy.log", "service.log")
 FILES = ("clock.c", *(f"{role}-{leaf}" for role in ROLES for leaf in SAMPLE_FILES))
 
 
@@ -64,8 +70,13 @@ def validate_size_boundary(samples):
                    "the first excess byte must belong to a real response-header event before commit")
     native.require(samples["over"]["common.jsonl"] == b"".join(records[:offending]),
                    "oversized event was written, or the real writer did not reach the calibrated event")
-    native.require(samples["over"]["envoy.log"].count(ERROR) == 1,
-                   "missing independent ext_proc event-size diagnostic on the failing stream")
+    failure = samples["over"]
+    native.require(failure["service.log"].count(SERVICE_ERROR) == 1,
+                   "missing native service event-size diagnostic on the failing stream")
+    envoy_log = failure["envoy.log"]
+    native.require(envoy_log.count(GRPC_ERROR) == 1
+                   and (RESPONSE_ERROR in envoy_log or SERVICE_TERMINATION in envoy_log),
+                   "Envoy did not observe the response-header error or fatal service exit")
     return limits
 
 
