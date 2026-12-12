@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9364,
+  "on_demand_definition_count": 9367,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5793,10 +5793,11 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_full_matrix_cache_owner_root.FullMatrixCacheOwnerRootTest.test_cache_backed_refreshes_receive_one_narrow_explicit_owner_root",
         "modsecurity_connector_tests.test_full_matrix_cache_owner_root.FullMatrixCacheOwnerRootTest.test_outside_connector_cache_build_is_rejected_before_make",
+        "modsecurity_connector_tests.test_full_matrix_cache_owner_root.FullMatrixCacheOwnerRootTest.test_matrix_crs_handoff_survives_snapshot_and_rejects_foreign_or_linked_roots",
         "modsecurity_connector_tests.test_full_matrix_cache_owner_root.FullMatrixCacheOwnerRootTest.test_direct_runtime_matrix_consumes_snapshot_owner_roots"
       ],
       "source": "tests/test_full_matrix_cache_owner_root.py",
-      "source_sha256": "d625e62586ddc05db9a2d411605f22061a27a57f32b9c2e0340e5b7e08a5f51b"
+      "source_sha256": "81f3180b9b9eb460e91bff6fbb3c9a44e8d22c718fb9cafe4e3c7533202c8c69"
     },
     {
       "contains_selected_definitions": [],
@@ -5820,6 +5821,8 @@
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_lock_reuse_control_does_not_retry_a_job_timeout_as_lock_contention",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_lock_reuse_control_retries_only_observed_lock_contention",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_explicit_cap_runs_all_planned_jobs_without_exceeding_the_cap",
+        "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_crs_batch_replaces_cached_source_and_hands_it_to_each_job",
+        "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_failed_crs_fetch_blocks_before_host_dispatch",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_mrts_preparation_failure_blocks_before_host_dispatch",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_parallel_scheduler_refills_a_freed_slot_before_a_slow_sibling_exits",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_refill_barrier_rejects_missing_queued_start_and_cleans_activity",
@@ -5832,7 +5835,7 @@
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_invalid_parallel_cap_stops_before_any_make_invocation"
       ],
       "source": "tests/test_full_matrix_parallel_scheduler.py",
-      "source_sha256": "0fc25b4df36dd33c8fc04fabfaecc96c8dddcd07c119e00fe048d2148e834046"
+      "source_sha256": "cc57cfbfab34e79a75fd256d02fc36fc05496b09852beb412ea13557d87140b5"
     },
     {
       "contains_selected_definitions": [],
