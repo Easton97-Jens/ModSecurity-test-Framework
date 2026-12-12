@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "772cc80c765bd7a473754d5b3bce0525bb136df368cb3c52272d166d558a37da",
+  "inventory_sha256": "3d971e49b89b48a374c495c65aac536b3b6baea24dcca8ad035292a6b8ebb01c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9354,
+  "on_demand_definition_count": 9356,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14482,10 +14482,12 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.ConfigtestExitSchemaTests.test_exec_error_and_timeout_are_structurally_valid_failure_receipts",
         "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.ConfigtestExitSchemaTests.test_signed_failure_exit_never_satisfies_required_config_rejection",
-        "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.ConfigtestExitSchemaTests.test_expected_exit_and_bounded_integer_constraints_remain_strict"
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.ConfigtestExitSchemaTests.test_expected_exit_and_bounded_integer_constraints_remain_strict",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.EnvoyConfigtestExitTests.test_explicit_envoy_configuration_case_leaves_nginx_exit_one",
+        "modsecurity_test_framework.selftests.no_crs.test_configtest_exit_schema.EnvoyConfigtestExitTests.test_rejection_proof_requires_safe_control_process_exit_and_closed_listener"
       ],
       "source": "framework/tests/no_crs/test_configtest_exit_schema.py",
-      "source_sha256": "f294f500d98548b21fa669f3a74cb9aa116c1400bdba0856985be117f01dabf4"
+      "source_sha256": "2bdd41d2b40477b1e9158eecdf84f7eaafb07cc266dc79844b40efd9344a9c33"
     },
     {
       "contains_selected_definitions": [],
