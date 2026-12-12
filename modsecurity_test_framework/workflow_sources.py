@@ -21,6 +21,7 @@ from .sonar_diagnostics_contract import ACTION_PATH as SONAR_ACTION_PATH, scanne
 
 
 OWNER = "Easton97-Jens/ModSecurity-test-Framework/"
+PRIVATE_SONAR_CONTRACT_ERROR = "private Sonar call differs from its frozen complete contract"
 ACTION = re.compile(
     re.escape(OWNER)
     + r"(?P<path>\.github/actions/(?:connector-ci/[a-z0-9-]+/[a-z0-9-]+|connector-context))"
@@ -591,15 +592,15 @@ def _validate_private_sonar_step(step, lines, uses, jobkey, workflow_name):
     if isinstance(value, list) and len(value) == 1:
         value = value[0]
     if workflow_name != "sonarqube.yml" or jobkey.value != "analysis":
-        raise WorkflowSourceError("private Sonar call differs from its frozen complete contract")
+        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR)
     try:
         # The contract admits the current and, during a pin transition, the
         # previous reviewed revision; every other mapping stays exact.
         expected = scanner_step("parent", reference=uses)
     except ValueError as error:
-        raise WorkflowSourceError("private Sonar call differs from its frozen complete contract") from error
+        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR) from error
     if value != expected:
-        raise WorkflowSourceError("private Sonar call differs from its frozen complete contract")
+        raise WorkflowSourceError(PRIVATE_SONAR_CONTRACT_ERROR)
 
 
 def _job_output_edit(job, step, lines, outputs):
