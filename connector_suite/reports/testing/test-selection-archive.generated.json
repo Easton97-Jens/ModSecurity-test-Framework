@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "67b5ea6150959bfd26ff126b17ec279af3f68ea54a51af2a8fd1b385a3f1e3ac",
+  "inventory_sha256": "f0ae23ce12103d38d1a766f6e36fd256e4bcd5088cb2f3300c062566891dd1cd",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2167,7 +2167,7 @@
         "connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace.NamespaceIntegrationTest.test_sigkill_of_unprivileged_supervisor_does_not_leak_private_tmpfs"
       ],
       "source": "connectors/lighttpd/tests/test_no_crs_fixture_namespace.py",
-      "source_sha256": "ae2df25ab7d5e70822d60ba4875bfa943c9458b6faf75f0645b6146fc6ca981e"
+      "source_sha256": "4b9d777223a24a15f2922e3f9f618939c98a40d0b1a84488150055caf01be3fd"
     },
     {
       "contains_selected_definitions": [],
@@ -13038,7 +13038,7 @@
         "modsecurity_connector_tests.test_trusted_lighttpd_namespace_dispatch_workflow.TrustedLighttpdNamespaceDispatchWorkflowTest.test_representative_boundary_mutations_fail_closed"
       ],
       "source": "tests/test_trusted_lighttpd_namespace_dispatch_workflow.py",
-      "source_sha256": "8db8e2eec1ca15de947e16eaa2300b9ef1fc02525e0a379504e55a6fcd479e73"
+      "source_sha256": "1750cf9cc072d1b4150e5ba3c73d5a4eabb45cba1b66f83b880864d2e4622250"
     },
     {
       "contains_selected_definitions": [],
