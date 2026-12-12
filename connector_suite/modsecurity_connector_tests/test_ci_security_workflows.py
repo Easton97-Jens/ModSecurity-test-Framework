@@ -96,7 +96,12 @@ READONLY_SUBMODULE_WRITE_ROOT = "$RUNNER_TEMP/modsecurity-readonly-validation.XX
 READONLY_SUBMODULE_EXTERNAL_ROOT = "$VALIDATION_WRITE_ROOT/external"
 READONLY_SUBMODULE_NAMESPACE_CALL = " ".join(
     (
-        "sudo -n python3 ci/tools/run-readonly-submodule-validation-namespace.py",
+        "sudo -n python3 -I ci/run-trusted-framework.py --tool readonly-namespace",
+        '--connector-root "$GITHUB_WORKSPACE"',
+        '--connector-revision "$EXPECTED_PARENT_HEAD"',
+        '--source-reader-uid "$(id -u)"',
+        '--source-reader-gid "$(id -g)"',
+        "--trusted-framework-object --",
         '--source-root "$GITHUB_WORKSPACE"',
         '--framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"',
         '--write-root "$VALIDATION_WRITE_ROOT"',
@@ -3114,7 +3119,8 @@ jobs:
                     "  chown|chmod) exit 0 ;;",
                     '  rmdir) shift; exec /usr/bin/rmdir "$@" ;;',
                     "  python3)",
-                    '    test "$2" = ci/tools/run-readonly-submodule-validation-namespace.py',
+                    '    test "$3" = ci/run-trusted-framework.py',
+                    '    test "$5" = readonly-namespace',
                     '    printf \'%s\\n\' "$MOCK_NAMESPACE_STDOUT"',
                     '    printf \'%s\\n\' "namespace-stderr-diagnostic" >&2',
                     '    exit "$MOCK_NAMESPACE_STATUS" ;;',
@@ -3564,8 +3570,8 @@ namespace_status=0
 
         validator_mutations = {
             "namespace helper removed": (
-                "run-readonly-submodule-validation-namespace.py",
-                "run-readonly-submodule-validation-namespace.removed.py",
+                "--tool readonly-namespace",
+                "--tool readonly-namespace-bypassed",
             ),
             "namespace helper loses the physical guard root": (
                 '--write-root "$VALIDATION_WRITE_ROOT"',
