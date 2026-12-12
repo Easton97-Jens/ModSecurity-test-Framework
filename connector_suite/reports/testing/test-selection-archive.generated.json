@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "53ce4a59336cb21591189f2d8db5bdde85dd1b591c845272a21356665b944b66",
+  "inventory_sha256": "0237db2082cf6ba7f9297c5a4ec5c84fcc1471bddd0cd212041c31cfdb119aad",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -13003,7 +13003,7 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.NativeCanonicalRunIdentityTest.test_operator_run_id_is_passed_only_for_canonical_native_execution"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "db1bf60eed940ca49be14b6d81d67f49c69b48c0aaa75b26bfc9883f582917cc"
+      "source_sha256": "fab02b9c0e6134f9e135afa065473bee542646d98b968b31720cfa3ad8fbf285"
     },
     {
       "contains_selected_definitions": [],

@@ -64,6 +64,87 @@ def short_socket_temporary_directory() -> tempfile.TemporaryDirectory:
     raise RuntimeError("no writable short temporary directory is available for AF_UNIX tests")
 
 
+def assert_native_hostruntime_shared_contract(test: unittest.TestCase, receipt: dict, starts: dict) -> None:
+    """Exercise the actual producer shape through the closed shared collector contract."""
+    from modsecurity_connector_ci.runtime.lifecycle import traefik_hostruntime as contract
+
+    terminal = json.loads(json.dumps(receipt))
+    terminal["process_terminal_receipts"] = {}
+    for role, name in (("traefik", "traefik"), ("engine", "engine")):
+        start = starts[role]
+        terminal["process_terminal_receipts"][name] = {
+            "start": json.loads(json.dumps(start)), "pid": start["pid"],
+            "identity_verified": True, "premature_exit": False, "termination_requested": True,
+            "timed_out": False, "forced_kill": False, "wait_completed": True, "returncode": 0,
+            "stop_method": "SIGTERM", "identity_absent_after_wait": True, "verified": True,
+        }
+    terminal["result"] = {"host_outcome_events": 5, "client_observations_verified": True}
+    terminal["cleanup"] = dict.fromkeys(("processes", "upstream_thread", "socket", "workspaces", "verified"), True)
+    terminal["evidence"] = dict.fromkeys(contract.HOSTRUNTIME_EVIDENCE_FIELDS, True)
+    expected = {
+        "schema_version": 1, "run_id": "native-current", "source_revision": "a" * 40,
+        "framework_revision": "b" * 40, "host_profile": "native-middleware",
+        "selection_profile": "traefik_native_h1_v1", "artifact_profile": "full_lifecycle",
+        "phase4_mode": "safe", "transport_protocol": "http1",
+        "integration_mode": "native-traefik-middleware",
+    }
+    source = {"hostruntime_evidence": terminal["evidence"], "hostruntime_observations": terminal}
+    untouched = json.loads(json.dumps(source))
+    retained = contract.validate_hostruntime_source(source, expected)
+    test.assertEqual(source, untouched)
+    test.assertEqual(retained["hostruntime_observations"]["process"]["host"],
+                     {"pid": 123, "observed_alive": True})
+    test.assertNotIn("process_terminal_receipts", retained["hostruntime_observations"])
+    test.assertNotIn("native_config_snapshot", retained["hostruntime_observations"]["config"])
+    sigterm = json.loads(json.dumps(source))
+    sigterm["hostruntime_observations"]["process_terminal_receipts"]["traefik"]["returncode"] = -15
+    test.assertTrue(contract.validate_hostruntime_source(sigterm, expected)["hostruntime_evidence"]["cleanup_verified"])
+    mutations = (
+        (("unexpected",), True),
+        (("process", "host", "unexpected"), True),
+        (("process", "host", "run_id"), "foreign-run"),
+        (("process", "engine", "source_revision"), "c" * 40),
+        (("process", "host", "framework_revision"), "c" * 40),
+        (("process", "host", "pid"), True),
+        (("process", "host", "process_identity", "inode"), True),
+        (("process", "host", "observed_start_ns"), 99),
+        (("process", "engine", "pid"), 123),
+        (("config", "unexpected"), True),
+        (("config", "native_config_snapshot", "path"), "relative/native-config-snapshot.json"),
+        (("config", "native_config_snapshot", "path"), "/private/../native-config-snapshot.json"),
+        (("config", "native_config_snapshot", "path"), "/private/native-config-snapshot.json\x00"),
+        (("config", "native_config_snapshot", "sha256"), "bad"),
+        (("process_terminal_receipts", "engine", "unexpected"), True),
+        (("process_terminal_receipts", "engine", "pid"), 999),
+        (("process_terminal_receipts", "engine", "start", "run_id"), "foreign-run"),
+        (("process_terminal_receipts", "traefik", "forced_kill"), True),
+        (("process_terminal_receipts", "traefik", "timed_out"), True),
+        (("process_terminal_receipts", "traefik", "premature_exit"), True),
+        (("process_terminal_receipts", "traefik", "wait_completed"), False),
+        (("process_terminal_receipts", "traefik", "identity_absent_after_wait"), False),
+        (("process_terminal_receipts", "engine", "returncode"), True),
+        (("process_terminal_receipts", "engine", "returncode"), 1),
+        (("cleanup", "processes"), False),
+    )
+    for path, value in mutations:
+        mutated = json.loads(json.dumps(source))
+        cursor = mutated["hostruntime_observations"]
+        for key in path[:-1]:
+            cursor = cursor[key]
+        cursor[path[-1]] = value
+        with test.subTest(path=path), test.assertRaises(ValueError):
+            contract.validate_hostruntime_source(mutated, expected)
+    for path in (("process", "host", "process_identity", "device"),
+                 ("process_terminal_receipts", "engine", "verified")):
+        mutated = json.loads(json.dumps(source))
+        cursor = mutated["hostruntime_observations"]
+        for key in path[:-1]:
+            cursor = cursor[key]
+        cursor.pop(path[-1])
+        with test.subTest(missing=path), test.assertRaises(ValueError):
+            contract.validate_hostruntime_source(mutated, expected)
+
+
 class TraefikNativeLocalPluginTest(unittest.TestCase):
     def test_constructor_selection_is_bound_and_inherited_context_is_removed(self):
         inputs = SimpleNamespace(run_id="canonical.with-dots", runtime_root=Path("/unused"))
@@ -470,8 +551,16 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     Path(context["paths"][role]).write_text(text, encoding="utf-8")
                 snapshot = runner.capture_native_config_snapshot(inputs, artifacts, setup)
                 runner.verify_native_config_snapshot(inputs, artifacts, setup, snapshot)
-            process = SimpleNamespace(poll=lambda: None, pid=123)
-            processes = runner.NativeProcesses(traefik=process, engine=process, readiness_verified=True)
+            host = SimpleNamespace(poll=lambda: None, pid=123)
+            engine = SimpleNamespace(poll=lambda: None, pid=124)
+            processes = runner.NativeProcesses(traefik=host, engine=engine, readiness_verified=True)
+            def started(pid):
+                return {"pid": pid, "observed_alive": True,
+                        "process_identity": {"pid": pid, "device": 87, "inode": pid + 1000, "created_ns": 100},
+                        "observed_start_ns": 101, "run_id": environment["NO_CRS_RUN_ID"],
+                        "source_revision": environment["CONNECTOR_REVISION"],
+                        "framework_revision": environment["FRAMEWORK_REVISION"]}
+            processes.starts = {"traefik": started(123), "engine": started(124)}
             observation = SimpleNamespace(plugin_loaded=True, upstream_requests=3,
                                           request_body_bytes=32, response_chunks=6)
             with mock.patch.dict(os.environ, environment, clear=True):
@@ -488,6 +577,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             self.assertFalse(snapshot["config_loaded_attested"])
             self.assertFalse(receipt["evidence"]["cleanup_verified"])
             self.assertFalse(receipt["evidence"]["result_verified"])
+            assert_native_hostruntime_shared_contract(self, receipt, processes.starts)
             for key, value in (("NO_CRS_RUN_ID", "foreign-run"),
                                ("FRAMEWORK_REVISION", ""),
                                ("CONNECTOR_REVISION", "invalid"),
