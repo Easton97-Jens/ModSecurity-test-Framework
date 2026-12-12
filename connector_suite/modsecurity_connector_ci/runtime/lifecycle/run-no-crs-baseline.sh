@@ -1370,10 +1370,15 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ] && [ "$stage_rc" -eq 0 ]; the
 fi
 
 envoy_protocol_results=
+envoy_configtest_stage_identity=
 if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE" = envoy:full_lifecycle:ext_proc ] &&
     [ "$cleanup_status" = passed ] &&
     [ -x "$host_binary" ] && [ -x "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" ]; then
     envoy_protocol_root=$RAW_DIR/envoy-protocol
+    envoy_configtest_stage_identity=$RAW_DIR/envoy-configtest-stage.log
+    sha256sum -- "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" "$host_binary" \
+        "$CONNECTOR_ROOT/connectors/envoy/config/envoy-ext-proc-service.json" "$NO_CRS_RULES_FILE" \
+        | cut -d " " -f 1 > "$envoy_configtest_stage_identity"
     parent_revision=$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)
     framework_revision=$(git -C "$FRAMEWORK_ROOT" rev-parse HEAD)
     "$PYTHON" -P "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-envoy-protocol-cases.py" \
@@ -1402,7 +1407,8 @@ set -- \
     --started-at "$started_at" \
     --ended-at "$ended_at"
 if [ -n "$envoy_protocol_results" ]; then
-    set -- "$@" --source-results-jsonl "$envoy_protocol_results"
+    set -- "$@" --source-results-jsonl "$envoy_protocol_results" \
+        --source-log "envoy-configtest-stage=$envoy_configtest_stage_identity"
 fi
 if [ "$five_connector_profile_enabled" -eq 1 ]; then
     set -- "$@" --source-log "five_connector_profile_receipt=$FIVE_CONNECTOR_PROFILE_RECEIPT"
