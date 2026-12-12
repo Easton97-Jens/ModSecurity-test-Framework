@@ -139,6 +139,7 @@ run root `fw-f1-stale-paths-20261211` outside the repository. The Parent was
 | Pinned Ruff 0.17.4 `check --select F821,F823 .` | 0 | No finding | Run log |
 | `check-unused-imports.py --update`, then the check | 0 | 1,591 recorded, none new | Run log |
 | `make check-documentation` | 0 | Passed | Run log |
+| The 13 modules again after merging Framework `master` `cdb7c6bf`, with Parent `master` `57f5d626` | 0 for 8, 1 for 5 | Same result as before the merge | `logs/after-merge/` |
 | `tests.security_regression.test_ci_root_bootstrap_hardening` (reads the Envoy launcher), on this change and on base `c6f4ad2e` | 1 | 24 tests; the same 3 failures on both sides | Run log |
 | `test_traefik_i12_native_acceptance`, on this change and on base `c6f4ad2e` | 1 | 62 tests; the same 1 failure and 6 errors on both sides (for example `AF_UNIX path too long`). A first run on a fresh storage root added one error: the test creates `go-cache` without its parent directory. | Run log |
 | Sonar `analyze secrets` on the diff | 0 | No secret | Run log |

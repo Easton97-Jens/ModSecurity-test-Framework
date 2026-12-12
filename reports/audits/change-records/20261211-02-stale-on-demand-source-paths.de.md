@@ -143,6 +143,7 @@ war `master` `981db339` mit diesem Framework als verschachteltem Checkout.
 | Gepinntes Ruff 0.17.4 `check --select F821,F823 .` | 0 | Kein Befund | Laufprotokoll |
 | `check-unused-imports.py --update`, dann die Prüfung | 0 | 1.591 erfasst, keiner neu | Laufprotokoll |
 | `make check-documentation` | 0 | Bestanden | Laufprotokoll |
+| Die 13 Module erneut nach dem Merge von Framework-`master` `cdb7c6bf`, mit Parent-`master` `57f5d626` | 0 bei 8, 1 bei 5 | Gleiches Ergebnis wie vor dem Merge | `logs/after-merge/` |
 | `tests.security_regression.test_ci_root_bootstrap_hardening` (liest den Envoy-Launcher), auf dieser Änderung und auf Basis `c6f4ad2e` | 1 | 24 Tests; auf beiden Seiten dieselben 3 Fehlschläge | Laufprotokoll |
 | `test_traefik_i12_native_acceptance`, auf dieser Änderung und auf Basis `c6f4ad2e` | 1 | 62 Tests; auf beiden Seiten derselbe 1 Fehlschlag und dieselben 6 Fehler (etwa `AF_UNIX path too long`). Ein erster Lauf auf frischer Speicherwurzel hatte einen Fehler mehr: Der Test legt `go-cache` ohne sein Elternverzeichnis an. | Laufprotokoll |
 | Sonar `analyze secrets` auf dem Diff | 0 | Kein Secret | Laufprotokoll |
