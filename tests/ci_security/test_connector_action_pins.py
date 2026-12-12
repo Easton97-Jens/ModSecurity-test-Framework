@@ -23,7 +23,9 @@ NO_CRS_AMENDED = (
 MATRIX_AMENDED = (
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
 )
-LIGHTTPD_NAMESPACE_AMENDED = ".github/workflows/connector-trusted-lighttpd-namespace.yml"
+LIGHTTPD_NAMESPACE_AMENDED = (
+    ".github/workflows/connector-trusted-lighttpd-namespace.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):
