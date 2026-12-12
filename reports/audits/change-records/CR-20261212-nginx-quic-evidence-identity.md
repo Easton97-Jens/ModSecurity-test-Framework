@@ -14,9 +14,9 @@
 
 On the integrated Parent `dae4edfa` and pinned Framework `b24dbe79`, the native driver produced eight successful H3 operations. The canonical reader rejected their case records. The projection had copied the NGINX event's process-local `nginx-<number>` into the QUIC connection identifier field.
 
-## Implementation decision and rationale
+## Affected components and security boundaries
 
-For verified NGINX QUIC evidence, leave the optional canonical field empty when its source is the NGINX host number. The retained native events still hold the original number. The validated packet bundle supplies the hashed QUIC metadata. The independent identifier checks continue to reject raw QUIC identifiers.
+The Framework case projection and original packet receipt share the same validator boundary. Native packet data contributes only its verified metadata.
 
 ## Acceptance criteria
 
@@ -24,11 +24,19 @@ For verified NGINX QUIC evidence, leave the optional canonical field empty when 
 - Retain the original native event bytes and the hashed packet evidence.
 - Keep the fallback, selection and evidence-mutation controls.
 
-## Changed files
+## Alternatives considered
+
+The packet reader already verifies hashed identifiers. Retaining those original hashes avoids adding a new derived connection identity.
+
+## Implementation decision
+
+For verified NGINX QUIC evidence, leave the optional canonical field empty when its source is the NGINX host number. The retained native events still hold the original number. The validated packet bundle supplies the hashed QUIC metadata. The independent identifier checks continue to reject raw QUIC identifiers.
+
+## Changed files and tests
 
 Canonical No-CRS reader, NGINX protocol fixtures, inventory bindings and the generated specialist archive.
 
-## Commands executed
+## Commands and results
 
 Reopened all eight original H3 bundles with the development reader. The focused suite exercised 51 tests. One Make fixture exceeded the existing 30-second limit during that run and passed in a separate repeat within the same limit. Inventory and archive generation and their `--check` runs passed.
 
@@ -36,21 +44,19 @@ Reopened all eight original H3 bundles with the development reader. The focused 
 
 The canonical field accepts the existing QUIC identifier format. The projection avoids attributing an NGINX process-local number to QUIC.
 
-## Runtime evidence
+## Documentation and runtime evidence
 
 The original interface and packet evidence is from the exact published Parent and pinned Framework. The development readback records all eight projected cases. It does not update the original result or its acceptance status.
 
-## Known limitations
+## Checks not run
+
+A fresh integrated-pair H3 run requires the official pin. The proposed reader was verified against the retained source-matched originals.
+
+## Limitations and residual risk
 
 The current canonical executor covers eight of the 17 H3-specific catalogue cases. The extended preparation bundles retain separate admission and validation.
 
-## Remaining risks
-
 Exact CI, a Framework integration, the separate Parent pin and a fresh canonical H3 run are required for an official result.
-
-## Checks not run and rationale
-
-A fresh integrated-pair H3 run requires the official pin. The proposed reader was verified against the retained source-matched originals.
 
 ## Final diff and review status
 

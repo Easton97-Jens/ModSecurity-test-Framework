@@ -14,9 +14,9 @@
 
 Auf integriertem Parent `dae4edfa` und Framework-Pin `b24dbe79` erzeugte der native Runner acht erfolgreiche H3-Ausführungen. Der kanonische Leser verwarf ihre Fallzeilen. Die Projektion übernahm die prozesslokale NGINX-Nummer `nginx-<number>` aus dem nativen Ereignis in das Feld für die QUIC-Verbindungskennung.
 
-## Implementierungsentscheidung und Begründung
+## Betroffene Komponenten und Sicherheitsgrenzen
 
-Bei verifizierter NGINX-QUIC-Evidenz bleibt das optionale kanonische Feld leer, wenn sein Ursprung die NGINX-Hostnummer ist. Die behaltenen nativen Ereignisse enthalten die ursprüngliche Nummer. Das validierte Paketbündel liefert gehashte QUIC-Metadaten. Die unabhängigen Kennungsprüfungen verwerfen weiterhin rohe QUIC-Kennungen.
+Die Framework-Fallprojektion verwendet die belegten originalen Paketmetadaten. Die Prüfung umfasst die Verbindung zwischen Originalbeleg und Fallzeile.
 
 ## Akzeptanzkriterien
 
@@ -24,33 +24,39 @@ Bei verifizierter NGINX-QUIC-Evidenz bleibt das optionale kanonische Feld leer, 
 - Native Originalereignisse und gehashte Paketbelege erhalten.
 - Negativkontrollen zu Fallback, Auswahl und Belegänderungen erhalten.
 
-## Geänderte Dateien
+## Untersuchte Alternativen
+
+Der Paketleser prüft bereits gehashte Kennungen. Diese Originalwerte genügen für die bestehende QUIC-Evidenz.
+
+## Implementierungsentscheidung
+
+Bei verifizierter NGINX-QUIC-Evidenz bleibt das optionale kanonische Feld leer, wenn sein Ursprung die NGINX-Hostnummer ist. Die behaltenen nativen Ereignisse enthalten die ursprüngliche Nummer. Das validierte Paketbündel liefert gehashte QUIC-Metadaten. Die unabhängigen Kennungsprüfungen verwerfen weiterhin rohe QUIC-Kennungen.
+
+## Geänderte Dateien und Tests
 
 Kanonischer No-CRS-Leser, NGINX-Protokoll-Fixtures, Inventarbindungen und generiertes Spezialtestarchiv.
 
-## Ausgeführte Befehle
+## Befehle und Ergebnisse
 
 Alle acht H3-Originale wurden mit dem Entwicklungsleser erneut geprüft. Die fokussierte Suite führte 51 Tests aus. Eine Make-Fixture erreichte dabei das bestehende Limit von 30 Sekunden und bestand bei der gezielten Wiederholung innerhalb desselben Limits. Inventar- und Archivgeneratoren sowie ihre `--check`-Aufrufe bestanden.
 
-## Security-Auswirkung
+## Sicherheitsauswirkung
 
 Das kanonische Feld verwendet das bestehende Format für QUIC-Kennungen. Die Projektion behandelt die prozesslokale NGINX-Nummer als Hostmetadatum.
 
-## Runtime-Evidence
+## Dokumentation und Runtime-Evidenz
 
 Client-, Host- und Paketoriginale stammen vom exakten veröffentlichten Parent mit gepinntem Framework. Der Entwicklungsleser bestätigt acht projizierte Fallzeilen. Das ursprüngliche Paket und sein Abnahmestatus bleiben erhalten.
 
-## Bekannte Einschränkungen
+## Nicht ausgeführte Prüfungen
+
+Ein H3-Vollauf auf dem final integrierten Paar benötigt den offiziellen Pin. Der vorgeschlagene Leser wurde anhand der vorhandenen quellgebundenen Originale geprüft.
+
+## Einschränkungen und Restrisiko
 
 Der aktuelle kanonische Runner deckt acht der 17 H3-spezifischen Katalogfälle ab. Die Prüfungen der erweiterten Vorbereitungsbelege folgen ihrem eigenen Vertrag.
 
-## Verbleibende Risiken
-
 Für das offizielle Ergebnis stehen exakte CI, Framework-Integration, der separate Parent-Pin und ein frischer kanonischer H3-Lauf aus.
-
-## Nicht ausgeführte Prüfungen mit Begründung
-
-Ein H3-Vollauf auf dem final integrierten Paar benötigt den offiziellen Pin. Der vorgeschlagene Leser wurde anhand der vorhandenen quellgebundenen Originale geprüft.
 
 ## Finaler Diff- und Review-Status
 
