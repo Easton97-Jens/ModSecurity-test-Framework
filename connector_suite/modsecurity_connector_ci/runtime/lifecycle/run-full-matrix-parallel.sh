@@ -552,24 +552,6 @@ prepare_batch() {
     batch_root="$MATRIX_ROOT/$test_variant/$mrts_variant/_batch"
     assert_safe_runtime_path "$batch_root" "matrix batch root" || return 77
     mkdir -p "$batch_root"
-    if [ "$mrts_variant" = "with-mrts" ]; then
-        echo "full-matrix-parallel: preparing MRTS for $test_variant/$mrts_variant"
-        env \
-            FRAMEWORK_ROOT="$FRAMEWORK_ROOT" \
-            CONNECTOR_ROOT="$CONNECTOR_ROOT" \
-            SOURCE_ROOT="$SOURCE_ROOT" \
-            BUILD_ROOT="$SHARED_BUILD_ROOT" \
-            MRTS_BUILD_ROOT="$MRTS_BUILD_ROOT" \
-            TMP_ROOT="$SHARED_BUILD_ROOT/tmp" \
-            LOG_ROOT="$SHARED_BUILD_ROOT/logs" \
-            MODSECURITY_TEST_VARIANT="$test_variant" \
-            MODSECURITY_MRTS_VARIANT="$mrts_variant" \
-            MODSECURITY_MRTS_PREPARED=0 \
-            PYTHONDONTWRITEBYTECODE="$PYTHONDONTWRITEBYTECODE" \
-            sh -eu -c '. "$FRAMEWORK_ROOT/ci/lib/common.sh"; . "$FRAMEWORK_ROOT/ci/lib/mrts-common.sh"; prepare_mrts_runtime_variant' \
-            > "$batch_root/mrts-prepare.log" 2>&1 || \
-            echo "full-matrix-parallel: MRTS prepare failed for $test_variant/$mrts_variant; jobs will block using prepared-mode checks"
-    fi
     if [ "$test_variant" = "with-crs" ]; then
         echo "full-matrix-parallel: fetching CRS source for $test_variant/$mrts_variant"
         env \
@@ -585,6 +567,21 @@ prepare_batch() {
             echo "full-matrix-parallel: CRS fetch failed for $test_variant/$mrts_variant; jobs may block"
     fi
     return 0
+}
+
+prepare_job_mrts() {
+    env \
+        BUILD_ROOT="$job_build_root" \
+        MRTS_BUILD_ROOT="$job_mrts_build_root" \
+        MRTS_PACKAGE_ROOT="$job_mrts_package_root" \
+        TMP_ROOT="$job_tmp_root" \
+        LOG_ROOT="$job_log_root" \
+        MODSECURITY_TEST_VARIANT="$test_variant" \
+        MODSECURITY_MRTS_VARIANT=with-mrts \
+        MODSECURITY_MRTS_PREPARED=0 \
+        MRTS_PACKAGE_READY=0 MRTS_RUNTIME_READY=0 \
+        sh -eu -c '. "$FRAMEWORK_ROOT/ci/lib/common.sh"; . "$FRAMEWORK_ROOT/ci/lib/mrts-common.sh"; prepare_mrts_runtime_variant' \
+        > "$job_log_root/mrts-prepare.log" 2>&1
 }
 
 run_job() {
@@ -620,9 +617,20 @@ run_job() {
     started_epoch=$(date +%s)
     started_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
     prepared_flag=0
+    prepare_rc=0
     job_refresh=0
+    job_mrts_build_root=$MRTS_BUILD_ROOT
+    job_mrts_package_root=
     if [ "$mrts_variant" = "with-mrts" ]; then
-        prepared_flag=1
+        # Verification uses the connector job's build root. Prepare the package
+        # there after initializing that root, then hand the exact path to make.
+        job_mrts_build_root="$job_build_root/mrts"
+        job_mrts_package_root="$job_mrts_build_root/package"
+        if prepare_job_mrts; then
+            prepared_flag=1
+        else
+            prepare_rc=$?
+        fi
     fi
     if ! shared_connector_ready "$connector"; then
         job_refresh=1
@@ -633,15 +641,15 @@ run_job() {
     export RUNTIME_COMPONENTS_PREPARED_ONLY
     write_job_build_manifest "$build_manifest" "$connector"
 
-    common_env="FRAMEWORK_ROOT=$FRAMEWORK_ROOT CONNECTOR_ROOT=$CONNECTOR_ROOT SOURCE_ROOT=$SOURCE_ROOT BUILD_ROOT=$job_build_root MRTS_BUILD_ROOT=$MRTS_BUILD_ROOT TMP_ROOT=$job_tmp_root LOG_ROOT=$job_log_root RESULTS_DIR=$results_dir CONNECTOR_COMPONENT_CACHE=$CONNECTOR_COMPONENT_CACHE MODSECURITY_TEST_VARIANT=$test_variant MODSECURITY_MRTS_VARIANT=$mrts_variant MODSECURITY_MRTS_PREPARED=$prepared_flag FORCE_ALL_CASES=$FORCE_ALL_CASES PYTHONDONTWRITEBYTECODE=$PYTHONDONTWRITEBYTECODE PORT=$port PORT_SEARCH_LIMIT=$FULL_MATRIX_PORT_SPAN PORT_RETRY_LIMIT=1 REFRESH=$job_refresh AUTO_REFRESH_STALE_BUILD=0 CRS_RUNTIME_DIR=$job_build_root/crs MRTS_LOAD_FILE=$MRTS_BUILD_ROOT/upstream-config-tests/mrts.load SKIP_RUNTIME_COMPONENT_PREPARE=1 RUNTIME_COMPONENTS_PREPARED_ONLY=1"
+    common_env="FRAMEWORK_ROOT=$FRAMEWORK_ROOT CONNECTOR_ROOT=$CONNECTOR_ROOT SOURCE_ROOT=$SOURCE_ROOT BUILD_ROOT=$job_build_root MRTS_BUILD_ROOT=$job_mrts_build_root MRTS_PACKAGE_ROOT=$job_mrts_package_root MRTS_PACKAGE_READY=$prepared_flag MRTS_RUNTIME_READY=0 TMP_ROOT=$job_tmp_root LOG_ROOT=$job_log_root RESULTS_DIR=$results_dir CONNECTOR_COMPONENT_CACHE=$CONNECTOR_COMPONENT_CACHE MODSECURITY_TEST_VARIANT=$test_variant MODSECURITY_MRTS_VARIANT=$mrts_variant MODSECURITY_MRTS_PREPARED=$prepared_flag FORCE_ALL_CASES=$FORCE_ALL_CASES PYTHONDONTWRITEBYTECODE=$PYTHONDONTWRITEBYTECODE PORT=$port PORT_SEARCH_LIMIT=$FULL_MATRIX_PORT_SPAN PORT_RETRY_LIMIT=1 REFRESH=$job_refresh AUTO_REFRESH_STALE_BUILD=0 CRS_RUNTIME_DIR=$job_build_root/crs MRTS_LOAD_FILE=$job_mrts_build_root/upstream-config-tests/mrts.load SKIP_RUNTIME_COMPONENT_PREPARE=1 RUNTIME_COMPONENTS_PREPARED_ONLY=1"
 
     set +e
-    case "$connector" in
-        apache|nginx)
+    case "$prepare_rc:$connector" in
+        0:apache|0:nginx)
             run_cache_backed_connector "$connector" "$port"
             rc=$?
             ;;
-        haproxy)
+        0:haproxy)
             env $common_env \
                 TMP_ROOT="$job_tmp_root" \
                 LOG_ROOT="$job_log_root" \
@@ -660,9 +668,13 @@ run_job() {
                 make -C "$CONNECTOR_ROOT" smoke-haproxy >> "$run_log" 2>&1
             rc=$?
             ;;
-        *)
+        0:*)
             rc=2
             echo "unsupported connector: $connector" >> "$run_log"
+            ;;
+        *)
+            rc=$prepare_rc
+            echo "BLOCKED: matrix job MRTS preparation failed; see $job_log_root/mrts-prepare.log" >> "$run_log"
             ;;
     esac
     set -eu

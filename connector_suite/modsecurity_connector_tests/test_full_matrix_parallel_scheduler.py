@@ -180,6 +180,13 @@ case "$*" in
     *) echo "unexpected fake make invocation: $*" >&2; exit 97 ;;
 esac
 
+if [ "$MODSECURITY_MRTS_VARIANT" = with-mrts ]; then
+    test "$MODSECURITY_MRTS_PREPARED" = 1
+    test "$MRTS_BUILD_ROOT" = "$BUILD_ROOT/mrts"
+    test "$MRTS_PACKAGE_ROOT" = "$BUILD_ROOT/mrts/package"
+    test -f "$MRTS_PACKAGE_ROOT/manifest.json"
+fi
+
 if [ -n "${FAKE_MAKE_PID_FILE:-}" ]; then
     printf '%s\n' "$$" > "$FAKE_MAKE_PID_FILE"
 fi
@@ -446,6 +453,29 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
             self.assertEqual(len(manifest_rows), 2)
             self.assertEqual({row["connector"] for row in manifest_rows}, {"apache", "nginx"})
             self.assertTrue((root / "verified" / "matrix" / ".full-matrix-run.lock").is_file())
+
+    def test_mrts_preparation_failure_blocks_before_host_dispatch(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="full-matrix-package-failure-") as temporary:
+            root = Path(temporary)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            self.write_fake_make(bin_dir)
+            capture_file = root / "make-capture.txt"
+            environment = self.matrix_environment(root, bin_dir, capture_file)
+            environment["FULL_MATRIX_VARIANTS"] = "no-crs/with-mrts"
+            environment["FULL_MATRIX_CONNECTORS"] = "nginx"
+            environment["MRTS_ROOT"] = str(root / "missing-mrts")
+
+            process = subprocess.run(
+                ["sh", str(MATRIX_RUNNER)], cwd=ROOT, env=environment,
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+
+            self.assertNotEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertFalse(capture_file.exists())
+            job = root / "verified" / "matrix" / "no-crs" / "with-mrts" / "nginx"
+            self.assertTrue((job / "logs/mrts-prepare.log").is_file())
+            self.assertIn("MRTS preparation failed", (job / "run.log").read_text(encoding="utf-8"))
 
     def test_parallel_scheduler_refills_a_freed_slot_before_a_slow_sibling_exits(self) -> None:
         with tempfile.TemporaryDirectory(prefix="full-matrix-scheduler-work-conserving-") as temporary:
