@@ -305,51 +305,68 @@ def validate_phase4_decisions(case, decisions, selected, native_text):
     require(native_text.count(witness) == 1, "actual native late host action missing/ambiguous")
 
 
+def _native_request_body(case, role):
+    if case != "phase2" or role == "peer":
+        return b""
+    if role == "target":
+        return BLOCKED_REQUEST_BODY
+    return BENIGN_REQUEST_BODY
+
+
+def _native_request_body_decisions(decisions, transaction, integration_mode):
+    selected = [row for row in decisions if row.get("transaction_id") == transaction]
+    if integration_mode == "spoe-spop-agent":
+        return [row for row in selected if row.get("modsecurity_processed") is True]
+    return [row for row in selected if row.get("phase") == "request_body"]
+
+
+def _validate_denied_request_body(selected, integration_mode):
+    require(len(selected) == 1 and selected[0].get("connector") == "haproxy"
+            and selected[0].get("integration_mode") == integration_mode,
+            "one native denied P2 decision required")
+    if integration_mode == "native-htx":
+        require(selected[0].get("eos_seen") is True, "native denied P2 EOS missing")
+    else:
+        # The SPOP legacy denial row contains the actual native rule/phase block,
+        # checked by its caller, but no healthy request_body_event. Never infer
+        # EOS or inspection counters from those client bytes. The benign POST
+        # still needs the completed healthy native P2 observation below.
+        require(integration_mode == "spoe-spop-agent", "unsupported native P2 integration")
+
+
+def _validate_healthy_request_body(row, body, integration_mode):
+    require(integration_mode != "spoe-spop-agent" or row.get("phase") == 2,
+            "healthy native SPOP P2 observation crossed its phase")
+    require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
+            and row.get("status") == "ok" and row.get("eos_seen") is True
+            and row.get("body_truncated") is False
+            and type(row.get("body_bytes_seen")) is int and row["body_bytes_seen"] == len(body)
+            and type(row.get("body_bytes_inspected")) is int and row["body_bytes_inspected"] == len(body),
+            "healthy native P2 EOS/seen/inspected/truncated proof missing")
+    if integration_mode == "native-htx":
+        require(row.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
+                and row.get("event") == "phase_complete"
+                and row.get("reason") == "native_request_body_complete"
+                and row.get("requested_action") == "allow",
+                "healthy native P2 completion taxonomy missing")
+
+
 def validate_native_request_body(case, decisions, transactions, sent, *, integration_mode):
     """Bind actual client bytes to a healthy native P2, including benign POST."""
     for role, stream in (("peer", 1), ("target", 3), ("followup", 5)):
         if role == "target" and case == "phase1":
             continue
         request = next(row for row in sent if row["stream_id"] == stream)
-        body = (BLOCKED_REQUEST_BODY if role == "target" else BENIGN_REQUEST_BODY) if case == "phase2" and role != "peer" else b""
+        body = _native_request_body(case, role)
         require(request.get("body_bytes") == len(body)
                 and request.get("body_sha256") == hashlib.sha256(body).hexdigest(),
                 "exact native P2 wire body identity missing")
-        selected = [row for row in decisions if row.get("transaction_id") == transactions[role]
-                    and row.get("phase") == "request_body"]
-        if integration_mode == "spoe-spop-agent":
-            selected = [row for row in decisions if row.get("transaction_id") == transactions[role]
-                        and row.get("modsecurity_processed") is True]
+        selected = _native_request_body_decisions(decisions, transactions[role], integration_mode)
         if role == "target" and case == "phase2":
-            require(len(selected) == 1 and selected[0].get("connector") == "haproxy"
-                    and selected[0].get("integration_mode") == integration_mode,
-                    "one native denied P2 decision required")
-            if integration_mode == "native-htx":
-                require(selected[0].get("eos_seen") is True, "native denied P2 EOS missing")
-            else:
-                # The SPOP legacy denial row contains the actual native
-                # rule/phase block, checked by its caller, but no healthy
-                # request_body_event. Never infer EOS or inspection counters
-                # from those client bytes. The benign POST below still needs
-                # the completed healthy native P2 observation.
-                require(integration_mode == "spoe-spop-agent", "unsupported native P2 integration")
+            _validate_denied_request_body(selected, integration_mode)
             continue
         require(len(selected) == 1, "one healthy native P2 completion required")
-        row = selected[0]
-        require(integration_mode != "spoe-spop-agent" or row.get("phase") == 2,
-                "healthy native SPOP P2 observation crossed its phase")
-        require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
-                and row.get("status") == "ok" and row.get("eos_seen") is True
-                and row.get("body_truncated") is False
-                and type(row.get("body_bytes_seen")) is int and row["body_bytes_seen"] == len(body)
-                and type(row.get("body_bytes_inspected")) is int and row["body_bytes_inspected"] == len(body),
-                "healthy native P2 EOS/seen/inspected/truncated proof missing")
-        if integration_mode == "native-htx":
-            require(row.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
-                    and row.get("event") == "phase_complete"
-                    and row.get("reason") == "native_request_body_complete"
-                    and row.get("requested_action") == "allow",
-                    "healthy native P2 completion taxonomy missing")
+        _validate_healthy_request_body(selected[0], body, integration_mode)
 
 
 def validate_benign_post_upstream(case, upstream, path):
@@ -386,10 +403,7 @@ def _validate_p4_observation_row(row, integration_mode):
             "native P4 observation counters missing/inconsistent")
 
 
-def validate_native_phase4_observations(case, decisions, transactions, *, integration_mode):
-    """Require closed native Allow snapshots without projecting host effects."""
-    healthy = _healthy_p4_roles(case)
-    observation_events = {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"}
+def _validate_p4_observation_owners(decisions, transactions, healthy, observation_events):
     for row in decisions:
         p4_taxonomy = (row.get("event") in {"rule_match", "observation_incomplete", "host_outcome"}
                        or str(row.get("reason", "")).startswith("native_phase4_"))
@@ -401,51 +415,66 @@ def validate_native_phase4_observations(case, decisions, transactions, *, integr
         if row.get("event") not in observation_events:
             require(row.get("transaction_id") == transactions["target"] and "target" not in healthy,
                     "unexpected native P4 decision on healthy stream")
+
+
+def _validate_p4_snapshots(selected, expected, expected_seen, expected_inspected, integration_mode):
+    snapshots = [row for row in selected if row.get("event") != "host_outcome"]
+    require(len(snapshots) == len(expected) + 1, "native P4 complete match snapshot missing/duplicated")
+    for row in snapshots:
+        _validate_p4_observation_row(row, integration_mode)
+        require(row.get("body_bytes_seen") == expected_seen
+                and row.get("body_bytes_inspected") == expected_inspected,
+                "native P4 counters differ from original response entity")
+    matches, complete = snapshots[:-1], snapshots[-1]
+    require([str(row.get("rule_id")) for row in matches] == expected
+            and all(row.get("event") == "rule_match" and row.get("message_id") == "MSCONN_EVENT_RULE_MATCHED"
+                    and row.get("reason") == "native_phase4_rule_match" for row in matches),
+            "native P4 benign match identity/order missing")
+    require(complete.get("event") == "phase_complete"
+            and complete.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
+            and complete.get("reason") == "native_phase4_matches_complete"
+            and str(complete.get("rule_id", "")) in ("", "0", "None"),
+            "native P4 observation incomplete or invalid completion")
+
+
+def _validate_p4_host_outcomes(selected, expected_seen, expected_inspected, integration_mode):
+    outcomes = [row for row in selected if row.get("event") == "host_outcome"]
+    require(len(outcomes) <= 1 and (not outcomes or selected[-1] is outcomes[0]),
+            "duplicate or premature native P4 host outcome")
+    for row in outcomes:
+        require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
+                and row.get("eos_seen") is True and row.get("response_committed") is True
+                and str(row.get("rule_id", "")) in ("", "0", "None")
+                and type(row.get("body_bytes_seen")) is int and row["body_bytes_seen"] == expected_seen
+                and type(row.get("body_bytes_inspected")) is int and row["body_bytes_inspected"] == expected_inspected
+                and row.get("body_truncated") is (expected_inspected < expected_seen),
+                "native P4 host outcome lost owner/completion identity")
+        require(integration_mode == "spop-htx-response-companion"
+                and row.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
+                and row.get("reason") == "native_phase4_host_outcome"
+                and row.get("status") == "ok" and row.get("requested_action") == "allow"
+                and row.get("action") == "allow" and row.get("actual_action") == "allow" and row.get("transport_result") == "http_status"
+                and row.get("visible_http_status") == row.get("original_http_status") == 200
+                and row.get("connection_aborted", False) is False,
+                "contradictory later native P4 host outcome")
+
+
+def validate_native_phase4_observations(case, decisions, transactions, *, integration_mode):
+    """Require closed native Allow snapshots without projecting host effects."""
+    healthy = _healthy_p4_roles(case)
+    observation_events = {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"}
+    _validate_p4_observation_owners(decisions, transactions, healthy, observation_events)
     for role, transaction in transactions.items():
         selected = [row for row in decisions if row.get("transaction_id") == transaction
                     and row.get("phase") == "response_body" and row.get("event") in observation_events]
         if role not in healthy:
             require(not selected, "incomplete/disruptive target relabelled as healthy P4")
             continue
-        snapshots = [row for row in selected if row.get("event") != "host_outcome"]
         expected = [] if case == "limit_mime_control" else [BENIGN_RESPONSE_RULE]
-        require(len(snapshots) == len(expected) + 1, "native P4 complete match snapshot missing/duplicated")
         expected_seen = len(expected_response_entity(case)) if role == "target" else len(b"acceptance-prefix-complete")
         expected_inspected = 0 if case == "limit_mime_control" else expected_seen
-        for row in snapshots:
-            _validate_p4_observation_row(row, integration_mode)
-            require(row.get("body_bytes_seen") == expected_seen
-                    and row.get("body_bytes_inspected") == expected_inspected,
-                    "native P4 counters differ from original response entity")
-        matches, complete = snapshots[:-1], snapshots[-1]
-        require([str(row.get("rule_id")) for row in matches] == expected
-                and all(row.get("event") == "rule_match" and row.get("message_id") == "MSCONN_EVENT_RULE_MATCHED"
-                        and row.get("reason") == "native_phase4_rule_match" for row in matches),
-                "native P4 benign match identity/order missing")
-        require(complete.get("event") == "phase_complete"
-                and complete.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
-                and complete.get("reason") == "native_phase4_matches_complete"
-                and str(complete.get("rule_id", "")) in ("", "0", "None"),
-                "native P4 observation incomplete or invalid completion")
-        outcomes = [row for row in selected if row.get("event") == "host_outcome"]
-        require(len(outcomes) <= 1 and (not outcomes or selected[-1] is outcomes[0]),
-                "duplicate or premature native P4 host outcome")
-        for row in outcomes:
-            require(row.get("connector") == "haproxy" and row.get("integration_mode") == integration_mode
-                    and row.get("eos_seen") is True and row.get("response_committed") is True
-                    and str(row.get("rule_id", "")) in ("", "0", "None")
-                    and type(row.get("body_bytes_seen")) is int and row["body_bytes_seen"] == expected_seen
-                    and type(row.get("body_bytes_inspected")) is int and row["body_bytes_inspected"] == expected_inspected
-                    and row.get("body_truncated") is (expected_inspected < expected_seen),
-                    "native P4 host outcome lost owner/completion identity")
-            require(integration_mode == "spop-htx-response-companion"
-                    and row.get("message_id") == "MSCONN_EVENT_TRANSACTION_PHASE"
-                    and row.get("reason") == "native_phase4_host_outcome"
-                    and row.get("status") == "ok" and row.get("requested_action") == "allow"
-                    and row.get("action") == "allow" and row.get("actual_action") == "allow" and row.get("transport_result") == "http_status"
-                    and row.get("visible_http_status") == row.get("original_http_status") == 200
-                    and row.get("connection_aborted", False) is False,
-                    "contradictory later native P4 host outcome")
+        _validate_p4_snapshots(selected, expected, expected_seen, expected_inspected, integration_mode)
+        _validate_p4_host_outcomes(selected, expected_seen, expected_inspected, integration_mode)
 
 
 def validate_rule_decisions(case, common, selected, sent, native_text):

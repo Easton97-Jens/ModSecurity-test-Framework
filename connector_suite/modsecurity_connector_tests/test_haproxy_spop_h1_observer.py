@@ -334,8 +334,9 @@ class H1ObserverProofTests(unittest.TestCase):
                         target.pop(key)
                     else:
                         target[key] = value
+                    contradictory_raw = {**raw, "decision.jsonl": jsonl(rows)}
                     with self.subTest(field=key, missing=missing), self.assertRaises(ValueError):
-                        PROOF.validate_case("phase3", run, {**raw, "decision.jsonl": jsonl(rows)}, case_root=root)
+                        PROOF.validate_case("phase3", run, contradictory_raw, case_root=root)
 
     def test_first_byte_requires_original_target_prefix_before_upstream_release(self):
         import copy

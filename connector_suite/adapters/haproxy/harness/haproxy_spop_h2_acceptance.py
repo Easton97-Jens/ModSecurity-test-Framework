@@ -306,29 +306,32 @@ def _validate_rule(case, selected, native, spoa, decisions):
 
 def _validate_common_identity(case, decisions, transactions):
     """Close original Common row classes before any phase-specific selection."""
-    target = transactions["target"]
-    snapshots = {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"}
     for row in decisions:
-        owner = row.get("transaction_id")
-        require(owner in transactions.values(), "foreign SPOP decision transaction")
-        response = (row.get("reason") == "native_response_intervention"
-                    or row.get("message_id") in ("MSCONN_EVENT_RESPONSE_BLOCKED", "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
-                    or row.get("event") in ("phase3_intervention", "phase4_intervention"))
-        if response:
-            phase = "response_headers" if case == "phase3" else "response_body"
-            require(owner == target and case in ("phase3", "phase4_safe") and row.get("phase") == phase,
-                    "native response outcome crossed its case/role/phase")
-        elif row.get("modsecurity_processed") is True:
-            phase = 1 if owner == target and case == "phase1" else 2
-            require(row.get("integration_mode") == "spoe-spop-agent" and row.get("phase") == phase,
-                    "native SPOP request evaluation crossed its phase")
-        elif row.get("event") in snapshots or str(row.get("reason", "")).startswith("native_phase4_"):
-            require(row.get("phase") == "response_body", "native P4 snapshot crossed its phase")
-        else:
-            require(owner == target and case in ("client_cancel", "upstream_reset")
-                    and row.get("message_id") == "MSCONN_EVENT_CONNECTOR_ERROR"
-                    and row.get("phase") == "response_body",
-                    "unknown or misplaced native Common/technical event")
+        _validate_common_row_identity(case, row, transactions)
+
+
+def _validate_common_row_identity(case, row, transactions):
+    target = transactions["target"]
+    owner = row.get("transaction_id")
+    require(owner in transactions.values(), "foreign SPOP decision transaction")
+    response = (row.get("reason") == "native_response_intervention"
+                or row.get("message_id") in ("MSCONN_EVENT_RESPONSE_BLOCKED", "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
+                or row.get("event") in ("phase3_intervention", "phase4_intervention"))
+    if response:
+        phase = "response_headers" if case == "phase3" else "response_body"
+        require(owner == target and case in ("phase3", "phase4_safe") and row.get("phase") == phase,
+                "native response outcome crossed its case/role/phase")
+    elif row.get("modsecurity_processed") is True:
+        phase = 1 if owner == target and case == "phase1" else 2
+        require(row.get("integration_mode") == "spoe-spop-agent" and row.get("phase") == phase,
+                "native SPOP request evaluation crossed its phase")
+    elif row.get("event") in {"rule_match", "phase_complete", "observation_incomplete", "host_outcome"} or str(row.get("reason", "")).startswith("native_phase4_"):
+        require(row.get("phase") == "response_body", "native P4 snapshot crossed its phase")
+    else:
+        require(owner == target and case in ("client_cancel", "upstream_reset")
+                and row.get("message_id") == "MSCONN_EVENT_CONNECTOR_ERROR"
+                and row.get("phase") == "response_body",
+                "unknown or misplaced native Common/technical event")
 
 
 def _validate_generic_target_teardown(row):
@@ -454,10 +457,10 @@ def validate_case(case, wire, access, native, spoa, decisions, upstream, cleanup
     require(len(handoffs) == spoa.count("spop-h2-test: event=handoff ") == len(expected_owners)
             and {row[0] for row in handoffs} == expected_owners
             and len({row[1] for row in handoffs}) == len(handoffs)
-            and all(re.fullmatch(r"[1-9][0-9]*", row[2]) for row in handoffs),
+            and all(re.fullmatch(r"[1-9]\d*", row[2], flags=re.ASCII) for row in handoffs),
             "foreign/reused cross-process response handle")
     claimed = re.findall(r"spop-h2-test: event=claim transaction_id=none handle_sha256=([a-f0-9]{64}) "
-                         r"lease=([1-9][0-9]*)(?=\s|$)", spoa)
+                         r"lease=((?a:[1-9]\d*))(?=\s|$)", spoa)
     expected_claims = {(handle, lease) for _, handle, lease in handoffs}
     require(len(claimed) == spoa.count("spop-h2-test: event=claim ") == len(expected_claims)
             and set(claimed) == expected_claims, "foreign/duplicate/malformed SPOP owner lease claim")
@@ -737,6 +740,7 @@ def main():
     root, sockets = args.runtime_root.absolute(), args.socket_root.absolute()
     for directory in (root, sockets):
         reserve_runtime_root(directory)
+    selected_cases = (args.case,) if args.case else CASES
     report = {"profile": "haproxy-spop-htx-h2", "run_id": args.run_id, "results": [], "status": "FAIL",
               "source_revisions": {"parent": args.connector_revision, "framework": args.framework_revision},
               "uid_contract": {"uid": os.geteuid(), "gid": os.getegid(), "selection": "existing combined profile inherits launcher credentials"},
@@ -747,11 +751,11 @@ def main():
               "driver_sha256": digest(Path(__file__)), "full_acceptance_campaign": "NOT_RUN",
               "request_sample_contract": "Empty HTTP/2 bodies carry explicit Content-Length:0; SPOP NOTIFY has no trusted HTTP END_STREAM marker.",
               "phase4_evidence_contract": "Native owner EOS UUID/phase/rule/status is joined through unique SHA256(handle)/lease to HTX host action and independent wire. Healthy owner EOS emits bounded native match rows and one complete snapshot before RELEASE. Absent OUTCOME leaves host effect unobserved; any later host_outcome is separately correlated. The MRC1 owner bridge omits forwarded RuleID; Strict shutdown does not invent a Common OUTCOME.",
-              "selected_cases": list((args.case,) if args.case else CASES),
+              "selected_cases": list(selected_cases),
               "selection_scope": "single_case" if args.case else "all_h2_profile_cases"}
     # This explicit specialist campaign covers all modes and limit controls.
     # Active test inventory selection remains independent; --case is partial.
-    for case in (args.case,) if args.case else CASES:
+    for case in selected_cases:
         try:
             report["results"].append(run_case(args, case, root / case, sockets / case, shared))
         except (OSError, ValueError, subprocess.SubprocessError) as exception:
@@ -764,7 +768,7 @@ def main():
         produce_bundle(root, profile="haproxy_spop_htx_h2", run_id=args.run_id,
                        parent=args.connector_root, framework=args.framework_root,
                        build_manifests={"haproxy": args.haproxy_provenance, "spoa": args.spoa_provenance},
-                       socket_root=sockets, required_cases=(args.case,) if args.case else CASES)
+                       socket_root=sockets, required_cases=selected_cases)
     print(json.dumps({"status": report["status"], "report": str(root / 'report.json')}))
     return 0 if report["status"] == "PASS" else 1
 
