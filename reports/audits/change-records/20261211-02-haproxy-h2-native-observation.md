@@ -108,7 +108,7 @@ duplicate/foreign Common records. The retained stderr reports a nonfatal
 ResourceWarning for a preflight log handle; the unittest result is `OK`.
 This component result supplies no native host or H2 stream proof.
 
-The current four-module regression passed 65/65 tests, exit 0, after the
+The earlier four-module regression passed 65/65 tests, exit 0, after the
 real-host SPOP normalization correction. Its portable task log is
 `chat05-continuation-20261211/h2-framework-fourmodules-realhostfix.stderr.log`.
 An independent replay of the four formerly failing real cases and their
@@ -130,29 +130,41 @@ The EN/DE harness README additions describe the twelve-case specialist
 selection, partial-profile semantics, P2 producer boundary, native P4
 completeness and separate host outcomes. Bundle reopening and source/run
 binding remain required. `catalog_promotion` remains `not_performed`.
-The prepared HTX/SPOP builds passed at Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d`
-and Framework `71b734d128b5a0246d21c906a07c4a718bfd42dd`.
-`h2-htx-dec11-05` and `h2-spop-dec11-03` each passed twelve native profile cases
+The prepared HTX/SPOP builds passed at Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162`
+and Framework `15dfb99ed7bb8294e4bf2872b7e7da8b288de61a`.
+`h2-htx-dec12-06` and `h2-spop-dec11-04` each passed twelve native profile cases
 and separate bundle revalidation with `complete_profile=true`, `evaluated=12`
 and no case-level `NOT_EXECUTED`. Portable task references are
-`chat05-continuation-20261211/h2-htx-runtime-05/report.json`,
-`chat05-continuation-20261211/h2-spop-runtime-03/report.json` and the matching
-`h2-htx-dec11-05.bundle-validate.stdout.log` and
-`h2-spop-dec11-03.bundle-validate.stdout.log` under the same task root.
+`chat05-continuation-20261211/h2-htx-runtime-06/report.json`,
+`chat05-continuation-20261211/h2-spop-runtime-04/report.json` and the matching
+`h2-htx-runtime-06.bundle-validate.stdout.log` and
+`h2-spop-runtime-04.bundle-validate.stdout.log` under the same task root.
 
-- HTX receipt: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
-- SPOP receipt: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+- HTX receipt: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP receipt: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
 
 These receipts qualify the recorded source pair. `catalog_promotion` remains
 `not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
 The historical 51 cases and full active matrix remain open.
 
+After integrating Framework master, 71/71 H1 tests and 65/65 H2 tests
+passed with exit 0. The H1 P3 fixture adds five native precommit denial fields
+from a real host row; ten mutations check missing or contradictory values.
+Portable task logs are
+`chat05-continuation-20261211/h2-merge-h1-fourmodules-v2.stderr.log` and
+`chat05-continuation-20261211/h2-merge-h2-fourmodules-v2.stderr.log`.
+Inventory/archive generators and documentation, link, bilingual, repository
+path and Change Record checks passed with a populated Parent checkout.
+
 ## Checks not run
 
 CI for the final revision, SonarQubeCloud quality gate with zero new issues,
-documentation/link gate and PR delivery remain pending. A later source revision
-requires its own source-bound qualification; the recorded native campaigns
-qualify only the exact pair above.
+Parent gitlink/pin integration and PR delivery remain pending. A later source
+revision requires its own source-bound qualification; the recorded native
+campaigns qualify only the exact pair above.
+These receipts qualify only the recorded Framework `15dfb99e` and Parent
+`d8b629e1` source pair. Every later PR head requires its own host qualification
+and applicable gates.
 
 ## Limitations and residual risk
 

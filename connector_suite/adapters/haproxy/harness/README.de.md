@@ -94,20 +94,30 @@ H2-Probe protokolliert den SHA256 des tatsächlich gesendeten Requestbodys.
 Generische SPOP-Teardown-Fehler verlangen unabhängige Client-RST- oder
 Upstream-Abbruchbelege für die ausgewählte Zielanfrage.
 
-Bei Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d` und Framework
-`71b734d128b5a0246d21c906a07c4a718bfd42dd` bestanden die vorbereiteten
-HTX-/SPOP-Builds. `h2-htx-dec11-05` und `h2-spop-dec11-03` bestanden jeweils
+Bei Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162` und Framework
+`15dfb99ed7bb8294e4bf2872b7e7da8b288de61a` bestanden die vorbereiteten
+HTX-/SPOP-Builds. `h2-htx-dec12-06` und `h2-spop-dec11-04` bestanden jeweils
 alle zwölf nativen Profilfälle und die separate erneute Bundle-Prüfung mit
 `complete_profile=true`. Beide Profile enthalten kein fallbezogenes
 `NOT_EXECUTED`. Die Bundle-Receipts lauten:
 
-- HTX: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
-- SPOP: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+- HTX: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
+
+Die Regression nach dem Merge bestand 71/71 H1-Tests und 65/65 H2-Tests.
+Inventar-, generierte Archiv- und Dokumentationsprüfungen bestanden mit einem
+vollständig bestückten Parent-Checkout. Das H1-P3-Fixture enthält jetzt die
+fünf nativen Precommit-Ablehnungsfelder aus der echten Hostzeile; fehlende
+oder widersprüchliche Werte werden durch Negativkontrollen geprüft.
 
 Diese Läufe qualifizieren ihr ausgewähltes Quellpaar. `catalog_promotion`
 bleibt `not_performed`; der SPOP-Bericht enthält
 `full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle, vollständige
-aktive Matrix und Lieferprüfungen des endgültigen Quellstands bleiben offen.
+aktive Matrix, Parent-Gitlink-/Pin-Integration und PR-Gates der aktuellen
+Revision bleiben offen.
+Die obigen Receipts qualifizieren ausschließlich Framework `15dfb99e` und
+das aufgezeichnete Parent-Quellpaar `d8b629e1`. Jeder spätere PR-Stand
+benötigt seine eigene Hostqualifikation und die jeweils geltenden Gates.
 
 Das Framework kann eine lokale HAProxy-Binärdatei ohne globale Installation vorbereiten
 bis `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.

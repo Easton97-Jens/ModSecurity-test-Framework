@@ -87,19 +87,28 @@ and negative controls passed 87/87 assertions. The native H2 probe records the
 SHA256 of the request body actually sent. Generic SPOP teardown errors require
 independent client-RST or upstream-abort evidence for the selected target.
 
-At Parent `a1d16ab72ebab6e206ba3755e459eb86593bb81d` and Framework
-`71b734d128b5a0246d21c906a07c4a718bfd42dd`, the prepared HTX/SPOP builds
-passed. `h2-htx-dec11-05` and `h2-spop-dec11-03` each passed all twelve native
+At Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162` and Framework
+`15dfb99ed7bb8294e4bf2872b7e7da8b288de61a`, the prepared HTX/SPOP builds
+passed. `h2-htx-dec12-06` and `h2-spop-dec11-04` each passed all twelve native
 profile cases and separate bundle revalidation with `complete_profile=true`.
 Neither profile contains a case-level `NOT_EXECUTED`. The bundle receipts are:
 
-- HTX: `921352328aaddcd6a0fc46c5a07cc89fe5c2b49b0708bd0b7a085bafa02e852b`
-- SPOP: `571ca640878e40f1333cf2bfaf3134438e0efc6521cb44d49b28971801439905`
+- HTX: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
+
+Post-merge regression passed 71/71 H1 tests and 65/65 H2 tests. Inventory,
+generated archive and documentation checks passed with a populated Parent
+checkout. The H1 P3 fixture now includes the five native precommit denial
+fields observed in the real host row; missing or contradictory values are
+covered by negative controls.
 
 These runs qualify their selected source pair. `catalog_promotion` remains
 `not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
-The historical 51 cases, full active matrix and final-source delivery checks
-remain open.
+The historical 51 cases, full active matrix, Parent gitlink/pin integration
+and current-revision PR gates remain open.
+The receipts above qualify only Framework `15dfb99e` and its recorded Parent
+`d8b629e1` pair. Every later PR head requires its own host qualification and
+applicable gates.
 
 The framework can prepare a local HAProxy binary without global installation
 through `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.
