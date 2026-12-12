@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0237db2082cf6ba7f9297c5a4ec5c84fcc1471bddd0cd212041c31cfdb119aad",
+  "inventory_sha256": "19448d721b2b06b29d7fa0ac3238375b75ec5d0b3461d732c68b63011e737e6f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9597,
+  "on_demand_definition_count": 9627,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5241,10 +5241,16 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_german_translation_literal_keys_are_unique",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_keys_are_accepted_together_or_not_at_all",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_rows_follow_the_parent_parser_and_header",
-        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_header_drift_is_rejected"
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_header_drift_is_rejected",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projection_context_requires_the_exact_validator_namespace",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projection_reads_exactly_the_registered_documents",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projection_rejects_unsafe_file_types_sizes_and_encodings",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projection_rejects_symlinked_directory",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_local_path_checks_cover_projected_bytes_and_preserve_normal_decoding",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projected_bytes_keep_exact_structural_and_other_output_checks"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "f781821b361758942ec812783c1074ada6cb5f5f554d15d15c3e82b2932202ea"
+      "source_sha256": "932fc50db7ab68b5f78a04d3f6e2e019d5945e2408f7a21d39c83fcc77c3eefe"
     },
     {
       "contains_selected_definitions": [],
@@ -10468,6 +10474,23 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_parent_config_projection.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_old_renderer_projects_identical_bytes_without_source_changes",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_new_renderer_projects_changed_bytes_without_source_changes",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_retained_output_drift_rejects_before_projection_creation",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_renderer_output_registry_rejects_unexpected_missing_and_noncanonical_keys",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_renderer_output_rejects_nontext_oversized_and_invalid_unicode",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_renderer_inventory_rejects_invalid_json_schema_and_duplicates",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_projection_root_requires_fresh_external_nonsymlink_location",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_retained_source_symlinks_are_rejected",
+        "modsecurity_connector_tests.test_parent_config_projection.ParentConfigProjectionTests.test_projection_context_requires_nonroot_check_and_exact_namespace"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_parent_config_projection.py",
+      "source_sha256": "4080a89f49c62e03b02d3317a72f60eafbb651fa318708e8de659f98cb4b33cc"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_patched_lighttpd_artifact_handoff.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_patched_lighttpd_artifact_handoff.PatchedLighttpdArtifactHandoffTest.test_valid_native_manifest_snapshot_is_diagnostic_and_never_starts_host",
@@ -12175,6 +12198,28 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_submodule_document_projection.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_roundtrip_fixed_documents",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_artifact_altered_bytes_before_any_write",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_wrong_revision_and_run",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_invalid_identities",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_duplicate_and_unknown_manifest_paths",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_manifest_digest_size_and_schema",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_duplicate_json_manifest_keys",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_extra_projection_path",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_extra_artifact_path",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_projection_symlink_hardlink_and_execute_mode",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_symlink_directory_and_destination",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_invalid_utf8_and_inventory_json",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_rejects_oversized_document_and_existing_artifact",
+        "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_uses_admitted_bytes_after_artifact_swap"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_submodule_document_projection.py",
+      "source_sha256": "7cb524b1ab5fa2c8fbdeafdc7dfb05a38481e7d887d1ee53e3567825d42568f0"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_canonical_collection.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikCanonicalCollectionTest.test_typed_rows_and_structured_events_pass_both_selected_h1_profiles",
@@ -13410,6 +13455,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_noop_resolver_emits_a_successful_unchanged_result",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_forward_candidate_matches_the_real_gitlink_worktree_shape",
         "modsecurity_connector_tests.test_update_submodules_local_git.UpdateSubmodulesLocalGitTests.test_bad_resolver_output_and_non_descendant_candidate_fail_closed",
+        "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_document_projection_paths_remain_bounded_regular_modifications",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_pr_identity_is_derived_from_the_app_and_not_commit_metadata",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_open_and_merged_prs_accept_only_the_configured_app",
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_open_and_merged_prs_reject_other_authors",
@@ -13422,7 +13468,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_app_identity_does_not_accept_an_unmerged_pr"
       ],
       "source": "tests/test_update_submodules_local_git.py",
-      "source_sha256": "7ef1252009f2a49e2ef97a1cc3f7425d4ea72effc76a294bfd38f9a5f68733ce"
+      "source_sha256": "c7cb29b07d6ccb6867a80751646e8e77022ca97ab68f2b3e1f0b672dd812d99d"
     },
     {
       "contains_selected_definitions": [],

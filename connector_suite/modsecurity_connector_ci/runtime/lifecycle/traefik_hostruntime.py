@@ -126,10 +126,11 @@ def _native_compact_observations(observations: dict[str, Any], expected: dict[st
     compact_process = {name: _native_process_start(start, expected) for name, start in process.items()}
     if compact_process["host"]["pid"] == compact_process["engine"]["pid"]:
         raise ValueError("hostruntime native child process identities overlap")
-    terminal_ok = [_native_process_terminal(terminals[terminal], process[name], expected)
-                   for name, terminal in (("host", "traefik"), ("engine", "engine"))]
+    host_terminal_ok = _native_process_terminal(terminals["traefik"], process["host"], expected)
+    engine_terminal_ok = _native_process_terminal(terminals["engine"], process["engine"], expected)
     cleanup = observations.get("cleanup")
-    if not isinstance(cleanup, dict) or cleanup.get("processes") is not all(terminal_ok):
+    if (not isinstance(cleanup, dict)
+            or cleanup.get("processes") is not (host_terminal_ok and engine_terminal_ok)):
         raise ValueError("hostruntime native cleanup conflicts with terminal receipts")
     _native_snapshot_reference(config["native_config_snapshot"])
     compact = {name: value for name, value in observations.items() if name != "process_terminal_receipts"}
@@ -243,19 +244,24 @@ def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
         raise ValueError("hostruntime canonical execution identity is incomplete or inconsistent")
 
 
+def _canonical_hostruntime_observations(source: dict[str, Any], expected: dict[str, Any]) -> Any:
+    observations = source.get("hostruntime_observations")
+    if (expected["host_profile"] == "native-middleware" and isinstance(observations, dict)
+            and "process_terminal_receipts" in observations):
+        return _native_compact_observations(observations, expected)
+    return observations
+
+
 def validate_hostruntime_source(source: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
     """Validate producer observations against an independently supplied run identity."""
     _validate_hostruntime_identity(expected)
     evidence = source.get("hostruntime_evidence")
-    observations = source.get("hostruntime_observations")
     if (not isinstance(evidence, dict) or set(evidence) != HOSTRUNTIME_EVIDENCE_FIELDS
             or any(type(value) is not bool for value in evidence.values())):
         raise ValueError("hostruntime evidence requires six explicit boolean dimensions")
     dimensions = {"process", "config", "readiness", "interaction", "result", "cleanup"}
     allowed = HOSTRUNTIME_IDENTITY_FIELDS | dimensions | {"evidence"}
-    if (expected["host_profile"] == "native-middleware" and isinstance(observations, dict)
-            and "process_terminal_receipts" in observations):
-        observations = _native_compact_observations(observations, expected)
+    observations = _canonical_hostruntime_observations(source, expected)
     if not isinstance(observations, dict) or not set(observations) <= allowed:
         raise ValueError("hostruntime observations contain unexpected metadata")
     if any(type(observations.get(name)) is not type(value) or observations.get(name) != value

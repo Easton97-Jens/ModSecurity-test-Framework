@@ -62,6 +62,8 @@ Der Abschlussvalidator ergänzt Source-/Admissionprüfungen für genau vier Apac
 
 ## Befehle und Ergebnisse
 
+Die Integration vom 2026-12-12 enthält Framework-Master `a6528e5adf0edba2809fba91601a121ff59c96d7`. Das Inventar erhält die geprüfte Auswahl dieser PR; sämtliche Quellenbindungen und das Spezialarchiv werden aus den zusammengeführten Quellen neu erzeugt. Der Hostruntime-Validator prüft beide Terminalbelege nun ausdrücklich und normalisiert native Beobachtungen in einem separaten Helper; Prüfungsreihenfolge und Ablehnungsverhalten bleiben erhalten. In der isolierten Framework-Umgebung mit Python 3.12.16 und hash-gepinntem PyYAML 6.0.3 bestanden 34 Tests der Selected-Runner- und Artifact-Stager-Module, drei Traefik-Hostruntime-Projektionstests, 170 Katalogfälle sowie die Dokumentationsprüfung und alle vier Change-Record-Vertragstests. Der Parent-Checkout wurde bei `2f74f9b1294aeb66b375c9b68b4b041a8ded4704` ausschließlich gelesen. Die kanonische Python-3.15.1-CI und die SonarCloud-Analyse des neuen Heads bleiben eigenständige Pflichtprüfungen; diese lokalen Ergebnisse bestätigen weder einen nativen Host-Retake noch die Parent-Gitlink-Integration.
+
 | Befehl | Exitcode | Kurzes Ergebnis | Lauf-ID oder geprüfter Belegpfad |
 | --- | --- | --- | --- |
 | Gezielte Traefik-H1-Shell-Einstiegstests | 0 | 2 Tests bestanden | `t07-resume-20261211` |

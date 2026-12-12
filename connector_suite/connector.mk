@@ -429,8 +429,16 @@ generate-connector-config-reference:
 	$(PYTHON) ci/tools/generate-connector-config-reference.py
 
 check-connector-config-reference:
-	$(PYTHON) ci/tools/generate-connector-config-reference.py --check
-	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py
+	@if [ -n "$${VALIDATOR_EXTERNAL_ROOT:-}" ]; then \
+		if [ "$$VALIDATOR_EXTERNAL_ROOT" != /external ] || [ "$${GITHUB_WORKSPACE:-}" != /source ] || [ "$(CURDIR)" != /source ]; then \
+			echo "Document projection requires the official validator namespace." >&2; exit 1; \
+		fi; \
+		$(PYTHON) ci/tools/generate-connector-config-reference.py --check --projection-root "$$VALIDATOR_EXTERNAL_ROOT/submodule-docs" && \
+		$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py --projection-root "$$VALIDATOR_EXTERNAL_ROOT/submodule-docs"; \
+	else \
+		$(PYTHON) ci/tools/generate-connector-config-reference.py --check && \
+		$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-connector-config-reference.py; \
+	fi
 
 check-doc-links: check-framework
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-repository-path-references.py

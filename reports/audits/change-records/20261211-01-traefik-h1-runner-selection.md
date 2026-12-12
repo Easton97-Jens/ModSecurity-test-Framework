@@ -62,6 +62,8 @@ The closure validator adds source/admission checks for exactly four Apache-only 
 
 ## Commands and results
 
+Integration on 2026-12-12 incorporates Framework master `a6528e5adf0edba2809fba91601a121ff59c96d7`. The inventory retains this PR's reviewed selections and regenerates all source bindings and the specialist archive from the combined sources. The hostruntime validator now validates both terminal receipts explicitly and extracts native observation normalization into a separate helper; validation order and rejection behavior are preserved. In the isolated Framework Python 3.12.16 environment with hash-locked PyYAML 6.0.3, the selected-runner and artifact-stager modules passed 34 tests, the three Traefik hostruntime projection tests passed, the catalog passed 170 cases, and documentation plus all four Change Record contract tests passed. The Parent checkout was read-only at `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`. Canonical Python 3.15.1 CI and the new head's SonarCloud analysis remain separate required checks; these local results do not certify a native host retake or Parent gitlink integration.
+
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
 | Focused Traefik H1 shell-entry unittests | 0 | 2 tests passed | `t07-resume-20261211` |
