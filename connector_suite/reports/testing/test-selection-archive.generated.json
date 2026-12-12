@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "44f2d3c10e615371eaa88a6068f8f3f45938fdbfaed596509a22b4cc565a2ee6",
+  "inventory_sha256": "61f25aa6845cff04edf1dcad55af39dc589cee799f82939b7ffa47b9f0057e09",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9417,
+  "on_demand_definition_count": 9419,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5383,6 +5383,8 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_service_listener_is_ready_before_envoy_starts",
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_service_exit_prevents_envoy_start",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_upstream_reads_legitimate_streamed_and_buffered_entities",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_exact_join",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_missing_duplicate_and_foreign_correlation_rejected",
@@ -5402,7 +5404,7 @@
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_native_hpack_status_decoder"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
-      "source_sha256": "47cf8a295b217e96e040d828eccc246cb8dffed53046ef73cbbad875d39f8ffd"
+      "source_sha256": "92c438eb49806c06ebbb30f7983dd6f82f10ba63e2a8110ff6b2ea8a50508c32"
     },
     {
       "contains_selected_definitions": [],
@@ -13309,7 +13311,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_app_identity_does_not_accept_an_unmerged_pr"
       ],
       "source": "tests/test_update_submodules_local_git.py",
-      "source_sha256": "c7cb29b07d6ccb6867a80751646e8e77022ca97ab68f2b3e1f0b672dd812d99d"
+      "source_sha256": "f20ef3ee04e351f4afd8cf5eae056ac574f068cff854470efda1808912774003"
     },
     {
       "contains_selected_definitions": [],
