@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Stock-Lighttpd-Vertrag für Client-Abbruch während der Response (2026-12-11)](CR-20261211-lighttpd-response-client-abort-contract.de.md)
 - [Stock-Lighttpd-Spool-Fehlervertrag (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.de.md)
 - [Stabilität der Lighttpd-Strict-Fixture-Barriere (2026-12-11)](CR-20261211-lighttpd-strict-helper-stability.de.md)
 
