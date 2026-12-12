@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import RUNTIME, runtime_file_defining
 
 import os
 import re
@@ -533,7 +534,8 @@ class HAProxyNativeOwnerDecisionTest(unittest.TestCase):
     def test_native_reject_type_survives_owner_conversion_and_queue_copy(self) -> None:
         compiler = shutil.which(os.environ.get("CC", "cc"))
         self.assertIsNotNone(compiler, "C compiler required")
-        bridge = source_path("connectors/haproxy/src/haproxy_spop_runtime_native_bridge.h", root=ROOT)
+        # The native bridge is a private part or, in the module layout, a module.
+        bridge = runtime_file_defining(source_path(RUNTIME, root=ROOT), "int copy_spop_bridge_decision(")
         body = bridge.read_text(encoding="utf-8")
         pieces = [BRIDGE_LIMIT_PRELUDE]
         for name in ("copy_bridge_native_decision_text", "copy_spop_bridge_decision",

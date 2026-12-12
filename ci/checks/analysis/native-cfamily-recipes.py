@@ -9,6 +9,8 @@ import runpy
 
 
 _C_SOURCE_CONTRACT_PATH = 'connector_suite/modsecurity_connector_tests/c_source_contract.py'
+_SPOP_RUNTIME_SOURCE_PATH = 'connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py'
+_SPOP_RUNTIME = 'connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c'
 
 
 NATIVE_UNITS = (
@@ -316,6 +318,13 @@ def write_lighttpd_includes(parts: dict[str, str], output: Path) -> dict[str, st
             stream.write(text + "\n")
         result[name] = hashlib.sha256(destination.read_bytes()).hexdigest()
     return result
+
+
+def spop_runtime_unity_includes(product: Path) -> str:
+    """Return include lines for the Parent SPOP runtime: main file, then modules."""
+    root = Path(__file__).resolve().parents[3]
+    helper = runpy.run_path(str(root / _SPOP_RUNTIME_SOURCE_PATH))
+    return helper["runtime_unity_includes"](product / _SPOP_RUNTIME)
 
 
 def spop_fixture_helper() -> str:

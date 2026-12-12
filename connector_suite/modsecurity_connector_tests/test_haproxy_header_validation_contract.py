@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Contracts for HAProxy request/response validation before libmodsecurity sinks."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source
 
 from pathlib import Path
 import subprocess
@@ -274,8 +274,8 @@ int main(void) {
             "static int parse_notify_response_header_argument(", parse_start
         )
         parse_uint = SPOP_RUNTIME[parse_start:parse_end]
-        build_start = SPOP_RUNTIME.index("static void build_modsecurity_request_from_notify(")
-        build_end = SPOP_RUNTIME.index("static int process_production_notify(", build_start)
+        build_start = definition_index(SPOP_RUNTIME, "void build_modsecurity_request_from_notify(")
+        build_end = definition_index(SPOP_RUNTIME, "int process_production_notify(", build_start)
         build_request = SPOP_RUNTIME[build_start:build_end]
 
         self.assertIn("*arguments[index].value > 65535U", parse_uint)
@@ -293,7 +293,7 @@ int main(void) {
             function_definition(SPOP_RUNTIME, "run_spop_protocol_self_tests"))
 
     def test_spop_requires_fin_before_payload_parsing(self) -> None:
-        parser_start = SPOP_RUNTIME.index("static int recv_frame(")
+        parser_start = definition_index(SPOP_RUNTIME, "int recv_frame(")
         parser_end = SPOP_RUNTIME.index(
             "static int self_test_rejects_fin_unset_frame(", parser_start
         )

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import (
+    definition_index, expand_runtime_text, read_runtime_source, runtime_translation_units,
+)
 from pathlib import Path
 import re
 import sys
@@ -9,8 +11,11 @@ paths = [p for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*') if
 text = '\n'.join(p.read_text(errors='ignore') for p in paths)
 binding = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text()
 mapper = (source_path('connectors/haproxy/src/haproxy_modsecurity_mapper.c', root=ROOT)).read_text()
-runtime_text = '\n'.join(expand_runtime_text(p) if p.name == 'haproxy_spop_diagnostic_runtime.c' else p.read_text(errors='ignore')
-                         for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*.c') if p.name != 'haproxy_modsecurity_mapper.c')
+spop_main = source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
+spop_modules = {path.name for path in runtime_translation_units(spop_main)[1:]}
+runtime_text = '\n'.join(expand_runtime_text(p) if p.name == spop_main.name else p.read_text(errors='ignore')
+                         for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*.c')
+                         if p.name != 'haproxy_modsecurity_mapper.c' and p.name not in spop_modules)
 spop_runtime = read_runtime_source(ROOT)
 haproxy_harness = (source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)).read_text()
 
@@ -170,8 +175,15 @@ rule_id_decoder_is_bounded = (
     and rule_id_capture_path_is_checked
 )
 spop_checked = mask_c_comments(spop_runtime)
-decision_log_writer = c_function(spop_checked, 'static int decision_log_write(')
-decision_log_renderer = c_function(spop_checked, 'static void decision_log_render_metadata(')
+
+
+def spop_function(signature):
+    """Return one SPOP runtime function, private or shared between modules."""
+    return c_function(spop_checked[definition_index(spop_checked, signature):], signature)
+
+
+decision_log_writer = spop_function('int decision_log_write(')
+decision_log_renderer = spop_function('void decision_log_render_metadata(')
 metadata_renderer_call = (
     'decision_log_render_metadata(file, state, request, decision, '
     'modsecurity_processed, decision_text, phase4_disruptive);'
@@ -183,7 +195,7 @@ common_event_call = (
 )
 decision_log_writer_flat = re.sub(r'\s+', ' ', decision_log_writer)
 decision_log_metadata = decision_log_writer + decision_log_renderer
-phase4_event_writer = c_function(spop_checked, 'static int phase4_common_event_write(')
+phase4_event_writer = spop_function('int phase4_common_event_write(')
 ok = True
 def check(cond,msg):
     global ok
