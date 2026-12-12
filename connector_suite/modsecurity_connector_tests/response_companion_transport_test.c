@@ -50,14 +50,20 @@
 
 static char test_private_root[TEST_PATH_SIZE];
 
+static void test_require_path_size(int written, size_t capacity)
+{
+    TEST_REQUIRE(written > 0 && (size_t)written < capacity);
+}
+
 static const char *test_private_directory(void)
 {
     struct stat directory_stat;
 
     if (test_private_root[0] == '\0') {
-        TEST_REQUIRE(snprintf(test_private_root, sizeof(test_private_root),
-            "%s/msconnector-response-transport-XXXXXX",
-            MSCONNECTOR_TEST_TEMPORARY_DIRECTORY) > 0);
+        /* Leave room for nested Unix socket paths below the external root. */
+        test_require_path_size(snprintf(test_private_root, sizeof(test_private_root),
+            "%s/rXXXXXX", MSCONNECTOR_TEST_TEMPORARY_DIRECTORY),
+            sizeof(test_private_root));
         TEST_REQUIRE(mkdtemp(test_private_root) != NULL);
         assert(stat(test_private_root, &directory_stat) == 0);
         TEST_REQUIRE(directory_stat.st_uid == geteuid());
@@ -991,12 +997,13 @@ static void setup_mock_transport(msconnector_response_companion_transport *trans
     backend->handle = setup->handle;
     vtable->context = backend;
     TEST_REQUIRE(pthread_mutex_init(&backend->lock, NULL) == 0);
-    TEST_REQUIRE(snprintf(socket_directory, TEST_PATH_SIZE, "%s/%s",
-        test_private_directory(), setup->directory_template) > 0);
+    test_require_path_size(snprintf(socket_directory, TEST_PATH_SIZE, "%s/%s",
+        test_private_directory(), setup->directory_template), TEST_PATH_SIZE);
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(socket_path, MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE,
-        "%s/s", socket_directory) > 0);
+    test_require_path_size(snprintf(socket_path,
+        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE, "%s/s", socket_directory),
+        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE);
     msconnector_error error;
     msconnector_error_init(&error);
     assert(msconnector_response_companion_transport_init_with_backend(transport,
@@ -1835,17 +1842,18 @@ static void run_transport_startup_helper_contract_test(void)
     memset(&failed_transport, 0, sizeof(failed_transport));
     memset(&unsafe_ancestor_transport, 0, sizeof(unsafe_ancestor_transport));
     msconnector_runtime_response_companion_registry_init(&registry);
-    TEST_REQUIRE(snprintf(socket_directory, sizeof(socket_directory), "%s/mrs.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_directory, sizeof(socket_directory),
+        "%s/mrs.XXXXXX", test_private_directory()), sizeof(socket_directory));
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(socket_path, sizeof(socket_path), "%s/s", socket_directory) > 0);
-    TEST_REQUIRE(snprintf(blocked_directory, sizeof(blocked_directory), "%s/mrb.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_path, sizeof(socket_path), "%s/s",
+        socket_directory), sizeof(socket_path));
+    test_require_path_size(snprintf(blocked_directory, sizeof(blocked_directory),
+        "%s/mrb.XXXXXX", test_private_directory()), sizeof(blocked_directory));
     TEST_REQUIRE(mkdtemp(blocked_directory) != NULL);
     TEST_REQUIRE(chmod(blocked_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(blocked_socket_path, sizeof(blocked_socket_path), "%s/s",
-        blocked_directory) > 0);
+    test_require_path_size(snprintf(blocked_socket_path, sizeof(blocked_socket_path),
+        "%s/s", blocked_directory), sizeof(blocked_socket_path));
 
     msconnector_error_init(&error);
     assert(!msconnector_response_companion_transport_ensure_started(NULL, &registry,
@@ -1904,15 +1912,15 @@ static void run_transport_startup_helper_contract_test(void)
     TEST_REQUIRE(unlink(blocked_socket_path) == 0);
 
     /* A mode-0700 leaf must not excuse a writable, non-sticky ancestor. */
-    TEST_REQUIRE(snprintf(unsafe_ancestor, sizeof(unsafe_ancestor), "%s/mru.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(unsafe_ancestor, sizeof(unsafe_ancestor),
+        "%s/uXXXXXX", test_private_directory()), sizeof(unsafe_ancestor));
     TEST_REQUIRE(mkdtemp(unsafe_ancestor) != NULL);
     TEST_REQUIRE(chmod(unsafe_ancestor, 0777) == 0);
-    TEST_REQUIRE(snprintf(unsafe_parent, sizeof(unsafe_parent), "%s/child",
-        unsafe_ancestor) > 0);
+    test_require_path_size(snprintf(unsafe_parent, sizeof(unsafe_parent), "%s/c",
+        unsafe_ancestor), sizeof(unsafe_parent));
     TEST_REQUIRE(mkdir(unsafe_parent, 0700) == 0);
-    TEST_REQUIRE(snprintf(unsafe_socket_path, sizeof(unsafe_socket_path), "%s/s",
-        unsafe_parent) > 0);
+    test_require_path_size(snprintf(unsafe_socket_path, sizeof(unsafe_socket_path),
+        "%s/s", unsafe_parent), sizeof(unsafe_socket_path));
     assert(!msconnector_response_companion_transport_ensure_started(
         &unsafe_ancestor_transport, &registry, &unsafe_initialized, &unsafe_ready,
         TEST_TRANSPORT_OPTIONS("startup-unsafe-ancestor", unsafe_socket_path,
@@ -1966,9 +1974,8 @@ int main(void)
     assert(msconnector_runtime_set_transaction_profile(runtime,
         msconnector_profile_registry_find("envoy-ext-authz")));
     msconnector_runtime_response_companion_registry_init(&registry);
-    TEST_REQUIRE(snprintf(socket_directory, sizeof(socket_directory),
-        "%s/mrc.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_directory, sizeof(socket_directory),
+        "%s/mrc.XXXXXX", test_private_directory()), sizeof(socket_directory));
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
     {

@@ -1627,6 +1627,25 @@ def _validate_row_runtime_record_identities(row, records):
                 raise ValueError(f"source/event identity mismatch: {field}")
 
 
+def _bind_apache_runtime_run_id(row, records, connector):
+    """Project a validated request window's run onto its native transaction."""
+    if connector != "apache":
+        return records
+    try:
+        binding = validate_result_binding(row)
+    except ValueError:
+        return records
+    return [
+        {**record, "run_id": binding["run_id"]}
+        if (record.get("connector") == "apache"
+            and record.get("integration_mode") == "native-httpd-module"
+            and record.get("transaction_id") == binding["transaction_id"]
+            and "run_id" not in record)
+        else record
+        for record in records
+    ]
+
+
 def row_runtime_records(
     row: dict[str, Any],
     decision_path: Path | None,
@@ -1648,6 +1667,7 @@ def row_runtime_records(
     records = [record for record in records
                if transaction_ids and transaction_ids.intersection(record_transaction_ids(record))]
     _validate_row_runtime_record_identities(row, records)
+    records = _bind_apache_runtime_run_id(row, records, connector)
     evidence = first_byte_evidence_record(row.get("first_byte_evidence_path"), allowed_source_root)
     binding = None
     if connector == "nginx" and row.get("first_byte_evidence_path"):

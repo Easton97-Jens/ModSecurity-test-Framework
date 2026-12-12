@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "412110de4fd8e0cbc1c8a4766ab1bb5bdd09980a7e8352c2b818dcc7d09c804a",
+  "inventory_sha256": "50755e8128ba5460812a231d441430a812e206f706a7e98f171183abbadc9c50",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -954,7 +954,7 @@
     {
       "framework_path": "connector_suite/adapters/apache/harness/mod_phase4_terminal_rogue.c",
       "source": "connectors/apache/harness/mod_phase4_terminal_rogue.c",
-      "source_sha256": "c56462c48499d651c59ef81bfc178c57cb839538b2f818c8338608c886d7b904"
+      "source_sha256": "8c66fb28e7457a3d2aebafc265f9e13ade477c4f28bdd630ffc55e9b5e982ffc"
     },
     {
       "framework_path": "connector_suite/adapters/envoy/src/envoy_ext_authz_response_companion_test.c",
@@ -1324,7 +1324,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/response_companion_transport_test.c",
       "source": "tests/response_companion_transport_test.c",
-      "source_sha256": "65a16f8d880302e505fea6cc6fa3b86c866f2e61c5650e13a8c3afa6b917a728"
+      "source_sha256": "44b07e58e57cce2a19913cf5e62ff9fe9f81b4161c08e840130e0d80631ec9f1"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
@@ -1379,10 +1379,10 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_phase_runtime_companion_test.c",
       "source": "tests/transaction_phase_runtime_companion_test.c",
-      "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
+      "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9348,
+  "on_demand_definition_count": 9352,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3598,7 +3598,7 @@
         "modsecurity_connector_tests.test_apache_event_sink_failures.ApacheEventSinkFailureTests.test_phase4_postcommit_strict_sink_failure_still_aborts"
       ],
       "source": "tests/test_apache_event_sink_failures.py",
-      "source_sha256": "b229d1eaa91a8c41fe3f40801703ae558887f98122bf4b7980d67c4074b1da29"
+      "source_sha256": "afb31ba6483e429675c65a80abf26b82c65536c37daff5c935306fbb17509878"
     },
     {
       "contains_selected_definitions": [],
@@ -4366,7 +4366,7 @@
         "modsecurity_connector_tests.test_apache_intervention_cleanup.ApacheInterventionCleanupTests.test_changed_translation_unit_and_regression_are_in_required_wiring"
       ],
       "source": "tests/test_apache_intervention_cleanup.py",
-      "source_sha256": "f435c2b4c3aa1f72fe3c071205420a967068df406a4059bf09653eb090fa0242"
+      "source_sha256": "67d432d8de4109f1f48caea6af8fb600c3e6581b2c1fec2763470c3c7303d13c"
     },
     {
       "contains_selected_definitions": [],
@@ -4433,7 +4433,7 @@
         "modsecurity_connector_tests.test_apache_native_response_limit.ApacheNativeResponseLimitTests.test_append_allow_partial_detection_and_ordinary_rule_keep_streaming"
       ],
       "source": "tests/test_apache_native_response_limit.py",
-      "source_sha256": "ef5e62d06ee1e37dab1a275f968999e56e7e810a16a9713ec0253f2eac1d429f"
+      "source_sha256": "f6e9fe2f2eb430810da7e56f26c6a0051d76da9ec687102f979dd2531d485c73"
     },
     {
       "contains_selected_definitions": [],
@@ -4542,7 +4542,7 @@
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_parent_runner_keeps_framework_catalog_unchanged",
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_custom_mime_safe_oracle_requires_complete_bytes_and_one_late_decision",
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_regression_cases_cover_deny_allow_log_only_empty_and_limit",
-        "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_all_mime_phase4_path_streams_the_pre_eos_prefix_and_keeps_only_eos",
+        "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_all_mime_phase4_path_decides_uncommitted_terminal_brigade_before_forwarding",
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_phase3_derives_negotiated_response_protocol_and_fails_closed_when_unknown",
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_example_guidance_matches_the_progressive_phase4_contract",
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_rogue_handler_exercises_late_output_after_a_phase4_eos",
@@ -4553,7 +4553,7 @@
         "modsecurity_connector_tests.test_apache_phase4_response_regression_wiring.ApachePhase4ResponseRegressionWiringTest.test_error_document_redirect_boundary_is_single_hop_and_preoutput_fail_closed"
       ],
       "source": "tests/test_apache_phase4_response_regression_wiring.py",
-      "source_sha256": "528273a4fcf7b5e82d91188e7ecc39e416e43e956afd53bca5ff2a90942dc38f"
+      "source_sha256": "f2fb23fcb1883f0d476c37f4c487f21552a5414c50eef22c887c788cb18b7a96"
     },
     {
       "contains_selected_definitions": [],
@@ -4660,7 +4660,7 @@
         "modsecurity_connector_tests.test_apache_rules_set_cleanup.ApacheRulesSetCleanupTests.test_native_runner_creates_a_fresh_private_output_directory"
       ],
       "source": "tests/test_apache_rules_set_cleanup.py",
-      "source_sha256": "de154e018ed21fef1916b76c4c59668c3f6593489a2cdd062961fd3967d38b63"
+      "source_sha256": "8d500122addee710a13e3169d00fabf90592b696e5549da99d999949a9a94cad"
     },
     {
       "contains_selected_definitions": [],
@@ -5073,6 +5073,10 @@
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_event_evidence_rejects_hidden_payload_and_preserves_valid_metadata",
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_case_pass_requires_selected_rule_and_phase",
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_case_observations_retain_transaction_binding",
+        "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_apache_case_events_retain_the_bound_run_identity",
+        "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_apache_event_run_identity_requires_complete_result_binding",
+        "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_apache_event_run_identity_preserves_native_transaction_scope",
+        "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_apache_event_run_identity_rejects_a_conflicting_existing_run",
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_phase4_audit_fallback_remains_forbidden",
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_collector_status_preserves_terminal_precedence",
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_core_response_statuses_keep_case_evidence_precedence",
@@ -5082,7 +5086,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_scrub_rejects_final_symlink_without_touching_target"
       ],
       "source": "tests/test_collect_no_crs_source_helpers.py",
-      "source_sha256": "39f4eac6b4f208ef0aad6ea043adf708713963671cf00339d8bac059f189ea6a"
+      "source_sha256": "8976e58c36f7e082bc336e9a951b8b4e7c301451f5ec4e7881084e5e17a6fcac"
     },
     {
       "contains_selected_definitions": [],
