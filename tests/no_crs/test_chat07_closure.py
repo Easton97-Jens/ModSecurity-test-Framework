@@ -1781,14 +1781,15 @@ class Chat07ClosureTest(unittest.TestCase):
         self.assertEqual(len(obligations), len(registry["obligations"]))
         reviewed = [row for row in obligations.values() if row["mapping_state"] == "reviewed"]
         expected = {(case, profile, variant)
-                    for case in ("apache_phase4_off_sentinel", "apache_phase4_off_deny")
+                    for case in ({"apache_phase4_off_sentinel", "apache_phase4_off_deny"}
+                                 | closure.NGINX_ONLY_ADMISSION_CASE_IDS)
                     for profile, variant in (("traefik-native-uds", "native-uds"),
                                              ("traefik-forwardauth", "classic-mrc1-response-observer"))}
         self.assertEqual({(row["producer_case_id"], row["logical_profile"], row["implementation_variant"])
                           for row in reviewed}, expected)
-        self.assertEqual(len(reviewed), 4)
+        self.assertEqual(len(reviewed), 22)
         unresolved = [row for row in obligations.values() if row["mapping_state"] == "unresolved"]
-        self.assertEqual(len(unresolved), 454)
+        self.assertEqual(len(unresolved), 436)
         self.assertTrue(all(row["producer_case_id"] is None for row in unresolved))
         off_rows = [row for row in unresolved if row.get("source_catalog_case_id") ==
                     "traefik_phase4_off_log_only"]
@@ -1807,18 +1808,22 @@ class Chat07ClosureTest(unittest.TestCase):
         for row in reviewed:
             self.assertEqual(row["producer_case_id"], row["source_catalog_case_id"])
             self.assertEqual(row["obligation_id"], "catalog:" + row["producer_case_id"])
+            layer = ("catalog-admission" if row["producer_case_id"] in closure.NGINX_ONLY_ADMISSION_CASE_IDS
+                     else "catalog-host")
             self.assertEqual((row["evidence_layer"], row["mode"], row["downstream_protocol"],
-                              row["fixture_variant"]), ("catalog-host", "safe", "http1", "no-crs"))
+                              row["fixture_variant"]), (layer, "safe", "http1", "no-crs"))
             self.assertEqual(row["structural_condition"], "catalog_case_outside_selected_host_contract")
-            self.assertEqual(set(row["required_proofs"]),
-                             {"host", "client", "upstream", "collector", "cleanup", "effective_config", "engine"})
+            proofs = ({"source", "admission", "collector", "cleanup"} if layer == "catalog-admission"
+                      else {"host", "client", "upstream", "collector", "cleanup", "effective_config", "engine"})
+            self.assertEqual(set(row["required_proofs"]), proofs)
         variants = {row["implementation_variant"] for row in obligations.values()}
         self.assertLessEqual({"native-uds", "classic-mrc1-response-observer", "msc2-composite"}, variants)
         self.assertTrue(all(row["downstream_protocol"] != "h3" for row in obligations.values()))
 
     def checked_apache_rows(self):
         registry = json.loads(closure.REGISTRY.read_text())
-        return registry, [row for row in registry["obligations"] if row["mapping_state"] == "reviewed"]
+        return registry, [row for row in registry["obligations"]
+                          if row["mapping_state"] == "reviewed" and row["evidence_layer"] == "catalog-host"]
 
     def test_checked_apache_mappings_produce_validated_structural_rows(self):
         registry, reviewed = self.checked_apache_rows()
@@ -1856,6 +1861,129 @@ class Chat07ClosureTest(unittest.TestCase):
                 closure.produce_apache_catalog_structural(self.root, reviewed[0], self.pins, run_id, digest)
         self.assertEqual(set(self.root.iterdir()), {self.root / (kind + ".json")
                                                 for kind in self.obligation["required_proofs"]})
+
+    def nginx_admission_fixture(self):
+        registry = json.loads(closure.REGISTRY.read_text())
+        obligation = copy.deepcopy(next(row for row in registry["obligations"]
+                                        if row["evidence_layer"] == "catalog-admission"))
+        row = closure.produce_nginx_admission_structural(
+            self.root, obligation, self.pins, "nginx-admission-review", "d" * 64)
+        receipt_ref = row["proofs"]["admission"]
+        receipt = closure.read_artifact(self.root, receipt_ref["path"], receipt_ref["sha256"])
+        reference = receipt["artifacts"]["admission"]
+        admission = closure.read_artifact(self.root, reference["path"], reference["sha256"])
+        return row, obligation, receipt, admission
+
+    def test_checked_nginx_admission_mappings_replay_exactly_eighteen_rows(self):
+        registry = json.loads(closure.REGISTRY.read_text())
+        obligations = [row for row in registry["obligations"]
+                       if row["evidence_layer"] == "catalog-admission"]
+        self.assertEqual(len(obligations), 18)
+        self.assertEqual({row["source_catalog_case_id"] for row in obligations},
+                         closure.NGINX_ONLY_ADMISSION_CASE_IDS)
+        rows = [closure.produce_nginx_admission_structural(
+            self.root, obligation, self.pins, "nginx-admission-review", "d" * 64)
+                for obligation in obligations]
+        for row, obligation in zip(rows, obligations, strict=True):
+            closure.validate_row(row, obligation, self.root, self.pins)
+            self.assertEqual(row["status"], "NOT_APPLICABLE")
+            self.assertEqual(set(row["proofs"]), {"source", "admission"})
+        _, apache = self.checked_apache_rows()
+        rows.extend(closure.produce_apache_catalog_structural(
+            self.root, obligation, self.pins, "nginx-admission-review", "d" * 64)
+                    for obligation in apache)
+        bundle = {"schema_version": 1, "scope": "chat07-full-closure", "pins": self.pins,
+                  "registry_sha256": hashlib.sha256(json.dumps(
+                      registry, sort_keys=True, separators=(",", ":")).encode()).hexdigest(), "rows": rows}
+        result = closure.validate_bundle(bundle, self.root, registry, self.pins)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["missing_obligations"], 436)
+        self.assertEqual(result["errors"], ["missing required obligations: 436"])
+
+    def test_nginx_admission_rejects_rehashed_context_and_capability_claims(self):
+        row, obligation, receipt, original = self.nginx_admission_fixture()
+        mutations = {"run_id": "foreign", "connector": "nginx", "selection_profile": "all",
+                     "downstream_protocol": "http2", "pins": {**self.pins, "parent_sha": "e" * 40},
+                     "catalog_sha256": "0" * 64,
+                     "capabilities": {key: "supported_and_verified" for key in original["capabilities"]}}
+        for field, value in mutations.items():
+            with self.subTest(field=field):
+                admission = copy.deepcopy(original)
+                admission[field] = value
+                self.rebind_apache_admission(receipt, admission)
+                with self.assertRaises(closure.ClosureError):
+                    closure.validate_receipt(receipt, row, "admission", self.pins, obligation, self.root)
+        for field, value in {"named_selection_case_ids": [obligation["source_catalog_case_id"]],
+                             "config_contract_connectors": ["nginx", "traefik"],
+                             "config_contract_validated": False,
+                             "traefik_config_invocation_available": True,
+                             "selection_status": "NOT_APPLICABLE"}.items():
+            with self.subTest(selection=field):
+                admission = copy.deepcopy(original)
+                admission["selection"][field] = value
+                self.rebind_apache_admission(receipt, admission)
+                with self.assertRaises(closure.ClosureError):
+                    closure.validate_receipt(receipt, row, "admission", self.pins, obligation, self.root)
+
+    def test_nginx_admission_rejects_rehashed_catalog_and_unknown_identity(self):
+        row, obligation, receipt, admission = self.nginx_admission_fixture()
+        reference = receipt["artifacts"]["catalog"]
+        raw = closure.read_artifact_bytes(self.root, reference["path"], reference["sha256"])
+        catalog = json.loads(raw)
+        target = next(case for case in catalog["cases"] if case["case_id"] == obligation["source_catalog_case_id"])
+        target["config_invocations"]["traefik"] = target["config_invocations"]["nginx"]
+        changed = json.dumps(catalog).encode()
+        (self.root / reference["path"]).write_bytes(changed)
+        reference["sha256"] = hashlib.sha256(changed).hexdigest()
+        admission["catalog_sha256"] = reference["sha256"]
+        self.rebind_apache_admission(receipt, admission)
+        with self.assertRaisesRegex(closure.ClosureError, "current checkout bytes"):
+            closure.validate_receipt(receipt, row, "admission", self.pins, obligation, self.root)
+        for field, value in (("mode", "off"), ("evidence_layer", "catalog-host"),
+                             ("downstream_protocol", "http2"), ("fixture_variant", "crs")):
+            with self.subTest(field=field):
+                mutated = copy.deepcopy(row)
+                mutated["identity"][field] = value
+                with self.assertRaises(closure.ClosureError):
+                    closure.nginx_admission_contract(mutated, obligation)
+
+    def test_nginx_admission_rejects_invocation_drift_and_new_named_selection(self):
+        row, obligation, receipt, admission = self.nginx_admission_fixture()
+        catalog = json.loads(closure.current_apache_catalog_bytes())
+        case = next(case for case in catalog["cases"] if case["case_id"] == obligation["source_catalog_case_id"])
+        profile = admission["selection_profile"]
+        capabilities = admission["capabilities"]
+        invocations = [None, {}, {"traefik": case["config_invocations"]["nginx"]},
+                       {**case["config_invocations"], "traefik": case["config_invocations"]["nginx"]}]
+        for value in invocations:
+            with self.subTest(invocations=value):
+                changed = {**case, "config_invocations": value}
+                with self.assertRaises(closure.ClosureError):
+                    closure.nginx_admission_selection(changed, capabilities, profile)
+        changed = copy.deepcopy(case)
+        changed["config_invocations"]["nginx"]["expected_exit_code"] = 0
+        with self.assertRaises(closure.ClosureError):
+            closure.nginx_admission_selection(changed, capabilities, profile)
+        selector = ROOT / "ci/checks/catalog/no_crs_baseline.py"
+        module = closure.runpy.run_path(str(selector), run_name="nginx_admission_mutation")
+        module["selected_catalog_cases"] = lambda *_args: [case]
+        with mock.patch.object(closure.runpy, "run_path", return_value=module), self.assertRaisesRegex(
+                closure.ClosureError, "entered the named Traefik selection"):
+            closure.nginx_admission_selection(case, capabilities, profile)
+
+    def test_nginx_admission_producer_rejects_unreviewed_or_foreign_mappings(self):
+        registry = json.loads(closure.REGISTRY.read_text())
+        obligation = next(row for row in registry["obligations"] if row["evidence_layer"] == "catalog-admission")
+        for field, value in (("mapping_state", "unresolved"), ("producer_case_id", "foreign"),
+                             ("source_catalog_case_id", "allow_without_marker"),
+                             ("structural_condition", "foreign")):
+            with self.subTest(field=field):
+                changed = {**obligation, field: value}
+                with self.assertRaises(closure.ClosureError):
+                    closure.produce_nginx_admission_structural(
+                        self.root, changed, self.pins, "nginx-admission-review", "d" * 64)
+        self.assertEqual(set(self.root.iterdir()), {self.root / (kind + ".json")
+                                                 for kind in self.obligation["required_proofs"]})
 
     def test_c_api_invariants_require_contract_evidence(self) -> None:
         registry = json.loads(closure.REGISTRY.read_text())

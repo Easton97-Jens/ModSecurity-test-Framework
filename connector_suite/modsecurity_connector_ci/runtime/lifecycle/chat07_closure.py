@@ -875,8 +875,8 @@ def collector_case_inventory(source: Mapping[str, Any]) -> dict[str, Mapping[str
     if not isinstance(cases, list) or not cases or len(cases) > 4096:
         raise ClosureError("collector source cases must be nonempty and bounded")
     result: dict[str, Mapping[str, Any]] = {}
-    for case in cases:
-        case = require_object(case, "collector source case")
+    for raw_case in cases:
+        case = require_object(raw_case, "collector source case")
         case_id = case.get("case_id")
         if not isinstance(case_id, str) or not TOKEN.fullmatch(case_id) or case_id in result:
             raise ClosureError("collector source case identity is missing or duplicated")
@@ -1367,6 +1367,101 @@ def validate_apache_catalog_structural(
 
 
 
+NGINX_ONLY_ADMISSION_CASE_IDS = frozenset({
+    "missing_rules_file", "invalid_rule_syntax", "unknown_config_key", "invalid_boolean",
+    "invalid_status", "invalid_size", "unsafe_event_path", "phase4_invalid_scope_file",
+    "phase4_wildcard_scope_rejected",
+})
+
+
+def nginx_admission_contract(row, obligation):
+    """Admit exactly the registered NGINX configuration cases outside Traefik H1."""
+    selected = row["identity"]
+    profiles = {
+        ("traefik-native-uds", "native-uds"): "traefik_native_h1_v1",
+        ("traefik-forwardauth", "classic-mrc1-response-observer"): "traefik_mrc1_h1_v1",
+    }
+    profile = profiles.get((selected["logical_profile"], selected["implementation_variant"]))
+    case_id = obligation.get("source_catalog_case_id")
+    if (profile is None or case_id not in NGINX_ONLY_ADMISSION_CASE_IDS
+            or selected["obligation_id"] != "catalog:" + case_id
+            or selected["evidence_layer"] != "catalog-admission" or selected["mode"] != "safe"
+            or selected["downstream_protocol"] != "http1" or selected["fixture_variant"] != "no-crs"
+            or row["status"] != "NOT_APPLICABLE"
+            or obligation.get("structural_condition") != "catalog_case_outside_selected_host_contract"
+            or obligation.get("producer_case_id") != case_id):
+        raise ClosureError("unsupported NGINX-only catalog admission identity")
+    return case_id, profile
+
+
+def nginx_admission_catalog_source(root, catalog_ref, case_id):
+    raw = read_artifact_bytes(root, catalog_ref["path"], catalog_ref["sha256"])
+    if raw != current_apache_catalog_bytes():
+        raise ClosureError("structural catalog differs from the current checkout bytes")
+    catalog = read_artifact(root, catalog_ref["path"], catalog_ref["sha256"])
+    cases = catalog.get("cases")
+    if not isinstance(cases, list):
+        raise ClosureError("structural catalog has no cases")
+    matches = [case for case in cases if isinstance(case, dict) and case.get("case_id") == case_id]
+    if len(matches) != 1:
+        raise ClosureError("NGINX-only admission case is missing or ambiguous")
+    return matches[0]
+
+
+def nginx_admission_selection(case, capabilities, profile):
+    """Replay both the closed invocation contract and the selected Traefik route."""
+    selector = Path(__file__).resolve().parents[4] / "ci/checks/catalog/no_crs_baseline.py"
+    module = runpy.run_path(str(selector), run_name="chat07_nginx_admission_selector")
+    module["validate_named_selection"](profile, "traefik", "no_crs_baseline", "full_lifecycle", "http1")
+    host = {"traefik_native_h1_v1": "native-middleware",
+            "traefik_mrc1_h1_v1": "classic-mrc1-response-observer"}[profile]
+    module["validate_selection_host_profile"](profile, host)
+    invocations = require_object(case.get("config_invocations"), "configuration invocations")
+    if (set(invocations) != {"nginx"} or case.get("phase") != 0
+            or module["config_invocation_contract_errors"](case)
+            or module["config_invocation_for_case"](case, "traefik") is not None):
+        raise ClosureError("catalog admission is not the fixed NGINX-only invocation contract")
+    catalog = json.loads(current_apache_catalog_bytes(), object_pairs_hook=unique_json,
+                         parse_constant=reject_json_constant)
+    named = module["selected_catalog_cases"](catalog, "no_crs_baseline", profile)
+    selected_ids = [record["case_id"] for record in named]
+    if case["case_id"] in selected_ids:
+        raise ClosureError("NGINX-only admission case entered the named Traefik selection")
+    selection = module["select_catalog_case"](case, capabilities, "http1", "traefik")
+    if "config_invocation" in selection:
+        raise ClosureError("NGINX-only admission acquired a Traefik config invocation")
+    return {**selection, "named_selection_case_ids": selected_ids,
+            "config_contract_connectors": ["nginx"],
+            "config_contract_validated": True, "traefik_config_invocation_available": False}
+
+
+def validate_nginx_admission_structural(root, artifacts, row, expected_pins, obligation):
+    """Prove this catalog contract is outside the named route, never host behavior."""
+    case_id, profile = nginx_admission_contract(row, obligation)
+    exact_fields(artifacts, ("catalog", "admission"), "NGINX admission structural artifacts")
+    catalog_ref = require_object(artifacts["catalog"], "catalog reference")
+    admission_ref = require_object(artifacts["admission"], "admission reference")
+    for reference in (catalog_ref, admission_ref):
+        exact_fields(reference, ("path", "sha256"), "structural artifact reference")
+    case = nginx_admission_catalog_source(root, catalog_ref, case_id)
+    admission = read_artifact(root, admission_ref["path"], admission_ref["sha256"])
+    apache_admission_context(admission, row, expected_pins, profile, catalog_ref["sha256"])
+    capabilities = require_object(admission["capabilities"], "admission capabilities")
+    expected_capabilities = {name: "unsupported" for name in case["required_capabilities"]}
+    if capabilities != expected_capabilities:
+        raise ClosureError("NGINX-only admission replay must not claim verified capabilities")
+    replay = nginx_admission_selection(case, capabilities, profile)
+    if json.dumps(admission["selection"], sort_keys=True) != json.dumps(replay, sort_keys=True):
+        raise ClosureError("NGINX-only admission differs from actual closed selector replay")
+
+
+def validate_catalog_structural(root, artifacts, row, expected_pins, obligation):
+    if row["identity"]["evidence_layer"] == "catalog-admission":
+        validate_nginx_admission_structural(root, artifacts, row, expected_pins, obligation)
+    else:
+        validate_apache_catalog_structural(root, artifacts, row, expected_pins, obligation)
+
+
 def write_structural_artifact(root: Path, name: str, raw: bytes) -> dict[str, str]:
     """Create one private fixed-name artifact without replacing existing evidence."""
     if not TOKEN.fullmatch(name) or len(raw) > MAX_ARTIFACT_BYTES:
@@ -1384,15 +1479,21 @@ def write_structural_artifact(root: Path, name: str, raw: bytes) -> dict[str, st
     return {"path": name, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def produce_apache_catalog_structural(
-        root: Path, obligation: Mapping[str, Any], selected_pins: Mapping[str, str],
-        run_id: str, ruleset_sha256: str) -> dict[str, Any]:
-    """Record actual source/selector exclusion for one reviewed Apache-only row.
+def produce_apache_catalog_structural(root, obligation, selected_pins, run_id, ruleset_sha256):
+    """Record independently replayed Apache-only source/selector exclusion."""
+    return produce_catalog_structural(root, obligation, selected_pins, run_id, ruleset_sha256,
+                                      nginx_admission=False)
 
-    This is a source admission replay, with no host or runtime claim. The caller
-    supplies the final revision/run context; validation independently replays all
-    source and admission artifacts before the returned row can be accepted.
-    """
+
+def produce_nginx_admission_structural(root, obligation, selected_pins, run_id, ruleset_sha256):
+    """Record a fixed NGINX-only invocation outside the named Traefik H1 route."""
+    return produce_catalog_structural(root, obligation, selected_pins, run_id, ruleset_sha256,
+                                      nginx_admission=True)
+
+
+def produce_catalog_structural(root, obligation, selected_pins, run_id, ruleset_sha256,
+                               *, nginx_admission):
+    """Write original source and actual selector replay, then validate both receipts."""
     validate_obligation_mapping(obligation)
     expected_pins = pins(selected_pins)
     row = {"identity": {name: obligation[name] for name in IDENTITY_FIELDS},
@@ -1404,17 +1505,18 @@ def produce_apache_catalog_structural(
             or not TOKEN.fullmatch(run_id) or not isinstance(ruleset_sha256, str)
             or not DIGEST.fullmatch(ruleset_sha256)):
         raise ClosureError("structural producer requires reviewed mapping and exact run context")
-    case_id, profile = apache_catalog_contract(row, obligation)
+    contract = nginx_admission_contract if nginx_admission else apache_catalog_contract
+    case_id, profile = contract(row, obligation)
     raw = current_apache_catalog_bytes()
     catalog = json.loads(raw, object_pairs_hook=unique_json, parse_constant=reject_json_constant)
     matches = [case for case in catalog["cases"] if case.get("case_id") == case_id]
-    if len(matches) != 1 or matches[0].get("connectors") != ["apache"]:
-        raise ClosureError("structural producer requires one Apache-only source case")
+    if len(matches) != 1 or (not nginx_admission and matches[0].get("connectors") != ["apache"]):
+        raise ClosureError("structural producer requires one fixed source case")
     case = matches[0]
-    # Connector exclusion is independent of capabilities. Conservatively claim
-    # no verified capability; the real selector still rejects the foreign route.
+    # These are conservative replay inputs, never a runtime capability claim.
     capabilities = {name: "unsupported" for name in case["required_capabilities"]}
-    selection = apache_catalog_selection(case, capabilities, profile)
+    select = nginx_admission_selection if nginx_admission else apache_catalog_selection
+    selection = select(case, capabilities, profile)
     prefix = profile + "-" + case_id
     catalog_ref = write_structural_artifact(root, prefix + "-catalog.json", raw)
     admission = {"schema_version": 1, "identity": row["identity"], "pins": expected_pins,
@@ -1459,8 +1561,8 @@ def registry_obligations(registry: Mapping[str, Any]) -> dict[tuple[str, ...], M
     if not isinstance(rows, list) or not rows:
         raise ClosureError("registry obligations must be a nonempty list")
     expected: dict[tuple[str, ...], Mapping[str, Any]] = {}
-    for row in rows:
-        row = require_object(row, "obligation")
+    for raw_row in rows:
+        row = require_object(raw_row, "obligation")
         key = identity({name: row.get(name) for name in IDENTITY_FIELDS})
         if key in expected:
             raise ClosureError("duplicate registry obligation")
@@ -1500,7 +1602,7 @@ def validate_receipt(receipt: Mapping[str, Any], row: Mapping[str, Any], kind: s
     adapters = {"client": validate_native_h1_allow_client, "collector": validate_native_h1_allow_collector,
                 "upstream": validate_native_h1_allow_upstream, "cleanup": validate_native_h1_allow_cleanup}
     if row["status"] == "NOT_APPLICABLE":
-        adapters.update(source=validate_apache_catalog_structural, admission=validate_apache_catalog_structural)
+        adapters.update(source=validate_catalog_structural, admission=validate_catalog_structural)
     if artifact_receipt and kind in adapters:
         adapters[kind](root, require_object(receipt["artifacts"], kind + " artifacts"),
                        row, expected_pins, obligation)

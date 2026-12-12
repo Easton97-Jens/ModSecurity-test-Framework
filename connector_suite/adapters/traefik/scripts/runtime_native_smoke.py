@@ -759,7 +759,28 @@ def native_library_mappings(lines, expected):
     return selected
 
 
-def observe_native_loaded_child(process, start, executable, library=None):
+def read_native_process_command_line(pid, expected):
+    """Observe only the exact expected argv of an already identity-checked child."""
+    if (type(pid) is not int or pid <= 0 or not isinstance(expected, list)
+            or not 1 <= len(expected) <= 32
+            or any(not isinstance(value, str) or not value or "\x00" in value
+                   or len(value.encode("utf-8")) > 4096 for value in expected)):
+        raise RuntimeError("Native expected command line is invalid")
+    maximum = 64 * 1024
+    descriptor = os.open(f"/proc/{pid}/cmdline", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as handle:
+        raw = handle.read(maximum + 1)
+    if not raw or len(raw) > maximum or not raw.endswith(b"\x00"):
+        raise RuntimeError("Native observed command line is missing, unbounded or incomplete")
+    actual = [value.decode("utf-8", errors="strict") for value in raw[:-1].split(b"\x00")]
+    if actual != expected:
+        raise RuntimeError("Native observed command line differs from the selected invocation")
+    return {"argv": actual, "sha256": hashlib.sha256(raw).hexdigest(),
+            "source": "linux-proc-cmdline", "argv_observed": True,
+            "configuration_bytes_loaded_attested": False}
+
+
+def observe_native_loaded_child(process, start, executable, library=None, expected_argv=None):
     check_native_loaded_child(process, start)
     if native_loaded_file_binding(executable["path"]) != executable:
         raise RuntimeError("Native expected executable changed since spawn")
@@ -771,9 +792,16 @@ def observe_native_loaded_child(process, start, executable, library=None):
         mappings = native_library_mappings(read_native_loaded_maps(process.pid), library)
         if native_loaded_file_binding(library["path"]) != library:
             raise RuntimeError("Native expected library changed during observation")
+    command_line = None
+    if expected_argv is not None:
+        command_line = read_native_process_command_line(process.pid, expected_argv)
+    # exec preserves a PID and its /proc-directory identity. Bind the argv
+    # observation to the same executable identity and bytes on both sides.
+    if native_loaded_executable(process.pid, executable) != actual:
+        raise RuntimeError("Native loaded executable changed during command-line observation")
     check_native_loaded_child(process, start)
     return {"pid": process.pid, "process_identity": start["process_identity"],
-            "executable": actual, "library_mappings": mappings,
+            "executable": actual, "library_mappings": mappings, "command_line": command_line,
             "mapped_file_content_only": True, "resident_memory_digest_attested": False}
 
 
@@ -784,7 +812,8 @@ def record_native_loaded_processes(inputs, artifacts, processes, expected, check
         for role in ("engine", "traefik"):
             row["roles"][role] = observe_native_loaded_child(
                 getattr(processes, role), processes.starts[role], expected[role],
-                expected["library"] if role == "engine" else None)
+                expected["library"] if role == "engine" else None,
+                expected.get("command_lines", {}).get(role))
         row["status"] = "PASS"
     except (OSError, ValueError, RuntimeError) as error:
         row["error_class"] = type(error).__name__
@@ -2478,22 +2507,29 @@ def running_traefik_host(
         inputs.runtime_root, artifacts.logs_dir, inputs.include_dir, inputs.library_dir
     )
     snapshot = capture_native_config_snapshot(inputs, artifacts, setup)
+    engine_command = [str(engine_binary), "--serve", *canonical_engine_run_arguments(),
+                      "--config", str(artifacts.engine_config), "--socket", str(setup.engine_socket)]
+    traefik_command = [str(inputs.binary), f"--configFile={artifacts.static_config}"]
     expected_loaded = {"engine": native_loaded_file_binding(engine_binary),
                        "traefik": native_loaded_file_binding(inputs.binary),
-                       "library": native_loaded_file_binding(inputs.library_dir / "libmodsecurity.so")}
+                       "library": native_loaded_file_binding(inputs.library_dir / "libmodsecurity.so"),
+                       "command_lines": {"engine": engine_command, "traefik": traefik_command}}
+    if snapshot is not None:
+        expected_loaded["generated_config_selection"] = {
+            "snapshot_path": str(inputs.runtime_root / config_snapshot.LEAF),
+            "snapshot_sha256": hashlib.sha256(config_snapshot.encode(snapshot)).hexdigest(),
+            "spawn_config_paths": snapshot["context"]["spawn_config_paths"],
+            "file_provider_path": snapshot["context"]["paths"]["dynamic"],
+            "provider_selection_source": "generated-static-config-bytes",
+            "provider_loaded_attested": False,
+            "engine_options_loaded_attested": False,
+            "rules_loaded_attested": False,
+        }
     with (artifacts.logs_dir / "engine.stdout.log").open("wb") as engine_stdout, (
         artifacts.logs_dir / ENGINE_STDERR_LOG_FILENAME
     ).open("wb") as engine_stderr:
         processes.engine = subprocess.Popen(
-            [
-                str(engine_binary),
-                "--serve",
-                *canonical_engine_run_arguments(),
-                "--config",
-                str(artifacts.engine_config),
-                "--socket",
-                str(setup.engine_socket),
-            ],
+            engine_command,
             cwd=inputs.runtime_root,
             stdout=engine_stdout,
             stderr=engine_stderr,
@@ -2504,7 +2540,7 @@ def running_traefik_host(
             artifacts.logs_dir / "traefik.stderr.log"
         ).open("wb") as stderr:
             processes.traefik = subprocess.Popen(
-                [str(inputs.binary), f"--configFile={artifacts.static_config}"],
+                traefik_command,
                 cwd=inputs.runtime_root,
                 stdout=stdout,
                 stderr=stderr,

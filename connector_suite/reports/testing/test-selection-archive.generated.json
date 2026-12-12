@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "763271414f3936905a29a30a08e67d43a76b7de5c6e7599029d16ae6dd1b9cca",
+  "inventory_sha256": "337845493dbfcfef6cbe67b8833ceab856cf16cd060d163a6033a2aeacca80e2",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9514,
+  "on_demand_definition_count": 9528,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -12815,6 +12815,23 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_command_line.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_actual_child_arguments_are_observed_with_nul_bound_digest",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_wrong_expected_argument_fails_without_exposing_actual_arguments",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_changed_process_identity_fails_before_reading_command_line",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_child_identity_is_rechecked_after_command_line_observation",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_same_pid_exec_with_unchanged_argv_cannot_pass_observation",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_invalid_expected_vectors_and_pids_fail_before_opening_proc",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_empty_truncated_oversized_and_foreign_proc_vectors_fail",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_pair_receipt_binds_actual_arguments_at_both_live_checkpoints",
+        "modsecurity_connector_tests.test_traefik_native_command_line.NativeCommandLineObservationTest.test_pair_failure_does_not_promote_config_or_retain_foreign_proc_arguments"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_command_line.py",
+      "source_sha256": "a39cd54aed5d7914bd5e5ea86e4561b5a143c69df598dba13d92d07b69433158"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_h2_acceptance.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_h2_acceptance.NativeH2ContractTests.test_complete_strict_evidence_is_accepted",
@@ -14614,10 +14631,15 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_checked_registry_has_closed_unique_set_and_explicit_gaps",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_checked_apache_mappings_produce_validated_structural_rows",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_producer_rejects_foreign_context_before_output",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_checked_nginx_admission_mappings_replay_exactly_eighteen_rows",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_nginx_admission_rejects_rehashed_context_and_capability_claims",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_nginx_admission_rejects_rehashed_catalog_and_unknown_identity",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_nginx_admission_rejects_invocation_drift_and_new_named_selection",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_nginx_admission_producer_rejects_unreviewed_or_foreign_mappings",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "be58831abe6eeddea90ff01ca62171e961461f1e0bc4a696dd32b506176b94e2"
+      "source_sha256": "69725395ee84ef8c349b0dbb18d895864322fbd8edd3a89f1a6c6aa83094b156"
     },
     {
       "contains_selected_definitions": [],
