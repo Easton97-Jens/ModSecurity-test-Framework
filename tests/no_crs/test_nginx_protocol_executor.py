@@ -50,7 +50,7 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                      "h3_reset_does_not_abort_unrelated_stream", "h2_parallel_cleanup_balanced"):
             self.assertIsNone(protocol.invocation({"case_id": case}))
 
-    def fixture(self, root, case="protocol_h2_negotiated"):
+    def fixture(self, root, case="protocol_h2_negotiated", *, connection_id=None):
         run = "protocol-selftest"
         requested, phase, expected_status, rule = protocol.CASES[case]
         transactions = [f"{run}-{case}-1-1", f"{run}-{case}-2-1"]
@@ -82,6 +82,8 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                           headers_sent=True, late_intervention=True, late_intervention_mode="safe", connection_aborted=False)
         if rule is None:
             native = dict(allow, transaction_id=transactions[1], uri=rows[1]["uri"])
+        if connection_id is not None:
+            native["connection_id"] = connection_id
         native_rows = [allow, native]
         if case == "transport_http2_if_supported":
             native_rows = []
@@ -265,6 +267,46 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             (root / "native-events.jsonl").write_text("")
             self.assertTrue(canonical.pass_case_completeness_errors(record, [], "nginx", protocol.MODE,
                                                                    artifact_root=authority))
+
+    def test_canonical_h3_keeps_host_connection_number_out_of_quic_identity(self):
+        from ci.checks.catalog import no_crs_baseline as canonical
+        with tempfile.TemporaryDirectory() as temporary:
+            authority = Path(temporary)
+            root = authority / "bundle"
+            root.mkdir(mode=0o700)
+            case_id, run, receipt = self.fixture(root, "protocol_h3_negotiated", connection_id="nginx-42")
+            case = next(case for case in canonical.load_catalog()["cases"] if case["case_id"] == case_id)
+            raw = {"case_id": case_id, "run_id": run, "connector": "nginx", "status": "PASS",
+                   "integration_mode": protocol.MODE, "live_executed": True, "protocol_bundle": str(root),
+                   "protocol_receipt_sha256": protocol.digest((root / "receipt.json").read_bytes())}
+            record = canonical.normalize_protocol_record(raw, case, "nginx", authority)
+            self.assertEqual(record["status"], "PASS", record)
+            self.assertIsNone(record["connection_id"])
+            self.assertTrue(record["quic_connection_id_present"])
+            native = (root / "native-events.jsonl").read_bytes()
+            self.assertEqual(protocol.digest(native), receipt["sha256"]["native-events.jsonl"])
+            self.assertIn(b'"connection_id": "nginx-42"', native)
+            self.assertEqual(canonical.protocol_record_errors(record, case, "nginx", authority), [])
+            forged = dict(record, connection_id="raw-connection-id")
+            self.assertTrue(canonical.protocol_record_errors(forged, case, "nginx", authority))
+
+    def test_projection_preserves_connection_ids_outside_ascii_nginx_quic_format(self):
+        from ci.checks.catalog import no_crs_baseline as canonical
+        examples = (
+            ("nginx", "quic_udp", "nginx-42", None),
+            ("nginx", "tls_tcp", "nginx-42", "nginx-42"),
+            ("nginx", "quic_udp", "nginx-٤٢", "nginx-٤٢"),
+            ("nginx", "quic_udp", "nginx-４２", "nginx-４２"),
+            ("nginx", "quic_udp", "nginx-42-tail", "nginx-42-tail"),
+            ("envoy", "quic_udp", "nginx-42", "nginx-42"),
+        )
+        for connector, transport, connection_id, expected in examples:
+            with self.subTest(connector=connector, transport=transport, connection_id=connection_id), mock.patch.object(
+                    canonical, "semantic_runtime_fields", return_value=({"connection_id": connection_id}, [])):
+                # Exercise this projection independently of the earlier semantic
+                # field sanitizer, which already removes non-ASCII identifiers.
+                semantics = canonical.protocol_record_semantics([{}], connector, {"transport": transport})
+                self.assertEqual(semantics["connection_id"], expected)
 
     def test_canonical_retention_copies_original_bytes_and_pins_exact_pair(self):
         from ci.checks.catalog import no_crs_baseline as canonical

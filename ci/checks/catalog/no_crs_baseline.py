@@ -2047,6 +2047,17 @@ def selected_runner_path_errors(runner: object, prefix: str) -> list[str]:
     return []
 
 
+def required_downstream_protocol(case: Mapping[str, Any], connector: str | None) -> str:
+    request = case.get("request")
+    required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
+    if connector == "nginx" and not required_protocol:
+        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_PRECOMMIT_CASES, PARALLEL_CASES, TRANSPORT_CASES
+
+        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_PRECOMMIT_CASES | PARALLEL_CASES | TRANSPORT_CASES:
+            required_protocol = "http1"
+    return required_protocol
+
+
 def select_catalog_case(
     case: Mapping[str, Any], capabilities: Mapping[str, Any],
     downstream_protocol: str = "any",
@@ -2056,13 +2067,7 @@ def select_catalog_case(
         raise ContractError(f"invalid downstream protocol: {downstream_protocol!r}")
     required = [str(item) for item in case["required_capabilities"]]
     states = {name: capability_state(capabilities[name]) for name in required}
-    request = case.get("request")
-    required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
-    if connector == "nginx" and not required_protocol:
-        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_PRECOMMIT_CASES, PARALLEL_CASES, TRANSPORT_CASES
-
-        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_PRECOMMIT_CASES | PARALLEL_CASES | TRANSPORT_CASES:
-            required_protocol = "http1"
+    required_protocol = required_downstream_protocol(case, connector)
     protocol_mismatch = bool(
         required_protocol and downstream_protocol != "any"
         and downstream_protocol != required_protocol
@@ -5843,6 +5848,18 @@ def envoy_protocol_host_fields(host, semantics, case_id):
     return {key: value for key, value in host.items() if key in allowed}
 
 
+def protocol_record_semantics(native, connector, host):
+    semantics = dict.fromkeys(PHASE4_SEMANTIC_FIELDS)
+    if native:
+        semantics, _ = semantic_runtime_fields({}, native[0])
+    if (connector == "nginx" and host.get("transport") == "quic_udp"
+            and re.fullmatch(r"nginx-\d+", str(semantics["connection_id"]), flags=re.ASCII)):
+        # NGINX's event connection number is host-local. QUIC's independent
+        # connection evidence is retained as hashes in the packet bundle.
+        semantics["connection_id"] = None
+    return semantics
+
+
 def normalize_protocol_record(raw, case, connector, artifact_root):
     """Verify independent host facts without adding them to native events."""
     from tests.runners import nginx_protocol as protocol
@@ -5857,9 +5874,7 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
     fields = set().union(*(set(event) for event in native)) if native else set()
     host = dict(proof["facts"], run_id=raw["run_id"], transport_case_id=case["case_id"],
                 integration_mode=mode) if proof else {}
-    semantics = dict.fromkeys(PHASE4_SEMANTIC_FIELDS)
-    if native:
-        semantics, _ = semantic_runtime_fields({}, native[0])
+    semantics = protocol_record_semantics(native, connector, host)
     if connector == "envoy":
         host = envoy_protocol_host_fields(host, semantics, case["case_id"])
     # Explicitly named mapped fields are independently verified host facts;
@@ -10417,6 +10432,18 @@ def schema_errors(run_dir: Path, connector: str, capabilities: Mapping[str, Any]
     return errors
 
 
+def configtest_completeness_errors(
+    record: Mapping[str, Any], result: Mapping[str, Any], run_dir: Path,
+) -> list[str]:
+    if record.get("configtest_receipt") is None:
+        return []
+    mrts_sha = git_value(FRAMEWORK_ROOT, "rev-parse", f"{result.get('framework_commit')}:tools/MRTS")
+    errors = configtest_run_identity_errors(record, result, mrts_sha)
+    if record.get("status") == "PASS" and envoy_configtest_evidence.matches(record):
+        errors.extend(envoy_configtest_stage_identity_errors(record, run_dir))
+    return errors
+
+
 def completeness_errors(run_dir: Path) -> list[str]:
     result = load_json(run_dir / RESULT_FILE_NAME)
     plan = load_json(run_dir / PLAN_FILE_NAME)
@@ -10456,11 +10483,7 @@ def completeness_errors(run_dir: Path) -> list[str]:
             native_operation_authority=native_authority,
             require_native_operation_contract=native_required,
         ))
-        if record.get("configtest_receipt") is not None:
-            mrts_sha = git_value(FRAMEWORK_ROOT, "rev-parse", f"{result.get('framework_commit')}:tools/MRTS")
-            errors.extend(configtest_run_identity_errors(record, result, mrts_sha))
-            if record.get("status") == "PASS" and envoy_configtest_evidence.matches(record):
-                errors.extend(envoy_configtest_stage_identity_errors(record, run_dir))
+        errors.extend(configtest_completeness_errors(record, result, run_dir))
     return errors
 
 

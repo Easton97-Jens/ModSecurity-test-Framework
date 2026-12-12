@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "be806a4be01dc23e7a5c74c9489de89d5ab1d53c09ff6c852aa284e1611c9d8d",
+  "inventory_sha256": "9f881313a8bf4326e5a9dcd7e05a06f16345722ead41ef8519af8982f9e8e99d",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9640,
+  "on_demand_definition_count": 9642,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -9140,10 +9140,10 @@
         "modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring.NginxFullLifecycleProtocolWiringTest.test_overpromoted_capabilities_do_not_invent_execution_descriptors",
         "modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring.NginxFullLifecycleProtocolWiringTest.test_invalid_and_conflicting_protocols_fail_before_selection",
         "modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring.NginxFullLifecycleProtocolWiringTest.test_generic_nginx_plan_remains_any",
-        "modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring.NginxFullLifecycleProtocolWiringTest.test_other_connector_full_lifecycle_plan_remains_any"
+        "modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring.NginxFullLifecycleProtocolWiringTest.test_apache_full_lifecycle_preserves_its_http1_profile"
       ],
       "source": "tests/test_nginx_full_lifecycle_protocol_wiring.py",
-      "source_sha256": "b6e7cec94a9c21e836e83eebe94a7e27ab2168de868dcc4a74912c9964ee918e"
+      "source_sha256": "c300de167d803bbd3ea37d3f46b13b9d70c185cd5025b0a9689152d4408ec819"
     },
     {
       "contains_selected_definitions": [],
@@ -15391,6 +15391,8 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_acceptance_configuration_passes_case_identity_to_shared_driver",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_executor_forces_protocol_and_rejects_successful_http1_transfer",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_canonical_roundtrip_keeps_host_facts_separate_and_reopens_bytes",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_canonical_h3_keeps_host_connection_number_out_of_quic_identity",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_projection_preserves_connection_ids_outside_ascii_nginx_quic_format",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_canonical_retention_copies_original_bytes_and_pins_exact_pair",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_deprecated_alias_preserves_own_allow_bundle_without_borrowing_deny",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_h2_allow_requires_original_action_and_exact_regular_cleanup",
@@ -15404,7 +15406,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_allow_body_has_no_phase4_marker"
       ],
       "source": "framework/tests/no_crs/test_nginx_protocol_executor.py",
-      "source_sha256": "3218b827d0f3365b762e432c5a96ad1c02df073f09700cdba5f9292cd68f4f40"
+      "source_sha256": "eea1a98bb6f3e2d821c11b81e4ad1019a84d4c5959deed98f86d07ce1ebfe0f9"
     },
     {
       "contains_selected_definitions": [],
