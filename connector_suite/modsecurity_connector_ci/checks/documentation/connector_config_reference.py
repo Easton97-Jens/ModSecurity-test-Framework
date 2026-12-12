@@ -354,6 +354,72 @@ APACHE_DIRECTIVE_DETAILS: dict[str, dict[str, str]] = {
 }
 
 
+APACHE_LEGACY_PHASE4_EFFECT = (
+    "Apache appends each normalized response bucket exactly once and forwards non-terminal "
+    "output to the next filter without waiting for EOS. It retains only the terminal EOS fragment "
+    "for phase completion. It finishes P4 exactly once at actual "
+    "EOS. With policy off the connector keeps its native intervention path. After the next-filter "
+    "commitment boundary, safe records log_only and strict "
+    "requests abort_connection instead of a late status rewrite."
+)
+
+
+APACHE_PHASE4_SOURCE_CONTRACT_ERROR = "Apache Phase-4 output-filter source contract is unknown"
+
+
+def apache_phase4_runtime_effect(root: Path) -> str:
+    """Select documentation only for a complete recognized Parent output path."""
+    source = _read(root, "connectors/apache/src/msc_filters.c")
+    # Preserve string/character literals while discarding C comments. A token
+    # mentioned in a comment cannot admit a partial or reordered implementation.
+    source = re.sub(
+        r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/|//[^\n]*',
+        lambda match: "" if match.group().startswith(("/*", "//")) else match.group(),
+        source,
+        flags=re.S,
+    )
+    functions = re.findall(
+        r"^apr_status_t\s+output_filter\s*\([^)]*\)\s*\{(.*?)^\}",
+        source,
+        flags=re.M | re.S,
+    )
+    if len(functions) != 1:
+        raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
+    body = re.sub(r"\s+", "", functions[0])
+    prepare = (
+        "rc=apache_output_filter_prepare_response_brigade(msr,conf,f,&bb_in,&eos_bucket);"
+        "if(rc!=APR_SUCCESS){returnrc;}"
+    )
+    nonterminal = (
+        "if(eos_bucket==NULL){"
+        "returnapache_phase4_release_response_brigade(msr,f,bb_in,0);}"
+    )
+    terminal = (
+        "terminal_brigade=apr_brigade_split_ex(bb_in,eos_bucket,NULL);"
+        "if(terminal_brigade==NULL){"
+        "returnapache_phase4_fail_closed(msr,f,bb_in,"
+        '\"failedtosplitresponsebrigadeatEOS\");}'
+        "if(APR_BRIGADE_FIRST(bb_in)!=APR_BRIGADE_SENTINEL(bb_in)){"
+        "rc=apache_phase4_release_response_brigade(msr,f,bb_in,0);"
+        "if(rc!=APR_SUCCESS){apr_brigade_cleanup(terminal_brigade);returnrc;}}"
+        "returnapache_output_filter_finish_response(msr,conf,f,"
+        "terminal_brigade,terminal_brigade);"
+    )
+    uncommitted = (
+        "if(!apache_phase4_response_committed(msr,r)){"
+        "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);}"
+    )
+    if body.count(prepare) != 1:
+        raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
+    tail = body[body.index(prepare):]
+    if tail == prepare + nonterminal + terminal:
+        return APACHE_LEGACY_PHASE4_EFFECT
+    if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
+                + nonterminal + uncommitted + terminal):
+        return APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"]["effect"]
+    raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
+
+
 def _directive_option(
     connector: str,
     name: str,
@@ -402,6 +468,7 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
     source = "connectors/apache/src/msc_config.c"
     text = _read(root, source)
     macros = directive_macros(root)
+    phase4_effect = apache_phase4_runtime_effect(root)
     expected = re.findall(
         r"AP_INIT_(TAKE[12])\s*\(\s*(MSCONNECTOR_DIRECTIVE_[A-Z0-9_]+)\s*,\s*(?:&\s*)?(msc_[a-z0-9_]+)",
         text,
@@ -432,6 +499,8 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
             f"{handler} returns an Apache configuration error for its documented invalid input; validate the installed configuration with apachectl -t.",
             example,
         )
+        if name == "modsecurity_phase4_mode":
+            option.update(runtime_effect=phase4_effect, description=phase4_effect)
         if name == "modsecurity_rules_remote":
             option.update(
                 inheritance=REMOTE_RULE_INHERITANCE,
@@ -3834,6 +3903,7 @@ GERMAN_TEXT: dict[str, str] = {
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
     "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
     "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
+    APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",
     "P4 only. Apache commits at the next-filter boundary before it forwards a current non-terminal brigade; this setting controls the canonical pre- and post-commit decision mapping.": "Nur P4. Apache committet an der Grenze zum nächsten Filter, bevor es eine aktuelle nichtterminale Brigade weiterleitet; diese Einstellung steuert die kanonische Decision-Zuordnung vor und nach Commit.",
