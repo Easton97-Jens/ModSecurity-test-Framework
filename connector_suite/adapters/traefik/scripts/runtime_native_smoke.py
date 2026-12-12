@@ -12,15 +12,18 @@ host status/event artifacts but never changes checked-in capability state.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
+from modsecurity_test_framework import traefik_native_config_snapshot as config_snapshot
 
 import contextlib
 import http.client
 import http.server
 import hashlib
 import json
+import mmap
 import os
 import re
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -133,7 +136,7 @@ def directory_entry_is_protected_from_cross_user_replacement(
 ) -> bool:
     """Return whether an ancestor prevents another UID replacing its child."""
 
-    if not stat.S_ISDIR(parent_stat.st_mode):
+    if not stat.S_ISDIR(parent_stat.st_mode) or parent_stat.st_uid not in (0, os.geteuid()):
         return False
     parent_mode = stat.S_IMODE(parent_stat.st_mode)
     if parent_mode & (stat.S_IWGRP | stat.S_IWOTH) == 0:
@@ -589,29 +592,7 @@ def write_engine_config(path: Path, rules_file: Path, event_path: Path) -> None:
     for candidate in (rules_file, event_path):
         if ".." in candidate.parts or "\n" in str(candidate) or "\r" in str(candidate):
             raise MissingDependency("engine rules and event paths must be isolated normalized paths")
-    path.write_text(
-        "\n".join(
-            (
-                "enabled=on",
-                f"rules_file={rules_file}",
-                "transaction_id_header=x-request-id",
-                "request_body_mode=streaming",
-                "response_body_mode=streaming",
-                f"phase4_mode={selected_phase4_mode()}",
-                "default_block_status=403",
-                "default_error_status=500",
-                "use_error_log=off",
-                f"event_path={event_path}",
-                "max_header_count=100",
-                "max_header_name_size=256",
-                "max_header_value_size=8192",
-                "max_total_header_bytes=65536",
-                "max_event_json_bytes=16384",
-                "",
-            )
-        ),
-        encoding="utf-8",
-    )
+    path.write_text(config_snapshot.render_engine(rules_file, event_path, selected_phase4_mode()), encoding="utf-8")
 
 
 def build_engine_service(runtime_root: Path, logs_dir: Path, include_dir: Path, library_dir: Path) -> Path:
@@ -642,16 +623,711 @@ def build_engine_service(runtime_root: Path, logs_dir: Path, include_dir: Path, 
     return require_local_executable(engine_bin, PERSISTENT_ENGINE_DESCRIPTION)
 
 
-def stop_process(process: subprocess.Popen[bytes] | None) -> bool:
-    if process is None or process.poll() is not None:
-        return True
-    process.terminate()
+def process_directory_identity(pid: int) -> dict[str, int]:
+    """Capture Linux process-directory identity without reading process payloads."""
+    if type(pid) is not int or pid <= 0:
+        raise RuntimeError("Native process PID is invalid")
+    details = os.stat(f"/proc/{pid}", follow_symlinks=False)
+    if not stat.S_ISDIR(details.st_mode) or details.st_uid != os.geteuid():
+        raise RuntimeError("Native process directory identity is unsafe")
+    return {"pid": pid, "device": details.st_dev, "inode": details.st_ino,
+            "created_ns": details.st_ctime_ns}
+
+
+def native_process_start(process) -> dict[str, Any]:
+    return {"pid": process.pid, "process_identity": process_directory_identity(process.pid),
+            "observed_start_ns": time.time_ns(), "observed_alive": process.poll() is None,
+            "run_id": optional_canonical_run_id(),
+            "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+            "framework_revision": os.environ.get("FRAMEWORK_REVISION", "")}
+
+
+
+LOADED_PROCESS_NAME = "native-loaded-process.json"
+LOADED_MAPS_MAX_BYTES = 4 * 1024 * 1024
+LOADED_FILE_MAX_BYTES = 256 * 1024 * 1024
+NATIVE_MAPPING_INPUT_CHANGED = "Native expected mapping input changed"
+SOURCE_REVISION_PATTERN = re.compile(r"[0-9a-f]{40}")
+
+NATIVE_LOADED_ERROR_REASONS = {
+    "Native loaded file must be bounded and regular": "loaded-file-bounds",
+    "Native loaded file changed while hashing": "loaded-file-changed",
+    NATIVE_MAPPING_INPUT_CHANGED: "mapping-input-changed",
+    "Native expected mapping device is missing or ambiguous": "mapping-device-unavailable",
+    "Native expected loaded file path changed": "expected-path-changed",
+    "Native loaded process no longer matches original child": "original-child-mismatch",
+    "Native loaded executable path differs": "executable-path-mismatch",
+    "Native loaded executable identity or digest differs": "executable-identity-mismatch",
+    "Native loaded executable changed during observation": "executable-observation-race",
+    "Native process mapping inventory is missing or oversized": "mapping-inventory-bounds",
+    "Native process contains a foreign or deleted libmodsecurity mapping": "library-mapping-mismatch",
+    "Native library mapping has invalid bounds": "library-mapping-bounds",
+    "Native expected library has no executable mapping": "library-executable-mapping-missing",
+    "Native library mapping inventory is ambiguous": "library-mapping-ambiguous",
+    "Native expected command line is invalid": "expected-argv-invalid",
+    "Native observed command line is missing, unbounded or incomplete": "observed-argv-bounds",
+    "Native observed command line differs from the selected invocation": "observed-argv-mismatch",
+    "Native expected executable changed since spawn": "expected-executable-changed",
+    "Native expected library changed since spawn": "expected-library-changed",
+    "Native expected library changed during observation": "library-observation-race",
+    "Native loaded executable changed during command-line observation": "argv-executable-race",
+    "Native process PID is invalid": "process-pid-invalid",
+    "Native process directory identity is unsafe": "process-directory-unsafe",
+    "Native library alias escapes selected directory": "library-alias-directory-mismatch",
+    "Native loader library differs from selected linker input": "library-link-input-mismatch",
+    "Native selected library aliases changed during binding": "library-alias-binding-race",
+}
+
+
+def native_loaded_error_reason(error):
+    """Classify exact fixed validation messages without retaining exception text."""
+    if (type(error) is RuntimeError and len(error.args) == 1
+            and type(error.args[0]) is str and len(error.args[0]) <= 128):
+        return NATIVE_LOADED_ERROR_REASONS.get(error.args[0])
+    return None
+
+
+
+def loaded_file_identity(details):
+    return {"device": details.st_dev, "inode": details.st_ino,
+            "size": details.st_size, "modified_ns": details.st_mtime_ns}
+
+
+def hash_loaded_descriptor(descriptor):
+    with os.fdopen(descriptor, "rb") as handle:
+        before = os.fstat(handle.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= LOADED_FILE_MAX_BYTES:
+            raise RuntimeError("Native loaded file must be bounded and regular")
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        after = os.fstat(handle.fileno())
+    if loaded_file_identity(before) != loaded_file_identity(after):
+        raise RuntimeError("Native loaded file changed while hashing")
+    return {**loaded_file_identity(after), "sha256": digest}
+
+
+def native_mapping_device(path, observed):
+    """Get the kernel maps device from a local mapping of the same stable file.
+
+    Overlay filesystems can expose a different st_dev through stat than through
+    /proc/maps. Sampling the expected file avoids treating that translation as
+    a foreign library while still requiring an exact mapped device and inode.
+    """
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as handle:
+        identity = {key: observed[key] for key in loaded_file_identity(os.fstat(handle.fileno()))}
+        if loaded_file_identity(os.fstat(handle.fileno())) != identity:
+            raise RuntimeError(NATIVE_MAPPING_INPUT_CHANGED)
+        with mmap.mmap(handle.fileno(), 1, access=mmap.ACCESS_READ):
+            devices = set()
+            for line in read_native_loaded_maps(os.getpid()):
+                parts = line.split(maxsplit=5)
+                if len(parts) != 6 or parts[5] != str(path) or int(parts[4]) != observed["inode"]:
+                    continue
+                major, minor = (int(value, 16) for value in parts[3].split(":"))
+                devices.add(os.makedev(major, minor))
+        if loaded_file_identity(os.fstat(handle.fileno())) != identity:
+            raise RuntimeError(NATIVE_MAPPING_INPUT_CHANGED)
+    if len(devices) != 1:
+        raise RuntimeError("Native expected mapping device is missing or ambiguous")
+    return devices.pop()
+
+
+def native_loaded_file_binding(path):
+    """Explicit expected on-disk input, without claiming resident memory bytes."""
+    selected = Path(path).absolute()
+    resolved = selected.resolve(strict=True)
+    observed = hash_loaded_descriptor(os.open(resolved, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK))
+    mapping_device = native_mapping_device(resolved, observed)
+    if selected.resolve(strict=True) != resolved:
+        raise RuntimeError("Native expected loaded file path changed")
+    return {"path": str(selected), "resolved_path": str(resolved),
+            "mapping_device": mapping_device, **observed}
+
+
+def native_loaded_library_binding(library_dir):
+    """Bind the pinned Linux ABI loader file to the selected linker input."""
+    directory = Path(library_dir).absolute().resolve(strict=True)
+    linker = native_loaded_file_binding(directory / "libmodsecurity.so")
+    loader = native_loaded_file_binding(directory / "libmodsecurity.so.3")
+    if any(Path(item["resolved_path"]).parent != directory for item in (linker, loader)):
+        raise RuntimeError("Native library alias escapes selected directory")
+    if (loader["sha256"], loader["size"]) != (linker["sha256"], linker["size"]):
+        raise RuntimeError("Native loader library differs from selected linker input")
+    if (native_loaded_file_binding(linker["path"]) != linker
+            or native_loaded_file_binding(loader["path"]) != loader):
+        raise RuntimeError("Native selected library aliases changed during binding")
+    return {**loader, "linker_input": linker, "soname": "libmodsecurity.so.3"}
+
+
+def current_native_library_binding(expected):
+    if "linker_input" in expected:
+        return native_loaded_library_binding(Path(expected["path"]).parent)
+    return native_loaded_file_binding(expected["path"])
+
+
+def check_native_loaded_child(process, start):
+    if (process is None or process.poll() is not None or start.get("observed_alive") is not True
+            or start.get("pid") != process.pid
+            or process_directory_identity(process.pid) != start.get("process_identity")):
+        raise RuntimeError("Native loaded process no longer matches original child")
+
+
+def native_loaded_executable(pid, expected):
+    link = f"/proc/{pid}/exe"
+    target = os.readlink(link)
+    if target != expected["resolved_path"] or target.endswith(" (deleted)"):
+        raise RuntimeError("Native loaded executable path differs")
+    actual = hash_loaded_descriptor(os.open(link, os.O_RDONLY | os.O_NONBLOCK))
+    if actual != {key: expected[key] for key in actual}:
+        raise RuntimeError("Native loaded executable identity or digest differs")
+    if os.readlink(link) != target:
+        raise RuntimeError("Native loaded executable changed during observation")
+    return {"resolved_path": target, **actual}
+
+
+def read_native_loaded_maps(pid):
+    descriptor = os.open(f"/proc/{pid}/maps", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as handle:
+        raw = handle.read(LOADED_MAPS_MAX_BYTES + 1)
+    if not raw or len(raw) > LOADED_MAPS_MAX_BYTES:
+        raise RuntimeError("Native process mapping inventory is missing or oversized")
+    return raw.decode("utf-8", errors="strict").splitlines()
+
+
+def native_library_mappings(lines, expected):
+    selected = []
+    for line in lines:
+        parts = line.split(maxsplit=5)
+        if len(parts) != 6 or "libmodsecurity" not in Path(parts[5]).name:
+            continue
+        span, permissions, offset, device, inode, name = parts
+        major, minor = (int(value, 16) for value in device.split(":"))
+        if (name != expected["resolved_path"] or name.endswith(" (deleted)")
+                or int(inode) != expected["inode"]
+                or os.makedev(major, minor) != expected.get("mapping_device", expected["device"])):
+            raise RuntimeError("Native process contains a foreign or deleted libmodsecurity mapping")
+        start, end = (int(value, 16) for value in span.split("-"))
+        if start >= end or len(permissions) != 4:
+            raise RuntimeError("Native library mapping has invalid bounds")
+        selected.append({"start": start, "end": end, "permissions": permissions,
+                         "offset": int(offset, 16), "device": os.makedev(major, minor),
+                         "file_device": expected["device"], "inode": int(inode),
+                         "resolved_path": name})
+    if not selected or not any("x" in item["permissions"] for item in selected):
+        raise RuntimeError("Native expected library has no executable mapping")
+    if len({item["start"] for item in selected}) != len(selected):
+        raise RuntimeError("Native library mapping inventory is ambiguous")
+    return selected
+
+
+def read_native_process_command_line(pid, expected):
+    """Observe only the exact expected argv of an already identity-checked child."""
+    if (type(pid) is not int or pid <= 0 or not isinstance(expected, list)
+            or not 1 <= len(expected) <= 32
+            or any(not isinstance(value, str) or not value or "\x00" in value
+                   or len(value.encode("utf-8")) > 4096 for value in expected)):
+        raise RuntimeError("Native expected command line is invalid")
+    maximum = 64 * 1024
+    descriptor = os.open(f"/proc/{pid}/cmdline", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as handle:
+        raw = handle.read(maximum + 1)
+    if not raw or len(raw) > maximum or not raw.endswith(b"\x00"):
+        raise RuntimeError("Native observed command line is missing, unbounded or incomplete")
+    actual = [value.decode("utf-8", errors="strict") for value in raw[:-1].split(b"\x00")]
+    if actual != expected:
+        raise RuntimeError("Native observed command line differs from the selected invocation")
+    return {"argv": actual, "sha256": hashlib.sha256(raw).hexdigest(),
+            "source": "linux-proc-cmdline", "argv_observed": True,
+            "configuration_bytes_loaded_attested": False}
+
+
+def observe_native_loaded_child(process, start, executable, library=None, expected_argv=None):
+    check_native_loaded_child(process, start)
+    if native_loaded_file_binding(executable["path"]) != executable:
+        raise RuntimeError("Native expected executable changed since spawn")
+    actual = native_loaded_executable(process.pid, executable)
+    mappings = []
+    if library is not None:
+        if current_native_library_binding(library) != library:
+            raise RuntimeError("Native expected library changed since spawn")
+        mappings = native_library_mappings(read_native_loaded_maps(process.pid), library)
+        if current_native_library_binding(library) != library:
+            raise RuntimeError("Native expected library changed during observation")
+    command_line = None
+    if expected_argv is not None:
+        command_line = read_native_process_command_line(process.pid, expected_argv)
+    # exec preserves a PID and its /proc-directory identity. Bind the argv
+    # observation to the same executable identity and bytes on both sides.
+    if native_loaded_executable(process.pid, executable) != actual:
+        raise RuntimeError("Native loaded executable changed during command-line observation")
+    check_native_loaded_child(process, start)
+    return {"pid": process.pid, "process_identity": start["process_identity"],
+            "executable": actual, "library_mappings": mappings, "command_line": command_line,
+            "mapped_file_content_only": True, "resident_memory_digest_attested": False}
+
+
+def record_native_loaded_processes(inputs, artifacts, processes, expected, checkpoint):
+    row = {"checkpoint": checkpoint, "observed_ns": time.time_ns(), "status": "FAIL", "roles": {}}
+    processes.loaded_observations.append(row)
     try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
-    return process.poll() is not None
+        for role in ("engine", "traefik"):
+            row["roles"][role] = observe_native_loaded_child(
+                getattr(processes, role), processes.starts[role], expected[role],
+                expected["library"] if role == "engine" else None,
+                expected.get("command_lines", {}).get(role))
+        row["status"] = "PASS"
+    except (OSError, ValueError, RuntimeError) as error:
+        row["error_class"] = type(error).__name__
+        reason = native_loaded_error_reason(error)
+        if reason is not None:
+            row["error_reason"] = reason
+        raise RuntimeError("Native loaded process observation failed") from error
+    finally:
+        write_json(artifacts.result_path.parent / LOADED_PROCESS_NAME, {
+            "schema_version": 1, "kind": "native-loaded-process-observation",
+            "run_id": inputs.run_id, "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+            "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
+            "expected": expected, "checkpoints": processes.loaded_observations,
+            "canonical_evidence": False, "config_loaded_attested": False,
+            "resident_memory_digest_attested": False})
+
+
+def reap_owned_process_without_start(process, receipt: dict[str, Any]) -> dict[str, Any]:
+    """Bound cleanup through an owned Popen handle; never attest an unknown start."""
+    try:
+        if process.poll() is not None:
+            receipt["premature_exit"] = True
+        else:
+            try:
+                process.terminate()
+                receipt["termination_requested"] = True
+            except ProcessLookupError:
+                # The child exited between poll and terminate; wait still reaps it.
+                pass
+        try:
+            receipt["returncode"] = process.wait(timeout=5)
+            receipt["wait_completed"] = True
+        except subprocess.TimeoutExpired:
+            receipt["timed_out"] = True
+            if process.poll() is None:
+                process.kill()
+                receipt["forced_kill"] = True
+            receipt["returncode"] = process.wait(timeout=5)
+            receipt["wait_completed"] = True
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        pass
+    return receipt
+
+
+def stop_process(process, start: dict[str, Any]) -> dict[str, Any]:
+    """Reap one original child and retain terminal evidence, including failures."""
+    receipt = {"start": start, "pid": process.pid, "identity_verified": False,
+               "premature_exit": False, "termination_requested": False,
+               "timed_out": False, "forced_kill": False, "wait_completed": False,
+               "returncode": None, "stop_method": "SIGTERM",
+               "identity_absent_after_wait": False, "verified": False}
+    # Popen retains child ownership until waitpid. An unknown start is cleaned
+    # through that handle, but a positively mismatched identity is never signalled.
+    identity = start.get("process_identity")
+    if not identity:
+        return reap_owned_process_without_start(process, receipt)
+    if identity.get("pid") != process.pid:
+        return receipt
+    try:
+        if process.poll() is not None:
+            receipt["premature_exit"] = True
+            receipt["returncode"] = process.wait(timeout=5)
+            receipt["wait_completed"] = True
+            return receipt
+        if process_directory_identity(process.pid) != start.get("process_identity"):
+            return receipt
+        receipt["identity_verified"] = True
+        process.terminate()
+        receipt["termination_requested"] = True
+        try:
+            receipt["returncode"] = process.wait(timeout=5)
+            receipt["wait_completed"] = True
+        except subprocess.TimeoutExpired:
+            receipt["timed_out"] = True
+            # Recheck the process before escalation; failures remain unverified.
+            if process_directory_identity(process.pid) == start["process_identity"]:
+                process.kill()
+                receipt["forced_kill"] = True
+                receipt["returncode"] = process.wait(timeout=5)
+                receipt["wait_completed"] = True
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return receipt
+    if receipt["wait_completed"]:
+        try:
+            process_directory_identity(process.pid)
+        except FileNotFoundError:
+            receipt["identity_absent_after_wait"] = True
+        except (OSError, RuntimeError):
+            pass
+    receipt["verified"] = (start.get("observed_alive") is True
+                           and receipt["identity_verified"] is True
+                           and receipt["wait_completed"] is True
+                           and type(receipt["returncode"]) is int
+                           and receipt["returncode"] in (0, -signal.SIGTERM)
+                           and receipt["termination_requested"] is True
+                           and receipt["identity_absent_after_wait"] is True
+                           and not receipt["premature_exit"]
+                           and not receipt["timed_out"] and not receipt["forced_kill"])
+    return receipt
+
+
+UPSTREAM_RECEIPTS_NAME = "upstream-receipts.jsonl"
+UPSTREAM_TERMINAL_NAME = "upstream-terminal.json"
+UPSTREAM_MAX_REQUESTS = 256
+UPSTREAM_MAX_RECORDS = 2048
+
+
+def upstream_response_write_complete(response):
+    return (isinstance(response, dict) and response.get("response_write_complete") is True
+            and response.get("terminal_reason") == "writes_completed"
+            and type(response.get("response_status")) is int and response["response_status"] == 200
+            and type(response.get("response_bytes_written")) is int
+            and 0 < response["response_bytes_written"] <= TRANSPORT_OBSERVATION_MAX_BODY_BYTES)
+
+
+class NativeUpstreamReceipts:
+    """Record only actual fixture metadata under a predeclared request identity."""
+
+    def __init__(self, directory, run_id, source_revision, framework_revision):
+        if (not isinstance(run_id, str) or not SAFE_RUN_ID_PATTERN.fullmatch(run_id)
+                or any(not isinstance(value, str) or not SOURCE_REVISION_PATTERN.fullmatch(value)
+                       for value in (source_revision, framework_revision))):
+            raise RuntimeError("upstream receipt context is incomplete")
+        self.directory = directory
+        self.context = {"run_id": run_id, "source_revision": source_revision,
+                        "framework_revision": framework_revision,
+                        "integration_mode": "native-traefik-middleware"}
+        self.lock = threading.RLock()
+        self.expected = {}
+        self.requests = {}
+        self.connections = {}
+        self.errors = set()
+        self.records = 0
+        self.closed = False
+        self.path = directory / UPSTREAM_RECEIPTS_NAME
+        assert_no_symlink_components(directory)
+        self.fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        details = os.fstat(self.fd)
+        self.file_identity = (details.st_dev, details.st_ino)
+
+    def event(self, kind, **metadata):
+        with self.lock:
+            if self.closed or self.records >= UPSTREAM_MAX_RECORDS:
+                self.errors.add("receipt_bound_or_lifetime_exceeded")
+                raise RuntimeError("upstream receipt bound or lifetime exceeded")
+            record = {**self.context, "event": kind, "sequence": self.records + 1,
+                      "observed_monotonic_ns": time.monotonic_ns(), **metadata}
+            raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            if len(raw) > 4096 or os.write(self.fd, raw) != len(raw):
+                self.errors.add("receipt_write_failed")
+                raise RuntimeError("upstream receipt write failed")
+            self.records += 1
+
+    def register(self, transaction, case_id, allowed):
+        with self.lock:
+            if (not isinstance(transaction, str) or not SAFE_RUN_ID_PATTERN.fullmatch(transaction)
+                    or not isinstance(case_id, str) or not SAFE_RUN_ID_PATTERN.fullmatch(case_id)
+                    or type(allowed) is not bool):
+                raise RuntimeError("upstream expected request identity is invalid")
+            value = {"case_id": case_id, "upstream_allowed": allowed}
+            if transaction in self.expected:
+                if self.expected[transaction] != value:
+                    raise RuntimeError("upstream expected request identity changed")
+                return
+            if len(self.expected) >= UPSTREAM_MAX_REQUESTS:
+                raise RuntimeError("upstream expected request bound exceeded")
+            self.expected[transaction] = value
+
+    def register_streaming_rejection(self, transaction, case_id):
+        """Permit only the declared Native P2 probe to observe pre-EOS contact."""
+        if (transaction, case_id) != ("traefik-native-p2-deny", "deny_request_body_marker_403"):
+            raise RuntimeError("upstream streaming rejection identity is invalid")
+        with self.lock:
+            value = {"case_id": case_id, "upstream_allowed": False,
+                     "streaming_rejection_observation": True}
+            if transaction in self.expected and self.expected[transaction] != value:
+                raise RuntimeError("upstream expected request identity changed")
+            if transaction not in self.expected and len(self.expected) >= UPSTREAM_MAX_REQUESTS:
+                raise RuntimeError("upstream expected request bound exceeded")
+            self.expected[transaction] = value
+
+    def open_connection(self, connection):
+        with self.lock:
+            if len(self.connections) >= UPSTREAM_MAX_REQUESTS:
+                raise RuntimeError("upstream connection bound exceeded")
+            details = os.fstat(connection.fileno())
+            token = f"upstream-connection-{len(self.connections) + 1}"
+            self.connections[id(connection)] = {"connection_id": token, "socket": connection,
+                "socket_identity": {"device": details.st_dev, "inode": details.st_ino},
+                "thread": None, "closed": False, "forced_close": False}
+            self.event("connection_opened", connection_id=token,
+                       socket_identity=self.connections[id(connection)]["socket_identity"])
+
+    def bind_handler(self, connection):
+        with self.lock:
+            bound = self.connections.get(id(connection))
+            if bound is None:
+                self.errors.add("untracked_connection")
+                raise RuntimeError("upstream connection is untracked")
+            bound["thread"] = threading.current_thread()
+
+    def begin(self, transaction_values, connection):
+        with self.lock:
+            if len(transaction_values) != 1 or transaction_values[0] not in self.expected:
+                self.errors.add("foreign_or_missing_request_identity")
+                raise RuntimeError("upstream request identity is not declared")
+            transaction = transaction_values[0]
+            expected = self.expected[transaction]
+            if not expected["upstream_allowed"] and not expected.get("streaming_rejection_observation"):
+                self.errors.add("blocked_request_reached_upstream")
+                raise RuntimeError("blocked request reached upstream")
+            if transaction in self.requests:
+                self.errors.add("duplicate_request_identity")
+                raise RuntimeError("upstream request identity is duplicated")
+            bound = self.connections.get(id(connection))
+            if bound is None:
+                self.errors.add("untracked_connection")
+                raise RuntimeError("upstream connection is untracked")
+            bound["thread"] = threading.current_thread()
+            identity = {"case_id": self.expected[transaction]["case_id"],
+                        "transaction_id": transaction, "request_id": transaction,
+                        "connection_id": bound["connection_id"]}
+            self.requests[transaction] = {"identity": identity, "received": False, "finished": False,
+                                          "streaming_rejection_observation":
+                                              expected.get("streaming_rejection_observation", False)}
+            self.event("request_started", **identity)
+            return transaction
+
+    def streaming_rejection_received(self, transaction, declared, observed, digest, terminal_reason):
+        with self.lock:
+            row = self.requests[transaction]
+            if (not row["streaming_rejection_observation"] or row["received"]
+                    or type(declared) is not int or type(observed) is not int
+                    or not 0 <= observed <= declared <= TRANSPORT_OBSERVATION_MAX_BODY_BYTES
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or terminal_reason not in {"peer_closed", "body_complete", "read_timeout", "read_error"}):
+                self.errors.add("invalid_streaming_rejection_observation")
+                raise RuntimeError("upstream streaming rejection observation is invalid")
+            row["received"] = True
+            row["streaming_terminal_reason"] = terminal_reason
+            prefix_ok = (declared == len(P2_BODY)
+                         and digest == hashlib.sha256(P2_BODY[:observed]).hexdigest())
+            row["streaming_prefix_verified"] = prefix_ok
+            if not prefix_ok or terminal_reason not in {"peer_closed", "body_complete"}:
+                self.errors.add("invalid_streaming_rejection_body")
+            self.event("streaming_rejection_received", **row["identity"],
+                       declared_body_bytes=declared, received_body_bytes=observed,
+                       received_body_sha256=digest, body_complete=observed == declared,
+                       terminal_reason=terminal_reason, fixture_prefix_verified=prefix_ok,
+                       deny_order_attested=False)
+
+    def confirm_streaming_rejection(self, transaction, client_status, event, rule_id):
+        with self.lock:
+            if transaction not in self.expected or not self.expected[transaction].get("streaming_rejection_observation"):
+                raise RuntimeError("upstream streaming rejection was not declared")
+            # Source revisions are bound by this observer's run context and
+            # the enclosing checkout receipt; the Engine event has no revision fields.
+            expected = {"transaction_id": transaction, "run_id": self.context["run_id"],
+                        "phase": "request_body", "status": "blocked", "requested_action": "deny",
+                        "actual_action": "deny", "visible_http_status": 403,
+                        "integration_mode": "native-traefik-middleware"}
+            if (type(client_status) is not int or client_status != 403
+                    or not isinstance(event, dict) or any(event.get(key) != value for key, value in expected.items())
+                    or str(event.get("rule_id")) != rule_id):
+                self.errors.add("streaming_rejection_deny_mismatch")
+                raise RuntimeError("upstream streaming rejection deny is inconsistent")
+            self.expected[transaction]["denial_verified"] = True
+            self.event("streaming_rejection_denied", case_id=self.expected[transaction]["case_id"],
+                       transaction_id=transaction, request_id=transaction, client_status=client_status,
+                       rule_id=rule_id, phase="request_body", actual_action="deny", deny_order_attested=False)
+
+    def received(self, transaction, declared, observed):
+        with self.lock:
+            row = self.requests[transaction]
+            if (row["received"] or type(declared) is not int or type(observed) is not int
+                    or observed < 0 or observed > declared or declared < 0
+                    or declared > TRANSPORT_OBSERVATION_MAX_BODY_BYTES):
+                self.errors.add("invalid_request_receive")
+                raise RuntimeError("upstream request receive is invalid")
+            row["received"] = observed == declared
+            if not row["received"]:
+                self.errors.add("incomplete_request_body")
+            self.event("request_received", **row["identity"], declared_body_bytes=declared,
+                       received_body_bytes=observed, body_complete=row["received"])
+
+    def finished(self, transaction, response):
+        with self.lock:
+            row = self.requests[transaction]
+            if row["finished"]:
+                self.errors.add("duplicate_request_finish")
+                raise RuntimeError("upstream request finish is duplicated")
+            row["finished"] = True
+            if row["streaming_rejection_observation"]:
+                row["response_absent"] = (response["response_status"] == 0
+                                          and response["response_bytes_written"] == 0
+                                          and response["response_write_complete"] is False
+                                          and response["terminal_reason"] == "streaming_rejection_observed")
+                if not row["response_absent"]:
+                    self.errors.add("streaming_rejection_response_observed")
+                self.event("streaming_rejection_finished", **row["identity"], handler_returned=True,
+                           response_status=response["response_status"],
+                           response_bytes_written=response["response_bytes_written"],
+                           response_write_complete=response["response_write_complete"],
+                           terminal_reason=response["terminal_reason"], deny_order_attested=False)
+                return
+            row["response_complete"] = upstream_response_write_complete(response)
+            if not row["response_complete"]:
+                self.errors.add("incomplete_response_write")
+            self.event("response_write", **row["identity"], **response)
+            self.event("request_finished", **row["identity"], handler_returned=True,
+                       response_complete=row["response_complete"])
+
+    def close_connection(self, connection):
+        with self.lock:
+            row = self.connections.get(id(connection))
+            if row is None:
+                self.errors.add("untracked_connection_close")
+                return
+            row["closed"] = connection.fileno() == -1
+            self.event("connection_closed", connection_id=row["connection_id"],
+                       socket_closed=row["closed"], forced_close=row["forced_close"])
+
+    def close_remaining_connections(self):
+        with self.lock:
+            remaining = [row for row in self.connections.values() if not row["closed"]]
+        for row in remaining:
+            row["forced_close"] = True
+            self.errors.add("connection_required_forced_close")
+            try:
+                row["socket"].shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            row["socket"].close()
+
+    def close_receipt_fd(self):
+        if self.closed:
+            raise RuntimeError("upstream receipt descriptor was already closed")
+        try:
+            os.fsync(self.fd)
+        finally:
+            os.close(self.fd)
+            self.closed = True
+
+    def receipt_digest(self):
+        descriptor = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            details = os.fstat(descriptor)
+            if (not stat.S_ISREG(details.st_mode) or details.st_uid != os.geteuid() or details.st_nlink != 1
+                    or (details.st_dev, details.st_ino) != self.file_identity
+                    or stat.S_IMODE(details.st_mode) != 0o600 or details.st_size > UPSTREAM_MAX_RECORDS * 4096):
+                raise RuntimeError("upstream receipt identity changed")
+            digest = hashlib.sha256()
+            remaining = details.st_size
+            while remaining:
+                chunk = os.read(descriptor, min(65536, remaining))
+                if not chunk:
+                    raise RuntimeError("upstream receipt ended unexpectedly")
+                digest.update(chunk)
+                remaining -= len(chunk)
+            if os.read(descriptor, 1):
+                raise RuntimeError("upstream receipt grew during finalization")
+            return digest.hexdigest()
+        finally:
+            os.close(descriptor)
+
+    def abort(self):
+        self.errors.add("fixture_setup_failed")
+        if not self.closed:
+            self.close_receipt_fd()
+        write_json(self.directory / UPSTREAM_TERMINAL_NAME, {
+            "schema_version": 1, **self.context, "status": "FAIL", "cleanup_verified": False,
+            "identity_inventory_verified": False, "errors": sorted(self.errors),
+            "canonical_evidence": False, "capability_promotion": "not_permitted"})
+
+    def request_complete(self, transaction, row):
+        if not row["received"] or not row["finished"]:
+            return False
+        if row["streaming_rejection_observation"]:
+            return (row.get("streaming_prefix_verified") is True and row.get("response_absent") is True
+                    and self.expected[transaction].get("denial_verified") is True
+                    and row.get("streaming_terminal_reason") in {"peer_closed", "body_complete"})
+        return row.get("response_complete") is True
+
+    def finalize(self, server, server_thread):
+        with self.lock:
+            expected = {key for key, value in self.expected.items()
+                        if value["upstream_allowed"] or value.get("streaming_rejection_observation")}
+            identities_ok = (bool(expected) and expected == set(self.requests)
+                             and all(self.request_complete(transaction, row)
+                                     for transaction, row in self.requests.items())
+                             and not self.errors)
+            connection_rows = [{"connection_id": row["connection_id"],
+                                "socket_identity": row["socket_identity"], "socket_closed": row["closed"],
+                                "forced_close": row["forced_close"],
+                                "handler_thread_stopped": row["thread"] is not None and not row["thread"].is_alive()}
+                               for row in self.connections.values()]
+            cleanup_ok = (not server_thread.is_alive() and server.socket.fileno() == -1
+                          and bool(connection_rows) and all(row["socket_closed"] and row["handler_thread_stopped"]
+                          and not row["forced_close"] for row in connection_rows))
+            self.close_receipt_fd()
+            result = {"schema_version": 1, "evidence_type": "native_fixture_upstream_metadata",
+                      **self.context, "artifact_scope": "payload_free_per_request_fixture",
+                      "expected_requests": [{"transaction_id": key, **value} for key, value in sorted(self.expected.items())],
+                      "observed_request_ids": sorted(self.requests), "connections": connection_rows,
+                      "server_thread_stopped": not server_thread.is_alive(),
+                      "listener_socket_closed": server.socket.fileno() == -1,
+                      "identity_inventory_verified": identities_ok, "cleanup_verified": cleanup_ok,
+                      "events_sha256": self.receipt_digest(),
+                      "events_records": self.records, "errors": sorted(self.errors),
+                      "status": "PASS" if identities_ok and cleanup_ok else "FAIL",
+                      "canonical_evidence": False, "capability_promotion": "not_permitted"}
+            write_json(self.directory / UPSTREAM_TERMINAL_NAME, result)
+            return result["status"] == "PASS"
+
+
+class ReceiptThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    """Own bounded fixture handler cleanup independently of transaction cleanup."""
+    daemon_threads = True
+
+    def __init__(self, address, handler, receipts):
+        self.receipts = receipts
+        super().__init__(address, handler)
+
+    def get_request(self):
+        connection, address = super().get_request()
+        try:
+            self.receipts.open_connection(connection)
+        except Exception:
+            connection.close()
+            raise
+        return connection, address
+
+    def shutdown_request(self, request):
+        try:
+            super().shutdown_request(request)
+        finally:
+            self.receipts.close_connection(request)
+
+    def server_close(self):
+        super().server_close()
+        deadline = time.monotonic() + 3
+        threads = [row["thread"] for row in self.receipts.connections.values() if row["thread"] is not None]
+        for thread in threads:
+            thread.join(timeout=max(0, deadline - time.monotonic()))
+        if any(thread.is_alive() for thread in threads):
+            self.receipts.close_remaining_connections()
+            for thread in threads:
+                thread.join(timeout=1)
+
+
+def register_upstream_request(state, transaction, case_id, allowed=True):
+    if state is not None and state.upstream_receipts is not None:
+        state.upstream_receipts.register(transaction, case_id, allowed)
 
 
 @dataclass
@@ -668,17 +1344,19 @@ class UpstreamState:
     barrier_reached: threading.Event = field(default_factory=threading.Event)
     barrier_release: threading.Event = field(default_factory=threading.Event)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    upstream_receipts: NativeUpstreamReceipts | None = None
 
 
-def write_upstream_response_chunks(
-    handler: http.server.BaseHTTPRequestHandler,
-    state: UpstreamState,
-    chunks: tuple[bytes, bytes],
-    barrier_requested: bool,
-) -> None:
+def write_upstream_response_chunks(handler, state, chunks, barrier_requested):
+    result = {"response_status": 200, "response_bytes_written": 0,
+              "response_write_complete": False, "terminal_reason": "handler_error"}
     try:
-        handler.wfile.write(chunks[0])
+        first_count = handler.wfile.write(chunks[0])
         handler.wfile.flush()
+        result["response_bytes_written"] += first_count
+        if first_count != len(chunks[0]):
+            result["terminal_reason"] = "short_write"
+            return result
         if barrier_requested:
             with state.lock:
                 state.barrier_first_chunk_size = len(chunks[0])
@@ -686,156 +1364,196 @@ def write_upstream_response_chunks(
                 state.barrier_eos_sent = False
             state.barrier_reached.set()
             if not state.barrier_release.wait(timeout=20):
-                return
-        handler.wfile.write(chunks[1])
+                result["terminal_reason"] = "barrier_timeout"
+                return result
+        final_count = handler.wfile.write(chunks[1])
         handler.wfile.flush()
+        result["response_bytes_written"] += final_count
+        if final_count != len(chunks[1]):
+            result["terminal_reason"] = "short_write"
+            return result
         if barrier_requested:
             with state.lock:
                 state.barrier_eos_sent = True
+        result.update(response_write_complete=True, terminal_reason="writes_completed")
     except (BrokenPipeError, ConnectionResetError):
+        result["terminal_reason"] = "peer_disconnected"
+    return result
+
+
+class NativeUpstreamHandler(http.server.BaseHTTPRequestHandler):
+    """The actual fixture callbacks retain only bounded metadata observations."""
+    fixture_state: UpstreamState
+    protocol_version = "HTTP/1.1"
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def read_request_body_bytes(self) -> int:
+        lengths = self.headers.get_all("Content-Length", [])
+        if (self.headers.get("Transfer-Encoding") is not None or len(lengths) > 1
+                or lengths and not re.fullmatch(r"\d{1,6}", lengths[0], flags=re.ASCII)):
+            raise RuntimeError("upstream body framing is unsupported")
+        expected = int(lengths[0]) if lengths else 0
+        if expected > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
+            raise RuntimeError("upstream request body bound exceeded")
+        seen = 0
+        while seen < expected:
+            chunk = self.rfile.read(min(4096, expected - seen))
+            if not chunk:
+                break
+            seen += len(chunk)
+        return seen
+
+    def recorded_request(self, action):
+        receipts = self.fixture_state.upstream_receipts
+        if receipts is None:
+            action()
+            return
+        transaction = None
+        response = {"response_status": 0, "response_bytes_written": 0,
+                    "response_write_complete": False, "terminal_reason": "handler_error"}
+        try:
+            receipts.bind_handler(self.connection)
+            transaction = receipts.begin(self.headers.get_all("X-Request-Id", []), self.connection)
+            observed = action()
+            if isinstance(observed, dict):
+                response = observed
+            if not upstream_response_write_complete(response):
+                self.close_connection = True
+        except (RuntimeError, ValueError, OSError):
+            self.close_connection = True
+            if transaction is None:
+                try:
+                    self.send_error(http.HTTPStatus.BAD_REQUEST)
+                except OSError:
+                    pass
+        finally:
+            if transaction is not None:
+                receipts.finished(transaction, response)
+
+    def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
+        self.recorded_request(self.post_response)
+
+    def observe_streaming_rejection(self, receipts, transaction):
+        lengths = self.headers.get_all("Content-Length", [])
+        if (self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1
+                or not re.fullmatch(r"\d{1,6}", lengths[0], flags=re.ASCII)):
+            raise RuntimeError("upstream streaming rejection framing is unsupported")
+        declared = int(lengths[0])
+        if declared > TRANSPORT_OBSERVATION_MAX_BODY_BYTES:
+            raise RuntimeError("upstream streaming rejection body bound exceeded")
+        seen = 0
+        digest = hashlib.sha256()
+        reason = "body_complete"
+        self.connection.settimeout(3)
+        try:
+            while seen < declared:
+                chunk = self.rfile.read1(min(4096, declared - seen))
+                if not chunk:
+                    reason = "peer_closed"
+                    break
+                seen += len(chunk)
+                digest.update(chunk)
+        except TimeoutError:
+            reason = "read_timeout"
+        except OSError:
+            reason = "read_error"
+        receipts.streaming_rejection_received(transaction, declared, seen, digest.hexdigest(), reason)
+        self.close_connection = True
+        return {"response_status": 0, "response_bytes_written": 0,
+                "response_write_complete": False, "terminal_reason": "streaming_rejection_observed"}
+
+    def post_response(self):
+        receipts = self.fixture_state.upstream_receipts
+        transaction = self.headers.get("X-Request-Id")
+        if receipts is not None and receipts.requests[transaction]["streaming_rejection_observation"]:
+            return self.observe_streaming_rejection(receipts, transaction)
+        seen = self.read_request_body_bytes()
+        if self.fixture_state.upstream_receipts is not None:
+            self.fixture_state.upstream_receipts.received(self.headers["X-Request-Id"],
+                                             int(self.headers.get("Content-Length", "0")), seen)
+        p3_requested = self.headers.get("X-Native-Response-Rule") == "block"
+        p4_requested = self.headers.get("X-Native-P4-Rule") == "block"
+        sentinel_requested = self.headers.get("X-Native-P4-Sentinel") == "true"
+        barrier_requested = self.headers.get("X-Native-P4-Barrier") == "true"
+        p1_allow_requested = self.headers.get("X-Request-Id") == P1_ALLOW_TRANSACTION_ID
+        if barrier_requested and not (p4_requested or sentinel_requested):
+            raise RuntimeError("upstream barrier identity is invalid")
+        if p4_requested:
+            tail = b"no-crs-response-body-marker\n"
+        elif sentinel_requested:
+            tail = P4_SENTINEL_BODY
+        else:
+            tail = b"native-traefik-final-chunk\n"
+        chunks = (b"native-traefik-first-chunk\n", tail)
+        with self.fixture_state.lock:
+            self.fixture_state.request_count += 1
+            self.fixture_state.request_body_bytes += seen
+            self.fixture_state.response_chunks += len(chunks)
+            self.fixture_state.p1_allow_upstream_requests += int(p1_allow_requested)
+            self.fixture_state.p3_requests += int(p3_requested)
+            self.fixture_state.p4_requests += int(p4_requested)
+        self.send_response(200)
+        self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
+        if p3_requested:
+            self.send_header("X-Modsec-Upstream", "block")
+        if self.headers.get("X-Native-P4-Close-Delimited") == "true":
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        else:
+            self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
+        self.end_headers()
+        return write_upstream_response_chunks(self, self.fixture_state, chunks, barrier_requested)
+
+    def do_GET(self) -> None:  # noqa: N802 - HTTP server callback name
+        self.recorded_request(self.get_response)
+
+    def get_response(self):
+        if self.headers.get("Transfer-Encoding") is not None or self.headers.get("Content-Length", "0") != "0":
+            raise RuntimeError("upstream GET body framing is unsupported")
+        if self.fixture_state.upstream_receipts is not None:
+            self.fixture_state.upstream_receipts.received(self.headers["X-Request-Id"], 0, 0)
+        with self.fixture_state.lock:
+            self.fixture_state.request_count += 1
+            self.fixture_state.response_chunks += 1
+        payload = b"traefik-crs-upstream-ok\n"
+        self.send_response(200)
+        self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        result = {"response_status": 200, "response_bytes_written": 0,
+                  "response_write_complete": False, "terminal_reason": "peer_disconnected"}
+        try:
+            written = self.wfile.write(payload)
+            self.wfile.flush()
+            result.update(response_bytes_written=written, response_write_complete=written == len(payload),
+                          terminal_reason="writes_completed" if written == len(payload) else "short_write")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        return result
+
+    def log_message(self, _format: str, *_args: object) -> None:
+        # Request paths and body values are not useful evidence.
         return
 
 
+
 def upstream_handler(state: UpstreamState) -> type[http.server.BaseHTTPRequestHandler]:
-    class Handler(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def handle(self) -> None:
-            try:
-                super().handle()
-            except (BrokenPipeError, ConnectionResetError):
-                return
-
-        def read_request_body_bytes(self) -> int:
-            expected = int(self.headers.get("Content-Length", "0"))
-            seen = 0
-            while seen < expected:
-                chunk = self.rfile.read(min(4096, expected - seen))
-                if not chunk:
-                    break
-                seen += len(chunk)
-            return seen
-
-        def do_POST(self) -> None:  # noqa: N802 - HTTP server callback name
-            seen = self.read_request_body_bytes()
-            p3_requested = self.headers.get("X-Native-Response-Rule") == "block"
-            p4_requested = self.headers.get("X-Native-P4-Rule") == "block"
-            sentinel_requested = self.headers.get("X-Native-P4-Sentinel") == "true"
-            barrier_requested = self.headers.get("X-Native-P4-Barrier") == "true"
-            p1_allow_requested = self.headers.get("X-Request-Id") == P1_ALLOW_TRANSACTION_ID
-            if barrier_requested and not (p4_requested or sentinel_requested):
-                self.send_error(http.HTTPStatus.BAD_REQUEST)
-                return
-            if p4_requested:
-                tail = b"no-crs-response-body-marker\n"
-            elif sentinel_requested:
-                tail = P4_SENTINEL_BODY
-            else:
-                tail = b"native-traefik-final-chunk\n"
-            chunks = (b"native-traefik-first-chunk\n", tail)
-            with state.lock:
-                state.request_count += 1
-                state.request_body_bytes += seen
-                state.response_chunks += len(chunks)
-                state.p1_allow_upstream_requests += int(p1_allow_requested)
-                state.p3_requests += int(p3_requested)
-                state.p4_requests += int(p4_requested)
-            self.send_response(200)
-            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
-            if p3_requested:
-                self.send_header("X-Modsec-Upstream", "block")
-            if self.headers.get("X-Native-P4-Close-Delimited") == "true":
-                self.send_header("Connection", "close")
-                self.close_connection = True
-            else:
-                self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
-            self.end_headers()
-            write_upstream_response_chunks(self, state, chunks, barrier_requested)
-
-        def do_GET(self) -> None:  # noqa: N802 - HTTP server callback name
-            with state.lock:
-                state.request_count += 1
-                state.response_chunks += 1
-            payload = b"traefik-crs-upstream-ok\n"
-            self.send_response(200)
-            self.send_header("Content-Type", PLAIN_TEXT_CONTENT_TYPE)
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            try:
-                self.wfile.write(payload)
-                self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
-                return
-
-        def log_message(self, _format: str, *_args: object) -> None:
-            # Request paths and body values are not useful evidence.
-            return
-
+    class Handler(NativeUpstreamHandler):
+        fixture_state = state
     return Handler
 
 
 def write_static_config(path: Path, dynamic_path: Path, port: int, module_name: str) -> None:
-    path.write_text(
-        "\n".join(
-            (
-                "entryPoints:",
-                "  web:",
-                f'    address: "127.0.0.1:{port}"',
-                "providers:",
-                "  file:",
-                f'    filename: "{dynamic_path}"',
-                "    watch: false",
-                "experimental:",
-                "  localPlugins:",
-                f"    {PLUGIN_ID}:",
-                f"      moduleName: {module_name}",
-                "      settings:",
-                "        envs: []",
-                "global:",
-                "  checkNewVersion: false",
-                "  sendAnonymousUsage: false",
-                "log:",
-                "  level: INFO",
-                "",
-            )
-        ),
-        encoding="utf-8",
-    )
+    path.write_text(config_snapshot.render_static(dynamic_path, port, module_name), encoding="utf-8")
 
 
 def write_dynamic_config(path: Path, upstream_port: int, engine_socket: Path) -> None:
-    path.write_text(
-        "\n".join(
-            (
-                "http:",
-                "  routers:",
-                "    native:",
-                "      entryPoints: [web]",
-                '      rule: "PathPrefix(`/`)"',
-                "      middlewares: [native]",
-                "      service: upstream",
-                "  middlewares:",
-                "    native:",
-                "      plugin:",
-                f"        {PLUGIN_ID}:",
-                "          maxHeaderCount: 128",
-                "          maxHeaderBytes: 65536",
-                "          maxRequestChunkBytes: 32768",
-                "          maxResponseChunkBytes: 32768",
-                "          transactionIDHeader: X-Request-Id",
-                "          engineMode: uds",
-                f"          phase4Mode: {selected_phase4_mode()}",
-                f"          engineSocketPath: {json.dumps(str(engine_socket))}",
-                "  services:",
-                "    upstream:",
-                "      loadBalancer:",
-                "        servers:",
-                f"          - url: http://127.0.0.1:{upstream_port}",
-                "",
-            )
-        ),
-        encoding="utf-8",
-    )
+    path.write_text(config_snapshot.render_dynamic(upstream_port, engine_socket, selected_phase4_mode()), encoding="utf-8")
 
 
 class CompletionHTTPResponse(http.client.HTTPResponse):
@@ -1065,6 +1783,8 @@ def synchronized_safe_followup_attempt(
 ) -> dict[str, int | bool]:
     """Run one first-byte proof attempt on one HTTP/1.1 connection."""
 
+    register_upstream_request(state, safe_request_id, "phase4_deny_after_commit_log_only_safe")
+    register_upstream_request(state, followup_request_id, "traefik_native_safe_followup")
     state.barrier_reached.clear()
     state.barrier_release.clear()
     with state.lock:
@@ -1185,6 +1905,9 @@ def phase4_followup(
 def phase4_wire_probe(port: int, state: UpstreamState, mode: str, *, sentinel: bool) -> dict[str, Any]:
     """Observe one bounded HTTP/1 entity and a recovery request on the host."""
     transaction_id = f"traefik-native-p4-{mode}-{'sentinel' if sentinel else 'deny'}"
+    case_id = "traefik_phase4_allow_sentinel" if sentinel else f"traefik_native_phase4_{mode}_deny"
+    register_upstream_request(state, transaction_id, case_id)
+    register_upstream_request(state, transaction_id + "-followup", case_id + "_followup")
     state.barrier_reached.clear()
     state.barrier_release.clear()
     with state.lock:
@@ -1377,7 +2100,7 @@ def read_host_outcomes(event_path: Path) -> list[dict[str, Any]]:
             raise RuntimeError("persistent engine emitted a non-object JSONL event")
         if event.get("integration_mode") != "native-traefik-middleware":
             continue
-        if event.get("transport_result") in {"http_status", "log_only"}:
+        if event.get("transport_result") in {"http_status", "log_only", "connection_aborted"}:
             outcomes.append(event)
     return outcomes
 
@@ -1625,6 +2348,10 @@ class NativeProcesses:
     traefik: subprocess.Popen[bytes] | None = None
     engine: subprocess.Popen[bytes] | None = None
     readiness_verified: bool = False
+    starts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    terminals: dict[str, dict[str, Any]] = field(default_factory=dict)
+    loaded_observations: list[dict[str, Any]] = field(default_factory=list)
+    cleanup_observation: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -1848,6 +2575,7 @@ def start_native_runtime_setup(
     engine_socket_dir: EngineSocketDirectory | None = None
     upstream: http.server.ThreadingHTTPServer | None = None
     upstream_thread: threading.Thread | None = None
+    state: UpstreamState | None = None
     try:
         engine_socket_dir = create_private_engine_socket_dir(inputs.engine_socket_parent)
         engine_socket = engine_socket_dir.path / ENGINE_SOCKET_FILENAME
@@ -1869,8 +2597,12 @@ def start_native_runtime_setup(
             shutil.copyfile(rules_file, artifacts.logs_dir / PHASE4_PROBE_RULES_FILENAME)
         write_engine_config(artifacts.engine_config, rules_file, artifacts.event_path)
         state = UpstreamState()
-        upstream = http.server.ThreadingHTTPServer(
-            ("127.0.0.1", upstream_port), upstream_handler(state)
+        state.upstream_receipts = NativeUpstreamReceipts(
+            artifacts.result_path.parent, inputs.run_id,
+            os.environ.get("CONNECTOR_REVISION", ""), os.environ.get("FRAMEWORK_REVISION", ""),
+        )
+        upstream = ReceiptThreadingHTTPServer(
+            ("127.0.0.1", upstream_port), upstream_handler(state), state.upstream_receipts,
         )
         upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
         upstream_thread.start()
@@ -1885,6 +2617,11 @@ def start_native_runtime_setup(
         )
     except Exception as exc:
         cleanup_ok = cleanup_failed_native_upstream(upstream, upstream_thread)
+        if state is not None and state.upstream_receipts is not None:
+            try:
+                state.upstream_receipts.abort()
+            except Exception:
+                cleanup_ok = False
         try:
             cleanup_ok = remove_private_engine_socket_dir(
                 engine_socket_dir, inputs.engine_socket_parent) and cleanup_ok
@@ -1895,6 +2632,235 @@ def start_native_runtime_setup(
                 "Traefik engine socket setup failed and safe cleanup was refused"
             ) from exc
         raise
+
+
+def native_config_context(inputs, artifacts, setup):
+    return {
+        "run_id": inputs.run_id, "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+        "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
+        "runtime_root": str(inputs.runtime_root), "phase4_mode": selected_phase4_mode(),
+        "module_name": inputs.module_name, "host_port": setup.traefik_port,
+        "upstream_port": setup.upstream_port, "engine_socket": str(setup.engine_socket),
+        "rules_file": str(artifacts.engine_config.parent / PHASE4_PROBE_RULES_FILENAME),
+        "event_path": str(artifacts.event_path),
+        "paths": {"static": str(artifacts.static_config), "dynamic": str(artifacts.dynamic_config),
+                  "engine": str(artifacts.engine_config)},
+        "spawn_config_paths": {"engine": str(artifacts.engine_config), "host": str(artifacts.static_config)},
+    }
+
+
+def capture_native_config_snapshot(inputs, artifacts, setup):
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return None
+    snapshot = config_snapshot.make_snapshot(native_config_context(inputs, artifacts, setup))
+    path = inputs.runtime_root / config_snapshot.LEAF
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(config_snapshot.encode(snapshot))
+    return snapshot
+
+
+def verify_native_config_snapshot(inputs, artifacts, setup, snapshot):
+    if snapshot is None:
+        return
+    actual = config_snapshot.make_snapshot(native_config_context(inputs, artifacts, setup))
+    data = config_snapshot.read_regular(inputs.runtime_root / config_snapshot.LEAF, config_snapshot.MAX_SNAPSHOT_BYTES)
+    saved = config_snapshot.decode_snapshot(data, {key: snapshot["context"][key] for key in config_snapshot.IDENTITY})
+    if actual != snapshot or saved != snapshot:
+        raise RuntimeError("Native config changed between spawn and finalization")
+
+
+NATIVE_VALUE_RECEIPTS_NAME = "native-runtime-value-receipts.json"
+CONSTRUCTOR_RECEIPT_KIND = "msconnector-native-constructor-v1"
+CONSTRUCTOR_RUN_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_RUN_ID"
+CONSTRUCTOR_SELECTION_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_SELECTION_SHA256"
+CONSTRUCTOR_PATH_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_RECEIPT_PATH"
+CONSTRUCTOR_RECEIPT_LEAF = "native-constructor-receipt.json"
+NATIVE_STDOUT_RECEIPT_LIMIT = 4 << 20
+ENGINE_VALUE_FIELDS = (
+    "enabled", "use_error_log", "request_body_mode", "response_body_mode", "phase4_mode",
+    "default_block_status", "default_error_status", "late_intervention_timeout_ms",
+    "max_header_count", "max_header_name_size", "max_header_value_size",
+    "max_total_header_bytes", "max_event_json_bytes", "response_companion_pending_limit",
+    "response_companion_total_limit", "response_companion_ttl_ms",
+)
+
+
+def native_constructor_selection(run_id, engine_socket):
+    """Reproduce the fixed renderer's normalized Go Config encoding and selection."""
+    if not isinstance(run_id, str) or not SAFE_RUN_ID_PATTERN.fullmatch(run_id):
+        raise RuntimeError("Native constructor run identity is invalid")
+    config_snapshot.absolute_path(str(engine_socket))
+    # Go json.Marshal follows struct order and omits the two nil tombstones.
+    config = {"maxHeaderCount": 128, "maxHeaderBytes": 65536, "maxRequestChunkBytes": 32768,
+              "requestBodyIdleTimeoutMillis": 1000, "maxResponseChunkBytes": 32768,
+              "transactionIDHeader": "X-Request-Id", "engineMode": "uds", "phase4Mode": "safe",
+              "engineSocketPath": str(engine_socket)}
+    encoded = json.dumps(config, separators=(",", ":"), ensure_ascii=False)
+    for character, escaped in (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"),
+                               ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        encoded = encoded.replace(character, escaped)
+    token = "r" + hashlib.sha256(run_id.encode("utf-8")).hexdigest()
+    name = "native@file"
+    def digest(value):
+        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+    selection = digest(CONSTRUCTOR_RECEIPT_KIND + "\0" + token + "\0" + name + "\0" + encoded)
+    return {"run_id": token, "selection_sha256": selection, "config_sha256": digest(encoded),
+            "middleware_name_sha256": digest(name),
+            "transaction_id_header_sha256": digest(config["transactionIDHeader"]),
+            "engine_socket_path_sha256": digest(config["engineSocketPath"]),
+            "max_header_count": 128, "max_header_bytes": 65536, "max_request_chunk_bytes": 32768,
+            "max_response_chunk_bytes": 32768, "request_body_idle_timeout_millis": 1000,
+            "engine_mode": "uds", "phase4_mode": "safe"}
+
+
+def native_constructor_environment(inputs, setup, enabled):
+    environment = dict(os.environ)
+    for key in (CONSTRUCTOR_RUN_ENV, CONSTRUCTOR_SELECTION_ENV, CONSTRUCTOR_PATH_ENV):
+        environment.pop(key, None)
+    if enabled:
+        if selected_phase4_mode() != "safe":
+            raise RuntimeError("Native constructor receipt requires Safe selection")
+        selection = native_constructor_selection(inputs.run_id, setup.engine_socket)
+        environment[CONSTRUCTOR_RUN_ENV] = selection["run_id"]
+        environment[CONSTRUCTOR_SELECTION_ENV] = selection["selection_sha256"]
+        root = assert_private_engine_socket_parent(inputs.runtime_root, "Native constructor receipt directory")
+        path = root / CONSTRUCTOR_RECEIPT_LEAF
+        if os.path.lexists(path):
+            raise RuntimeError("Native constructor receipt file must be fresh")
+        environment[CONSTRUCTOR_PATH_ENV] = str(path)
+    return environment
+
+
+def decode_native_receipt_json(raw):
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate Native runtime receipt field")
+            value[key] = item
+        return value
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError) as error:
+        raise RuntimeError("Native runtime receipt JSON is invalid") from error
+    if not isinstance(value, dict):
+        raise RuntimeError("Native runtime receipt object is required")
+    return value
+
+
+def read_native_stdout_receipt(path, role):
+    """Retain an exact receipt line and the bounded prefix of its owned stdout."""
+    data = config_snapshot.read_regular(path, NATIVE_STDOUT_RECEIPT_LIMIT)
+    if role != "engine":
+        raise RuntimeError("Native stdout receipt role is invalid")
+    prefix = b"traefik_engine_runtime_config="
+    candidates = []
+    offset = 0
+    for line in data.splitlines(keepends=True):
+        selected = line.startswith(prefix)
+        if selected:
+            if len(line) > 2049 or not line.endswith(b"\n"):
+                raise RuntimeError("Native runtime receipt line is unbounded or incomplete")
+            record = decode_native_receipt_json(line[len(prefix):])
+            candidates.append((line, offset, record))
+        offset += len(line)
+    if len(candidates) != 1:
+        raise RuntimeError("Native runtime receipt must be unique")
+    line, offset, record = candidates[0]
+    return record, {"path": "logs/" + path.name, "observed_prefix_bytes": len(data),
+                    "observed_prefix_sha256": hashlib.sha256(data).hexdigest(),
+                    "line_offset": offset, "line_utf8": line.decode("utf-8"),
+                    "line_sha256": hashlib.sha256(line).hexdigest()}
+
+
+def read_native_constructor_file(path):
+    """Read the fixed private O_EXCL file independently from Yaegi logging."""
+    path = config_snapshot.absolute_path(str(path))
+    if path.name != CONSTRUCTOR_RECEIPT_LEAF:
+        raise RuntimeError("Native constructor receipt leaf differs")
+    directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in path.parts[1:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(before.st_mode) or stat.S_IMODE(before.st_mode) != 0o600
+                    or before.st_uid != os.geteuid() or before.st_nlink != 1 or before.st_size > 2049):
+                raise RuntimeError("Native constructor receipt file is not private and bounded")
+            raw = handle.read(2050)
+            after = os.fstat(handle.fileno())
+            def identity(value):
+                return (value.st_dev, value.st_ino, value.st_size, value.st_mode,
+                        value.st_uid, value.st_nlink, value.st_mtime_ns, value.st_ctime_ns)
+            if (identity(before) != identity(after) or len(raw) != before.st_size or not raw.endswith(b"\n")
+                    or raw.count(b"\n") != 1):
+                raise RuntimeError("Native constructor receipt file changed or is incomplete")
+    finally:
+        os.close(directory)
+    record = decode_native_receipt_json(raw)
+    return record, {"path": CONSTRUCTOR_RECEIPT_LEAF, "bytes": len(raw),
+                    "sha256": hashlib.sha256(raw).hexdigest(), "line_utf8": raw.decode("utf-8")}
+
+
+def check_native_constructor_receipt(record, selection, pid):
+    expected = {"schema_version": 1, "kind": CONSTRUCTOR_RECEIPT_KIND, "process_id": pid,
+                **selection, "plugin_values_attested": True,
+                "provider_configuration_attested": False, "host_protocol_attested": False,
+                "engine_rules_loaded_attested": False}
+    if (record != expected or set(record) != set(expected)
+            or any(type(record[key]) is not type(value) for key, value in expected.items())):
+        raise RuntimeError("Native constructor receipt differs from the launch selection")
+
+
+def check_native_engine_value_receipt(record, run_id, pid):
+    expected = {"schema_version": 1, "run_id": run_id, "pid": pid,
+                "runtime_values_observed": True, "full_effective_config_attested": False,
+                "rules_loaded_attested": False, "include_closure_attested": False}
+    if (set(record) != {*expected, "values"}
+            or any(record[key] != value or type(record[key]) is not type(value)
+                   for key, value in expected.items())):
+        raise RuntimeError("Native engine runtime receipt identity or claims differ")
+    values = record["values"]
+    if (not isinstance(values, dict) or set(values) != set(ENGINE_VALUE_FIELDS)
+            or any(type(value) is not int or not 0 <= value <= (1 << 64) - 1 for value in values.values())):
+        raise RuntimeError("Native engine runtime receipt scalars are invalid")
+
+
+def record_native_runtime_value_receipts(inputs, artifacts, setup, processes):
+    """Capture process self-observations; complete config/rule/host proofs stay open."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return
+    if (processes.engine is None or processes.traefik is None
+            or processes.engine.pid == processes.traefik.pid):
+        raise RuntimeError("Native runtime receipts require two distinct owned children")
+    selection = native_constructor_selection(inputs.run_id, setup.engine_socket)
+    records = {}
+    for role, filename in (("engine", "engine.stdout.log"), ("traefik", TRAEFIK_STDOUT_LOG_FILENAME)):
+        child = getattr(processes, role)
+        check_native_loaded_child(child, processes.starts[role])
+        if role == "engine":
+            record, source = read_native_stdout_receipt(artifacts.logs_dir / filename, role)
+            check_native_engine_value_receipt(record, inputs.run_id, child.pid)
+            channel = "stdout"
+        else:
+            record, source = read_native_constructor_file(inputs.runtime_root / CONSTRUCTOR_RECEIPT_LEAF)
+            check_native_constructor_receipt(record, selection, child.pid)
+            channel = "receipt_file"
+        check_native_loaded_child(child, processes.starts[role])
+        records[role] = {"process_start": processes.starts[role], channel: source, "record": record}
+    revisions = {name: os.environ.get(name, "") for name in ("CONNECTOR_REVISION", "FRAMEWORK_REVISION")}
+    if any(not SOURCE_REVISION_PATTERN.fullmatch(value) for value in revisions.values()):
+        raise RuntimeError("Native runtime receipt revisions are invalid")
+    write_json(artifacts.result_path.parent / NATIVE_VALUE_RECEIPTS_NAME, {
+        "schema_version": 1, "kind": "native-runtime-value-receipts", "run_id": inputs.run_id,
+        "source_revision": revisions["CONNECTOR_REVISION"], "framework_revision": revisions["FRAMEWORK_REVISION"],
+        "selection": selection, "roles": records, "canonical_evidence": False,
+        "engine_values_compared_to_expected": False, "full_effective_config_attested": False,
+        "rules_loaded_attested": False, "host_protocol_attested": False, "terminal_status_attested": False})
 
 
 @contextlib.contextmanager
@@ -1912,36 +2878,110 @@ def running_traefik_host(
     engine_binary = build_engine_service(
         inputs.runtime_root, artifacts.logs_dir, inputs.include_dir, inputs.library_dir
     )
+    snapshot = capture_native_config_snapshot(inputs, artifacts, setup)
+    engine_command = [str(engine_binary), "--serve", *canonical_engine_run_arguments(),
+                      "--config", str(artifacts.engine_config), "--socket", str(setup.engine_socket)]
+    traefik_command = [str(inputs.binary), f"--configFile={artifacts.static_config}"]
+    expected_loaded = {"engine": native_loaded_file_binding(engine_binary),
+                       "traefik": native_loaded_file_binding(inputs.binary),
+                       "library": native_loaded_library_binding(inputs.library_dir),
+                       "command_lines": {"engine": engine_command, "traefik": traefik_command}}
+    if snapshot is not None:
+        expected_loaded["generated_config_selection"] = {
+            "snapshot_path": str(inputs.runtime_root / config_snapshot.LEAF),
+            "snapshot_sha256": hashlib.sha256(config_snapshot.encode(snapshot)).hexdigest(),
+            "spawn_config_paths": snapshot["context"]["spawn_config_paths"],
+            "file_provider_path": snapshot["context"]["paths"]["dynamic"],
+            "provider_selection_source": "generated-static-config-bytes",
+            "provider_loaded_attested": False,
+            "engine_options_loaded_attested": False,
+            "rules_loaded_attested": False,
+        }
     with (artifacts.logs_dir / "engine.stdout.log").open("wb") as engine_stdout, (
         artifacts.logs_dir / ENGINE_STDERR_LOG_FILENAME
     ).open("wb") as engine_stderr:
         processes.engine = subprocess.Popen(
-            [
-                str(engine_binary),
-                "--serve",
-                *canonical_engine_run_arguments(),
-                "--config",
-                str(artifacts.engine_config),
-                "--socket",
-                str(setup.engine_socket),
-            ],
+            engine_command,
             cwd=inputs.runtime_root,
             stdout=engine_stdout,
             stderr=engine_stderr,
         )
+        processes.starts["engine"] = native_process_start(processes.engine)
         wait_for_socket(setup.engine_socket, processes.engine, engine_description)
         with (artifacts.logs_dir / TRAEFIK_STDOUT_LOG_FILENAME).open("wb") as stdout, (
             artifacts.logs_dir / "traefik.stderr.log"
         ).open("wb") as stderr:
             processes.traefik = subprocess.Popen(
-                [str(inputs.binary), f"--configFile={artifacts.static_config}"],
+                traefik_command,
                 cwd=inputs.runtime_root,
                 stdout=stdout,
                 stderr=stderr,
+                env=native_constructor_environment(inputs, setup, snapshot is not None),
             )
+            processes.starts["traefik"] = native_process_start(processes.traefik)
             wait_for_port(setup.traefik_port, processes.traefik, host_description)
             processes.readiness_verified = True
-            yield
+            record_native_loaded_processes(inputs, artifacts, processes, expected_loaded, "ready")
+            try:
+                yield
+            finally:
+                record_native_loaded_processes(inputs, artifacts, processes, expected_loaded, "before_shutdown")
+            record_native_runtime_value_receipts(inputs, artifacts, setup, processes)
+            verify_native_config_snapshot(inputs, artifacts, setup, snapshot)
+
+
+def run_native_early_phase_controls(artifacts, port: int, state=None, *, p2_rule_id=None) -> dict[str, int]:
+    """Execute the same actual P1–P3 client controls under each selected mode."""
+    for transaction, case_id, allowed in (
+        (P1_ALLOW_TRANSACTION_ID, "allow_without_marker", True),
+        ("traefik-native-p1-deny", "deny_header_marker_403", False),
+        ("traefik-native-p1-alternative", "deny_with_alternative_status", False),
+        ("traefik-native-p3-deny", "deny_response_header_marker_403", True),
+    ):
+        register_upstream_request(state, transaction, case_id, allowed)
+    if state is not None and state.upstream_receipts is not None:
+        state.upstream_receipts.register_streaming_rejection(
+            "traefik-native-p2-deny", "deny_request_body_marker_403")
+    p1_allow_status, p1_allow_bytes = request_through_traefik(
+        port, REQUEST_BODY, P1_ALLOW_TRANSACTION_ID, http.HTTPStatus.OK
+    )
+    append_native_client_observation(artifacts, "allow_without_marker", P1_ALLOW_TRANSACTION_ID, p1_allow_status)
+    p1_deny_status, _ = request_through_traefik(
+        port,
+        REQUEST_BODY,
+        "traefik-native-p1-deny",
+        http.HTTPStatus.FORBIDDEN,
+        {"X-Modsec-Smoke": "block"},
+    )
+    append_native_client_observation(artifacts, "deny_header_marker_403", "traefik-native-p1-deny", p1_deny_status)
+    p1_alternative_status, _ = request_through_traefik(
+        port,
+        REQUEST_BODY,
+        "traefik-native-p1-alternative",
+        http.HTTPStatus.TOO_MANY_REQUESTS,
+        {"X-Modsec-Smoke": "alternative-status"},
+    )
+    append_native_client_observation(artifacts, "deny_with_alternative_status", "traefik-native-p1-alternative", p1_alternative_status)
+    p2_deny_status, _ = request_through_traefik(
+        port, P2_BODY, "traefik-native-p2-deny", http.HTTPStatus.FORBIDDEN
+    )
+    append_native_client_observation(artifacts, "deny_request_body_marker_403", "traefik-native-p2-deny", p2_deny_status)
+    if state is not None and state.upstream_receipts is not None:
+        event = host_outcome(read_host_outcomes(artifacts.event_path), "request_body", "deny", 403, p2_rule_id)
+        state.upstream_receipts.confirm_streaming_rejection("traefik-native-p2-deny", p2_deny_status, event, p2_rule_id)
+    p3_deny_status, _ = request_through_traefik(
+        port,
+        REQUEST_BODY,
+        "traefik-native-p3-deny",
+        http.HTTPStatus.FORBIDDEN,
+        {"X-Native-Response-Rule": "block"},
+    )
+    append_native_client_observation(artifacts, "deny_response_header_marker_403", "traefik-native-p3-deny", p3_deny_status)
+    return {
+        "p1_allow_status": p1_allow_status, "p1_allow_bytes": p1_allow_bytes,
+        "p1_deny_status": p1_deny_status, "p1_alternative_status": p1_alternative_status,
+        "p2_deny_status": p2_deny_status, "p3_deny_status": p3_deny_status,
+    }
 
 
 def run_native_requests(
@@ -1965,38 +3005,8 @@ def run_native_requests(
         engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native local-plugin host",
     ):
-        p1_allow_status, p1_allow_bytes = request_through_traefik(
-            setup.traefik_port, REQUEST_BODY, P1_ALLOW_TRANSACTION_ID, http.HTTPStatus.OK
-        )
-        append_native_client_observation(artifacts, "allow_without_marker", P1_ALLOW_TRANSACTION_ID, p1_allow_status)
-        p1_deny_status, _ = request_through_traefik(
-            setup.traefik_port,
-            REQUEST_BODY,
-            "traefik-native-p1-deny",
-            http.HTTPStatus.FORBIDDEN,
-            {"X-Modsec-Smoke": "block"},
-        )
-        append_native_client_observation(artifacts, "deny_header_marker_403", "traefik-native-p1-deny", p1_deny_status)
-        p1_alternative_status, _ = request_through_traefik(
-            setup.traefik_port,
-            REQUEST_BODY,
-            "traefik-native-p1-alternative",
-            http.HTTPStatus.TOO_MANY_REQUESTS,
-            {"X-Modsec-Smoke": "alternative-status"},
-        )
-        append_native_client_observation(artifacts, "deny_with_alternative_status", "traefik-native-p1-alternative", p1_alternative_status)
-        p2_deny_status, _ = request_through_traefik(
-            setup.traefik_port, P2_BODY, "traefik-native-p2-deny", http.HTTPStatus.FORBIDDEN
-        )
-        append_native_client_observation(artifacts, "deny_request_body_marker_403", "traefik-native-p2-deny", p2_deny_status)
-        p3_deny_status, _ = request_through_traefik(
-            setup.traefik_port,
-            REQUEST_BODY,
-            "traefik-native-p3-deny",
-            http.HTTPStatus.FORBIDDEN,
-            {"X-Native-Response-Rule": "block"},
-        )
-        append_native_client_observation(artifacts, "deny_response_header_marker_403", "traefik-native-p3-deny", p3_deny_status)
+        early = run_native_early_phase_controls(
+            artifacts, setup.traefik_port, setup.state, p2_rule_id=inputs.rule_ids["p2"])
         sentinel_observation = None
         if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
             sentinel_observation = phase4_wire_probe(setup.traefik_port, setup.state, "safe", sentinel=True)
@@ -2016,12 +3026,12 @@ def run_native_requests(
     if processes.engine.poll() is not None:
         raise RuntimeError("persistent Traefik engine exited before lifecycle completion")
     return NativeRequestResults(
-        p1_allow_status=p1_allow_status,
-        p1_allow_bytes=p1_allow_bytes,
-        p1_deny_status=p1_deny_status,
-        p1_alternative_status=p1_alternative_status,
-        p2_deny_status=p2_deny_status,
-        p3_deny_status=p3_deny_status,
+        p1_allow_status=early["p1_allow_status"],
+        p1_allow_bytes=early["p1_allow_bytes"],
+        p1_deny_status=early["p1_deny_status"],
+        p1_alternative_status=early["p1_alternative_status"],
+        p2_deny_status=early["p2_deny_status"],
+        p3_deny_status=early["p3_deny_status"],
         p4_safe_status=int(keepalive_observation["safe_status"]),
         p4_safe_bytes=int(keepalive_observation["safe_response_bytes"]),
         keepalive_observation=keepalive_observation,
@@ -2042,6 +3052,10 @@ def run_crs_requests(
     if inputs.run_id is None:
         raise MissingDependency("CRS_RUNTIME_RUN_ID is required for Traefik CRS request correlation")
     request_ids = crs_request_ids(inputs.run_id)
+    for transaction, case_id, allowed in ((request_ids.allow, "crs_allow", True),
+                                          (request_ids.block, "crs_sqli", False),
+                                          (request_ids.bypass, "crs_bypass", False)):
+        register_upstream_request(setup.state, transaction, case_id, allowed)
     crs_headers = {
         "Host": CRS_RUNTIME_HOST,
         "Content-Type": "application/x-www-form-urlencoded",
@@ -2265,23 +3279,133 @@ def observe_live_native_host(
 
 
 def stop_native_processes(processes: NativeProcesses) -> tuple[bool, bool]:
-    """Stop both owned process handles and clear them from subsequent cleanup."""
-
+    """Reap both original children and retain their independent terminal receipts."""
     stopped = []
     for name in ("traefik", "engine"):
-        try:
-            complete = stop_process(getattr(processes, name))
-        except Exception:
-            complete = False
-        stopped.append(complete)
-        if complete:
-            setattr(processes, name, None)
+        process = getattr(processes, name)
+        if process is None:
+            complete = processes.terminals.get(name, {}).get("verified", name not in processes.starts)
+        else:
+            try:
+                receipt = stop_process(process, processes.starts.get(name, {}))
+                if not isinstance(receipt, dict):
+                    raise RuntimeError("Native process terminal receipt must be an object")
+                complete = receipt.get("verified") is True
+            except Exception as exc:
+                complete = False
+                receipt = {"pid": getattr(process, "pid", None), "verified": False,
+                           "wait_completed": False, "error_class": type(exc).__name__}
+            processes.terminals[name] = receipt
+            # Keep un-reaped handles for another cleanup attempt; keep failure
+            # evidence after reaping so a later no-op cannot turn it into PASS.
+            if receipt.get("wait_completed") is True:
+                setattr(processes, name, None)
+        stopped.append(complete is True)
     return stopped[0], stopped[1]
+
+
+NATIVE_CLEANUP_OBSERVATION_NAME = "native-filesystem-cleanup.json"
+NATIVE_CLEANUP_WORKSPACES = ("plugins-local", "effective-config", "engine-build")
+
+
+def native_cleanup_path_observation(path: Path) -> dict[str, Any]:
+    """Record no-follow filesystem facts, including genuine pathname absence."""
+    assert_no_symlink_components(path.parent)
+    observed = {"path": str(path), "observed_ns": time.time_ns()}
+    try:
+        details = path.lstat()
+    except FileNotFoundError:
+        return {**observed, "state": "absent"}
+    kind = "other"
+    for selected, matches in (("directory", stat.S_ISDIR), ("socket", stat.S_ISSOCK),
+                              ("symlink", stat.S_ISLNK)):
+        if matches(details.st_mode):
+            kind = selected
+            break
+    return {**observed, "state": "present", "kind": kind,
+            "device": int(details.st_dev), "inode": int(details.st_ino),
+            "uid": int(details.st_uid), "mode": stat.S_IMODE(details.st_mode)}
+
+
+def native_cleanup_filesystem_inventory(inputs, setup) -> dict[str, Any]:
+    paths = {"runtime_root": inputs.runtime_root,
+             "socket_parent": inputs.engine_socket_parent.path,
+             "socket_directory": setup.engine_socket_dir.path,
+             "socket": setup.engine_socket}
+    paths.update({name: inputs.runtime_root / name for name in NATIVE_CLEANUP_WORKSPACES})
+    return {name: native_cleanup_path_observation(path) for name, path in paths.items()}
+
+
+def capture_native_cleanup_allocation(inputs, setup, processes) -> None:
+    """Bind the actual live socket and temporary directories before shutdown."""
+    allocated = native_cleanup_filesystem_inventory(inputs, setup)
+    processes.cleanup_observation = {
+        "schema_version": 1, "evidence_type": "native_filesystem_cleanup_observation",
+        "run_id": inputs.run_id, "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
+        "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
+        "integration_mode": "native-traefik-middleware", "uid": os.geteuid(),
+        "allocation": allocated, "before_removal": None, "after_removal": None,
+        "removal_results": None, "canonical_evidence": False,
+        "complete_cleanup_attested": False,
+    }
+    # Allocation failures must retain raw diagnostics but cannot reach host PASS.
+    for name, entry in allocated.items():
+        expected = "socket" if name == "socket" else "directory"
+        if entry.get("state") != "present" or entry.get("kind") != expected:
+            raise RuntimeError("Native cleanup allocation identity is missing or unsafe")
+    for role, expected in (("socket_parent", inputs.engine_socket_parent.identity),
+                           ("socket_directory", setup.engine_socket_dir.identity)):
+        entry = allocated[role]
+        if (entry["device"], entry["inode"]) != (expected.device, expected.inode):
+            raise RuntimeError("Native cleanup allocation identity differs from owned directory")
+
+
+def begin_native_cleanup_observation(inputs, setup, processes) -> bool:
+    observation = processes.cleanup_observation
+    if observation is None:
+        return True
+    try:
+        observation["before_removal"] = native_cleanup_filesystem_inventory(inputs, setup)
+    except (OSError, RuntimeError) as error:
+        observation["observation_error"] = type(error).__name__
+        return False
+    return True
+
+
+def finish_native_cleanup_observation(inputs, artifacts, setup, processes, socket_ok, workspace_ok) -> bool:
+    observation = processes.cleanup_observation
+    if observation is None:
+        return True
+    observed = True
+    try:
+        observation["after_removal"] = native_cleanup_filesystem_inventory(inputs, setup)
+    except (OSError, RuntimeError) as error:
+        observation["observation_error"] = type(error).__name__
+        observed = False
+    observation["removal_results"] = {"socket_directory": socket_ok, "workspaces": workspace_ok}
+    try:
+        write_json(artifacts.result_path.parent / NATIVE_CLEANUP_OBSERVATION_NAME, observation)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return observed
 
 
 def cleanup_native_runtime(inputs, artifacts, setup, processes) -> tuple[bool, bool, bool, bool, bool]:
     """Attempt every owned cleanup action, even when an earlier action fails."""
     traefik_stopped, engine_stopped = stop_native_processes(processes)
+    try:
+        write_json(artifacts.result_path.parent / "process-terminal.json", {
+            "schema_version": 1, "evidence_type": "native_child_process_terminal",
+            "expected_processes": ["engine", "traefik"],
+            "processes": processes.terminals,
+            "verified": set(processes.starts) == {"engine", "traefik"}
+                        and set(processes.terminals) == {"engine", "traefik"}
+                        and all(item.get("verified") is True for item in processes.terminals.values()),
+        })
+    except Exception:
+        # An artifact failure must fail the result while allowing every other
+        # owned cleanup action to run.
+        traefik_stopped = engine_stopped = False
     upstream_ok = True
     for action in (setup.upstream.shutdown, setup.upstream.server_close,
                    lambda: setup.upstream_thread.join(timeout=3)):
@@ -2293,6 +3417,13 @@ def cleanup_native_runtime(inputs, artifacts, setup, processes) -> tuple[bool, b
         upstream_ok = not setup.upstream_thread.is_alive() and upstream_ok
     except Exception:
         upstream_ok = False
+    receipts = getattr(getattr(setup, "state", None), "upstream_receipts", None)
+    if receipts is not None:
+        try:
+            upstream_ok = receipts.finalize(setup.upstream, setup.upstream_thread) and upstream_ok
+        except Exception:
+            upstream_ok = False
+    filesystem_observed = begin_native_cleanup_observation(inputs, setup, processes)
     try:
         socket_ok = remove_private_engine_socket_dir(setup.engine_socket_dir, inputs.engine_socket_parent)
     except Exception:
@@ -2301,6 +3432,10 @@ def cleanup_native_runtime(inputs, artifacts, setup, processes) -> tuple[bool, b
         workspace_ok = cleanup_staged_runtime_workspaces(inputs, artifacts)
     except Exception:
         workspace_ok = False
+    filesystem_observed = finish_native_cleanup_observation(
+        inputs, artifacts, setup, processes, socket_ok, workspace_ok) and filesystem_observed
+    if not filesystem_observed:
+        socket_ok = workspace_ok = False
     return traefik_stopped, engine_stopped, upstream_ok, socket_ok, workspace_ok
 
 
@@ -2461,6 +3596,17 @@ def write_native_client_observations(inputs, artifacts, results):
     return {**context, "probe_observations_path": str(path)}
 
 
+def native_runtime_value_reference(artifacts, lifecycle):
+    if lifecycle is None:
+        return {}
+    path = artifacts.result_path.parent / NATIVE_VALUE_RECEIPTS_NAME
+    data = config_snapshot.read_regular(path, 128 << 10)
+    record = decode_native_receipt_json(data)
+    if any(record.get(key) != lifecycle[key] for key in ("run_id", "source_revision", "framework_revision")):
+        raise RuntimeError("Native runtime value reference identity differs")
+    return {"native_runtime_value_receipts": {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}}
+
+
 def write_native_success(
     inputs: NativeRuntimeInputs,
     artifacts: NativeRuntimeArtifacts,
@@ -2481,6 +3627,7 @@ def write_native_success(
         artifacts.result_path,
         {
             **client_observations,
+            **native_runtime_value_reference(artifacts, lifecycle),
             **({"hostruntime_evidence": lifecycle["evidence"],
                 "hostruntime_observations": lifecycle} if lifecycle is not None else {}),
             "capability_promotion": "not_permitted",
@@ -2570,19 +3717,74 @@ def write_native_failure(
     write_json(result_path, payload)
 
 
+def require_native_early_phase_outcomes(outcomes, rule_ids) -> list[dict[str, Any]]:
+    """Bind every disruptive early control to its actual Native transaction."""
+    expected = (
+        ("request_headers", 403, "p1", "traefik-native-p1-deny"),
+        ("request_headers", 429, "p1_alternative", "traefik-native-p1-alternative"),
+        ("request_body", 403, "p2", "traefik-native-p2-deny"),
+        ("response_headers", 403, "p3", "traefik-native-p3-deny"),
+    )
+    verified = []
+    for phase, status, rule, transaction in expected:
+        event = host_outcome(outcomes, phase, "deny", status, rule_ids[rule])
+        if event.get("transaction_id") != transaction:
+            raise RuntimeError("early Native outcome belongs to a different transaction")
+        verified.append({"phase": phase, "actual_action": "deny", "visible_http_status": status,
+                         "rule_id": rule_ids[rule], "transaction_id": transaction})
+    return verified
+
+
+def require_native_phase4_mode_outcome(outcomes, mode, run_id, rule_id, wire):
+    """Require one actual mode-bound host outcome in addition to the client wire."""
+    if mode not in {"off", "safe", "strict"} or not run_id:
+        raise RuntimeError("P4 outcome requires an explicit mode and run identity")
+    transaction = wire["transaction_id"]
+    candidates = [event for event in outcomes
+                  if event.get("phase") == "response_body" and event.get("transaction_id") == transaction]
+    if len(candidates) != 1:
+        raise RuntimeError("P4 requires exactly one transaction-bound native host outcome")
+    event = candidates[0]
+    expected = {"run_id": run_id, "transaction_id": transaction,
+                "integration_mode": "native-traefik-middleware", "phase": "response_body",
+                "late_intervention_mode": mode, "requested_action": "deny",
+                "http_status": 403, "original_http_status": 200, "visible_http_status": 200,
+                "late_intervention": True, "response_started": True, "response_committed": True,
+                "headers_sent": True, "body_started": True, "connection_aborted": mode == "strict"}
+    if mode == "strict":
+        expected.update(event="MSCONN_EVENT_RESPONSE_BLOCKED",
+                        message_id="MSCONN_EVENT_RESPONSE_BLOCKED",
+                        status="blocked", action="deny",
+                        actual_action="abort_connection", transport_result="connection_aborted")
+    else:
+        expected.update(actual_action="log_only", transport_result="log_only")
+    if any(type(event.get(name)) is not type(value) or event[name] != value
+           for name, value in expected.items()) or str(event.get("rule_id")) != rule_id:
+        raise RuntimeError("P4 native host outcome contradicts the selected mode or run")
+    if mode == "strict":
+        if (wire.get("terminal") != "incomplete_http_entity" or wire.get("framing") != "chunked"
+                or wire.get("followup_connection_reused") is not False):
+            raise RuntimeError("Strict host abort lacks its interrupted wire and recovery")
+    elif wire.get("terminal") != "complete_http_entity" or wire.get("followup_connection_reused") is not True:
+        raise RuntimeError("non-disruptive host outcome lacks its complete wire and connection reuse")
+    return {**expected, "rule_id": rule_id}
+
+
 def run_explicit_phase4_probe(
     inputs: NativeRuntimeInputs, artifacts: NativeRuntimeArtifacts,
     setup: NativeRuntimeSetup, processes: NativeProcesses,
 ) -> None:
     """Keep opt-in mode evidence outside the established canonical Safe chain."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
+        raise RuntimeError("explicit mode diagnostics cannot publish canonical observations")
     mode = selected_phase4_mode()
     with running_traefik_host(
         inputs, artifacts, setup, processes,
         engine_description=PERSISTENT_ENGINE_DESCRIPTION,
         host_description="Traefik native P4 diagnostic host",
     ):
-        request_through_traefik(setup.traefik_port, REQUEST_BODY,
-                               "traefik-native-p4-readiness", http.HTTPStatus.OK)
+        early = run_native_early_phase_controls(
+            artifacts, setup.traefik_port, setup.state, p2_rule_id=inputs.rule_ids["p2"])
         deny = phase4_wire_probe(setup.traefik_port, setup.state, mode, sentinel=False)
         sentinel = phase4_wire_probe(setup.traefik_port, setup.state, mode, sentinel=True)
         host_survived = processes.traefik is not None and processes.traefik.poll() is None
@@ -2590,23 +3792,29 @@ def run_explicit_phase4_probe(
         if not host_survived or not engine_survived:
             raise RuntimeError("P4 host or engine did not survive control requests")
     traefik_stopped, engine_stopped = stop_native_processes(processes)
+    if not traefik_stopped or not engine_stopped:
+        raise RuntimeError("Native diagnostic child process did not stop gracefully")
     audit_path = artifacts.logs_dir / "phase4-audit.log"
     require_native_audit_match(audit_path, deny["transaction_id"], inputs.rule_ids["p4"])
     require_native_audit_match(audit_path, sentinel["transaction_id"], P4_SENTINEL_RULE_ID)
-    if mode != "strict":
-        event = host_outcome(read_host_outcomes(artifacts.event_path), "response_body",
-                             "log_only", 200, inputs.rule_ids["p4"])
-        if event.get("transaction_id") != deny["transaction_id"]:
-            raise RuntimeError("P4 late outcome belongs to a different transaction")
+    outcomes = read_host_outcomes(artifacts.event_path)
+    early_events = require_native_early_phase_outcomes(outcomes, inputs.rule_ids)
+    p4_host_outcome = require_native_phase4_mode_outcome(
+        outcomes, mode, inputs.run_id, inputs.rule_ids["p4"], deny,
+    )
     write_json(artifacts.result_path, {
         "status": "PASS", "evidence_kind": "native_http1_phase4_mode_diagnostic",
         "canonical_evidence": False, "capability_promotion": "not_permitted",
         "integration_mode": "native-traefik-middleware", "engine_mode": "uds",
         "phase4_mode": mode, "protocol": "http1", "p4_late_deny": deny,
+        "early_phase_client_controls": early,
+        "early_phase_host_outcomes": early_events,
+        "p4_host_outcome": p4_host_outcome,
         "p4_allow_sentinel": sentinel, "native_rule_match_verified": True,
         "sentinel_rule_id": P4_SENTINEL_RULE_ID, "deny_rule_id": inputs.rule_ids["p4"],
         "host_survived": host_survived, "engine_survived": engine_survived,
         "processes_stopped": traefik_stopped and engine_stopped,
+        "process_terminal_receipts": processes.terminals,
         "parent_base_revision": os.environ.get("CONNECTOR_REVISION", ""),
         "framework_base_revision": os.environ.get("FRAMEWORK_REVISION", ""),
         "source_hashes": {
@@ -2637,6 +3845,8 @@ def run_native_crs_lifecycle(inputs, artifacts, setup, processes):
         raise RuntimeError("prepared CRS identity changed during the host run")
     write_json(artifacts.result_path.parent / "crs-identity.json", crs_identity)
     traefik_stopped, engine_stopped = stop_native_processes(processes)
+    if not traefik_stopped or not engine_stopped:
+        raise RuntimeError("Native CRS child process did not stop gracefully")
     crs_events = finalize_crs_host_observations(artifacts, crs_results)
     write_crs_success(
         inputs,
@@ -2664,8 +3874,8 @@ def native_hostruntime_lifecycle(
     if os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle" or selected_phase4_mode() != "safe":
         raise RuntimeError("canonical hostruntime requires the full-lifecycle Safe selection")
     if (run_id != inputs.run_id or not SAFE_RUN_ID_PATTERN.fullmatch(run_id)
-            or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
-            or not re.fullmatch(r"[0-9a-f]{40}", framework_revision)):
+            or not SOURCE_REVISION_PATTERN.fullmatch(source_revision)
+            or not SOURCE_REVISION_PATTERN.fullmatch(framework_revision)):
         raise RuntimeError("canonical hostruntime identity is incomplete or inconsistent")
     if (not processes.readiness_verified or not live_observation.plugin_loaded
             or processes.traefik is None or processes.traefik.poll() is not None
@@ -2679,11 +3889,15 @@ def native_hostruntime_lifecycle(
         "artifact_profile": os.environ.get("NO_CRS_ARTIFACT_PROFILE", ""),
         "phase4_mode": selected_phase4_mode(), "transport_protocol": "http1",
         "integration_mode": "native-traefik-middleware",
-        "process": {
-            "host": {"pid": processes.traefik.pid, "observed_alive": True},
-            "engine": {"pid": processes.engine.pid, "observed_alive": True},
-        },
-        "config": {"plugin_loaded": live_observation.plugin_loaded, "effective_config_sha256": {
+        "process": {"host": processes.starts.get("traefik", {}),
+                    "engine": processes.starts.get("engine", {})},
+        "config": {"plugin_loaded": live_observation.plugin_loaded,
+                   "native_config_snapshot": {
+                       "path": str(inputs.runtime_root / config_snapshot.LEAF),
+                       "sha256": hashlib.sha256(config_snapshot.read_regular(
+                           inputs.runtime_root / config_snapshot.LEAF,
+                           config_snapshot.MAX_SNAPSHOT_BYTES)).hexdigest(),
+                   }, "effective_config_sha256": {
             name: hashlib.sha256(path.read_bytes()).hexdigest()
             for name, path in (("static", artifacts.static_config),
                                ("dynamic", artifacts.dynamic_config),
@@ -2754,6 +3968,25 @@ def finalize_native_runtime_result(inputs, artifacts, outcome: int, pending_succ
     return outcome
 
 
+def run_native_canonical_lifecycle(inputs, artifacts, setup, processes):
+    """Collect actual canonical observations and stop both children before finalization."""
+    results = run_native_requests(inputs, artifacts, setup, processes)
+    live_observation = observe_live_native_host(artifacts, setup, processes)
+    lifecycle = native_hostruntime_lifecycle(inputs, artifacts, processes, live_observation)
+    if lifecycle is not None:
+        capture_native_cleanup_allocation(inputs, setup, processes)
+    traefik_stopped, engine_stopped = stop_native_processes(processes)
+    stopped_before_cleanup = traefik_stopped and engine_stopped
+    if not stopped_before_cleanup:
+        raise RuntimeError("canonical host processes did not stop")
+    outcome_count = finalize_native_host_observations(inputs, artifacts, results, live_observation)
+    if lifecycle is not None:
+        lifecycle["process_terminal_receipts"] = dict(processes.terminals)
+        lifecycle["result"]["host_outcome_events"] = outcome_count
+        lifecycle["evidence"]["result_verified"] = outcome_count > 0
+    return (results, live_observation, outcome_count), lifecycle, stopped_before_cleanup
+
+
 def run() -> int:
     """Run the isolated native host lifecycle with safe cleanup on every path."""
 
@@ -2779,20 +4012,8 @@ def run() -> int:
         elif os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
             run_native_crs_lifecycle(inputs, artifacts, setup, processes)
         else:
-            results = run_native_requests(inputs, artifacts, setup, processes)
-            live_observation = observe_live_native_host(artifacts, setup, processes)
-            lifecycle = native_hostruntime_lifecycle(inputs, artifacts, processes, live_observation)
-            traefik_stopped, engine_stopped = stop_native_processes(processes)
-            stopped_before_cleanup = traefik_stopped and engine_stopped
-            if not stopped_before_cleanup:
-                raise RuntimeError("canonical host processes did not stop")
-            outcome_count = finalize_native_host_observations(
-                inputs, artifacts, results, live_observation
-            )
-            pending_success = (results, live_observation, outcome_count)
-            if lifecycle is not None:
-                lifecycle["result"]["host_outcome_events"] = outcome_count
-                lifecycle["evidence"]["result_verified"] = outcome_count > 0
+            pending_success, lifecycle, stopped_before_cleanup = run_native_canonical_lifecycle(
+                inputs, artifacts, setup, processes)
         outcome = 0
     except Exception as exc:
         traefik_stopped, engine_stopped = stop_native_processes(processes)
