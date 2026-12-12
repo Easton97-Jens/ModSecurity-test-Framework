@@ -1,4 +1,4 @@
-# Update submodules: carry candidate-rendered generated files
+# Update-submodules contract tests: realign with the run-trusted wrapper
 
 **Language:** English | [Deutsch](20261212-02-update-generated-files.de.md)
 
@@ -8,97 +8,77 @@
 | --- | --- |
 | Change ID | 20261212-02-update-generated-files |
 | UTC date | 2026-12-12 |
-| Framework base revision | `791b980f3a8c2296565fdfc0c78d8da141be493a` |
-| Issue or pull request | Framework draft pull request; unblocks Parent Update submodules (see Parent run `fw-f3-transition-20261212`) |
+| Framework base revision | `791b980f3a8c2296565fdfc0c78d8da141be493a` (merged with `23250fc1…` master) |
+| Issue or pull request | Framework draft pull request; Parent run `fw-f3-transition-20261212` |
 | Delivery state | Draft pull request; the current PR, CI and SonarQube Cloud status is in GitHub |
 
 ## Motivation and problem statement
 
-The Parent Update submodules workflow failed on run `48976157861` before it
-could open a pull request. Its private read-only quick check ended with exit 2
-in `make check-connector-config-reference`:
-`generate-connector-config-reference.py --check` reported three stale generated
-Parent files.
+The Parent Update submodules workflow moved its sandbox invocations behind
+`ci/run-trusted-framework.py --tool …`. Three contract-test expectations still
+described the former direct invocation of
+`run-readonly-submodule-validation-namespace.py`, so the on-demand contract
+run reports a stale mismatch against every current Parent master:
 
-The cause is structural. Framework #256 and #262 restate the short description
-of `modsecurity_phase4_mode`. The configuration reference renderer lives in the
-Framework, so its output depends on the Framework checkout:
+1. `READONLY_SUBMODULE_NAMESPACE_CALL` spelled the direct script call; the
+   workflow calls the wrapper (`sudo -n python3 -I
+   ci/run-trusted-framework.py --tool readonly-namespace …`) with the
+   connector context and the trusted-framework object before `--`.
+2. The mocked `sudo` case asserted the old argument position (`$2` = script
+   path); with the wrapper the path is `$3` and the tool name is `$5`.
+3. The "namespace helper removed" mutation replaced a path that no longer
+   appears in the workflow; it now targets the wrapper tool name.
 
-- Parent CI binds the generated files to the reviewed gitlink. A Parent pull
-  request that carries the new text alone therefore fails its own CI, because
-  the merge preview still pins the old Framework.
-- The Update workflow quick check renders with the candidate and requires the
-  Parent tree to match the candidate. With the old files in the tree, the check
-  fails and no update pull request is ever created.
-
-Both rules are correct on their own; together they deadlock whenever a
-Framework change moves the rendered reference.
+This record only realigns these test expectations. It changes no workflow, no
+tool and no runtime boundary. The separate question of stale generated
+configuration reference files blocking Update submodules was solved on Parent
+master by Parent #538 (`submodule-document-projection`); the paired Parent
+draft patch #545 that had carried candidate-rendered files was closed as
+superseded, and the assertions tied to it were dropped again in this pull
+request.
 
 ## Affected components and security boundaries
 
-- Parent `.github/workflows/update-submodules.yml` (checked in the paired
-  Parent pull request):
-  - a new validation step renders the generated files against the candidate
-    before the read-only sandbox starts;
-  - the publisher extracts the exact candidate object with `git archive` and
-    stages the same rendered files in the update pull request;
-  - the two maintenance-path allowlists admit the three generated files as
-    plain content modifications only (mode changes, additions and deletions
-    stay rejected).
-- This Framework pull request: the contract tests that enforce the new
-  behaviour, plus realigning three stale expectations with the current
-  workflow (the namespace helper call now goes through
-  `ci/run-trusted-framework.py`, its tool name, and the mocked `sudo` argument
-  position).
+- `connector_suite/modsecurity_connector_tests/test_ci_security_workflows.py`:
+  the three realignments above; otherwise unchanged.
+- `config/testing/active-cases.json` and the generated archive (rebound for
+  the changed source digests).
 
-No secret, permission, upstream pin, path validation or namespace boundary
-changes. The sandbox source inventory still compares prepare against verify;
-rendering happens before the sandbox is prepared, so the inventory stays
-consistent across the quick check.
+No workflow, tool, secret, permission or path validation changes. The tests
+keep asserting the same security properties (single namespace invocation,
+private namespace parent, no credentials in the validator job, fail-closed
+mutations); they now match the wrapper call the workflow actually makes.
 
 ## Acceptance criteria
 
-1. The validation job renders the generated files against the candidate and
-   orders the step after the exact candidate Git state check and before the
-   read-only sandbox.
-2. The publisher renders from the candidate object and stages the three
-   generated files with the gitlink in one commit.
-3. The allowlists accept the three generated files only as mode-unchanged
-   content modifications.
-4. The contract tests enforce all of the above and fail closed on mutations.
-5. The existing failing on-demand expectations stay as they are on the base;
-   no new failures appear.
+1. The on-demand `test_ci_security_workflows` run reports no new failure
+   compared with the unmodified base; the stale namespace-mismatch message is
+   gone.
+2. The mocked-namespace diagnostics test still exercises success, candidate
+   failure and missing completion, and still verifies cleanup.
+3. Inventory bindings and the generated archive are current.
 
 ## Alternatives considered
 
 | Alternative | Decision |
 | --- | --- |
-| Merge the reference refresh before the gitlink update | Rejected: the Parent CI binds the files to the gitlink, so such a pull request can never pass. |
-| Let the update pull request stay stale and fix the Parent after | Rejected: Parent CI on master would fail until a second pull request landed. |
-| Skip the config-reference check in the quick check | Rejected: it would remove a real boundary instead of carrying the files. |
+| Leave the stale expectations until Parent #538's own test updates | Rejected: the on-demand contract run would keep reporting a mismatch that misdirects triage. |
+| Realign by weakening the assertions (drop them) | Rejected: the wrapper call keeps every security property; the assertions only needed the current call shape. |
 
 ## Implementation decision
 
-Rendering is deterministic from the candidate object, so the validator and the
-publisher render independently and produce identical bytes; no artifact
-transfer is needed. The validator renders after the exact candidate Git state
-check (the tree must still be clean there) and before the sandbox prepare
-captures its source inventory. The publisher renders after `verify-primary`
-and stages the files together with the registered component pins.
+`READONLY_SUBMODULE_NAMESPACE_CALL` now describes the exact wrapper
+invocation the workflow performs, including the connector context, the
+trusted-framework object separator and the sandbox arguments after `--`. The
+mocked `sudo` case checks the wrapper path and tool name at their actual
+argument positions. The mutation flips the wrapper tool name, so the
+fail-closed behaviour is still exercised.
 
 ## Changed files and tests
 
-- `test_ci_security_workflows.py`:
-  - `READONLY_SUBMODULE_NAMESPACE_CALL` now matches the actual
-    `ci/run-trusted-framework.py --tool readonly-namespace` invocation;
-  - the mocked `sudo` case checks the wrapper path and tool name;
-  - the "namespace helper removed" mutation targets the wrapper tool name;
-  - new required terms and ordering for the validator render step;
-  - new publisher assertions for the candidate archive render and the three
-    staged generated files;
-  - the fail-closed companion test covers the three generated paths.
-- `active-cases.json` and the generated archive (rebound).
-- This record and its German pair.
+- `test_ci_security_workflows.py` (three realignments as listed above);
+- `active-cases.json` and the generated archive (rebound);
+- this record and its German pair.
 
 ## Commands and results
 
@@ -107,20 +87,18 @@ All runs used private `TMPDIR` and `RUNNER_TEMP` in the run root
 
 | Command | Exit code | Concise result | Evidence |
 | --- | --- | --- | --- |
-| `test_ci_security_workflows` (48 tests) against the patched Parent workflow, Parent `ef831c05`, Framework `b24dbe79` checkout | 1 | 6 failures — identical tests and messages as on the unpatched base; no new failure | `logs/pa-tests/workflow-patch-after-edits.log`, base comparison `base-modsecurity_connector_tests.test_ci_security_workflows.log` |
-| Same module in this worktree against Framework `791b980f` | 1 | Same 6 failures; the additional local errors come from the Parent workflow projection (gitlink `b24dbe79`) and do not occur in CI | `logs/pa-tests/genfiles-worktree.log` |
-| The four targeted update-submodules contract tests | 0/1 | Publisher fail-closed and gitlink staging pass; the separation test hits the pre-existing stale expectations listed above | `logs/pa-tests/workflow-patch-targeted.log` |
-| `update-inventory-bindings.py --apply/--check`; `update-test-archive.py [--check]` | 0 | `INVENTORY_BINDINGS_VERIFIED`; archive current | `logs/genfiles-checks.log` |
-| Ruff F821/F823; unused imports | 0 | No finding; 1,582 recorded, none new | `logs/genfiles-checks.log` |
-| Sonar `analyze secrets` on the diff | see PR | Run before publishing | – |
+| `test_ci_security_workflows` (48 tests) against Parent `ef831c05` + Framework `b24dbe79`, before and after the realignment | 1 | Same failure set minus the stale namespace mismatch: identical tests and messages to the base otherwise | `logs/pa-tests/workflow-patch-after-edits.log` (before realignment comparison), this run's log |
+| Same module in this worktree against Framework `791b980f`-based projection | 1 | Same six failures; extra local errors come from the Parent workflow projection and do not occur in CI | `logs/pa-tests/genfiles-worktree.log` |
+| `update-inventory-bindings.py --apply/--check`; `update-test-archive.py [--check]` | 0 | `INVENTORY_BINDINGS_VERIFIED`; archive current | `logs/genfiles-merge.log` |
+| Ruff F821/F823; unused imports | 0 | No finding; 1,582 recorded, none new | `logs/genfiles-merge.log` |
+| Sonar `analyze secrets` on the diff | 0 | No secret | run log |
 
 ## Security impact
 
-No control is weakened. The quick check still renders and verifies the
-generated files — now against bytes the update itself publishes. The
-allowlists remain fail-closed: only the three named generated files, only as
-plain content modifications. The publisher renders from the exact candidate
-object, never from a mutable tree.
+No control is weakened or changed. The tests still enforce exactly one
+namespace invocation with the private namespace parent, credential-free
+validation, and fail-closed behaviour under mutation; they now describe the
+real invocation path.
 
 ## Documentation and runtime evidence
 
@@ -129,17 +107,16 @@ No user documentation changes. No runtime evidence is produced.
 ## Checks not run
 
 - GitHub CI and SonarQube Cloud: they run only on GitHub.
-- The end-to-end Update submodules run: it needs this change on Framework
-  master and the paired Parent workflow change merged first.
+- Parent #538's projection flow end-to-end: it runs only in the GitHub-hosted
+  private namespace (stated by its own record).
 
 ## Limitations and residual risk
 
-- The six pre-existing on-demand failures in `test_ci_security_workflows`
-  remain (they predate this record; four of them disappear once #244's state
-  is on the tested gitlink — they already disappear on `b24dbe79`).
-- The rendered set is currently the three Apache reference files. If the
-  renderer output grows, the allowlist needs the same one-line extension per
-  file; the contract tests enforce its presence.
+- The remaining on-demand failures in `test_ci_security_workflows` (PyYAML
+  pin, `EXPECTED_PARENT_HEAD`, publisher maintainer text) predate this record
+  and need their own follow-ups.
+- If the workflow's wrapper shape changes again, this constant needs the same
+  one-place realignment; the mutation keeps the fail-closed check alive.
 
 ## Final diff and review status
 

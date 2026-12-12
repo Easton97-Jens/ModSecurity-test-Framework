@@ -384,9 +384,6 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         "--verify",
         SUBMODULE_CANDIDATE_BASELINE_CALL,
         SUBMODULE_CANDIDATE_STATE_CALL,
-        "Render generated files against the candidate",
-        'env FRAMEWORK_REVISION="$CANDIDATE_SHA"',
-        "generate-connector-config-reference.py",
         'nested_verify_repo="$(mktemp -d "$RUNNER_TEMP/mrts-lineage.XXXXXX")"',
         'fetch --no-tags "$ALLOWED_NESTED_SUBMODULE_URL" "$current_nested_sha"',
         'fetch --no-tags "$ALLOWED_NESTED_SUBMODULE_URL" "$candidate_nested_sha"',
@@ -474,11 +471,10 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
     dependency_install_index = normalized.find("python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache")
     dependency_check_index = normalized.find("python3 -m pip check")
     guard_index = normalized.find("Create private read-only candidate guard")
-    render_index = normalized.find("Render generated files against the candidate")
     candidate_checkout_index = normalized.find("Check out the resolved descendant revision")
-    if min(contract_index, dependency_index, dependency_install_index, dependency_check_index, guard_index, candidate_checkout_index, render_index) < 0 or not (
+    if min(contract_index, dependency_index, dependency_install_index, dependency_check_index, guard_index, candidate_checkout_index) < 0 or not (
         dependency_index < dependency_install_index < dependency_check_index < baseline_index
-        < candidate_checkout_index < contract_index < render_index < guard_index < setup_index
+        < candidate_checkout_index < contract_index < guard_index < setup_index
     ):
         errors.append("reviewed dependency preparation must use the trusted baseline before candidate checkout and runtime protection")
     namespace_index = normalized.find(READONLY_SUBMODULE_NAMESPACE_CALL)
@@ -3844,22 +3840,6 @@ namespace_status=0
         self.assertIn("require_only_allowed_update_paths", publisher)
         self.assertIn("require_expected_update_raw", publisher)
         self.assertIn("git diff --cached --raw --no-abbrev --no-renames", normalized_publisher)
-        # Framework changes can move the rendered configuration reference.
-        # The validator renders it against the candidate before the sandbox,
-        # and the publisher stages the same candidate-rendered files so the
-        # update PR stays consistent with its own new gitlink.
-        self.assertIn("Render generated files against the candidate", validator)
-        self.assertIn('FRAMEWORK_REVISION="$CANDIDATE_SHA"', validator)
-        self.assertIn('git -C "$SUBMODULE_PATH" archive "$CANDIDATE_SHA" | tar -x', publisher)
-        generated_reference_paths = (
-            "examples/apache/configuration-reference.md",
-            "examples/apache/configuration-reference.de.md",
-            "reports/connector-configuration-inventory.json",
-        )
-        for generated in generated_reference_paths:
-            self.assertIn(f"-e {generated} \\", publisher)
-            self.assertIn(f'$6 == "{generated}" ||', publisher)
-            self.assertIn(f"{generated} \\\n", publisher)
         self.assertIn("CANDIDATE_SHA", publisher)
         self.assertIn("CURRENT_GITLINK_SHA", publisher)
         self.assertIn("MASTER_OLD_SHA", publisher)
@@ -4043,10 +4023,7 @@ namespace_status=0
                    + '\nrequire_expected_update_raw "$RAW_DIFF"\n')
         framework = "modules/ModSecurity-test-Framework"
         companions = ("ci/tooling/project-versions.lock.json",
-                      "connectors/envoy/config/envoy-ext-proc-versions.env",
-                      "examples/apache/configuration-reference.md",
-                      "examples/apache/configuration-reference.de.md",
-                      "reports/connector-configuration-inventory.json")
+                      "connectors/envoy/config/envoy-ext-proc-versions.env")
         gitlink = f':160000 160000 {"a" * 40} {"b" * 40} M\t{framework}'
 
         def admitted(rows: list[tuple[str, str, str, str]]) -> bool:
