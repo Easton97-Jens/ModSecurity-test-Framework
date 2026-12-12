@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9348,
+  "on_demand_definition_count": 9350,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5358,6 +5358,8 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_service_listener_is_ready_before_envoy_starts",
+        "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_service_exit_prevents_envoy_start",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_upstream_reads_legitimate_streamed_and_buffered_entities",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_exact_join",
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_missing_duplicate_and_foreign_correlation_rejected",
@@ -5377,7 +5379,7 @@
         "modsecurity_connector_tests.test_envoy_h2_acceptance.EnvoyH2AcceptanceTests.test_native_hpack_status_decoder"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h2_acceptance.py",
-      "source_sha256": "47cf8a295b217e96e040d828eccc246cb8dffed53046ef73cbbad875d39f8ffd"
+      "source_sha256": "92c438eb49806c06ebbb30f7983dd6f82f10ba63e2a8110ff6b2ea8a50508c32"
     },
     {
       "contains_selected_definitions": [],

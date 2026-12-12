@@ -48,6 +48,7 @@ vorzeitig beendete Kinder. Der Composite-H2-Adapter nutzt dieselbe Reihenfolge.
 
 `envoy_h2_acceptance.py` wartet auf den Dienst. Zwei Tests in
 `test_envoy_h2_acceptance.py` prüfen verzögerte Bereitschaft und Dienstausfall.
+Das Framework-eigene Spezialarchiv wurde aus den Testdefinitionen neu erzeugt.
 
 ## Befehle und Ergebnisse
 
@@ -56,6 +57,8 @@ Gezielte Regression: 2/2 bestanden. Vollständiges Envoy-H2-Vertragsmodul:
 erzielte 10/10 Fall-PASS in Safe, zusätzlichem P2-Allow, Off und Strict;
 alle vier Läufe meldeten Cleanup PASS. Die Receipts kennzeichnen den
 Framework-Arbeitsbaum als geändert und qualifizieren kein finales Revisionspaar.
+Ein anschließender sauberer Commit-Kandidat bestand dieselben zehn Fälle mit
+Cleanup PASS; die Prüfung des finalen PR-Heads folgt nach der Archivaktualisierung.
 
 ## Sicherheitsauswirkung
 

@@ -46,7 +46,8 @@ exit. The composite H2 adapter uses the same service-before-host sequence.
 ## Changed files and tests
 
 `envoy_h2_acceptance.py` waits for the service. Two tests in
-`test_envoy_h2_acceptance.py` cover delayed readiness and service exit.
+`test_envoy_h2_acceptance.py` cover delayed readiness and service exit. The
+Framework-owned specialist archive was regenerated from the test definitions.
 
 ## Commands and results
 
@@ -54,7 +55,9 @@ Focused regression: 2/2 passed. The full Envoy H2 contract module: 19/19
 passed. A diagnostic host run on the changed worktree produced 10/10 case
 PASS results across Safe, additional P2 Allow, Off, and Strict modes; all four
 runs reported cleanup PASS. Those diagnostic receipts record the Framework
-worktree as dirty and do not qualify a final revision pair.
+worktree as dirty and do not qualify a final revision pair. A subsequent clean
+commit candidate also passed the same 10 cases with cleanup PASS; final PR-head
+verification remains separate after the archive update.
 
 ## Security impact
 
