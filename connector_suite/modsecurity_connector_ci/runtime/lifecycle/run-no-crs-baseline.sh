@@ -1511,4 +1511,10 @@ fi
 if [ "$stage_rc" -ne 0 ]; then
     exit "$stage_rc"
 fi
+if [ "$connector" = envoy ] && [ "${FULL_LIFECYCLE_EXECUTED_TARGET:-}" = full-lifecycle-envoy-ext-proc ]; then
+    "$PYTHON" "$FRAMEWORK_ROOT/ci/checks/catalog/no_crs_baseline.py" validate \
+        --evidence-root "$EVIDENCE_ROOT/$connector/$NO_CRS_RUN_ID" --connector "$connector" \
+        --run-id "$NO_CRS_RUN_ID" --connector-root "$CONNECTOR_ROOT" --check all \
+        --require-envoy-full-lifecycle-pass
+fi
 exit 0

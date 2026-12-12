@@ -5750,7 +5750,7 @@
       "catalogs": [
         "no-crs-baseline"
       ],
-      "display_name": "Phase-4 late deny is log-only in minimal mode",
+      "display_name": "Phase-4 late deny is log-only in Safe mode (legacy identity)",
       "expectation": {
         "conditions": [
           {
