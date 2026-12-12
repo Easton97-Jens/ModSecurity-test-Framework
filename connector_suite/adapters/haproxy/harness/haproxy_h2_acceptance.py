@@ -18,7 +18,7 @@ import time
 
 from modsecurity_test_framework.connector_context import load_source
 from modsecurity_test_framework.storage import storage_root
-from modsecurity_test_framework.haproxy_h2_bundle import CASES, DEFAULT_CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
+from modsecurity_test_framework.haproxy_h2_bundle import CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
