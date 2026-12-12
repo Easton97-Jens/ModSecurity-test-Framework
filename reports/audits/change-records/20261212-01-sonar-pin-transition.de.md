@@ -9,7 +9,7 @@
 | Change-ID | 20261212-01-sonar-pin-transition |
 | UTC-Datum | 2026-12-12 |
 | Framework-Basisrevision | `cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2` |
-| Issue oder Pull Request | Framework-Draft-Pull-Request; F3-Nacharbeit zu Framework #223 und Parent #518 |
+| Issue oder Pull Request | Framework #260 (Draft); F3-Nacharbeit zu Framework #223 und Parent #518 |
 | Lieferstatus | Draft-Pull-Request; der aktuelle PR-, CI- und SonarQube-Cloud-Status steht in GitHub |
 
 ## Motivation und Problemstellung
@@ -141,6 +141,7 @@ Alle Läufe nutzten private `TMPDIR` und `RUNNER_TEMP` im Laufwurzelverzeichnis
 | Gleiche Paarung, `ON_DEMAND_TESTS=1`: `test_verify_framework_candidate_contract` | 0 | 40 Tests OK | `logs/pa-tests/` |
 | Gleiche Paarung: `test_ci_security_workflows`, `ci_security.test_update_workflow_tools`, `test_framework_workflow_pin_projection`; jeweils auch auf der unveränderten Basis `cdb7c6bf` | 1 | 10 Fehlschläge; 2 Fehler; 2 Fehlschläge und 2 Fehler. Auf der Basis dieselben Tests und Meldungen, also älter als diese Änderung (siehe Einschränkungen) | `logs/pa-tests/` |
 | Sonar `analyze secrets` auf dem Diff | 0 | Kein Secret | `logs/secrets.log` |
+| Update-submodules-Simulation: Parent-`master` `4a2a7872` mit Kandidat `ee1b8a06` als verschachteltem Checkout; `verify-framework-candidate-contract.py` vor und nach dem Sync, `sync-framework-component-versions.py --sync`, `--check` und `--verify-primary`, `generate_compiler_guides.py` | 0 | Alle Schritte bestanden. Die Parent-Zeile `sonar-private@4967d2af…` bleibt unverändert. | `sim3/sim.log`, `sim3/sim-tail.log`, `sim3/guides.log` |
 
 ## Sicherheitsauswirkung
 

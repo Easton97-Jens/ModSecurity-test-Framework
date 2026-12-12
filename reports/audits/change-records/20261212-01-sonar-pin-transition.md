@@ -9,7 +9,7 @@
 | Change ID | 20261212-01-sonar-pin-transition |
 | UTC date | 2026-12-12 |
 | Framework base revision | `cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2` |
-| Issue or pull request | Framework draft pull request; F3 follow-up to Framework #223 and Parent #518 |
+| Issue or pull request | Framework #260 (draft); F3 follow-up to Framework #223 and Parent #518 |
 | Delivery state | Draft pull request; the current PR, CI and SonarQube Cloud status is in GitHub |
 
 ## Motivation and problem statement
@@ -134,6 +134,7 @@ All runs used private `TMPDIR` and `RUNNER_TEMP` in the run root
 | Same pairing, `ON_DEMAND_TESTS=1`: `test_verify_framework_candidate_contract` | 0 | 40 tests OK | `logs/pa-tests/` |
 | Same pairing: `test_ci_security_workflows`, `ci_security.test_update_workflow_tools`, `test_framework_workflow_pin_projection`; each also on unchanged base `cdb7c6bf` | 1 | 10 failures; 2 errors; 2 failures and 2 errors. The same tests and messages on the base, so they predate this change (see limitations) | `logs/pa-tests/` |
 | Sonar `analyze secrets` on the diff | 0 | No secret | `logs/secrets.log` |
+| Update-submodules simulation: Parent `master` `4a2a7872` plus candidate `ee1b8a06` as its nested checkout; `verify-framework-candidate-contract.py` before and after the sync, `sync-framework-component-versions.py --sync`, `--check` and `--verify-primary`, `generate_compiler_guides.py` | 0 | All steps pass. The Parent's `sonar-private@4967d2af…` line stays unchanged. | `sim3/sim.log`, `sim3/sim-tail.log`, `sim3/guides.log` |
 
 ## Security impact
 
