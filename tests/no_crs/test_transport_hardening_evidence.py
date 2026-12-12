@@ -583,6 +583,19 @@ class NativeH2AllowReadbackTest(unittest.TestCase):
             )
         self.assertIn("native H2 transport readback failed: bad receipt", " ".join(errors))
 
+    def test_missing_counters_preserve_prior_action_and_cleanup_failures(self) -> None:
+        with mock.patch.object(transport_check.no_crs, "verified_protocol_record_proof", return_value=self.proof):
+            errors = transport_check._native_h2_allow_errors(
+                Path("/sealed/run"), self.manifest, dict(self.record, actual_action="deny"), self.case,
+                self.events[:-1], None, None,
+            )
+        case_id = self.case["case_id"]
+        self.assertEqual(errors, [
+            f"{case_id}: action differs from original native response completion",
+            f"{case_id}: canonical completion or cleanup differs for transaction allow-target",
+            f"{case_id}: native H2 action requires transaction and lifecycle counter inventories",
+        ])
+
 
 class NativeTransportReadbackTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -630,11 +643,14 @@ class NativeTransportReadbackTest(unittest.TestCase):
         self.assertIn("original wire checksum mismatch", " ".join(errors))
 
     def test_authority_failure_is_not_an_exemption(self) -> None:
-        with mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", side_effect=ValueError("revision mismatch")):
-            _, _, errors = transport_check._native_transport_readback(
-                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [self.event],
-            )
-        self.assertIn("revision mismatch", " ".join(errors))
+        for exception in (ValueError, transport_check.no_crs.ContractError):
+            with self.subTest(exception=exception.__name__), mock.patch.object(
+                transport_check.no_crs, "native_authority_expected_tuple", side_effect=exception("revision mismatch"),
+            ):
+                _, _, errors = transport_check._native_transport_readback(
+                    Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [self.event],
+                )
+            self.assertEqual(errors, ["upstream_timeout: native transport readback failed: revision mismatch"])
 
     def test_nonclosed_case_keeps_generic_checks(self) -> None:
         self.record["case_id"] = "phase4_strict_http1_client_abort"
@@ -717,11 +733,14 @@ class NativeSequenceReadbackTest(unittest.TestCase):
             self.readback(failures=["actual native write fault mismatch"])[0][2]))
 
     def test_authority_failure_is_preserved(self) -> None:
-        with mock.patch.object(transport_check.no_crs, "native_authority_expected_tuple", side_effect=ValueError("revision mismatch")):
-            _, _, errors = transport_check._native_sequence_readback(
-                Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [],
-            )
-        self.assertIn("revision mismatch", " ".join(errors))
+        for exception in (ValueError, transport_check.no_crs.ContractError):
+            with self.subTest(exception=exception.__name__), mock.patch.object(
+                transport_check.no_crs, "native_authority_expected_tuple", side_effect=exception("revision mismatch"),
+            ):
+                _, _, errors = transport_check._native_sequence_readback(
+                    Path("/sealed/run"), {}, self.manifest, [(self.record, self.case)], [],
+                )
+            self.assertEqual(errors, ["response_short_write_resume: native sequence readback failed: revision mismatch"])
 
     def test_exact_scope_leaves_strict_controls_and_prefix_matches_on_generic_path(self) -> None:
         self.assertEqual(len(transport_check.NATIVE_SEQUENCE_TRANSPORT_CASES), 20)

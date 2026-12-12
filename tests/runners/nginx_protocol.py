@@ -16,6 +16,7 @@ MODE = "native-nginx-http-module"
 LIMIT = 262144
 RECEIPT_FILE = "receipt.json"
 ROLES_FILE = "roles.json"
+ALLOW_REQUEST_PATH = "/no-crs/protocol/allow"
 CASES = {
     "transport_http2_if_supported": ("h2", 4, 200, None),
     **{name: ("h2", 1, 403, 1100001) for name in (
@@ -159,7 +160,7 @@ def access_transactions(raws, observed, protocol, status, run_id, case_id):
     require(len(accesses) == 2, "exact allow plus contract request access records required")
     transactions = []
     for index, (access, expected) in enumerate(zip(accesses, (200, status), strict=True)):
-        expected_path = "/no-crs/protocol/allow" if index == 0 else observed.get("request_path")
+        expected_path = ALLOW_REQUEST_PATH if index == 0 else observed.get("request_path")
         require(access.get("uri") == expected_path and access.get("status") == expected
                 and access.get("protocol") == {"h2": "HTTP/2.0", "h3": "HTTP/3.0"}[protocol]
                 and access.get("alpn") == protocol, "native access/client protocol or request binding mismatch")
@@ -214,7 +215,7 @@ def h2_allow_lifecycle(native, transactions, request_path, run_id, case_id):
                 and row.get("transaction_id") in transactions for row in native),
             "native H2 lifecycle contains a foreign event")
     target = None
-    for transaction, path in zip(transactions, ("/no-crs/protocol/allow", request_path), strict=True):
+    for transaction, path in zip(transactions, (ALLOW_REQUEST_PATH, request_path), strict=True):
         rows = [row for row in native if row["transaction_id"] == transaction]
         headers = original_allow(rows, transaction, path, run_id, case_id)
         completions = [row for row in rows if row.get("event") == "phase4_completion"]
@@ -243,7 +244,7 @@ def native_semantic_witness(native, transactions, observed, case_id, run_id):
     if case_id == "transport_http2_if_supported":
         return h2_allow_lifecycle(native, transactions, observed.get("request_path"), run_id, case_id)
     _, phase, _, rule = CASES[case_id]
-    require(original_allow(native, transactions[0], "/no-crs/protocol/allow", run_id, case_id),
+    require(original_allow(native, transactions[0], ALLOW_REQUEST_PATH, run_id, case_id),
             "actual allow request lacks original native P1 completion")
     transaction_events = [row for row in native if row.get("transaction_id") == transactions[1]
                 and row.get("connector") == "nginx" and row.get("integration_mode") == MODE

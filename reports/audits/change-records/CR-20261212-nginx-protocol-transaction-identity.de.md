@@ -36,9 +36,13 @@ Die Fall-ID aus dem Katalog geht in die konfigurierte Transaktions-ID ein. Die A
 
 Der Treiber erzeugt die fallbezogene ID. Der Protokollleser prüft die vollständige ID. Der Runner-Test versieht geänderte Fixtures mit neuen Prüfsummen und prüft die Ablehnung fremder und fehlender Fallkennungen.
 
+Die Integrationsaktualisierung übernimmt Framework-Master `a6528e5adf0edba2809fba91601a121ff59c96d7` und erzeugt das konfliktbehaftete Spezialarchiv aus den zusammengeführten Quellen neu. Der Transportprüfer trennt Transaktionszuordnung, terminales Cleanup, kanonischen Ereignisabgleich, Sequenzmessungen sowie H2-Lebenszyklus- und Zählerprüfung in gezielte Hilfsfunktionen. Bedingungen, Fehlermeldungen, Reihenfolge und Abbruchverhalten bleiben erhalten. Die zwei redundanten `ContractError`-Einträge entfallen, weil `ValueError` diese Unterklasse bereits abfängt. Der Protokollleser verwendet eine gemeinsame Konstante für den bestehenden Allow-Anfragepfad.
+
 ## Befehle und Ergebnisse
 
 Die fokussierten Suiten bestanden 63 Tests. Der H2-Allow-Nachweis prüft für jede Anfrage den originalen P4-Abschluss und genau ein terminales reguläres Cleanup. Der Transportprüfer bindet dieselben Transaktionen an kanonische Lebenszyklusereignisse und das Zählerinventar. Der Vorbereitungsrunner übernimmt die Fall-ID in die Konfiguration.
+
+Für die Integrationsaktualisierung bestehen die erweiterten Runner- und Transportprüfer-Suiten 64 Tests sowohl mit dem ursprünglichen als auch mit dem umstrukturierten Prüfer. Die neue Regression prüft, dass ein fehlendes Zählerinventar bereits gemeldete Aktions- und Cleanup-Fehler in ihrer ursprünglichen Reihenfolge erhält. Die Herkunftsfehler-Regressionen prüfen sowohl `ValueError` als auch dessen Unterklasse `ContractError`. Diese Prüfungen nutzen die Framework-eigene Python-3.12.16-Umgebung mit expliziter Quellenbindung an den unveränderten Parent `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`; sie sind Offline-Fixture-Prüfungen und keine nativen Hostbelege.
 
 ## Sicherheitsauswirkung
 
@@ -51,6 +55,8 @@ Die ursprünglichen nativen Pakete behalten ihre Revisionsbindung. Neu ausgefüh
 ## Nicht ausgeführte Prüfungen
 
 Die abschließenden kanonischen H2-/H3-Profile benötigen die integrierte Framework-Revision mit ihrem offiziellen Parent-Pin.
+
+Die Integrationsaktualisierung führt keine nativen Hosts erneut aus. Die gepinnten Python-3.15.1-CI-Prüfungen und die SonarQube-Cloud-Analyse des aktuellen Heads bleiben Auslieferungsschranken; die lokale Umstrukturierung behauptet nicht, dass gehostete Befunde bereits geschlossen sind.
 
 ## Einschränkungen und Restrisiko
 

@@ -36,9 +36,13 @@ Use the catalogue case ID in the configured transaction identifier and bind the 
 
 The driver generates the case-qualified ID. The protocol reader checks the full ID. The executor test reseals modified fixtures with foreign and missing case IDs and verifies rejection.
 
+The integration refresh merges Framework master `a6528e5adf0edba2809fba91601a121ff59c96d7` and regenerates the conflicted specialist archive from the combined sources. The transport checker now separates transaction ownership, terminal cleanup, canonical event matching, sequence measurements, and H2 lifecycle/counter validation into focused helpers. It preserves their conditions, error messages, ordering, and short-circuit behavior. The two redundant `ContractError` exception entries are removed because `ValueError` already catches that subclass. The protocol reader shares one constant for its existing allow-request path.
+
 ## Commands and results
 
 The focused suites passed 63 tests. The H2 allow proof independently checks the original P4 completion and one terminal normal cleanup for each request. The transport checker binds those same two transactions to canonical lifecycle events and the run counter inventory. The preparation driver preserves the case ID when generating its configuration.
+
+For the integration refresh, the expanded executor and transport-checker suites pass 64 tests both with the original checker and with the refactored checker. The added regression verifies that a missing counter inventory preserves earlier action and cleanup failures in their original order. Authority-failure regressions exercise both `ValueError` and its `ContractError` subclass. These checks use the Framework-owned Python 3.12.16 environment with explicit source bindings to unchanged Parent `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`; they are offline fixture checks, not native host evidence.
 
 ## Security impact
 
@@ -51,6 +55,8 @@ The original native bundles remain tied to their generating revision. New bundle
 ## Checks not run
 
 The final canonical H2/H3 profiles require the integrated Framework revision and its official Parent pin.
+
+The integration refresh does not rerun native hosts. The pinned Python 3.15.1 CI checks and current-head SonarQube Cloud analysis remain delivery gates; local refactoring does not assert that hosted findings are already closed.
 
 ## Limitations and residual risk
 
