@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "00761ecc591666b81a097ba2c1b8c29823e5faddfb3de05b07afd90f9a485552",
+  "inventory_sha256": "b64171a277b73a0d8439440cd51029f7b8985b666b35ede01905e2bf2929dd8c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9345,
+  "on_demand_definition_count": 9346,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4956,7 +4956,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "c4b258c83051f6febb45b9c0dc821ac5607ada9c0dcd3e612f908be7004ac76e"
+      "source_sha256": "434a48f9ef20673f40c2cb9d44708855ebc3b97bbbbee1af2b3b03447262c239"
     },
     {
       "contains_selected_definitions": [],
@@ -16417,10 +16417,11 @@
         "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_two_complete_paths_preserve_original_scope",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_role_is_not_a_generic_repository_pin",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_frozen_metadata_and_main_are_exact",
+        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_parent_may_call_the_previous_reviewed_revision_during_the_transition",
         "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_expander_preserves_only_the_complete_parent_role"
       ],
       "source": "framework/tests/security_regression/test_sonar_diagnostics_callers.py",
-      "source_sha256": "f909c80ff7f055ece99eea4a56da4ca45b152f1094b594e6918803b74b43727a"
+      "source_sha256": "487841eb2a38b23d852dafeb6dfeb740876802ef070356c5ef78561a11a66210"
     },
     {
       "contains_selected_definitions": [],
