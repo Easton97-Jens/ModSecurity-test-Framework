@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261212-nginx-h1-p4-canonical-fixture |
 | UTC | 2026-12-12 |
-| Framework-Basis | `c2c142e1` |
+| Framework-Basis | `617a4330` |
 
 ## Motivation und Problemstellung
 
