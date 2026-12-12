@@ -31,7 +31,7 @@ RUNTIME = "common/runtime/msconnector_runtime.c"
 INTERNAL_HEADER = "msconnector_runtime_internal.h"
 _PRIVATE_INCLUDE = re.compile(r'^#include "(msconnector_runtime_[a-z0-9_]+\.h)"\n', re.MULTILINE)
 _MODULE_NAME = re.compile(r"msconnector_runtime_[a-z0-9_]+\.c")
-_LISTED_MODULE = re.compile(r"^ \*   (msconnector_runtime_[a-z0-9_]+\.c)(?:\s|$)", re.MULTILINE)
+_LISTED_MODULE = re.compile(r"^ \* {3}(msconnector_runtime_[a-z0-9_]+\.c)(?:\s|$)", re.MULTILINE)
 
 
 def _regular_file(path: Path) -> Path:
@@ -123,7 +123,7 @@ def _layout(runtime: Path) -> tuple[str, tuple[Path, ...]]:
             raise ValueError(f"Common runtime file includes no {INTERNAL_HEADER}: {path}")
         header = found
         header_text = _with_newline(_source_text(found)) if index == 0 else ""
-        pieces.append(_with_newline(_PRIVATE_INCLUDE.sub(lambda _match: header_text, text, count=1)))
+        pieces.append(_with_newline(_PRIVATE_INCLUDE.sub(lambda _match, replacement=header_text: replacement, text, count=1)))
     return "".join(pieces), (runtime, header, *modules)
 
 

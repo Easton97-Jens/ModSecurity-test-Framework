@@ -256,6 +256,46 @@ if header_file is None or body_file is None or writeout!='%{http_code}':
     return text
 
 
+def _runtime_diagnostic_overlay(source):
+    """Write the Runtime diagnostic overlay and return its reader and root.
+
+    The Runtime is one unit or a main file plus modules. Every unit keeps
+    the single-unit layout's feature macros; the boundary-fault header goes
+    to the one unit that owns each needle.
+    """
+    reader = runpy.run_path(str(
+        Path(__file__).resolve().parents[4] / "lib" / "common_runtime_source.py"))
+    runtime_source = source / "common/runtime/msconnector_runtime.c"
+    units = list(reader["runtime_translation_units"](runtime_source))
+    feature_macros = "#ifndef _GNU_SOURCE\n#define _GNU_SOURCE\n#endif\n"
+    fault_include = '#include "diagnostic_faults.h"\n'
+    needles = (("request_headers", "request_headers"), ("logging", "logging"))
+    edited = {}
+    for suffix, boundary in needles:
+        needle = f"msc_process_{suffix}(native->transaction) != 1"
+        holders = [unit for unit in units if needle in edited.get(unit, unit.read_text())]
+        if len(holders) != 1 or edited.get(holders[0], holders[0].read_text()).count(needle) != 1:
+            raise ValueError("Native diagnostic fault boundary changed")
+        text = edited.get(holders[0], holders[0].read_text())
+        edited[holders[0]] = text.replace(needle,
+            f'i12_diagnostic_boundary_result("{boundary}", msc_process_{suffix}(native->transaction)) != 1', 1)
+    for unit in units:
+        text = edited.get(unit, unit.read_text())
+        unit.write_text(_with_diagnostic_prefix(
+            text, feature_macros, fault_include if unit in edited else ""), encoding="utf-8")
+    return reader, runtime_source
+
+
+def _with_diagnostic_prefix(body, feature_macros, extra):
+    # The feature macros must precede every header inclusion but stay
+    # behind the leading documentation comment, which names the modules.
+    directive = re.search(r"^#", body, re.MULTILINE)
+    prefix = feature_macros + extra
+    if directive is None:
+        return prefix + body
+    return body[:directive.start()] + prefix + body[directive.start():]
+
+
 def prepare(args):
     """Reuse existing variant preparation, then add stock-specific read-only hooks."""
     args.output.mkdir(mode=0o700)
@@ -316,39 +356,7 @@ def prepare(args):
     shutil.copyfile(observer, source / observer.name)
     fault_source = repository_input(args.repository, "ci/runtime/lifecycle/i12/lighttpd/diagnostic_faults.h")
     shutil.copyfile(fault_source, source / fault_source.name)
-    reader = runpy.run_path(str(
-        Path(__file__).resolve().parents[4] / "lib" / "common_runtime_source.py"))
-    runtime_source = source / "common/runtime/msconnector_runtime.c"
-    units = list(reader["runtime_translation_units"](runtime_source))
-    # The diagnostic Runtime is one unit or a main file plus modules. Every
-    # unit keeps the single-unit layout's feature macros; the boundary-fault
-    # header goes to the one unit that owns each needle.
-    feature_macros = "#ifndef _GNU_SOURCE\n#define _GNU_SOURCE\n#endif\n"
-    fault_include = '#include "diagnostic_faults.h"\n'
-    needles = (("request_headers", "request_headers"), ("logging", "logging"))
-    edited = {}
-    for suffix, boundary in needles:
-        needle = f"msc_process_{suffix}(native->transaction) != 1"
-        holders = [unit for unit in units if needle in edited.get(unit, unit.read_text())]
-        if len(holders) != 1 or edited.get(holders[0], holders[0].read_text()).count(needle) != 1:
-            raise ValueError("Native diagnostic fault boundary changed")
-        unit = holders[0]
-        text = edited.get(unit, unit.read_text())
-        edited[unit] = text.replace(needle,
-            f'i12_diagnostic_boundary_result("{boundary}", msc_process_{suffix}(native->transaction)) != 1', 1)
-    def with_diagnostic_prefix(body, extra):
-        # The feature macros must precede every header inclusion but stay
-        # behind the leading documentation comment, which names the modules.
-        directive = re.search(r"^#", body, re.MULTILINE)
-        prefix = feature_macros + extra
-        if directive is None:
-            return prefix + body
-        return body[:directive.start()] + prefix + body[directive.start():]
-
-    for unit in units:
-        text = edited.get(unit, unit.read_text())
-        unit.write_text(with_diagnostic_prefix(
-            text, fault_include if unit in edited else ""), encoding="utf-8")
+    reader, runtime_source = _runtime_diagnostic_overlay(source)
 
     extension = load_source(args.repository / 'ci/runtime/lifecycle/i12/lighttpd/diagnostic_fault_capture.py')
     write(args.output / "extended-fault-overlay.json", extension.extend(source,
