@@ -17,7 +17,7 @@ import stat
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 from yaml.tokens import AliasToken, AnchorToken, TagToken
-from .sonar_diagnostics_contract import ACTION_PATH as SONAR_ACTION_PATH, REFERENCE as SONAR_REFERENCE, scanner_step
+from .sonar_diagnostics_contract import ACTION_PATH as SONAR_ACTION_PATH, scanner_step
 
 
 OWNER = "Easton97-Jens/ModSecurity-test-Framework/"
@@ -590,8 +590,15 @@ def _validate_private_sonar_step(step, lines, uses, jobkey, workflow_name):
     value = yaml.load("".join(lines[step.start_mark.line:step.end_mark.line]), Loader=yaml.BaseLoader)
     if isinstance(value, list) and len(value) == 1:
         value = value[0]
-    if (workflow_name != "sonarqube.yml" or jobkey.value != "analysis"
-            or uses != SONAR_REFERENCE or value != scanner_step("parent")):
+    if workflow_name != "sonarqube.yml" or jobkey.value != "analysis":
+        raise WorkflowSourceError("private Sonar call differs from its frozen complete contract")
+    try:
+        # The contract admits the current and, during a pin transition, the
+        # previous reviewed revision; every other mapping stays exact.
+        expected = scanner_step("parent", reference=uses)
+    except ValueError as error:
+        raise WorkflowSourceError("private Sonar call differs from its frozen complete contract") from error
+    if value != expected:
         raise WorkflowSourceError("private Sonar call differs from its frozen complete contract")
 
 
