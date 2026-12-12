@@ -180,6 +180,19 @@ case "$*" in
     *) echo "unexpected fake make invocation: $*" >&2; exit 97 ;;
 esac
 
+if [ "$MODSECURITY_MRTS_VARIANT" = with-mrts ]; then
+    test "$MODSECURITY_MRTS_PREPARED" = 1
+    test "$MRTS_BUILD_ROOT" = "$BUILD_ROOT/mrts"
+    test "$MRTS_PACKAGE_ROOT" = "$BUILD_ROOT/mrts/package"
+    test -f "$MRTS_PACKAGE_ROOT/manifest.json"
+fi
+
+if [ "$MODSECURITY_TEST_VARIANT" = with-crs ]; then
+    test "$SOURCE_ROOT" = "$FULL_MATRIX_CRS_SOURCE_ROOT"
+    test "$CRS_SOURCE_DIR" = "$SOURCE_ROOT/coreruleset"
+    test -f "$CRS_SOURCE_DIR/matrix-test-checkout"
+fi
+
 if [ -n "${FAKE_MAKE_PID_FILE:-}" ]; then
     printf '%s\n' "$$" > "$FAKE_MAKE_PID_FILE"
 fi
@@ -261,6 +274,33 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
 """,
         )
 
+    def write_fake_mrts_interpreter(self, bin_dir: Path) -> Path:
+        launcher = bin_dir / "matrix-test-python"
+        self.write_executable(
+            launcher,
+            f"#!{sys.executable}\n" + """import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+if not args or Path(args[0]).name != 'mrts-package.py':
+    os.execv(sys.executable, [sys.executable, *args])
+
+if args[1] != 'prepare':
+    raise SystemExit('matrix preparation must only create a package')
+root = Path(args[args.index('--mrts-root') + 1])
+if not root.is_dir():
+    raise SystemExit(77)
+build = Path(args[args.index('--build-root') + 1])
+package = Path(args[args.index('--package-root') + 1])
+if package != build / 'mrts/package':
+    raise SystemExit('matrix package escaped its job build directory')
+package.mkdir(parents=True)
+(package / 'manifest.json').write_text('{}\\n', encoding='utf-8')
+""",
+        )
+        return launcher
+
     def matrix_environment(self, root: Path, bin_dir: Path, capture_file: Path) -> dict[str, str]:
         configured_root = Path(
             os.environ.get(
@@ -305,6 +345,7 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
                 "CAPTURE_FILE": str(capture_file),
                 "FAKE_STATE_DIR": str(state_dir),
                 "FAKE_PYTHON": sys.executable,
+                "PYTHON": str(self.write_fake_mrts_interpreter(bin_dir)),
                 "FAKE_MAKE_SLEEP": "0.15",
                 "CONNECTOR_ROOT": str(ROOT),
                 "FRAMEWORK_ROOT": str(framework_root),
@@ -446,6 +487,102 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
             self.assertEqual(len(manifest_rows), 2)
             self.assertEqual({row["connector"] for row in manifest_rows}, {"apache", "nginx"})
             self.assertTrue((root / "verified" / "matrix" / ".full-matrix-run.lock").is_file())
+
+    def write_fake_crs_fetch(self, bin_dir: Path) -> None:
+        self.write_executable(
+            bin_dir / "sh",
+            """#!/bin/sh
+set -eu
+case "${1:-}" in
+    */ci/provisioning/fetch-crs.sh)
+        test "$SOURCE_ROOT" = "$VERIFIED_RUN_ROOT/crs-fresh-source"
+        test "$CRS_SOURCE_DIR" = "$SOURCE_ROOT/coreruleset"
+        test ! -e "$CRS_SOURCE_DIR"
+        if [ "${FAKE_CRS_FETCH_FAILURE:-0}" = 1 ]; then
+            exit 77
+        fi
+        mkdir -p "$CRS_SOURCE_DIR"
+        printf 'fresh batch checkout\\n' > "$CRS_SOURCE_DIR/matrix-test-checkout"
+        ;;
+    *) exec /bin/sh "$@" ;;
+esac
+""",
+        )
+
+    def test_crs_batch_replaces_cached_source_and_hands_it_to_each_job(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="full-matrix-fresh-crs-") as temporary:
+            root = Path(temporary)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            self.write_fake_make(bin_dir)
+            self.write_fake_crs_fetch(bin_dir)
+            capture_file = root / "make-capture.txt"
+            environment = self.matrix_environment(root, bin_dir, capture_file)
+            cached_source = root / "verified/cache-v2/shared/src/coreruleset"
+            cached_source.mkdir(parents=True)
+            marker = cached_source / "cached-source"
+            marker.write_text("retained\n", encoding="utf-8")
+            environment.update(
+                FULL_MATRIX_VARIANTS="with-crs/no-mrts",
+                SOURCE_ROOT=str(cached_source.parent),
+                CRS_SOURCE_DIR=str(cached_source),
+            )
+            process = subprocess.run(
+                ["sh", str(MATRIX_RUNNER)], cwd=ROOT, env=environment,
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertEqual(marker.read_text(encoding="utf-8"), "retained\n")
+            batch = root / "verified/matrix/with-crs/no-mrts/_batch"
+            self.assertEqual((batch / "crs-fetch.exit").read_text().strip(), "0")
+            self.assertTrue((batch / "crs-fresh-source/coreruleset/matrix-test-checkout").is_file())
+            self.assertEqual(len(capture_file.read_text().splitlines()), 2)
+
+    def test_failed_crs_fetch_blocks_before_host_dispatch(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="full-matrix-crs-failure-") as temporary:
+            root = Path(temporary)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            self.write_fake_make(bin_dir)
+            self.write_fake_crs_fetch(bin_dir)
+            capture_file = root / "make-capture.txt"
+            environment = self.matrix_environment(root, bin_dir, capture_file)
+            environment.update(
+                FULL_MATRIX_VARIANTS="with-crs/no-mrts",
+                FULL_MATRIX_CONNECTORS="nginx",
+                FAKE_CRS_FETCH_FAILURE="1",
+            )
+            process = subprocess.run(
+                ["sh", str(MATRIX_RUNNER)], cwd=ROOT, env=environment,
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            self.assertNotEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertFalse(capture_file.exists())
+            job = root / "verified/matrix/with-crs/no-mrts/nginx"
+            self.assertIn("CRS preparation failed", (job / "run.log").read_text())
+
+    def test_mrts_preparation_failure_blocks_before_host_dispatch(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="full-matrix-package-failure-") as temporary:
+            root = Path(temporary)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            self.write_fake_make(bin_dir)
+            capture_file = root / "make-capture.txt"
+            environment = self.matrix_environment(root, bin_dir, capture_file)
+            environment["FULL_MATRIX_VARIANTS"] = "no-crs/with-mrts"
+            environment["FULL_MATRIX_CONNECTORS"] = "nginx"
+            environment["MRTS_ROOT"] = str(root / "missing-mrts")
+
+            process = subprocess.run(
+                ["sh", str(MATRIX_RUNNER)], cwd=ROOT, env=environment,
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+
+            self.assertNotEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertFalse(capture_file.exists())
+            job = root / "verified" / "matrix" / "no-crs" / "with-mrts" / "nginx"
+            self.assertTrue((job / "logs/mrts-prepare.log").is_file())
+            self.assertIn("MRTS preparation failed", (job / "run.log").read_text(encoding="utf-8"))
 
     def test_parallel_scheduler_refills_a_freed_slot_before_a_slow_sibling_exits(self) -> None:
         with tempfile.TemporaryDirectory(prefix="full-matrix-scheduler-work-conserving-") as temporary:
