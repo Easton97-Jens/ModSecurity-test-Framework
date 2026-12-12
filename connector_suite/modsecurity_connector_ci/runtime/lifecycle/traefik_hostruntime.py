@@ -149,6 +149,9 @@ def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
     if profile not in HOSTRUNTIME_PROFILES:
         raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
     integration_mode, selection_profile = HOSTRUNTIME_PROFILES[profile]
+    mode = "safe"
+    if profile == "classic-mrc1-response-observer" and expected.get("selection_profile") == "traefik_mrc1_h1_off_v1":
+        selection_profile, mode = "traefik_mrc1_h1_off_v1", "off"
     if (set(expected) != HOSTRUNTIME_IDENTITY_FIELDS
             or type(expected.get("schema_version")) is not int or expected["schema_version"] != 1
             or not _hostruntime_token(expected.get("run_id"))
@@ -158,7 +161,7 @@ def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
             or expected.get("integration_mode") != integration_mode
             or expected.get("selection_profile") != selection_profile
             or expected.get("artifact_profile") != "full_lifecycle"
-            or expected.get("phase4_mode") != "safe"
+            or expected.get("phase4_mode") != mode
             or expected.get("transport_protocol") != "http1"):
         raise ValueError("hostruntime canonical execution identity is incomplete or inconsistent")
 

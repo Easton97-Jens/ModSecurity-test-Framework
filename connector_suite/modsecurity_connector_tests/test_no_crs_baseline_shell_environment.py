@@ -114,6 +114,39 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         self.assertIn("must not be a symlink", result.stderr)
         self.assertFalse((raw / "first-byte-evidence.json").exists())
 
+    def test_native_snapshot_handoff_keeps_fixed_literal_path_and_success_scope(self):
+        marker = '    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE:$stage_rc" = traefik:native-middleware:0 ]; then'
+        start = self.source.index(marker)
+        block = self.source[start:self.source.index("    fi\n", start) + len("    fi\n")]
+        capture = self.root / "snapshot-args.json"
+        injection_marker = self.root / "shell-executed"
+        raw = str(self.root / f"raw with spaces; touch {injection_marker}")
+        for connector, profile, stage, expected in (
+                ("traefik", "native-middleware", "0", True),
+                ("traefik", "native-middleware", "1", False),
+                ("traefik", "forwardauth-response-observer", "0", False),
+                ("envoy", "native-middleware", "0", False)):
+            with self.subTest(connector=connector, profile=profile, stage=stage):
+                environment = dict(os.environ, connector=connector, FULL_LIFECYCLE_HOST_PROFILE=profile,
+                                   stage_rc=stage, RAW_DIR=raw, CAPTURE=str(capture), PYTHON=os.sys.executable)
+                script = 'set -- original\n' + block + '\n"$PYTHON" - "$@" <<\'PY\'\n' + (
+                    "import json, os, sys\n"
+                    "from pathlib import Path\n"
+                    "Path(os.environ['CAPTURE']).write_text(json.dumps(sys.argv[1:]))\nPY\n")
+                result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", script],
+                                        env=environment, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                arguments = ["original"]
+                if expected:
+                    arguments += ["--source-artifact", "native_config_snapshot=" + raw +
+                                  "/traefik-source/native-config-snapshot.json",
+                                  "--source-artifact", "native_upstream_bundle=" + raw +
+                                  "/traefik-source/upstream-terminal.json",
+                                  "--source-artifact", "native_cleanup_bundle=" + raw +
+                                  "/traefik-source/native-filesystem-cleanup.json"]
+                self.assertEqual(json.loads(capture.read_text()), arguments)
+                self.assertFalse(injection_marker.exists())
+
     def test_post_snapshot_live_cache_reassertion_without_unused_export(self):
         start = self.source.index("CONNECTOR_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE", self.source.index("runtime_env=$RUNTIME_COMPONENT_ENV_SNAPSHOT"))
         end = self.source.index("RUNTIME_COMPONENT_ENV_SNAPSHOT=$runtime_env", start)

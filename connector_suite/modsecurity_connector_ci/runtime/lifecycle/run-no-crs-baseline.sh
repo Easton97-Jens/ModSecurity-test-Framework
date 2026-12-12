@@ -37,9 +37,16 @@ export CONNECTOR_REVISION FRAMEWORK_REVISION
 EXPECTED_RULE_ID=1100001
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1) ;;
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
+    if [ "$connector:$evidence_stage:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE:${TRAEFIK_MRC1_PHASE4_MODE:-}" != traefik:no_crs_baseline:full_lifecycle:classic-mrc1-response-observer:off ]; then
+        echo "FAIL: MRC1 Off selection requires its exact Traefik H1 profile and Off mode" >&2
+        exit 2
+    fi
+fi
 
 if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
     [ "$connector:$evidence_stage" = haproxy:no_crs_baseline ] || {
@@ -349,6 +356,9 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
         expected_profile=classic-mrc1-response-observer
         expected_target=full-lifecycle-traefik-mrc1
+        if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
+            expected_target=full-lifecycle-traefik-mrc1-off
+        fi
     fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ]; then
         echo "FAIL: full-lifecycle $connector requires host profile $expected_profile; got ${FULL_LIFECYCLE_HOST_PROFILE:-unset}" >&2
@@ -380,7 +390,7 @@ if [ "$selection_profile" = apache_h1_v1 ]; then
     selection_downstream_protocol=http1
 fi
 case "$selection_profile" in
-    traefik_native_h1_v1|traefik_mrc1_h1_v1)
+    traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1)
         if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != traefik:full_lifecycle:no_crs_baseline ]; then
             echo "FAIL: Traefik H1 selection requires Traefik full lifecycle" >&2
             exit 1
@@ -650,7 +660,8 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     mkdir -m 0711 "$STAGE_BUILD_ROOT"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 elif [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_native_h1_v1 ] ||
-     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_v1 ]; then
+     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_v1 ] ||
+     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_off_v1 ]; then
     # Both named H1 harnesses require a private, current-user-owned parent.
     # Create the fresh leaf exclusively; never reuse or chmod an existing run.
     mkdir -p "$(dirname "$RAW_DIR")"
@@ -1427,6 +1438,11 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
         --source-artifact "connection_lifecycle=$CONNECTION_LIFECYCLE_ARTIFACT" \
         --source-artifact "barrier_events=$BARRIER_EVENTS_ARTIFACT" \
         --source-artifact "effective_config=$EFFECTIVE_CONFIG_ARTIFACT_DIR"
+    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE:$stage_rc" = traefik:native-middleware:0 ]; then
+        set -- "$@" --source-artifact "native_config_snapshot=$RAW_DIR/traefik-source/native-config-snapshot.json" \
+            --source-artifact "native_upstream_bundle=$RAW_DIR/traefik-source/upstream-terminal.json" \
+            --source-artifact "native_cleanup_bundle=$RAW_DIR/traefik-source/native-filesystem-cleanup.json"
+    fi
     if [ "$stage_rc" -eq 0 ]; then
         set -- "$@" \
             --source-artifact "engine_version=$ENGINE_VERSION_ARTIFACT" \

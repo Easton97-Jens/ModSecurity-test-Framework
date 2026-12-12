@@ -45,6 +45,7 @@ if str(FRAMEWORK_ROOT) in sys.path:
 sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
+from modsecurity_test_framework import traefik_native_config_snapshot as native_config_snapshot  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
 from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import validate_hostruntime_source  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
@@ -221,6 +222,11 @@ ENGINE_LIFECYCLE_ARTIFACT_PATHS = {
     "transaction_counts": "transaction-counts.json",
     "lifecycle_counters": "lifecycle-counters.json",
 }
+NATIVE_CONFIG_SNAPSHOT_ARTIFACT_PATH = "inventory/native-config-snapshot.json"
+NATIVE_CLEANUP_ARTIFACTS = {"native_process_terminal": "inventory/native-process-terminal.json",
+                            "native_filesystem_cleanup": "inventory/native-filesystem-cleanup.json"}
+NATIVE_UPSTREAM_ARTIFACTS = {"native_upstream_receipts": "inventory/native-upstream-receipts.jsonl",
+                             "native_upstream_terminal": "inventory/native-upstream-terminal.json"}
 MAX_ENGINE_VERSION_BYTES = 512
 ENGINE_VERSION_RE = re.compile(
     r"^(?:[a-z][a-z0-9_-]{0,31}:[A-Za-z0-9][A-Za-z0-9._+-]{0,127})"
@@ -334,6 +340,7 @@ BODY_SENTINELS = (
     "no-crs-response-body-marker",
 )
 PHASE4_EXPECTED_RESULTS = {
+    "traefik_late_intervention_log_only_off",
     "apache_off_sentinel",
     "apache_off_deny",
     "rule_observed",
@@ -1721,13 +1728,14 @@ SPOP_H1_CASE_IDS = frozenset({
 })
 TRAEFIK_NATIVE_H1_SELECTION_PROFILE = "traefik_native_h1_v1"
 TRAEFIK_MRC1_H1_SELECTION_PROFILE = "traefik_mrc1_h1_v1"
+TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE = "traefik_mrc1_h1_off_v1"
 TRAEFIK_H1_CASE_IDS = frozenset({
     "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
     "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
 })
 SELECTION_PROFILES = (DEFAULT_SELECTION_PROFILE, APACHE_H1_SELECTION_PROFILE,
                       SPOP_H1_SELECTION_PROFILE, TRAEFIK_NATIVE_H1_SELECTION_PROFILE,
-                      TRAEFIK_MRC1_H1_SELECTION_PROFILE)
+                      TRAEFIK_MRC1_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE)
 APACHE_H1_CASE_IDS = frozenset({
     "apache_phase4_off_sentinel", "apache_phase4_off_deny",
     "allow_without_marker", "deny_header_marker_403", "deny_with_alternative_status",
@@ -1756,7 +1764,8 @@ def validate_named_selection(
     artifact_profile: str, downstream_protocol: str,
 ) -> None:
     selection_profile({"selection_profile": profile})
-    if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE} and (
+    if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE,
+                   TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE} and (
         connector != "traefik" or evidence_stage != "no_crs_baseline"
         or artifact_profile != FULL_LIFECYCLE_ARTIFACT_PROFILE or downstream_protocol != "http1"
     ):
@@ -1778,7 +1787,8 @@ def validate_selection_host_profile(profile: str, host_profile: str) -> None:
     if profile == SPOP_H1_SELECTION_PROFILE and host_profile != SPOP_H1_HOST_PROFILE:
         raise ContractError("haproxy_spop_h1_observer_v1 requires its SPOP/HTX test observer host profile")
     expected = {TRAEFIK_NATIVE_H1_SELECTION_PROFILE: "native-middleware",
-                TRAEFIK_MRC1_H1_SELECTION_PROFILE: "classic-mrc1-response-observer"}.get(profile)
+                TRAEFIK_MRC1_H1_SELECTION_PROFILE: "classic-mrc1-response-observer",
+                TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE: "classic-mrc1-response-observer"}.get(profile)
     if expected is not None and host_profile != expected:
         raise ContractError("Traefik selection requires its exact host profile")
     if profile == APACHE_H1_SELECTION_PROFILE and host_profile != "native-httpd-module":
@@ -1793,6 +1803,13 @@ def selected_catalog_cases(
         selected = [case for case in cases if case["case_id"] in SPOP_H1_CASE_IDS]
         if {case["case_id"] for case in selected} != SPOP_H1_CASE_IDS or len(selected) != len(SPOP_H1_CASE_IDS):
             raise ContractError("catalog is missing a SPOP H1 observer pending obligation")
+        return selected
+    if profile == TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE:
+        ids = (TRAEFIK_H1_CASE_IDS - {"phase4_deny_after_commit_log_only_safe"}
+               | {"traefik_phase4_off_log_only", "traefik_phase4_allow_sentinel"})
+        selected = [case for case in cases if case["case_id"] in ids]
+        if {case["case_id"] for case in selected} != ids or len(selected) != len(ids):
+            raise ContractError("catalog is missing a Traefik MRC1 Off H1 obligation")
         return selected
     if profile in {TRAEFIK_NATIVE_H1_SELECTION_PROFILE, TRAEFIK_MRC1_H1_SELECTION_PROFILE}:
         ids = TRAEFIK_H1_CASE_IDS | {"traefik_phase4_allow_sentinel"} | ({"deny_with_alternative_status"}
@@ -2755,6 +2772,7 @@ def phase4_action_outcome_matches(event: Mapping[str, Any], expected_result: str
         "late_intervention_log_only": log_only,
         "late_intervention_log_only_minimal": log_only and event.get("late_intervention_mode") == "minimal",
         "late_intervention_log_only_safe": log_only and event.get("late_intervention_mode") == "safe",
+        "traefik_late_intervention_log_only_off": log_only and event.get("late_intervention_mode") == "off",
         "connection_aborted": connection_aborted,
         "connection_aborted_strict": connection_aborted and event.get("late_intervention_mode") == "strict",
         "event_contains_late_intervention_action": (
@@ -4243,12 +4261,23 @@ def validate_phase4_event_contains_late_intervention_action(
         errors.append("non-abort action conflicts with connection_aborted=true")
 
 
+def validate_traefik_phase4_log_only_off(
+    record: Mapping[str, Any], event: Mapping[str, Any], errors: list[str],
+) -> None:
+    validate_phase4_late_log_only(record, event, errors, "off",
+                                "Off log-only must preserve the visible HTTP status")
+    if (record.get("connector") != "traefik" or event.get("integration_mode") != "forwardAuth"
+            or record.get("integration_mode") not in (None, "forwardAuth")):
+        errors.append("Traefik Off log-only requires the MRC1 integration")
+
+
 PHASE4_PASS_VALIDATORS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], list[str]], None]] = {
     "deny_before_commit": validate_phase4_pre_commit_deny,
     "legacy_phase4_deny_before_commit": validate_phase4_pre_commit_deny,
     "late_intervention_log_only": validate_phase4_late_log_only_default,
     "late_intervention_log_only_minimal": validate_phase4_late_log_only_minimal,
     "late_intervention_log_only_safe": validate_phase4_late_log_only_safe,
+    "traefik_late_intervention_log_only_off": validate_traefik_phase4_log_only_off,
     "connection_aborted": validate_phase4_connection_aborted,
     "connection_aborted_strict": validate_phase4_connection_aborted_strict,
     "marker_split_across_chunks": validate_phase4_marker_split,
@@ -6988,6 +7017,9 @@ def parse_engine_lifecycle_artifact(item: str, seen: set[str]) -> tuple[str, str
     allowed_names = {
         *ENGINE_LIFECYCLE_ARTIFACT_PATHS,
         *TRANSPORT_HARDENING_ARTIFACT_PATHS,
+        "native_config_snapshot",
+        "native_upstream_bundle",
+        "native_cleanup_bundle",
     }
     if name not in allowed_names:
         raise ContractError(f"unsupported engine lifecycle artifact: {name!r}")
@@ -7007,6 +7039,15 @@ def copy_engine_lifecycle_artifact(
     run_id: str | None,
     integration_mode: str | None,
 ) -> None:
+    if name == "native_cleanup_bundle":
+        copy_native_cleanup_bundle(run_dir, Path(source_text), connector, manifest)
+        return
+    if name == "native_upstream_bundle":
+        copy_native_upstream_bundle(run_dir, Path(source_text), connector, manifest)
+        return
+    if name == "native_config_snapshot":
+        copy_native_config_snapshot(run_dir, Path(source_text), connector, manifest)
+        return
     if name == "barrier_events":
         _copy_barrier_events_artifact(
             run_dir,
@@ -7041,6 +7082,288 @@ def copy_engine_lifecycle_artifact(
             return
     copy_engine_lifecycle_artifact_file(run_dir, name, source, manifest)
 
+
+def native_config_snapshot_identity(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    if manifest.get("connector") != "traefik" or manifest.get("host_profile") != "native-middleware":
+        raise ContractError("Native config snapshot requires the Native Traefik host profile")
+    return {"run_id": manifest.get("run_id"),
+            "source_revision": manifest.get("connector_commit"),
+            "framework_revision": manifest.get("framework_commit")}
+
+
+def validate_native_config_snapshot_source(
+    source: Path, manifest: Mapping[str, Any],
+) -> bytes:
+    identity = native_config_snapshot_identity(manifest)
+    if source.name != native_config_snapshot.LEAF or source.parent.name != "traefik-source":
+        raise ContractError("Native config snapshot requires its fixed staged source path")
+    try:
+        raw = native_config_snapshot.read_regular(source, native_config_snapshot.MAX_SNAPSHOT_BYTES)
+        snapshot = native_config_snapshot.decode_snapshot(raw, identity)
+        summary_bytes = native_config_snapshot.read_regular(source.parent / "result.json", 2 * 1024 * 1024)
+        summary = json.loads(summary_bytes.decode("utf-8"), object_pairs_hook=reject_duplicate_json_keys)
+        if not isinstance(summary, dict) or not isinstance(summary.get("hostruntime_observations"), dict):
+            raise ValueError("Native config snapshot lacks its producer lifecycle")
+        lifecycle = summary["hostruntime_observations"]
+        config = lifecycle.get("config")
+        if not isinstance(config, dict):
+            raise ValueError("Native config snapshot lacks its producer config inventory")
+        expected_reference = {"path": str(source), "sha256": hashlib.sha256(raw).hexdigest()}
+        hashes = {role: record["sha256"] for role, record in snapshot["configs"].items()}
+        if (lifecycle.get("host_profile") != "native-middleware"
+                or any(lifecycle.get(key) != value for key, value in identity.items())
+                or lifecycle.get("phase4_mode") != snapshot["context"]["phase4_mode"]
+                or config.get("native_config_snapshot") != expected_reference
+                or config.get("effective_config_sha256") != hashes):
+            raise ValueError("Native config snapshot differs from its producer lifecycle")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise ContractError("Native config snapshot source validation failed") from exc
+    return raw
+
+
+def copy_native_config_snapshot(
+    run_dir: Path, source: Path, connector: str, manifest: dict[str, Any],
+) -> None:
+    if connector != "traefik":
+        raise ContractError("Native config snapshot is exclusive to Traefik")
+    raw = validate_native_config_snapshot_source(source, manifest)
+    destination = run_dir / NATIVE_CONFIG_SNAPSHOT_ARTIFACT_PATH
+    # Write exactly the bounded bytes already validated, rather than reopening
+    # a mutable producer path after its hash and template have been checked.
+    atomic_write_text(destination, raw.decode("utf-8"))
+    manifest["artifacts"]["native_config_snapshot"] = artifact_entry(
+        NATIVE_CONFIG_SNAPSHOT_ARTIFACT_PATH, "produced", sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+
+
+def native_upstream_expectations(terminal):
+    rows = terminal.get("expected_requests")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 256:
+        raise ValueError("Native upstream expected inventory is missing")
+    expected = {}
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"transaction_id", "case_id", "upstream_allowed"}
+                or type(row["upstream_allowed"]) is not bool
+                or any(not isinstance(row[key], str) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", row[key]) is None
+                       for key in ("transaction_id", "case_id")) or row["transaction_id"] in expected):
+            raise ValueError("Native upstream expected identity is invalid")
+        expected[row["transaction_id"]] = row
+    return expected
+
+
+
+def native_upstream_metadata_types(row):
+    for key in ("body_complete", "response_write_complete", "handler_returned", "response_complete", "socket_closed", "forced_close"):
+        if key in row and type(row[key]) is not bool:
+            raise ValueError("Native upstream boolean metadata differs")
+    for key in ("declared_body_bytes", "received_body_bytes", "response_bytes_written", "response_status"):
+        if key in row and (type(row[key]) is not int or not 0 <= row[key] <= 65536):
+            raise ValueError("Native upstream count metadata differs")
+    if "terminal_reason" in row and row["terminal_reason"] not in {
+            "handler_error", "short_write", "barrier_timeout", "writes_completed", "peer_disconnected"}:
+        raise ValueError("Native upstream response reason differs")
+    if "socket_identity" in row:
+        identity = row["socket_identity"]
+        if (not isinstance(identity, dict) or set(identity) != {"device", "inode"}
+                or any(type(value) is not int or value < 0 for value in identity.values())):
+            raise ValueError("Native upstream socket metadata differs")
+
+
+def native_upstream_terminal_metadata(terminal):
+    fields = {"schema_version", "evidence_type", "run_id", "source_revision", "framework_revision", "integration_mode",
+              "artifact_scope", "expected_requests", "observed_request_ids", "connections", "server_thread_stopped",
+              "listener_socket_closed", "identity_inventory_verified", "cleanup_verified", "events_sha256",
+              "events_records", "errors", "status", "canonical_evidence", "capability_promotion"}
+    if not isinstance(terminal, dict) or set(terminal) != fields:
+        raise ValueError("Native upstream terminal fields differ")
+    for key in ("server_thread_stopped", "listener_socket_closed", "identity_inventory_verified", "cleanup_verified"):
+        if type(terminal[key]) is not bool:
+            raise ValueError("Native upstream terminal flags differ")
+    connections = terminal["connections"]
+    if not isinstance(connections, list) or len(connections) > 256:
+        raise ValueError("Native upstream connections differ")
+    for row in connections:
+        if not isinstance(row, dict) or set(row) != {"connection_id", "socket_identity", "socket_closed", "forced_close", "handler_thread_stopped"}:
+            raise ValueError("Native upstream connection fields differ")
+        native_upstream_metadata_types(row)
+        if (type(row["handler_thread_stopped"]) is not bool
+                or re.fullmatch(r"upstream-connection-[1-9][0-9]{0,2}", str(row["connection_id"])) is None):
+            raise ValueError("Native upstream connection terminal differs")
+    errors = terminal["errors"]
+    known_errors = {"receipt_bound_or_lifetime_exceeded", "receipt_write_failed", "untracked_connection",
+                    "foreign_or_missing_request_identity", "blocked_request_reached_upstream", "duplicate_request_identity",
+                    "invalid_request_receive", "incomplete_request_body", "duplicate_request_finish", "incomplete_response_write",
+                    "untracked_connection_close", "connection_required_forced_close", "fixture_setup_failed"}
+    if (not isinstance(errors, list) or len(errors) > len(known_errors)
+            or any(not isinstance(value, str) or value not in known_errors for value in errors)):
+        raise ValueError("Native upstream error inventory differs")
+
+def native_upstream_event_rows(raw, identity, expected):
+    lines = raw.splitlines()
+    if not 1 <= len(lines) <= 2048 or any(not line or len(line) > 4096 for line in lines):
+        raise ValueError("Native upstream event count or size differs")
+    rows = [json.loads(line, object_pairs_hook=reject_duplicate_json_keys) for line in lines]
+    common = {*identity, "event", "sequence", "observed_monotonic_ns"}
+    request = {"case_id", "transaction_id", "request_id", "connection_id"}
+    fields = {"connection_opened": {"connection_id", "socket_identity"},
+              "request_started": request,
+              "request_received": request | {"declared_body_bytes", "received_body_bytes", "body_complete"},
+              "response_write": request | {"response_status", "response_bytes_written", "response_write_complete", "terminal_reason"},
+              "request_finished": request | {"handler_returned", "response_complete"},
+              "connection_closed": {"connection_id", "socket_closed", "forced_close"}}
+    previous = 0
+    for number, row in enumerate(rows, 1):
+        if not isinstance(row, dict) or row.get("event") not in fields or set(row) != common | fields[row["event"]]:
+            raise ValueError("Native upstream event fields differ")
+        if (any(row.get(key) != value for key, value in identity.items())
+                or type(row["sequence"]) is not int or row["sequence"] != number
+                or type(row["observed_monotonic_ns"]) is not int or row["observed_monotonic_ns"] < previous):
+            raise ValueError("Native upstream event context or sequence differs")
+        previous = row["observed_monotonic_ns"]
+        native_upstream_metadata_types(row)
+        if re.fullmatch(r"upstream-connection-[1-9][0-9]{0,2}", str(row["connection_id"])) is None:
+            raise ValueError("Native upstream connection identity differs")
+        if "transaction_id" in row:
+            bound = expected.get(row["transaction_id"])
+            if (bound is None or bound["upstream_allowed"] is not True
+                    or row["request_id"] != row["transaction_id"] or row["case_id"] != bound["case_id"]):
+                raise ValueError("Native upstream event differs from registered case")
+    return rows
+
+
+def native_upstream_request_complete(rows):
+    if [row["event"] for row in rows] != ["request_started", "request_received", "response_write", "request_finished"]:
+        return False
+    received, response, finished = rows[1:]
+    return (received["body_complete"] is True
+            and type(received["declared_body_bytes"]) is int
+            and type(received["received_body_bytes"]) is int
+            and 0 <= received["declared_body_bytes"] == received["received_body_bytes"] <= 65536
+            and type(response["response_status"]) is int and response["response_status"] == 200
+            and type(response["response_bytes_written"]) is int and 0 < response["response_bytes_written"] <= 65536
+            and response["response_write_complete"] is True and response["terminal_reason"] == "writes_completed"
+            and finished["handler_returned"] is True and finished["response_complete"] is True
+            and len({row["connection_id"] for row in rows}) == 1)
+
+
+def native_upstream_connections_complete(terminal, rows):
+    connections = terminal.get("connections")
+    if not isinstance(connections, list) or not 1 <= len(connections) <= 256:
+        return False
+    by_id = {}
+    for row in connections:
+        if (not isinstance(row, dict) or set(row) != {"connection_id", "socket_identity", "socket_closed", "forced_close", "handler_thread_stopped"}
+                or row["connection_id"] in by_id or row["socket_closed"] is not True
+                or row["forced_close"] is not False or row["handler_thread_stopped"] is not True):
+            return False
+        by_id[row["connection_id"]] = row
+    event_ids = {row["connection_id"] for row in rows}
+    if event_ids != set(by_id):
+        return False
+    for key, connection in by_id.items():
+        events = [row for row in rows if row["connection_id"] == key]
+        if (events[0]["event"] != "connection_opened" or events[-1]["event"] != "connection_closed"
+                or sum(row["event"] == "connection_opened" for row in events) != 1
+                or sum(row["event"] == "connection_closed" for row in events) != 1
+                or events[0]["socket_identity"] != connection["socket_identity"]
+                or events[-1]["socket_closed"] is not True or events[-1]["forced_close"] is not False):
+            return False
+        socket_identity = connection["socket_identity"]
+        if (not isinstance(socket_identity, dict) or set(socket_identity) != {"device", "inode"}
+                or any(type(value) is not int or value < 0 for value in socket_identity.values())):
+            return False
+    return terminal.get("server_thread_stopped") is True and terminal.get("listener_socket_closed") is True
+
+
+def validate_native_upstream_source(source, manifest):
+    identity = {**native_config_snapshot_identity(manifest), "integration_mode": "native-traefik-middleware"}
+    if source.name != "upstream-terminal.json" or source.parent.name != "traefik-source":
+        raise ContractError("Native upstream requires its fixed staged source path")
+    try:
+        terminal_raw = native_config_snapshot.read_regular(source, 128 * 1024)
+        events_raw = native_config_snapshot.read_regular(source.parent / "upstream-receipts.jsonl", 2048 * 4096)
+        terminal = json.loads(terminal_raw, object_pairs_hook=reject_duplicate_json_keys)
+        native_upstream_terminal_metadata(terminal)
+        if (not isinstance(terminal, dict) or terminal.get("schema_version") != 1
+                or terminal.get("evidence_type") != "native_fixture_upstream_metadata"
+                or terminal.get("artifact_scope") != "payload_free_per_request_fixture"
+                or terminal.get("canonical_evidence") is not False
+                or terminal.get("capability_promotion") != "not_permitted"
+                or any(terminal.get(key) != value for key, value in identity.items())
+                or terminal.get("events_sha256") != hashlib.sha256(events_raw).hexdigest()
+                or terminal.get("status") not in {"PASS", "FAIL"}):
+            raise ValueError("Native upstream terminal context or digest differs")
+        expected = native_upstream_expectations(terminal)
+        rows = native_upstream_event_rows(events_raw, identity, expected)
+        requests = {key: [row for row in rows if row.get("transaction_id") == key]
+                    for key in expected if any(row.get("transaction_id") == key for row in rows)}
+        if (type(terminal.get("events_records")) is not int or terminal["events_records"] != len(rows)
+                or terminal.get("observed_request_ids") != sorted(requests)):
+            raise ValueError("Native upstream terminal event inventory differs")
+        if terminal["status"] == "PASS":
+            allowed = {key for key, row in expected.items() if row["upstream_allowed"]}
+            if (not allowed or set(requests) != allowed or terminal.get("errors") != []
+                    or terminal.get("identity_inventory_verified") is not True or terminal.get("cleanup_verified") is not True
+                    or not all(native_upstream_request_complete(value) for value in requests.values())
+                    or not native_upstream_connections_complete(terminal, rows)):
+                raise ValueError("Native upstream PASS differs from actual bounded events")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        raise ContractError("Native upstream source validation failed") from exc
+    return events_raw, terminal_raw
+
+
+
+def validate_native_cleanup_source(source, manifest):
+    """Check fixed staged process/filesystem bytes before retaining them unchanged."""
+    from modsecurity_connector_ci.runtime.lifecycle import chat07_closure as closure
+    identity = native_config_snapshot_identity(manifest)
+    if source.name != "native-filesystem-cleanup.json" or source.parent.name != "traefik-source":
+        raise ContractError("Native cleanup requires its fixed staged source path")
+    try:
+        raw = {name: native_config_snapshot.read_regular(source.parent / leaf, 128 * 1024)
+               for name, leaf in (("native_process_terminal", "process-terminal.json"),
+                                  ("native_filesystem_cleanup", source.name))}
+        source_raw = native_config_snapshot.read_regular(source.parent / "result.json", 2 * 1024 * 1024)
+        summary = json.loads(source_raw, object_pairs_hook=reject_duplicate_json_keys)
+        if not isinstance(summary, dict) or not isinstance(summary.get("hostruntime_observations"), dict):
+            raise ValueError("Native cleanup source lifecycle is missing")
+        observed = summary["hostruntime_observations"]
+        if any(observed.get(key) != value for key, value in identity.items()):
+            raise ValueError("Native cleanup source lifecycle context differs")
+        snapshot_raw = validate_native_config_snapshot_source(source.parent / native_config_snapshot.LEAF, manifest)
+        snapshot = native_config_snapshot.decode_snapshot(snapshot_raw, identity)
+        pins = {"parent_sha": identity["source_revision"], "framework_sha": identity["framework_revision"]}
+        # Staged raw evidence and connector BUILD_ROOT are separate authorities.
+        # The source reader above already enforces fixed, bounded no-follow files;
+        # apply pure replay here rather than authorizing raw/ as a Closure root.
+        closure.validate_native_process_terminal_artifact(closure.decode_artifact(raw["native_process_terminal"]),
+                                                           identity["run_id"], pins, observed["process"])
+        closure.validate_native_filesystem_cleanup_artifact(closure.decode_artifact(raw["native_filesystem_cleanup"]),
+            identity["run_id"], pins, snapshot["context"]["runtime_root"], snapshot["context"]["engine_socket"])
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+        raise ContractError("Native cleanup source validation failed") from error
+    return raw
+
+
+def copy_native_cleanup_bundle(run_dir, source, connector, manifest):
+    if connector != "traefik":
+        raise ContractError("Native cleanup is exclusive to Traefik")
+    raw = validate_native_cleanup_source(source, manifest)
+    for name, relative in NATIVE_CLEANUP_ARTIFACTS.items():
+        atomic_write_text(run_dir / relative, raw[name].decode("utf-8"))
+        manifest["artifacts"][name] = artifact_entry(relative, "produced", sha256=hashlib.sha256(raw[name]).hexdigest())
+
+
+def copy_native_upstream_bundle(run_dir, source, connector, manifest):
+    """Retain independently checked fixture metadata; no full proof promotion."""
+    if connector != "traefik":
+        raise ContractError("Native upstream is exclusive to Traefik")
+    events_raw, terminal_raw = validate_native_upstream_source(source, manifest)
+    for name, raw in zip(NATIVE_UPSTREAM_ARTIFACTS, (events_raw, terminal_raw), strict=True):
+        relative = NATIVE_UPSTREAM_ARTIFACTS[name]
+        atomic_write_text(run_dir / relative, raw.decode("utf-8"))
+        manifest["artifacts"][name] = artifact_entry(relative, "produced", sha256=hashlib.sha256(raw).hexdigest())
 
 def engine_lifecycle_source(name: str, source_text: str) -> Path:
     source = Path(source_text)
@@ -7861,6 +8184,18 @@ def copy_finalize_supporting_artifacts(
     context: FinalizeContext, args: argparse.Namespace,
 ) -> tuple[dict[str, Any] | None, Path | None]:
     first_byte_evidence = copy_optional_first_byte_evidence(context, args)
+    if (context.connector == "traefik" and context.host_profile == "native-middleware"
+            and context.artifact_profile == FULL_LIFECYCLE_ARTIFACT_PROFILE and args.stage_rc == 0
+            and not any(item.startswith("native_config_snapshot=") for item in args.source_artifact)):
+        raise ContractError("Successful Native Traefik finalization requires its config snapshot")
+    if (context.connector == "traefik" and context.host_profile == "native-middleware"
+            and context.artifact_profile == FULL_LIFECYCLE_ARTIFACT_PROFILE and args.stage_rc == 0
+            and not any(item.startswith("native_upstream_bundle=") for item in args.source_artifact)):
+        raise ContractError("Successful Native Traefik finalization requires its upstream receipts")
+    if (context.connector == "traefik" and context.host_profile == "native-middleware"
+            and context.artifact_profile == FULL_LIFECYCLE_ARTIFACT_PROFILE and args.stage_rc == 0
+            and not any(item.startswith("native_cleanup_bundle=") for item in args.source_artifact)):
+        raise ContractError("Successful Native Traefik finalization requires its process/filesystem cleanup receipts")
     copy_engine_lifecycle_artifacts(
         context.run_dir,
         args.source_artifact,
@@ -8768,7 +9103,7 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
     mode = row.get("integration_mode")
     if mode == "forwardAuth":
         required |= set(mrc1_fields)
-    optional = {"promotion_allowed", "diagnostic_wire_observation", "native_sentinel_proof"}
+    optional = {"promotion_allowed", "diagnostic_wire_observation", "native_sentinel_proof", "phase4_mode"}
     if set(row) - (required | optional) or required - set(row):
         raise ContractError("Traefik request observation ledger contains undeclared or missing fields")
     if (identity.get("connector") != "traefik" or not isinstance(mode, str)
@@ -8787,6 +9122,12 @@ def _validate_traefik_request_observation_ledger_row(row, identity):
         raise ContractError("Traefik request observation ledger identity or client observation is invalid")
     if mode == "forwardAuth" and any(not _traefik_ledger_scalar(row[name], kind) for name, kind in mrc1_fields.items()):
         raise ContractError("Traefik request observation ledger has invalid MRC1 client metadata")
+    if "phase4_mode" in row and (mode != "forwardAuth" or row["phase4_mode"] not in {"safe", "off"}):
+        raise ContractError("Traefik ledger has an invalid MRC1 mode binding")
+    if mode == "forwardAuth":
+        expected_mode = "off" if selection_profile(identity) == TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE else "safe"
+        if row.get("phase4_mode", "safe") != expected_mode:
+            raise ContractError("Traefik ledger MRC1 mode conflicts with its canonical selection")
     _validate_request_observation_ledger_metadata(row)
     sentinel_fields = {"diagnostic_wire_observation", "native_sentinel_proof"}
     if sentinel_fields & set(row):
@@ -9050,7 +9391,7 @@ def checked_traefik_hostruntime_evidence(
         "selection_profile": selection_profile(plan),
         "artifact_profile": artifact_profile,
         "transport_protocol": plan["downstream_protocol"],
-        "phase4_mode": "safe",
+        "phase4_mode": ("off" if selection_profile(plan) == TRAEFIK_MRC1_H1_OFF_SELECTION_PROFILE else "safe"),
     }
     try:
         projected = validate_hostruntime_source(dict(candidates[0]), expected_identity)

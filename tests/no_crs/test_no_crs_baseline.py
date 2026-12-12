@@ -15,6 +15,8 @@ import time
 import unittest
 from unittest import mock
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("no_crs_baseline", ROOT / "ci/checks/catalog/no_crs_baseline.py")
@@ -78,6 +80,405 @@ def manifest(
             for stage in no_crs.EVIDENCE_STAGES
         },
     }
+
+
+
+class NativeConfigSnapshotFinalizationTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="native-config-finalize-")
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.run = self.root / "canonical"
+        self.run.mkdir()
+        self.source = self.root / "raw/traefik-source/native-config-snapshot.json"
+        self.source.parent.mkdir(parents=True)
+        self.identity = {"run_id": "native-finalize", "source_revision": "a" * 40,
+                         "framework_revision": "b" * 40}
+        runtime = self.root / "build/traefik-runtime"
+        configs = runtime / "effective-config"
+        context = dict(self.identity, runtime_root=str(runtime), phase4_mode="safe",
+                       module_name="github.com/example/native", host_port=18080, upstream_port=18081,
+                       engine_socket=str(self.root / "socket/engine.sock"),
+                       rules_file=str(configs / "phase4-probe-rules.conf"),
+                       event_path=str(runtime / "logs/events.jsonl"),
+                       paths={role: str(configs / leaf) for role, leaf in no_crs.native_config_snapshot.FILES.items()})
+        context["spawn_config_paths"] = {"engine": context["paths"]["engine"], "host": context["paths"]["static"]}
+        configs.mkdir(parents=True)
+        for role, text in no_crs.native_config_snapshot.rendered_configs(context).items():
+            Path(context["paths"][role]).write_text(text)
+        snapshot = no_crs.native_config_snapshot.make_snapshot(context)
+        self.source.write_bytes(no_crs.native_config_snapshot.encode(snapshot))
+        self.lifecycle = dict(self.identity, host_profile="native-middleware", phase4_mode="safe", config={
+            "native_config_snapshot": {"path": str(self.source), "sha256": no_crs.sha256_file(self.source)},
+            "effective_config_sha256": {role: record["sha256"] for role, record in snapshot["configs"].items()}})
+        self.manifest = {"connector": "traefik", "host_profile": "native-middleware",
+                         "run_id": self.identity["run_id"], "connector_commit": self.identity["source_revision"],
+                         "framework_commit": self.identity["framework_revision"], "artifacts": {}}
+        self.write_result()
+
+    def write_result(self):
+        (self.source.parent / "result.json").write_text(json.dumps({"hostruntime_observations": self.lifecycle}))
+
+    def copy(self, source=None, connector="traefik", manifest=None):
+        no_crs.copy_engine_lifecycle_artifacts(self.run,
+            ["native_config_snapshot=" + str(source or self.source)], connector, "full_lifecycle",
+            self.manifest if manifest is None else manifest)
+
+    def test_static_provider_filename_roundtrips_real_yaml_for_adversarial_paths(self):
+        base = no_crs.native_config_snapshot.decode_snapshot(self.source.read_bytes(), self.identity)["context"]
+        for leaf in ('runtime "quoted"', r"runtime\new\tool", "runtime\twith-tab", 'runtime "quoted"\\path\tend'):
+            with self.subTest(path=leaf):
+                runtime = self.root / leaf
+                configs = runtime / "effective-config"
+                context = dict(base, runtime_root=str(runtime),
+                               rules_file=str(configs / "phase4-probe-rules.conf"),
+                               event_path=str(runtime / "logs/events.jsonl"),
+                               paths={role: str(configs / name)
+                                      for role, name in no_crs.native_config_snapshot.FILES.items()})
+                context["spawn_config_paths"] = {"engine": context["paths"]["engine"],
+                                                 "host": context["paths"]["static"]}
+                configs.mkdir(parents=True)
+                for role, text in no_crs.native_config_snapshot.rendered_configs(context).items():
+                    Path(context["paths"][role]).write_text(text)
+                static = yaml.safe_load(Path(context["paths"]["static"]).read_text())
+                self.assertEqual(static["providers"]["file"]["filename"], context["paths"]["dynamic"])
+                snapshot = no_crs.native_config_snapshot.make_snapshot(context)
+                decoded = no_crs.native_config_snapshot.decode_snapshot(
+                    no_crs.native_config_snapshot.encode(snapshot), self.identity)
+                self.assertEqual(yaml.safe_load(decoded["configs"]["static"]["text"])
+                                 ["providers"]["file"]["filename"], decoded["context"]["paths"]["dynamic"])
+
+    def test_exact_snapshot_bytes_and_false_attestation_survive_canonical_copy(self):
+        raw = self.source.read_bytes()
+        self.copy()
+        destination = self.run / "inventory/native-config-snapshot.json"
+        self.assertEqual(destination.read_bytes(), raw)
+        self.assertIs(json.loads(destination.read_bytes())["config_loaded_attested"], False)
+        self.assertEqual(self.manifest["artifacts"]["native_config_snapshot"],
+                         no_crs.artifact_entry("inventory/native-config-snapshot.json", "produced",
+                                               sha256=no_crs.sha256_file(self.source)))
+
+    def test_rebound_run_revision_mode_hash_and_inventory_are_rejected(self):
+        original = json.loads(json.dumps(self.lifecycle))
+        mutations = (("run_id", "foreign"), ("source_revision", "c" * 40),
+                     ("framework_revision", "c" * 40), ("phase4_mode", "off"),
+                     ("host_profile", "forwardauth-response-observer"))
+        for field, value in mutations:
+            with self.subTest(field=field):
+                self.lifecycle = dict(original, **{field: value})
+                self.write_result()
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+        for field, value in (("native_config_snapshot", {"path": str(self.source), "sha256": "0" * 64}),
+                             ("effective_config_sha256", {})):
+            with self.subTest(field=field):
+                self.lifecycle = json.loads(json.dumps(original))
+                self.lifecycle["config"][field] = value
+                self.write_result()
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_snapshot_mutation_cannot_pass_by_rehashing_producer_reference(self):
+        payload = json.loads(self.source.read_bytes())
+        payload["configs"]["engine"]["text"] += "additional_credential=value\n"
+        self.source.write_text(json.dumps(payload))
+        self.lifecycle["config"]["native_config_snapshot"]["sha256"] = no_crs.sha256_file(self.source)
+        self.write_result()
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.assertFalse((self.run / "inventory/native-config-snapshot.json").exists())
+
+    def test_missing_symlink_hardlink_foreign_name_and_profile_are_rejected(self):
+        raw = self.source.read_bytes()
+        self.source.unlink()
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        foreign = self.root / "foreign.json"
+        foreign.write_bytes(raw)
+        self.source.symlink_to(foreign)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.source.unlink()
+        os.link(foreign, self.source)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.source.unlink()
+        self.source.write_bytes(raw)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(foreign)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(connector="envoy")
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(manifest=dict(self.manifest, host_profile="default"))
+
+    def test_missing_or_symlinked_result_and_duplicate_snapshot_args_are_rejected(self):
+        result = self.source.parent / "result.json"
+        result.unlink()
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        foreign = self.root / "result.json"
+        foreign.write_text(json.dumps({"hostruntime_observations": self.lifecycle}))
+        result.symlink_to(foreign)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.parse_engine_lifecycle_artifact("native_config_snapshot=" + str(self.source),
+                                                   {"native_config_snapshot"})
+
+    def test_malformed_producer_lifecycle_has_a_bounded_contract_failure(self):
+        for summary in ([], {"hostruntime_observations": None},
+                        {"hostruntime_observations": {"config": False}}):
+            with self.subTest(summary=summary):
+                (self.source.parent / "result.json").write_text(json.dumps(summary))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+
+    def test_successful_native_finalizer_requires_snapshot_even_when_other_artifacts_exist(self):
+        from types import SimpleNamespace
+        context = SimpleNamespace(connector="traefik", host_profile="native-middleware",
+                                  artifact_profile="full_lifecycle")
+        args = SimpleNamespace(first_byte_evidence=None, stage_rc=0,
+                               source_artifact=["engine_version=/not-a-snapshot"])
+        with self.assertRaisesRegex(no_crs.ContractError, "requires its config snapshot"):
+            no_crs.copy_finalize_supporting_artifacts(context, args)
+
+
+
+class NativeUpstreamCanonicalFinalizationTest(unittest.TestCase):
+    def setUp(self):
+        from connector_suite.modsecurity_connector_tests.test_traefik_native_upstream_receipts import NativeUpstreamReceiptsTest
+        self.temporary = tempfile.TemporaryDirectory(prefix="native-upstream-canonical-")
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.source = self.root / "raw/traefik-source/upstream-terminal.json"
+        self.source.parent.mkdir(parents=True)
+        self.run = self.root / "canonical"
+        self.run.mkdir()
+        fixture = NativeUpstreamReceiptsTest()
+        receipts, _, server, thread = fixture.start_fixture(self.source.parent)
+        receipts.register("request-one", "allow_without_marker", True)
+        receipts.register("request-blocked", "deny_header_marker_403", False)
+        try:
+            self.assertEqual(fixture.request(server), 200)
+        finally:
+            complete = fixture.stop_fixture(receipts, server, thread)
+        self.assertTrue(complete)
+        self.events = self.source.parent / "upstream-receipts.jsonl"
+        self.manifest = {"connector": "traefik", "host_profile": "native-middleware", "run_id": "fixture-run",
+                         "connector_commit": "a" * 40, "framework_commit": "b" * 40, "artifacts": {}}
+
+    def copy(self, source=None, manifest=None):
+        no_crs.copy_engine_lifecycle_artifacts(self.run,
+            ["native_upstream_bundle=" + str(source or self.source)], "traefik", "full_lifecycle",
+            self.manifest if manifest is None else manifest)
+
+    def mutate_events(self, transform):
+        rows = [json.loads(line) for line in self.events.read_bytes().splitlines()]
+        transform(rows)
+        self.events.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        terminal = json.loads(self.source.read_bytes())
+        terminal["events_sha256"] = no_crs.sha256_file(self.events)
+        terminal["events_records"] = len(rows)
+        self.source.write_text(json.dumps(terminal))
+
+    def test_real_producer_bytes_survive_with_false_promotion(self):
+        expected = (self.events.read_bytes(), self.source.read_bytes())
+        self.copy()
+        for (name, relative), raw in zip(no_crs.NATIVE_UPSTREAM_ARTIFACTS.items(), expected, strict=True):
+            self.assertEqual((self.run / relative).read_bytes(), raw)
+            self.assertEqual(self.manifest["artifacts"][name], no_crs.artifact_entry(relative, "produced", sha256=no_crs.sha256_file(self.run / relative)))
+        self.assertFalse(json.loads(expected[1])["canonical_evidence"])
+
+    def test_foreign_context_and_rebound_registered_case_are_rejected(self):
+        for key in ("run_id", "connector_commit", "framework_commit", "host_profile"):
+            with self.subTest(field=key), self.assertRaises(no_crs.ContractError):
+                self.copy(manifest=dict(self.manifest, **{key: "foreign"}))
+        self.mutate_events(lambda rows: rows[1].update(case_id="foreign_case"))
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_rehashed_incomplete_write_and_terminal_claim_are_rejected(self):
+        self.mutate_events(lambda rows: rows[3].update(response_write_complete=False, terminal_reason="short_write"))
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_rehashed_missing_or_reordered_events_are_rejected(self):
+        original_events, original_terminal = self.events.read_bytes(), self.source.read_bytes()
+        for mutate in (lambda rows: rows.pop(2), lambda rows: rows.reverse(),
+                       lambda rows: rows[-1].update(forced_close=True),
+                       lambda rows: rows[2].update(received_body_bytes=0),
+                       lambda rows: rows[0].update(payload="private")):
+            with self.subTest(mutation=mutate):
+                self.events.write_bytes(original_events)
+                self.source.write_bytes(original_terminal)
+                self.mutate_events(mutate)
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+
+    def test_missing_symlinked_tampered_pair_and_duplicate_option_are_rejected(self):
+        original = self.events.read_bytes()
+        self.events.unlink()
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        outside = self.root / "foreign"
+        outside.write_bytes(original)
+        self.events.symlink_to(outside)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.events.unlink()
+        self.events.write_bytes(original + b" ")
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.parse_engine_lifecycle_artifact("native_upstream_bundle=" + str(self.source), {"native_upstream_bundle"})
+
+    def test_honest_failure_diagnostics_are_retained_without_success(self):
+        self.mutate_events(lambda rows: rows[3].update(response_write_complete=False, terminal_reason="short_write"))
+        terminal = json.loads(self.source.read_bytes())
+        terminal.update(status="FAIL", identity_inventory_verified=False, errors=["incomplete_response_write"])
+        self.source.write_text(json.dumps(terminal))
+        self.copy()
+        retained = json.loads((self.run / "inventory/native-upstream-terminal.json").read_bytes())
+        self.assertEqual(retained["status"], "FAIL")
+        self.assertFalse(retained["canonical_evidence"])
+
+    def test_terminal_metadata_and_success_flags_cannot_hide_foreign_data(self):
+        original = self.source.read_bytes()
+        for field, value in (("private_payload", "unexpected"), ("canonical_evidence", True),
+                             ("cleanup_verified", False), ("identity_inventory_verified", False),
+                             ("errors", ["authorization_bearer"]), ("observed_request_ids", ["foreign"])):
+            with self.subTest(field=field):
+                terminal = json.loads(original)
+                terminal[field] = value
+                self.source.write_text(json.dumps(terminal))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_successful_finalizer_requires_upstream_pair_after_snapshot(self):
+        from types import SimpleNamespace
+        context = SimpleNamespace(connector="traefik", host_profile="native-middleware", artifact_profile="full_lifecycle")
+        args = SimpleNamespace(first_byte_evidence=None, stage_rc=0, source_artifact=["native_config_snapshot=/present"])
+        with self.assertRaisesRegex(no_crs.ContractError, "requires its upstream receipts"):
+            no_crs.copy_finalize_supporting_artifacts(context, args)
+
+class NativeCleanupCanonicalFinalizationTest(unittest.TestCase):
+    def setUp(self):
+        from tests.no_crs.test_chat07_closure import Chat07ClosureTest
+        self.fixture = Chat07ClosureTest()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        receipt = self.fixture.native_cleanup_receipt_fixture()
+        self.root = self.fixture.root
+        self.run = self.root / "canonical"
+        self.run.mkdir()
+        self.source = self.root / "raw/traefik-source/native-filesystem-cleanup.json"
+        self.source.parent.mkdir(parents=True)
+        for original, leaf in (("inventory/native-filesystem-cleanup.json", self.source.name),
+                               ("inventory/native-process-terminal.json", "process-terminal.json"),
+                               ("inventory/native-config-snapshot.json", "native-config-snapshot.json"),
+                               ("source.json", "result.json")):
+            (self.source.parent / leaf).write_bytes((self.root / original).read_bytes())
+        self.manifest = {"connector": "traefik", "host_profile": "native-middleware",
+                         "run_id": receipt["run_id"], "connector_commit": self.fixture.pins["parent_sha"],
+                         "framework_commit": self.fixture.pins["framework_sha"], "artifacts": {}}
+        source_result = self.source.parent / "result.json"
+        summary = json.loads(source_result.read_bytes())
+        summary["hostruntime_observations"]["config"]["native_config_snapshot"]["path"] = str(
+            self.source.parent / "native-config-snapshot.json")
+        source_result.write_text(json.dumps(summary))
+
+    def copy(self, source=None, connector="traefik", manifest=None):
+        no_crs.copy_engine_lifecycle_artifacts(self.run,
+            ["native_cleanup_bundle=" + str(source or self.source)], connector, "full_lifecycle",
+            self.manifest if manifest is None else manifest)
+
+    def test_actual_cleanup_bytes_are_retained_without_changing_producer_attestation(self):
+        expected = [(self.source.parent / name).read_bytes()
+                    for name in ("process-terminal.json", self.source.name)]
+        self.copy()
+        for (name, relative), raw in zip(no_crs.NATIVE_CLEANUP_ARTIFACTS.items(), expected, strict=True):
+            self.assertEqual((self.run / relative).read_bytes(), raw)
+            self.assertEqual(self.manifest["artifacts"][name],
+                no_crs.artifact_entry(relative, "produced", sha256=no_crs.sha256_file(self.run / relative)))
+        self.assertFalse(json.loads(expected[1])["complete_cleanup_attested"])
+
+    def test_staged_raw_evidence_is_separate_from_connector_build_authority(self):
+        build = self.root / "connector-build"
+        build.mkdir(mode=0o700)
+        with mock.patch.dict(os.environ, {"BUILD_ROOT": str(build)}):
+            self.copy()
+        self.assertEqual(set(self.manifest["artifacts"]), set(no_crs.NATIVE_CLEANUP_ARTIFACTS))
+
+    def test_cleanup_rejects_foreign_run_revisions_profile_and_connector(self):
+        for key in ("run_id", "connector_commit", "framework_commit", "host_profile"):
+            with self.subTest(field=key), self.assertRaises(no_crs.ContractError):
+                self.copy(manifest={**self.manifest, key: "foreign"})
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(connector="envoy")
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_cleanup_rejects_rebound_resource_or_process_failure_before_copy(self):
+        files = ((self.source, lambda value: value["removal_results"].update(workspaces=False)),
+                 (self.source.parent / "process-terminal.json",
+                  lambda value: value["processes"]["engine"].update(forced_kill=True)),
+                 (self.source.parent / "result.json",
+                  lambda value: value["hostruntime_observations"]["process"]["engine"].update(pid=999999)))
+        for path, mutate in files:
+            with self.subTest(file=path.name):
+                original = path.read_bytes()
+                value = json.loads(original)
+                mutate(value)
+                path.write_text(json.dumps(value))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+                path.write_bytes(original)
+                self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_cleanup_rejects_missing_symlinked_or_foreign_stage_paths(self):
+        original = self.source.read_bytes()
+        self.source.unlink()
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        outside = self.root / "foreign.json"
+        outside.write_bytes(original)
+        self.source.symlink_to(outside)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.source.unlink()
+        self.source.write_bytes(original)
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(source=outside)
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_cleanup_rejects_malformed_lifecycle_and_rebound_snapshot_before_copy(self):
+        path = self.source.parent / "result.json"
+        original = path.read_bytes()
+        for summary in ([], {"hostruntime_observations": None},
+                        {"hostruntime_observations": {"config": False}}):
+            with self.subTest(summary=summary):
+                path.write_text(json.dumps(summary))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy()
+        summary = json.loads(original)
+        summary["hostruntime_observations"]["config"]["native_config_snapshot"]["sha256"] = "0" * 64
+        path.write_text(json.dumps(summary))
+        with self.assertRaises(no_crs.ContractError):
+            self.copy()
+        self.assertEqual(self.manifest["artifacts"], {})
+
+    def test_cleanup_rejects_duplicate_option_and_missing_successful_bundle(self):
+        from types import SimpleNamespace
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.parse_engine_lifecycle_artifact("native_cleanup_bundle=" + str(self.source), {"native_cleanup_bundle"})
+        context = SimpleNamespace(connector="traefik", host_profile="native-middleware", artifact_profile="full_lifecycle")
+        args = SimpleNamespace(first_byte_evidence=None, stage_rc=0,
+            source_artifact=["native_config_snapshot=/present", "native_upstream_bundle=/present"])
+        with self.assertRaisesRegex(no_crs.ContractError, "requires its process/filesystem cleanup receipts"):
+            no_crs.copy_finalize_supporting_artifacts(context, args)
 
 
 class NoCrsBaselineTest(unittest.TestCase):
@@ -544,10 +945,10 @@ class NoCrsBaselineTest(unittest.TestCase):
                 ]), 0)
                 self.assertEqual(no_crs.main([
                     "finalize", "--run-dir", str(run_dir), "--capabilities", str(capability_path),
-                    "--source-result", str(source_path), "--stage-rc", "0", "--host-version", "3.6.1",
+                    "--source-result", str(source_path), "--stage-rc", "1", "--host-version", "3.6.1",
                     "--first-byte-evidence", str(first_byte_path), *artifact_args,
                     "--connector-root", str(connector_root),
-                ]), 0)
+                ]), 1)
             capabilities = no_crs.load_capability_manifest(capability_path, "traefik")
             result_path = run_dir / "result.json"
             result = no_crs.load_json(result_path)
@@ -841,7 +1242,7 @@ class NoCrsBaselineTest(unittest.TestCase):
         self.assertEqual(no_crs.validate_catalog(catalog), [])
         # Keep the closed case count aligned with the current catalog,
         # including the Traefik P4 allow sentinel case.
-        self.assertEqual(len(no_crs.catalog_cases(catalog)), 169)
+        self.assertEqual(len(no_crs.catalog_cases(catalog)), 170)
         by_id = {case["case_id"]: case for case in no_crs.catalog_cases(catalog)}
         self.assertTrue(
             {

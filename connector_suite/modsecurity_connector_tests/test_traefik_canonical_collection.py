@@ -47,6 +47,7 @@ def sentinel_fixture(root, row):
 
 class TraefikCanonicalCollectionTest(unittest.TestCase):
     def collect(self, root, profile, mode, mutation=None):
+        phase4_mode = "off" if profile == "traefik_mrc1_h1_off_v1" else "safe"
         catalog = baseline.load_catalog()
         selected = baseline.selected_catalog_cases(catalog, "no_crs_baseline", profile)
         case_by_id = {case["case_id"]: case for case in selected}
@@ -63,8 +64,11 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
                    "actual_status": status, "status": "PASS", "live_executed": True,
                    "decision_log_path": str(event_path)}
             rows.append(row)
+            if phase4_mode == "off":
+                row["phase4_mode"] = phase4_mode
             if case_id == "traefik_phase4_allow_sentinel":
                 events.extend(sentinel_fixture(root, row))
+                row["diagnostic_wire_observation"]["phase4_mode"] = phase4_mode
                 continue
             if case.get("expected_rule_id") is None:
                 continue
@@ -78,7 +82,7 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
                 "status": "blocked", "requested_action": "deny", "actual_action": "log_only" if late else "deny",
                 "http_status": 403 if late else status, "original_http_status": 200,
                 "visible_http_status": status, "late_intervention": late,
-                "late_intervention_mode": "safe", "headers_sent": late,
+                "late_intervention_mode": phase4_mode, "headers_sent": late,
                 "body_started": late, "response_committed": late, "eos_seen": late,
                 "connection_aborted": False, "transport_result": "log_only" if late else "http_status"})
         sentinel = {**rows[0], "case_id": "traefik_phase4_allow_sentinel",
@@ -92,7 +96,7 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
         probes = root / "probe-observations.jsonl"
         probes.write_text("".join(json.dumps(row) + "\n" for row in rows))
         summary = {"run_id": RUN, "source_revision": REVISION, "integration_mode": mode,
-                   "probe_observations_path": str(probes)}
+                   "phase4_mode": phase4_mode, "probe_observations_path": str(probes)}
         self.assertEqual(len(collector.native_probe_observations([summary], root)), len(selected) + ("traefik_phase4_allow_sentinel" not in case_by_id))
         loaded = collector.native_probe_rows([summary], root)
         self.assertEqual({row["case_id"] for row in loaded}, set(case_by_id))
@@ -117,6 +121,47 @@ class TraefikCanonicalCollectionTest(unittest.TestCase):
                 self.assertTrue(all(record["status"] == "PASS" for record in records), records)
                 self.assertEqual(baseline.aggregate_status(records, 0, selected_case_ids=selected)[0], "PASS")
                 self.assertIn("traefik_phase4_allow_sentinel", {record["case_id"] for record in records})
+
+    def test_off_collection_uses_own_case_and_rejects_safe_event(self):
+        profile = "traefik_mrc1_h1_off_v1"
+        with tempfile.TemporaryDirectory() as temporary:
+            records, selected = self.collect(Path(temporary), profile, "forwardAuth")
+            self.assertEqual(len(records), 6)
+            self.assertNotIn("phase4_deny_after_commit_log_only_safe", selected)
+            self.assertTrue(all(record["status"] == "PASS" for record in records), records)
+        for mode in ("safe", "strict"):
+            def mutate(events):
+                return [dict(event, late_intervention_mode=mode)
+                        if event.get("rule_id") == "1100301" else event for event in events]
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                records, selected = self.collect(Path(temporary), profile, "forwardAuth", mutate)
+                p4 = next(record for record in records if record["case_id"] == "traefik_phase4_off_log_only")
+                self.assertEqual(p4["status"], "FAIL", p4)
+                self.assertEqual(baseline.aggregate_status(records, 0, selected_case_ids=selected)[0], "FAIL")
+
+    def test_mrc1_off_ledger_rejects_safe_or_missing_mode_binding(self):
+        identity = {"connector": "traefik", "integration_mode": "forwardAuth", "run_id": RUN,
+                    "connector_commit": REVISION, "selection_profile": "traefik_mrc1_h1_off_v1"}
+        row = {"run_id": RUN, "source_revision": REVISION, "integration_mode": "forwardAuth",
+               "case_id": "traefik_phase4_off_log_only", "request_id": "off-request",
+               "transaction_id": "off-request", "actual_status": 200, "status": "PASS",
+               "live_executed": True, "evidence_type": "traefik_http_client_probe",
+               "decision_log_path": "/unit/events.jsonl", "body_bytes": 24, "body_sha256": "a" * 64,
+               "response_complete": True, "followup_status": 200,
+               "followup_transaction_id": "off-request-followup", "followup_same_connection": True,
+               "first_byte_before_response_end": True, "phase4_mode": "off"}
+        baseline._validate_traefik_request_observation_ledger_row(row, identity)
+        for mode in ("safe", "strict", None):
+            changed = dict(row)
+            if mode is None:
+                changed.pop("phase4_mode")
+            else:
+                changed["phase4_mode"] = mode
+            with self.subTest(mode=mode), self.assertRaises(baseline.ContractError):
+                baseline._validate_traefik_request_observation_ledger_row(changed, identity)
+        with self.assertRaises(baseline.ContractError):
+            baseline._validate_traefik_request_observation_ledger_row(
+                row, {**identity, "selection_profile": "traefik_mrc1_h1_v1"})
 
     def test_missing_or_misattributed_p4_event_cannot_pass_selected_h1(self):
         mutations = {

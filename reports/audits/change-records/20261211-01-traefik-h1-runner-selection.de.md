@@ -1,4 +1,4 @@
-# Kanonische Traefik-H1-Auswahl zulassen und Abschlussbelege sicher lesen
+# Traefik-H1-Auswahl zulassen sowie Modus- und Abschlussbelege prüfen
 
 **Sprache:** Deutsch | [English](20261211-01-traefik-h1-runner-selection.md)
 
@@ -17,13 +17,15 @@ Der No-CRS-Katalog und spätere Shell-Zweige kannten `traefik_native_h1_v1` und 
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Die Framework-Änderung betrifft den No-CRS-Shell-Runner und die innere Host-Stage, archivierte Regression-Fixtures, Inventarbindungen, das generierte Archiv, eine generierte Korrektur der Baseline unbenutzter Imports sowie begrenzte Leser für Abschlussbelege, einen engen Native-H1-Safe-Clientbelegprüfer und deren Tests. Die geschlossene Auswahlgrenze weist unbekannte Namen weiter zurück. Parent-Connectoränderungen und Framework-Gitlink haben eigene Liefergrenzen; MRTS bleibt read-only.
+Die Framework-Änderung betrifft den No-CRS-Shell-Runner und die innere Host-Stage, archivierte Regression-Fixtures, Inventarbindungen, das generierte Archiv, generierte Korrekturen der Baseline unbenutzter Imports, Native- und MRC1-Modusdiagnosen, Prozessendbelege, begrenzte Native-Konfigurationssnapshots sowie Leser und Adapter für Abschlussbelege. Die geschlossene Auswahlgrenze weist unbekannte Namen weiter zurück. Parent-Connectoränderungen und Framework-Gitlink haben eigene Liefergrenzen; MRTS bleibt read-only.
 
 ## Akzeptanzkriterien
 
 - Beide geprüften Traefik-H1-Selektoren passieren den echten äußeren Shell-Einstieg und die Auswahlprüfung der inneren Host-Stage.
 - Unbekannte Selektoren und falsche Kombinationen aus Connector, Artefaktprofil oder Stage stoppen vor der Runtime-Einrichtung.
 - Katalog, Inventarbindung, generiertes Archiv, Shell-Syntax, gezielte Regressionstests und das vollständige archivierte Runner-Modul bestehen.
+- Modusdiagnosen weisen fehlende, doppelte oder widersprüchliche Hostaktionen ab und erhalten die Trennung zwischen Diagnoseergebnis und kanonischem Beleg.
+- Prozessend- und Konfigurationsbelege behalten ihren tatsächlichen Geltungsbereich; ungeprüfte Buildherkunft oder Konfigurationsladung schließen keinen erforderlichen Beleg.
 - Die Verdrahtung allein promoviert keinen Fall und keinen Hostnachweis.
 
 ## Untersuchte Alternativen
@@ -32,7 +34,7 @@ Ein allgemeines Auswahlmuster würde ungeprüfte Profile zulassen. Ein direkter 
 
 ## Implementierungsentscheidung
 
-Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt die beiden Traefik-H1-Namen. Die vorhandene Folgeprüfung bindet sie weiter an `traefik:full_lifecycle:no_crs_baseline` und HTTP/1. Modus, Capability und Ergebnismapping bleiben unverändert. Der Repositorygenerator aktualisierte den Shell-Quellhash im Inventar und das daraus sowie aus den erhaltenen Testdefinitionen erzeugte Archiv.
+Beide frühen `NO_CRS_SELECTION_PROFILE`-Fallunterscheidungen enthalten jetzt die beiden Traefik-H1-Namen. Die vorhandene Folgeprüfung bindet sie weiter an `traefik:full_lifecycle:no_crs_baseline` und HTTP/1. Diese ursprüngliche Auswahlkorrektur änderte weder Modus noch Capability oder Ergebnismapping. Die später ergänzten Modusproducer sind unten beschrieben und benötigen eigene Host- und Evidenzprüfungen. Der Repositorygenerator aktualisierte den Shell-Quellhash im Inventar und das daraus sowie aus den erhaltenen Testdefinitionen erzeugte Archiv.
 
 ## Geänderte Dateien und Tests
 
@@ -50,6 +52,14 @@ Framework-master `526f5ed8` und danach `2dd0f949` wurden in den isolierten PR-Br
 
 Ein separater Closure-Commit `7e6c88d4` wurde als `12edd73b` integriert. Sein Schema-v2-Adapter akzeptiert nur den Native-H1-Safe-Clientbeleg `allow_without_marker`, nachdem Manifest-, Quellergebnis-, Regel- und Ereignisbytes, Revisionen, saubere Herkunft, HTTP-Ergebnis, eindeutige Transaktion und normale P1–P4-Folge geprüft wurden. Die übrigen 13 Belegtypen, anderen Fälle und alle 456 ungelösten Producer-Zuordnungen bleiben blockiert. Im separaten Implementierungs-Worktree bestanden 44/44 Closure-Tests, das gepinnte Ruff 0.17.4 und eine isolierte McCabe-Grenze von 15 (Exit 0). Eine Probe mit echten Kandidat-f-Artefakten bestand; unabhängige Neuberechnung der Hashes wies die gemeldeten Widersprüche und 36 einzelne Phasenfeld-Mutationen ab. Diese Prüfungen liegen vor dem Retest und der Cloud-Analyse auf dem endgültigen integrierten Head. Logs und Receipts liegen unter `t07-resume-20261211/closure-client-adapter/` mit Präfix `phase-`.
 
+Der später integrierte Quellstand erweitert `runtime_native_smoke.py` um explizite Off-/Safe-/Strict-P1–P4-Diagnosen und modusgebundene Prüfungen terminaler Hostaktionen. Strict akzeptiert den tatsächlichen Common-Hostausgang: `MSCONN_EVENT_RESPONSE_BLOCKED`, angefordertes `deny`, tatsächliches `abort_connection` sowie passende Lauf-, Transaktions-, Regel-, Modus-, Commit- und unvollständige Clientframingbelege. Off verlangt den tatsächlichen Off-/Log-only-Ausgang; doppelte oder widersprüchliche Ausgänge scheitern. Diese expliziten Modusproben bleiben bis zur Zulassung durch die gemeinsamen Auswahl- und Evidenzverträge nichtkanonisch.
+
+Native-Prozessbelege halten Prozessidentität, Startbeobachtungen, angeforderte Beendigung, Waitstatus und terminales Cleanup fest. Abstürze, Timeouts, erzwungenes Kill, Identitätswechsel und fehlende Childbelege werden nicht als erfolgreiches Cleanup bewertet. Das begrenzte Modul `traefik_native_config_snapshot.py` rendert feste Konfigurationsrollen, erfasst deren exakte Bytes vor Prozessstart und prüft sie nach der Interaktion. Der Artefakt-Stager erhält und relocatet den Snapshot. Dessen Feld `config_loaded_attested=false` bleibt ausdrücklich gesetzt. Der feste Snapshot steht nun im kanonischen Manifest; die tatsächliche Konfigurationsladung benötigt weiterhin eine unabhängige Prüfung.
+
+Der MRC1-Runner ergänzt eine Off-Diagnose und eine getrennte Strict-Zulassungsprobe mit tatsächlich ausgeführten Safe-/Strict-/Safe-Konfigurationsprüfungen. Die Materialisierung weist doppelte oder verschleierte Autoritätsschlüssel, alternative Regelquellen und umgebundene Ereignispfade ab. Die P4-Prüfung korreliert zuerst alle Ereignisse nach Transaktion und Regel und verlangt danach genau eine widerspruchsfreie terminale Hostaktion. Das Strict-Zulassungsreceipt behält `admission_attested=false` und `build_provenance_verified=false`, bis ein unabhängiger Buildbeleg das geprüfte Binary an seine Quellen bindet.
+
+Der Abschlussvalidator ergänzt Source-/Admissionprüfungen für genau vier Apache-spezifische Safe-H1-No-CRS-Katalogidentitäten. Er bindet die aktuellen Katalogbytes und wiederholt das feste benannte Profil, Hostprofil und die tatsächliche Fallauswahl; fremde oder neu gehashte Widersprüche bleiben abgewiesen. Die drei gemeldeten S3776-Funktionen wurden in kleinere Helfer aufgeteilt. Diese Quellrefaktorierung benötigt eine neue Cloudanalyse. Vier Apache-spezifische Registerzuordnungen sind nun geprüft, 452 bleiben ungelöst; die neuen Prüfungen promovieren keine anderen Fälle oder Belegtypen. Der Generator der Importbaseline entfernte insgesamt drei veraltete Einträge; die letzte Prüfung meldete 1.587 erfasste Imports ohne neue Befunde.
+
 ## Befehle und Ergebnisse
 
 | Befehl | Exitcode | Kurzes Ergebnis | Lauf-ID oder geprüfter Belegpfad |
@@ -62,10 +72,15 @@ Ein separater Closure-Commit `7e6c88d4` wurde als `12edd73b` integriert. Sein Sc
 | Historisches vollständiges archiviertes Selected-Runner-Testmodul nach Fixture- und Parent-Make-Korrekturen | 0 | Alle 13 Tests bestanden; Assertions für feindliche Eingaben erhalten | Lauf `t07-resume-20261211`; artefaktrelativ `framework-tests/selected-runner-after-root-make-fix.log` und zugehörige `.exit.json` |
 | Aktuelle Root-Make-Interpreterregression und vollständiges archiviertes Modul | 0 | Gezielte Regression und alle 14 Modultests auf lokalen Änderungen bestanden | Aufgabenlauf `t07-resume-20261211`; `framework-tests/root-recipe/targeted.log` und `framework-tests/root-recipe/selected-full.log` |
 | Aktuelle Archiverzeugung und Prüfung | 0 | Generiertes Archiv entspricht den Quelldefinitionen | Derselbe Lauf; `framework-tests/root-recipe/archive-generate.log` und `final-local-current/archive-check.log` |
+| Integrierter Unittest über sieben Module mit bereitgestelltem Traefik-Host | 0 | 224/224 Tests bestanden, null Skips; uncommitteter Zwischenstand vor der letzten Common-Ereignisanpassung | `framework-integrated-host-unittest.log` und `.exit.json` unter Aufgabe `t07-resume-20261211` |
+| Native-Modus-, Canonical-Collection- und LocalPlugin-Retest nach Common-Ereignisanpassung | 0 | 99/99 Tests bestanden, null Skips; Zwischenbeleg mit Quellhashbindung | `native-common-event99-short-tmp-tests.log` unter derselben Aufgabe |
+| MRC1-Modus- und Zulassungsregressionsmodule | 0 | 49/49 Tests bestanden, null Skips | `mrc1-h1-variants-tests/outcome-final-unittest.log` |
+| Strukturelles Closure-Modul auf seinem geprüften Implementierungsstand | 0 | 60/60 Tests bestanden | `structural-proof-tests/final-unittest.log` |
+| Nichthost-Regressionssuite für Konfigurationssnapshots | 0 | 53/53 Tests bestanden, null Skips | `config-snapshot-tests/nonhost-short.log` |
 
 ## Sicherheitsauswirkung
 
-Die geschlossene Auswahlgrenze bleibt ausdrücklich und weist unbekannte Profile ab. Die Auswahlkorrektur erhält ihre geschlossene Grenze. Die Closure-Reader ergänzen begrenztes, hashgebundenes Parsen. Der einzige Native-H1-Safe-Allow-Clientadapter prüft Producer-Bytes vor der Annahme dieses Belegs; alle übrigen Belegtypen bleiben abgewiesen. Validierung, Authentifizierung und Evidenzgates wurden nicht abgeschwächt.
+Die geschlossene Auswahlgrenze weist unbekannte Profile ab. Begrenzte Closure-Reader, Modus- und Aktionskorrelation, Konfigurationsautoritätsprüfungen sowie terminale Prozessbelege weisen unvollständige oder widersprüchliche Evidenz ab. Die Native-H1-Safe-Allow-Client-/Collector-Adapter und vier Apache-spezifische Strukturprüfungen besitzen ausdrücklich enge Geltungsbereiche; andere Belegpflichten bleiben blockiert. Validierung, Authentifizierung und Evidenzgates wurden nicht abgeschwächt.
 
 ## Dokumentation und Runtime-Evidenz
 
@@ -77,7 +92,7 @@ Klassischer MRC1-H1-Safe-Kandidat `t07mrc1h1safe20261211b` lief von 21:42:09 bis
 
 Auf PR #246 mit Head `65b4b551` scheiterte Python-Quality an einem veralteten Baseline-Eintrag für den unbenutzten Import `test_root`. Das gepinnte Ruff 0.17.4 mit verifizierter Prüfsumme und `check-unused-imports.py --update` entfernten genau diesen Eintrag. Diese Korrektur ist in Framework `3b13d4b2` enthalten; ihre historischen lokalen Prüfungen belegen keinen CI-Erfolg auf aktuellem Head.
 
-**Aktueller Integrationsstand (11.12.2026 UTC)**
+**Früherer Integrationsstand (11.12.2026 UTC)**
 
 Framework-master rückte erneut bis `c8730aaf` vor und wurde als `b82813f0` in den isolierten PR-Branch gemergt. Das generierte Inventar und Archiv wurden aus den vereinten Quellen neu erzeugt; die englischen und deutschen Change-Record-Indizes enthalten sowohl Traefik als auch Lighttpd. Inventarbindung, Archiv, Dokumentation und Staged-Diffcheck bestanden. Das vollständige Selected-Runner-Modul bestand danach 14/14 und der ausdrücklich auf das Framework gebundene Katalog 169/169 auf `b82813f0`.
 
@@ -87,16 +102,28 @@ Native-H1-Safe-Retake `t07nativeh1safe20261211g` auf Parent `b2b6b40c` und Frame
 
 Auf Parent `b2b6b40c` und Framework `b82813f0` bestand die echte Native-TLS/H2-Abnahme Safe-Baseline 8/8, Off 2/2, Strict 2/2 und sieben Safe-Response-Policy-Läufe mit je 1/1, jeweils mit äußerem Exit 0 und sauberen Engine-, Traefik- und Socket-Endzuständen. Der erste H2-Aufruf scheiterte vor Anlage der Laufwurzel, weil die externe Speicherwurzel nicht gebunden war; der korrigierte Wrapper bestand danach. Receipts sowie Abnahme- und Cleanup-Artefakte liegen unter `t07-resume-20261211/native-h2-receipts/` und `native-h2-*`. Diese H2-Läufe liegen vor der Collector-Integration und benötigen Retakes auf dem Endstand. Composite H2, CRS, der vollständige Abschlussbund, aktuelle Framework-PR-CI/SonarCloud und master-Lieferung bleiben offen. Kein Ergebnis wurde über Revisionen hinweg hochgestuft.
 
+**Zuletzt belegter Host- und Lieferkontext (11.12.2026 UTC)**
+
+MRC1-H1-Safe-Retake `t07mrc1h1safe20261211c` lief von 22:45:35 bis 23:03:21 UTC auf Parent `b2b6b40c6e34f2eee85079d8e97a059ba7c3cc75` und Framework `a3802d73b1fb45cca9c93f11d42bc306510739b4`. Äußeres und kanonisches Ergebnis endeten mit Exit 0: 6/6 PASS, kein fehlgeschlagener, blockierter, nicht ausgeführter oder nicht unterstützter Fall. Die Worktrees waren sauber, die korrigierte Go-1.27.4-Umgebung war aktiv und der abschließende Socket-Parent leer bei freigegebenem Host-Lock. Äußeres Receipt und kanonisches Ergebnis liegen unter `t07-resume-20261211/host-mrc1-safe-candidate-c/`. Spätere Framework-Änderungen verlangen einen Retake auf der endgültigen Revision.
+
+**Aktueller lokaler Integrationsstand (12.12.2026 UTC)**
+
+Parent-PR #516 ist als 4a2a7872 gemergt. Der getrennte Parent-PR #534 basiert nun auf aktuellem Parent-master mit dem Framework-Gitlink 5b17c4af; sein aktueller gepushter Head ist 88467c87. Der Parent-PR-Diff ändert den Gitlink nicht. Framework-PR #246 bleibt auf a3802d73 mit weiteren lokalen, uncommitteten Änderungen offen. Der Strict-H1-Go-Verhaltenstest gehört zum Framework-Overlay und besitzt eine explizite Source-Map- und aktive Inventarbindung.
+
+Der Classic-H1-Off-Selektor mit eigenem Katalogfall erhöhte den Katalog auf 170 Fälle. Der vollständige integrierte 430er-Framework-Retake mit echtem Traefik-3.7.17-Binary bestand nach Korrektur dreier veralteter Fixtures 430/430 ohne Skips mit Exit 0; Log `framework-integrated-next/unittest-v3.log`. Spätere Framework-Änderungen verlangen erneut die unverkleinerte Gesamtsuite. Der unabhängige Native-Upstream-/Cleanup-Adapter mit kanonischer Prozess-/Dateisystem-Artefaktübergabe bestand 92/92 gezielte Tests ohne Skips mit Exit 0; ein getrennter MRC1-H1-CRS-Requestproducer bestand 16/16 gezielte Tests ohne Skips mit Exit 0. Gepinntes Ruff/McCabe 15 und Shellsyntax bestanden für diese jüngsten Teilstände. Ein Security-Nachreview fand keinen belegten False-PASS-Fehler im neuen Upstream-/Cleanup-Adapter.
+
+Das Native-Cleanup-Bundle verlangt gebundene Client-, Collector-, Upstream-, Prozessend- und Dateisystembeobachtungen. Sein enger Adapter gilt nur für Safe-H1-Allow; Host-, Effektivkonfigurations- und Engine-Belege bleiben gesperrt. Der neue MRC1-CRS-Producer führt drei echte Requestkontrollen aus, setzt vollständige P4-CRS-Verifikation und kanonische Evidenz aber ausdrücklich auf false. Das Register enthält 458 Pflichten und 3.356 Beleginstanzen: vier Apache-Strukturzuordnungen geprüft, 454 ungelöst. Zwei Off-Katalogzuordnungen erhalten Native- und Classic-Verantwortung. Daraus folgt weder ein vollständiges Chat-07-Bundle-PASS noch eine Behauptung NOT_EXECUTED=0.
+
+Die Source-Digests des aktiven Inventars und das generierte Archiv wurden für den aktuellen lokalen Code aktualisiert. Prüfungen auf der endgültigen sauberen Framework-Revision fehlen noch. Parent-PR #534 hat erste CI-/Cloudanalysen auf früheren Heads; für den aktuellen Head 88467c87 läuft neue CI. Beide produktiven Parent-Builder bestanden auf diesem sauberen Head mit 63 Engine- und 67 forwardAuth-Compile-/Linkbefehlen; ihre Logs/Receipts sind nur Build- und keine Runtime-Ladebelege.
+
 ## Nicht ausgeführte Prüfungen
 
-Framework-PR #246 hatte auf `87d2940d` 8/8 erfolgreiche PR-Workflows. SonarCloud meldete Quality Gate OK, aber fünf neue OPEN/CONFIRMED-Issues in Closure-Code/Tests und null Hotspots. Die Korrekturen benötigen eine neue Analyse auf dem integrierten Head. Parent-PR #516 hatte auf `b2b6b40c` bei dieser Aktualisierung 21/22 erfolgreiche PR-Workflows; das Hauptprojekt hatte Quality Gate OK, null neue OPEN/CONFIRMED-Issues und null Hotspots. Die Native-Zielanalyse lief noch. Historische Head-Ergebnisse gelten nicht für spätere Revisionen.
-
-Native- und MRC1-Retakes auf dem Endstand, übrige Hostprofile, vollständige Abschlussvalidierung, aktuelle Cloud-Nullbefunde und master-Lieferung bleiben offen. Das vollständige Abschlussregister enthält 456 ungelöste Pflichten und 3.342 erforderliche Beleginstanzen über 14 Belegtypen. Ein enger Clientbeleg-Adapter ist verfügbar; alle Zuordnungen bleiben ungelöst und das vollständige Abschlussergebnis bleibt blockiert.
+Eine vollständige Framework-Suite nach den letzten Adapter-/CRS-Ergänzungen, Native-/MRC1-H1- und H2-Off-/Safe-/Strict-/CRS-/Composite-Hostretakes auf sauberen finalen Heads, ein vollständiger Abschlussbund ohne unausgeführte Pflichten, Framework-/Parent-CI und Cloud-Nullbefunde auf exakten Heads, die geordneten Framework-/Parent-/Gitlink-Merges und master-Prüfungen stehen noch aus. Die frühere Framework-PR-#246-Cloudanalyse auf a3802d73 hatte Quality Gate OK und null Hotspots, aber drei neue OPEN-S3776-Issues; die geänderte Quelle wurde noch nicht neu analysiert. Eine frühere Parent-PR-#534-Cloudanalyse auf bc1a7186 hatte Quality Gate ERROR und 18 neue offene/bestätigte Issues; lokale Korrekturen warten auf ein neues Ergebnis auf aktuellem Head.
 
 ## Einschränkungen und Restrisiko
 
-Kandidat f ist ein erfolgreicher Native-H1-Safe-Hostbeleg für seine protokollierten Revisionen. Er deckt die vollständige H1/H2-, Modus-, CRS-, Wire-, Peer-, Folgeanfrage- und Cleanup-Matrix nicht ab. Ein Parent-Release mit dieser Framework-Änderung benötigt den separaten vorgeschriebenen Submodul-Update-Workflow. Die Merge-Bedingungen bleiben bis zum Bestehen aller Tests und Cloud-Anforderungen auf aktuellem Head unerfüllt.
+Erfolgreiche historische Native-H1-Safe-, MRC1-H1-Safe- und Native-TLS/H2-Receipts gelten nur für ihre aufgezeichneten Revisionen. Native- und Classic-CRS-Requestkontrollen belegen noch kein vollständiges P4-CRS-Verhalten. Ein Parent-Release mit dieser Framework-Änderung benötigt den separaten vorgeschriebenen Submodul-Update-Workflow. Die Mergebedingungen bleiben bis zu vollständigen Tests und aktuellen Cloud-Anforderungen unerfüllt.
 
 ## Finaler Diff- und Review-Status
 
-Quellen, generierte Dateien und dieses EN/DE-Record-Paar benötigen die abschließende integrierte Diff-, Secrets-, Dokumentations- und CI-Prüfung, die in der Aufgabenübergabe festgehalten wird. Dieser Record behauptet keinen vollständigen Chat07-Abschluss.
+Quellen, generierte Dateien und dieses EN/DE-Record-Paar benötigen abschließende integrierte Diff-, Secrets-, Dokumentations- und CI-Prüfung. Dieser Record behauptet keinen vollständigen Chat-07-Abschluss.

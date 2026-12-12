@@ -171,6 +171,46 @@ class ApacheH1SelectionTest(unittest.TestCase):
         self.assertIn("phase4_deny_after_commit_log_only|phase4_deny_after_commit_log_only_safe", harness)
 
 
+class TraefikMRC1OffSelectionTest(unittest.TestCase):
+    profile = "traefik_mrc1_h1_off_v1"
+
+    def test_off_selection_has_own_p4_obligation_and_preserves_safe(self):
+        catalog = no_crs.load_catalog()
+        selected = no_crs.selected_catalog_cases(catalog, "no_crs_baseline", self.profile)
+        ids = {row["case_id"] for row in selected}
+        self.assertEqual(len(selected), 6)
+        self.assertIn("traefik_phase4_off_log_only", ids)
+        self.assertNotIn("phase4_deny_after_commit_log_only_safe", ids)
+        safe = no_crs.selected_catalog_cases(catalog, "no_crs_baseline", "traefik_mrc1_h1_v1")
+        self.assertIn("phase4_deny_after_commit_log_only_safe", {row["case_id"] for row in safe})
+        self.assertNotIn("traefik_phase4_off_log_only", {row["case_id"] for row in safe})
+        self.assertFalse(no_crs.late_intervention_verified(ids, ["late_intervention"], self.profile))
+
+    def test_off_selection_requires_exact_host_and_h1_contract(self):
+        no_crs.validate_named_selection(self.profile, "traefik", "no_crs_baseline", "full_lifecycle", "http1")
+        no_crs.validate_selection_host_profile(self.profile, "classic-mrc1-response-observer")
+        for connector, stage, artifacts, protocol in (
+            ("nginx", "no_crs_baseline", "full_lifecycle", "http1"),
+            ("traefik", "minimal_runtime_smoke", "full_lifecycle", "http1"),
+            ("traefik", "no_crs_baseline", "generic", "http1"),
+            ("traefik", "no_crs_baseline", "full_lifecycle", "h2"),
+        ):
+            with self.subTest(connector=connector, stage=stage, artifacts=artifacts, protocol=protocol):
+                with self.assertRaises(no_crs.ContractError):
+                    no_crs.validate_named_selection(self.profile, connector, stage, artifacts, protocol)
+        with self.assertRaises(no_crs.ContractError):
+            no_crs.validate_selection_host_profile(self.profile, "native-middleware")
+
+    def test_off_catalog_event_cannot_be_substituted_by_safe(self):
+        event = {"requested_action": "deny", "actual_action": "log_only",
+                 "late_intervention": True, "late_intervention_mode": "off"}
+        self.assertTrue(no_crs.phase4_action_outcome_matches(event, "traefik_late_intervention_log_only_off"))
+        for mode in ("safe", "strict", None):
+            with self.subTest(mode=mode):
+                self.assertFalse(no_crs.phase4_action_outcome_matches(
+                    {**event, "late_intervention_mode": mode}, "traefik_late_intervention_log_only_off"))
+
+
 class TraefikH1LateInterventionTest(unittest.TestCase):
     def test_named_profiles_require_safe_pass_and_verified_capability(self) -> None:
         safe = {"phase4_deny_after_commit_log_only_safe"}

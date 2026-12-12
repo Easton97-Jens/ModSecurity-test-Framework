@@ -3328,8 +3328,8 @@
       "mode": "safe",
       "downstream_protocol": "http1",
       "fixture_variant": "no-crs",
-      "mapping_state": "unresolved",
-      "producer_case_id": null,
+      "mapping_state": "reviewed",
+      "producer_case_id": "apache_phase4_off_sentinel",
       "required_proofs": [
         "host",
         "client",
@@ -3350,8 +3350,8 @@
       "mode": "safe",
       "downstream_protocol": "http1",
       "fixture_variant": "no-crs",
-      "mapping_state": "unresolved",
-      "producer_case_id": null,
+      "mapping_state": "reviewed",
+      "producer_case_id": "apache_phase4_off_sentinel",
       "required_proofs": [
         "host",
         "client",
@@ -3372,8 +3372,8 @@
       "mode": "safe",
       "downstream_protocol": "http1",
       "fixture_variant": "no-crs",
-      "mapping_state": "unresolved",
-      "producer_case_id": null,
+      "mapping_state": "reviewed",
+      "producer_case_id": "apache_phase4_off_deny",
       "required_proofs": [
         "host",
         "client",
@@ -3394,8 +3394,8 @@
       "mode": "safe",
       "downstream_protocol": "http1",
       "fixture_variant": "no-crs",
-      "mapping_state": "unresolved",
-      "producer_case_id": null,
+      "mapping_state": "reviewed",
+      "producer_case_id": "apache_phase4_off_deny",
       "required_proofs": [
         "host",
         "client",
@@ -10045,6 +10045,50 @@
       ],
       "structural_condition": null,
       "source_catalog_case_id": "traefik_phase4_allow_sentinel"
+    },
+    {
+      "obligation_id": "catalog:traefik_phase4_off_log_only",
+      "logical_profile": "traefik-native-uds",
+      "implementation_variant": "native-uds",
+      "evidence_layer": "catalog-host",
+      "mode": "off",
+      "downstream_protocol": "http1",
+      "fixture_variant": "no-crs",
+      "mapping_state": "unresolved",
+      "producer_case_id": null,
+      "required_proofs": [
+        "host",
+        "client",
+        "upstream",
+        "collector",
+        "cleanup",
+        "effective_config",
+        "engine"
+      ],
+      "structural_condition": null,
+      "source_catalog_case_id": "traefik_phase4_off_log_only"
+    },
+    {
+      "obligation_id": "catalog:traefik_phase4_off_log_only",
+      "logical_profile": "traefik-forwardauth",
+      "implementation_variant": "classic-mrc1-response-observer",
+      "evidence_layer": "catalog-host",
+      "mode": "off",
+      "downstream_protocol": "http1",
+      "fixture_variant": "no-crs",
+      "mapping_state": "unresolved",
+      "producer_case_id": null,
+      "required_proofs": [
+        "host",
+        "client",
+        "upstream",
+        "collector",
+        "cleanup",
+        "effective_config",
+        "engine"
+      ],
+      "structural_condition": null,
+      "source_catalog_case_id": "traefik_phase4_off_log_only"
     }
   ],
   "catalog_scope_exclusions": [

@@ -107,7 +107,10 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             patched["cleanup_staged_runtime_workspaces"].return_value = True
             setup.upstream_thread.is_alive.return_value = False
             self.assertEqual(runner.run(), 1)
-        payload = patched["write_json"].call_args.args[1]
+        result_writes = [call for call in patched["write_json"].call_args_list
+                         if call.args[0] == artifacts.result_path]
+        self.assertEqual(len(result_writes), 1)
+        payload = result_writes[0].args[1]
         self.assertEqual(payload["status"], "FAIL")
         self.assertFalse(payload["production_ready"])
         self.assertTrue(payload["processes_stopped"])
@@ -140,10 +143,12 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     stage_native_runtime=mock.DEFAULT, start_native_runtime_setup=mock.DEFAULT,
                     run_native_requests=mock.DEFAULT, observe_live_native_host=mock.DEFAULT,
                     native_hostruntime_lifecycle=mock.DEFAULT, stop_native_processes=mock.DEFAULT,
+                    capture_native_cleanup_allocation=mock.DEFAULT,
                     finalize_native_host_observations=mock.DEFAULT,
                     remove_private_engine_socket_dir=mock.DEFAULT,
                     cleanup_staged_runtime_workspaces=mock.DEFAULT,
                     write_native_success=mock.DEFAULT, write_native_failure=mock.DEFAULT,
+                    write_json=mock.DEFAULT,
                 ) as patched, mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
                     runner.sys, "stderr", io.StringIO()
                 ):
@@ -158,6 +163,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                         calls.append("cleanup") or workspace_ok)
                     patched["write_native_success"].side_effect = lambda *_: calls.append("success")
                     result = runner.run()
+                patched["capture_native_cleanup_allocation"].assert_called_once_with(
+                    inputs, setup, mock.ANY)
                 setup.upstream_thread.join.assert_called_once_with(timeout=3)
                 if upstream_alive or not socket_ok or not workspace_ok:
                     self.assertEqual(result, 1)
@@ -172,7 +179,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     patched["write_native_failure"].assert_not_called()
 
     def test_cleanup_exceptions_attempt_all_later_actions_and_write_failure(self) -> None:
-        for failing in ("shutdown", "server_close", "join", "socket", "workspace"):
+        for failing in ("terminal_artifact", "shutdown", "server_close", "join", "socket", "workspace"):
             with self.subTest(failing=failing):
                 setup = SimpleNamespace(upstream=mock.Mock(), upstream_thread=mock.Mock(),
                                         engine_socket_dir=object())
@@ -188,6 +195,7 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     remove_private_engine_socket_dir=mock.DEFAULT,
                     cleanup_staged_runtime_workspaces=mock.DEFAULT,
                     write_native_success=mock.DEFAULT, write_native_failure=mock.DEFAULT,
+                    write_json=mock.DEFAULT,
                 ) as patched, mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
                     runner.sys, "stderr", io.StringIO()
                 ):
@@ -198,7 +206,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                     patched["stop_native_processes"].return_value = (True, True)
                     patched["remove_private_engine_socket_dir"].return_value = True
                     patched["cleanup_staged_runtime_workspaces"].return_value = True
-                    actions = {"shutdown": setup.upstream.shutdown,
+                    actions = {"terminal_artifact": patched["write_json"],
+                               "shutdown": setup.upstream.shutdown,
                                "server_close": setup.upstream.server_close,
                                "join": setup.upstream_thread.join,
                                "socket": patched["remove_private_engine_socket_dir"],
@@ -213,31 +222,45 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
 
     def test_native_process_stop_exception_does_not_skip_other_process(self) -> None:
         host, engine = object(), object()
-        processes = runner.NativeProcesses(traefik=host, engine=engine)
-        with mock.patch.object(runner, "stop_process", side_effect=[OSError("stop failed"), True]) as stop:
+        host_start, engine_start = {"pid": 11}, {"pid": 12}
+        processes = runner.NativeProcesses(traefik=host, engine=engine,
+                                          starts={"traefik": host_start, "engine": engine_start})
+        engine_terminal = {"verified": True, "wait_completed": True, "returncode": 0}
+        with mock.patch.object(runner, "stop_process",
+                               side_effect=[OSError("stop failed"), engine_terminal]) as stop:
             self.assertEqual(runner.stop_native_processes(processes), (False, True))
-        self.assertEqual(stop.call_args_list, [mock.call(host), mock.call(engine)])
+        self.assertEqual(stop.call_args_list,
+                         [mock.call(host, host_start), mock.call(engine, engine_start)])
         self.assertIs(processes.traefik, host)
         self.assertIsNone(processes.engine)
+        self.assertIs(processes.terminals["engine"], engine_terminal)
+        self.assertFalse(processes.terminals["traefik"]["verified"])
+        self.assertNotIn("stop failed", json.dumps(processes.terminals))
 
     def test_partial_setup_cleanup_continues_after_shutdown_exception(self) -> None:
         upstream, thread = mock.Mock(), mock.Mock()
+        receipts = mock.Mock(spec=runner.NativeUpstreamReceipts)
         thread.ident = 123
         thread.is_alive.return_value = False
         upstream.shutdown.side_effect = OSError("injected shutdown failure")
-        inputs = SimpleNamespace(engine_socket_parent=object(), module_name="module", rules_file=Path("rules"))
+        inputs = SimpleNamespace(engine_socket_parent=object(), module_name="module", rules_file=Path("rules"),
+                                 run_id="fixture-setup-failure")
         artifacts = SimpleNamespace(static_config=Path("static"), dynamic_config=Path("dynamic"),
-                                    engine_config=Path("engine"), event_path=Path("events"))
+                                    engine_config=Path("engine"), event_path=Path("events"),
+                                    result_path=Path("/unused/result.json"))
         with mock.patch.multiple(
             runner, create_private_engine_socket_dir=mock.DEFAULT, free_port=mock.DEFAULT,
             write_static_config=mock.DEFAULT, write_dynamic_config=mock.DEFAULT,
             write_engine_config=mock.DEFAULT, NativeRuntimeSetup=mock.DEFAULT,
+            NativeUpstreamReceipts=mock.DEFAULT, ReceiptThreadingHTTPServer=mock.DEFAULT,
             remove_private_engine_socket_dir=mock.DEFAULT,
-        ) as patched, mock.patch.object(runner.http.server, "ThreadingHTTPServer", return_value=upstream), \
-                mock.patch.object(runner.threading, "Thread", return_value=thread), \
-                mock.patch.dict(os.environ, {}, clear=True):
+        ) as patched, mock.patch.object(runner.threading, "Thread", return_value=thread), \
+                mock.patch.dict(os.environ, {"CONNECTOR_REVISION": "a" * 40,
+                                            "FRAMEWORK_REVISION": "b" * 40}, clear=True):
             child = SimpleNamespace(path=Path("private-socket"))
             patched["create_private_engine_socket_dir"].return_value = child
+            patched["NativeUpstreamReceipts"].return_value = receipts
+            patched["ReceiptThreadingHTTPServer"].return_value = upstream
             patched["NativeRuntimeSetup"].side_effect = RuntimeError("setup receipt failed")
             patched["remove_private_engine_socket_dir"].return_value = True
             with self.assertRaisesRegex(RuntimeError, "safe cleanup was refused"):
@@ -245,6 +268,9 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         upstream.shutdown.assert_called_once_with()
         upstream.server_close.assert_called_once_with()
         thread.join.assert_called_once_with(timeout=3)
+        receipts.abort.assert_called_once_with()
+        patched["NativeUpstreamReceipts"].assert_called_once_with(
+            artifacts.result_path.parent, inputs.run_id, "a" * 40, "b" * 40)
         patched["remove_private_engine_socket_dir"].assert_called_once_with(child, inputs.engine_socket_parent)
 
     def test_setup_failure_records_failure_before_returning(self) -> None:
@@ -268,10 +294,26 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                        "FULL_LIFECYCLE_HOST_PROFILE": "native-middleware",
                        "NO_CRS_ARTIFACT_PROFILE": "full_lifecycle"}
         with tempfile.TemporaryDirectory() as temporary:
-            config = Path(temporary) / "effective.conf"
-            config.write_text("verified config")
-            inputs = SimpleNamespace(run_id="native-current")
-            artifacts = SimpleNamespace(static_config=config, dynamic_config=config, engine_config=config)
+            root = Path(temporary)
+            config_root = root / "effective-config"
+            config_root.mkdir()
+            (root / "logs").mkdir()
+            inputs = SimpleNamespace(run_id="native-current", runtime_root=root,
+                                     module_name="example.test/native_middleware")
+            artifacts = SimpleNamespace(
+                static_config=config_root / runner.config_snapshot.FILES["static"],
+                dynamic_config=config_root / runner.config_snapshot.FILES["dynamic"],
+                engine_config=config_root / runner.config_snapshot.FILES["engine"],
+                event_path=root / "logs/events.jsonl",
+            )
+            setup = SimpleNamespace(traefik_port=18080, upstream_port=18081,
+                                    engine_socket=root / "engine.sock")
+            with mock.patch.dict(os.environ, environment, clear=True):
+                context = runner.native_config_context(inputs, artifacts, setup)
+                for role, text in runner.config_snapshot.rendered_configs(context).items():
+                    Path(context["paths"][role]).write_text(text, encoding="utf-8")
+                snapshot = runner.capture_native_config_snapshot(inputs, artifacts, setup)
+                runner.verify_native_config_snapshot(inputs, artifacts, setup, snapshot)
             process = SimpleNamespace(poll=lambda: None, pid=123)
             processes = runner.NativeProcesses(traefik=process, engine=process, readiness_verified=True)
             observation = SimpleNamespace(plugin_loaded=True, upstream_requests=3,
@@ -282,6 +324,12 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             self.assertEqual(receipt["framework_revision"], "b" * 40)
             self.assertEqual(receipt["host_profile"], "native-middleware")
             self.assertEqual(receipt["selection_profile"], "traefik_native_h1_v1")
+            snapshot_path = root / runner.config_snapshot.LEAF
+            config_receipt = receipt["config"]["native_config_snapshot"]
+            self.assertEqual(config_receipt["path"], str(snapshot_path))
+            self.assertEqual(config_receipt["sha256"],
+                             runner.hashlib.sha256(snapshot_path.read_bytes()).hexdigest())
+            self.assertFalse(snapshot["config_loaded_attested"])
             self.assertFalse(receipt["evidence"]["cleanup_verified"])
             self.assertFalse(receipt["evidence"]["result_verified"])
             for key, value in (("NO_CRS_RUN_ID", "foreign-run"),
@@ -791,7 +839,16 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         self.assertNotIn('"rule_evaluation": "not_wired"', source)
         self.assertIn('"capability_promotion": "not_permitted"', source)
         self.assertIn('"integration_mode": "native-traefik-middleware"', source)
-        self.assertIn('rule: "PathPrefix(`/`)"', source)
+        self.assertIn("config_snapshot.render_dynamic(", source)
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.dict(
+            os.environ, {}, clear=True
+        ):
+            dynamic = Path(temporary) / "dynamic.yaml"
+            engine_socket = Path(temporary) / "engine.sock"
+            runner.write_dynamic_config(dynamic, 18081, engine_socket)
+            rendered = dynamic.read_text(encoding="utf-8")
+        self.assertEqual(rendered, runner.config_snapshot.render_dynamic(18081, engine_socket, "safe"))
+        self.assertIn('rule: "PathPrefix(`/`)"', rendered)
 
     def test_native_host_runner_uses_a_short_private_uds_root(self) -> None:
         source = RUNNER_PATH.read_text(encoding="utf-8")
@@ -1507,7 +1564,9 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 event_path=logs / "events.jsonl",
                 static_config=root / "traefik.yaml",
             )
-            setup = SimpleNamespace(engine_socket=root / "engine.sock", traefik_port=18443)
+            receipts = mock.Mock(spec=runner.NativeUpstreamReceipts)
+            setup = SimpleNamespace(engine_socket=root / "engine.sock", traefik_port=18443,
+                                    state=runner.UpstreamState(upstream_receipts=receipts))
             processes = runner.NativeProcesses()
             live_process = SimpleNamespace(poll=lambda: None, returncode=None)
             observed_headers: dict[str, dict[str, str] | None] = {}
@@ -1527,12 +1586,20 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 runner, "wait_for_socket"
             ), mock.patch.object(runner, "wait_for_port"), mock.patch.object(
                 runner.subprocess, "Popen", side_effect=(live_process, live_process)
-            ), mock.patch.object(runner, "request_through_traefik", side_effect=request):
+            ), mock.patch.object(runner, "native_process_start",
+                                 return_value={"pid": 101, "process_identity": {"start_ticks": 42}}), \
+                    mock.patch.object(runner, "native_loaded_file_binding", return_value={"fixture": True}), \
+                    mock.patch.object(runner, "record_native_loaded_processes"), \
+                    mock.patch.object(runner, "request_through_traefik", side_effect=request):
                 results = runner.run_crs_requests(inputs, artifacts, setup, processes)
 
             self.assertEqual(results.allow_status, 200)
             self.assertEqual(results.block_status, 403)
             self.assertEqual(results.bypass_status, 403)
+            self.assertEqual(receipts.register.call_args_list, [
+                mock.call(results.request_ids.allow, "crs_allow", True),
+                mock.call(results.request_ids.block, "crs_sqli", False),
+                mock.call(results.request_ids.bypass, "crs_bypass", False)])
             for request_id in (
                 results.request_ids.allow,
                 results.request_ids.block,
@@ -1562,6 +1629,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
             processes = runner.NativeProcesses()
             engine_process = object()
             traefik_process = object()
+            engine_start = {"pid": 101, "process_identity": {"start_ticks": 42}}
+            traefik_start = {"pid": 102, "process_identity": {"start_ticks": 43}}
 
             with mock.patch.object(
                 runner, "build_engine_service", return_value=root / "engine"
@@ -1569,7 +1638,11 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 runner, "wait_for_port"
             ) as wait_for_port, mock.patch.object(
                 runner.subprocess, "Popen", side_effect=(engine_process, traefik_process)
-            ) as popen:
+            ) as popen, mock.patch.object(
+                runner, "native_process_start", side_effect=(engine_start, traefik_start)
+            ) as process_start, mock.patch.object(
+                runner, "native_loaded_file_binding", return_value={"fixture": True}
+            ), mock.patch.object(runner, "record_native_loaded_processes") as loaded:
                 with runner.running_traefik_host(
                     inputs,
                     artifacts,
@@ -1585,7 +1658,11 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 setup.engine_socket, engine_process, "persistent test engine"
             )
             wait_for_port.assert_called_once_with(setup.traefik_port, traefik_process, "test Traefik host")
+            self.assertEqual(process_start.call_args_list,
+                             [mock.call(engine_process), mock.call(traefik_process)])
+            self.assertEqual(processes.starts, {"engine": engine_start, "traefik": traefik_start})
             self.assertEqual(popen.call_count, 2)
+            self.assertEqual([call.args[-1] for call in loaded.call_args_list], ["ready", "before_shutdown"])
             self.assertEqual(popen.call_args_list[0].kwargs["cwd"], root)
             self.assertEqual(
                 popen.call_args_list[1].args[0], [str(inputs.binary), f"--configFile={artifacts.static_config}"]

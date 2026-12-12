@@ -13,6 +13,36 @@ CONSUMER = source_path('ci/runtime/lifecycle/consume-no-crs-selected-cases.sh', 
 
 
 class NoCrsSelectedRunnerWiringTest(unittest.TestCase):
+    def test_mrc1_off_admission_reaches_both_outer_entrypoints_without_a_host(self):
+        for leaf in ("run-no-crs-baseline.sh", "run-connector-stage.sh"):
+            entrypoint = test_root() / "connector_suite/modsecurity_connector_ci/runtime/lifecycle" / leaf
+            with self.subTest(entrypoint=leaf), tempfile.TemporaryDirectory() as temporary:
+                environment = os.environ.copy()
+                environment.update({
+                    "TEST_ROOT": temporary, "CONNECTOR_ROOT": str(ROOT),
+                    "NO_CRS_RUN_ID": "off-admission-unit",
+                    "NO_CRS_SELECTION_PROFILE": "traefik_mrc1_h1_off_v1",
+                    "NO_CRS_ARTIFACT_PROFILE": "full_lifecycle",
+                    "FULL_LIFECYCLE_HOST_PROFILE": "classic-mrc1-response-observer",
+                    "FULL_LIFECYCLE_EXECUTED_TARGET": "full-lifecycle-traefik-mrc1-off",
+                    "TRAEFIK_MRC1_PHASE4_MODE": "off",
+                    "FIVE_CONNECTOR_PROFILE": "",
+                })
+                admitted = subprocess.run(["sh", str(entrypoint), "traefik", "no_crs_baseline"],
+                    env=environment, text=True, capture_output=True, check=False)
+                self.assertNotEqual(admitted.returncode, 0)
+                self.assertNotIn("unknown NoCRS selection profile", admitted.stderr)
+                self.assertNotIn("profile/target mismatch", admitted.stderr)
+                self.assertNotIn("MRC1 Off selection requires", admitted.stderr)
+                self.assertIn("missing", admitted.stderr)
+                for field, value in (("TRAEFIK_MRC1_PHASE4_MODE", "safe"),
+                                     ("FULL_LIFECYCLE_HOST_PROFILE", "native-middleware"),
+                                     ("NO_CRS_ARTIFACT_PROFILE", "generic")):
+                    rejected = subprocess.run(["sh", str(entrypoint), "traefik", "no_crs_baseline"],
+                        env={**environment, field: value}, text=True, capture_output=True, check=False)
+                    self.assertEqual(rejected.returncode, 2)
+                    self.assertIn("MRC1 Off selection requires", rejected.stderr)
+
     def consume(self, connector: str, selected_cases: str) -> subprocess.CompletedProcess[str]:
         environment = os.environ.copy()
         environment["NO_CRS_SELECTED_CASES"] = selected_cases

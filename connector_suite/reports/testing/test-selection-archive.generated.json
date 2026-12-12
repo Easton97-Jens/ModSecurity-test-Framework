@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0581d6cb21611bd3e4e3ff3314c0b6e9406454a6772bfc643618eef16b93d80f",
+  "inventory_sha256": "7b5b7c8a8c05b3d1c4ce7e3d298ca99654be5a003542ebce6287995d1541c592",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9355,
+  "on_demand_definition_count": 9479,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2665,6 +2665,21 @@
       ],
       "source": "connectors/traefik/native_middleware/middleware_test.go",
       "source_sha256": "265b0602d8011f5a204a79e5529fd7d40cd8148534e54a6bf5bbd6a050d4eeb9"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/traefik/native_middleware/strict_h1_test.go",
+      "on_demand_definitions": [
+        "TestStrictH1ConfirmationRequiresExecutedClose",
+        "TestStrictH1AbortACKClosesIncompleteLifecycleWithCancelledRequest",
+        "TestStrictH1AbortACKRejectsForeignServerResult",
+        "TestAbortResultCannotBecomeOrdinaryEngineDecision",
+        "TestStrictH1ActualServerClosesWithoutChunkTerminator",
+        "TestLogOnlyOutcomeRejectsUnrequestedAbortACK",
+        "TestStrictACKRejectsCommonResponseHeadersWirePhase"
+      ],
+      "source": "connectors/traefik/native_middleware/strict_h1_test.go",
+      "source_sha256": "82738e10996ae760b23b132bcb74643784ed0e9805c521b1989fa1ab71429cf5"
     },
     {
       "contains_selected_definitions": [],
@@ -10259,11 +10274,12 @@
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_first_byte_outer_expansions_child_environment_exit_and_parent_scope",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_apache_batch_controls_are_bound_to_the_canonical_raw_run",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_haproxy_first_byte_stage_output_is_admitted_and_copied",
+        "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_native_snapshot_handoff_keeps_fixed_literal_path_and_success_scope",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_post_snapshot_live_cache_reassertion_without_unused_export",
         "modsecurity_connector_tests.test_no_crs_baseline_shell_environment.BaselineShellEnvironmentTests.test_baseline_has_no_shellcheck_warnings"
       ],
       "source": "tests/test_no_crs_baseline_shell_environment.py",
-      "source_sha256": "6c3f768c5eeed3849b7ef8521c3e356c2452d0cf31932e3c67e77b870273867f"
+      "source_sha256": "73e12605c79a2993128c4c1f29d67be84fb99bbb66ced377bc25c8a42ee12082"
     },
     {
       "contains_selected_definitions": [],
@@ -10304,6 +10320,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_no_crs_selected_runner_wiring.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_mrc1_off_admission_reaches_both_outer_entrypoints_without_a_host",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_consumer_requires_the_capability_selected_core_cases",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_consumer_receipt_does_not_claim_unrun_selected_cases_passed",
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_consumer_accepts_the_canonical_full_lifecycle_namespace",
@@ -10320,7 +10337,7 @@
         "modsecurity_connector_tests.test_no_crs_selected_runner_wiring.NoCrsSelectedRunnerWiringTest.test_lighttpd_runner_uses_the_checkout_root_and_haproxy_preserves_status"
       ],
       "source": "tests/test_no_crs_selected_runner_wiring.py",
-      "source_sha256": "867cf1108e9f06746ff5d9a7b2a0c49c1b79352e8d6b4276f3df9f26fe034485"
+      "source_sha256": "2a0e8153edd46ccdf8419c957f7e09488005ad65cdd79d8645c34ac969ebed17"
     },
     {
       "contains_selected_definitions": [],
@@ -12046,22 +12063,33 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_stage_traefik_runtime_artifacts.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_generated_native_snapshot_preserves_exact_bytes_after_source_cleanup",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_snapshot_rejects_missing_symlink_oversize_or_foreign_artifacts",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_config_template_rejects_credentials_payload_and_mutation_with_rebound_hash",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_snapshot_capture_rejects_modified_source_bytes_and_unsafe_paths",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_producer_captures_before_spawn_and_rejects_later_config_changes",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_moves_only_fixed_regular_outputs_into_raw_run",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_observations_relocate_only_fixed_references",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_sentinel_artifacts_relocate_with_hashes_and_real_event_join",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_mrc1_sentinel_relocation_preserves_classic_adapter_identity",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_foreign_observation_event_reference_fails_closed",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_event_failure_after_result_move_fails_closed_before_collection",
-        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_absence_stays_absence_and_symlink_sources_fail_closed"
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_absence_stays_absence_and_symlink_sources_fail_closed",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageNativeCleanupArtifactsTest.test_fixed_cleanup_bytes_retain_failure_and_partial_proof_semantics",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageNativeCleanupArtifactsTest.test_fixed_cleanup_symlinks_are_rejected",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageNativeUpstreamArtifactsTest.test_fixed_upstream_bytes_are_retained_without_claim_changes",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageNativeUpstreamArtifactsTest.test_fixed_upstream_source_symlinks_are_rejected"
       ],
       "source": "tests/test_stage_traefik_runtime_artifacts.py",
-      "source_sha256": "8dbc55559c3edb22d07a1b7d038702abfa637b0ffc24ae476d696f889e3b1331"
+      "source_sha256": "527944be1fc313167a4188e8097c35f9b7e307b6b4b66d884573dc2d622c642c"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_canonical_collection.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikCanonicalCollectionTest.test_typed_rows_and_structured_events_pass_both_selected_h1_profiles",
+        "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikCanonicalCollectionTest.test_off_collection_uses_own_case_and_rejects_safe_event",
+        "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikCanonicalCollectionTest.test_mrc1_off_ledger_rejects_safe_or_missing_mode_binding",
         "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikCanonicalCollectionTest.test_missing_or_misattributed_p4_event_cannot_pass_selected_h1",
         "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikSentinelProofTest.test_native_allow_audit_join_preserves_distinct_native_events",
         "modsecurity_connector_tests.test_traefik_canonical_collection.TraefikSentinelProofTest.test_missing_stale_ambiguous_and_incomplete_proofs_are_rejected",
@@ -12069,7 +12097,7 @@
         "modsecurity_connector_tests.test_traefik_canonical_collection.MRC1SentinelProofTest.test_controlled_upstream_digest_cannot_be_substituted"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_canonical_collection.py",
-      "source_sha256": "374589ac3e8c5c3bdcda6c00a10695ba1a2ad91b59baa4658d248db1cac97917"
+      "source_sha256": "b8a837413528acf197535e6d965aaf71abe65fdf47b1dda0aa16eb0302bcc5e0"
     },
     {
       "contains_selected_definitions": [],
@@ -12631,6 +12659,8 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_canonical.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_explicit_context_and_selected_request_are_preserved",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_off_context_binds_selector_and_observation_without_safe_relabel",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_off_sentinel_wire_requires_explicit_matching_mode",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_missing_identity_and_reused_output_fail_closed",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_default_diagnostic_emits_no_canonical_context",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CanonicalTests.test_explicit_mrc1_profile_and_dispatch_keep_classic_identity",
@@ -12640,6 +12670,7 @@
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_final_sentinel_capture_failure_cannot_promote_producer",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1SentinelProducerTests.test_stopped_writer_unterminated_event_tail_cannot_promote_producer",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_completed_lifecycle_preserves_observed_identity_and_cleanup",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_off_lifecycle_is_bound_to_off_selector_in_shared_contract",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_real_canonical_selection_satisfies_shared_collector_contract",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_failed_cleanup_cannot_publish_a_verified_result",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_missing_pin_sentinel_or_first_byte_cannot_verify_result",
@@ -12648,10 +12679,34 @@
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1HostruntimeEvidenceTests.test_unselected_partial_diagnostic_emits_no_hostruntime_claim",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CleanupFailureTests.test_each_teardown_exception_preserves_later_cleanup_and_failure",
         "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CleanupFailureTests.test_post_cleanup_finalization_exception_still_writes_failed_receipt",
-        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CleanupFailureTests.test_hash_read_failure_after_upstream_start_writes_failed_receipt"
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1CleanupFailureTests.test_hash_read_failure_after_upstream_start_writes_failed_receipt",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1StrictAdmissionTests.test_strict_admission_context_cannot_select_host_or_safe_run",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1StrictAdmissionTests.test_admission_checks_require_exact_profile_rejection_and_success_control",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1StrictAdmissionTests.test_admission_config_changes_only_one_explicit_mode",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1StrictAdmissionTests.test_strict_admission_runs_differential_checks_without_starting_host",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1StrictAdmissionTests.test_admission_check_rejects_mismatched_or_duplicate_mode_before_execution",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_product_whitespace_aliases_and_duplicate_assignments_fail_closed",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_concrete_config_binds_one_rules_file_and_event_sink",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_off_rule_overlay_refuses_rebound_or_aliased_configuration",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_off_p4_outcome_rejects_safe_late_mode_after_serialization",
+        "modsecurity_connector_tests.test_traefik_mrc1_canonical.MRC1ConfigAuthorityTests.test_off_p4_outcome_rejects_later_conflicting_and_duplicate_actions"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_canonical.py",
-      "source_sha256": "a320aa5a3550810eed5a9cc89c735d7a274585187e2b79169f917511ddd131a7"
+      "source_sha256": "210269672cd6762fe5017c85601cb600b0ff20d5a95239763a09aa8c7a3980eb"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_mrc1_crs.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_exact_context_and_exclusive_safe_selection",
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_prepared_identity_requires_explicit_roots",
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_actual_loopback_allow_probe_and_block_leak_rejection",
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_correlated_trigger_and_intervention_are_distinct",
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_missing_foreign_duplicate_or_wrong_interventions_fail",
+        "modsecurity_connector_tests.test_traefik_mrc1_crs.Mrc1CrsTests.test_wrong_trigger_or_unterminated_event_is_rejected"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_mrc1_crs.py",
+      "source_sha256": "9a3f7eafdcbdb114a02c8d3729f6b70ad1e81f66f8e4928f73e140febaf4dc0a"
     },
     {
       "contains_selected_definitions": [],
@@ -12766,6 +12821,23 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_actual_child_executable_and_mapped_library_are_observed",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_actual_child_dead_or_foreign_process_identity_fails",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_foreign_executable_or_modified_library_fails",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_missing_foreign_deleted_and_ambiguous_mappings_fail",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_mapping_receipt_retains_kernel_and_file_devices_separately",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_library_disappearance_and_unreadable_maps_fail",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_process_identity_is_rechecked_after_actual_observation",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_raw_pair_receipt_binds_run_revisions_and_both_checkpoints",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_failure_retains_payload_free_diagnostic_before_reraising"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
+      "source_sha256": "82cee9a2fa967825b0e48aa3e9f108bc006543198a5c74de97d0776ee847e56a"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_local_plugin.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_main_failure_reports_source_origin_without_sensitive_message",
@@ -12832,13 +12904,31 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.NativeCanonicalRunIdentityTest.test_operator_run_id_is_passed_only_for_canonical_native_execution"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "4bb8475f5bd3f170cd8614efe498cf280b4022aaa211b475e8d7a2f0c3ae4bb1"
+      "source_sha256": "12b84f7f569c850b7bf5d0595d72ea676bcc171309d851159354339bf97a246c"
     },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_failure_retains_first_verified_durable_request",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_process_start_retains_legacy_pid_and_exact_run_identity",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_receipt_binds_returncode_to_requested_sigterm",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_contract_reaps_real_owned_python_children",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_receipt_rejects_crash_timeout_kill_and_changed_pid",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_repeated_cleanup_cannot_promote_reaped_crash",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_identity_error_retains_failure_without_signalling",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_missing_start_identity_reaps_owned_child_without_attesting",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_artifact_failure_preserves_all_other_cleanup_attempts",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_artifact_does_not_promote_a_partial_process_pair",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_phase4_outcome_requires_actual_mode_bound_action_and_wire",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_common_response_blocked_contract_rejects_wrong_labels_and_actions",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_wire_truncation_cannot_promote_safe_or_missing_native_action",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_host_reader_retains_actual_strict_abort_for_mode_validation",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_terminal_helper_failure_does_not_skip_the_second_child",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_explicit_mode_rejects_canonical_promotion_before_hoststart",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_early_controls_execute_all_client_checks_under_each_mode",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_early_controls_stop_when_real_client_check_fails",
+        "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_early_outcomes_require_all_phase_rule_and_transaction_bindings",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_reuses_compatible_base_rule_with_audit",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_accepts_quoted_commas_and_escapes",
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_sentinel_overlay_preserves_bare_quotes_in_unrelated_operators",
@@ -12851,7 +12941,26 @@
         "modsecurity_connector_tests.test_traefik_native_phase4_modes.TraefikNativePhase4ModesTest.test_strict_requires_incomplete_chunked_entity_and_recovers"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_phase4_modes.py",
-      "source_sha256": "27e67669f05f137307a2ec9581117950deffa6c4562704154e988fd62ed5ed61"
+      "source_sha256": "87880f59ad2c5b539c4a1bf6393fda06bb01e37ec01d875c2ae1f5c6cc557a12"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_upstream_receipts.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_real_request_receipt_binds_fixture_identity_and_terminal_cleanup",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_missing_registered_request_cannot_be_promoted",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_duplicate_or_foreign_request_cannot_supply_a_second_receipt",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_incomplete_request_body_is_retained_as_failure",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_premature_fixture_stop_cannot_claim_clean_request_close",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_context_and_request_registry_fail_closed",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_incomplete_response_write_cannot_supply_a_pass_terminal",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_claimed_completion_with_failure_reason_is_rejected",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_short_upstream_write_cannot_claim_full_response",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_setup_abort_closes_descriptor_and_records_failure",
+        "modsecurity_connector_tests.test_traefik_native_upstream_receipts.NativeUpstreamReceiptsTest.test_upstream_write_failure_reports_only_accepted_bytes"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_upstream_receipts.py",
+      "source_sha256": "cd78eef39545a22e72de973a7d48a126496e5f8a6ed6b59702f9abbb33a3e97e"
     },
     {
       "contains_selected_definitions": [],
@@ -12895,7 +13004,7 @@
         "modsecurity_connector_tests.test_traefik_runtime_smoke_security.TraefikRuntimeSmokeSecurityTest.test_default_start_config_uses_run_local_event_path_before_validation"
       ],
       "source": "tests/test_traefik_runtime_smoke_security.py",
-      "source_sha256": "37c855f26b5878187fcfab08cd8d8c5424192f23f24c057dff1c97d96cc5a658"
+      "source_sha256": "c8ecb8dfb9e36e75844afbe8aaff98e0f26ecb1e301560fb8d44b391ace71ad4"
     },
     {
       "contains_selected_definitions": [],
@@ -14301,11 +14410,14 @@
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_finalize_rejects_changed_manifest_or_inventory_profile",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_missing_first_byte_proof_remains_not_executed",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.ApacheH1SelectionTest.test_native_apache_entrypoint_binds_profile_in_select_and_init",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.TraefikMRC1OffSelectionTest.test_off_selection_has_own_p4_obligation_and_preserves_safe",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.TraefikMRC1OffSelectionTest.test_off_selection_requires_exact_host_and_h1_contract",
+        "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.TraefikMRC1OffSelectionTest.test_off_catalog_event_cannot_be_substituted_by_safe",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.TraefikH1LateInterventionTest.test_named_profiles_require_safe_pass_and_verified_capability",
         "modsecurity_test_framework.selftests.no_crs.test_apache_h1_selection.TraefikH1LateInterventionTest.test_default_and_apache_keep_their_existing_case_contracts"
       ],
       "source": "framework/tests/no_crs/test_apache_h1_selection.py",
-      "source_sha256": "571470e6493c7105f5b57ec7e635191081d0df086e77bdd20bf04b3e9bd3e03e"
+      "source_sha256": "1e0c472705d670182b315201d1f0621080642bacbba8fd41630bab0308ac1fb9"
     },
     {
       "contains_selected_definitions": [],
@@ -14392,6 +14504,10 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_chat07_closure.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_only_source_and_admission_replay_all_four_structural_cases",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_structural_rejects_rebound_foreign_context_and_selection",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_structural_rejects_rehashed_catalog_and_unknown_conditions",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_structural_metadata_only_missing_capabilities_and_symlink_fail",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_complete_reviewed_self_certified_fixture_cannot_promote",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_missing_duplicate_unexpected_and_stale_rows_block",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_required_failure_statuses_never_promote",
@@ -14412,6 +14528,21 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_rejects_phase_only_outcome_contradictions_with_rebound_hashes",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_requires_bound_rules_and_complete_engine_transaction",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_client_adapter_cannot_be_reused_for_other_obligations_or_kinds",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_upstream_replays_actual_fixture_and_normal_terminal",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_upstream_rejects_rehashed_terminal_contradictions",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_upstream_rejects_rehashed_event_lifecycle_and_payload_changes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_upstream_rejects_unsafe_paths_changed_bytes_and_duplicate_json_fields",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_allow_upstream_receipt_requires_actual_bound_request_and_all_artifacts",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_cleanup_receipt_replays_all_bound_dimensions_without_full_closure_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_cleanup_receipt_rejects_rebound_resource_process_and_upstream_changes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_filesystem_cleanup_replays_actual_owned_removals_without_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_filesystem_cleanup_rejects_rehashed_identity_and_removal_errors",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_terminal_subvalidator_checks_actual_owned_children_without_cleanup_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_terminal_subvalidator_rejects_rehashed_crash_kill_timeout_and_identity_changes",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_terminal_subvalidator_rejects_missing_roles_aliases_and_unsafe_artifacts",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_snapshot_subvalidator_checks_actual_generated_bytes_without_configload_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_snapshot_subvalidator_rejects_rehashed_templates_and_context",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_native_snapshot_subvalidator_rejects_lifecycle_rebinding_and_unsafe_canonical_path",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_collector_checks_actual_bytes_without_promoting_full_bundle",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_collector_rejects_rebound_source_inventory_contradictions",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_collector_rejects_cross_run_and_duplicate_unselected_observations",
@@ -14447,10 +14578,12 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_artifact_root_failure_closes_opened_descriptors",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_structural_disposition_needs_registered_condition_and_receipts",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_checked_registry_has_closed_unique_set_and_explicit_gaps",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_checked_apache_mappings_produce_validated_structural_rows",
+        "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_apache_producer_rejects_foreign_context_before_output",
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "4f1c6ef1735991525a9e93b2a59a9434ae5af0477e37b9203fa6f0d356ca163e"
+      "source_sha256": "be58831abe6eeddea90ff01ca62171e961461f1e0bc4a696dd32b506176b94e2"
     },
     {
       "contains_selected_definitions": [],
@@ -15112,6 +15245,29 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_no_crs_baseline.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_static_provider_filename_roundtrips_real_yaml_for_adversarial_paths",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_exact_snapshot_bytes_and_false_attestation_survive_canonical_copy",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_rebound_run_revision_mode_hash_and_inventory_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_snapshot_mutation_cannot_pass_by_rehashing_producer_reference",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_missing_symlink_hardlink_foreign_name_and_profile_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_missing_or_symlinked_result_and_duplicate_snapshot_args_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_malformed_producer_lifecycle_has_a_bounded_contract_failure",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_successful_native_finalizer_requires_snapshot_even_when_other_artifacts_exist",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_real_producer_bytes_survive_with_false_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_foreign_context_and_rebound_registered_case_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_rehashed_incomplete_write_and_terminal_claim_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_rehashed_missing_or_reordered_events_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_missing_symlinked_tampered_pair_and_duplicate_option_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_honest_failure_diagnostics_are_retained_without_success",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_terminal_metadata_and_success_flags_cannot_hide_foreign_data",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_successful_finalizer_requires_upstream_pair_after_snapshot",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_actual_cleanup_bytes_are_retained_without_changing_producer_attestation",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_staged_raw_evidence_is_separate_from_connector_build_authority",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_cleanup_rejects_foreign_run_revisions_profile_and_connector",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_cleanup_rejects_rebound_resource_or_process_failure_before_copy",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_cleanup_rejects_missing_symlinked_or_foreign_stage_paths",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_cleanup_rejects_malformed_lifecycle_and_rebound_snapshot_before_copy",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeCleanupCanonicalFinalizationTest.test_cleanup_rejects_duplicate_option_and_missing_successful_bundle",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_git_value_disables_repository_fsmonitor_hook",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_source_records_accepts_collector_case_list",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NoCrsBaselineTest.test_failed_source_status_alias_cannot_clear_the_source_failure_gate",
@@ -15214,7 +15370,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "3767f96ac7b300dd7f1e2afa0f920e737abce68b5c6fa1c2572552526b7870f1"
+      "source_sha256": "45060f8808c12fddb85b5225ccd07beda94aeee71c457c362c163db38b2e1827"
     },
     {
       "contains_selected_definitions": [

@@ -26,9 +26,16 @@ NO_CRS_SELECTED_CASES_MISSING_MESSAGE='FAIL: capability-selected No-CRS runner c
 readonly NO_CRS_SELECTED_CASES_MISSING_MESSAGE
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1) ;;
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
+    if [ "$connector:$stage:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE:${TRAEFIK_MRC1_PHASE4_MODE:-}" != traefik:no_crs_baseline:full_lifecycle:classic-mrc1-response-observer:off ]; then
+        echo "FAIL: MRC1 Off selection requires its exact Traefik H1 profile and Off mode" >&2
+        exit 2
+    fi
+fi
 
 if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
     [ "$connector:$stage" = haproxy:no_crs_baseline ] || {
@@ -129,6 +136,9 @@ if [ "$stage" = no_crs_baseline ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecyc
     if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
         expected_profile=classic-mrc1-response-observer
         expected_target=full-lifecycle-traefik-mrc1
+        if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
+            expected_target=full-lifecycle-traefik-mrc1-off
+        fi
     fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ] || \
        [ "$FULL_LIFECYCLE_EXECUTED_TARGET" != "$expected_target" ]; then

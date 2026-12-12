@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 import tempfile
@@ -69,6 +70,121 @@ class Chat07ClosureTest(unittest.TestCase):
 
     def result(self) -> dict:
         return closure.validate_bundle(self.bundle, self.root, self.registry, self.pins)
+
+    def apache_structural_fixture(self, case_id="apache_phase4_off_sentinel", *, classic=False):
+        profile, variant, selection = (
+            ("traefik-forwardauth", "classic-mrc1-response-observer", "traefik_mrc1_h1_v1")
+            if classic else ("traefik-native-uds", "native-uds", "traefik_native_h1_v1")
+        )
+        self.identity.update(obligation_id="catalog:" + case_id, logical_profile=profile,
+                             implementation_variant=variant, evidence_layer="catalog-host", mode="safe")
+        self.obligation.update(self.identity, producer_case_id=case_id, source_catalog_case_id=case_id,
+                               structural_condition="catalog_case_outside_selected_host_contract")
+        self.row.update(status="NOT_APPLICABLE", disposition={
+            "condition": "catalog_case_outside_selected_host_contract", "verified": True,
+        })
+        raw = closure.current_apache_catalog_bytes()
+        (self.root / "catalog.json").write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        case = next(case for case in json.loads(raw)["cases"] if case["case_id"] == case_id)
+        caps = {name: "supported_and_verified" for name in case["required_capabilities"]}
+        admission = {"schema_version": 1, "identity": copy.deepcopy(self.identity), "pins": self.pins,
+                     "run_id": self.row["run_id"], "ruleset_sha256": self.row["ruleset_sha256"],
+                     "catalog_sha256": digest, "connector": "traefik", "selection_profile": selection,
+                     "artifact_profile": "full_lifecycle", "evidence_stage": "no_crs_baseline",
+                     "downstream_protocol": "http1", "capabilities": caps,
+                     "selection": closure.apache_catalog_selection(case, caps, selection)}
+        receipt = {"schema_version": 2, "identity": self.identity, "pins": self.pins,
+                   "run_id": self.row["run_id"], "ruleset_sha256": self.row["ruleset_sha256"],
+                   "producer_case_id": case_id, "kind": "admission", "status": "PASS",
+                   "observed": True, "validated": True,
+                   "condition": self.row["disposition"]["condition"],
+                   "artifacts": {"catalog": {"path": "catalog.json", "sha256": digest}}}
+        self.rebind_apache_admission(receipt, admission)
+        self.bundle["registry_sha256"] = self.registry_digest()
+        return receipt, admission
+
+    def rebind_apache_admission(self, receipt, admission):
+        raw = json.dumps(admission).encode()
+        (self.root / "admission-artifact.json").write_bytes(raw)
+        receipt["artifacts"]["admission"] = {
+            "path": "admission-artifact.json", "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+
+    def validate_apache_receipt(self, receipt):
+        closure.validate_receipt(receipt, self.row, receipt["kind"], self.pins, self.obligation, self.root)
+
+    def test_apache_only_source_and_admission_replay_all_four_structural_cases(self):
+        for classic in (False, True):
+            for case_id in ("apache_phase4_off_sentinel", "apache_phase4_off_deny"):
+                with self.subTest(classic=classic, case=case_id):
+                    receipt, _ = self.apache_structural_fixture(case_id, classic=classic)
+                    for kind in ("source", "admission"):
+                        receipt["kind"] = kind
+                        self.validate_apache_receipt(receipt)
+        # Unrelated proof kinds and missing required rows remain blocked.
+        self.assertEqual(self.result()["status"], "BLOCKED")
+
+    def test_apache_structural_rejects_rebound_foreign_context_and_selection(self):
+        for name, value in (("run_id", "foreign"), ("connector", "apache"),
+                            ("selection_profile", "traefik_native_h2"),
+                            ("downstream_protocol", "http2"), ("artifact_profile", "minimal"),
+                            ("schema_version", True), ("pins", {**self.pins, "framework_sha": "e" * 40})):
+            with self.subTest(field=name):
+                receipt, admission = self.apache_structural_fixture()
+                admission[name] = value
+                self.rebind_apache_admission(receipt, admission)
+                with self.assertRaisesRegex(closure.ClosureError, "admission context"):
+                    self.validate_apache_receipt(receipt)
+        for name, value in (("case_id", "allow_without_marker"), ("selection_status", "SELECTED"),
+                            ("selection_reason", "unsupported"),
+                            ("named_selection_case_ids", ["apache_phase4_off_sentinel"])):
+            with self.subTest(selection_field=name):
+                receipt, admission = self.apache_structural_fixture()
+                admission["selection"][name] = value
+                self.rebind_apache_admission(receipt, admission)
+                with self.assertRaisesRegex(closure.ClosureError, "actual selector rejection"):
+                    self.validate_apache_receipt(receipt)
+
+    def test_apache_structural_rejects_rehashed_catalog_and_unknown_conditions(self):
+        receipt, admission = self.apache_structural_fixture()
+        raw = (self.root / "catalog.json").read_bytes() + b" "
+        (self.root / "catalog.json").write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        receipt["artifacts"]["catalog"]["sha256"] = digest
+        admission["catalog_sha256"] = digest
+        self.rebind_apache_admission(receipt, admission)
+        with self.assertRaisesRegex(closure.ClosureError, "current checkout bytes"):
+            self.validate_apache_receipt(receipt)
+        for name, value in (("mode", "off"), ("downstream_protocol", "http2"),
+                            ("obligation_id", "catalog:allow_without_marker")):
+            with self.subTest(identity=name):
+                receipt, _ = self.apache_structural_fixture()
+                self.identity[name] = value
+                with self.assertRaisesRegex(closure.ClosureError, "unsupported Apache"):
+                    self.validate_apache_receipt(receipt)
+                self.identity[name] = "safe" if name == "mode" else "http1" if name == "downstream_protocol" else "catalog:apache_phase4_off_sentinel"
+        receipt, _ = self.apache_structural_fixture()
+        self.obligation["structural_condition"] = "complete_match_before_original_commit_unavailable"
+        with self.assertRaisesRegex(closure.ClosureError, "unsupported Apache"):
+            self.validate_apache_receipt(receipt)
+
+    def test_apache_structural_metadata_only_missing_capabilities_and_symlink_fail(self):
+        receipt, admission = self.apache_structural_fixture()
+        receipt.pop("artifacts")
+        receipt["schema_version"] = 1
+        with self.assertRaisesRegex(closure.ClosureError, "independent artifact validation"):
+            self.validate_apache_receipt(receipt)
+        receipt, admission = self.apache_structural_fixture()
+        admission["capabilities"] = {}
+        self.rebind_apache_admission(receipt, admission)
+        with self.assertRaisesRegex(closure.ClosureError, "capability inputs"):
+            self.validate_apache_receipt(receipt)
+        receipt, _ = self.apache_structural_fixture()
+        (self.root / "catalog-link.json").symlink_to(self.root / "catalog.json")
+        receipt["artifacts"]["catalog"]["path"] = "catalog-link.json"
+        with self.assertRaisesRegex(closure.ClosureError, "bounded root"):
+            self.validate_apache_receipt(receipt)
 
     def test_complete_reviewed_self_certified_fixture_cannot_promote(self) -> None:
         result = self.result()
@@ -466,8 +582,560 @@ class Chat07ClosureTest(unittest.TestCase):
                 self.identity[name] = original
         receipt = self.write_client_artifacts()
         receipt["kind"] = "cleanup"
+        with self.assertRaisesRegex(closure.ClosureError, "manifest artifact"):
+            self.validate_client_receipt(receipt)
+
+    def actual_native_upstream_artifacts(self):
+        import http.client
+        import threading
+        from connector_suite.adapters.traefik.scripts import runtime_native_smoke as producer
+        directory = self.root / "upstream-producer"
+        directory.mkdir()
+        receipts = producer.NativeUpstreamReceipts(directory, self.row["run_id"],
+                                                  self.pins["parent_sha"], self.pins["framework_sha"])
+        state = producer.UpstreamState(upstream_receipts=receipts)
+        server = producer.ReceiptThreadingHTTPServer(("127.0.0.1", 0), producer.upstream_handler(state), receipts)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        receipts.register("native-allow", "allow_without_marker", True)
+        receipts.register("native-blocked", "deny_at_phase1", False)
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        try:
+            connection.request("GET", "/", headers={"X-Request-Id": "native-allow"})
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            response.read()
+        finally:
+            connection.close()
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
+            complete = receipts.finalize(server, thread)
+        self.assertTrue(complete)
+        events = [json.loads(line) for line in (directory / producer.UPSTREAM_RECEIPTS_NAME).read_bytes().splitlines()]
+        terminal = json.loads((directory / producer.UPSTREAM_TERMINAL_NAME).read_bytes())
+        return events, terminal
+
+    def write_native_upstream_artifacts(self, events, terminal):
+        raw = b"".join(json.dumps(record).encode() + b"\n" for record in events)
+        (self.root / "upstream.jsonl").write_bytes(raw)
+        event_ref = {"path": "upstream.jsonl", "sha256": hashlib.sha256(raw).hexdigest()}
+        terminal["events_sha256"] = event_ref["sha256"]
+        terminal_raw = json.dumps(terminal).encode()
+        (self.root / "upstream-terminal.json").write_bytes(terminal_raw)
+        terminal_ref = {"path": "upstream-terminal.json", "sha256": hashlib.sha256(terminal_raw).hexdigest()}
+        return event_ref, terminal_ref
+
+    def validate_native_upstream(self, events, terminal):
+        references = self.write_native_upstream_artifacts(events, terminal)
+        return closure.validate_native_upstream_receipts(self.root, *references, self.row["run_id"], self.pins)
+
+    def test_native_upstream_replays_actual_fixture_and_normal_terminal(self):
+        events, terminal = self.actual_native_upstream_artifacts()
+        checked = self.validate_native_upstream(events, terminal)
+        self.assertEqual(checked["observed_request_ids"], ["native-allow"])
+        self.assertFalse(checked["canonical_evidence"])
+        self.assertTrue(checked["cleanup_verified"])
+
+    def test_native_upstream_rejects_rehashed_terminal_contradictions(self):
+        events, original = self.actual_native_upstream_artifacts()
+        changes = (("run_id", "foreign"), ("source_revision", "e" * 40),
+                   ("framework_revision", "e" * 40), ("schema_version", True),
+                   ("status", "FAIL"), ("server_thread_stopped", False),
+                   ("listener_socket_closed", False), ("cleanup_verified", 1),
+                   ("identity_inventory_verified", False), ("canonical_evidence", True),
+                   ("capability_promotion", "permitted"), ("events_records", True),
+                   ("events_records", len(events) - 1), ("observed_request_ids", []),
+                   ("errors", ["connection_required_forced_close"]), ("connections", []))
+        for field, value in changes:
+            with self.subTest(field=field, value=value):
+                terminal = copy.deepcopy(original)
+                terminal[field] = value
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_upstream(events, terminal)
+        for field, value in (("forced_close", True), ("handler_thread_stopped", False),
+                             ("socket_closed", False), ("connection_id", "foreign"),
+                             ("socket_identity", {"device": 9999, "inode": 9999})):
+            with self.subTest(connection_field=field):
+                terminal = copy.deepcopy(original)
+                terminal["connections"][0][field] = value
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_upstream(events, terminal)
+
+    def test_native_upstream_rejects_rehashed_event_lifecycle_and_payload_changes(self):
+        original, original_terminal = self.actual_native_upstream_artifacts()
+        mutations = (
+            ("foreign_run", lambda events, terminal: events[1].update(run_id="foreign")),
+            ("wrong_revision", lambda events, terminal: events[1].update(framework_revision="e" * 40)),
+            ("duplicate_sequence", lambda events, terminal: events[1].update(sequence=events[0]["sequence"])),
+            ("backwards_time", lambda events, terminal: events[1].update(
+                observed_monotonic_ns=events[0]["observed_monotonic_ns"] - 1)),
+            ("unknown_event", lambda events, terminal: events[1].update(event="unrecognized")),
+            ("payload_field", lambda events, terminal: events[1].update(request_body="must-not-be-retained")),
+            ("missing_start", lambda events, terminal: events.pop(1)),
+            ("duplicate_open", lambda events, terminal: events.__setitem__(1, copy.deepcopy(events[0]))),
+            ("foreign_connection", lambda events, terminal: events[2].update(connection_id="foreign")),
+            ("closed_before_finish", lambda events, terminal: events.insert(3, events.pop())),
+            ("false_body", lambda events, terminal: events[2].update(body_complete=False)),
+            ("short_body", lambda events, terminal: events[2].update(declared_body_bytes=1)),
+            ("failed_write", lambda events, terminal: events[3].update(response_write_complete=False)),
+            ("failure_reason", lambda events, terminal: events[3].update(terminal_reason="short_write")),
+            ("false_finish", lambda events, terminal: events[4].update(handler_returned=False)),
+            ("forced_close", lambda events, terminal: events[-1].update(forced_close=True)),
+            ("blocked_request", lambda events, terminal: terminal["expected_requests"][0].update(upstream_allowed=False)),
+            ("duplicate_expected", lambda events, terminal: terminal["expected_requests"].append(
+                copy.deepcopy(terminal["expected_requests"][0]))),
+            ("missing_allowed", lambda events, terminal: terminal["expected_requests"].append(
+                {"transaction_id": "missing", "case_id": "allow", "upstream_allowed": True})),
+        )
+        for variant, mutate in mutations:
+            with self.subTest(variant=variant):
+                events, terminal = copy.deepcopy(original), copy.deepcopy(original_terminal)
+                mutate(events, terminal)
+                if variant not in ("duplicate_sequence", "backwards_time"):
+                    for number, record in enumerate(events, 1):
+                        record.update(sequence=number, observed_monotonic_ns=number)
+                terminal["events_records"] = len(events)
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_upstream(events, terminal)
+
+    def test_native_upstream_rejects_unsafe_paths_changed_bytes_and_duplicate_json_fields(self):
+        events, terminal = self.actual_native_upstream_artifacts()
+        event_ref, terminal_ref = self.write_native_upstream_artifacts(events, terminal)
+        (self.root / "upstream-link.jsonl").symlink_to(self.root / event_ref["path"])
+        with self.assertRaises(closure.ClosureError):
+            closure.validate_native_upstream_receipts(self.root, {**event_ref, "path": "upstream-link.jsonl"},
+                                                     terminal_ref, self.row["run_id"], self.pins)
+        (self.root / event_ref["path"]).write_bytes(b"{}")
+        with self.assertRaises(closure.ClosureError):
+            closure.validate_native_upstream_receipts(self.root, event_ref, terminal_ref, self.row["run_id"], self.pins)
+        raw = b'{"event":"connection_opened","event":"connection_closed"}\n'
+        (self.root / event_ref["path"]).write_bytes(raw)
+        terminal["events_records"] = 1
+        terminal["events_sha256"] = hashlib.sha256(raw).hexdigest()
+        terminal_raw = json.dumps(terminal).encode()
+        (self.root / terminal_ref["path"]).write_bytes(terminal_raw)
+        with self.assertRaises(closure.ClosureError):
+            closure.validate_native_upstream_receipts(self.root, {**event_ref, "sha256": hashlib.sha256(raw).hexdigest()},
+                {**terminal_ref, "sha256": hashlib.sha256(terminal_raw).hexdigest()}, self.row["run_id"], self.pins)
+
+    def add_manifest_artifact(self, receipt, name, relative, raw):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        manifest = json.loads((self.root / "manifest.json").read_bytes())
+        manifest["artifacts"][name] = {"path": relative, "sha256": hashlib.sha256(raw).hexdigest(), "state": "produced"}
+        manifest_raw = json.dumps(manifest).encode()
+        (self.root / "manifest.json").write_bytes(manifest_raw)
+        receipt["artifacts"]["manifest"]["sha256"] = hashlib.sha256(manifest_raw).hexdigest()
+
+    def native_upstream_receipt_fixture(self):
+        receipt = self.collector_fixture()
+        receipt["kind"] = "upstream"
+        events, terminal = self.actual_native_upstream_artifacts()
+        event_ref, terminal_ref = self.write_native_upstream_artifacts(events, terminal)
+        self.add_manifest_artifact(receipt, "native_upstream_receipts", "inventory/native-upstream-receipts.jsonl",
+                                   (self.root / event_ref["path"]).read_bytes())
+        self.add_manifest_artifact(receipt, "native_upstream_terminal", "inventory/native-upstream-terminal.json",
+                                   (self.root / terminal_ref["path"]).read_bytes())
+        return receipt
+
+    def test_native_allow_upstream_receipt_requires_actual_bound_request_and_all_artifacts(self):
+        receipt = self.native_upstream_receipt_fixture()
+        self.validate_client_receipt(receipt)
+        self.assertEqual(self.result()["status"], "BLOCKED")
+        source = json.loads((self.root / "source.json").read_bytes())
+        source["executed_request_observations"][0]["transaction_id"] = "foreign"
+        source["executed_request_observations"][0]["request_id"] = "foreign"
+        self.rebind_collector(receipt, source)
+        with self.assertRaises(closure.ClosureError):
+            self.validate_client_receipt(receipt)
+
+    def native_cleanup_receipt_fixture(self):
+        from modsecurity_test_framework import traefik_native_config_snapshot as config_producer
+        receipt = self.native_upstream_receipt_fixture()
+        receipt["kind"] = "cleanup"
+        filesystem, runtime, socket = self.actual_native_filesystem_cleanup()
+        processes, observed = self.actual_native_child_terminals()
+        snapshot, lifecycle = self.actual_native_generated_snapshot()
+        context = snapshot["context"]
+        context.update(runtime_root=runtime, engine_socket=socket,
+                       rules_file=str(Path(runtime) / "effective-config/phase4-probe-rules.conf"),
+                       event_path=str(Path(runtime) / "logs/events.jsonl"),
+                       paths={role: str(Path(runtime) / "effective-config" / leaf)
+                              for role, leaf in config_producer.FILES.items()})
+        context["spawn_config_paths"] = {"engine": context["paths"]["engine"], "host": context["paths"]["static"]}
+        snapshot["configs"] = {role: {"text": text, "sha256": hashlib.sha256(text.encode()).hexdigest()}
+                               for role, text in config_producer.rendered_configs(context).items()}
+        snapshot_ref = self.write_native_generated_snapshot(snapshot, lifecycle)
+        self.add_manifest_artifact(receipt, "native_config_snapshot", snapshot_ref["path"],
+                                   (self.root / snapshot_ref["path"]).read_bytes())
+        source = json.loads((self.root / "source.json").read_bytes())
+        source["hostruntime_observations"].update(config=lifecycle, process=observed)
+        self.rebind_collector(receipt, source)
+        self.add_manifest_artifact(receipt, "native_process_terminal", "inventory/native-process-terminal.json",
+                                   json.dumps(processes).encode())
+        self.add_manifest_artifact(receipt, "native_filesystem_cleanup", "inventory/native-filesystem-cleanup.json",
+                                   json.dumps(filesystem).encode())
+        return receipt
+
+    def test_native_cleanup_receipt_replays_all_bound_dimensions_without_full_closure_promotion(self):
+        receipt = self.native_cleanup_receipt_fixture()
+        self.validate_client_receipt(receipt)
+        self.assertEqual(self.result()["status"], "BLOCKED")
+        for kind in ("engine", "effective_config", "host"):
+            with self.subTest(kind=kind):
+                receipt["kind"] = kind
+                with self.assertRaisesRegex(closure.ClosureError, "independent artifact validation"):
+                    self.validate_client_receipt(receipt)
+
+    def test_native_cleanup_receipt_rejects_rebound_resource_process_and_upstream_changes(self):
+        receipt = self.native_cleanup_receipt_fixture()
+        original_manifest = (self.root / "manifest.json").read_bytes()
+        original_digest = receipt["artifacts"]["manifest"]["sha256"]
+        for name, path, mutate in (
+                ("native_process_terminal", "inventory/native-process-terminal.json",
+                 lambda value: value["processes"]["engine"].update(forced_kill=True)),
+                ("native_filesystem_cleanup", "inventory/native-filesystem-cleanup.json",
+                 lambda value: value["removal_results"].update(workspaces=False)),
+                ("native_upstream_terminal", "inventory/native-upstream-terminal.json",
+                 lambda value: value.update(server_thread_stopped=False))):
+            with self.subTest(artifact=name):
+                original = (self.root / path).read_bytes()
+                changed = json.loads(original)
+                mutate(changed)
+                self.add_manifest_artifact(receipt, name, path, json.dumps(changed).encode())
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_client_receipt(receipt)
+                (self.root / path).write_bytes(original)
+                (self.root / "manifest.json").write_bytes(original_manifest)
+                receipt["artifacts"]["manifest"]["sha256"] = original_digest
+
+    def actual_native_filesystem_cleanup(self):
+        import socket
+        from types import SimpleNamespace
+        from connector_suite.adapters.traefik.scripts import runtime_native_smoke as producer
+        short_root = Path(os.environ["TMPDIR"]).parent
+        temporary = tempfile.TemporaryDirectory(prefix="", dir=short_root)
+        self.addCleanup(temporary.cleanup)
+        parent = Path(temporary.name)
+        runtime = parent / "r"
+        runtime.mkdir(mode=0o700)
+        for name in producer.NATIVE_CLEANUP_WORKSPACES:
+            workspace = runtime / name
+            workspace.mkdir(mode=0o700)
+            (workspace / "actual-input").write_bytes(b"fixture")
+        socket_parent = producer.EngineSocketParent(
+            parent, producer.private_directory_identity(parent, "fixture parent"))
+        directory = producer.create_private_engine_socket_dir(socket_parent)
+        socket_path = directory.path / "engine.sock"
+        listener = socket.socket(socket.AF_UNIX)
+        try:
+            listener.bind(str(socket_path))
+            socket_path.chmod(0o600)
+            inputs = SimpleNamespace(runtime_root=runtime, engine_socket_parent=socket_parent,
+                                     run_id=self.row["run_id"])
+            setup = SimpleNamespace(engine_socket=socket_path, engine_socket_dir=directory)
+            processes = producer.NativeProcesses()
+            artifacts = SimpleNamespace(result_path=runtime / "result.json")
+            with mock.patch.dict(os.environ, {"CONNECTOR_REVISION": self.pins["parent_sha"],
+                    "FRAMEWORK_REVISION": self.pins["framework_sha"]}):
+                producer.capture_native_cleanup_allocation(inputs, setup, processes)
+            listener.close()
+            socket_path.unlink()
+            self.assertTrue(producer.begin_native_cleanup_observation(inputs, setup, processes))
+            socket_ok = producer.remove_private_engine_socket_dir(directory, socket_parent)
+            workspace_ok = producer.cleanup_staged_runtime_workspaces(inputs, artifacts)
+            self.assertTrue(producer.finish_native_cleanup_observation(
+                inputs, artifacts, setup, processes, socket_ok, workspace_ok))
+            artifact = json.loads((runtime / producer.NATIVE_CLEANUP_OBSERVATION_NAME).read_bytes())
+            return artifact, str(runtime), str(socket_path)
+        finally:
+            listener.close()
+
+    def validate_filesystem_cleanup(self, artifact, runtime, socket):
+        raw = json.dumps(artifact).encode()
+        (self.root / "filesystem-cleanup.json").write_bytes(raw)
+        reference = {"path": "filesystem-cleanup.json", "sha256": hashlib.sha256(raw).hexdigest()}
+        return closure.validate_native_filesystem_cleanup(
+            self.root, reference, self.row["run_id"], self.pins, runtime, socket)
+
+    def test_native_filesystem_cleanup_replays_actual_owned_removals_without_promotion(self):
+        artifact, runtime, socket = self.actual_native_filesystem_cleanup()
+        checked = self.validate_filesystem_cleanup(artifact, runtime, socket)
+        self.assertFalse(checked["canonical_evidence"])
+        self.assertFalse(checked["complete_cleanup_attested"])
+        self.assertTrue(Path(runtime).is_dir())
+        self.assertFalse(Path(socket).parent.exists())
+        self.assertTrue(all(not (Path(runtime) / name).exists()
+                            for name in closure.NATIVE_CLEANUP_PATH_ROLES[4:]))
+        receipt = self.write_client_artifacts()
+        receipt["kind"] = "cleanup"
+        with self.assertRaisesRegex(closure.ClosureError, "manifest artifact"):
+            self.validate_client_receipt(receipt)
+
+    def test_native_filesystem_cleanup_rejects_rehashed_identity_and_removal_errors(self):
+        original, runtime, socket = self.actual_native_filesystem_cleanup()
+        for variant in ("stale_run", "stale_revision", "socket_retained", "socket_unknown",
+                        "parent_replaced", "workspace_replaced", "workspace_retained",
+                        "not_private", "wrong_uid", "wrong_path", "out_of_order",
+                        "failed_removal", "missing_workspace", "self_promotion"):
+            with self.subTest(variant=variant):
+                artifact = copy.deepcopy(original)
+                if variant == "stale_run":
+                    artifact["run_id"] = "foreign"
+                elif variant == "stale_revision":
+                    artifact["source_revision"] = "f" * 40
+                elif variant == "socket_retained":
+                    artifact["before_removal"]["socket"] = dict(artifact["allocation"]["socket"])
+                elif variant == "socket_unknown":
+                    artifact["allocation"]["socket"] = {"path": socket, "observed_ns": 1, "state": "absent"}
+                elif variant == "parent_replaced":
+                    artifact["after_removal"]["socket_parent"]["inode"] += 1
+                elif variant == "workspace_replaced":
+                    artifact["before_removal"]["plugins-local"]["inode"] += 1
+                elif variant == "workspace_retained":
+                    artifact["after_removal"]["engine-build"] = dict(artifact["before_removal"]["engine-build"])
+                elif variant == "not_private":
+                    artifact["allocation"]["socket_directory"]["mode"] = 0o777
+                elif variant == "wrong_uid":
+                    artifact["allocation"]["effective-config"]["uid"] += 1
+                elif variant == "wrong_path":
+                    artifact["allocation"]["plugins-local"]["path"] += "-foreign"
+                elif variant == "out_of_order":
+                    artifact["after_removal"]["socket"]["observed_ns"] = 1
+                elif variant == "failed_removal":
+                    artifact["removal_results"]["workspaces"] = False
+                elif variant == "missing_workspace":
+                    del artifact["before_removal"]["engine-build"]
+                else:
+                    artifact["complete_cleanup_attested"] = True
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_filesystem_cleanup(artifact, runtime, socket)
+
+    def write_native_terminal_artifact(self, artifact):
+        raw = json.dumps(artifact).encode()
+        (self.root / "process-terminal.json").write_bytes(raw)
+        return {"path": "process-terminal.json", "sha256": hashlib.sha256(raw).hexdigest()}
+
+    def actual_native_child_terminals(self):
+        # Exercise the fixed current producer against actual owned children.
+        # No Traefik host, sockets, or connector process is started by this unit test.
+        from connector_suite.adapters.traefik.scripts import runtime_native_smoke as producer
+        children = []
+        starts = {}
+        terminals = {}
+        with mock.patch.dict(os.environ, {
+                "NO_CRS_RUN_ID": self.row["run_id"], "MSCONNECTOR_CRS_RUNTIME": "0",
+                "CONNECTOR_REVISION": self.pins["parent_sha"],
+                "FRAMEWORK_REVISION": self.pins["framework_sha"]}):
+            try:
+                for role in ("engine", "traefik"):
+                    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+                    children.append(child)
+                    starts[role] = producer.native_process_start(child)
+                for role, child in zip(("engine", "traefik"), children):
+                    terminals[role] = producer.stop_process(child, starts[role])
+            finally:
+                for child in children:
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=5)
+        artifact = {"schema_version": 1, "evidence_type": "native_child_process_terminal",
+                    "expected_processes": ["engine", "traefik"],
+                    "processes": terminals, "verified": True}
+        return artifact, {"engine": starts["engine"], "host": starts["traefik"]}
+
+    def validate_native_terminals(self, artifact, observed):
+        reference = self.write_native_terminal_artifact(artifact)
+        return closure.validate_native_h1_process_terminals(
+            self.root, reference, self.row["run_id"], self.pins, observed,
+        )
+
+    def test_native_terminal_subvalidator_checks_actual_owned_children_without_cleanup_promotion(self):
+        artifact, observed = self.actual_native_child_terminals()
+        checked = self.validate_native_terminals(artifact, observed)
+        self.assertEqual(set(checked), {"engine", "traefik"})
+        self.assertTrue(all(item["returncode"] in (0, -15) for item in checked.values()))
+        # This subcheck cannot replace the independent socket/upstream proof.
+        receipt = self.write_client_artifacts()
+        receipt["kind"] = "cleanup"
+        with self.assertRaisesRegex(closure.ClosureError, "manifest artifact"):
+            self.validate_client_receipt(receipt)
+
+    def test_native_terminal_subvalidator_rejects_rehashed_crash_kill_timeout_and_identity_changes(self):
+        artifact, observed = self.actual_native_child_terminals()
+        changes = (("returncode", 1), ("returncode", -9), ("returncode", True),
+                   ("premature_exit", True), ("forced_kill", True), ("timed_out", True),
+                   ("wait_completed", False), ("identity_verified", 1),
+                   ("termination_requested", False), ("identity_absent_after_wait", False),
+                   ("verified", False), ("stop_method", "SIGKILL"), ("pid", True))
+        for field, value in changes:
+            with self.subTest(field=field, value=value):
+                changed = copy.deepcopy(artifact)
+                changed["processes"]["engine"][field] = value
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_terminals(changed, observed)
+        for field, value in (("run_id", "foreign"), ("source_revision", "e" * 40),
+                             ("framework_revision", "e" * 40), ("observed_alive", 1),
+                             ("observed_start_ns", True)):
+            with self.subTest(start_field=field):
+                changed = copy.deepcopy(artifact)
+                changed["processes"]["engine"]["start"][field] = value
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_terminals(changed, observed)
+        changed = copy.deepcopy(artifact)
+        changed["processes"]["engine"]["start"]["process_identity"]["inode"] += 1
+        with self.assertRaisesRegex(closure.ClosureError, "original host observation"):
+            self.validate_native_terminals(changed, observed)
+
+    def test_native_terminal_subvalidator_rejects_missing_roles_aliases_and_unsafe_artifacts(self):
+        artifact, observed = self.actual_native_child_terminals()
+        for variant in ("missing", "extra", "duplicate_role", "boolean_schema", "duplicate_start"):
+            with self.subTest(variant=variant):
+                changed = copy.deepcopy(artifact)
+                starts = copy.deepcopy(observed)
+                if variant == "missing":
+                    del changed["processes"]["engine"]
+                elif variant == "extra":
+                    changed["processes"]["other"] = changed["processes"]["engine"]
+                elif variant == "duplicate_role":
+                    changed["expected_processes"] = ["engine", "engine"]
+                elif variant == "boolean_schema":
+                    changed["schema_version"] = True
+                else:
+                    changed["processes"]["traefik"] = copy.deepcopy(changed["processes"]["engine"])
+                    starts["host"] = copy.deepcopy(starts["engine"])
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_native_terminals(changed, starts)
+        reference = self.write_native_terminal_artifact(artifact)
+        (self.root / "terminal-link.json").symlink_to(self.root / reference["path"])
+        reference["path"] = "terminal-link.json"
+        with self.assertRaisesRegex(closure.ClosureError, "bounded root"):
+            closure.validate_native_h1_process_terminals(
+                self.root, reference, self.row["run_id"], self.pins, observed,
+            )
+        reference = self.write_native_terminal_artifact(artifact)
+        (self.root / reference["path"]).write_text("{}")
+        with self.assertRaisesRegex(closure.ClosureError, "SHA-256"):
+            closure.validate_native_h1_process_terminals(
+                self.root, reference, self.row["run_id"], self.pins, observed,
+            )
+
+    def actual_native_generated_snapshot(self):
+        from modsecurity_test_framework import traefik_native_config_snapshot as producer
+        runtime = self.root / "native-runtime"
+        configs = runtime / "effective-config"
+        configs.mkdir(parents=True, exist_ok=True)
+        context = {
+            "run_id": self.row["run_id"], "source_revision": self.pins["parent_sha"],
+            "framework_revision": self.pins["framework_sha"], "runtime_root": str(runtime),
+            "phase4_mode": "safe", "module_name": "example/native_middleware",
+            "host_port": 18080, "upstream_port": 18081,
+            "engine_socket": str(self.root / "engine.sock"),
+            "rules_file": str(configs / "phase4-probe-rules.conf"),
+            "event_path": str(runtime / "logs/events.jsonl"),
+            "paths": {role: str(configs / leaf) for role, leaf in producer.FILES.items()},
+        }
+        context["spawn_config_paths"] = {"engine": context["paths"]["engine"],
+                                         "host": context["paths"]["static"]}
+        for role, text in producer.rendered_configs(context).items():
+            Path(context["paths"][role]).write_text(text)
+        snapshot = producer.make_snapshot(context)
+        lifecycle = {"plugin_loaded": True,
+                     "native_config_snapshot": {"path": str(runtime / producer.LEAF), "sha256": ""},
+                     "effective_config_sha256": {}}
+        return snapshot, lifecycle
+
+    def write_native_generated_snapshot(self, snapshot, lifecycle):
+        raw = json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+        destination = self.root / "inventory/native-config-snapshot.json"
+        destination.parent.mkdir(exist_ok=True)
+        destination.write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        lifecycle["native_config_snapshot"]["sha256"] = digest
+        lifecycle["effective_config_sha256"] = {
+            role: record["sha256"] for role, record in snapshot["configs"].items()
+        }
+        return {"path": "inventory/native-config-snapshot.json", "sha256": digest}
+
+    def validate_generated_snapshot(self, reference, lifecycle):
+        return closure.validate_native_generated_config_snapshot(
+            self.root, reference, self.row["run_id"], self.pins, lifecycle,
+        )
+
+    def test_native_snapshot_subvalidator_checks_actual_generated_bytes_without_configload_promotion(self):
+        snapshot, lifecycle = self.actual_native_generated_snapshot()
+        reference = self.write_native_generated_snapshot(snapshot, lifecycle)
+        checked = self.validate_generated_snapshot(reference, lifecycle)
+        self.assertEqual(checked, snapshot)
+        self.assertIs(checked["config_loaded_attested"], False)
+        receipt = self.write_client_artifacts()
+        receipt["kind"] = "effective_config"
         with self.assertRaisesRegex(closure.ClosureError, "independent artifact validation"):
             self.validate_client_receipt(receipt)
+
+    def test_native_snapshot_subvalidator_rejects_rehashed_templates_and_context(self):
+        snapshot, lifecycle = self.actual_native_generated_snapshot()
+        for variant in ("extra_directive", "missing_role", "foreign_run", "foreign_parent",
+                        "foreign_framework", "strict_mode", "self_attested_load"):
+            with self.subTest(variant=variant):
+                changed = copy.deepcopy(snapshot)
+                original = copy.deepcopy(lifecycle)
+                if variant == "extra_directive":
+                    changed["configs"]["dynamic"]["text"] += "unsupported: true\n"
+                    changed["configs"]["dynamic"]["sha256"] = hashlib.sha256(
+                        changed["configs"]["dynamic"]["text"].encode()).hexdigest()
+                elif variant == "missing_role":
+                    del changed["configs"]["engine"]
+                elif variant == "foreign_run":
+                    changed["context"]["run_id"] = "foreign"
+                elif variant == "foreign_parent":
+                    changed["context"]["source_revision"] = "e" * 40
+                elif variant == "foreign_framework":
+                    changed["context"]["framework_revision"] = "e" * 40
+                elif variant == "strict_mode":
+                    from modsecurity_test_framework import traefik_native_config_snapshot as producer
+                    changed["context"]["phase4_mode"] = "strict"
+                    for role, text in producer.rendered_configs(changed["context"]).items():
+                        changed["configs"][role] = {"text": text, "sha256": hashlib.sha256(text.encode()).hexdigest()}
+                else:
+                    changed["config_loaded_attested"] = True
+                reference = self.write_native_generated_snapshot(changed, original)
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_generated_snapshot(reference, original)
+
+    def test_native_snapshot_subvalidator_rejects_lifecycle_rebinding_and_unsafe_canonical_path(self):
+        snapshot, lifecycle = self.actual_native_generated_snapshot()
+        mutations = (
+            ("plugin_loaded", 1), ("effective_config_sha256", {"static": "e" * 64}),
+            ("native_config_snapshot", {"path": "relative/native-config-snapshot.json", "sha256": None}),
+            ("native_config_snapshot", {"path": "/fixed/wrong.json", "sha256": None}),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field, value=value):
+                changed = copy.deepcopy(lifecycle)
+                reference = self.write_native_generated_snapshot(snapshot, changed)
+                changed[field] = copy.deepcopy(value)
+                if field == "native_config_snapshot":
+                    changed[field]["sha256"] = reference["sha256"]
+                with self.assertRaises(closure.ClosureError):
+                    self.validate_generated_snapshot(reference, changed)
+        reference = self.write_native_generated_snapshot(snapshot, lifecycle)
+        lifecycle["native_config_snapshot"]["sha256"] = "e" * 64
+        with self.assertRaisesRegex(closure.ClosureError, "original lifecycle digest"):
+            self.validate_generated_snapshot(reference, lifecycle)
+        reference = self.write_native_generated_snapshot(snapshot, lifecycle)
+        reference["path"] = "native-config-snapshot.json"
+        with self.assertRaisesRegex(closure.ClosureError, "fixed canonical"):
+            self.validate_generated_snapshot(reference, lifecycle)
+        reference = self.write_native_generated_snapshot(snapshot, lifecycle)
+        destination = self.root / reference["path"]
+        other = self.root / "snapshot-original.json"
+        destination.rename(other)
+        destination.symlink_to(other)
+        with self.assertRaisesRegex(closure.ClosureError, "bounded root"):
+            self.validate_generated_snapshot(reference, lifecycle)
 
     def collector_fixture(self) -> dict:
         receipt = self.write_client_artifacts()
@@ -1109,12 +1777,85 @@ class Chat07ClosureTest(unittest.TestCase):
     def test_checked_registry_has_closed_unique_set_and_explicit_gaps(self) -> None:
         registry = json.loads(closure.REGISTRY.read_text())
         obligations = closure.registry_obligations(registry)
-        self.assertEqual(len(obligations), 456)
+        self.assertEqual(len(obligations), 458)
         self.assertEqual(len(obligations), len(registry["obligations"]))
-        self.assertTrue(all(row["mapping_state"] == "unresolved" for row in obligations.values()))
+        reviewed = [row for row in obligations.values() if row["mapping_state"] == "reviewed"]
+        expected = {(case, profile, variant)
+                    for case in ("apache_phase4_off_sentinel", "apache_phase4_off_deny")
+                    for profile, variant in (("traefik-native-uds", "native-uds"),
+                                             ("traefik-forwardauth", "classic-mrc1-response-observer"))}
+        self.assertEqual({(row["producer_case_id"], row["logical_profile"], row["implementation_variant"])
+                          for row in reviewed}, expected)
+        self.assertEqual(len(reviewed), 4)
+        unresolved = [row for row in obligations.values() if row["mapping_state"] == "unresolved"]
+        self.assertEqual(len(unresolved), 454)
+        self.assertTrue(all(row["producer_case_id"] is None for row in unresolved))
+        off_rows = [row for row in unresolved if row.get("source_catalog_case_id") ==
+                    "traefik_phase4_off_log_only"]
+        self.assertEqual({(row["logical_profile"], row["implementation_variant"])
+                          for row in off_rows}, {
+            ("traefik-native-uds", "native-uds"),
+            ("traefik-forwardauth", "classic-mrc1-response-observer"),
+        })
+        for row in off_rows:
+            self.assertEqual((row["mode"], row["downstream_protocol"], row["fixture_variant"]),
+                             ("off", "http1", "no-crs"))
+            self.assertEqual(set(row["required_proofs"]), {
+                "host", "client", "upstream", "collector", "cleanup", "effective_config", "engine",
+            })
+            self.assertIsNone(row["structural_condition"])
+        for row in reviewed:
+            self.assertEqual(row["producer_case_id"], row["source_catalog_case_id"])
+            self.assertEqual(row["obligation_id"], "catalog:" + row["producer_case_id"])
+            self.assertEqual((row["evidence_layer"], row["mode"], row["downstream_protocol"],
+                              row["fixture_variant"]), ("catalog-host", "safe", "http1", "no-crs"))
+            self.assertEqual(row["structural_condition"], "catalog_case_outside_selected_host_contract")
+            self.assertEqual(set(row["required_proofs"]),
+                             {"host", "client", "upstream", "collector", "cleanup", "effective_config", "engine"})
         variants = {row["implementation_variant"] for row in obligations.values()}
         self.assertLessEqual({"native-uds", "classic-mrc1-response-observer", "msc2-composite"}, variants)
         self.assertTrue(all(row["downstream_protocol"] != "h3" for row in obligations.values()))
+
+    def checked_apache_rows(self):
+        registry = json.loads(closure.REGISTRY.read_text())
+        return registry, [row for row in registry["obligations"] if row["mapping_state"] == "reviewed"]
+
+    def test_checked_apache_mappings_produce_validated_structural_rows(self):
+        registry, reviewed = self.checked_apache_rows()
+        rows = [closure.produce_apache_catalog_structural(
+            self.root, obligation, self.pins, "apache-source-review", "d" * 64)
+                for obligation in reviewed]
+        self.assertEqual(len(rows), 4)
+        for row, obligation in zip(rows, reviewed):
+            closure.validate_row(row, obligation, self.root, self.pins)
+            self.assertEqual(row["status"], "NOT_APPLICABLE")
+            self.assertEqual(set(row["proofs"]), {"source", "admission"})
+        bundle = {"schema_version": 1, "scope": "chat07-full-closure", "pins": self.pins,
+                  "registry_sha256": hashlib.sha256(json.dumps(
+                      registry, sort_keys=True, separators=(",", ":")).encode()).hexdigest(), "rows": rows}
+        result = closure.validate_bundle(bundle, self.root, registry, self.pins)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["missing_obligations"], 454)
+        self.assertEqual(result["errors"], ["missing required obligations: 454"])
+        with self.assertRaises(FileExistsError):
+            closure.produce_apache_catalog_structural(
+                self.root, reviewed[0], self.pins, "apache-source-review", "d" * 64)
+
+    def test_apache_producer_rejects_foreign_context_before_output(self):
+        _, reviewed = self.checked_apache_rows()
+        for field, value in (("mapping_state", "unresolved"),
+                             ("producer_case_id", "foreign"), ("mode", "strict"),
+                             ("structural_condition", "foreign")):
+            with self.subTest(field=field):
+                obligation = {**reviewed[0], field: value}
+                with self.assertRaises(closure.ClosureError):
+                    closure.produce_apache_catalog_structural(
+                        self.root, obligation, self.pins, "apache-source-review", "d" * 64)
+        for run_id, digest in (("../foreign", "d" * 64), ("review", "bad")):
+            with self.subTest(run=run_id, digest=digest), self.assertRaises(closure.ClosureError):
+                closure.produce_apache_catalog_structural(self.root, reviewed[0], self.pins, run_id, digest)
+        self.assertEqual(set(self.root.iterdir()), {self.root / (kind + ".json")
+                                                for kind in self.obligation["required_proofs"]})
 
     def test_c_api_invariants_require_contract_evidence(self) -> None:
         registry = json.loads(closure.REGISTRY.read_text())

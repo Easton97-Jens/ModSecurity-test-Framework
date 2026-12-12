@@ -194,7 +194,7 @@ class TraefikRuntimeSmokeSecurityTest(unittest.TestCase):
             template = runtime_root / "template.conf"
             rules_file = runtime_root / "rules.conf"
             event_path = runtime_root / "logs" / "events.jsonl"
-            template.write_text("rules_file=old\nevent_path=old\n", encoding="utf-8")
+            template.write_text("phase4_mode=safe\nrules_file=old\nevent_path=old\n", encoding="utf-8")
             rules_file.write_text("SecRuleEngine On\n", encoding="utf-8")
 
             service_config = RUNNER.write_concrete_service_config(
@@ -204,6 +204,7 @@ class TraefikRuntimeSmokeSecurityTest(unittest.TestCase):
 
             self.assertEqual(service_config, config_dir / RUNNER.SERVICE_CONFIG_FILE_NAME)
             self.assertEqual(result_path, runtime_root / RUNNER.RESULT_FILE_NAME)
+            self.assertIn("phase4_mode=safe\n", service_config.read_text(encoding="utf-8"))
             self.assertIn(f"rules_file={rules_file}", service_config.read_text(encoding="utf-8"))
             self.assertIn(f"event_path={event_path}", service_config.read_text(encoding="utf-8"))
             result_path.unlink()
@@ -342,9 +343,17 @@ class TraefikRuntimeSmokeSecurityTest(unittest.TestCase):
         observer = source_path('connectors/traefik/response_observer', root=ROOT)
         for name, constraint in (("peercred_linux.go", "linux"), ("peercred_other.go", "!linux")):
             with self.subTest(source=name):
-                self.assertTrue((observer / name).read_text().startswith(
-                    f"//go:build {constraint}\n// +build {constraint}\n\n"
-                ))
+                source = (observer / name).read_text()
+                self.assertIn("package response_observer", source)
+                preamble = source.split("package response_observer", 1)[0]
+                lines = preamble.splitlines()
+                self.assertEqual([line for line in lines if line.startswith("//go:build")],
+                                 [f"//go:build {constraint}"])
+                self.assertTrue(all(not line.strip() or line.startswith("//") for line in lines))
+                self.assertTrue(preamble.endswith("\n\n"))
+                legacy = [line for line in lines if line.startswith("// +build")]
+                if legacy:
+                    self.assertEqual(legacy, [f"// +build {constraint}"])
 
     def test_real_host_authenticates_peer_before_sending_companion_claim(self) -> None:
         host_selection = os.environ.get("TRAEFIK_BIN")

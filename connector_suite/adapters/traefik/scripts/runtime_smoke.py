@@ -2,7 +2,7 @@
 """Run a real Traefik -> forwardAuth service -> libmodsecurity smoke."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 from modsecurity_test_framework.phase4_sentinel_rules import sentinel_audit_overlay
 
 import argparse
@@ -37,6 +37,7 @@ FORWARDAUTH_P2_BODY_LIMIT = 4096
 PLAIN_TEXT_CONTENT_TYPE = "text/plain"
 DIAGNOSTIC_CLEAN_PATH = "/clean"
 MRC1_PROVENANCE_SELECTION = "traefik_mrc1_h1_v1"
+MRC1_MODE_SELECTIONS = {"safe": MRC1_PROVENANCE_SELECTION, "off": "traefik_mrc1_h1_off_v1"}
 MRC1_HOST_PROFILE = "classic-mrc1-response-observer"
 MRC1_PROVENANCE_SOCKET_NAME = "provenance.sock"
 TRUSTED_RESERVATION_HEADER = "X-Msconnector-Trusted-Reservation"
@@ -409,24 +410,64 @@ def verify_response_phase_events(path: Path) -> None:
         raise RuntimeError("Common event JSONL contains a forbidden body payload field")
 
 
+MRC1_CONFIG_SPACE = " \t\r\v\f"
+MRC1_CONFIG_AUTHORITY = frozenset({"phase4_mode", "rules_file", "event_path"})
+
+
+def mrc1_config_fields(text: str) -> dict[str, str]:
+    """Reject ambiguous spellings using the product parser's ASCII trim rules."""
+    if "\0" in text:
+        raise MissingDependency("MRC1 config contains a NUL byte")
+    fields: dict[str, str] = {}
+    for line in text.split("\n"):
+        trimmed = line.strip(MRC1_CONFIG_SPACE)
+        if not trimmed or trimmed.startswith("#"):
+            continue
+        key, separator, value = trimmed.partition("=")
+        key, value = key.strip(MRC1_CONFIG_SPACE), value.strip(MRC1_CONFIG_SPACE)
+        if not separator or not key or not value or key in fields:
+            raise MissingDependency("MRC1 config contains a missing or duplicate assignment")
+        if key in {"phase4_event_log", "rules_inline", "rules_remote_key", "rules_remote_url"}:
+            raise MissingDependency("MRC1 config contains an alternate rules or event authority")
+        if key in MRC1_CONFIG_AUTHORITY and line != f"{key}={value}":
+            raise MissingDependency("MRC1 config authority fields require canonical whitespace")
+        fields[key] = value
+    return fields
+
+
+def mrc1_bound_config(text: str, expected: dict[str, str]) -> dict[str, str]:
+    fields = mrc1_config_fields(text)
+    if any(fields.get(name) != value for name, value in expected.items()):
+        raise MissingDependency("MRC1 config differs from selected mode, rules or event authority")
+    return fields
+
+
 def write_concrete_service_config(
     template: Path, config_dir: Path, rules_file: Path, event_path: Path
 ) -> Path:
     """Materialize the fixed service config below the validated runtime root."""
 
+    text = template.read_text(encoding="utf-8")
+    fields = mrc1_config_fields(text)
+    if not fields.keys() >= MRC1_CONFIG_AUTHORITY:
+        raise MissingDependency("MRC1 config template lacks explicit mode, rules or event authority")
     lines: list[str] = []
-    for line in template.read_text(encoding="utf-8").splitlines():
+    for line in text.split("\n"):
         if line.startswith("rules_file="):
             line = f"rules_file={rules_file}"
         elif line.startswith("event_path="):
             line = f"event_path={event_path}"
         lines.append(line)
-    return write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, "\n".join(lines) + "\n")
+    concrete = "\n".join(lines).rstrip("\n") + "\n"
+    mrc1_bound_config(concrete, {"rules_file": str(rules_file), "event_path": str(event_path),
+                                "phase4_mode": fields["phase4_mode"]})
+    return write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, concrete)
 
 
 def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
                    *, provenance_socket: Path | None = None,
-                   run_id: str | None = None) -> str:
+                   run_id: str | None = None,
+                   selection_profile: str = MRC1_PROVENANCE_SELECTION) -> str:
     """Use the supported outer/auth/inner chain only for a selected host run.
 
     The transport case identifies this multi-request H1 selection. Individual
@@ -436,6 +477,8 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
     if (provenance_socket is None) != (run_id is None):
         raise ValueError("MRC1 provenance socket and run ID must be set together")
     provenance = provenance_socket is not None
+    if selection_profile not in MRC1_MODE_SELECTIONS.values():
+        raise ValueError("MRC1 trusted selection profile is unknown")
     if provenance and (not isinstance(run_id, str) or
                        re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", run_id) is None):
         raise ValueError("MRC1 trusted run ID must be a bounded ASCII token")
@@ -454,7 +497,7 @@ def dynamic_config(upstream_port: int, auth_port: int, companion_socket: Path,
     response_capacity = "        maxResponseBodySize: 32768\n" if provenance else ""
     outer = (f"          provenanceSocketPath: {json.dumps(str(provenance_socket))}\n"
              f"          runID: {json.dumps(run_id)}\n"
-             f"          transportCaseID: {MRC1_PROVENANCE_SELECTION}\n" if provenance else "")
+             f"          transportCaseID: {selection_profile}\n" if provenance else "")
     inner = ("    modsecurity-response-observer-confirm:\n"
              "      plugin:\n"
              "        modsecurityResponseObserver:\n"
@@ -727,6 +770,10 @@ def parse_args() -> argparse.Namespace:
             )
         ),
     )
+    parser.add_argument("--crs", action="store_true",
+                        help="run pinned CRS H1 request controls without claiming full P4 coverage")
+    parser.add_argument("--strict-admission", action="store_true",
+                        help="attest MRC1 Strict config rejection without starting a host")
     return parser.parse_args()
 
 
@@ -1202,11 +1249,19 @@ def probe_diagnostic_case(host_port, mode, case, reached, release, upstream_stat
         connection.close()
 
 
-def verify_diagnostic_outcome(records, identity, rule, action, committed):
-    selected = [record for record in records if record.get("transaction_id") == identity
-                and record.get("rule_id") == rule and record.get("actual_action") == action]
-    if not selected or selected[0].get("response_committed") != committed:
-        raise RuntimeError("missing correlated host outcome")
+def verify_diagnostic_outcome(records, identity, rule, action, committed, mode=None):
+    correlated = [record for record in records if record.get("transaction_id") == identity
+                  and record.get("rule_id") == rule]
+    selected = [record for record in correlated if record.get("actual_action") not in (None, "")]
+    if (not selected or any(record.get("actual_action") != action
+                            or record.get("response_committed") is not committed for record in selected)):
+        raise RuntimeError("missing or contradictory correlated host outcome")
+    if mode is not None:
+        if any(record.get("late_intervention_mode") != mode for record in selected):
+            raise RuntimeError("correlated P4 host outcome differs from selected late mode")
+        flags = ("connection_aborted", "stream_reset", "cancelled", "client_disconnected", "upstream_disconnected")
+        if len(selected) != 1 or any(record.get(flag) is True for record in correlated for flag in flags):
+            raise RuntimeError("P4 requires one non-disruptive terminal host outcome")
 
 
 def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
@@ -1215,7 +1270,8 @@ def verify_diagnostic_evidence(audit: Path, events: Path, mode: str) -> None:
         diagnostic_audit_match(audit, f"mrc1-{mode}-{name}", rule)
     records = [json.loads(line) for line in events.read_text().splitlines() if line.strip()]
     for name, rule, action in (("p3-deny", "1100201", "deny"), ("p4-deny", "1100301", "log_only")):
-        verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action, name == "p4-deny")
+        verify_diagnostic_outcome(records, f"mrc1-{mode}-{name}", rule, action,
+                                  name == "p4-deny", mode if name == "p4-deny" else None)
 
 
 MRC1_CANONICAL_CASES = {
@@ -1232,8 +1288,13 @@ def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
     """Require explicit provenance before the selected host sends any traffic."""
     if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
         return {}
-    if diagnostic_mode() != "safe":
-        raise ValueError("canonical MRC1 H1 selection requires explicit safe mode")
+    mode = diagnostic_mode()
+    if mode not in MRC1_MODE_SELECTIONS:
+        raise ValueError("canonical MRC1 H1 selection requires explicit off or safe mode")
+    selection = MRC1_MODE_SELECTIONS[mode]
+    selected = os.environ.get("NO_CRS_SELECTION_PROFILE", selection if mode == "safe" else "")
+    if selected != selection:
+        raise ValueError("canonical MRC1 mode and selection profile differ")
     if os.environ.get("FULL_LIFECYCLE_HOST_PROFILE") != MRC1_HOST_PROFILE:
         raise ValueError("canonical MRC1 requires the explicit classic host profile")
     from modsecurity_test_framework.result_identity import validate_result_context
@@ -1250,20 +1311,37 @@ def canonical_mrc1_context(result_root: Path, events: Path) -> dict:
             "decision_log_path": str(events),
             "framework_revision": os.environ.get("FRAMEWORK_REVISION"),
             "host_profile": os.environ["FULL_LIFECYCLE_HOST_PROFILE"],
-            "selection_profile": MRC1_PROVENANCE_SELECTION}
+            "selection_profile": selection, "phase4_mode": mode}
+
+
+def mrc1_canonical_cases(mode: str = "safe") -> dict[str, str]:
+    if mode not in MRC1_MODE_SELECTIONS:
+        raise ValueError("MRC1 canonical cases require off or safe mode")
+    cases = dict(MRC1_CANONICAL_CASES)
+    if mode == "off":
+        cases["p4-deny"] = "traefik_phase4_off_log_only"
+    return cases
 
 
 def append_mrc1_observation(context: dict, name: str, result: dict, expected: int) -> None:
-    if not context or name not in MRC1_CANONICAL_CASES:
+    if not context:
         return
+    mode = context.get("phase4_mode", "safe")
+    cases = mrc1_canonical_cases(mode)
+    if name not in cases:
+        return
+    if (result.get("transaction_id") != f"mrc1-{mode}-{name}"
+            or result.get("phase4_mode", "safe") != mode
+            or context.get("selection_profile", MRC1_PROVENANCE_SELECTION) != MRC1_MODE_SELECTIONS[mode]):
+        raise ValueError("MRC1 observation transaction, result or selector differs from selected mode")
     from modsecurity_test_framework.result_identity import validate_result_binding
     identity = validate_result_binding({
         "run_id": context["run_id"], "source_revision": context["source_revision"],
-        "case_id": MRC1_CANONICAL_CASES[name],
+        "case_id": cases[name],
         "request_id": result["transaction_id"], "transaction_id": result["transaction_id"],
     })
     row = {**identity, "evidence_type": "traefik_http_client_probe",
-           "integration_mode": "forwardAuth", "actual_status": result["http_status"],
+           "integration_mode": "forwardAuth", "phase4_mode": mode, "actual_status": result["http_status"],
            "status": "PASS" if result["http_status"] == expected else "FAIL",
            "live_executed": True, "decision_log_path": context["decision_log_path"],
            "body_bytes": result["body_bytes"], "body_sha256": result["body_sha256"],
@@ -1337,7 +1415,7 @@ def resolve_mrc1_first_byte_output(context: dict) -> Path | None:
 
 def verified_mrc1_barrier(context: dict, barriers: dict) -> dict:
     """Require the actual pre-release snapshot for this run and sentinel."""
-    identity = "mrc1-safe-p4-allow"
+    identity = f"mrc1-{context.get('phase4_mode', 'safe')}-p4-allow"
     barrier = barriers.get(identity, {})
     if (barrier.get("transaction_id") != identity or barrier.get("run_id") != context["run_id"]
             or barrier.get("client_first_byte_received") is not True
@@ -1352,7 +1430,7 @@ def verified_mrc1_barrier(context: dict, barriers: dict) -> dict:
 def mrc1_first_byte_host_proof(context: dict, barriers: dict) -> tuple[dict, dict]:
     """Join the in-memory pre-EOS snapshot to a completed native sentinel."""
     from modsecurity_test_framework.traefik_sentinel_proof import verify
-    identity = "mrc1-safe-p4-allow"
+    identity = f"mrc1-{context.get('phase4_mode', 'safe')}-p4-allow"
     barrier = verified_mrc1_barrier(context, barriers)
     rows = [json.loads(line) for line in Path(context["probe_observations_path"]).read_text().splitlines()]
     selected = [row for row in rows if row.get("case_id") == "traefik_phase4_allow_sentinel"]
@@ -1446,15 +1524,16 @@ def finalize_mrc1_hostruntime_evidence(payload: dict, observations: dict,
     readiness = observations["readiness"]
     readiness_verified = all(readiness.get(name) is True for name in
                              ("route_verified", "companion_socket_verified", "provenance_socket_verified"))
-    expected = {case[0]: case[4] for case in diagnostic_cases() if case[0] in MRC1_CANONICAL_CASES}
-    selected = {name: results[name] for name in MRC1_CANONICAL_CASES if name in results}
+    cases = mrc1_canonical_cases(observations["phase4_mode"])
+    expected = {case[0]: case[4] for case in diagnostic_cases() if case[0] in cases}
+    selected = {name: results[name] for name in cases if name in results}
     interaction_verified = set(selected) == set(expected) and all(
         row.get("http_status") == expected[name]
         and row.get("terminal") == "complete_http_entity"
         and row.get("transaction_id") == f"mrc1-{observations['phase4_mode']}-{name}"
         for name, row in selected.items())
     observations["interaction"] = {
-        "case_ids": [MRC1_CANONICAL_CASES[name] for name in selected],
+        "case_ids": [cases[name] for name in selected],
         "transaction_ids": [row.get("transaction_id") for row in selected.values()],
         "completed_case_count": len(selected), "expected_case_count": len(expected)}
     cleanup = payload.get("cleanup", {})
@@ -1467,7 +1546,7 @@ def finalize_mrc1_hostruntime_evidence(payload: dict, observations: dict,
                          and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?",
                                           observations.get("framework_revision") or "") is not None
                          and observations.get("host_profile") == MRC1_HOST_PROFILE
-                         and observations.get("selection_profile") == MRC1_PROVENANCE_SELECTION)
+                         and observations.get("selection_profile") == MRC1_MODE_SELECTIONS.get(observations["phase4_mode"]))
     config_loaded = observations["config"].get("check_exit_code") == 0 and readiness_verified
     evidence = {"host_process_verified": process_verified, "config_loaded": config_loaded,
                 "readiness_verified": readiness_verified, "interaction_verified": interaction_verified,
@@ -1585,8 +1664,14 @@ def prepare_mrc1_diagnostic_rules(canonical, logs, configs, base_rules, service_
     if canonical:
         (logs / FILES["rules"]).write_bytes(base_rules.read_bytes())
         canonical["loaded_base_rules"] = str(base_rules)
-    text = service_config.read_text().replace(f"rules_file={base_rules}", f"rules_file={rules}")
-    text = re.sub(r"(?m)^phase4_mode=.*$", f"phase4_mode={mode}", text)
+    text = service_config.read_text()
+    fields = mrc1_bound_config(text, {"rules_file": str(base_rules), "event_path": str(logs / "events.jsonl")})
+    if mode not in MRC1_MODE_SELECTIONS or fields.get("phase4_mode") not in MRC1_MODE_SELECTIONS:
+        raise MissingDependency("MRC1 runtime requires an explicit Off or Safe config mode")
+    text = text.replace(f"rules_file={base_rules}\n", f"rules_file={rules}\n")
+    text = text.replace(f"phase4_mode={fields['phase4_mode']}\n", f"phase4_mode={mode}\n")
+    mrc1_bound_config(text, {"phase4_mode": mode, "rules_file": str(rules),
+                            "event_path": str(logs / "events.jsonl")})
     service_config.write_text(text)
     return audit, rules
 
@@ -1617,7 +1702,7 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         payload["hostruntime_observations"] = observations
     if canonical:
         payload.update(observer_mode="trusted-provenance",
-                       transport_case_id=MRC1_PROVENANCE_SELECTION,
+                       transport_case_id=canonical["selection_profile"],
                        transport_case_scope="multi_request_h1_selection",
                        connection_reuse_requires_client_probe=True)
     try:
@@ -1626,7 +1711,8 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
         auth_port, host_port = free_port(), free_port()
         dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock,
                                          provenance_socket=provenance_socket,
-                                         run_id=canonical.get("run_id")).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
+                                         run_id=canonical.get("run_id"),
+                                         selection_profile=canonical.get("selection_profile", MRC1_PROVENANCE_SELECTION)).replace("      loadBalancer:\n", "      loadBalancer:\n        responseForwarding:\n          flushInterval: -1ms\n"))
         if observations:
             observations["process"]["upstream_thread_alive"] = thread.is_alive()
             observations["config"] = {"service_sha256": hashlib.sha256(service_config.read_bytes()).hexdigest(),
@@ -1676,9 +1762,256 @@ def run_mrc1_diagnostic(args: argparse.Namespace) -> int:
     return 0 if payload["status"] == "PASS" else 1
 
 
+def mrc1_strict_admission_context() -> dict:
+    """Select a config-only MRC1 proof without admitting Strict host traffic."""
+    if (os.environ.get("FULL_LIFECYCLE_HOST_PROFILE") != MRC1_HOST_PROFILE
+            or os.environ.get("TRAEFIK_MRC1_PHASE4_MODE") != "strict"
+            or os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1"):
+        raise MissingDependency("MRC1 Strict admission requires its explicit profile and config-only mode")
+    from modsecurity_test_framework.result_identity import validate_result_context
+    context = validate_result_context({
+        "run_id": os.environ.get("NO_CRS_RUN_ID"),
+        "source_revision": os.environ.get("CONNECTOR_REVISION"),
+        "case_id": "traefik_mrc1_strict_admission_rejected",
+    })
+    framework = os.environ.get("FRAMEWORK_REVISION", "")
+    if re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", framework) is None:
+        raise MissingDependency("MRC1 Strict admission requires an exact Framework revision")
+    return {**context, "framework_revision": framework, "host_profile": MRC1_HOST_PROFILE,
+            "integration_mode": "forwardAuth", "phase4_mode": "strict",
+            "evidence_layer": "configuration_admission"}
+
+
+def mrc1_admission_mode_config(text: str, mode: str) -> str:
+    fields = mrc1_config_fields(text)
+    if fields.get("phase4_mode") != "safe" or mode not in {"safe", "strict"}:
+        raise MissingDependency("MRC1 admission requires one unambiguous Safe template mode")
+    return re.sub(r"(?m)^phase4_mode=safe$", f"phase4_mode={mode}", text)
+
+
+def mrc1_admission_check(connector: TrustedExecutable, config: Path, expected_mode: str) -> dict:
+    before = config.read_bytes()
+    fields = mrc1_config_fields(before.decode("utf-8", errors="strict"))
+    if expected_mode not in {"safe", "strict"} or fields.get("phase4_mode") != expected_mode:
+        raise MissingDependency("MRC1 admission check mode differs from config bytes")
+    command = connector.arguments("--check-config", "--config", str(config))
+    completed = subprocess.run(command, capture_output=True, timeout=30, check=False)
+    expected = ((0, b"connector=traefik integration_mode=forwardAuth config_status=valid\n", b"")
+                if expected_mode == "safe" else
+                (1, b"", b"traefik transaction-profile setup failed\n"))
+    verified = (type(completed.returncode) is int
+                and (completed.returncode, completed.stdout, completed.stderr) == expected
+                and config.read_bytes() == before)
+    return {"command": list(command), "mode": expected_mode,
+            "exit_code": completed.returncode, "expected_outcome_verified": verified,
+            "stdout_sha256": hashlib.sha256(completed.stdout).hexdigest(),
+            "stderr_sha256": hashlib.sha256(completed.stderr).hexdigest(),
+            "config_sha256": hashlib.sha256(before).hexdigest()}
+
+
+def run_mrc1_strict_admission(args: argparse.Namespace) -> int:
+    """Run Safe/Strict/Safe config checks; publish no Host or P1–P4 claim."""
+    context = mrc1_strict_admission_context()
+    repo = connector_root()
+    build, connector, host = resolve_runtime_paths(args, repo)
+    result_root = require_private_result_root(args.result_root, build)
+    if result_root.exists() or result_root.is_symlink():
+        raise MissingDependency("MRC1 admission output must be fresh")
+    rules = (test_root() / "tests/rules/no-crs-baseline.conf").resolve()
+    if Path(os.environ.get("MSCONNECTOR_RULES_FILE", str(rules))).resolve() != rules:
+        raise MissingDependency("MRC1 admission requires the exact canonical NoCRS rules")
+    template = args.config_template.resolve()
+    result_root.mkdir(mode=0o700, parents=True, exist_ok=False)
+    config_dir = result_root / "config"
+    config_dir.mkdir(mode=0o700)
+    config = write_concrete_service_config(template, config_dir, rules, result_root / "events.jsonl")
+    base = config.read_text(encoding="utf-8")
+    configurations = {mode: mrc1_admission_mode_config(base, mode) for mode in ("safe", "strict")}
+    safe = write_fixed_runtime_text(config_dir, SERVICE_CONFIG_FILE_NAME, configurations["safe"])
+    strict_dir = result_root / "strict-config"
+    strict_dir.mkdir(mode=0o700)
+    strict = write_fixed_runtime_text(strict_dir, SERVICE_CONFIG_FILE_NAME, configurations["strict"])
+    tracked = {"connector": connector.path, "host": host.path, "rules": rules,
+               "safe_config": safe, "strict_config": strict, "runner": Path(__file__)}
+    hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in tracked.items()}
+    payload = {**context, "schema_version": 1, "status": "FAIL", "admission_verified": False,
+               "canonical_evidence": False, "admission_attested": False,
+               "build_provenance_verified": False, "host_started": False, "requests_sent": 0,
+               "host_cases_executed": 0, "checks": [], "artifact_hashes": hashes,
+               "admission_reason": "strict_post_commit_action_unavailable"}
+    try:
+        for path, mode in ((safe, "safe"), (strict, "strict"), (safe, "safe")):
+            payload["checks"].append(mrc1_admission_check(connector, path, mode))
+        final = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in tracked.items()}
+        payload["artifacts_unchanged"] = final == hashes
+        verified = final == hashes and all(row["expected_outcome_verified"] for row in payload["checks"])
+        payload.update(status="PASS" if verified else "FAIL", admission_verified=verified)
+    except (OSError, subprocess.SubprocessError) as exc:
+        payload["error_class"] = type(exc).__name__
+    write_runtime_result(result_root, payload)
+    return 0 if payload["admission_verified"] else 1
+
+
+MRC1_CRS_CASES = (
+    ("allow", "/?id=42", 200),
+    ("block", "/?id=1%20UNION%20SELECT%20password%20FROM%20users", 403),
+    ("bypass", "/?id=1%20union%20select%20password%20from%20users", 403),
+)
+
+
+def mrc1_prepared_crs_identity(rules_file: Path) -> dict:
+    """Use the shared pinned Include closure rather than a caller's CRS label."""
+    from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity
+    source = os.environ.get("CRS_SOURCE_DIR", "")
+    runtime = os.environ.get("CRS_RUNTIME_DIR", "")
+    if not source or not runtime:
+        raise MissingDependency("CRS_SOURCE_DIR and CRS_RUNTIME_DIR must identify prepared CRS roots")
+    return prepared_crs_identity(rules_file, framework_root=test_root(),
+                                 source_root=Path(source), runtime_root=Path(runtime))
+
+
+def mrc1_crs_context() -> dict:
+    """Reject canonical No-CRS selection and require exact revision identities."""
+    if (os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1"
+            or os.environ.get("MSCONNECTOR_NO_CRS_BASELINE") == "1"
+            or os.environ.get("TRAEFIK_MRC1_PHASE4_MODE", "safe") != "safe"):
+        raise MissingDependency("MRC1 CRS requires separate Safe host selection")
+    run_id = os.environ.get("CRS_RUNTIME_RUN_ID", "")
+    if re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", run_id) is None:
+        raise MissingDependency("CRS_RUNTIME_RUN_ID must be a bounded ASCII token")
+    pins = {name: os.environ.get(variable, "") for name, variable in (
+        ("parent_base_revision", "CONNECTOR_REVISION"),
+        ("framework_base_revision", "FRAMEWORK_REVISION"))}
+    if any(re.fullmatch(r"[0-9a-f]{40}", value) is None for value in pins.values()):
+        raise MissingDependency("MRC1 CRS requires exact Parent and Framework revisions")
+    return {"run_id": run_id, **pins}
+
+
+def mrc1_crs_probe(port: int, run_id: str, case: tuple, upstream_state: dict) -> dict:
+    name, path, expected = case
+    identity = f"{run_id}-{name}"
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("GET", path, headers={"Host": "crs-runtime.test",
+            "User-Agent": "Chat07-CRS-runtime", "Accept": "*/*",
+            "X-Request-Id": identity})
+        response = connection.getresponse()
+        body = response.read()
+        if response.status != expected:
+            raise RuntimeError(f"CRS {name}: expected {expected}, observed {response.status}")
+        reached = identity in upstream_state
+        if reached is not (name == "allow") or (name == "allow" and not body):
+            raise RuntimeError("CRS upstream reachability or allow entity differs")
+        return {"request_id": identity, "request_path": path, "status": response.status,
+                "response_bytes": len(body), "response_sha256": hashlib.sha256(body).hexdigest(),
+                "terminal": "complete_http_entity", "upstream_request": reached}
+    finally:
+        connection.close()
+
+
+def mrc1_crs_upstream(state: dict):
+    class Handler(UpstreamHandler):
+        def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler API
+            identity = self.headers.get("X-Request-Id", "")
+            if identity:
+                state[identity] = {"request_received": True}
+            super().do_GET()
+    return Handler
+
+
+def verify_mrc1_crs_events(events: Path, stderr: Path, results: dict) -> None:
+    records = read_mrc1_live_events(events, final=True)
+    raw_lines = stderr.read_text(encoding="utf-8", errors="replace").splitlines()
+    for name in ("block", "bypass"):
+        identity = results[name]["request_id"]
+        deny = [event for event in records if event.get("transaction_id") == identity
+                and event.get("actual_action") == "deny"]
+        if (len(deny) != 1 or str(deny[0].get("rule_id")) != "949110"
+                or deny[0].get("visible_http_status") != 403
+                or deny[0].get("phase") not in {"request_headers", "request_body"}):
+            raise RuntimeError("CRS intervention is missing, ambiguous or mismatched")
+        if not any(f'[unique_id "{identity}"]' in line and '[id "942270"]' in line
+                   for line in raw_lines):
+            raise RuntimeError("CRS SQLi trigger is not correlated with its request")
+        results[name].update(trigger_rule_id="942270", intervention_rule_id="949110",
+                             observed_event=deny[0])
+    own = [event for event in records if event.get("transaction_id") == results["allow"]["request_id"]]
+    if not own or any(event.get("actual_action") in {"deny", "error"} for event in own):
+        raise RuntimeError("CRS allow transaction has missing or contradictory events")
+
+
+def run_mrc1_crs(args: argparse.Namespace) -> int:
+    context = mrc1_crs_context()
+    repo = connector_root()
+    (_build, connector, host, result_root, _rule, _response, template, rules) = prepare_smoke_inputs(args, repo)
+    identity = mrc1_prepared_crs_identity(rules)
+    logs, configs, sock, dynamic, events, service_config = prepare_smoke_workspace(repo, result_root, template, rules)
+    del configs
+    mrc1_bound_config(service_config.read_text(), {"phase4_mode": "safe", "rules_file": str(rules),
+                                                  "event_path": str(events)})
+    state, results, processes, handles = {}, {}, [], []
+    upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), mrc1_crs_upstream(state))
+    thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+    started = False
+    payload = {"status": "FAIL", "connector": "traefik", "adapter": MRC1_HOST_PROFILE,
+               "integration_mode": "forwardAuth", "phase4_mode": "safe", **context,
+               "canonical_evidence": False, "full_phase4_crs_verified": False,
+               "crs_complete": False, "production_ready": False, "cases": results}
+    try:
+        auth_port, host_port = free_port(), free_port()
+        dynamic.write_text(dynamic_config(upstream.server_port, auth_port, sock))
+        check = subprocess.run(connector.arguments("--check-config", "--config", str(service_config)),
+                               capture_output=True, check=False)
+        (logs / "config-check.stdout.log").write_bytes(check.stdout)
+        (logs / "config-check.stderr.log").write_bytes(check.stderr)
+        if check.returncode:
+            raise RuntimeError("MRC1 rejected pinned CRS configuration")
+        thread.start()
+        started = True
+        launches = (
+            ("service", connector.arguments("--serve", "--config", str(service_config), "--listen",
+                f"127.0.0.1:{auth_port}"), repo, mrc1_service_environment(sock), auth_port),
+            ("host", traefik_command(host, host_port, dynamic, logs / "access.log"),
+                result_root, os.environ.copy(), host_port))
+        start_mrc1_diagnostic_processes(launches, logs, processes, handles, payload, None)
+        if wait_for_traefik(host_port, processes[1]) != 200:
+            raise RuntimeError("MRC1 CRS allow readiness failed")
+        wait_for_private_socket(sock, processes[0])
+        for case in MRC1_CRS_CASES:
+            results[case[0]] = mrc1_crs_probe(host_port, context["run_id"], case, state)
+        if any(process.poll() is not None for process in processes):
+            raise RuntimeError("MRC1 CRS process terminated during requests")
+        payload.update(config_test_status="PASS", host_start_status="PASS", reachability_status="PASS")
+    except Exception as exc:
+        payload["error"] = str(exc)
+    finally:
+        payload["cleanup"] = cleanup_mrc1_diagnostic(threading.Event(), processes, upstream,
+                                                     thread, handles, sock, None, started)
+    try:
+        if "error" in payload or not all(payload["cleanup"].values()):
+            raise RuntimeError(payload.get("error", "MRC1 CRS cleanup failed"))
+        if mrc1_prepared_crs_identity(rules) != identity:
+            raise RuntimeError("CRS Include closure changed during host execution")
+        verify_mrc1_crs_events(events, logs / "service.log", results)
+        payload.update(status="PASS", request_crs_verified=True, crs_identity=identity,
+                       rules_sha256=hashlib.sha256(rules.read_bytes()).hexdigest(),
+                       artifact_hashes={"connector": hashlib.sha256(connector.path.read_bytes()).hexdigest(),
+                                        "traefik": hashlib.sha256(host.path.read_bytes()).hexdigest()})
+    except Exception as exc:
+        payload.update(status="FAIL", error=str(exc), request_crs_verified=False)
+    write_runtime_result(result_root, payload)
+    return 0 if payload["status"] == "PASS" else 1
+
+
 def main() -> int:
     args = parse_args()
     try:
+        if args.crs and args.strict_admission:
+            raise MissingDependency("CRS host and Strict admission selections are exclusive")
+        if args.crs:
+            return run_mrc1_crs(args)
+        if args.strict_admission:
+            return run_mrc1_strict_admission(args)
         return run_mrc1_diagnostic(args) if diagnostic_mode() is not None else run(args)
     except MissingDependency as exc:
         print(f"BLOCKED: {exc}", file=sys.stderr)
