@@ -11,6 +11,8 @@ from connector_suite.adapters.envoy.harness import envoy_h2_acceptance as native
 CASE = "event_json_limit"
 SAMPLE = "budget"
 ROLES = ("control", "below", "at", "over")
+CLOCK_FILE = "clock.c"
+EVENT_FILE = "common.jsonl"
 CLOCK_SOURCE = b"""#include <time.h>
 time_t time(time_t *value) {
     const time_t fixed = 1760000000;
@@ -27,7 +29,7 @@ RESPONSE_ERROR = (
 )
 SERVICE_TERMINATION = GRPC_ERROR + b"13, message upstream_reset_after_response_started{connection_termination}"
 SAMPLE_FILES = (*event.FILES, "envoy.log", "service.log")
-FILES = ("clock.c", *(f"{role}-{leaf}" for role in ROLES for leaf in SAMPLE_FILES))
+FILES = (CLOCK_FILE, *(f"{role}-{leaf}" for role in ROLES for leaf in SAMPLE_FILES))
 
 
 def wire(root, run_id, status):
@@ -45,7 +47,7 @@ def limits_for(raw):
                    "control must contain complete native JSONL events")
     maximum = max(map(len, lines))
     native.require(1 < maximum < event.EVENT_JSON_BYTES - 1, "control does not establish a usable byte limit")
-    return dict(control=event.EVENT_JSON_BYTES, below=maximum + 1, at=maximum, over=maximum - 1)
+    return {"control": event.EVENT_JSON_BYTES, "below": maximum + 1, "at": maximum, "over": maximum - 1}
 
 
 def sample_limit(config):
@@ -56,11 +58,11 @@ def sample_limit(config):
 
 
 def validate_size_boundary(samples):
-    control = samples["control"]["common.jsonl"]
+    control = samples["control"][EVENT_FILE]
     limits = limits_for(control)
     native.require(all(sample_limit(samples[role]["common.conf"]) == limits[role] for role in ROLES),
                    "samples do not exercise the adjacent byte limits of the same original native event")
-    native.require(samples["below"]["common.jsonl"] == samples["at"]["common.jsonl"] == control,
+    native.require(samples["below"][EVENT_FILE] == samples["at"][EVENT_FILE] == control,
                    "below and at-limit events differ from the calibrated native bytes")
     records = control.splitlines(keepends=True)
     offending = next(index for index, line in enumerate(records) if len(line) > limits["over"])
@@ -68,7 +70,7 @@ def validate_size_boundary(samples):
     native.require(rejected.get("event") == "phase_complete" and rejected.get("phase") == "response_headers"
                    and rejected.get("response_committed") is False,
                    "the first excess byte must belong to a real response-header event before commit")
-    native.require(samples["over"]["common.jsonl"] == b"".join(records[:offending]),
+    native.require(samples["over"][EVENT_FILE] == b"".join(records[:offending]),
                    "oversized event was written, or the real writer did not reach the calibrated event")
     failure = samples["over"]
     native.require(failure["service.log"].count(SERVICE_ERROR) == 1,
@@ -82,7 +84,7 @@ def validate_size_boundary(samples):
 
 def validate_case(root, *, run_id, parent_revision, framework_revision, expected_sha256=None):
     raws, hashes = phase1.sealed_files(root, expected_sha256, files=FILES)
-    native.require(raws["clock.c"] == CLOCK_SOURCE, "unexpected clock fixture source")
+    native.require(raws[CLOCK_FILE] == CLOCK_SOURCE, "unexpected clock fixture source")
     samples = {role: {leaf: raws[f"{role}-{leaf}"] for leaf in SAMPLE_FILES} for role in ROLES}
     limits = validate_size_boundary(samples)
     tx = f"{run_id}-{SAMPLE}"
@@ -96,7 +98,7 @@ def validate_case(root, *, run_id, parent_revision, framework_revision, expected
                             service_exit=int(reject))
         event.assert_writer_config(sample, limits[role])
         wire(sample, run_id, 500 if reject else 200)
-        events = event.event_rows(sample["common.jsonl"], run_id, {tx}, limits[role])[tx]
+        events = event.event_rows(sample[EVENT_FILE], run_id, {tx}, limits[role])[tx]
         native.require(events and all(row.get("timestamp") == CLOCK_TIMESTAMP for row in events),
                        "native events do not show the deterministic fixture clock")
         completions = event.index_transactions(event.read_lines(sample["completion.jsonl"]),
@@ -125,7 +127,7 @@ def validate_case(root, *, run_id, parent_revision, framework_revision, expected
 
 
 def run(args, root):
-    source, library = root / "clock.c", root / "clock.so"
+    source, library = root / CLOCK_FILE, root / "clock.so"
     source.write_bytes(CLOCK_SOURCE)
     subprocess.run(["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared",
                     str(source), "-o", str(library)], check=True)
@@ -138,7 +140,7 @@ def run(args, root):
         for leaf in SAMPLE_FILES:
             (root / f"{role}-{leaf}").write_bytes((role_root / leaf).read_bytes())
         if role == "control":
-            limits = limits_for((role_root / "common.jsonl").read_bytes())
+            limits = limits_for((role_root / EVENT_FILE).read_bytes())
     proof = validate_case(root, run_id=args.run_id, parent_revision=args.connector_revision,
                           framework_revision=args.framework_revision)
     print(json.dumps({"scenario": CASE, "status": "PASS", "limits": limits, "facts": proof["facts"]}))
