@@ -26,12 +26,15 @@ from connector_suite.adapters.haproxy.harness import haproxy_spop_h2_acceptance 
 
 PREPARED = load_source(Path(__file__).with_name("prepared_artifacts.py"))
 REQUEST_CASES = ("phase1", "phase2")
-CASES = (*REQUEST_CASES, "phase3", "phase4_safe", "phase4_off")
+TERMINAL_CASES = ("phase4_strict", "phase4_reject")
+STREAMING_CASES = ("phase4_safe", "phase4_off", *TERMINAL_CASES)
+CASES = (*REQUEST_CASES, "phase3", *STREAMING_CASES)
 REQUEST_MARKER = b"no-crs-request-body-marker"
 BODY = b"bounded-h1-request"
 RESPONSE = b"combined-response-body\n"
 FOLLOWUP = b"legitimate-h1-followup\n"
 FIRST_PREFIX = b"combined-"
+REJECT_RESPONSE = FIRST_PREFIX + b"marker-free-engine-limit-" * 128
 PROFILE = "haproxy_spop_htx_h1_observer"
 CLIENT_FILE = 'client.json'
 ACCESS_FILE = 'access.log'
@@ -47,6 +50,11 @@ AGENT_CONFIG_FILE = 'agent.conf'
 RECEIPT_FILE = 'h1-observer.json'
 DECISION_FILE = 'decision.jsonl'
 PREFLIGHT_STATUS_FILE = 'preflight/status.json'
+COMPANION_INTERVENTION = "response-companion phase-4 intervention;"
+COMPANION_BODY_LIMIT_INTERVENTION = "response-companion phase-4 native body-limit intervention;"
+LATE_INTERVENTION = "response-body late intervention observed;"
+FAIL_CLOSED_POSTCOMMIT = "fail-closed postcommit"
+OWNER_EOS_PREFIX = "spop-h2-test: event=owner_eos "
 LEAVES = frozenset(("request-0.bin", "request-1.bin", "response-0.bin", "response-1.bin",
                     CLIENT_FILE, ACCESS_FILE, NATIVE_FILE, AGENT_LOG_FILE, DECISION_FILE,
                     UPSTREAM_FILE, CLEANUP_FILE, ROLES_FILE, RULES_FILE, SPOE_FILE,
@@ -90,12 +98,37 @@ def parse_message(raw, *, request=False, expected_body=BODY):
 
 
 
-def parse_incomplete_response(raw, *, terminal):
-    """Describe a bounded postcommit H1 entity; this grants no intervention PASS."""
-    require(terminal in ("peer_eof", "connection_reset"), "observed H1 peer terminal required")
+def chunked_prefix(raw):
+    """Decode only bounded original chunk framing, retaining incomplete EOS."""
+    body = bytearray()
+    while raw:
+        if b"\r\n" not in raw:
+            require(re.fullmatch(rb"[0-9a-fA-F]{1,8}\r?", raw) is not None,
+                    "invalid incomplete H1 chunk size")
+            return bytes(body), False
+        size, raw = raw.split(b"\r\n", 1)
+        require(re.fullmatch(rb"[0-9a-fA-F]{1,8}", size) is not None,
+                "invalid H1 chunk size")
+        length = int(size, 16)
+        require(length <= 1024 * 1024, "bounded H1 chunk required")
+        if length == 0:
+            require(raw in (b"", b"\r", b"\r\n"), "H1 trailers or trailing data unsupported")
+            return bytes(body), raw == b"\r\n"
+        body.extend(raw[:length])
+        require(len(body) <= 1024 * 1024, "bounded H1 chunked entity required")
+        if len(raw) < length + 2:
+            require(len(raw) <= length or b"\r\n".startswith(raw[length:]),
+                    "invalid incomplete H1 chunk delimiter")
+            return bytes(body), False
+        require(raw[length:length + 2] == b"\r\n", "invalid H1 chunk delimiter")
+        raw = raw[length + 2:]
+    return bytes(body), False
+
+
+def terminal_entity(raw):
     require(isinstance(raw, bytes) and len(raw) <= 1024 * 1024
             and b"\r\n\r\n" in raw, "bounded original H1 response headers required")
-    headers, body = raw.split(b"\r\n\r\n", 1)
+    headers, wire_body = raw.split(b"\r\n\r\n", 1)
     lines = headers.split(b"\r\n")
     require(re.fullmatch(rb"HTTP/1\.[01] 200 [\x20-\x7e\x80-\xff]*", lines[0]) is not None,
             "postcommit original HTTP 200 required")
@@ -105,15 +138,33 @@ def parse_incomplete_response(raw, *, terminal):
                 is not None, "invalid original H1 terminal header")
         name, value = line.split(b":", 1)
         fields.setdefault(name.lower(), []).append(value.strip(b" \t"))
-    require(b"transfer-encoding" not in fields and len(fields.get(b"content-length", [])) == 1,
+    if b"transfer-encoding" in fields:
+        require(fields[b"transfer-encoding"] == [b"chunked"] and b"content-length" not in fields,
+                "one unambiguous H1 chunked encoding required")
+        body, complete = chunked_prefix(wire_body)
+        return body, complete, "chunked", None
+    require(len(fields.get(b"content-length", [])) == 1,
             "one explicit terminal H1 Content-Length required")
     length = fields[b"content-length"][0]
     require(re.fullmatch(rb"[1-9](?a:\d){0,6}", length) is not None
             and int(length) <= 1024 * 1024, "bounded terminal H1 entity required")
-    require(0 < len(body) < int(length), "incomplete postcommit H1 entity required")
+    require(len(wire_body) <= int(length), "H1 terminal response has trailing data")
+    return wire_body, len(wire_body) == int(length), "content_length", int(length)
+
+
+def parse_incomplete_response(raw, *, terminal):
+    """Describe a bounded postcommit H1 entity; this grants no intervention PASS."""
+    require(terminal in ("peer_eof", "connection_reset"), "observed H1 peer terminal required")
+    body, complete, framing, declared = terminal_entity(raw)
+    require(body and not complete, "incomplete postcommit H1 entity required")
     return {"status": 200, "body": body, "body_sha256": digest(body),
-            "received_body_bytes": len(body), "declared_body_bytes": int(length),
-            "terminal": terminal, "complete": False, "intervention_verified": False}
+            "received_body_bytes": len(body), "declared_body_bytes": declared,
+            "framing": framing, "terminal": terminal, "complete": False,
+            "intervention_verified": False}
+
+
+def response_entity(case):
+    return REJECT_RESPONSE if case == "phase4_reject" else RESPONSE
 
 
 def rules(case):
@@ -124,14 +175,25 @@ def rules(case):
                      'SecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n')
         return ("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
                 "SecResponseBodyMimeType text/plain\nSecResponseBodyLimit 1048576\nSecResponseBodyLimitAction Reject\n" + predicate)
+    if case == "phase4_reject":
+        return ("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
+                "SecResponseBodyMimeType text/plain\nSecResponseBodyLimit 32\nSecResponseBodyLimitAction Reject\n")
     return ("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
             "SecResponseBodyMimeType text/plain\nSecResponseBodyLimit 1048576\nSecResponseBodyLimitAction Reject\n"
             'SecRule RESPONSE_HEADERS:X-Modsec-Upstream "@streq block" "id:1100201,phase:3,deny,status:403,log,t:none"\n'
             'SecRule RESPONSE_BODY "@contains combined-response-body" "id:1100301,phase:4,deny,status:403,log,t:none"\n')
 
 
+def phase4_mode(case):
+    if case == "phase4_strict":
+        return "strict"
+    if case == "phase4_off":
+        return "off"
+    return "safe"
+
+
 def configuration(root, port, upstream, agent_port, socket_path, *, case=None):
-    mode = "off" if case == "phase4_off" else "safe"
+    mode = phase4_mode(case)
     return f"""global
     log stdout format raw local0
     nbthread 1
@@ -211,18 +273,30 @@ def validate_inputs(raw, case, case_root, roles):
 
 def validate_operation(raw, index, role, paths, access, client, case, upstream):
     request = parse_message(raw[f"request-{index}.bin"], request=True)
-    response = parse_message(raw[f"response-{index}.bin"])
+    terminal_target = case in TERMINAL_CASES and role == "target"
+    operation = client["requests"][index]
+    if terminal_target:
+        terminal = operation.get("terminal_observation", {})
+        response = parse_incomplete_response(raw[f"response-{index}.bin"], terminal=terminal.get("terminal"))
+    else:
+        response = parse_message(raw[f"response-{index}.bin"])
     require(request["path"] == paths[role], "original request belongs to another operation")
     candidates = [row for row in access if row.get("uri") == paths[role]]
     require(len(candidates) == 1, "missing/duplicate H1 native request")
     value = candidates[0]
     require(value.get("http_major") == 1 and type(value.get("client_port")) is int
             and 1 <= value["client_port"] <= 65535, "native H1 client identity missing")
-    operation = client["requests"][index]
     expected_operation = {"path": paths[role], "client_port": value["client_port"],
                           "request_sha256": digest(raw[f"request-{index}.bin"]),
                           "response_sha256": digest(raw[f"response-{index}.bin"])}
-    if case in ("phase4_safe", "phase4_off") and role == "target":
+    if terminal_target:
+        expected_terminal = {key: value for key, value in response.items() if key != "body"}
+        expected_terminal.update({"run_id": client["run_id"], "case": case, "role": role,
+            "path": paths[role], "client_port": value["client_port"],
+            "request_sha256": expected_operation["request_sha256"],
+            "response_sha256": expected_operation["response_sha256"]})
+        expected_operation["terminal_observation"] = expected_terminal
+    if case in STREAMING_CASES and role == "target":
         expected_operation["first_byte"] = validate_first_byte(
             operation.get("first_byte"), upstream.get("first_byte"), paths[role], value["client_port"])
     require(operation == expected_operation, "original H1 wire/native client binding mismatch")
@@ -230,6 +304,20 @@ def validate_operation(raw, index, role, paths, access, client, case, upstream):
             and re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", value.get("spop_transaction_id", "")) is not None,
             "native transaction identity missing")
     return value, response
+
+
+def validate_complete_request_body_snapshot(row, transaction, body):
+    """Require the successful live P2 snapshot projected by the SPOP owner."""
+    expected = {"connector": "haproxy", "integration_mode": "spoe-spop-agent", "status": "ok",
+                "request_id": transaction, "transaction_id": transaction, "phase": 2,
+                "eos_seen": True, "body_truncated": False,
+                "body_bytes_seen": len(body), "body_bytes_inspected": len(body),
+                "modsecurity_processed": True, "request_headers_seen": True, "request_body_seen": True,
+                "live_executed": True, "runtime_mode": "production", "disruptive": False,
+                "http_status": 200, "decision": "pass", "rule_id": 0}
+    require(all(type(row.get(key)) is type(value) and row.get(key) == value
+                for key, value in expected.items()),
+            "incomplete, partial or foreign original native P2 snapshot")
 
 
 def validate_request_owner(value, decisions, case, role, native, agent):
@@ -241,6 +329,7 @@ def validate_request_owner(value, decisions, case, role, native, agent):
           and row.get("runtime_mode") == "production" and row.get("disruptive") is False
           and row.get("http_status") == 200 and row.get("decision") == "pass"]
     require(len(p2) == 1, "same-transaction P1/P2 request evaluation missing/duplicated")
+    validate_complete_request_body_snapshot(p2[0], transaction, request_body(case, role))
     owner._validate_response_owner(case, role, value, native, agent)
     require(len(re.findall(r"spop-h2-test: event=cleanup transaction_id=" + re.escape(transaction)
                            + r" native_cleanup_returned=1 contract_cleared=1\b", agent)) == 1,
@@ -251,7 +340,10 @@ def validate_response(value, response, case, role, upstream, paths):
     expected_status = 403 if case == "phase3" and role == "target" else 200
     require(response["status"] == value.get("status") == expected_status,
             "H1 wire/native target status mismatch")
-    if expected_status == 200:
+    if case in TERMINAL_CASES and role == "target":
+        require(response_entity(case).startswith(response["body"]) and len(response["body"]) >= len(FIRST_PREFIX),
+                "H1 terminal response is not the original upstream entity prefix")
+    elif expected_status == 200:
         require(response["body"] == (RESPONSE if role == "target" else FOLLOWUP),
                 "H1 response entity incomplete or changed")
     observed_upstream = upstream.get("requests", {}).get(paths[role], {})
@@ -300,7 +392,53 @@ def validate_companion_join(selected, agent, native, decisions):
             == {row["spop_transaction_id"] for row in selected.values()}, "foreign engine decision")
 
 
+def validate_terminal_intervention(case, selected, native, agent, decisions):
+    """Join a real native action to the original owner, never a client-only EOF."""
+    target = selected["target"]["spop_transaction_id"]
+    host_target = selected["target"]["transaction_id"]
+    require(len({row["client_port"] for row in selected.values()}) == 2,
+            "terminal target reused its connection for a legitimate followup")
+    if case == "phase4_strict":
+        owner._validate_rule(case, selected, native, agent, decisions)
+        marker = COMPANION_INTERVENTION
+        actions = re.findall(re.escape(marker) + r" transaction_id=([^ \r\n]+) rule_id=([^ \r\n]*)"
+                             r" requested=([^ \r\n]+) host_action=([^ \r\n]+)(?=\r?\n|$)", native)
+        require(len(actions) == native.count(marker) == 1
+                and actions == [(host_target, "", "deny", "abort_connection")],
+                "foreign, duplicate or contradictory original Strict host action")
+        require(LATE_INTERVENTION not in native
+                and COMPANION_BODY_LIMIT_INTERVENTION not in native,
+                "foreign native intervention cannot prove a companion Strict action")
+        require(FAIL_CLOSED_POSTCOMMIT not in native,
+                "technical fail-closed path cannot prove a healthy Strict intervention")
+        require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
+                "unobserved Strict outcome cannot substitute its native action")
+    else:
+        marker = COMPANION_BODY_LIMIT_INTERVENTION
+        actions = re.findall(re.escape(marker) + r" transaction_id=([^ \r\n]+) requested=([^ \r\n]+)"
+                             r" host_action=([^ \r\n]+) body_limit=([01])(?=\r?\n|$)", native)
+        require(len(actions) == native.count(marker) == 1
+                and actions == [(host_target, "deny", "abort_connection", "1")],
+                "foreign, duplicate or contradictory typed native Reject host action")
+        require(FAIL_CLOSED_POSTCOMMIT not in native
+                and COMPANION_INTERVENTION not in native
+                and LATE_INTERVENTION not in native,
+                "technical failure or marker-rule action cannot prove a native Reject")
+        require(all(row.get("rule_id") in (None, 0, "", "0") for row in decisions),
+                "marker-rule intervention cannot prove an Engine Reject limit")
+    eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d+)) rule_id=((?a:\d+)) status=((?a:\d+)) disruptive=([01])(?=\r?\n|$)", agent)
+    expected = {(selected["followup"]["spop_transaction_id"], "4", "0", "200", "0")}
+    if case == "phase4_strict":
+        expected.add((target, "4", "1100301", "403", "1"))
+    else:
+        expected.add((target, "4", "0", "403", "1"))
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == len(expected)
+            and set(eos) == expected, "foreign/duplicate original terminal EOS decision")
+
+
 def validate_intervention(case, selected, native, agent, decisions):
+    if case in TERMINAL_CASES:
+        return validate_terminal_intervention(case, selected, native, agent, decisions)
     owner._validate_rule(case, selected, native, agent, decisions)
     target = selected["target"]["spop_transaction_id"]
     interventions = [row for row in decisions if row.get("rule_id") not in (None, 0, "", "0")]
@@ -308,8 +446,8 @@ def validate_intervention(case, selected, native, agent, decisions):
         require(len({row["client_port"] for row in selected.values()}) == 1,
                 "Off legitimate followup replaced the original H1 connection")
         require(not interventions, "Off unexpectedly recorded an intervention outcome")
-        require("response-companion phase-4 intervention;" not in native
-                and "fail-closed postcommit" not in native,
+        require(COMPANION_INTERVENTION not in native
+                and FAIL_CLOSED_POSTCOMMIT not in native,
                 "Off unexpectedly applied a terminal host action")
     else:
         require(len(interventions) == 1 and interventions[0].get("transaction_id") == target
@@ -331,24 +469,81 @@ def validate_intervention(case, selected, native, agent, decisions):
     eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d+)) rule_id=((?a:\d+)) status=((?a:\d+)) disruptive=([01])(?=\r?\n|$)", agent)
     followup = selected["followup"]["spop_transaction_id"]
     expected_eos = {(followup, "4", "0", "200", "0")}
-    if case in ("phase4_safe", "phase4_off"):
+    if case in STREAMING_CASES:
         expected_eos.add((target, "4", "1100301", "403", "1"))
-    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == len(expected_eos)
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == len(expected_eos)
             and set(eos) == expected_eos, "foreign/duplicate original EOS decision")
 
 
-def validate_case(case, run_id, raw, *, case_root):
-    require(case in CASES, "unknown H1 observer case")
-    if case in REQUEST_CASES:
-        return validate_request_case(case, run_id, raw, case_root=case_root)
+def validate_original_host_logs(native, agent):
+    """Keep structured Common events in their dedicated decision original.
+
+    This producer's healthy host/agent witnesses are the bounded text records
+    checked below. No structured event kind is admitted in these two logs.
+    Decode an object even behind a HAProxy prefix, so its status, escaping or
+    duplicate keys cannot make an extra technical event disappear.
+    """
+    def unique_object(pairs):
+        require(len({key for key, _ in pairs}) == len(pairs),
+                "duplicate original host JSON field")
+        return dict(pairs)
+    for text in (native, agent):
+        for line in text.splitlines():
+            opening = line.find("{")
+            if opening >= 0:
+                value = json.loads(line[opening:], object_pairs_hook=unique_object)
+                require(type(value) is dict and not value,
+                        "unexpected structured native host/agent event")
+            elif line.lstrip().startswith("["):
+                # HAProxy's [NOTICE]/[WARNING] prefixes are ordinary text;
+                # a complete JSON array is structured data, never a witness.
+                try:
+                    value = json.loads(line, object_pairs_hook=unique_object)
+                except json.JSONDecodeError:
+                    continue
+                require(type(value) is list and not value,
+                        "unexpected structured native host/agent event")
+
+
+def validate_original_decision_taxonomy(case, decisions):
+    """Accept only the native manual/request or final Common JSONL writer pair.
+
+    Common event_jsonl canonicalizes through event_protocol before writing;
+    technical, unsupported, cancellation and unknown codes cannot stand in for
+    any successful request/response decision in this bounded observer run.
+    """
+    for row in decisions:
+        phase = row.get("phase")
+        if type(phase) is int and phase in (1, 2):
+            # The SPOP production request observation is a manual JSON row.
+            # It does not carry a Common event identity.
+            expected = (None, None)
+            require(row.get("status") in (None, "", "ok")
+                    and (row.get("status") != "ok" or phase == 2),
+                    "foreign/technical native request status")
+        elif case == "phase3" and phase == "response_headers":
+            expected = ("MSCONN_EVENT_RESPONSE_BLOCKED", "phase3_intervention")
+        elif case == "phase4_safe" and phase == "response_body":
+            expected = ("MSCONN_EVENT_PHASE4_LATE_INTERVENTION", "phase4_intervention")
+        else:
+            require(False, "foreign/technical native decision kind")
+        require((row.get("message_id"), row.get("event")) == expected,
+                "foreign/technical native decision event taxonomy")
+        if expected != (None, None):
+            require(row.get("status") == "blocked", "foreign/technical native response status")
+
+
+def _response_envelope(case, run_id, raw, case_root):
     evidence.validate_run_id(run_id)
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw[ACCESS_FILE], access_log=True)
     decisions = evidence._rows(raw[DECISION_FILE])
+    require(all("connector" not in row
+                or type(row["connector"]) is str and row["connector"] == "haproxy"
+                for row in decisions), "foreign native decision connector")
     native, agent = raw[NATIVE_FILE].decode(), raw[AGENT_LOG_FILE].decode()
-    technical = r'"event"\s*:\s*"(?:connector_error|protocol_error|adapter_error)"|"status"\s*:\s*"error"'
-    require(not any(re.search(technical, text) for text in (native, agent)),
-            "technical native observer event")
+    validate_original_host_logs(native, agent)
+    validate_original_decision_taxonomy(case, decisions)
     client, upstream = evidence._json(raw[CLIENT_FILE]), evidence._json(raw[UPSTREAM_FILE])
     cleanup, roles = evidence._json(raw[CLEANUP_FILE]), evidence._json(raw[ROLES_FILE])
     evidence.validate_runtime_cleanup(cleanup, companion=True)
@@ -361,9 +556,10 @@ def validate_case(case, run_id, raw, *, case_root):
     validate_process_identity(roles)
     require(upstream.get("driver_error") is None and len(access) == 3,
             "upstream error or incomplete native H1 access")
-    require(len(decisions) == (2 if case == "phase4_off" else 3)
-            and all(row.get("event") in (None, "phase3_intervention", "phase4_intervention")
-                    and row.get("status") in (None, "", "blocked")
+    expected_decisions = 2 if case in ("phase4_off", *TERMINAL_CASES) else 3
+    require(len(decisions) == expected_decisions
+            and all(row.get("event") in (None, "phase3_intervention", "phase4_intervention", "body_limit")
+                    and row.get("status") in (None, "", "ok", "blocked")
                     and not any(row.get(key) for key in ("error", "error_code", "technical_cause", "debug_failure"))
                     for row in decisions), "foreign/technical owner decision")
     paths = {role: f"/h1-observer/{run_id}-{case}/{role}" for role in ("target", "followup")}
@@ -373,6 +569,29 @@ def validate_case(case, run_id, raw, *, case_root):
             and client.get("run_id") == run_id and client.get("case") == case
             and len(client.get("requests", [])) == 2, "foreign H1 client operation")
     access = validate_readiness(access, client, endpoints)
+    return {"access": access, "decisions": decisions, "native": native, "agent": agent,
+            "client": client, "upstream": upstream, "paths": paths}
+
+
+def _terminal_result(case, client):
+    if case not in TERMINAL_CASES:
+        return {}
+    observed = client["requests"][0]["terminal_observation"]
+    return {"target_phase": 4, "target_rule_id": 1100301 if case == "phase4_strict" else 0,
+            "target_http_status": 200, "target_host_action": "abort_connection",
+            "target_client_observation": "truncated_response", "target_terminal": observed["terminal"],
+            "target_framing": observed["framing"], "target_received_body_bytes": observed["received_body_bytes"],
+            "target_declared_body_bytes": observed["declared_body_bytes"],
+            "target_engine_reason": "rule_intervention" if case == "phase4_strict" else "response_body_limit_exceeded"}
+
+
+def validate_case(case, run_id, raw, *, case_root):
+    require(case in CASES, "unknown H1 observer case")
+    if case in REQUEST_CASES:
+        return validate_request_case(case, run_id, raw, case_root=case_root)
+    context = _response_envelope(case, run_id, raw, case_root)
+    access, decisions, native, agent, client, upstream, paths = (
+        context[key] for key in ("access", "decisions", "native", "agent", "client", "upstream", "paths"))
     selected = {}
     for index, role in enumerate(("target", "followup")):
         value, response = validate_operation(raw, index, role, paths, access, client, case, upstream)
@@ -382,12 +601,12 @@ def validate_case(case, run_id, raw, *, case_root):
     validate_companion_join(selected, agent, native, decisions)
     validate_intervention(case, selected, native, agent, decisions)
     return {"case_id": PROFILE + "_" + case, "status": "PASS", "run_id": run_id,
-            "same_transaction_companion_join": True, "transactions": selected,
+            **_terminal_result(case, client), "same_transaction_companion_join": True, "transactions": selected,
             "legitimate_followup_status": 200,
             "same_tcp_connection": len({row["client_port"] for row in selected.values()}) == 1,
             "request_body_contract": "host_buffered",
-            "first_byte_before_eos": True if case in ("phase4_safe", "phase4_off") else "NOT_MEASURED",
-            "effective_phase4_mode": "off" if case == "phase4_off" else "safe",
+            "first_byte_before_eos": True if case in STREAMING_CASES else "NOT_MEASURED",
+            "effective_phase4_mode": phase4_mode(case),
             "generic_catalog_promotion": "not_performed"}
 
 
@@ -425,10 +644,12 @@ def _request_envelope(case, run_id, raw, case_root):
     require(set(raw) == LEAVES, "closed H1 original evidence set required")
     access = evidence._rows(raw["access.log"], access_log=True)
     decisions = evidence._rows(raw[DECISION_FILE])
+    require(all("connector" not in row
+                or type(row["connector"]) is str and row["connector"] == "haproxy"
+                for row in decisions), "foreign native decision connector")
     native, agent = raw["native.log"].decode(), raw["agent.log"].decode()
-    technical = r'"event"\s*:\s*"(?:connector_error|protocol_error|adapter_error)"|"status"\s*:\s*"error"'
-    require(not any(re.search(technical, text) for text in (native, agent)),
-            "technical native observer event")
+    validate_original_host_logs(native, agent)
+    validate_original_decision_taxonomy(case, decisions)
     client, upstream = evidence._json(raw["client.json"]), evidence._json(raw["upstream.json"])
     cleanup, roles = evidence._json(raw["cleanup.json"]), evidence._json(raw["roles.json"])
     evidence.validate_runtime_cleanup(cleanup, companion=True)
@@ -471,7 +692,7 @@ def _request_envelope(case, run_id, raw, case_root):
     require(followup_upstream == {"count": 1, "method": "POST", "body_sha256": digest(BODY), "status": 200},
             "original legitimate upstream control mismatch")
     require(len(decisions) == 2 and all(row.get("event") is None
-            and row.get("status") in (None, "")
+            and row.get("status") in (None, "", "ok")
             and not any(row.get(key) for key in ("error", "error_code", "technical_cause", "debug_failure"))
             for row in decisions), "foreign/technical request-control decision")
     return {"access": access, "decisions": decisions, "native": native, "agent": agent,
@@ -516,6 +737,12 @@ def _request_operation(case, role, index, raw, context):
                 "rule_id": expected_rule}
     require(all(type(decision.get(key)) is type(expected) and decision.get(key) == expected
                 for key, expected in required.items()), "original H1 request phase/rule/decision mismatch")
+    if role == "followup":
+        validate_complete_request_body_snapshot(decision, transaction, request_body(case, role))
+    else:
+        require(decision.get("status") in (None, "")
+                and not any(key in decision for key in ("eos_seen", "body_bytes_seen", "body_bytes_inspected")),
+                "early denied request cannot borrow a complete P2 snapshot")
     owner._validate_response_owner(case, role, value, native, agent)
     if role == "followup":
         require(response["body"] == FOLLOWUP, "legitimate H1 followup response incomplete or changed")
@@ -542,18 +769,24 @@ def _request_owner_witnesses(selected, native, agent):
     require(len(owner_cleanup) == agent.count("spop-h2-test: event=cleanup ") == 2
             and set(owner_cleanup) == {(target, "1", "1"), (followup, "1", "1")},
             "foreign/contradictory SPOP cleanup")
-    native_cleanup = re.findall(r"modsecurity-htx-test: cleanup transaction_id=([^ ]+) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
-    require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 1
-            and native_cleanup == [(selected["followup"]["transaction_id"], "1", "1")],
-            "foreign/contradictory native followup cleanup")
-    detached = re.findall(r"modsecurity-htx-test: context_detached host_stream_id=((?a:\d)+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native)
-    expected_detached = {(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
-                         (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")}
+    # An early request denial never initializes the response lifecycle ID, but
+    # the native detach observer still records its cleanup before the stream ID.
+    native_cleanup = list(re.finditer(r"modsecurity-htx-test: cleanup transaction_id=([^ \r\n]*) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native))
+    require(len(native_cleanup) == native.count("modsecurity-htx-test: cleanup ") == 2
+            and [match.groups() for match in native_cleanup]
+                == [("", "1", "0"), (selected["followup"]["transaction_id"], "1", "1")],
+            "foreign/contradictory native request cleanup")
+    detached = list(re.finditer(r"modsecurity-htx-test: context_detached host_stream_id=((?a:\d)+) handle_present=([01]) native_released=([01]) companion_closed=([01])(?=\r?\n|$)", native))
+    expected_detached = [(selected["target"]["transaction_id"].removeprefix("haproxy-htx-"), "0", "1", "0"),
+                         (selected["followup"]["transaction_id"].removeprefix("haproxy-htx-"), "1", "1", "1")]
     require(len(detached) == native.count("modsecurity-htx-test: context_detached ") == 2
-            and set(detached) == expected_detached,
+            and [match.groups() for match in detached] == expected_detached
+            and native_cleanup[0].end() < detached[0].start()
+            and detached[0].end() < native_cleanup[1].start()
+            and native_cleanup[1].end() < detached[1].start(),
             "foreign/contradictory early-denial context detach")
     eos = re.findall(r"spop-h2-test: event=owner_eos transaction_id=([^ ]+) phase=((?a:\d)+) rule_id=((?a:\d)+) status=((?a:\d)+) disruptive=([01])(?=\r?\n|$)", agent)
-    require(len(eos) == agent.count("spop-h2-test: event=owner_eos ") == 1
+    require(len(eos) == agent.count(OWNER_EOS_PREFIX) == 1
             and eos == [(followup, "4", "0", "200", "0")],
             "foreign/duplicate original followup EOS")
 
@@ -708,7 +941,7 @@ class H1Client:
                 raw.extend(data)
                 require(len(raw) <= 1024 * 1024, "bounded H1 terminal response exceeded")
                 if b"\r\n\r\n" in raw:
-                    body = bytes(raw).split(b"\r\n\r\n", 1)[1]
+                    body = terminal_entity(bytes(raw))[0]
                     if len(body) >= len(FIRST_PREFIX) and not observed and observe_first_byte is not None:
                         observed = True
                         observe_first_byte({"path": path, "client_port": self.port,
@@ -743,7 +976,7 @@ class Upstream(ThreadingHTTPServer):
 
     def observe_first_byte(self, observation):
         with self.lock:
-            require(self.case in ("phase4_safe", "phase4_off") and observation["path"] == self.paths["target"]
+            require(self.case in STREAMING_CASES and observation["path"] == self.paths["target"]
                     and "client_observation" not in self.proof.get("first_byte", {}),
                     "unexpected or duplicate First Byte callback")
             self.proof["first_byte"]["client_observation"] = observation
@@ -776,33 +1009,45 @@ class Handler(BaseHTTPRequestHandler):
             state.proof["requests"][self.path] = {
                 "count": previous + 1, "method": "POST", "body_sha256": digest(body), "status": 200}
         target = self.path == state.paths["target"]
-        response = RESPONSE if target else FOLLOWUP
+        response = response_entity(state.case) if target else FOLLOWUP
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Length", str(len(response)))
+        if target and state.case in TERMINAL_CASES:
+            self.send_header("Transfer-Encoding", "chunked")
+        else:
+            self.send_header("Content-Length", str(len(response)))
         self.send_header("X-Modsec-Upstream", "block" if target and state.case == "phase3" else "allow")
         self.end_headers()
+        self.write_response(state, target, response)
+
+    def write_response(self, state, target, response):
         try:
-            if target and state.case in ("phase4_safe", "phase4_off"):
-                with state.lock:
-                    state.proof["first_byte"] = {"path": self.path,
-                        "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
-                        "prefix_sent_ns": time.monotonic_ns()}
-                self.wfile.write(FIRST_PREFIX)
-                self.wfile.flush()
-                if not state.release_tail.wait(timeout=4):
-                    state.proof["driver_error"] = "client did not observe prefix before EOS release"
-                    return
-                self.wfile.write(response[len(FIRST_PREFIX):])
-                self.wfile.flush()
-                with state.lock:
-                    state.proof["first_byte"]["eos_sent_ns"] = time.monotonic_ns()
+            if target and state.case in STREAMING_CASES:
+                self.write_streaming_response(state, response)
             else:
                 self.wfile.write(response)
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
-            if not target or state.case != "phase3":
+            if not target or state.case not in ("phase3", *TERMINAL_CASES):
                 state.proof["driver_error"] = "unexpected upstream disconnect"
+
+    def write_streaming_response(self, state, response):
+        with state.lock:
+            state.proof["first_byte"] = {"path": self.path,
+                "prefix_sha256": digest(FIRST_PREFIX), "prefix_bytes": len(FIRST_PREFIX),
+                "prefix_sent_ns": time.monotonic_ns()}
+        self.wfile.write((f"{len(FIRST_PREFIX):x}\r\n".encode() + FIRST_PREFIX + b"\r\n")
+                         if state.case in TERMINAL_CASES else FIRST_PREFIX)
+        self.wfile.flush()
+        if not state.release_tail.wait(timeout=4):
+            state.proof["driver_error"] = "client did not observe prefix before EOS release"
+            return
+        tail = response[len(FIRST_PREFIX):]
+        self.wfile.write((f"{len(tail):x}\r\n".encode() + tail + b"\r\n0\r\n\r\n")
+                         if state.case in TERMINAL_CASES else tail)
+        self.wfile.flush()
+        with state.lock:
+            state.proof["first_byte"]["eos_sent_ns"] = time.monotonic_ns()
 
     def log_message(self, _format, *_args):
         return
@@ -866,26 +1111,38 @@ def stop_native_processes(processes):
     return forced
 
 
+def exchange_request(client, case, role, index, paths, root, operations, upstream):
+    observation = {}
+    def observe_first_byte(value, observation=observation):
+        observation.update(value)
+        upstream.observe_first_byte(value)
+    terminal = None
+    callback = observe_first_byte if case in STREAMING_CASES and role == "target" else None
+    if case in TERMINAL_CASES and role == "target":
+        request, response, terminal = client.request_incomplete(paths[role], case=case, role=role,
+                                                               observe_first_byte=callback)
+    else:
+        request, response = client.request(paths[role], case=case, role=role,
+                                           observe_first_byte=callback)
+    (root / f"request-{index}.bin").write_bytes(request)
+    (root / f"response-{index}.bin").write_bytes(response)
+    operation = {"path": paths[role], "client_port": client.port,
+                 "request_sha256": digest(request), "response_sha256": digest(response)}
+    if observation:
+        operation["first_byte"] = observation
+    if terminal is not None:
+        operation["terminal_observation"] = terminal
+    operations.append(operation)
+
+
 def exchange_requests(port, case, paths, root, operations, upstream):
     client = None
     try:
         for index, role in enumerate(("target", "followup")):
             if client is None:
                 client = H1Client(port)
-            observation = {}
-            def observe_first_byte(value, observation=observation):
-                observation.update(value)
-                upstream.observe_first_byte(value)
-            request, response = client.request(paths[role], case=case, role=role,
-                observe_first_byte=observe_first_byte if case in ("phase4_safe", "phase4_off") and role == "target" else None)
-            (root / f"request-{index}.bin").write_bytes(request)
-            (root / f"response-{index}.bin").write_bytes(response)
-            operation = {"path": paths[role], "client_port": client.port,
-                         "request_sha256": digest(request), "response_sha256": digest(response)}
-            if observation:
-                operation["first_byte"] = observation
-            operations.append(operation)
-            if case in (*REQUEST_CASES, "phase3"):
+            exchange_request(client, case, role, index, paths, root, operations, upstream)
+            if case in (*REQUEST_CASES, "phase3", *TERMINAL_CASES):
                 client.close()
                 client = None
     finally:

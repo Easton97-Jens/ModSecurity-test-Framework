@@ -95,11 +95,11 @@ class NativeContractTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 contract.derive_native_operation_contract(case, changed)
 
-    def test_closed42_semantics_and_catalog_remain_unchanged(self):
+    def test_closed74_semantics_and_catalog_remain_unchanged(self):
         self.assertEqual(set(contract.CASE_RESULTS), set(fixtures.NativeProjectionTests.cases))
-        self.assertEqual(len(contract.CASE_RESULTS), 42)
+        self.assertEqual(len(contract.CASE_RESULTS), 74)
         catalog = contract.projection.ROOT / "tests/cases/no-crs-baseline/catalog.json"
-        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 166)
+        self.assertEqual(len(json.loads(catalog.read_text())["cases"]), 169)
 
     def test_actual_strict_reader_pointer_proof_derives_without_changing_raw(self):
         from tests.no_crs import test_nginx_native_operation_bundle as reader_tests
@@ -114,7 +114,7 @@ class NativeContractTests(unittest.TestCase):
         self.assertEqual(value["native_event_origins"][0]["artifact_sha256"], contract.bundle.digest(original["main"]["phase1-events.jsonl"]))
         self.assertEqual(proof["raw_artifacts"], original)
 
-    def test_strict_reader_phase4_mime_all12_mapping_origins(self):
+    def test_strict_reader_all_phase4_mime_mapping_origins(self):
         from tests.no_crs import test_nginx_native_operation_bundle as reader_tests
         from modsecurity_test_framework.runners import test_nginx_phase4_operations as phase4_tests
         from tests.no_crs import test_nginx_mime_operations as mime_tests
@@ -122,8 +122,12 @@ class NativeContractTests(unittest.TestCase):
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         for case_id in sorted(contract.bundle.PHASE4_CASES | contract.bundle.MIME_CASES):
-            receipt, raw = (mime_tests.unit_operation(case_id) if case_id in contract.bundle.MIME_CASES else
-                            phase4_tests.rejection_fixture() if case_id == "phase4_body_reject" else phase4_tests.fixture(case_id))
+            receipt, raw = (
+                mime_tests.unit_operation(case_id) if case_id in contract.bundle.MIME_CASES else
+                reader_tests.local_precommit_fixture(case_id) if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES else
+                phase4_tests.rejection_fixture() if case_id == "phase4_body_reject" else
+                phase4_tests.fixture(case_id)
+            )
             if case_id == "phase4_deny_after_commit_log_only_minimal":
                 # The existing lightweight fixture omits fields assigned by
                 # ngx_http_modsecurity_module.c before the real Common writer.
@@ -159,7 +163,12 @@ class NativeContractTests(unittest.TestCase):
                 self.assertEqual(value["semantic_native_event_origin"]["kind"], "native_event")
                 if expected_event == "phase4_intervention":
                     self.assertEqual(value["selected_native_events"][0]["event"], "phase4_append")
-                    self.assertEqual(summary["actual_action"], "log_only")
+                    expected_action = "deny" if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES else "log_only"
+                    self.assertEqual(summary["actual_action"], expected_action)
+                    if case_id in contract.bundle.LOCAL_PRECOMMIT_CASES:
+                        self.assertEqual(summary["message_id"], "MSCONN_EVENT_RESPONSE_BLOCKED")
+                        self.assertEqual(summary["visible_http_status"], 403)
+                        self.assertFalse(summary["headers_sent"])
 
     def test_real_phase1_completion_strict_tuple_and_host_identity_are_separate(self):
         case, proof = self.fixture("keepalive_allow_allow")

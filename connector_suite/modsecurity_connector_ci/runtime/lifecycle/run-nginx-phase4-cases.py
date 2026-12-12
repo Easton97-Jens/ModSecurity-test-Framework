@@ -2,6 +2,7 @@
 """Retain real bounded Phase-4 host observations, without synthetic events."""
 from modsecurity_test_framework.connector_context import load_source
 import hashlib
+from contextlib import nullcontext
 from functools import partial
 import json
 import os
@@ -26,6 +27,9 @@ def load(_name, path):
 HOST = load("phase4_owned_host", HERE / "run-nginx-valid-rules.py")
 from modsecurity_connector_ci.runtime.common.nginx_phase4_upstream import BoundedPhase4Upstream
 CLIENT_STDOUT = "client.stdout"
+LOCAL_PRECOMMIT_CASES = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit",
+                                  "phase4_deny_before_commit_if_supported"})
+LOCAL_PRECOMMIT_MARKER = b"no-crs-response-body-marker"
 
 
 def _validated_receipt_metadata(receipt_metadata, observations):
@@ -74,12 +78,20 @@ def native_observations(raw, path):
 
 
 def configuration(output, port, upstream_port, projection, path, mode, run_id, *,
-                  flush_response_headers=False):
+                  flush_response_headers=False, local_static_leaf=None):
     if mode not in {"off", "safe"}:
         raise ValueError("closed Phase-4 driver allows only existing off and safe contracts")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", run_id):
         raise ValueError("native transaction prefix must be bounded and configuration-safe")
     header_flush = "postpone_output 0; " if flush_response_headers else ""
+    if local_static_leaf is None:
+        location = (f'location = {path} {{ proxy_pass http://127.0.0.1:{upstream_port}; '
+                    f'proxy_http_version 1.1; proxy_buffering off; {header_flush}}}')
+    else:
+        if local_static_leaf not in HOST.PROJECTION.PROJECTED_FILENAMES:
+            raise ValueError("local response must use an existing projected fixture leaf")
+        location = (f'location = {path} {{ default_type text/plain; '
+                    f'alias "{projection}/{local_static_leaf}"; }}')
     return (f'load_module "{output}/nginx-module.so";\n'
             'user nobody nogroup;\nworker_processes 1;\ndaemon off;\n'
             f'pid "{output}/nginx.pid";\nerror_log "{output}/nginx-error.log";\n'
@@ -89,8 +101,7 @@ def configuration(output, port, upstream_port, projection, path, mode, run_id, *
             f'modsecurity_phase4_mode {mode};\n'
             f'modsecurity_phase4_log "{output}/phase4-events.jsonl";\n'
             f'server {{ listen 127.0.0.1:{port}; root "{projection}";\n'
-            f'location = {path} {{ proxy_pass http://127.0.0.1:{upstream_port}; '
-            f'proxy_http_version 1.1; proxy_buffering off; {header_flush}}} }} }}\n')
+            f'{location} }} }}\n')
 
 
 def request_header_arguments(spec):
@@ -128,26 +139,41 @@ def actual_request(args, spec, output, environment, server):
                                    f"http://127.0.0.1:{args.port}{spec['request_path']}"],
                                   env=environment, stdout=out, stderr=err)
         first_before_eos = False
-        if spec["pause_between_chunks"]:
+        if server is not None and spec["pause_between_chunks"]:
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and client.poll() is None:
                 if server.paused.is_set() and body.exists() and body.stat().st_size > 0:
                     first_before_eos = not server.eos_sent.is_set()
                     break
                 time.sleep(0.02)
-        server.release.set()
+        if server is not None:
+            server.release.set()
         try:
             exit_code = client.wait(timeout=7)
         except subprocess.TimeoutExpired:
             client.kill()
             exit_code = client.wait(timeout=2)
-        server.finished.wait(6)
+        if server is not None:
+            server.finished.wait(6)
     raw_status = HOST.bounded_capture(output / CLIENT_STDOUT)
-    return {"client_exit_code": exit_code,
+    observed = {"client_exit_code": exit_code,
             "observed_http_status": int(raw_status) if raw_status.isdigit() else None,
             "response_bytes_received": body.stat().st_size if body.exists() else 0,
-            "first_body_byte_before_upstream_eos": first_before_eos,
-            "upstream": server.observations()}
+            "first_body_byte_before_upstream_eos": first_before_eos}
+    if server is not None:
+        observed["upstream"] = server.observations()
+    else:
+        response = HOST.bounded_capture(body)
+        headers = HOST.bounded_capture(output / "response.headers")
+        lengths = re.findall(rb"(?im)^Content-Length:[ \t]*([0-9]+)[ \t]*\r?$", headers)
+        observed["local_response"] = {
+            "fixture_leaf": "local-response.bin",
+            "fixture_sha256": HOST.BASE.digest(LOCAL_PRECOMMIT_MARKER),
+            "projection_leaf": sorted(HOST.PROJECTION.PROJECTED_FILENAMES)[0],
+            "marker_visible": LOCAL_PRECOMMIT_MARKER in response,
+            "response_complete": exit_code == 0 and len(lengths) == 1 and int(lengths[0]) == len(response),
+        }
+    return observed
 
 
 def run(args):
@@ -183,11 +209,20 @@ def run_operation(args, spec, *, input_path,
     output.mkdir(mode=0o700)
     binary_sha = HOST.BASE.snapshot_artifact(binary, output / "nginx-binary", executable=True)
     module_sha = HOST.BASE.snapshot_artifact(module, output / "nginx-module.so", executable=False)
+    local_static = spec.get("response_origin") == "native_local_static"
+    if local_static and (args.case_id not in LOCAL_PRECOMMIT_CASES
+                         or tuple(spec["response_chunks"]) != (LOCAL_PRECOMMIT_MARKER.decode(),)
+                         or spec["pause_between_chunks"] or spec["nginx_phase4_mode"] != "safe"):
+        raise ValueError("local precommit invocation requires the closed marker, case and safe-mode contract")
+    if args.case_id in LOCAL_PRECOMMIT_CASES and not local_static:
+        raise ValueError("precommit case requires an actual native local static response")
     (output / "rules.conf").write_text(spec["rules"])
+    if local_static:
+        (output / "local-response.bin").write_bytes(LOCAL_PRECOMMIT_MARKER)
     source = output / "docroot"
     source.mkdir(mode=0o700)
     for name in HOST.PROJECTION.PROJECTED_FILENAMES:
-        (source / name).write_bytes(b"phase4-owned-static\n")
+        (source / name).write_bytes(LOCAL_PRECOMMIT_MARKER if local_static else b"phase4-owned-static\n")
     parent = HOST.BASE.absolute_path(args.projection_parent)
     projection_name = "phase4-" + hashlib.sha256((args.run_id + ":" + args.case_id).encode()).hexdigest()[:24]
     projection = HOST.PROJECTION.prepare_projection(source_docroot=source, private_root=output,
@@ -203,10 +238,14 @@ def run_operation(args, spec, *, input_path,
     observations = {}
     failure = None
     try:
-        with upstream_factory(tuple(chunk.encode() for chunk in spec["response_chunks"]),
-                              pause=spec["pause_between_chunks"], **(upstream_kwargs or {})) as server:
+        upstream_context = nullcontext(None) if local_static else upstream_factory(
+            tuple(chunk.encode() for chunk in spec["response_chunks"]),
+            pause=spec["pause_between_chunks"], **(upstream_kwargs or {}))
+        with upstream_context as server:
             config = output / "nginx.conf"
-            config.write_text(configuration_factory(output, args.port, server.port, projection, spec["request_path"], spec["nginx_phase4_mode"], args.run_id))
+            configuration_arguments = {"local_static_leaf": sorted(HOST.PROJECTION.PROJECTED_FILENAMES)[0]} if local_static else {}
+            config.write_text(configuration_factory(output, args.port, None if local_static else server.port,
+                projection, spec["request_path"], spec["nginx_phase4_mode"], args.run_id, **configuration_arguments))
             code, stdout, stderr, failure = HOST.BASE.invoke(
                 [str(output / "nginx-binary"), "-e", "stderr", "-t", "-c", str(config), "-p", str(output) + "/"], environment)
             (output / "configtest.stdout").write_bytes(stdout)
@@ -228,7 +267,7 @@ def run_operation(args, spec, *, input_path,
     observations["native_events"] = observation_factory(raw, spec["request_path"])
     leaves = ("rules.conf", "nginx.conf", "configtest.stdout", "configtest.stderr",
               "startup.stdout", "startup.stderr", CLIENT_STDOUT, "client.stderr",
-              "response.bin", "response.headers", "phase4-events.jsonl", "nginx-error.log")
+              "response.bin", "response.headers", "phase4-events.jsonl", "nginx-error.log", "local-response.bin")
     captures = {name: HOST.BASE.digest(HOST.bounded_capture(output / name))
                 for name in leaves if (output / name).exists()}
     observations.update({"case_id": args.case_id, "run_id": args.run_id,

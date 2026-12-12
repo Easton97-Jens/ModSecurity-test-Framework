@@ -77,6 +77,7 @@ typedef struct {
     int native_event_phase_active;
     int intervention_triggered;
     int request_body_processed;
+    unsigned request_body_ingress:1;
     struct {
         uint64_t append_calls;
         size_t bytes_retained;
@@ -197,7 +198,14 @@ int main(int argc, char **argv) {
     ctx.contract.active_phase = MSCONNECTOR_PHASE_REQUEST_BODY;
     ctx.contract.last_completed_phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
     ctx.modsec_transaction = &ctx;
-    if (strcmp(argv[1], "file") == 0 || strcmp(argv[1], "changed-file") == 0) {
+    if (strcmp(argv[1], "ingress-memory") == 0 || strcmp(argv[1], "ingress-file") == 0) {
+        ctx.request_body_ingress = 1;
+        ctx.request_body_bytes_seen = 3;
+        ctx.request_body_evidence.append_calls = 1;
+        ctx.request_body_evidence.bytes_retained = 3;
+        if (strcmp(argv[1], "ingress-file") == 0) { body.temp_file = &file; }
+        result = ngx_http_modsecurity_inspect_request_body(&request, &ctx, &config);
+    } else if (strcmp(argv[1], "file") == 0 || strcmp(argv[1], "changed-file") == 0) {
         body.temp_file = &file;
         if (strcmp(argv[1], "changed-file") == 0) { observed_file_size = 4; }
         result = ngx_http_modsecurity_inspect_request_body(&request, &ctx, &config);
@@ -266,6 +274,8 @@ class NginxRequestNativeResultsTests(unittest.TestCase):
         directory = Path(cls.temporary.name)
         cls.binary = directory / "request-contract"
         source = ACCESS.read_text(encoding="utf-8")
+        cls.has_ingress = "ctx->request_body_ingress" in function_definition(
+            source, "ngx_http_modsecurity_inspect_request_body")
         fixture = directory / "request-contract.c"
         # NGINX declarations put the return type on the preceding line;
         # function_definition starts at the line containing the function name.
@@ -292,6 +302,18 @@ class NginxRequestNativeResultsTests(unittest.TestCase):
             check=True, capture_output=True, text=True, timeout=5,
         )
         return json.loads(result.stdout)
+
+    def test_ingress_eos_does_not_replay_retained_memory_or_file_bytes(self) -> None:
+        if not self.has_ingress:
+            self.skipTest("selected Parent completes requests through its retained-body path")
+        for mode in ("ingress-memory", "ingress-file"):
+            with self.subTest(mode=mode):
+                result = self.run_case(mode)
+                self.assertEqual(result["result"], -5)
+                self.assertEqual((result["append_calls"], result["file_calls"]), (0, 0))
+                self.assertEqual((result["phase_calls"], result["completions"]), (1, 1))
+                self.assertEqual((result["bytes_seen"], result["evidence_appends"], result["retained"]), (3, 1, 3))
+                self.assertEqual((result["processed"], result["native_active"]), (1, 0))
 
     def test_memory_partial_and_success_can_reach_phase_evaluation(self) -> None:
         for native in (0, 1):

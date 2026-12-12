@@ -26,7 +26,7 @@ SEQUENCES = {
     "keepalive_allow_deny_allow": (200, 403, 200),
     "early_mapping_failure_cleanup": (500,),
     "transaction_begin_failure_cleanup": (500,),
-    "phase4_strict_http1_client_abort": (200,),
+    "phase4_strict_http1_client_abort": (200, 200),
     "phase4_strict_host_survives": (200, 200),
     "phase4_strict_followup_request_succeeds": (200, 200),
     "keepalive_after_strict_new_connection": (200, 200),
@@ -41,6 +41,11 @@ SEQUENCES = {
     "transport_http11_content_length": (200,),
     "transport_http11_chunked": (200,),
 }
+PARALLEL = {"parallel_requests", "transport_parallel_requests", "parallel_transaction_ids_unique",
+            "parallel_events_not_cross_bound", "parallel_cleanup_balanced", "parallel_mixed_actions"}
+SEQUENCES.update({case_id: tuple(403 if (case_id == "parallel_requests" and index % 2
+                                       or case_id == "parallel_mixed_actions" and index % 4 == 1) else 200
+                                  for index in range(16)) for case_id in PARALLEL})
 KEEPALIVE_CASES = {
     "keep_alive_requests_if_supported", "keepalive_allow_allow", "keepalive_allow_deny_allow",
     "keepalive_safe_followup",
@@ -108,6 +113,8 @@ def observation_errors(value, case_id, run_id):
     for cases, validate in validators:
         if case_id in cases:
             errors.extend(validate(value, case_id))
+    if case_id in PARALLEL:
+        errors.extend(parallel_observation_errors(value, case_id))
     if case_id == "finish_failure_propagation":
         errors.extend(finish_observation_errors(value))
     return errors
@@ -159,6 +166,16 @@ def _native_access_errors(native, transactions):
 def _sequence_entries_errors(requests, access, expected, case_id):
     errors, connections, counters = [], [], []
     transactions, paths = set(), set()
+    if case_id in PARALLEL:
+        if any(not isinstance(row, dict) or not isinstance(row.get("uri"), str) for row in access):
+            return ["parallel native accesses require object records with string URIs"]
+        if any(not isinstance(row, dict) or not isinstance(row.get("path"), str) for row in requests):
+            return ["parallel client observations require object records with string paths"]
+        by_path = {row.get("uri"): row for row in access}
+        if len(by_path) != len(access):
+            return ["parallel native access URIs must remain distinct"]
+        access = [by_path.get(request.get("path"), {}) if isinstance(request, dict) else {}
+                  for request in requests]
     for request, native, status in zip(requests, access, expected):
         if not isinstance(request, dict) or not isinstance(native, dict):
             errors.append("sequence entries must be objects")
@@ -520,6 +537,103 @@ def late_observation_errors(value, case_id):
         errors.append("write resume must preserve exact native single-pass body accounting")
     if not _same_process_roles(value.get("post_sequence_roles"), roles):
         errors.append("same live root master and nobody worker must survive the sequence")
+    if strict:
+        errors.extend(strict_followup_errors(value))
+    return errors
+
+
+def _strict_partial_body(response):
+    """Decode the captured prefix only; never pad or invent terminal bytes."""
+    headers, encoded = WIRE.response_headers(response)
+    length, transfer = headers.get(b"content-length"), headers.get(b"transfer-encoding")
+    if length is not None and transfer is not None:
+        raise ValueError("strict prefix must have unambiguous original framing")
+    if length is not None and re.fullmatch(rb"[0-9]{1,5}", length):
+        if not 0 < len(encoded) < int(length):
+            raise ValueError("strict original Content-Length response must be incomplete")
+        return encoded
+    if transfer is None or transfer.lower() != b"chunked":
+        raise ValueError("strict original response requires actual finite or chunked framing")
+    body, offset = bytearray(), 0
+    for _ in range(32):
+        if offset == len(encoded):
+            if body:
+                return bytes(body)
+            break
+        end = encoded.find(b"\r\n", offset)
+        if end < 0 or re.fullmatch(rb"[0-9A-Fa-f]{1,6}", encoded[offset:end]) is None:
+            break
+        size = int(encoded[offset:end], 16)
+        offset = end + 2
+        if not 0 < size <= 32768 or len(body) + size > 32768:
+            break
+        if encoded[offset + size:offset + size + 2] != b"\r\n":
+            break
+        body.extend(encoded[offset:offset + size])
+        offset += size + 2
+    raise ValueError("strict original prefix requires complete data chunks without a terminal chunk")
+
+
+def strict_followup_errors(value):
+    """Check two actual sockets and original captured responses after Strict abort."""
+    requests, accesses = value.get("requests"), value.get("native_access")
+    if not isinstance(requests, list) or not isinstance(accesses, list) or len(requests) != 2 or len(accesses) != 2:
+        return ["Strict abort requires an independent real follow-up request"]
+    if any(not isinstance(row, dict) for row in requests + accesses):
+        return ["Strict request and access observations must be objects"]
+    errors, ports, times = [], [], []
+    for index, (request, access) in enumerate(zip(requests, accesses)):
+        port = request.get("client_port")
+        if type(port) is not int or not 1 <= port <= 65535:
+            errors.append("Strict requests require actual bounded client ports")
+        else:
+            ports.append(port)
+        if access.get("remote_port") != port or access.get("pid") != value["roles"].get("worker_pid"):
+            errors.append("Strict sockets must bind the same live native worker and client ports")
+        start, end = request.get("start_ns"), request.get("end_ns")
+        if not all(positive_integer(number) and number <= 2**64 - 1 for number in (start, end)) or start >= end:
+            errors.append("Strict requests require actual ordered monotonic boundaries")
+        else:
+            times.append((start, end))
+        path = request.get("path")
+        if not isinstance(path, str) or re.fullmatch(r"/no-crs/sequence/[A-Za-z0-9_/-]{1,128}", path) is None:
+            errors.append("Strict wire requires its bounded actual request path")
+            continue
+        expected_request = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode("ascii")
+        try:
+            actual_request = WIRE.capture_bytes(request.get("request_hex"), 8192)
+            response = WIRE.capture_bytes(request.get("response_hex"), 32768)
+            if actual_request != expected_request:
+                errors.append("Strict original request wire must bind its exact URI and fresh connection")
+            if index == 0:
+                prefix = _strict_partial_body(response)
+                headers, _ = WIRE.response_headers(response)
+                length = headers.get(b"content-length")
+                prefix_metadata = {"observed_status": 200, "http_version": 11,
+                    "framing": "content_length" if length is not None else "chunked",
+                    "declared_length": int(length) if length is not None else None,
+                    "bytes_received": len(prefix), "body_sha256": hashlib.sha256(prefix).hexdigest()}
+                errors.extend(_framing_client_metadata_errors(request, prefix_metadata))
+                if request.get("client_error") != "incomplete_read":
+                    errors.append("Strict original captured prefix must match its actual incomplete client read")
+            else:
+                parsed = WIRE.parse_http11_response(response)
+                errors.extend(_framing_client_metadata_errors(request, parsed))
+                if (parsed["body"] != b"owned-followup\n"
+                        or request.get("transport_result") != "completed" or request.get("client_error") is not None):
+                    errors.append("Strict follow-up requires a complete independently parsed HTTP 200 without client error")
+        except ValueError as exc:
+            errors.append(str(exc))
+    if len(ports) != 2 or len(set(ports)) != 2:
+        errors.append("Strict follow-up must use a distinct actual socket")
+    if len(times) != 2 or times[0][1] > times[1][0]:
+        errors.append("Strict follow-up must start after the aborted request finishes")
+    events = value.get("native_events")
+    cleanup = [row for row in events if isinstance(row, dict) and row.get("event") == "transaction_cleanup"] if isinstance(events, list) else []
+    if len(cleanup) != 2 or any(sum(row.get("transaction_id") == access.get("transaction_id")
+                                    and row.get("uri") == request.get("path") for row in cleanup) != 1
+                                for request, access in zip(requests, accesses)):
+        errors.append("Strict original and follow-up transactions require separate exact native cleanup")
     return errors
 
 
@@ -555,3 +669,151 @@ def _late_interventions(events):
         return []
     return [event for event in events
             if isinstance(event, dict) and event.get("event") == "phase4_intervention"]
+
+
+def parallel_observation_errors(value, case_id):
+    """Require client overlap, actual origin overlap and per-request identities."""
+    requests, accesses = value["requests"], value["native_access"]
+    if any(not isinstance(row, dict) for row in requests + accesses):
+        return ["parallel client and native records must be objects"]
+    if any(not isinstance(row.get("path"), str) or not re.fullmatch(r"/no-crs/sequence/[A-Za-z0-9_/-]{1,128}", row["path"]) for row in requests):
+        return ["parallel request paths must identify bounded independent requests"]
+    if any(not isinstance(row.get("transaction_id"), str) or not isinstance(row.get("uri"), str)
+           or not isinstance(row.get("connection"), str) for row in accesses):
+        return ["parallel native request and transaction identities must be strings"]
+    errors = _parallel_client_errors(requests, case_id)
+    errors.extend(_parallel_access_errors(requests, accesses))
+    errors.extend(_parallel_upstream_errors(value, requests))
+    if not isinstance(value.get("roles"), dict) or not _same_process_roles(value.get("post_sequence_roles"), value["roles"]):
+        errors.append("same native master and worker must survive all parallel requests")
+    events = value.get("native_events")
+    if not isinstance(events, list) or not events:
+        return errors + ["parallel requests require original native events"]
+    errors.extend(_parallel_event_errors(events, accesses))
+    if case_id == "parallel_mixed_actions":
+        errors.extend(_parallel_mixed_errors(value, requests, accesses, events))
+    return errors
+
+
+def _parallel_client_errors(requests, case_id):
+    errors = []
+    starts, ends, ports = [], [], []
+    for index, request in enumerate(requests):
+        start, sent, end = (request.get(key) for key in ("start_ns", "sent_ns", "end_ns"))
+        if all(positive_integer(number) for number in (start, sent, end)) and start <= sent < end:
+            starts.append(start)
+            ends.append(end)
+        else:
+            errors.append("parallel client requires actual ordered monotonic timings")
+        port = request.get("client_port")
+        if type(port) is int and 1 <= port <= 65535:
+            ports.append(port)
+        errors.extend(_parallel_client_framing_errors(request, case_id, index))
+    if len(ports) != 16 or len(set(ports)) != 16:
+        errors.append("parallel clients require distinct actual local ports")
+    if len(starts) != 16 or max(starts) >= min(ends):
+        errors.append("all 16 actual parallel client operations must overlap")
+    return errors
+
+
+def _parallel_client_framing_errors(request, case_id, index):
+    errors = []
+    strict = case_id == "parallel_mixed_actions" and index % 4 == 3
+    late = case_id == "parallel_mixed_actions" and index % 4 in (2, 3)
+    wanted_transport = "connection_aborted" if strict else "completed"
+    wanted_error = "incomplete_read" if strict else None
+    if (request.get("transport_result") != wanted_transport or request.get("client_error") != wanted_error
+            or request.get("http_version") != 11):
+        errors.append("parallel client framing must match each independent action")
+    if late and (request.get("framing") != "chunked" or request.get("declared_length") is not None):
+        errors.append("parallel late intervention requires actual chunked framing")
+    if strict and not positive_integer(request.get("bytes_received")):
+        errors.append("parallel strict abort must preserve actual received prefix bytes")
+    if request.get("observed_status") == 200 and not strict:
+        body = ("parallel-response " + request["path"] + "\n").encode("ascii")
+        if late:
+            body = body * 96 + b"no-crs-response-body-marker\n"
+        if request.get("bytes_received") != len(body) or request.get("body_sha256") != hashlib.sha256(body).hexdigest():
+            errors.append("parallel allow body must bind the unique actual request")
+    return errors
+
+
+def _parallel_access_errors(requests, accesses):
+    errors = []
+    by_path = {request["path"]: request for request in requests}
+    for native in accesses:
+        request = by_path.get(native["uri"])
+        if request is None or native.get("remote_port") != request.get("client_port") or native.get("connection_requests") != 1:
+            errors.append("parallel native access must bind its independent client socket")
+    if len({native["connection"] for native in accesses}) != len(accesses):
+        errors.append("parallel requests require distinct native connections")
+    return errors
+
+
+def _parallel_event_errors(events, accesses):
+    errors = []
+    identities = {row["transaction_id"]: row["uri"] for row in accesses}
+    cleanup = set()
+    for event in events:
+        if not isinstance(event, dict):
+            errors.append("parallel native events must be objects")
+            continue
+        transaction = event.get("transaction_id")
+        if not isinstance(transaction, str):
+            errors.append("parallel native transaction identity must be a string")
+            continue
+        if transaction not in identities or event.get("uri") != identities.get(transaction):
+            errors.append("parallel native event crossed its transaction or request binding")
+        if transaction in cleanup:
+            errors.append("parallel native event followed transaction cleanup")
+        if event.get("event") == "transaction_cleanup":
+            cleanup.add(transaction)
+    if cleanup != set(identities):
+        errors.append("each parallel transaction requires exactly one native cleanup")
+    return errors
+
+
+def _parallel_upstream_errors(value, requests):
+    origin = value.get("parallel_upstream")
+    if not isinstance(origin, dict):
+        return ["parallel requests require the original upstream barrier observation"]
+    expected_paths = {row["path"] for row in requests if row.get("observed_status") == 200}
+    arrivals = origin.get("arrivals")
+    if not isinstance(arrivals, list) or any(not isinstance(row, dict) or not isinstance(row.get("path"), str) for row in arrivals):
+        return ["parallel origin requires distinct actual request arrivals"]
+    errors = []
+    if (len(arrivals) != len(expected_paths) or {row.get("path") for row in arrivals} != expected_paths
+            or origin.get("all_arrived") is not True or origin.get("barrier_timeout") is not False
+            or origin.get("invalid_request") is not False or origin.get("upstream_write_failed") is not False):
+        errors.append("parallel origin must receive exactly every allow request before release")
+    times = [(row.get("arrival_ns"), row.get("release_ns"), row.get("completed_ns")) for row in arrivals]
+    if not times or any(not all(positive_integer(number) for number in row) or not row[0] <= row[1] <= row[2] for row in times):
+        return errors + ["parallel origin requires actual ordered arrival, release and completion timings"]
+    if max(row[0] for row in times) > min(row[1] for row in times):
+        errors.append("parallel origin released a response before all allow requests arrived")
+    return errors
+
+
+def _parallel_mixed_errors(value, requests, accesses, events):
+    errors = []
+    natives = {row["uri"]: row for row in accesses}
+    origin = value.get("parallel_upstream", {})
+    arrivals = origin.get("arrivals", []) if isinstance(origin, dict) else []
+    if not isinstance(arrivals, list):
+        arrivals = []
+    arrivals_by_path = {row["path"]: row for row in arrivals if isinstance(row, dict) and isinstance(row.get("path"), str)}
+    interventions = _late_interventions(events)
+    if len(interventions) != 8:
+        errors.append("mixed parallel workload requires four safe and four strict native P4 interventions")
+    for index in (2, 3, 6, 7, 10, 11, 14, 15):
+        request = requests[index]
+        native = natives.get(request["path"], {})
+        action = "abort_connection" if index % 4 == 3 else "log_only"
+        matches = [event for event in interventions if event.get("uri") == request["path"]]
+        if len(matches) != 1 or not _late_event_matches(matches[0], native, request, action):
+            errors.append("parallel safe/strict native intervention crossed its exact request or action")
+        arrival = arrivals_by_path.get(request["path"], {})
+        timing = tuple(arrival.get(key) for key in ("release_ns", "prefix_sent_ns", "client_headers_ns", "marker_sent_ns", "completed_ns"))
+        if not all(positive_integer(number) for number in timing) or timing != tuple(sorted(timing)):
+            errors.append("each parallel late marker must follow its own actual client headers")
+    return errors

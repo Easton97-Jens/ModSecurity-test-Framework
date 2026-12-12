@@ -657,6 +657,73 @@ int main(void) {
         self._compile_and_run_c_harness(harness, prefix="stock-chunked-spool-",
             filename="chunked_spool", compiler=compiler, include_directory=include_directory, link_crypto=True)
 
+    def test_failed_existing_spool_growth_releases_only_its_reservation(self) -> None:
+        compiler = shutil.which("cc")
+        include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
+        if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
+            self.skipTest("requires C compiler and libmodsecurity headers")
+        if not _sidecar_decodes_chunked():
+            self.skipTest("this Product rejects chunked transfer coding")
+        harness = r"""
+#define fstatvfs test_fstatvfs
+#define posix_fallocate test_fallocate
+#include "__SIDECAR_SOURCE__"
+#undef fstatvfs
+#undef posix_fallocate
+#include <assert.h>
+static int fail_after_allocation, post_allocation_failure, growth_completed;
+int test_fstatvfs(int fd, struct statvfs *value) {
+    (void)fd;
+    if (post_allocation_failure) { errno=ENOSPC;return -1; }
+    memset(value,0,sizeof(*value));value->f_frsize=4096;value->f_bavail=1024;
+    return 0;
+}
+int test_fallocate(int fd, off_t offset, off_t length) {
+    assert(offset==0 && length>0);
+    if (ftruncate(fd,length)!=0) return errno;
+    if (pwrite(fd,"x",1,length-1)!=1) return errno;
+    if (fail_after_allocation) {
+        growth_completed=1;
+        post_allocation_failure=1;
+    }
+    return 0;
+}
+static sidecar_exchange_state state_for(sidecar_options *options, sidecar_spool_budget *budget) {
+    sidecar_exchange_state state;memset(&state,0,sizeof(state));
+    state.dependencies.options=options;state.dependencies.spool_budget=budget;
+    state.payload.request_spool_fd=-1;state.deadline.at_ms=sidecar_now_ms()+10000;
+    return state;
+}
+int main(void) {
+    int directory=open("__TEST_ROOT__",O_RDONLY|O_DIRECTORY);assert(directory>=0);
+    sidecar_options options={.spool_directory_fd=directory};
+    sidecar_spool_budget budget={.lock=PTHREAD_MUTEX_INITIALIZER,.capacity=16384,.free_reserve=0};
+    sidecar_exchange_state growing=state_for(&options,&budget);
+    sidecar_exchange_state peer=state_for(&options,&budget);
+    assert(sidecar_reserve_request_spool(&growing,1));
+    assert(sidecar_reserve_request_spool(&peer,1));
+    assert(budget.reserved==8192 && growing.payload.spool_reservation==4096);
+    int spool=growing.payload.request_spool_fd;assert(spool>=0);
+    int peer_spool=peer.payload.request_spool_fd;assert(peer_spool>=0);
+    /* Allocate on the existing descriptor, then fail its independent space check. */
+    fail_after_allocation=1;
+    assert(!sidecar_reserve_request_spool(&growing,4097));
+    assert(growth_completed && post_allocation_failure);
+    assert(errno==ENOSPC && growing.failure_status==503);
+    errno=0;assert(fcntl(spool,F_GETFD)==-1 && errno==EBADF);
+    assert(growing.payload.request_spool_fd==-1 && growing.payload.spool_reservation==0);
+    assert(budget.reserved==4096 && peer.payload.spool_reservation==4096);
+    assert(peer.payload.request_spool_fd==peer_spool && fcntl(peer_spool,F_GETFD)>=0);
+    /* Later exchange cleanup must not debit the surviving peer a second time. */
+    sidecar_release_request_spool(&growing);assert(budget.reserved==4096);
+    sidecar_release_request_spool(&peer);assert(budget.reserved==0);
+    assert(close(directory)==0);assert(pthread_mutex_destroy(&budget.lock)==0);return 0;
+}
+"""
+        self._compile_and_run_c_harness(harness, prefix="stock-spool-growth-failure-",
+            filename="spool_growth_failure", compiler=compiler,
+            include_directory=include_directory, link_crypto=True)
+
     def test_private_spool_anchors_storage_and_rejects_unsafe_roots(self) -> None:
         compiler = shutil.which("cc")
         include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))

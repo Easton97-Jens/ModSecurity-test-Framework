@@ -165,6 +165,11 @@ HEADER_INTERVENTION_GUARD_PATTERN = re.compile(
     r'if\s*\(\s*ctx\s*->\s*intervention_triggered\s*\)\s*\{'
     r'\s*return\s+ngx_http_next_header_filter\s*\(\s*r\s*\)\s*;\s*\}'
 )
+HEADER_PRECOMMIT_INTERVENTION_GUARD_PATTERN = re.compile(
+    r'if\s*\(\s*ctx\s*->\s*intervention_triggered\s*\)\s*\{'
+    r'\s*ctx\s*->\s*response_headers_pending\s*=\s*0\s*;'
+    r'\s*return\s+ngx_http_next_header_filter\s*\(\s*r\s*\)\s*;\s*\}'
+)
 HEADER_PROCESSED_GUARD_PATTERN = re.compile(
     r'if\s*\(\s*ctx\s*&&\s*ctx\s*->\s*processed\s*\)\s*\{'
 )
@@ -183,6 +188,12 @@ HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN = re.compile(
     r'ctx\s*->\s*intervention_triggered\s*=\s*1\s*;\s*'
     r'return\s+NGX_ERROR\s*;\s*\}\s*'
     r'if\s*\(\s*r\s*->\s*err_status\s*\)\s*\{'
+)
+HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN = re.compile(
+    HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN.pattern.replace(
+        r'return\s+ngx_http_next_header_filter\s*\(\s*r\s*\)\s*;',
+        r'return\s+ctx\s*->\s*response_headers_pending\s*\?\s*NGX_OK\s*'
+        r':\s*ngx_http_next_header_filter\s*\(\s*r\s*\)\s*;')
 )
 HEADER_RESPONSE_HEADER_COLLECTION_WRAPPER_CONTRACT_PATTERN = re.compile(
     r'if\s*\(\s*ngx_http_modsecurity_add_n_response_header\s*\(\s*'
@@ -678,6 +689,198 @@ def c_reviewed_contract_pattern(specification):
     tokens = re.findall(r'[A-Za-z_]\w*|(?a:\d)+[UuLl]*|->|!=|==|>=|<=|\|\||&&|[^\s]', active)
     return re.compile(r'\s*' + r'\s*'.join(re.escape(token) for token in tokens) + r'\s*')
 
+
+# Reviewed bounded local first-chain alternative; no cross-call body storage.
+BODY_FILTER_PRECOMMIT_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+ngx_int_t
+ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t status;
+
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    if (ctx != NULL && ctx->response_headers_pending) {
+        if (in != NULL &&
+            ngx_http_modsecurity_complete_first_response_chain(r, in)) {
+            ctx->phase4_precommit_active = 1;
+        } else {
+            status = ngx_http_modsecurity_release_response_headers(r, ctx);
+            if (status == NGX_ERROR || status > NGX_OK) {
+                return status;
+            }
+        }
+    }
+    status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
+    if (status == NGX_DONE) {
+        return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);
+    }
+    if (status == NGX_DECLINED) {
+        return ngx_http_next_body_filter(r, in);
+    }
+    if (status != NGX_OK) {
+        return status;
+    }
+    status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    if (ctx->phase4_precommit_active) {
+        ctx->phase4_precommit_active = 0;
+        if (status >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent) {
+            ctx->response_headers_pending = 0;
+            return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,
+                status);
+        }
+    }
+    return status;
+}
+""")
+
+BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+static int
+ngx_http_modsecurity_complete_first_response_chain(ngx_http_request_t *r,
+    const ngx_chain_t *in)
+{
+    off_t total = 0;
+    int terminal = 0;
+
+    for (const ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
+        off_t length;
+        if (chain->buf == NULL) {
+            return 0;
+        }
+        length = ngx_buf_size(chain->buf);
+        if (length < 0 ||
+            (chain->buf->last_in_chain && !chain->buf->last_buf) ||
+            (terminal && (length > 0 || chain->buf->last_buf)) ||
+            length > r->headers_out.content_length_n - total) {
+            return 0;
+        }
+        total += length;
+        if (chain->buf->last_buf) {
+            terminal = 1;
+        }
+    }
+    return terminal && total == r->headers_out.content_length_n;
+}
+""")
+
+# Const qualifies only the request parameter; the reviewed body is identical.
+BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN = re.compile(
+    BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.pattern.replace(
+        r'ngx_http_request_t\s*\*\s*r',
+        r'const\s+ngx_http_request_t\s*\*\s*r', 1)
+)
+
+BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
+    ngx_chain_t *in, ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_chain_t *segment_start = in;
+    ngx_chain_t *segment_previous = NULL;
+    const ngx_http_modsecurity_conf_t *mcf;
+    int is_request_processed = 0;
+
+    mcf = ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+    for (ngx_chain_t *chain = in; chain != NULL; chain = chain->next)
+    {
+        ngx_int_t ret;
+        ngx_uint_t final_body_forwarded;
+        ngx_uint_t terminal_processed;
+
+        ret = ngx_http_modsecurity_append_response_chain_buffer(r, ctx, mcf,
+            chain);
+        if (ret != NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+        is_request_processed = chain->buf->last_buf ||
+            chain->buf->last_in_chain;
+        if (!is_request_processed) {
+            segment_previous = chain;
+            continue;
+        }
+        if (!ctx->phase4_precommit_active) {
+            ret = ngx_http_modsecurity_forward_response_body_prefix(r,
+                segment_start, segment_previous, chain, &in);
+            if (ret != NGX_OK) {
+                return ret;
+            }
+        }
+        ret = ngx_http_modsecurity_finalize_terminal_response_body(r, ctx, mcf,
+            in, &final_body_forwarded, &terminal_processed);
+        if (ret != NGX_OK || final_body_forwarded) {
+            return ret;
+        }
+        if (!terminal_processed) {
+            continue;
+        }
+        /* msc_process_response_body() finalizes the transaction. A later
+         * link in this same chain may carry a flush or transformed buffer;
+         * preserve it for NGINX, but never append it again. */
+        break;
+    }
+    if (!is_request_processed)
+    {
+        dd("buffer was not fully loaded! ctx: %p", ctx);
+    }
+    if (ctx->response_headers_pending) {
+        ngx_int_t header_result = ngx_http_modsecurity_release_response_headers(r,
+            ctx);
+        if (header_result == NGX_ERROR || header_result > NGX_OK) {
+            return header_result;
+        }
+    }
+    return ngx_http_next_body_filter(r, in);
+}
+""")
+
+HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+
+    if (r == r->main && r->upstream == NULL &&
+        r->method != NGX_HTTP_HEAD && !r->header_only &&
+        !r->header_sent && !r->error_page &&
+        r->headers_out.status == NGX_HTTP_OK &&
+        r->headers_out.content_length_n > 0 &&
+        r->headers_out.content_length_n <= 65536 && mcf != NULL &&
+        mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+        ctx->response_headers_pending = 1;
+        return NGX_OK;
+    }
+    return ngx_http_next_header_filter(r);
+}
+""")
+
+HEADER_PRECOMMIT_RELEASE_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+ngx_int_t
+ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (ctx == NULL || !ctx->response_headers_pending) {
+        return NGX_OK;
+    }
+    ctx->response_headers_pending = 0;
+    return ngx_http_next_header_filter(r);
+}
+""")
+
+BODY_PRECOMMIT_STARTED_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+static int
+ngx_http_modsecurity_phase4_response_started(const ngx_http_request_t *r,
+    const ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (r->header_sent) {
+        return 1;
+    }
+
+    return ctx != NULL && !ctx->phase4_precommit_active &&
+        ctx->response_body_seen;
+}
+""")
+
 BODY_RESPONSE_BUFFER_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
 static ngx_int_t
 ngx_http_modsecurity_append_response_body_buffer(
@@ -1156,6 +1359,13 @@ SECURITY_CRITICAL_MACRO_SYMBOLS = frozenset((
     'UINT64_MAX', 'uint64_t', 'uintmax_t',
     'response_body_bytes_seen', 'response_body_bytes_inspected',
     'response_body_append_calls', 'buffered',
+    'response_headers_pending', 'phase4_precommit_active', 'ngx_buf_size',
+    'ngx_http_modsecurity_complete_first_response_chain',
+    'ngx_http_modsecurity_release_response_headers',
+    'ngx_http_modsecurity_allow_response_headers',
+    'ngx_http_modsecurity_phase4_send_terminal_error',
+    'NGX_HTTP_HEAD', 'NGX_HTTP_OK', 'NGX_HTTP_SPECIAL_RESPONSE',
+    'MSCONNECTOR_PHASE4_MODE_OFF',
     'ngx_http_modsecurity_discard_replaced_response_body',
     'msconnector_rule_id_extract_from_message',
     'ngx_http_modsecurity_extract_intervention_rule_id',
@@ -1479,6 +1689,11 @@ def c_is_safe_macro_directive(line, visible_line, directive):
         return False
     replacement = line[directive.end():]
     visible_replacement = visible_line[directive.end():]
+    if name == 'MSCONNECTOR_DEFAULT_PHASE4_MODE':
+        # The existing Common default is exactly Off. Keep this one reviewed
+        # alias while protecting the referenced enum token from substitution.
+        return (directive.group('parameters') is None
+                and replacement.strip() == 'MSCONNECTOR_PHASE4_MODE_OFF')
     if C_DIAGNOSTIC_STATEMENT_MACRO_NAME.fullmatch(name) is not None:
         return c_is_safe_diagnostic_statement_macro(
             directive, replacement, visible_replacement
@@ -1649,6 +1864,18 @@ body_response_chain, _ = c_checked_function(body_c,
     'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
 body_response_chain_all_branches = c_all_branch_function(body_c,
     'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
+body_precommit_complete, _ = c_checked_function(body_c,
+    'static int\nngx_http_modsecurity_complete_first_response_chain')
+body_precommit_chain, _ = c_checked_function(body_c,
+    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
+header_precommit_allow, _ = c_checked_function(header_c,
+    'static ngx_int_t\nngx_http_modsecurity_allow_response_headers')
+header_precommit_release, _ = c_checked_function(header_c,
+    'ngx_int_t\nngx_http_modsecurity_release_response_headers')
+body_precommit_started, _ = c_checked_function(body_c,
+    'static int\nngx_http_modsecurity_phase4_response_started')
+header_precommit_intervention, _ = c_checked_function(header_c,
+    'static ngx_int_t\nngx_http_modsecurity_handle_response_header_intervention')
 body_filter, _ = c_checked_function(body_c,
     'ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)')
 header_filter, header_filter_visible = c_checked_function(
@@ -1792,9 +2019,11 @@ body_response_chunk_raw_sinks = list(
     BODY_RESPONSE_RAW_SINK_PATTERN.finditer(body_response_append_chunk))
 body_response_raw_sink_occurrences = list(
     BODY_RESPONSE_RAW_SINK_NAME_PATTERN.finditer(nginx_source_contract_code))
-header_response_header_collection_contracts = c_direct_matches(
-    header_filter_all_branches,
-    HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN,
+header_response_header_collection_contracts = (
+    c_direct_matches(header_filter_all_branches,
+                     HEADER_RESPONSE_HEADER_COLLECTION_CONTRACT_PATTERN)
+    + c_direct_matches(header_filter_all_branches,
+                       HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN)
 )
 header_response_header_collection_wrapper_contracts = list(
     c_matches_at_brace_depth(
@@ -1911,8 +2140,10 @@ header_ctx_declaration_prefix = (
 header_ctx_null_guards = c_direct_matches(header_filter, HEADER_CTX_NULL_GUARD_PATTERN)
 header_response_header_failure_guards = c_direct_matches(
     header_filter, HEADER_RESPONSE_HEADER_FAILURE_GUARD_PATTERN)
-header_intervention_guards = c_direct_matches(
-    header_filter, HEADER_INTERVENTION_GUARD_PATTERN)
+header_intervention_guards = (
+    c_direct_matches(header_filter, HEADER_INTERVENTION_GUARD_PATTERN)
+    + c_direct_matches(header_filter, HEADER_PRECOMMIT_INTERVENTION_GUARD_PATTERN)
+)
 header_processed_guards = c_direct_matches(
     header_filter, HEADER_PROCESSED_GUARD_PATTERN)
 header_processed_assignments = c_direct_matches(
@@ -2181,8 +2412,27 @@ filter_callers_delegate_to_mapper = (
         ),
     )
 )
-body_filter_direct_chain_is_direct = (
+body_filter_precommit_is_bounded = (
+    BODY_FILTER_PRECOMMIT_CONTRACT_PATTERN.fullmatch(body_filter) is not None
+    and (BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None
+         or BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None)
+    and BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN.fullmatch(body_precommit_chain) is not None
+    and HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+    and HEADER_PRECOMMIT_RELEASE_CONTRACT_PATTERN.fullmatch(header_precommit_release) is not None
+    and BODY_PRECOMMIT_STARTED_CONTRACT_PATTERN.fullmatch(body_precommit_started) is not None
+    and len(c_direct_matches(header_filter, HEADER_PRECOMMIT_INTERVENTION_GUARD_PATTERN)) == 1
+    and len(c_direct_matches(header_filter, HEADER_PRECOMMIT_COLLECTION_CONTRACT_PATTERN)) == 1
+    and re.search(r'if\s*\(\s*disposition\s*==\s*MSCONNECTOR_NGINX_INTERVENTION_ALLOW\s*\)\s*\{\s*'
+        r'return\s+ngx_http_modsecurity_allow_response_headers\s*\(\s*r\s*,\s*ctx\s*\)\s*;\s*\}',
+        header_precommit_intervention) is not None
+)
+body_filter_legacy_is_direct = (
     BODY_FILTER_DIRECT_CHAIN_CONTRACT_PATTERN.fullmatch(body_filter) is not None
+    and re.search(r'\b(?:response_headers_pending|phase4_precommit_active)\b',
+                  c_noncode_views(body_c + header_c)[0]) is None
+)
+body_filter_direct_chain_is_direct = (
+    (body_filter_legacy_is_direct or body_filter_precommit_is_bounded)
     and BODY_RESPONSE_REPLACED_CONTRACT_PATTERN.fullmatch(body_response_replaced) is not None
     and body_filter_prepare.find('if (ctx->response_replaced)') >= 0
     and body_filter_prepare.find('if (ctx->response_replaced)')

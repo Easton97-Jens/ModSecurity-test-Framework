@@ -13,12 +13,35 @@ SPEC.loader.exec_module(no_crs)
 RAW = frozenset("invalid_content_length conflicting_content_length duplicate_transfer_encoding content_length_overflow".split())
 POINTER = frozenset("body_size_nonzero_with_null_data header_count_nonzero_with_null_headers".split())
 PHASE4 = frozenset("phase4_marker_split_across_chunks phase4_end_of_stream_evaluation phase4_deny_after_commit_log_only_minimal phase4_body_at_limit phase4_body_over_limit phase4_body_process_partial phase4_body_reject full_lifecycle_event_metadata_bounded".split())
+PHASE4 |= frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit", "phase4_deny_before_commit_if_supported"})
+P2_SPLIT = frozenset({"phase2_marker_split_across_chunks"})
 MIME = frozenset("phase4_in_scope_content_type phase4_content_type_with_charset phase4_out_of_scope_content_type phase4_missing_content_type".split())
 SEQUENCE = frozenset("single_request_cleanup multiple_sequential_requests keep_alive_requests_if_supported clean_shutdown early_mapping_failure_cleanup transaction_begin_failure_cleanup finish_failure_propagation phase4_strict_http1_client_abort phase4_strict_host_survives phase4_strict_followup_request_succeeds keepalive_allow_allow keepalive_allow_deny_allow keepalive_safe_followup keepalive_after_strict_new_connection engine_timeout_before_commit engine_timeout_after_commit response_short_write_resume response_write_would_block_resume transport_keep_alive transport_sequential_requests transport_http11_content_length transport_http11_chunked".split())
+SEQUENCE |= frozenset(('parallel_requests', 'transport_parallel_requests', 'parallel_transaction_ids_unique', 'parallel_events_not_cross_bound', 'parallel_mixed_actions', 'parallel_cleanup_balanced'))
 EVENT = frozenset("event_metadata_truncation event_json_limit".split())
+HEADER_LIMITS = frozenset("header_count_at_limit header_count_over_limit total_header_bytes_at_limit total_header_bytes_over_limit".split())
+P2_LIMITS = frozenset("phase2_at_limit phase2_over_limit phase2_truncated".split())
+TRANSPORT = frozenset({
+    "transport_client_abort",
+    "transport_upstream_abort",
+    "client_disconnect_before_request_body_eos",
+    "client_disconnect_during_request_body",
+    "client_disconnect_after_response_headers",
+    "client_disconnect_after_first_response_chunk",
+    "client_disconnect_before_response_eos",
+    "client_cancelled_during_request_body",
+    "upstream_reset_before_headers",
+    "upstream_reset_after_headers",
+    "upstream_reset_during_body",
+    "upstream_close_without_eos",
+    "upstream_content_length_short",
+    "upstream_timeout",
+    "client_idle_timeout",
+})
 GROUPS = {"native_h1_parser_rejection": RAW, "common_mapper_input_fault": POINTER,
           "native_phase4_request": PHASE4 | MIME, "request_sequence": SEQUENCE,
-          "native_event_boundary_request": EVENT}
+          "native_event_boundary_request": EVENT,
+          "native_h1_header_limits": HEADER_LIMITS, "native_p2_body_limit": P2_LIMITS, "native_h1_transport": TRANSPORT, "native_p2_split_marker": P2_SPLIT}
 IDS = frozenset().union(*GROUPS.values())
 ALIASES = {"phase4_end_of_stream_evaluation": "phase4_marker_split_across_chunks",
            "full_lifecycle_event_metadata_bounded": "phase4_body_over_limit"}
@@ -34,8 +57,8 @@ class NativeInvocationCatalogTests(unittest.TestCase):
     def schema_errors(self, value):
         return no_crs.json_schema_errors(value, self.schema, root_schema=self.schema, location="catalog")
 
-    def test_exact_42_closed_registrations_bind_existing_case_identity(self):
-        self.assertEqual(len(IDS), 42)
+    def test_exact_closed_registrations_bind_existing_case_identity(self):
+        self.assertEqual(len(IDS), 74)
         registered = {key for key, case in self.cases.items() if "native_invocations" in case}
         self.assertEqual(registered, IDS)
         for operation, ids in GROUPS.items():

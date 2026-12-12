@@ -9,6 +9,7 @@ one event, one observation, and one lifecycle record can use it as evidence.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 import sys
 from typing import Any, Mapping, Sequence
@@ -918,6 +919,233 @@ def _barrier_binding_errors(
     return errors
 
 
+def _reopen_native_case(
+    record: Mapping[str, Any], case: Mapping[str, Any], authority: Mapping[str, Any],
+) -> dict[str, Any]:
+    failures = no_crs.native_operation_record_errors(record, authority, case)
+    if failures:
+        raise ValueError("; ".join(failures))
+    # Canonical records explicitly represent absent protocol fields as null.
+    # The native invocation validator represents the same absence by omission.
+    invocation = dict(record)
+    for field in ("protocol", "downstream_protocol", "requested_protocol"):
+        if invocation.get(field) is None:
+            invocation.pop(field, None)
+    return no_crs.native_operation_projection(invocation, case, authority)
+
+
+def _native_transport_readback(
+    run_dir: Path,
+    result: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    passes: Sequence[tuple[Mapping[str, Any], Mapping[str, Any] | None]],
+    events: Sequence[Mapping[str, Any]],
+) -> tuple[list[tuple[Mapping[str, Any], Mapping[str, Any] | None]], set[str], list[str]]:
+    """Use sealed native originals for the closed rule-independent H1 contract.
+
+    This is an independent reopen, not an exemption based on a producer claim.
+    Other transport contracts retain their event/sidecar evidence requirements.
+    """
+    from tests.runners.nginx_native_operation_bundle import TRANSPORT_CASES
+
+    remaining = []
+    native_ids: set[str] = set()
+    errors: list[str] = []
+    authority = None
+    for record, case in passes:
+        case_id = str(record.get("case_id") or "")
+        if case_id not in TRANSPORT_CASES or "native_operation_receipt" not in record:
+            remaining.append((record, case))
+            continue
+        native_ids.add(case_id)
+        errors.extend(_record_run_context_errors(record, manifest))
+        try:
+            if authority is None:
+                authority = no_crs.retained_native_operation_authority(
+                    run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
+                )
+            facts = _reopen_native_case(record, case or {}, authority)
+            if facts.get("operation") != "native_h1_transport":
+                raise ValueError("reopened operation is not native_h1_transport")
+            transactions = facts.get("transaction_ids")
+            originals = facts.get("native_events")
+            cleanups = facts.get("cleanup_native_events")
+            if (not isinstance(transactions, list) or len(transactions) != 1
+                    or record.get("transaction_ids") != transactions
+                    or not isinstance(originals, list) or not isinstance(cleanups, list)
+                    or len(cleanups) != 2):
+                raise ValueError("original target/control transaction lifecycle cardinality differs")
+            released = [row.get("transaction_id") for row in cleanups]
+            if (len(set(released)) != 2 or transactions[0] not in released
+                    or any(row.get("transaction_id") not in released for row in originals)
+                    or facts.get("semanticValues", {}).get("native_release_count") != 1):
+                raise ValueError("original target/control release ownership differs")
+            for transaction_id in released:
+                scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
+                terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
+                if len(terminal) != 1 or scoped[-1] != terminal[0]:
+                    raise ValueError("original native cleanup is not exactly once and terminal")
+            expected_event = facts.get("native_protocol_event")
+            matches = [event for event in events
+                       if event.get("transaction_id") in released]
+            if expected_event is None:
+                if no_crs.case_protocol_profile(case or {}) == "http1" or matches:
+                    raise ValueError("unexpected canonical event or missing required H1 event")
+            elif (not isinstance(expected_event, Mapping) or len(matches) != 1
+                  or matches[0] != expected_event):
+                raise ValueError("canonical target event differs from independently reopened original")
+        except (OSError, ValueError, TypeError, KeyError, no_crs.ContractError) as exc:
+            errors.append(f"{case_id}: native transport readback failed: {exc}")
+    return remaining, native_ids, errors
+
+
+# Strict controls additionally reopen both original socket captures below.
+NATIVE_STRICT_SEQUENCE_CASES = frozenset({
+    "phase4_strict_http1_client_abort", "phase4_strict_host_survives",
+    "phase4_strict_followup_request_succeeds",
+})
+NATIVE_SEQUENCE_TRANSPORT_CASES = frozenset({
+    "transport_http11_content_length", "transport_http11_chunked",
+    "transport_keep_alive", "transport_sequential_requests", "transport_parallel_requests",
+    "keepalive_allow_allow", "keepalive_allow_deny_allow", "keepalive_safe_followup",
+    "keepalive_after_strict_new_connection", "parallel_transaction_ids_unique",
+    "parallel_events_not_cross_bound", "parallel_mixed_actions", "parallel_cleanup_balanced",
+    "engine_timeout_before_commit", "engine_timeout_after_commit",
+    "response_short_write_resume", "response_write_would_block_resume",
+}) | NATIVE_STRICT_SEQUENCE_CASES
+
+
+def _strict_native_sequence_errors(facts: Mapping[str, Any]) -> list[str]:
+    from tests.runners import nginx_lifecycle_sequence as sequence
+
+    measurements = facts.get("mappingEvidenceFacts", {})
+    fields = measurements.get("observation_fields", {})
+    requests = measurements.get("actual_request_measurements")
+    accesses = fields.get("native_access")
+    if (not isinstance(requests, list) or not isinstance(accesses, list)
+            or len(requests) != 2 or len(accesses) != 2
+            or any(not isinstance(row, Mapping) for row in requests + accesses)
+            or not isinstance(fields.get("roles"), Mapping)):
+        return ["Strict readback requires two original requests/accesses and native worker roles"]
+    # The projector omits request paths from its measurement mapping. Restore
+    # each only from its already authenticated original access/URI relation.
+    observed = {"requests": [dict(row, path=access["uri"]) for row, access in zip(requests, accesses)],
+                "native_access": accesses, "roles": fields["roles"],
+                "native_events": facts.get("native_events")}
+    errors = sequence.strict_followup_errors(observed)
+    first = observed["requests"][0]
+    interventions = [event for event in facts.get("native_events", [])
+                     if event.get("event") == "phase4_intervention"]
+    if (len(interventions) != 1
+            or not sequence._late_event_matches(interventions[0], accesses[0], first, "abort_connection")
+            or first.get("transport_result") != "connection_aborted"
+            or accesses[0].get("connection") == accesses[1].get("connection")):
+        errors.append("Strict original rule 1100301 post-commit abort and distinct follow-up connection required")
+    return errors
+
+
+def _native_sequence_readback(
+    run_dir: Path,
+    result: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    passes: Sequence[tuple[Mapping[str, Any], Mapping[str, Any] | None]],
+    events: Sequence[Mapping[str, Any]],
+) -> tuple[list[tuple[Mapping[str, Any], Mapping[str, Any] | None]], set[str], list[str]]:
+    """Independently reopen the exact existing per-case sequence contracts."""
+    remaining = []
+    native_ids: set[str] = set()
+    errors: list[str] = []
+    authority = None
+    for record, case in passes:
+        case_id = str(record.get("case_id") or "")
+        if (case_id not in NATIVE_SEQUENCE_TRANSPORT_CASES
+                or "native_operation_receipt" not in record):
+            remaining.append((record, case))
+            continue
+        native_ids.add(case_id)
+        errors.extend(_record_run_context_errors(record, manifest))
+        try:
+            if (manifest.get("connector") != "nginx"
+                    or manifest.get("integration_mode") != "native-nginx-http-module"):
+                raise ValueError("native sequence requires its original NGINX host integration")
+            if authority is None:
+                authority = no_crs.retained_native_operation_authority(
+                    run_dir, no_crs.native_authority_expected_tuple(result), manifest=manifest,
+                )
+            facts = _reopen_native_case(record, case or {}, authority)
+            if facts.get("operation") != "request_sequence":
+                raise ValueError("reopened operation is not request_sequence")
+            transactions = facts.get("transaction_ids")
+            originals = facts.get("native_events")
+            cleanups = facts.get("cleanup_native_events")
+            if (not isinstance(transactions, list) or not transactions
+                    or any(not isinstance(tx, str) or not tx for tx in transactions)
+                    or len(set(transactions)) != len(transactions)
+                    or record.get("transaction_ids") != transactions
+                    or not isinstance(originals, list) or not isinstance(cleanups, list)
+                    or len(cleanups) != len(transactions)
+                    or {row.get("transaction_id") for row in cleanups} != set(transactions)
+                    or any(row.get("transaction_id") not in transactions for row in originals)):
+                raise ValueError("original sequence transaction/release ownership differs")
+            for transaction_id in transactions:
+                scoped = [row for row in originals if row.get("transaction_id") == transaction_id]
+                terminal = [row for row in scoped if row.get("event") == "transaction_cleanup"]
+                if len(terminal) != 1 or scoped[-1] != terminal[0]:
+                    raise ValueError("original sequence cleanup is not exactly once and terminal")
+            measurements = facts.get("mappingEvidenceFacts", {})
+            requests = measurements.get("actual_request_measurements")
+            accesses = measurements.get("observation_fields", {}).get("native_access")
+            statuses = measurements.get("actual_statuses")
+            if (not isinstance(requests, list) or len(requests) != len(transactions)
+                    or not isinstance(accesses, list) or len(accesses) != len(transactions)
+                    or {row.get("transaction_id") for row in accesses} != set(transactions)
+                    or any(type(row.get("observed_status")) is not int
+                           or not 100 <= row["observed_status"] <= 599 for row in requests)
+                    or statuses != [row["observed_status"] for row in requests]):
+                raise ValueError("original sequence client/access/status cardinality differs")
+            if case_id in NATIVE_STRICT_SEQUENCE_CASES:
+                strict_errors = _strict_native_sequence_errors(facts)
+                if strict_errors:
+                    raise ValueError("; ".join(strict_errors))
+            if case_id == "keepalive_after_strict_new_connection":
+                followup = requests[1] if len(requests) == 2 else {}
+                body = b"owned-followup\n"
+                expected = {"observed_status": 200, "http_version": 11,
+                            "transport_result": "completed", "client_error": None,
+                            "framing": "content_length", "declared_length": len(body),
+                            "bytes_received": len(body), "body_sha256": hashlib.sha256(body).hexdigest()}
+                if any(type(followup.get(key)) is not type(value) or followup.get(key) != value
+                       for key, value in expected.items()):
+                    raise ValueError("complete independent post-abort follow-up response required")
+            expected_event = facts.get("native_protocol_event")
+            matches = [event for event in events if event.get("transaction_id") in transactions]
+            if expected_event is None:
+                if no_crs.case_protocol_profile(case or {}) == "http1" or matches:
+                    raise ValueError("unexpected canonical event or missing required H1 event")
+            elif (not isinstance(expected_event, Mapping) or len(matches) != 1
+                  or matches[0] != expected_event):
+                raise ValueError("canonical sequence event differs from reopened original")
+        except (OSError, ValueError, TypeError, KeyError, no_crs.ContractError) as exc:
+            errors.append(f"{case_id}: native sequence readback failed: {exc}")
+    return remaining, native_ids, errors
+
+
+def _native_sidecar_claim_errors(
+    native_ids: set[str], observations: Mapping[str, Any] | None,
+    lifecycle: Mapping[str, Any] | None,
+) -> list[str]:
+    # These cases use sealed original receipts. A competing declaration must
+    # not escape the normal checks merely because a receipt also exists.
+    errors = []
+    for payload, field, label in ((observations, "observations", "transport-observations"),
+                                  (lifecycle, "records", "connection-lifecycle")):
+        for row in _sidecar_mapping_records(payload, field):
+            case_id = row.get("transport_case_id") or row.get("case_id")
+            if case_id in native_ids:
+                errors.append(f"{label}: native transport {case_id} has a competing sidecar declaration")
+    return errors
+
+
 def transport_hardening_errors(run_dir: Path) -> list[str]:
     result, result_errors = _load_object(run_dir / "result.json", "result.json")
     manifest, manifest_errors = _load_object(run_dir / "manifest.json", "manifest.json")
@@ -934,18 +1162,28 @@ def transport_hardening_errors(run_dir: Path) -> list[str]:
     errors.extend(event_errors)
     catalog = _catalog_by_id()
     passes = _transport_passes(records, catalog)
+    passes, native_ids, readback_errors = _native_transport_readback(
+        run_dir, result, manifest, passes, events,
+    )
+    errors.extend(readback_errors)
+    passes, sequence_ids, sequence_errors = _native_sequence_readback(
+        run_dir, result, manifest, passes, events,
+    )
+    native_ids.update(sequence_ids)
+    errors.extend(sequence_errors)
 
     observations, lifecycle, barrier_events, counters, transaction_counts, inventory_errors = _inventory_errors(
         run_dir, manifest, required=bool(passes)
     )
     errors.extend(inventory_errors)
-    # With no real transport PASS, supplied sidecars are diagnostic only.  We
+    errors.extend(_native_sidecar_claim_errors(native_ids, observations, lifecycle))
+    # With no event/sidecar transport PASS, supplied sidecars are diagnostic only.  We
     # still validate their schemas, local lifecycle cardinality, duplicate
     # correlation keys, and any declared aggregate accounting; however, an
     # abort/reset observed by a host must not be rejected just because it has
     # no canonical client-visible PASS to bind it to.  It remains
     # non-promoting because ``passes`` is empty and the corresponding result
-    # stays NOT_EXECUTED.
+    # stays NOT_EXECUTED unless independently proven by sealed native receipts.
     if not passes:
         errors.extend(_diagnostic_sidecar_errors(observations, lifecycle, counters))
         return errors
