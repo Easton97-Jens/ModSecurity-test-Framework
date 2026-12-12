@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "44f2d3c10e615371eaa88a6068f8f3f45938fdbfaed596509a22b4cc565a2ee6",
+  "inventory_sha256": "61f25aa6845cff04edf1dcad55af39dc589cee799f82939b7ffa47b9f0057e09",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -13296,7 +13296,7 @@
         "modsecurity_connector_tests.test_update_submodules_local_git.SubmodulePublisherIdentityTests.test_app_identity_does_not_accept_an_unmerged_pr"
       ],
       "source": "tests/test_update_submodules_local_git.py",
-      "source_sha256": "c7cb29b07d6ccb6867a80751646e8e77022ca97ab68f2b3e1f0b672dd812d99d"
+      "source_sha256": "f20ef3ee04e351f4afd8cf5eae056ac574f068cff854470efda1808912774003"
     },
     {
       "contains_selected_definitions": [],

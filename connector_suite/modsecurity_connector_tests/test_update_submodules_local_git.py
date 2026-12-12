@@ -88,10 +88,11 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
         candidate = self.commit_file(framework_source, "framework.txt", "B\n", "framework B")
         return parent, parent / "framework", framework_source, current, candidate
 
-    @staticmethod
-    def workflow_step(job_name: str, step_name: str) -> str:
-        workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        steps = workflow["jobs"][job_name]["steps"]
+    def setUp(self) -> None:
+        self.workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+    def workflow_step(self, job_name: str, step_name: str) -> str:
+        steps = self.workflow["jobs"][job_name]["steps"]
         return next(step["run"] for step in steps if step["name"] == step_name)
 
     @staticmethod
@@ -127,6 +128,7 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
         script = re.sub(r"\$\{\{.*?\}\}", "false", script, flags=re.DOTALL)
         environment = {
             **os.environ,
+            **self.workflow["env"],
             "PATH": f"{mock_bin}:/usr/bin:/bin",
             "MOCK_REMOTE_REFS": remote_refs,
             "MOCK_REMOTE_STATUS": str(remote_status),
@@ -153,6 +155,7 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
             cwd=parent,
             env={
                 **os.environ,
+                **self.workflow["env"],
                 "PATH": "/usr/bin:/bin",
                 "SUBMODULE_PATH": "framework",
                 "SUBMODULE_URL": str(framework_source),
