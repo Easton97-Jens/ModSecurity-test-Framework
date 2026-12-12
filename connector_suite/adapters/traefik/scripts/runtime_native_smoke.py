@@ -647,6 +647,41 @@ LOADED_PROCESS_NAME = "native-loaded-process.json"
 LOADED_MAPS_MAX_BYTES = 4 * 1024 * 1024
 LOADED_FILE_MAX_BYTES = 256 * 1024 * 1024
 
+NATIVE_LOADED_ERROR_REASONS = {
+    "Native loaded file must be bounded and regular": "loaded-file-bounds",
+    "Native loaded file changed while hashing": "loaded-file-changed",
+    "Native expected mapping input changed": "mapping-input-changed",
+    "Native expected mapping device is missing or ambiguous": "mapping-device-unavailable",
+    "Native expected loaded file path changed": "expected-path-changed",
+    "Native loaded process no longer matches original child": "original-child-mismatch",
+    "Native loaded executable path differs": "executable-path-mismatch",
+    "Native loaded executable identity or digest differs": "executable-identity-mismatch",
+    "Native loaded executable changed during observation": "executable-observation-race",
+    "Native process mapping inventory is missing or oversized": "mapping-inventory-bounds",
+    "Native process contains a foreign or deleted libmodsecurity mapping": "library-mapping-mismatch",
+    "Native library mapping has invalid bounds": "library-mapping-bounds",
+    "Native expected library has no executable mapping": "library-executable-mapping-missing",
+    "Native library mapping inventory is ambiguous": "library-mapping-ambiguous",
+    "Native expected command line is invalid": "expected-argv-invalid",
+    "Native observed command line is missing, unbounded or incomplete": "observed-argv-bounds",
+    "Native observed command line differs from the selected invocation": "observed-argv-mismatch",
+    "Native expected executable changed since spawn": "expected-executable-changed",
+    "Native expected library changed since spawn": "expected-library-changed",
+    "Native expected library changed during observation": "library-observation-race",
+    "Native loaded executable changed during command-line observation": "argv-executable-race",
+    "Native process PID is invalid": "process-pid-invalid",
+    "Native process directory identity is unsafe": "process-directory-unsafe",
+}
+
+
+def native_loaded_error_reason(error):
+    """Classify exact fixed validation messages without retaining exception text."""
+    if (type(error) is RuntimeError and len(error.args) == 1
+            and type(error.args[0]) is str and len(error.args[0]) <= 128):
+        return NATIVE_LOADED_ERROR_REASONS.get(error.args[0])
+    return None
+
+
 
 def loaded_file_identity(details):
     return {"device": details.st_dev, "inode": details.st_ino,
@@ -817,6 +852,9 @@ def record_native_loaded_processes(inputs, artifacts, processes, expected, check
         row["status"] = "PASS"
     except (OSError, ValueError, RuntimeError) as error:
         row["error_class"] = type(error).__name__
+        reason = native_loaded_error_reason(error)
+        if reason is not None:
+            row["error_reason"] = reason
         raise RuntimeError("Native loaded process observation failed") from error
     finally:
         write_json(artifacts.result_path.parent / LOADED_PROCESS_NAME, {

@@ -140,7 +140,37 @@ class NativeLoadedProcessTest(unittest.TestCase):
             receipt = json.loads((root / runner.LOADED_PROCESS_NAME).read_text())
             self.assertEqual(receipt["checkpoints"][0]["status"], "FAIL")
             self.assertEqual(receipt["checkpoints"][0]["error_class"], "RuntimeError")
+            self.assertEqual(receipt["checkpoints"][0]["error_reason"], "expected-library-changed")
             self.assertFalse(receipt["canonical_evidence"])
+
+
+    def test_error_reason_requires_exact_fixed_runtime_validation_message(self):
+        known = "Native observed command line differs from the selected invocation"
+        self.assertEqual(runner.native_loaded_error_reason(RuntimeError(known)), "observed-argv-mismatch")
+        for error in (RuntimeError(known + ": /private/secret"),
+                      RuntimeError("/private/secret"), RuntimeError("secret" * 1024),
+                      RuntimeError(known, "/private/secret"), ValueError(known),
+                      OSError(known), RuntimeError(known.encode())):
+            with self.subTest(error_class=type(error).__name__):
+                self.assertIsNone(runner.native_loaded_error_reason(error))
+
+    def test_unknown_failure_retains_class_without_exception_payload(self):
+        with tempfile.TemporaryDirectory(prefix="loaded-failure-") as temporary:
+            root = Path(temporary)
+            processes = runner.NativeProcesses(starts={"engine": {}, "traefik": {}})
+            expected = {"engine": {}, "traefik": {}, "library": {}}
+            for error in (RuntimeError("Native loaded executable path differs: /private/secret"),
+                          FileNotFoundError(2, "private secret", "/private/auth-file")):
+                with mock.patch.object(runner, "observe_native_loaded_child", side_effect=error):
+                    with self.assertRaisesRegex(RuntimeError, "Native loaded process observation failed"):
+                        runner.record_native_loaded_processes(SimpleNamespace(run_id="failed-fixture"),
+                            SimpleNamespace(result_path=root / "result.json"), processes, expected, "ready")
+                receipt = json.loads((root / runner.LOADED_PROCESS_NAME).read_text())
+                row = receipt["checkpoints"][-1]
+                self.assertEqual(row, {"checkpoint": "ready", "observed_ns": row["observed_ns"],
+                    "status": "FAIL", "roles": {}, "error_class": type(error).__name__})
+                self.assertNotIn("secret", json.dumps(receipt))
+                self.assertNotIn("auth-file", json.dumps(receipt))
 
 
 if __name__ == "__main__":

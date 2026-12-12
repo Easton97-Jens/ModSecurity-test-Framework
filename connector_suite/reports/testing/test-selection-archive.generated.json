@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8efe84dcd4559a5658d4a2436cef0c922b55011bf81b923e03830647855882cf",
+  "inventory_sha256": "9e1092313f78196eaa1cc8c8c713e1db7c8a3f3cdae741360cf459a9fd8d0fe5",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9558,
+  "on_demand_definition_count": 9565,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1390,6 +1390,11 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/adapters/composite_harness/test_companion_h2_acceptance.py",
       "on_demand_definitions": [
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_selection_admits_only_supported_extra_case_for_traefik",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_traefik_off_execution_stays_closed_without_runtime_mode_evidence",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_traefik_off_cli_rejects_before_executable_or_host_admission",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_traefik_off_enforces_entity_digests_and_no_late_action",
+        "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_synthetic_traefik_off_rejects_truncation_and_missing_eos",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_executable_admission_rejects_path_search_and_nonexecutables",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_post_cleanup_source_or_artifact_change_cannot_publish_pass",
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_final_report_replaces_cleanup_intermediate_atomically",
@@ -1409,7 +1414,7 @@
         "connector_suite.adapters.composite_harness.test_companion_h2_acceptance.CompanionReaderTests.test_safe_target_requires_confirmed_eos_and_no_abort"
       ],
       "source": "framework/connector_suite/adapters/composite_harness/test_companion_h2_acceptance.py",
-      "source_sha256": "5129d4733b70e02d84ace6205377db02f8d6c047722689efbb32e75c4ca327ed"
+      "source_sha256": "a9b51571b7ec39312cd7aeae724644a16a7256b0ef36a9ec09857fb8ab983955"
     },
     {
       "contains_selected_definitions": [],
@@ -12912,10 +12917,12 @@
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_library_disappearance_and_unreadable_maps_fail",
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_process_identity_is_rechecked_after_actual_observation",
         "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_raw_pair_receipt_binds_run_revisions_and_both_checkpoints",
-        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_failure_retains_payload_free_diagnostic_before_reraising"
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_failure_retains_payload_free_diagnostic_before_reraising",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_error_reason_requires_exact_fixed_runtime_validation_message",
+        "modsecurity_connector_tests.test_traefik_native_loaded_process.NativeLoadedProcessTest.test_unknown_failure_retains_class_without_exception_payload"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_traefik_native_loaded_process.py",
-      "source_sha256": "82cee9a2fa967825b0e48aa3e9f108bc006543198a5c74de97d0776ee847e56a"
+      "source_sha256": "c21ae89fd89b773e5191a9860836077728b97bd0563c5a54bfec1b7cab64e703"
     },
     {
       "contains_selected_definitions": [],
