@@ -36,6 +36,8 @@ Matrix-Dispatcher, Scheduler-Fixtures und das daraus generierte Spezialtestarchi
 
 ## Befehle und Ergebnisse
 
+Die Integration vom 2026-12-12 enthält die CRS-Übergabe aus PR #273 und Framework-Master `85e15ede0b4399a980b7baaaa543bf9b79e7ec98`; das generierte Spezialarchiv wurde aus den zusammengeführten Quellen erneuert. Mit isoliertem Python 3.15.1 und hash-gepinntem PyYAML 6.0.3 bestanden sowohl die MRTS-Vorbereitungsfehler- als auch die CRS-Fetchfehler-Kontrolle: Fehlgeschlagene Vorbereitung verhindert den simulierten Host-Dispatch. Das Snapshot-Übergabe-Fixture wurde übersprungen, weil der unveränderte Parent-Gitlink eine andere Framework-Revision auswählt. Ein breiteres Scheduler-Fixture wurde in dieser Umgebung nicht fertig und abgebrochen; es zählt nicht als bestanden. Shell-Syntax und der gepinnte Ruff-Check auf ungenutzte Importe bestanden. Diese Prüfungen qualifizieren keine native Matrixzelle; CI und SonarCloud des aktuellen Heads bleiben erforderlich.
+
 Die gezielten Dispatch- und Negativkontrollen bestanden. Das echte gepinnte Korpus-Paket bestand separat die Vorbereitung und Manifestprüfung. Ein Timeout-Regressionstest der breiteren lokalen Scheduler-Suite scheiterte auf dem unveränderten Pin und auf dem Kandidaten gleich.
 
 ## Sicherheitsauswirkung

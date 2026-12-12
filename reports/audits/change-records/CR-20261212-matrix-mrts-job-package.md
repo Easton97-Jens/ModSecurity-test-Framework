@@ -36,6 +36,8 @@ Matrix dispatcher, scheduler fixtures, and their generated specialist archive.
 
 ## Commands and results
 
+The 2026-12-12 integration includes the CRS handoff from PR #273 and Framework master `85e15ede0b4399a980b7baaaa543bf9b79e7ec98`; the generated specialist archive was refreshed from the combined sources. With isolated Python 3.15.1 and hash-locked PyYAML 6.0.3, the MRTS preparation-failure and CRS fetch-failure controls both passed, proving that failed preparation prevents mocked host dispatch. The snapshot-handoff fixture was skipped because the unchanged Parent gitlink selects another Framework revision. A broader scheduler fixture did not finish in this workspace and was interrupted; it is not counted as passed. Shell syntax and the pinned Ruff unused-import check passed. These checks do not qualify a native matrix cell, and current-head CI and SonarCloud remain required.
+
 The scoped dispatch and missing-package controls passed. The pinned real corpus package separately passed preparation and manifest verification. The wider local scheduler suite had one timeout regression test fail identically on the unchanged pinned baseline and the candidate.
 
 ## Security impact
