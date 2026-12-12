@@ -182,27 +182,65 @@ def spop_function(signature):
     return c_function(spop_checked[definition_index(spop_checked, signature):], signature)
 
 
-decision_log_writer = spop_function('int decision_log_write(')
+decision_log_entry = spop_function('int decision_log_write(')
+uses_native_p2_writer = 'int decision_log_write_observation(' in spop_checked
+decision_log_observation = (spop_function('int decision_log_write_observation(')
+                            if uses_native_p2_writer else '')
+native_p2_signature = 'int decision_log_write_request_complete('
+native_p2_entry = (spop_function(native_p2_signature)
+                   if uses_native_p2_writer and native_p2_signature in spop_checked else '')
+decision_log_producer = decision_log_observation or decision_log_entry
 decision_log_renderer = spop_function('void decision_log_render_metadata(')
 metadata_renderer_call = (
     'decision_log_render_metadata(file, state, request, decision, '
-    'modsecurity_processed, decision_text, phase4_disruptive);'
+    'modsecurity_processed, decision_text, phase4_disruptive'
+    + (', request_body_event);' if uses_native_p2_writer else ');')
 )
 common_event_call = (
     'event_serialized = phase4_common_event_write(file, request, decision, '
     'phase4_requested_action(decision, decision_text), "", '
     'safe_decision_reason_code(decision, modsecurity_processed, decision_text), &error);'
 )
-decision_log_writer_flat = re.sub(r'\s+', ' ', decision_log_writer)
-decision_log_metadata = decision_log_writer + decision_log_renderer
+decision_log_producer_flat = normalized_c(decision_log_producer)
+decision_log_metadata = (decision_log_entry + decision_log_observation
+                         + native_p2_entry + decision_log_renderer)
 phase4_event_writer = spop_function('int phase4_common_event_write(')
 ok = True
 def check(cond,msg):
     global ok
     print(('PASS' if cond else 'FAIL')+': '+msg)
     ok = ok and cond
-check(metadata_renderer_call in decision_log_writer_flat,
+check(metadata_renderer_call in decision_log_producer_flat,
       'HAProxy mandatory decision writer invokes the metadata renderer with current operation state')
+if uses_native_p2_writer:
+    expected_entry = """int decision_log_write(
+        agent_state *state, const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed, const char *decision_text) {
+    return decision_log_write_observation(state, request, decision,
+        modsecurity_processed, decision_text, NULL);
+}"""
+    p2_flat = normalized_c(native_p2_entry)
+    owner_guard = normalized_c("""if (!haproxy_modsecurity_transaction_request_body_event(transaction, &event, &error) ||
+            event.meta.transaction_id == NULL ||
+            strcmp(event.meta.transaction_id, request->request_id) != 0 ||
+            event.meta.integration_mode == NULL ||
+            strcmp(event.meta.integration_mode, "spoe-spop-agent") != 0) {""")
+    guard_at = p2_flat.find(owner_guard)
+    error_at = p2_flat.find('state->decision_log_error = error;', guard_at)
+    fail_at = p2_flat.find('return 0;', error_at)
+    write_at = p2_flat.find(normalized_c(
+        'return decision_log_write_observation(state, request, decision, 1, '
+        'decision_text, &event);'), fail_at)
+    check(
+        normalized_c(decision_log_entry) == normalized_c(expected_entry)
+        and 'const msconnector_event *request_body_event' in decision_log_observation
+        and guard_at >= 0 and error_at > guard_at
+        and fail_at > error_at and write_at > fail_at
+        and 'msconnector_error_set(&error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,' in native_p2_entry
+        and 'decision_log_finish_staging(file, event_serialized, &serialized_size, &error);' in decision_log_observation
+        and 'msconnector_event_file_write(state->decision_log, serialized, &error)' in decision_log_observation,
+        'HAProxy native P2 writer binds the original transaction before the atomic metadata row')
 check('msconnector_config common_config' in text, 'HAProxy config/runtime embeds msconnector_config common_config')
 check('msconnector_config_init' in text and 'msconnector_config_merge' in text and 'msconnector_config_validate' in text, 'HAProxy uses Common config init/merge/validate')
 for sym in ['msconnector_parse_bool','msconnector_parse_phase4_mode','msconnector_parse_size']:
@@ -296,12 +334,12 @@ for field in [
 ]:
     check(f'JSON_FIELD_STRING("{field}"' not in decision_log_metadata,
           f'HAProxy decision JSONL omits payload-bearing field {field}')
-check(metadata_renderer_call in decision_log_writer_flat and
+check(metadata_renderer_call in decision_log_producer_flat and
       'safe_decision_reason_code' in decision_log_renderer and
       'json_write_string(file, reason_code)' in decision_log_renderer,
       'HAProxy decision JSONL emits a bounded safe reason code')
-check(metadata_renderer_call in decision_log_writer_flat and
-      common_event_call in decision_log_writer_flat and
+check(metadata_renderer_call in decision_log_producer_flat and
+      common_event_call in decision_log_producer_flat and
       'actual_action = "";' in decision_log_renderer and
       'actual_action = phase4_actual_action' not in decision_log_metadata and
       'JSON_FIELD_STRING("transport_result", "not_observable")' in decision_log_renderer and
