@@ -251,6 +251,24 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             forged = dict(record, connection_id="raw-connection-id")
             self.assertTrue(canonical.protocol_record_errors(forged, case, "nginx", authority))
 
+    def test_projection_preserves_connection_ids_outside_ascii_nginx_quic_format(self):
+        from ci.checks.catalog import no_crs_baseline as canonical
+        examples = (
+            ("nginx", "quic_udp", "nginx-42", None),
+            ("nginx", "tls_tcp", "nginx-42", "nginx-42"),
+            ("nginx", "quic_udp", "nginx-٤٢", "nginx-٤٢"),
+            ("nginx", "quic_udp", "nginx-４２", "nginx-４２"),
+            ("nginx", "quic_udp", "nginx-42-tail", "nginx-42-tail"),
+            ("envoy", "quic_udp", "nginx-42", "nginx-42"),
+        )
+        for connector, transport, connection_id, expected in examples:
+            with self.subTest(connector=connector, transport=transport, connection_id=connection_id), mock.patch.object(
+                    canonical, "semantic_runtime_fields", return_value=({"connection_id": connection_id}, [])):
+                # Exercise this projection independently of the earlier semantic
+                # field sanitizer, which already removes non-ASCII identifiers.
+                semantics = canonical.protocol_record_semantics([{}], connector, {"transport": transport})
+                self.assertEqual(semantics["connection_id"], expected)
+
     def test_canonical_retention_copies_original_bytes_and_pins_exact_pair(self):
         from ci.checks.catalog import no_crs_baseline as canonical
         with tempfile.TemporaryDirectory() as temporary:

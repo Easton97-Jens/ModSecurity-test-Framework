@@ -32,6 +32,8 @@ The packet reader already verifies hashed identifiers. Retaining those original 
 
 For verified NGINX QUIC evidence, leave the optional canonical field empty when its source is the NGINX host number. The retained native events still hold the original number. The validated packet bundle supplies the hashed QUIC metadata. The independent identifier checks continue to reject raw QUIC identifiers.
 
+Integration maintenance extracts the protocol-semantic projection, downstream-protocol requirement and configuration-receipt completeness checks into small helpers. Their decisions and error order remain unchanged. The NGINX number pattern uses `\d` with `re.ASCII`, preserving the original ASCII-only match while addressing the two PR findings and the two existing complexity findings in this validator.
+
 ## Changed files and tests
 
 Canonical No-CRS reader, NGINX protocol fixtures, inventory bindings and the generated specialist archive.
@@ -39,6 +41,8 @@ Canonical No-CRS reader, NGINX protocol fixtures, inventory bindings and the gen
 ## Commands and results
 
 Reopened all eight original H3 bundles with the development reader. The focused suite exercised 51 tests. One Make fixture exceeded the existing 30-second limit during that run and passed in a separate repeat within the same limit. Inventory and archive generation and their `--check` runs passed.
+
+The integration candidate includes Framework master `a6528e5adf0edba2809fba91601a121ff59c96d7`. Protocol and selection regressions passed 35/35, including the ASCII-pattern boundary; the migrated Make protocol-wiring module passed 10/10 against the unchanged external Parent `2f74f9b1294aeb66b375c9b68b4b041a8ded4704`. The supplementary configuration/characterization run passed 25/27: two existing fixtures require root-owned files and fail under this environment's non-root user. Both failures were reproduced unchanged on the master baseline; those checks were not weakened. Local execution used the isolated Framework Python 3.12.16 environment. Canonical Python 3.15.1 CI and current-head SonarCloud analysis remain required.
 
 ## Security impact
 
@@ -61,3 +65,5 @@ Exact CI, a Framework integration, the separate Parent pin and a fresh canonical
 ## Final diff and review status
 
 The change is limited to the bounded NGINX host identifier format and its regression coverage. The remaining fixtures use current selection counts and explicit connector identity.
+
+The generated-file merge conflicts retain master's inventory selection and regenerate source bindings and the specialist archive with their existing generators. The additional validator refactoring changes no runtime inputs, selection policies or evidence requirements. Parent files, its Framework gitlink and MRTS sources remain unchanged.
