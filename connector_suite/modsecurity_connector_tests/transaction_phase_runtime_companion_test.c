@@ -463,23 +463,34 @@ static void test_strict_profile_admission_is_fail_closed(void) {
     char event_path[TEST_PATH_SIZE];
     char rules_path[TEST_PATH_SIZE];
     msconnector_runtime *runtime = NULL;
+    static const char *const profile_names[] = {"envoy-ext-authz", "envoy-ext-proc"};
+    static const char *const integration_modes[] = {"ext_authz", "ext_proc"};
 
     create_runtime_fixture(config_path, event_path, rules_path,
         "SecRuleEngine DetectionOnly\n", "none", "strict", (response_fixture_policy){1024U, "Reject"});
-    assert(msconnector_runtime_create("envoy", config_path, &runtime, NULL, 0U));
-    assert(!msconnector_runtime_set_transaction_profile(runtime,
-        msconnector_profile_registry_find("envoy-ext-authz")));
-    msconnector_runtime_destroy(&runtime);
+    for (size_t index = 0U; index < sizeof(profile_names) / sizeof(profile_names[0]); ++index) {
+        const msconnector_transaction_profile *profile =
+            msconnector_profile_registry_find(profile_names[index]);
+        msconnector_transaction_profile unsupported_profile;
 
-    /* ext_proc has no proven post-commit host action either.  Strict mode
-     * must reject the profile during admission, before any transaction can
-     * reach the host adapter; Safe mode remains covered by the runtime
-     * matrix and is intentionally not changed here. */
-    assert(msconnector_runtime_create("envoy", config_path, &runtime, NULL, 0U));
-    assert(msconnector_runtime_set_event_integration_mode(runtime, "ext_proc"));
-    assert(!msconnector_runtime_set_transaction_profile(runtime,
-        msconnector_profile_registry_find("envoy-ext-proc")));
-    msconnector_runtime_destroy(&runtime);
+        assert(profile != NULL && profile->strict_post_commit_action != 0);
+        assert(msconnector_runtime_create("envoy", config_path, &runtime, NULL, 0U));
+        assert(msconnector_runtime_set_event_integration_mode(runtime,
+            integration_modes[index]));
+        assert(msconnector_runtime_set_transaction_profile(runtime, profile));
+        msconnector_runtime_destroy(&runtime);
+
+        /* Strict admission must reject the same route when its post-commit
+         * capability is absent, independently of the current registry flags. */
+        unsupported_profile = *profile;
+        unsupported_profile.strict_post_commit_action = 0;
+        assert(msconnector_runtime_create("envoy", config_path, &runtime, NULL, 0U));
+        assert(msconnector_runtime_set_event_integration_mode(runtime,
+            integration_modes[index]));
+        assert(!msconnector_runtime_set_transaction_profile(runtime,
+            &unsupported_profile));
+        msconnector_runtime_destroy(&runtime);
+    }
 
     assert(msconnector_runtime_create("lighttpd", config_path, &runtime, NULL, 0U));
     assert(msconnector_runtime_set_event_integration_mode(runtime,
