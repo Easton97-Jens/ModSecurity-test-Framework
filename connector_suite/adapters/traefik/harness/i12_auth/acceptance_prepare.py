@@ -1,5 +1,5 @@
 """Stage the current central capture plus all-ID auth fixtures; never start hosts."""
-from modsecurity_test_framework.connector_context import load_source
+from modsecurity_test_framework.connector_context import load_source, source_path
 import argparse
 import ast
 import difflib
@@ -109,9 +109,9 @@ def bind_file_supplements(cases, selected_ids, repository, fixtures):
  selected={case['id']:case for case in cases}
  if len(set(selected_ids))!=len(selected_ids) or not set(selected_ids)<=set(selected):
   raise ValueError('file supplements must name distinct selected original IDs')
- file_root=repository/'connectors/traefik/harness/i12_file'
+ file_root=source_path('connectors/traefik/harness/i12_file',root=repository)
  contract=module(file_root/'acceptance.py','auth_physical_file_contract')
- source_root=repository/'connectors/traefik/harness/fixtures/i12-file-source'
+ source_root=source_path('connectors/traefik/harness/fixtures/i12-file-source',root=repository)
  manifest_path=source_root/'manifest.json';manifest=json.loads(manifest_path.read_text())
  if manifest.get('schema')!='traefik-physical-file-fixtures-v1' or manifest.get('native_file_api') is not False:
   raise ValueError('physical HTTP file manifest required')
