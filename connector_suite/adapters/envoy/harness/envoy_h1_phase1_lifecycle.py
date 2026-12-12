@@ -72,10 +72,10 @@ def probe(root, port, cert, run_id):
     native.write_json(root / WIRE_FILE, {"run_id": run_id, "requests": rows})
 
 
-def sealed_files(root, expected_sha256):
+def sealed_files(root, expected_sha256, *, files=FILES):
     native.require(root.is_dir() and root.resolve() == root, "unsafe P1 bundle directory")
     raws = {}
-    for leaf in FILES:
+    for leaf in files:
         path = root / leaf
         native.require(path.is_file() and not path.is_symlink() and path.stat().st_size <= LIMIT,
                        "invalid P1 evidence file")
