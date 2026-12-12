@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "78e84a4bd618f92fde04b848c31d59479636510462862f032548aeff57b66dea",
+  "inventory_sha256": "8efe84dcd4559a5658d4a2436cef0c922b55011bf81b923e03830647855882cf",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9534,
+  "on_demand_definition_count": 9553,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2541,6 +2541,24 @@
       ],
       "source": "connectors/traefik/native_middleware/api_failure_test.go",
       "source_sha256": "d6c5475bb4946e4496e9a84018cb647733ea5931031c1fcc27b80b99311481d9"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/traefik/native_middleware/constructor_receipt_test.go",
+      "on_demand_definitions": [
+        "TestConstructorReceiptBindsActualNormalizedValuesAndProcess",
+        "TestConstructorWithoutReceiptContextPreservesOrdinaryConstruction",
+        "TestConstructorReceiptRejectsInvalidOrForeignSelection",
+        "TestConstructorReceiptRejectsMissingOrUnsafePath",
+        "TestConstructorReceiptRejectsNULPathBeforeCreation",
+        "TestConstructorReceiptPathAloneCannotEnableEvidence",
+        "TestConstructorReceiptCannotOverwriteExistingLeafOrSymlink",
+        "TestConstructorFailureCannotEmitSuccessReceipt",
+        "TestConstructorReceiptWriteSyncCloseFailureRemainsFailure",
+        "TestConstructorReceiptSelectionMatchesIndependentGoldenVector"
+      ],
+      "source": "framework/connector_suite/adapters/traefik/native_middleware/constructor_receipt_test.go",
+      "source_sha256": "882dbfc6edc302d89ea3c8895fb9bab69e4efea9a0a7cec3a0b43e9fc39818ed"
     },
     {
       "contains_selected_definitions": [],
@@ -12101,6 +12119,9 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_stage_traefik_runtime_artifacts.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_runtime_value_bytes_relocate_without_claim_promotion",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_runtime_values_reject_missing_unsafe_foreign_or_rebound_claims",
+        "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_runtime_value_after_move_mutation_rejects_relocation",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_generated_native_snapshot_preserves_exact_bytes_after_source_cleanup",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_snapshot_rejects_missing_symlink_oversize_or_foreign_artifacts",
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageTraefikRuntimeArtifactsTest.test_native_config_template_rejects_credentials_payload_and_mutation_with_rebound_hash",
@@ -12119,7 +12140,7 @@
         "modsecurity_connector_tests.test_stage_traefik_runtime_artifacts.StageNativeUpstreamArtifactsTest.test_fixed_upstream_source_symlinks_are_rejected"
       ],
       "source": "tests/test_stage_traefik_runtime_artifacts.py",
-      "source_sha256": "527944be1fc313167a4188e8097c35f9b7e307b6b4b66d884573dc2d622c642c"
+      "source_sha256": "00bd25687e8ec2f4d41acf34192dfa1cc7832c6cfe363bb8b026fff4033bf266"
     },
     {
       "contains_selected_definitions": [],
@@ -12895,6 +12916,12 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_native_local_plugin.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_constructor_selection_is_bound_and_inherited_context_is_removed",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_receipt_stdout_rejects_missing_duplicate_partial_and_injected_json",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_constructor_receipt_requires_exact_selection_types_and_false_boundaries",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_engine_scalar_receipt_does_not_promote_config_rules_or_terminal_claims",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_constructor_file_rejects_nonprivate_links_extra_lines_and_changed_bytes",
+        "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_receipt_capture_binds_owned_children_and_preserves_false_claims",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_main_failure_reports_source_origin_without_sensitive_message",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_runtime_failure_artifact_retains_safe_origin_and_cleanup",
         "modsecurity_connector_tests.test_traefik_native_local_plugin.TraefikNativeLocalPluginTest.test_canonical_success_is_written_only_after_all_owned_cleanup",
@@ -12959,7 +12986,7 @@
         "modsecurity_connector_tests.test_traefik_native_local_plugin.NativeCanonicalRunIdentityTest.test_operator_run_id_is_passed_only_for_canonical_native_execution"
       ],
       "source": "tests/test_traefik_native_local_plugin.py",
-      "source_sha256": "12b84f7f569c850b7bf5d0595d72ea676bcc171309d851159354339bf97a246c"
+      "source_sha256": "2001313fcff8453bb76184a9d33f82b1a39f01d65d5bccf4fd2535158e29fb70"
     },
     {
       "contains_selected_definitions": [],

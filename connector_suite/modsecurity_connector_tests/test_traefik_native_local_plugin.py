@@ -65,6 +65,162 @@ def short_socket_temporary_directory() -> tempfile.TemporaryDirectory:
 
 
 class TraefikNativeLocalPluginTest(unittest.TestCase):
+    def test_constructor_selection_is_bound_and_inherited_context_is_removed(self):
+        inputs = SimpleNamespace(run_id="canonical.with-dots", runtime_root=Path("/unused"))
+        setup = SimpleNamespace(engine_socket=Path("/private/engine.sock"))
+        first = runner.native_constructor_selection(inputs.run_id, setup.engine_socket)
+        self.assertRegex(first["run_id"], r"^r[0-9a-f]{64}$")
+        vector = runner.native_constructor_selection("unit.capture", setup.engine_socket)
+        self.assertEqual(vector["run_id"], "r1af40195f5adefc0a19a08f5f9dda303b934c7e22910c2bb22e535c18b02c92b")
+        self.assertEqual(vector["config_sha256"], "4e37e33ffb8680cbe221a2566ac008f8e38bb5e90ee98129d5d05a890fd938d9")
+        self.assertEqual(vector["selection_sha256"], "02781fa677c7a5b04c3d033003b08b18129ffd3465aadc91ae04f1b3ce829128")
+        for run, socket in (("foreign", setup.engine_socket), (inputs.run_id, Path("/other/engine.sock"))):
+            self.assertNotEqual(first["selection_sha256"], runner.native_constructor_selection(run, socket)["selection_sha256"])
+        with mock.patch.dict(os.environ, {runner.CONSTRUCTOR_RUN_ENV: "foreign", runner.CONSTRUCTOR_SELECTION_ENV: "foreign",
+                                          runner.CONSTRUCTOR_PATH_ENV: "/foreign"}):
+            ordinary = runner.native_constructor_environment(inputs, setup, False)
+            self.assertNotIn(runner.CONSTRUCTOR_RUN_ENV, ordinary)
+            self.assertNotIn(runner.CONSTRUCTOR_SELECTION_ENV, ordinary)
+            self.assertNotIn(runner.CONSTRUCTOR_PATH_ENV, ordinary)
+            with tempfile.TemporaryDirectory(prefix="native-selection-") as temporary:
+                inputs.runtime_root = Path(temporary)
+                with mock.patch.object(runner, "selected_phase4_mode", return_value="safe"):
+                    selected = runner.native_constructor_environment(inputs, setup, True)
+                    self.assertEqual(selected[runner.CONSTRUCTOR_PATH_ENV], str(inputs.runtime_root / runner.CONSTRUCTOR_RECEIPT_LEAF))
+                    (inputs.runtime_root / runner.CONSTRUCTOR_RECEIPT_LEAF).touch()
+                    with self.assertRaises(RuntimeError):
+                        runner.native_constructor_environment(inputs, setup, True)
+            self.assertEqual(selected[runner.CONSTRUCTOR_RUN_ENV], first["run_id"])
+            self.assertEqual(selected[runner.CONSTRUCTOR_SELECTION_ENV], first["selection_sha256"])
+            with mock.patch.object(runner, "selected_phase4_mode", return_value="strict"), self.assertRaises(RuntimeError):
+                runner.native_constructor_environment(inputs, setup, True)
+
+    def test_receipt_stdout_rejects_missing_duplicate_partial_and_injected_json(self):
+        good = b'traefik_engine_runtime_config={"run_id":"unit"}\n'
+        invalid = (b"", good + good, good.rstrip(b"\n"),
+                   b'traefik_engine_runtime_config={"pid":1,"pid":2}\n',
+                   b'traefik_engine_runtime_config={"x":"' + b"x" * 2050 + b'"}\n')
+        with tempfile.TemporaryDirectory(prefix="native-values-") as temporary:
+            path = Path(temporary) / "engine.stdout.log"
+            for raw in invalid:
+                path.write_bytes(raw)
+                with self.subTest(length=len(raw)), self.assertRaises(RuntimeError):
+                    runner.read_native_stdout_receipt(path, "engine")
+            path.write_bytes(b"ordinary startup\n" + good)
+            record, evidence = runner.read_native_stdout_receipt(path, "engine")
+            self.assertEqual(record, {"run_id": "unit"})
+            self.assertEqual(evidence["line_offset"], len(b"ordinary startup\n"))
+            self.assertEqual(evidence["line_utf8"].encode(), good)
+            path.unlink()
+            path.symlink_to(Path(temporary) / "foreign")
+            with self.assertRaises(ValueError):
+                runner.read_native_stdout_receipt(path, "engine")
+
+    def test_constructor_receipt_requires_exact_selection_types_and_false_boundaries(self):
+        selection = runner.native_constructor_selection("unit", Path("/private/engine.sock"))
+        expected = {"schema_version": 1, "kind": runner.CONSTRUCTOR_RECEIPT_KIND, "process_id": 42,
+                    **selection, "plugin_values_attested": True, "provider_configuration_attested": False,
+                    "host_protocol_attested": False, "engine_rules_loaded_attested": False}
+        runner.check_native_constructor_receipt(expected, selection, 42)
+        for key, value in (("process_id", 43), ("schema_version", True), ("plugin_values_attested", 1),
+                           ("provider_configuration_attested", True), ("run_id", "foreign"),
+                           ("selection_sha256", "0" * 64), ("max_header_bytes", 1)):
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                runner.check_native_constructor_receipt({**expected, key: value}, selection, 42)
+
+    def test_engine_scalar_receipt_does_not_promote_config_rules_or_terminal_claims(self):
+        record = {"schema_version": 1, "run_id": "unit", "pid": 42,
+                  "runtime_values_observed": True, "full_effective_config_attested": False,
+                  "rules_loaded_attested": False, "include_closure_attested": False,
+                  "values": dict.fromkeys(runner.ENGINE_VALUE_FIELDS, 0)}
+        runner.check_native_engine_value_receipt(record, "unit", 42)
+        for key, value in (("pid", 43), ("schema_version", True), ("rules_loaded_attested", True)):
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                runner.check_native_engine_value_receipt({**record, key: value}, "unit", 42)
+        for values in ({}, {**record["values"], "enabled": True}, {**record["values"], "enabled": -1}):
+            with self.subTest(values=values), self.assertRaises(RuntimeError):
+                runner.check_native_engine_value_receipt({**record, "values": values}, "unit", 42)
+
+    def test_constructor_file_rejects_nonprivate_links_extra_lines_and_changed_bytes(self):
+        with tempfile.TemporaryDirectory(prefix="native-constructor-file-") as temporary:
+            path = Path(temporary) / runner.CONSTRUCTOR_RECEIPT_LEAF
+            raw = b'{"kind":"unit"}\n'
+            path.write_bytes(raw)
+            path.chmod(0o600)
+            record, source = runner.read_native_constructor_file(path)
+            self.assertEqual(record, {"kind": "unit"})
+            self.assertEqual(source["line_utf8"].encode(), raw)
+            path.chmod(0o644)
+            with self.assertRaises(RuntimeError):
+                runner.read_native_constructor_file(path)
+            path.chmod(0o600)
+            linked = path.parent / "hard-link"
+            os.link(path, linked)
+            with self.assertRaises(RuntimeError):
+                runner.read_native_constructor_file(path)
+            linked.unlink()
+            observed = path.stat()
+            changed = SimpleNamespace(**{key: getattr(observed, key) for key in (
+                "st_dev", "st_ino", "st_size", "st_mode", "st_uid", "st_nlink", "st_mtime_ns", "st_ctime_ns")})
+            changed.st_mtime_ns += 1
+            with mock.patch.object(runner.os, "fstat", side_effect=(observed, changed)), self.assertRaises(RuntimeError):
+                runner.read_native_constructor_file(path)
+            for invalid in (raw + raw, raw.rstrip(b"\n"), b"x" * 2050):
+                path.write_bytes(invalid)
+                with self.subTest(length=len(invalid)), self.assertRaises(RuntimeError):
+                    runner.read_native_constructor_file(path)
+            path.unlink()
+            path.symlink_to(linked)
+            with self.assertRaises(OSError):
+                runner.read_native_constructor_file(path)
+
+    def test_receipt_capture_binds_owned_children_and_preserves_false_claims(self):
+        with tempfile.TemporaryDirectory(prefix="native-values-capture-") as temporary:
+            root = Path(temporary)
+            logs = root / "logs"
+            logs.mkdir()
+            inputs = SimpleNamespace(run_id="unit.capture", runtime_root=root)
+            setup = SimpleNamespace(engine_socket=Path("/private/engine.sock"))
+            artifacts = SimpleNamespace(logs_dir=logs, result_path=root / "result.json")
+            selection = runner.native_constructor_selection(inputs.run_id, setup.engine_socket)
+            plugin = {"schema_version": 1, "kind": runner.CONSTRUCTOR_RECEIPT_KIND, "process_id": 42,
+                      **selection, "plugin_values_attested": True, "provider_configuration_attested": False,
+                      "host_protocol_attested": False, "engine_rules_loaded_attested": False}
+            engine = {"schema_version": 1, "run_id": inputs.run_id, "pid": 43,
+                      "runtime_values_observed": True, "full_effective_config_attested": False,
+                      "rules_loaded_attested": False, "include_closure_attested": False,
+                      "values": dict.fromkeys(runner.ENGINE_VALUE_FIELDS, 0)}
+            (logs / "engine.stdout.log").write_text("traefik_engine_runtime_config=" + json.dumps(engine) + "\n")
+            constructor_path = root / runner.CONSTRUCTOR_RECEIPT_LEAF
+            constructor_path.write_text(json.dumps(plugin) + "\n")
+            constructor_path.chmod(0o600)
+            processes = runner.NativeProcesses(traefik=SimpleNamespace(pid=42), engine=SimpleNamespace(pid=43),
+                starts={"engine": {"pid": 43}, "traefik": {"pid": 42}})
+            env = {"TRAEFIK_CANONICAL_OBSERVATIONS": "1", "CONNECTOR_REVISION": "a" * 40,
+                   "FRAMEWORK_REVISION": "b" * 40}
+            with mock.patch.dict(os.environ, env), mock.patch.object(runner, "check_native_loaded_child") as check:
+                runner.record_native_runtime_value_receipts(inputs, artifacts, setup, processes)
+                self.assertEqual(check.call_count, 4)
+                processes.engine.pid = 42
+                with self.assertRaises(RuntimeError):
+                    runner.record_native_runtime_value_receipts(inputs, artifacts, setup, processes)
+                processes.engine.pid = 43
+                check.side_effect = RuntimeError("foreign process")
+                with self.assertRaises(RuntimeError):
+                    runner.record_native_runtime_value_receipts(inputs, artifacts, setup, processes)
+            saved = json.loads((root / runner.NATIVE_VALUE_RECEIPTS_NAME).read_text())
+            for field in ("canonical_evidence", "engine_values_compared_to_expected", "full_effective_config_attested",
+                          "rules_loaded_attested", "host_protocol_attested", "terminal_status_attested"):
+                self.assertIs(saved[field], False)
+            self.assertEqual(saved["run_id"], inputs.run_id)
+            self.assertEqual(saved["roles"]["traefik"]["record"], plugin)
+            lifecycle = {"run_id": inputs.run_id, "source_revision": "a" * 40, "framework_revision": "b" * 40}
+            reference = runner.native_runtime_value_reference(artifacts, lifecycle)
+            self.assertEqual(reference["native_runtime_value_receipts"]["path"], str(root / runner.NATIVE_VALUE_RECEIPTS_NAME))
+            lifecycle["run_id"] = "foreign"
+            with self.assertRaises(RuntimeError):
+                runner.native_runtime_value_reference(artifacts, lifecycle)
+
     @staticmethod
     def fail_with_sensitive_runner_error(*_args) -> None:
         process = SimpleNamespace(poll=lambda: 1, returncode="sensitive-request-body")
@@ -1314,6 +1470,15 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
                 sticky_ancestor, owned_child
             )
         )
+        for uid in (0, os.geteuid()):
+            ancestor = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=uid)
+            self.assertTrue(runner.directory_entry_is_protected_from_cross_user_replacement(ancestor, owned_child))
+        foreign_uid = os.geteuid() + 100001
+        for mode in (0o755, 0o700, 0o1777):
+            ancestor = SimpleNamespace(st_mode=stat.S_IFDIR | mode, st_uid=foreign_uid)
+            self.assertFalse(runner.directory_entry_is_protected_from_cross_user_replacement(ancestor, owned_child))
+        foreign_child = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=foreign_uid)
+        self.assertFalse(runner.directory_entry_is_protected_from_cross_user_replacement(sticky_ancestor, foreign_child))
 
     def test_engine_socket_parent_rejects_control_characters_and_yaml_quotes_paths(self) -> None:
         with tempfile.TemporaryDirectory(prefix="msconnector-traefik-test-") as temporary:

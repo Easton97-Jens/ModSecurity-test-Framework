@@ -42,8 +42,91 @@ class StageTraefikRuntimeArtifactsTest(unittest.TestCase):
         summary = {"hostruntime_observations": {**{key: context[key] for key in snapshot.IDENTITY},
             "host_profile": "native-middleware", "phase4_mode": "safe", "config": {
                 "effective_config_sha256": {role: row["sha256"] for role, row in receipt["configs"].items()}}}}
+        self.bind_native_runtime_values(runtime, summary)
         self.bind_native_snapshot(runtime, receipt, summary)
         return runtime, receipt, summary
+
+    def bind_native_runtime_values(self, runtime, summary):
+        lifecycle = summary["hostruntime_observations"]
+        envelope = {"schema_version": 1, "kind": "native-runtime-value-receipts",
+            **{key: lifecycle[key] for key in ("run_id", "source_revision", "framework_revision")},
+            "selection": {}, "roles": {"engine": {}, "traefik": {}},
+            **{key: False for key in STAGER.NATIVE_RUNTIME_UNATTESTED}}
+        data = (json.dumps(envelope, sort_keys=True) + "\n").encode()
+        path = runtime / STAGER.NATIVE_RUNTIME_VALUES_LEAF
+        path.write_bytes(data)
+        summary["native_runtime_value_receipts"] = {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
+        return envelope
+
+    def test_native_runtime_value_bytes_relocate_without_claim_promotion(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            runtime, _, summary = self.native_config_fixture(parent)
+            source = runtime / STAGER.NATIVE_RUNTIME_VALUES_LEAF
+            original = source.read_bytes()
+            raw = parent / "raw"
+            staged = STAGER.stage_traefik_runtime_artifacts(parent / "build", raw)
+            target = raw / "traefik-source" / STAGER.NATIVE_RUNTIME_VALUES_LEAF
+            self.assertIn(target, staged)
+            self.assertEqual(target.read_bytes(), original)
+            relocated = json.loads((raw / "traefik-source/result.json").read_text())
+            self.assertEqual(relocated["native_runtime_value_receipts"],
+                {"path": str(target), "sha256": hashlib.sha256(original).hexdigest()})
+            self.assertTrue(all(json.loads(original)[key] is False for key in STAGER.NATIVE_RUNTIME_UNATTESTED))
+
+    def test_native_runtime_values_reject_missing_unsafe_foreign_or_rebound_claims(self):
+        for mutation in ("missing", "reference", "symlink", "oversize", "foreign_path", "digest", "run", "claim", "duplicate"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                parent = Path(temporary)
+                runtime, _, summary = self.native_config_fixture(parent)
+                path = runtime / STAGER.NATIVE_RUNTIME_VALUES_LEAF
+                envelope = json.loads(path.read_bytes())
+                if mutation == "missing":
+                    path.unlink()
+                elif mutation == "reference":
+                    del summary["native_runtime_value_receipts"]
+                elif mutation == "symlink":
+                    outside = parent / "outside.json"
+                    outside.write_bytes(path.read_bytes())
+                    path.unlink()
+                    path.symlink_to(outside)
+                elif mutation == "oversize":
+                    path.write_bytes(b"x" * (STAGER.MAX_NATIVE_RUNTIME_VALUES_BYTES + 1))
+                elif mutation == "foreign_path":
+                    summary["native_runtime_value_receipts"]["path"] = str(parent / "foreign")
+                elif mutation == "digest":
+                    path.write_bytes(path.read_bytes() + b" ")
+                else:
+                    if mutation == "run":
+                        envelope["run_id"] = "foreign"
+                    elif mutation == "claim":
+                        envelope["full_effective_config_attested"] = True
+                    data = json.dumps(envelope).encode()
+                    if mutation == "duplicate":
+                        data = data[:-1] + b',"schema_version":1}'
+                    path.write_bytes(data)
+                    summary["native_runtime_value_receipts"]["sha256"] = hashlib.sha256(data).hexdigest()
+                (runtime / "result.json").write_text(json.dumps(summary))
+                with self.assertRaises((ValueError, OSError)):
+                    STAGER.stage_traefik_runtime_artifacts(parent / "build", parent / "raw")
+
+    def test_native_runtime_value_after_move_mutation_rejects_relocation(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            runtime, _, _ = self.native_config_fixture(parent)
+            raw = parent / "raw"
+            original = STAGER.move_runtime_artifact_atomic
+            def move_and_change(*args, **kwargs):
+                target = original(*args, **kwargs)
+                if target.name == STAGER.NATIVE_RUNTIME_VALUES_LEAF:
+                    target.write_bytes(target.read_bytes() + b" ")
+                return target
+            with mock.patch.object(STAGER, "move_runtime_artifact_atomic", side_effect=move_and_change):
+                with self.assertRaisesRegex(ValueError, "Staged Native runtime value receipt digest"):
+                    STAGER.stage_traefik_runtime_artifacts(parent / "build", raw)
+            result = json.loads((raw / "traefik-source/result.json").read_text())
+            self.assertEqual(result["native_runtime_value_receipts"]["path"], str(runtime / STAGER.NATIVE_RUNTIME_VALUES_LEAF))
 
     def bind_native_snapshot(self, runtime, receipt, summary):
         from modsecurity_test_framework import traefik_native_config_snapshot as snapshot

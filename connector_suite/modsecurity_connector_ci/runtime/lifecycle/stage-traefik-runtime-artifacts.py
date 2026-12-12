@@ -25,12 +25,19 @@ from modsecurity_test_framework import traefik_native_config_snapshot as config_
 CI_LIB = source_path('ci') / "lib"
 
 
-from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runtime_artifact_atomic, prepare_verified_runtime_artifact_root, runtime_artifact_path
+from modsecurity_connector_ci.lib.runtime_path_utils import is_under, move_runtime_artifact_atomic, prepare_verified_runtime_artifact_root, runtime_artifact_path, write_runtime_artifact_text_atomic
 
 
 PROBE_OBSERVATIONS_LEAF = "probe-observations.jsonl"
 TRAEFIK_RUNTIME_DIRECTORY = Path("traefik-runtime")
+NATIVE_RUNTIME_VALUES_LEAF = "native-runtime-value-receipts.json"
+MAX_NATIVE_RUNTIME_VALUES_BYTES = 128 * 1024
+NATIVE_RUNTIME_UNATTESTED = (
+    "canonical_evidence", "full_effective_config_attested", "rules_loaded_attested",
+    "host_protocol_attested", "terminal_status_attested", "engine_values_compared_to_expected",
+)
 TRAEFIK_ARTIFACTS = (
+    (Path(NATIVE_RUNTIME_VALUES_LEAF), Path("traefik-source") / NATIVE_RUNTIME_VALUES_LEAF, "Native runtime value receipts"),
     *((Path(leaf), Path("traefik-source") / leaf, "Native cleanup " + leaf)
       for leaf in ("process-terminal.json", "native-filesystem-cleanup.json")),
     *((Path(leaf), Path("traefik-source") / leaf, "Native upstream " + leaf)
@@ -109,6 +116,77 @@ def native_config_artifact(runtime_root):
     return reference
 
 
+
+def unique_json_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("Native runtime value artifact contains duplicate fields")
+        value[key] = item
+    return value
+
+
+def native_runtime_value_artifact(runtime_root):
+    """Bind fixed diagnostic bytes without promoting their partial claims."""
+    result = runtime_root / "result.json"
+    path = runtime_root / NATIVE_RUNTIME_VALUES_LEAF
+    if not optional_source_exists(result):
+        if optional_source_exists(path):
+            raise ValueError("Native runtime values require their source result")
+        return None
+    summary = json.loads(config_snapshot.read_regular(result, 2 * 1024 * 1024),
+                         object_pairs_hook=unique_json_object)
+    if not isinstance(summary, dict):
+        raise ValueError("Native runtime value source result must be an object")
+    lifecycle = summary.get("hostruntime_observations", {})
+    if not isinstance(lifecycle, dict):
+        raise ValueError("Native runtime value lifecycle must be an object")
+    reference = summary.get("native_runtime_value_receipts")
+    required = (lifecycle.get("host_profile") == "native-middleware"
+                and lifecycle.get("phase4_mode") == "safe")
+    if reference is None and not optional_source_exists(path) and not required:
+        return None
+    if not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
+        raise ValueError("Native runtime value receipt reference is missing")
+    if reference["path"] != str(path):
+        raise ValueError("Native runtime value receipt references a foreign path")
+    data = config_snapshot.read_regular(path, MAX_NATIVE_RUNTIME_VALUES_BYTES)
+    if reference["sha256"] != hashlib.sha256(data).hexdigest():
+        raise ValueError("Native runtime value receipt digest differs")
+    envelope = json.loads(data, object_pairs_hook=unique_json_object)
+    fields = {"schema_version", "kind", "run_id", "source_revision", "framework_revision", "selection", "roles"}
+    if not isinstance(envelope, dict) or set(envelope) != fields | set(NATIVE_RUNTIME_UNATTESTED):
+        raise ValueError("Native runtime value receipt envelope differs")
+    if (type(envelope["schema_version"]) is not int or envelope["schema_version"] != 1
+            or envelope["kind"] != "native-runtime-value-receipts"
+            or any(envelope.get(key) != lifecycle.get(key) for key in config_snapshot.IDENTITY)
+            or any(envelope[key] is not False for key in NATIVE_RUNTIME_UNATTESTED)
+            or not isinstance(envelope["selection"], dict)
+            or not isinstance(envelope["roles"], dict) or set(envelope["roles"]) != {"engine", "traefik"}
+            or any(not isinstance(value, dict) for value in envelope["roles"].values())):
+        raise ValueError("Native runtime value receipt identity or partial claims differ")
+    return dict(reference)
+
+
+def relocate_native_runtime_value_reference(runtime_root, raw_root, reference, staged):
+    if reference is None:
+        return
+    target = raw_root / "traefik-source" / NATIVE_RUNTIME_VALUES_LEAF
+    if target not in staged:
+        raise ValueError("Native runtime value receipt was not staged")
+    data = config_snapshot.read_regular(target, MAX_NATIVE_RUNTIME_VALUES_BYTES)
+    if hashlib.sha256(data).hexdigest() != reference["sha256"]:
+        raise ValueError("Staged Native runtime value receipt digest differs")
+    result = raw_root / "traefik-source/result.json"
+    summary = json.loads(config_snapshot.read_regular(result, 2 * 1024 * 1024),
+                         object_pairs_hook=unique_json_object)
+    if summary.get("native_runtime_value_receipts") != reference:
+        raise ValueError("Staged Native runtime value source reference differs")
+    summary["native_runtime_value_receipts"]["path"] = str(target)
+    write_runtime_artifact_text_atomic(raw_root, result, json.dumps(summary, sort_keys=True) + "\n",
+                                       "Native runtime value result reference")
+
+
 def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path) -> tuple[Path, ...]:
     """Move the fixed Traefik result and event stream into the raw run."""
 
@@ -139,6 +217,7 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
             "Traefik runtime event directory",
         )
 
+    runtime_values_reference = native_runtime_value_artifact(runtime_root)
     config_reference = native_config_artifact(runtime_root)
     staged: list[Path] = []
     for source_relative, destination_relative, label in TRAEFIK_ARTIFACTS:
@@ -177,6 +256,7 @@ def stage_traefik_runtime_artifacts(build_root_value: Path, raw_root_value: Path
         summary["hostruntime_observations"]["config"]["native_config_snapshot"]["path"] = str(
             raw_root / "traefik-source" / config_snapshot.LEAF)
         result.write_text(json.dumps(summary, sort_keys=True) + "\n")
+    relocate_native_runtime_value_reference(runtime_root, raw_root, runtime_values_reference, staged)
     return tuple(staged)
 
 

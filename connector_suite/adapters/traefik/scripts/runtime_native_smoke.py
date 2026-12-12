@@ -136,7 +136,7 @@ def directory_entry_is_protected_from_cross_user_replacement(
 ) -> bool:
     """Return whether an ancestor prevents another UID replacing its child."""
 
-    if not stat.S_ISDIR(parent_stat.st_mode):
+    if not stat.S_ISDIR(parent_stat.st_mode) or parent_stat.st_uid not in (0, os.geteuid()):
         return False
     parent_mode = stat.S_IMODE(parent_stat.st_mode)
     if parent_mode & (stat.S_IWGRP | stat.S_IWOTH) == 0:
@@ -2491,6 +2491,199 @@ def verify_native_config_snapshot(inputs, artifacts, setup, snapshot):
         raise RuntimeError("Native config changed between spawn and finalization")
 
 
+NATIVE_VALUE_RECEIPTS_NAME = "native-runtime-value-receipts.json"
+CONSTRUCTOR_RECEIPT_KIND = "msconnector-native-constructor-v1"
+CONSTRUCTOR_RUN_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_RUN_ID"
+CONSTRUCTOR_SELECTION_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_SELECTION_SHA256"
+CONSTRUCTOR_PATH_ENV = "MSCONNECTOR_NATIVE_CONSTRUCTOR_RECEIPT_PATH"
+CONSTRUCTOR_RECEIPT_LEAF = "native-constructor-receipt.json"
+NATIVE_STDOUT_RECEIPT_LIMIT = 4 << 20
+ENGINE_VALUE_FIELDS = (
+    "enabled", "use_error_log", "request_body_mode", "response_body_mode", "phase4_mode",
+    "default_block_status", "default_error_status", "late_intervention_timeout_ms",
+    "max_header_count", "max_header_name_size", "max_header_value_size",
+    "max_total_header_bytes", "max_event_json_bytes", "response_companion_pending_limit",
+    "response_companion_total_limit", "response_companion_ttl_ms",
+)
+
+
+def native_constructor_selection(run_id, engine_socket):
+    """Reproduce the fixed renderer's normalized Go Config encoding and selection."""
+    if not isinstance(run_id, str) or not SAFE_RUN_ID_PATTERN.fullmatch(run_id):
+        raise RuntimeError("Native constructor run identity is invalid")
+    config_snapshot.absolute_path(str(engine_socket))
+    # Go json.Marshal follows struct order and omits the two nil tombstones.
+    config = {"maxHeaderCount": 128, "maxHeaderBytes": 65536, "maxRequestChunkBytes": 32768,
+              "requestBodyIdleTimeoutMillis": 1000, "maxResponseChunkBytes": 32768,
+              "transactionIDHeader": "X-Request-Id", "engineMode": "uds", "phase4Mode": "safe",
+              "engineSocketPath": str(engine_socket)}
+    encoded = json.dumps(config, separators=(",", ":"), ensure_ascii=False)
+    for character, escaped in (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"),
+                               ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        encoded = encoded.replace(character, escaped)
+    token = "r" + hashlib.sha256(run_id.encode("utf-8")).hexdigest()
+    name = "native@file"
+    def digest(value):
+        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+    selection = digest(CONSTRUCTOR_RECEIPT_KIND + "\0" + token + "\0" + name + "\0" + encoded)
+    return {"run_id": token, "selection_sha256": selection, "config_sha256": digest(encoded),
+            "middleware_name_sha256": digest(name),
+            "transaction_id_header_sha256": digest(config["transactionIDHeader"]),
+            "engine_socket_path_sha256": digest(config["engineSocketPath"]),
+            "max_header_count": 128, "max_header_bytes": 65536, "max_request_chunk_bytes": 32768,
+            "max_response_chunk_bytes": 32768, "request_body_idle_timeout_millis": 1000,
+            "engine_mode": "uds", "phase4_mode": "safe"}
+
+
+def native_constructor_environment(inputs, setup, enabled):
+    environment = dict(os.environ)
+    for key in (CONSTRUCTOR_RUN_ENV, CONSTRUCTOR_SELECTION_ENV, CONSTRUCTOR_PATH_ENV):
+        environment.pop(key, None)
+    if enabled:
+        if selected_phase4_mode() != "safe":
+            raise RuntimeError("Native constructor receipt requires Safe selection")
+        selection = native_constructor_selection(inputs.run_id, setup.engine_socket)
+        environment[CONSTRUCTOR_RUN_ENV] = selection["run_id"]
+        environment[CONSTRUCTOR_SELECTION_ENV] = selection["selection_sha256"]
+        root = assert_private_engine_socket_parent(inputs.runtime_root, "Native constructor receipt directory")
+        path = root / CONSTRUCTOR_RECEIPT_LEAF
+        if os.path.lexists(path):
+            raise RuntimeError("Native constructor receipt file must be fresh")
+        environment[CONSTRUCTOR_PATH_ENV] = str(path)
+    return environment
+
+
+def decode_native_receipt_json(raw):
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate Native runtime receipt field")
+            value[key] = item
+        return value
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, UnicodeError, RecursionError) as error:
+        raise RuntimeError("Native runtime receipt JSON is invalid") from error
+    if not isinstance(value, dict):
+        raise RuntimeError("Native runtime receipt object is required")
+    return value
+
+
+def read_native_stdout_receipt(path, role):
+    """Retain an exact receipt line and the bounded prefix of its owned stdout."""
+    data = config_snapshot.read_regular(path, NATIVE_STDOUT_RECEIPT_LIMIT)
+    if role != "engine":
+        raise RuntimeError("Native stdout receipt role is invalid")
+    prefix = b"traefik_engine_runtime_config="
+    candidates = []
+    offset = 0
+    for line in data.splitlines(keepends=True):
+        selected = line.startswith(prefix)
+        if selected:
+            if len(line) > 2049 or not line.endswith(b"\n"):
+                raise RuntimeError("Native runtime receipt line is unbounded or incomplete")
+            record = decode_native_receipt_json(line[len(prefix):])
+            candidates.append((line, offset, record))
+        offset += len(line)
+    if len(candidates) != 1:
+        raise RuntimeError("Native runtime receipt must be unique")
+    line, offset, record = candidates[0]
+    return record, {"path": "logs/" + path.name, "observed_prefix_bytes": len(data),
+                    "observed_prefix_sha256": hashlib.sha256(data).hexdigest(),
+                    "line_offset": offset, "line_utf8": line.decode("utf-8"),
+                    "line_sha256": hashlib.sha256(line).hexdigest()}
+
+
+def read_native_constructor_file(path):
+    """Read the fixed private O_EXCL file independently from Yaegi logging."""
+    path = config_snapshot.absolute_path(str(path))
+    if path.name != CONSTRUCTOR_RECEIPT_LEAF:
+        raise RuntimeError("Native constructor receipt leaf differs")
+    directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in path.parts[1:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(descriptor, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(before.st_mode) or stat.S_IMODE(before.st_mode) != 0o600
+                    or before.st_uid != os.geteuid() or before.st_nlink != 1 or before.st_size > 2049):
+                raise RuntimeError("Native constructor receipt file is not private and bounded")
+            raw = handle.read(2050)
+            after = os.fstat(handle.fileno())
+            def identity(value):
+                return (value.st_dev, value.st_ino, value.st_size, value.st_mode,
+                        value.st_uid, value.st_nlink, value.st_mtime_ns, value.st_ctime_ns)
+            if (identity(before) != identity(after) or len(raw) != before.st_size or not raw.endswith(b"\n")
+                    or raw.count(b"\n") != 1):
+                raise RuntimeError("Native constructor receipt file changed or is incomplete")
+    finally:
+        os.close(directory)
+    record = decode_native_receipt_json(raw)
+    return record, {"path": CONSTRUCTOR_RECEIPT_LEAF, "bytes": len(raw),
+                    "sha256": hashlib.sha256(raw).hexdigest(), "line_utf8": raw.decode("utf-8")}
+
+
+def check_native_constructor_receipt(record, selection, pid):
+    expected = {"schema_version": 1, "kind": CONSTRUCTOR_RECEIPT_KIND, "process_id": pid,
+                **selection, "plugin_values_attested": True,
+                "provider_configuration_attested": False, "host_protocol_attested": False,
+                "engine_rules_loaded_attested": False}
+    if (record != expected or set(record) != set(expected)
+            or any(type(record[key]) is not type(value) for key, value in expected.items())):
+        raise RuntimeError("Native constructor receipt differs from the launch selection")
+
+
+def check_native_engine_value_receipt(record, run_id, pid):
+    expected = {"schema_version": 1, "run_id": run_id, "pid": pid,
+                "runtime_values_observed": True, "full_effective_config_attested": False,
+                "rules_loaded_attested": False, "include_closure_attested": False}
+    if (set(record) != {*expected, "values"}
+            or any(record[key] != value or type(record[key]) is not type(value)
+                   for key, value in expected.items())):
+        raise RuntimeError("Native engine runtime receipt identity or claims differ")
+    values = record["values"]
+    if (not isinstance(values, dict) or set(values) != set(ENGINE_VALUE_FIELDS)
+            or any(type(value) is not int or not 0 <= value <= (1 << 64) - 1 for value in values.values())):
+        raise RuntimeError("Native engine runtime receipt scalars are invalid")
+
+
+def record_native_runtime_value_receipts(inputs, artifacts, setup, processes):
+    """Capture process self-observations; complete config/rule/host proofs stay open."""
+    if os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") != "1":
+        return
+    if (processes.engine is None or processes.traefik is None
+            or processes.engine.pid == processes.traefik.pid):
+        raise RuntimeError("Native runtime receipts require two distinct owned children")
+    selection = native_constructor_selection(inputs.run_id, setup.engine_socket)
+    records = {}
+    for role, filename in (("engine", "engine.stdout.log"), ("traefik", TRAEFIK_STDOUT_LOG_FILENAME)):
+        child = getattr(processes, role)
+        check_native_loaded_child(child, processes.starts[role])
+        if role == "engine":
+            record, source = read_native_stdout_receipt(artifacts.logs_dir / filename, role)
+            check_native_engine_value_receipt(record, inputs.run_id, child.pid)
+            channel = "stdout"
+        else:
+            record, source = read_native_constructor_file(inputs.runtime_root / CONSTRUCTOR_RECEIPT_LEAF)
+            check_native_constructor_receipt(record, selection, child.pid)
+            channel = "receipt_file"
+        check_native_loaded_child(child, processes.starts[role])
+        records[role] = {"process_start": processes.starts[role], channel: source, "record": record}
+    revisions = {name: os.environ.get(name, "") for name in ("CONNECTOR_REVISION", "FRAMEWORK_REVISION")}
+    if any(not re.fullmatch(r"[0-9a-f]{40}", value) for value in revisions.values()):
+        raise RuntimeError("Native runtime receipt revisions are invalid")
+    write_json(artifacts.result_path.parent / NATIVE_VALUE_RECEIPTS_NAME, {
+        "schema_version": 1, "kind": "native-runtime-value-receipts", "run_id": inputs.run_id,
+        "source_revision": revisions["CONNECTOR_REVISION"], "framework_revision": revisions["FRAMEWORK_REVISION"],
+        "selection": selection, "roles": records, "canonical_evidence": False,
+        "engine_values_compared_to_expected": False, "full_effective_config_attested": False,
+        "rules_loaded_attested": False, "host_protocol_attested": False, "terminal_status_attested": False})
+
+
 @contextlib.contextmanager
 def running_traefik_host(
     inputs: NativeRuntimeInputs,
@@ -2544,6 +2737,7 @@ def running_traefik_host(
                 cwd=inputs.runtime_root,
                 stdout=stdout,
                 stderr=stderr,
+                env=native_constructor_environment(inputs, setup, snapshot is not None),
             )
             processes.starts["traefik"] = native_process_start(processes.traefik)
             wait_for_port(setup.traefik_port, processes.traefik, host_description)
@@ -2553,6 +2747,7 @@ def running_traefik_host(
                 yield
             finally:
                 record_native_loaded_processes(inputs, artifacts, processes, expected_loaded, "before_shutdown")
+            record_native_runtime_value_receipts(inputs, artifacts, setup, processes)
             verify_native_config_snapshot(inputs, artifacts, setup, snapshot)
 
 
@@ -3213,6 +3408,17 @@ def write_native_client_observations(inputs, artifacts, results):
     return {**context, "probe_observations_path": str(path)}
 
 
+def native_runtime_value_reference(artifacts, lifecycle):
+    if lifecycle is None:
+        return {}
+    path = artifacts.result_path.parent / NATIVE_VALUE_RECEIPTS_NAME
+    data = config_snapshot.read_regular(path, 128 << 10)
+    record = decode_native_receipt_json(data)
+    if any(record.get(key) != lifecycle[key] for key in ("run_id", "source_revision", "framework_revision")):
+        raise RuntimeError("Native runtime value reference identity differs")
+    return {"native_runtime_value_receipts": {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}}
+
+
 def write_native_success(
     inputs: NativeRuntimeInputs,
     artifacts: NativeRuntimeArtifacts,
@@ -3233,6 +3439,7 @@ def write_native_success(
         artifacts.result_path,
         {
             **client_observations,
+            **native_runtime_value_reference(artifacts, lifecycle),
             **({"hostruntime_evidence": lifecycle["evidence"],
                 "hostruntime_observations": lifecycle} if lifecycle is not None else {}),
             "capability_promotion": "not_permitted",
