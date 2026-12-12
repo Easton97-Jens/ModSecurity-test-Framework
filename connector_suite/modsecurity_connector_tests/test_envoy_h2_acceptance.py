@@ -1,5 +1,6 @@
 """Corruption controls for the opt-in real Envoy HTTP/2 evidence join."""
 from modsecurity_test_framework.storage import storage_root
+from contextlib import nullcontext
 from copy import deepcopy
 import hashlib
 import importlib.util
@@ -7,7 +8,9 @@ from io import BytesIO
 from pathlib import Path
 import os
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "adapters/envoy/harness/envoy_h2_acceptance.py"
@@ -17,6 +20,45 @@ SPEC.loader.exec_module(ADAPTER)
 
 
 class EnvoyH2AcceptanceTests(unittest.TestCase):
+    def test_service_listener_is_ready_before_envoy_starts(self):
+        launched, probes, processes = [], [], []
+
+        def start(recorded, _root, name, _command, _env):
+            launched.append(name)
+            recorded.append((name, SimpleNamespace(poll=lambda: None)))
+
+        def connect(address, _timeout):
+            probes.append((address, tuple(launched)))
+            if len(probes) < 3:
+                raise ConnectionRefusedError()
+            return nullcontext()
+
+        args = SimpleNamespace(connector_root=Path("/connector"), service=Path("/service"),
+                               envoy=Path("/envoy"))
+        with patch.object(ADAPTER, "start_process", side_effect=start), \
+             patch.object(ADAPTER.socket, "create_connection", side_effect=connect), \
+             patch.object(ADAPTER.time, "sleep") as sleep:
+            ADAPTER.start_hosts(args, Path("/runtime"), {}, Path("/config"),
+                                Path("/common.conf"), 12345, processes)
+        self.assertEqual(launched, ["service", "envoy"])
+        self.assertEqual(probes, [(('127.0.0.1', 12345), ('service',))] * 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_service_exit_prevents_envoy_start(self):
+        launched, processes = [], []
+
+        def start(recorded, _root, name, _command, _env):
+            launched.append(name)
+            recorded.append((name, SimpleNamespace(poll=lambda: 1)))
+
+        args = SimpleNamespace(connector_root=Path("/connector"), service=Path("/service"),
+                               envoy=Path("/envoy"))
+        with patch.object(ADAPTER, "start_process", side_effect=start), \
+             self.assertRaisesRegex(ValueError, "host process exited"):
+            ADAPTER.start_hosts(args, Path("/runtime"), {}, Path("/config"),
+                                Path("/common.conf"), 12345, processes)
+        self.assertEqual(launched, ["service"])
+
     def test_upstream_reads_legitimate_streamed_and_buffered_entities(self):
         body = ADAPTER.P2_ALLOW_BODY
         for headers, encoded in (
