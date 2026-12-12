@@ -143,7 +143,24 @@ and no case-level `NOT_EXECUTED`. Portable task references are
 - HTX receipt: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
 - SPOP receipt: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
 
-These receipts qualify the recorded source pair. `catalog_promotion` remains
+A later integrated candidate at Parent `f4650ba75be1a10ebed1a7555665fd0656e115a5`
+and Framework `6477b167c6316f8d42b0a90b9cecb20454f163a9` had fresh
+source-bound test-only SPOA and HTX builds. Native runs
+`h2-htx-dec12-integrated-02` and `h2-spop-dec12-integrated-01` each passed
+all twelve selected profile cases with zero case-level `NOT_EXECUTED`.
+Independent `--require-complete-profile` bundle reopening passed with
+`evaluated=12` for both. The HTX receipt is
+`ef5951f51483f9c7644d84fc7627529eefc87663f5a7bcd5308e5235d25835ae`;
+the SPOP receipt is
+`b70fa0cd0ac35a466f36336b38d6a7cdcd7175a17a1990aea8b698d426f66c08`.
+The portable task roots are `chat05-continuation-20261211/h2-integrated-htx-run-02`
+and `chat05-continuation-20261211/h2-integrated-spop-run-01`.
+The initial HTX attempt under the default sandbox stopped in host preflight
+before case execution; the authorized host-rights retry produced the PASS above.
+These later receipts qualify only their exact recorded source pair; the final
+Framework PR revision after master integration still needs fresh host proof.
+
+For both recorded source pairs, `catalog_promotion` remains
 `not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
 The historical 51 cases and full active matrix remain open.
 
@@ -159,17 +176,15 @@ path and Change Record checks passed with a populated Parent checkout.
 ## Checks not run
 
 CI for the final revision, SonarQubeCloud quality gate with zero new issues,
-Parent gitlink/pin integration and PR delivery remain pending. A later source
-revision requires its own source-bound qualification; the recorded native
-campaigns qualify only the exact pair above.
-These receipts qualify only the recorded Framework `15dfb99e` and Parent
-`d8b629e1` source pair. Every later PR head requires its own host qualification
-and applicable gates.
+Parent gitlink/pin integration and PR delivery remain pending. Each recorded
+native profile receipt qualifies only its named exact Parent/Framework source
+pair. Every later PR head requires fresh host qualification and applicable
+gates.
 
 ## Limitations and residual risk
 
-The component tests establish validator behavior on their fixtures. The two
-recorded native campaigns separately qualify H2 reset scope, peer/follow-up
+The component tests establish validator behavior on their fixtures. The
+recorded native profile runs separately qualify H2 reset scope, peer/follow-up
 survival, cleanup and native producer output for their selected profiles and
 source pair. A single-case PASS remains a partial profile result. Canonical
 catalog promotion and the full active campaign require their own execution

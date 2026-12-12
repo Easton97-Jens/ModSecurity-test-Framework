@@ -156,8 +156,30 @@ fallbezogenes `NOT_EXECUTED`. Portable Task-Referenzen sind
 - HTX-Receipt: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
 - SPOP-Receipt: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
 
-Diese Receipts qualifizieren das aufgezeichnete Quellpaar. `catalog_promotion`
-bleibt `not_performed`; der SPOP-Bericht enthält
+Ein späterer integrierter Kandidat mit Parent
+`f4650ba75be1a10ebed1a7555665fd0656e115a5` und Framework
+`6477b167c6316f8d42b0a90b9cecb20454f163a9` erhielt frische,
+quellgebundene, ausschließlich für Tests bestimmte SPOA- und
+HTX-Beobachter-Builds. Die nativen Läufe
+`h2-htx-dec12-integrated-02` und `h2-spop-dec12-integrated-01` bestanden
+jeweils alle zwölf ausgewählten Profilfälle ohne fallbezogenes
+`NOT_EXECUTED`. Das unabhängige erneute Öffnen der Bundles mit
+`--require-complete-profile` bestand für beide mit `evaluated=12`.
+Das HTX-Receipt lautet
+`ef5951f51483f9c7644d84fc7627529eefc87663f5a7bcd5308e5235d25835ae`,
+das SPOP-Receipt
+`b70fa0cd0ac35a466f36336b38d6a7cdcd7175a17a1990aea8b698d426f66c08`.
+Die portablen Task-Wurzeln sind
+`chat05-continuation-20261211/h2-integrated-htx-run-02` und
+`chat05-continuation-20261211/h2-integrated-spop-run-01`.
+Der erste HTX-Versuch in der Standardsandbox stoppte in der Host-Vorprüfung
+vor jeder Fallausführung; der autorisierte Lauf mit Hostrechten lieferte den
+oben genannten PASS. Diese späteren Receipts qualifizieren nur ihr exaktes
+Quellpaar; die endgültige Framework-PR-Revision nach der Master-Integration
+benötigt einen frischen Hostnachweis.
+
+Für beide aufgezeichneten Quellpaare bleibt `catalog_promotion`
+`not_performed`; der SPOP-Bericht enthält
 `full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle und die
 vollständige aktive Matrix bleiben offen.
 
@@ -174,17 +196,15 @@ bestückten Parent-Checkout.
 ## Nicht ausgeführte Prüfungen
 
 CI für die endgültige Revision, SonarQubeCloud Quality Gate mit null neuen
-Issues, Parent-Gitlink-/Pin-Integration und PR-Auslieferung bleiben offen. Ein
-späterer Quellstand benötigt seine eigene quellgebundene Qualifikation; die
-aufgezeichneten nativen Kampagnen qualifizieren nur das oben genannte Quellpaar.
-Diese Receipts qualifizieren ausschließlich das aufgezeichnete Quellpaar
-aus Framework `15dfb99e` und Parent `d8b629e1`. Jeder spätere PR-Stand benötigt
-seine eigene Hostqualifikation und die jeweils geltenden Gates.
+Issues, Parent-Gitlink-/Pin-Integration und PR-Auslieferung bleiben offen.
+Jedes aufgezeichnete native Profil-Receipt qualifiziert nur sein jeweils
+genanntes exaktes Parent-/Framework-Quellpaar. Jeder spätere PR-Stand benötigt
+eine frische Hostqualifikation und die jeweils geltenden Gates.
 
 ## Einschränkungen und Restrisiko
 
-Die Komponententests belegen Validatorverhalten an ihren Fixtures. Die beiden
-aufgezeichneten nativen Kampagnen qualifizieren H2-Resetreichweite,
+Die Komponententests belegen Validatorverhalten an ihren Fixtures. Die
+aufgezeichneten nativen Profilläufe qualifizieren H2-Resetreichweite,
 Weiterbetrieb von Nachbar-/Folgestream, Cleanup und native Produzentenausgabe
 getrennt für ihre ausgewählten Profile und ihr Quellpaar. Ein Einzelfall-PASS
 bleibt Teilnachweis des Profils. Die kanonische Katalogübernahme und die
