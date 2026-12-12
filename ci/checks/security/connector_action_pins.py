@@ -23,6 +23,12 @@ AUTHORITY = {"repository": "Easton97-Jens/ModSecurity-conector",
 ACTION_RECORDS_SHA256 = "3830ab9e7242edf449b834f83b08b0e862e601d7ac7ec6586bf4ea1490b9b240"
 SOURCES_SHA256 = "1c60cb8a19bd8bf3d810ca8392626f30b938b05bbdeab2219222d61833712b8e"
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
+    ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
+        "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
+        "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
+        "reason": "Reject all candidate symlinks before trusted checkout, exclude only the verified Framework subtree from the final scan, and prevent candidate-directory Python imports.",
+        "change_record": "CR-20261212-offline-provenance-and-subcases",
+    },
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
         "baseline_sha256": "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
         "current_sha256": "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",

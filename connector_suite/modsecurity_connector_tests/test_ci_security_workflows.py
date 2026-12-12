@@ -2953,7 +2953,8 @@ jobs:
             ("literal normalized context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "EXPECTED_FRAMEWORK_REVISION: <locked-framework>"),
         ]
         for name, original, replacement in mutations:
-            with self.subTest(name=name):
+            case_id = "offline.sonar-native-ci.workflow-negative." + name.lower().replace(" ", "-")
+            with self.subTest(name=name, inventory_case_id=case_id):
                 self.assertIn(original, text)
                 self.assertNotEqual(sonar_native_pr_secret_errors(text.replace(original, replacement, 1)), [])
 
