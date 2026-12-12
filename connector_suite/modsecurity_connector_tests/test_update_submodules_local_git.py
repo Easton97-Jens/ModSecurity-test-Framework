@@ -88,10 +88,11 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
         candidate = self.commit_file(framework_source, "framework.txt", "B\n", "framework B")
         return parent, parent / "framework", framework_source, current, candidate
 
-    @staticmethod
-    def workflow_step(job_name: str, step_name: str) -> str:
-        workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        steps = workflow["jobs"][job_name]["steps"]
+    def setUp(self) -> None:
+        self.workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+    def workflow_step(self, job_name: str, step_name: str) -> str:
+        steps = self.workflow["jobs"][job_name]["steps"]
         return next(step["run"] for step in steps if step["name"] == step_name)
 
     @staticmethod
@@ -127,6 +128,7 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
         script = re.sub(r"\$\{\{.*?\}\}", "false", script, flags=re.DOTALL)
         environment = {
             **os.environ,
+            **self.workflow["env"],
             "PATH": f"{mock_bin}:/usr/bin:/bin",
             "MOCK_REMOTE_REFS": remote_refs,
             "MOCK_REMOTE_STATUS": str(remote_status),
@@ -153,6 +155,7 @@ class UpdateSubmodulesLocalGitTests(unittest.TestCase):
             cwd=parent,
             env={
                 **os.environ,
+                **self.workflow["env"],
                 "PATH": "/usr/bin:/bin",
                 "SUBMODULE_PATH": "framework",
                 "SUBMODULE_URL": str(framework_source),
@@ -437,6 +440,43 @@ gh() {
             check=False,
             timeout=10,
         )
+
+    def test_document_projection_paths_remain_bounded_regular_modifications(self) -> None:
+        gitlink = self.workflow_env["SUBMODULE_PATH"]
+        documents = (
+            "examples/apache/configuration-reference.md",
+            "examples/apache/configuration-reference.de.md",
+            "reports/connector-configuration-inventory.json",
+        )
+        old, new = "a" * 40, "b" * 40
+        base_raw = f":160000 160000 {old} {new} M {gitlink}"
+        document_raw = [f":100644 100644 {old} {new} M {name}" for name in documents]
+
+        def run(paths: tuple[str, ...], raw: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+            environment = {
+                **os.environ,
+                **self.workflow_env,
+                "EXPECTED_PR_AUTHOR": "easton97-jens-framework[bot]",
+                "TEST_PATHS": "\n".join(paths),
+                "TEST_RAW": "\n".join(raw),
+                "BASH_ENV": "/dev/null",
+            }
+            script = "\n".join((
+                self.prelude, *self.functions,
+                'require_only_allowed_update_paths "$TEST_PATHS"',
+                'require_expected_update_raw "$TEST_RAW"',
+            ))
+            return subprocess.run(
+                ["/bin/bash", "-ceu", script], env=environment,
+                text=True, capture_output=True, check=False, timeout=10,
+            )
+
+        self.assertEqual(run((gitlink, *documents), (base_raw, *document_raw)).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents, "unregistered.txt"), (base_raw, *document_raw)).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents), (base_raw, *document_raw[:-1],
+                               document_raw[-1].replace(":100644 100644", ":100755 100755"))).returncode, 0)
+        self.assertNotEqual(run((gitlink, *documents), (base_raw, *document_raw[:-1],
+                               document_raw[-1].replace(" M ", " A "))).returncode, 0)
 
     def test_pr_identity_is_derived_from_the_app_and_not_commit_metadata(self) -> None:
         self.assertEqual(
