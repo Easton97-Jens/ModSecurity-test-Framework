@@ -5789,6 +5789,11 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
     semantics = dict.fromkeys(PHASE4_SEMANTIC_FIELDS)
     if native:
         semantics, _ = semantic_runtime_fields({}, native[0])
+    if (connector == "nginx" and host.get("transport") == "quic_udp"
+            and re.fullmatch(r"nginx-[0-9]+", str(semantics["connection_id"]))):
+        # NGINX's event connection number is host-local. QUIC's independent
+        # connection evidence is retained as hashes in the packet bundle.
+        semantics["connection_id"] = None
     if connector == "envoy":
         host = envoy_protocol_host_fields(host, semantics, case["case_id"])
     # Explicitly named mapped fields are independently verified host facts;

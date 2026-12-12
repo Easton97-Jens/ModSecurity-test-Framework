@@ -50,7 +50,7 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                      "h3_reset_does_not_abort_unrelated_stream", "h2_parallel_cleanup_balanced"):
             self.assertIsNone(protocol.invocation({"case_id": case}))
 
-    def fixture(self, root, case="protocol_h2_negotiated"):
+    def fixture(self, root, case="protocol_h2_negotiated", *, connection_id=None):
         run = "protocol-selftest"
         requested, phase, expected_status, rule = protocol.CASES[case]
         transactions = [run + "-1-1", run + "-2-1"]
@@ -82,6 +82,8 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                           headers_sent=True, late_intervention=True, late_intervention_mode="safe", connection_aborted=False)
         if rule is None:
             native = dict(allow, transaction_id=transactions[1], uri=rows[1]["uri"])
+        if connection_id is not None:
+            native["connection_id"] = connection_id
         raws["native-events.jsonl"] = b"\n".join(json.dumps(row).encode() for row in (allow, native)) + b"\n"
         receipt = {"case_id": case, "run_id": run, "integration_mode": protocol.MODE,
                    **dict.fromkeys(("parent_sha", "framework_sha", "mrts_sha"), "a" * 40),
@@ -206,8 +208,10 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             self.assertEqual(canonical.json_schema_errors(record, schema), [])
             self.assertEqual(canonical.pass_case_completeness_errors(record, [], "nginx", protocol.MODE,
                                                                     artifact_root=authority), [])
-            canonical.bind_case_protocol_provenance([record], {"run_id": run, "integration_mode": protocol.MODE},
-                                                     {case_id: case}, [], protocol.MODE, artifact_root=authority)
+            canonical.bind_case_protocol_provenance(
+                [record], {"connector": "nginx", "run_id": run, "integration_mode": protocol.MODE},
+                {case_id: case}, [], protocol.MODE, artifact_root=authority,
+            )
             canonical.validate_protocol_client_records([record], {case_id: case}, None,
                                                          native_protocol_root=authority)
             self.assertEqual(record["status"], "PASS", record["reason"])
@@ -225,6 +229,28 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             self.assertTrue(canonical.pass_case_completeness_errors(record, [], "nginx", protocol.MODE,
                                                                    artifact_root=authority))
 
+    def test_canonical_h3_keeps_host_connection_number_out_of_quic_identity(self):
+        from ci.checks.catalog import no_crs_baseline as canonical
+        with tempfile.TemporaryDirectory() as temporary:
+            authority = Path(temporary)
+            root = authority / "bundle"
+            root.mkdir(mode=0o700)
+            case_id, run, receipt = self.fixture(root, "protocol_h3_negotiated", connection_id="nginx-42")
+            case = next(case for case in canonical.load_catalog()["cases"] if case["case_id"] == case_id)
+            raw = {"case_id": case_id, "run_id": run, "connector": "nginx", "status": "PASS",
+                   "integration_mode": protocol.MODE, "live_executed": True, "protocol_bundle": str(root),
+                   "protocol_receipt_sha256": protocol.digest((root / "receipt.json").read_bytes())}
+            record = canonical.normalize_protocol_record(raw, case, "nginx", authority)
+            self.assertEqual(record["status"], "PASS", record)
+            self.assertIsNone(record["connection_id"])
+            self.assertTrue(record["quic_connection_id_present"])
+            native = (root / "native-events.jsonl").read_bytes()
+            self.assertEqual(protocol.digest(native), receipt["sha256"]["native-events.jsonl"])
+            self.assertIn(b'"connection_id": "nginx-42"', native)
+            self.assertEqual(canonical.protocol_record_errors(record, case, "nginx", authority), [])
+            forged = dict(record, connection_id="raw-connection-id")
+            self.assertTrue(canonical.protocol_record_errors(forged, case, "nginx", authority))
+
     def test_canonical_retention_copies_original_bytes_and_pins_exact_pair(self):
         from ci.checks.catalog import no_crs_baseline as canonical
         with tempfile.TemporaryDirectory() as temporary:
@@ -236,7 +262,8 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             raw = {"case_id": case_id, "run_id": run, "connector": "nginx", "status": "PASS",
                    "integration_mode": protocol.MODE, "live_executed": True,
                    "protocol_bundle": str(source), "protocol_receipt_sha256": protocol.digest((source / "receipt.json").read_bytes())}
-            context = SimpleNamespace(run_dir=destination, configtest_source_roots={id(raw): authority},
+            context = SimpleNamespace(connector="nginx", run_dir=destination,
+                                      configtest_source_roots={id(raw): authority},
                                       manifest={"run_id": run, "connector_commit": "a" * 40,
                                                 "framework_commit": "a" * 40, "artifacts": {}})
             with mock.patch.object(canonical, "git_value", return_value="a" * 40):

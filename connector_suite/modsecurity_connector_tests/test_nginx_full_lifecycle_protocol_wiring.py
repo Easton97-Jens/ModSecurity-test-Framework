@@ -132,7 +132,7 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
 
     def test_standard_make_caller_uses_existing_http1_default(self) -> None:
         plan = self.assert_native_plan(self.invoke(), "http1")
-        self.assertEqual(plan["counts"]["SELECTED"], 97)
+        self.assertEqual(plan["counts"]["SELECTED"], 129)
         calls = [json.loads(line) for line in self.calls.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([call["downstream"] for call in calls], ["http1", "http1"])
 
@@ -144,7 +144,7 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
 
     def test_http1_plan_excludes_h2_h3_even_with_capable_fixture(self) -> None:
         plan = self.assert_native_plan(self.invoke(fixture_capabilities=True), "http1")
-        self.assertEqual(plan["counts"]["SELECTED"], 97)
+        self.assertEqual(plan["counts"]["SELECTED"], 129)
         catalog = json.loads((FRAMEWORK / "tests/cases/no-crs-baseline/catalog.json").read_text(encoding="utf-8"))
         selections = {case["case_id"]: case for case in plan["cases"]}
         protocol_cases = [
@@ -179,7 +179,8 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
     def test_overpromoted_capabilities_do_not_invent_execution_descriptors(self) -> None:
         result = self.invoke(fixture_capabilities=True, overpromote_capabilities=True)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-        self.assertIn("header_count_at_limit: selected NGX case has no ", result.stderr)
+        for case_id in ("drop_if_supported", "abort_if_supported"):
+            self.assertIn(f"{case_id}: selected NGX case has no ", result.stderr)
         calls = [json.loads(line) for line in self.calls.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([call["argv"][1] for call in calls], ["select"])
 
@@ -193,8 +194,8 @@ class NginxFullLifecycleProtocolWiringTest(unittest.TestCase):
     def test_generic_nginx_plan_remains_any(self) -> None:
         self.assert_native_plan(self.invoke(target="no-crs-baseline-nginx"), "any")
 
-    def test_other_connector_full_lifecycle_plan_remains_any(self) -> None:
-        self.assert_native_plan(self.invoke(target="full-lifecycle-apache"), "any", connector="apache")
+    def test_apache_full_lifecycle_preserves_its_http1_profile(self) -> None:
+        self.assert_native_plan(self.invoke(target="full-lifecycle-apache"), "http1", connector="apache")
 
 
 
