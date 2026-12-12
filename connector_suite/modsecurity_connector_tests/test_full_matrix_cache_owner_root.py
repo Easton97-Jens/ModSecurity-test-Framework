@@ -250,6 +250,8 @@ printf '%s|%s|%s|%s|%s|%s\\n' \\
             fresh = verified / "matrix/with-crs/no-mrts/_batch/crs-fresh-source"
             fresh.mkdir(parents=True)
             environment.update(
+                CONNECTOR_TEST_PROFILE="full-matrix",
+                MATRIX_ROOT=str(verified / "matrix"),
                 RUNTIME_REPORT_OUTPUT_ROOT=str(output),
                 RUNTIME_COMPONENT_TARGET="all",
                 RUNTIME_COMPONENT_ENV_SNAPSHOT=str(snapshot),
