@@ -54,6 +54,37 @@ def complete_wire_fixture(wire, case="allow", *, companion=False):
     return wire
 
 
+def native_observation_fixture(case, transactions, *, request_mode="native-htx", response_mode="native-htx"):
+    """Synthetic rows exercise reader contracts; they are never host evidence."""
+    result = []
+    if request_mode == "native-htx":
+        for role, transaction in transactions.items():
+            if role == "target" and case in ("phase1", "phase2"):
+                continue
+            size = len(reader.BENIGN_REQUEST_BODY) if case == "phase2" and role == "followup" else 0
+            result.append({"transaction_id": transaction, "connector": "haproxy", "integration_mode": request_mode,
+                "message_id": "MSCONN_EVENT_TRANSACTION_PHASE", "event": "phase_complete",
+                "phase": "request_body", "status": "ok", "requested_action": "allow",
+                "reason": "native_request_body_complete", "eos_seen": True, "body_truncated": False,
+                "body_bytes_seen": size, "body_bytes_inspected": size})
+    for role, transaction in transactions.items():
+        if role not in reader._healthy_p4_roles(case):
+            continue
+        size = len(reader.expected_response_entity(case)) if role == "target" else len(b"acceptance-prefix-complete")
+        inspected = 0 if case == "limit_mime_control" else size
+        row = {"transaction_id": transaction, "connector": "haproxy", "integration_mode": response_mode,
+            "phase": "response_body", "status": "ok", "action": "allow", "requested_action": "allow", "actual_action": "",
+            "transport_result": "not_observable", "eos_seen": True, "response_committed": True,
+            "body_bytes_seen": size, "body_bytes_inspected": inspected, "body_truncated": inspected < size,
+            "connection_aborted": False}
+        if case != "limit_mime_control":
+            result.append({**row, "message_id": "MSCONN_EVENT_RULE_MATCHED", "event": "rule_match",
+                           "reason": "native_phase4_rule_match", "rule_id": reader.BENIGN_RESPONSE_RULE})
+        result.append({**row, "message_id": "MSCONN_EVENT_TRANSACTION_PHASE", "event": "phase_complete",
+                       "reason": "native_phase4_matches_complete", "rule_id": ""})
+    return result
+
+
 def cleanup_fixture(*, companion=False):
     value = {"verified": True, "tls_removed": True, "upstream_stopped": True,
              "listeners_closed": True, "forced_kill": False, "process_returncodes": {"haproxy": -15}}
@@ -167,12 +198,15 @@ class ReaderContractTests(unittest.TestCase):
                               for row in access}}
         wire = {"alpn": "h2", "tls_verified": True,
                 "body_bytes": {str(n): 26 for n in (1, 3, 5)},
-                "requests": [{"stream_id": stream, "method": "GET", "path": row["uri"]}
+                "requests": [{"stream_id": stream, "method": "GET", "path": row["uri"],
+                              "body_bytes": 0, "body_sha256": hashlib.sha256(b"").hexdigest()}
                              for stream, row in zip((1, 3, 5), access)],
                 "status": {str(n): 200 for n in (1, 3, 5)},
                 "terminal": {str(n): {"type": 0} for n in (1, 3, 5)}}
         complete_wire_fixture(wire)
-        return ["allow", wire, access, native, [], upstream, cleanup_fixture(), "unit"]
+        common = native_observation_fixture("allow", {role: row["transaction_id"]
+                    for role, row in zip(("peer", "target", "followup"), access)})
+        return ["allow", wire, access, native, common, upstream, cleanup_fixture(), "unit"]
 
     def test_complete_contract(self):
         self.assertEqual(reader.validate_case(*self.fixture())["status"], "PASS")
@@ -198,6 +232,132 @@ class ReaderContractTests(unittest.TestCase):
                 mutate(fixture)
                 with self.assertRaises(ValueError):
                     reader.validate_case(*fixture)
+
+    def phase2_fixture(self):
+        values = self.fixture()
+        values[0] = "phase2"
+        wire, access, upstream = values[1], values[2], values[5]
+        for row in access:
+            row["uri"] = row["uri"].replace("unit-allow", "unit-phase2")
+        for row in wire["requests"]:
+            row["path"] = row["path"].replace("unit-allow", "unit-phase2")
+            body = {3: reader.BLOCKED_REQUEST_BODY, 5: reader.BENIGN_REQUEST_BODY}.get(row["stream_id"], b"")
+            row.update(method="POST" if body else "GET", body_bytes=len(body), body_sha256=hashlib.sha256(body).hexdigest())
+        upstream["paths"] = {path.replace("unit-allow", "unit-phase2"): metadata
+                             for path, metadata in upstream["paths"].items() if not path.endswith("/target")}
+        upstream["paths"][access[2]["uri"]].update(method="POST", body_bytes=len(reader.BENIGN_REQUEST_BODY),
+            body_sha256=hashlib.sha256(reader.BENIGN_REQUEST_BODY).hexdigest())
+        access[1]["status"] = wire["status"]["3"] = 403
+        complete_wire_fixture(wire, "phase2")
+        transactions = {role: row["transaction_id"] for role, row in zip(("peer", "target", "followup"), access)}
+        values[4] = native_observation_fixture("phase2", transactions)
+        values[4].append({"transaction_id": transactions["target"], "connector": "haproxy", "integration_mode": "native-htx",
+                          "phase": "request_body", "rule_id": "1100101", "status": "blocked", "http_status": 403,
+                          "requested_action": "deny", "eos_seen": True})
+        return values
+
+    def test_denied_p2_and_benign_post_followup_require_independent_native_proof(self):
+        self.assertEqual(reader.validate_case(*self.phase2_fixture())["status"], "PASS")
+        for mutation in (
+                lambda values: values[1]["requests"][2].update(method="GET"),
+                lambda values: values[1]["requests"][1].update(body_sha256="0" * 64),
+                lambda values: values[4][1].update(body_bytes_inspected=0),
+                lambda values: values[4][-1].update(eos_seen=False),
+                lambda values: values[4][-1].update(status="ok"),
+                lambda values: values[5]["paths"][values[2][2]["uri"]].update(body_sha256="0" * 64),
+                lambda values: values[5]["paths"][values[2][2]["uri"]].update(method="GET")):
+            values = self.phase2_fixture()
+            mutation(values)
+            with self.assertRaises(ValueError):
+                reader.validate_case(*values)
+
+    def test_legacy_spop_denied_p2_does_not_invent_healthy_native_eos(self):
+        values = self.phase2_fixture()
+        transactions = {role: row["transaction_id"] for role, row in zip(("peer", "target", "followup"), values[2])}
+        requests = values[1]["requests"]
+        rows = []
+        for role, request in zip(("peer", "target", "followup"), requests):
+            row = {"transaction_id": transactions[role], "connector": "haproxy",
+                   "integration_mode": "spoe-spop-agent", "modsecurity_processed": True}
+            if role == "target":
+                row.update(phase=2, rule_id=1100101)
+            else:
+                row.update(phase=2, status="ok", eos_seen=True, body_truncated=False,
+                           body_bytes_seen=request["body_bytes"], body_bytes_inspected=request["body_bytes"])
+            rows.append(row)
+        reader.validate_native_request_body("phase2", rows, transactions, requests,
+                                             integration_mode="spoe-spop-agent")
+        mutations = (
+            lambda changed: changed[1].update(modsecurity_processed=False),
+            lambda changed: changed[1].update(integration_mode="native-htx"),
+            lambda changed: changed[2].update(phase=1),
+            lambda changed: changed[2].pop("eos_seen"),
+            lambda changed: changed[2].pop("body_bytes_inspected"),
+            lambda changed: changed[2].update(body_bytes_inspected=0),
+        )
+        for mutate in mutations:
+            changed = copy.deepcopy(rows)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                reader.validate_native_request_body("phase2", changed, transactions, requests,
+                                                     integration_mode="spoe-spop-agent")
+
+    def test_native_p4_missing_incomplete_crossed_or_contradictory_observations_reject(self):
+        mutations = {
+            "missing_complete": lambda rows: rows.pop(),
+            "duplicate_complete": lambda rows: rows.append(dict(rows[-1])),
+            "missing_match": lambda rows: rows.__delitem__(3),
+            "foreign_rule": lambda rows: rows[3].update(rule_id="999999"),
+            "wrong_phase": lambda rows: rows[-1].update(phase="request_body"),
+            "incomplete": lambda rows: rows[-1].update(event="observation_incomplete", status="unsupported"),
+            "technical_error": lambda rows: rows[-1].update(status="error"),
+            "invented_action": lambda rows: rows[-1].update(actual_action="allow"),
+            "contradictory_action": lambda rows: rows[-1].update(action="deny"),
+            "invented_visible_status": lambda rows: rows[-1].update(visible_http_status=200),
+            "abort": lambda rows: rows[-1].update(connection_aborted=True),
+            "wrong_counters": lambda rows: rows[-1].update(body_bytes_inspected=999999),
+            "self_consistent_wrong_counters": lambda rows: rows[-1].update(body_bytes_seen=1, body_bytes_inspected=1),
+            "extra_crossed_phase": lambda rows: rows.append({**rows[-1], "phase": "request_body"}),
+        }
+        for name, mutate in mutations.items():
+            values = self.fixture()
+            mutate(values[4])
+            with self.subTest(mutation=name), self.assertRaises(ValueError):
+                reader.validate_case(*values)
+
+    def test_later_companion_outcome_cannot_contradict_healthy_native_snapshot(self):
+        transactions = {"peer": "owner-peer", "target": "owner-target", "followup": "owner-followup"}
+        rows = native_observation_fixture("allow", transactions, request_mode="spoe-spop-agent",
+                                           response_mode="spop-htx-response-companion")
+        outcome = {**rows[-1], "event": "host_outcome", "reason": "native_phase4_host_outcome",
+                   "actual_action": "allow", "transport_result": "http_status", "original_http_status": 200,
+                   "visible_http_status": 200}
+        rows.append(outcome)
+        reader.validate_native_phase4_observations("allow", rows, transactions,
+                                                   integration_mode="spop-htx-response-companion")
+        mutations = (
+            lambda values: values[-1].update(actual_action="abort_connection", connection_aborted=True),
+            lambda values: values[-1].update(status="unsupported"),
+            lambda values: values[-1].update(visible_http_status=403),
+            lambda values: values[-1].update(body_bytes_inspected=1),
+            lambda values: values[-1].update(integration_mode="native-htx"),
+            lambda values: values.insert(0, values.pop()),
+            lambda values: values.append(dict(values[-1])),
+        )
+        for mutate in mutations:
+            changed = copy.deepcopy(rows)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                reader.validate_native_phase4_observations("allow", changed, transactions,
+                                                           integration_mode="spop-htx-response-companion")
+
+    def test_healthy_p2_requires_native_counters_for_exact_wire_body(self):
+        for key, value in (("eos_seen", False), ("status", "error"), ("body_bytes_seen", True),
+                           ("body_bytes_inspected", 1), ("body_truncated", True)):
+            values = self.fixture()
+            values[4][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                reader.validate_case(*values)
 
     def test_duplicate_json_rejected(self):
         with self.assertRaises(ValueError):
