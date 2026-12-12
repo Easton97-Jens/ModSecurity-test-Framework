@@ -44,8 +44,7 @@ SEQUENCES = {
         ((200, 200), ("keepalive_allow_allow",)),
         ((200, 403, 200), ("keepalive_allow_deny_allow",)),
         ((500,), ("early_mapping_failure_cleanup", "transaction_begin_failure_cleanup")),
-        ((200,), ("phase4_strict_http1_client_abort",)),
-        ((200, 200), ("phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
+        ((200, 200), ("phase4_strict_http1_client_abort", "phase4_strict_host_survives", "phase4_strict_followup_request_succeeds",
                       "keepalive_after_strict_new_connection", "keepalive_safe_followup")),
         ((200,), ("response_short_write_resume", "response_write_would_block_resume")),
         ((200, 200), ("transport_keep_alive",)),
@@ -73,8 +72,8 @@ UPSTREAM_CASES = LATE | PARALLEL | {"engine_timeout_after_commit", "transport_ht
 RULES_LEAF = "no-crs-baseline.conf"
 ACCESS_LEAF = "native-access.jsonl"
 EVENTS_LEAF = "phase1-events.jsonl"
-# The parallel schedules retain native event streams for up to 16 transactions.
-PARALLEL_EVENT_CAPTURE_LIMIT = 128 * 1024
+# Parallel requests and the backpressure fixture can produce many native append events.
+EXTENDED_EVENT_CAPTURE_LIMIT = 128 * 1024
 CONFIG_LEAF = "nginx.conf"
 BINARY_LEAF = "nginx-binary"
 MODULE_LEAF = "nginx-module.so"
@@ -167,6 +166,8 @@ def sequence_config(output, port, projection, case_id, fault_transaction=None, u
            '"transaction_id":"$request_id"}\';\n'
            f'  access_log "{output}/native-access.jsonl" sequence;\n'
            '  modsecurity_transaction_id "$request_id";')
+    if case_id in STRICT:
+        log = log.replace('"remote_port":$remote_port,', '"remote_port":$remote_port,"pid":$pid,')
     if case_id == "early_mapping_failure_cleanup":
         log = log.replace('modsecurity_transaction_id "$request_id";',
                           'modsecurity_transaction_id "$http_x_modsec_test_transaction";')
@@ -222,8 +223,8 @@ def begin_ledger_environment(output, environment, transaction, negative_control)
 
 
 def sequence_event_capture(path, case_id):
-    if case_id in PARALLEL:
-        return STARTUP.bounded_capture(path, limit=PARALLEL_EVENT_CAPTURE_LIMIT)
+    if case_id in PARALLEL or case_id == "response_write_would_block_resume":
+        return STARTUP.bounded_capture(path, limit=EXTENDED_EVENT_CAPTURE_LIMIT)
     return STARTUP.bounded_capture(path)
 
 
@@ -392,7 +393,8 @@ def capture_sequence_requests(args, port, token, upstream, validator, response_w
         observations = run_sequence(port, paths, statuses, keepalive=args.case_id in KEEPALIVE,
             headers_seen=upstream.headers_seen if upstream is not None else None,
             expect_first_abort=args.case_id in STRICT | {"engine_timeout_after_commit"},
-            backpressure=args.case_id == "response_write_would_block_resume")
+            backpressure=args.case_id == "response_write_would_block_resume",
+            retain_wire=args.case_id in STRICT)
         return observations
     parsed = validator.WIRE.parse_http11_response(response_wire)
     parsed.pop("body")

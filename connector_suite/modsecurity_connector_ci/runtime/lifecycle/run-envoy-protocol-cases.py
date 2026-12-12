@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from connector_suite.adapters.envoy.harness import envoy_h1_phase1_lifecycle
+from connector_suite.adapters.envoy.harness import envoy_h1_phase2_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_sequence_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h1_strict_lifecycle
 from connector_suite.adapters.envoy.harness import envoy_h2_lifecycle_evidence
@@ -44,6 +45,8 @@ def native_command(args, root, protocol, native_case, envoy_sha256):
             module = "connector_suite.adapters.envoy.harness.envoy_h1_strict_lifecycle"
         elif native_case == "phase1":
             module = "connector_suite.adapters.envoy.harness.envoy_h1_phase1_lifecycle"
+        elif native_case == "phase2":
+            module = "connector_suite.adapters.envoy.harness.envoy_h1_phase2_lifecycle"
         else:
             module = "connector_suite.adapters.envoy.harness.envoy_h1_sequence_lifecycle"
             options += ["--scenario", native_case]
@@ -65,6 +68,8 @@ def selected_transports(plan):
     phase1_cases = [case_id for case_id in envoy_protocol_cases.phase1_probe_cases() if case_id in selected]
     if phase1_cases:
         groups[("http1", "phase1")] = phase1_cases
+    if envoy_protocol_cases.P2_SPLIT_CASE in selected:
+        groups[("http1", "phase2")] = [envoy_protocol_cases.P2_SPLIT_CASE]
     return groups
 
 
@@ -77,6 +82,8 @@ def bundle_hashes(args, root, protocol, native_case):
                 "framework_revision": args.framework_revision}
     if native_case == "strict":
         return envoy_h1_strict_lifecycle.validate_bundle(root, **identity)["sha256"]
+    if native_case == "phase2":
+        return envoy_h1_phase2_lifecycle.validate_bundle(root, **identity)["sha256"]
     return envoy_h1_sequence_lifecycle.validate_bundle(root, scenario=native_case, **identity)["sha256"]
 
 

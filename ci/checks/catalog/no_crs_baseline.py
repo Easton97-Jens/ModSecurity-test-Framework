@@ -2047,9 +2047,9 @@ def select_catalog_case(
     request = case.get("request")
     required_protocol = str(request.get("protocol_profile") or "") if isinstance(request, Mapping) else ""
     if connector == "nginx" and not required_protocol:
-        from tests.runners.nginx_native_operation_bundle import LIMIT_CASES, PARALLEL_CASES
+        from tests.runners.nginx_native_operation_bundle import LIMIT_DRIVER_CASES, LOCAL_PRECOMMIT_CASES, PARALLEL_CASES, TRANSPORT_CASES
 
-        if case["case_id"] in LIMIT_CASES | PARALLEL_CASES:
+        if case["case_id"] in LIMIT_DRIVER_CASES | LOCAL_PRECOMMIT_CASES | PARALLEL_CASES | TRANSPORT_CASES:
             required_protocol = "http1"
     protocol_mismatch = bool(
         required_protocol and downstream_protocol != "any"
@@ -5761,6 +5761,17 @@ def verified_envoy_protocol_proof(raw, case, artifact_root):
             "transaction_ids": [proof["transaction_id"]]}
 
 
+def envoy_protocol_host_fields(host, semantics, case_id):
+    # Keep the canonical projection limited to its schema while the original
+    # bundle retains the complete client and lifecycle observations.
+    allowed = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
+    if case_id == "phase2_marker_split_across_chunks":
+        # The sealed request receipt proves both values. The native Common
+        # event, including its generic inspected counter, stays intact.
+        allowed.update(("body_bytes_seen", "body_bytes_inspected"))
+    return {key: value for key, value in host.items() if key in allowed}
+
+
 def normalize_protocol_record(raw, case, connector, artifact_root):
     """Verify independent host facts without adding them to native events."""
     from tests.runners import nginx_protocol as protocol
@@ -5779,10 +5790,7 @@ def normalize_protocol_record(raw, case, connector, artifact_root):
     if native:
         semantics, _ = semantic_runtime_fields({}, native[0])
     if connector == "envoy":
-        # Set only the fields of the case-result schema. The original bundle
-        # retains the other client and lifecycle facts used by revalidation.
-        report_fields = set(semantics) | {"run_id", "integration_mode", "transport_case_id"}
-        host = {key: value for key, value in host.items() if key in report_fields}
+        host = envoy_protocol_host_fields(host, semantics, case["case_id"])
     # Explicitly named mapped fields are independently verified host facts;
     # observed_event_fields lists only fields present in original native bytes.
     details = {"run_id": raw.get("run_id"), "integration_mode": mode,
@@ -6605,6 +6613,9 @@ def derive_deprecated_alias_targets(
             not target_id
             or target_id in existing
             or record.get("status") != "PASS"
+            # Native receipts seal one actual case identity. Legacy alias
+            # derivation cannot relabel that invocation as another target.
+            or "native_operation_receipt" in record
             or selections.get(target_id, {}).get("selection_status") != "SELECTED"
         ):
             continue
@@ -6654,6 +6665,7 @@ def resolve_deprecated_alias(
     target = deprecated_alias_record(records, positions, target_id)
     if target is not None and (
         target.get("evidence_identity") == "request_bound"
+        or "native_operation_receipt" in target
         or (target.get("connector") == "envoy" and "protocol_bundle" in target)
     ):
         # An independently verified transport case has its own request
@@ -6661,10 +6673,10 @@ def resolve_deprecated_alias(
         return
     alias_index = positions.get(alias_id)
     alias = records[alias_index] if alias_index is not None else None
-    if alias is not None and "protocol_bundle" in alias:
-        # This legacy operation observed its own allow-200 request. Never
-        # relabel the replacement's deny-403 bundle as another request/case.
-        # Final protocol binding independently reopens this explicit bundle.
+    if alias is not None and ("protocol_bundle" in alias or "native_operation_receipt" in alias):
+        # This operation retains its own original request and case identity.
+        # Native and protocol finalizers independently reopen that exact
+        # envelope; copying the target would overwrite its observed outcome.
         return
     if target is not None and target.get("status") == "PASS":
         replacement = deprecated_alias_replacement(target, alias_id, case, target_id)
@@ -7507,6 +7519,11 @@ def bind_case_protocol_provenance(
         if record.get("status") != "PASS":
             continue
         case = case_by_id.get(str(record.get("case_id") or ""))
+        if "spop_h1_receipt" in record:
+            # Original H1 wire/access identity was validated before projection;
+            # the closed receipt is revalidated by completeness and retention.
+            mark_protocol_provenance_invalid(record, context_errors)
+            continue
         if "protocol_bundle" in record:
             context_errors.extend(protocol_record_errors(record, case or {}, str(manifest.get("connector")), artifact_root))
             mark_protocol_provenance_invalid(record, context_errors)
@@ -7954,6 +7971,116 @@ def retain_finalize_spop_h1_observer(context, payload, source):
     context.spop_h1_observer_reference = retained
 
 
+def spop_h1_case_record(case, facts, reference):
+    """Build a case only from the closed reader projection, never a raw PASS."""
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    case_id = str(case["case_id"])
+    errors = observer.canonical_case_contract_errors(case_id, facts, case)
+    if errors:
+        raise ValueError("; ".join(errors))
+    semantics, semantic_errors = semantic_runtime_fields({}, facts["native_semantics"])
+    if semantic_errors:
+        raise ValueError("; ".join(semantic_errors))
+    semantics.update(facts["first_byte_observations"])
+    details = {"run_id": reference["run_id"], "integration_mode": SPOP_H1_INTEGRATION_MODE,
+               "observed_result": case["expected_result"], "expected_status": case.get("expected_status"),
+               "actual_status": facts["actual_status"], "expected_rule_id": facts["expected_rule_id"],
+               "observed_rule_ids": [] if facts["expected_rule_id"] is None else [facts["expected_rule_id"]],
+               "transaction_ids": facts["transaction_ids"],
+               "expected_fields": case.get("expected_event_fields", []),
+               "observed_event_fields": facts["native_event_fields"],
+               "event_metadata_verified": set(case.get("expected_event_fields", [])).issubset(
+                   facts["native_event_fields"]), "semantic_values": semantics}
+    # The descriptor's rule override is source-owned and closed by the catalog
+    # schema. Reject proves a BODY_LIMIT cause, rather than a marker rule match.
+    raw = {"live_executed": True, "exit_code": 0,
+           "reason": "verified original SPOP H1 transaction and retained native/host evidence"}
+    record = build_normalized_case_record(raw, case, "haproxy", case_id, "PASS", details)
+    record["spop_h1_receipt"] = {"receipt_sha256": reference["receipt_sha256"],
+                                 "original_case": facts["original_case"],
+                                 "original_role": facts["original_role"]}
+    record["spop_h1_evidence_mapping"] = {
+        "native_event_origins": facts["native_event_origins"],
+        "host_observation_origins": facts["host_observation_origins"],
+        "host_observations": facts["host_observations"],
+        "first_byte_observations": facts["first_byte_observations"],
+        "verified_evidence_fields": facts["verified_evidence_fields"],
+        "verified_evidence_origins": facts["verified_evidence_origins"]}
+    return record
+
+
+def append_spop_h1_original_records(context, records, events):
+    if context.spop_h1_observer_reference is None or selection_profile(context.plan) != SPOP_H1_SELECTION_PROFILE:
+        return
+    if events:
+        raise ContractError("named SPOP H1 original import cannot mix external canonical events")
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    projection = observer.validate_transported_receipt(
+        context.spop_h1_observer_reference, parent=context.connector_root, framework=FRAMEWORK_ROOT,
+        artifact_root=context.run_dir)
+    for case_id, facts in projection.get("canonical_cases", {}).items():
+        case = context.case_by_id.get(case_id)
+        if case is None or observer.canonical_case_contract_errors(case_id, facts, case):
+            continue
+        candidate_events = facts["canonical_events"]
+        if any(canonical_event_errors(event, connector="haproxy", integration_mode=SPOP_H1_INTEGRATION_MODE)
+               for event in candidate_events):
+            continue
+        records.append(spop_h1_case_record(case, facts, context.spop_h1_observer_reference))
+        for event in candidate_events:
+            if event not in events:
+                events.append(event)
+    destination = context.run_dir / EVENTS_FILE_NAME
+    write_jsonl(destination, events)
+    context.manifest["artifacts"]["events"] = artifact_entry(
+        EVENTS_FILE_NAME, "produced", sha256=sha256_file(destination))
+
+
+def spop_h1_original_core_contract(reference, artifact_root, parent):
+    """Use the closed alternate native contract, with original payload checks."""
+    from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+    try:
+        projection = observer.validate_transported_receipt(
+            reference, parent=parent, framework=FRAMEWORK_ROOT, artifact_root=artifact_root)
+        facts = projection.get("canonical_cases", {}).get("deny_header_marker_403", {})
+        required = {"engine_phase_rule", "native_transaction_identity", "native_wire_status"}
+        verified = facts.get("verified_evidence_fields", {})
+        metadata = all(verified.get(key) is True for key in required)
+        bundle = artifact_root / reference["bundle_root"]
+        # Use the actual seven case names, without duplicating Safe for FirstByte.
+        leaves = [bundle / case / "decision.jsonl" for case in sorted({value[0] for value in observer.CANONICAL_CASES.values()})]
+        absent = bool(leaves) and not any(body_payload_artifact_errors(path)[1] for path in leaves)
+        return metadata, absent
+    except (OSError, ValueError, KeyError, TypeError):
+        return False, False
+
+
+def result_core_event_contract(run_dir, result, events):
+    if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and "spop_h1_observer_receipt" in result:
+        from modsecurity_test_framework.connector_context import connector_root
+        return spop_h1_original_core_contract(result["spop_h1_observer_receipt"], run_dir, connector_root())
+    return canonical_core_event_contract(events, str(result.get("connector") or ""),
+                                         required_event_integration_mode(result))
+
+
+def spop_h1_case_record_errors(record, case, artifact_root):
+    if artifact_root is None:
+        return ["SPOP H1 canonical record has no original artifact authority"]
+    try:
+        result = load_json(artifact_root / RESULT_FILE_NAME)
+        reference = result["spop_h1_observer_receipt"]
+        from modsecurity_test_framework import haproxy_spop_h1_admission as observer
+        from modsecurity_test_framework.connector_context import connector_root
+        projection = observer.validate_transported_receipt(
+            reference, parent=connector_root(), framework=FRAMEWORK_ROOT, artifact_root=artifact_root)
+        facts = projection["canonical_cases"][case["case_id"]]
+        expected = spop_h1_case_record(case, facts, reference)
+        return ["SPOP H1 canonical field differs from reopened originals: " + key
+                for key in set(expected) | set(record) if record.get(key) != expected.get(key)]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return ["SPOP H1 canonical original proof: " + str(error)]
+
+
 def collect_finalize_result_sources(
     context: FinalizeContext,
     source_texts: Sequence[str],
@@ -8078,6 +8205,7 @@ def normalize_finalize_records(
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     records = normalized_finalize_case_records(context, raw_records, events)
     append_verified_native_protocol_events(context, records, events)
+    append_spop_h1_original_records(context, records, events)
     for payload in source_payloads:
         records.extend(derive_core_records(
             payload,
@@ -8903,6 +9031,9 @@ def build_finalize_summary(
     event_metadata_verified, body_payload_absent = canonical_core_event_contract(
         events, context.connector, context.event_integration_mode,
     )
+    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE and context.spop_h1_observer_reference is not None:
+        event_metadata_verified, body_payload_absent = spop_h1_original_core_contract(
+            context.spop_h1_observer_reference, context.run_dir, context.connector_root)
     host_version = args.host_version or context.manifest["host_version"]
     libmodsecurity_version = args.libmodsecurity_version or context.manifest["libmodsecurity_version"]
     minimal_runtime_verified = bool(
@@ -9220,11 +9351,10 @@ def finalize_run(args: argparse.Namespace) -> int:
     )
     result = build_finalize_result(context, args, summary, records, source_payloads)
     write_finalize_inventory(context, args, summary)
-    if selection_profile(context.plan) == SPOP_H1_SELECTION_PROFILE and result["status"] == "PASS":
-        raise ContractError("named SPOP H1 observer cannot promote canonical lifecycle PASS")
     if context.spop_h1_observer_reference is not None:
-        if events or any(record.get("status") == "PASS" for record in records) or result["status"] != "NOT_EXECUTED":
-            raise ContractError("SPOP H1 observer transport cannot promote canonical lifecycle status")
+        if selection_profile(context.plan) != SPOP_H1_SELECTION_PROFILE and (
+                events or any(record.get("status") == "PASS" for record in records) or result["status"] != "NOT_EXECUTED"):
+            raise ContractError("SPOP H1 observer transport cannot promote an unselected lifecycle status")
         result["spop_h1_observer_receipt"] = context.spop_h1_observer_reference
     hostruntime_evidence = finalized_hostruntime_evidence(context.manifest, source_payloads, records)
     if hostruntime_evidence is not None:
@@ -9901,9 +10031,7 @@ def completeness_errors(run_dir: Path) -> list[str]:
     connector = str(result.get("connector") or "")
     integration_mode = required_event_integration_mode(result)
     events = read_jsonl(run_dir / EVENTS_FILE_NAME, required=False)
-    event_metadata_verified, body_payload_absent = canonical_core_event_contract(
-        events, connector, integration_mode
-    )
+    event_metadata_verified, body_payload_absent = result_core_event_contract(run_dir, result, events)
     if result.get("event_metadata_verified") is not event_metadata_verified:
         errors.append("event_metadata_verified is inconsistent with the canonical rule-1100001 event")
     errors.extend(result_pass_completeness_errors(
@@ -10022,6 +10150,8 @@ def pass_case_completeness_errors(
         return []
     case_id = record.get("case_id")
     case = next((case for case in catalog_cases(load_catalog()) if case["case_id"] == case_id), {})
+    if "spop_h1_receipt" in record:
+        return [f"{case_id}: {error}" for error in spop_h1_case_record_errors(record, case, artifact_root)]
     if "protocol_bundle" in record:
         return [f"{case_id}: {error}" for error in protocol_record_errors(record, case, connector, artifact_root)]
     if record.get("native_operation_receipt") is not None:
@@ -10399,7 +10529,10 @@ def body_payload_result_consistency_errors(
     errors: list[str] = []
     result = load_json(run_dir / RESULT_FILE_NAME)
     if isinstance(result, Mapping):
-        expected_absence = bool(events) and not any(canonical_event_errors(event) for event in events)
+        if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and "spop_h1_observer_receipt" in result:
+            _, expected_absence = result_core_event_contract(run_dir, result, events)
+        else:
+            expected_absence = bool(events) and not any(canonical_event_errors(event) for event in events)
         if result.get("body_payload_absent_from_events") is not expected_absence:
             errors.append("body_payload_absent_from_events is inconsistent with events.jsonl")
     return errors
@@ -10571,11 +10704,7 @@ def status_event_and_gate_errors(
         selected_case_ids=selected_case_ids_from_plan(plan),
     )
     events = read_jsonl(run_dir / EVENTS_FILE_NAME, required=False)
-    event_metadata_verified, body_payload_absent = canonical_core_event_contract(
-        events,
-        str(result.get("connector") or ""),
-        required_event_integration_mode(result),
-    )
+    event_metadata_verified, body_payload_absent = result_core_event_contract(run_dir, result, events)
     errors: list[str] = []
     if result.get("event_metadata_verified") is not event_metadata_verified:
         errors.append("event_metadata_verified is inconsistent with the canonical rule-1100001 event")
@@ -10653,12 +10782,42 @@ def status_exit_state_errors(result: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def expected_spop_h1_canonical_records(reference, projection, observer):
+    catalog = {case["case_id"]: case for case in catalog_cases(load_catalog())}
+    expected = {}
+    expected_events = []
+    for case_id, facts in projection.get("canonical_cases", {}).items():
+        case = catalog[case_id]
+        if observer.canonical_case_contract_errors(case_id, facts, case) or any(
+                canonical_event_errors(event, connector="haproxy", integration_mode=SPOP_H1_INTEGRATION_MODE)
+                for event in facts["canonical_events"]):
+            continue
+        expected[case_id] = spop_h1_case_record(case, facts, reference)
+        for event in facts["canonical_events"]:
+            if event not in expected_events:
+                expected_events.append(event)
+    return expected, expected_events
+
+
+def require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer):
+    expected, expected_events = expected_spop_h1_canonical_records(reference, projection, observer)
+    records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
+    actual = {record["case_id"]: record for record in records if record.get("status") == "PASS"}
+    if actual != expected or result.get("cases_passed") != len(expected):
+        raise ValueError("canonical SPOP H1 cases differ from reopened originals")
+    if read_jsonl(run_dir / EVENTS_FILE_NAME, required=False) != expected_events:
+        raise ValueError("canonical SPOP H1 events differ from original native mappings")
+
+
+def spop_h1_named_receipt_missing(result):
+    return (selection_profile(result) == SPOP_H1_SELECTION_PROFILE
+            and result.get("status") in ("PASS", "NOT_EXECUTED")
+            and "spop_h1_observer_receipt" not in result)
+
+
 def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
-    if selection_profile(result) == SPOP_H1_SELECTION_PROFILE and (
-        result.get("status") == "PASS" or
-        (result.get("status") == "NOT_EXECUTED" and "spop_h1_observer_receipt" not in result)
-    ):
-        return ["named SPOP H1 observer cannot claim canonical PASS or omit its original receipt"]
+    if spop_h1_named_receipt_missing(result):
+        return ["named SPOP H1 result requires its original receipt"]
     reference = result.get("spop_h1_observer_receipt")
     sources = [payload for payload in source_payloads if "spop_h1_observer_receipt" in payload]
     if reference is None and not sources:
@@ -10667,8 +10826,9 @@ def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
     if errors:
         return errors
     if (len(sources) != 1 or len(source_payloads) != 1 or result.get("connector") != "haproxy"
-            or result.get("status") != "NOT_EXECUTED" or result.get("cases_passed") != 0):
-        return ["SPOP H1 observer transport has mixed, promoted or missing source identity"]
+            or (selection_profile(result) != SPOP_H1_SELECTION_PROFILE
+                and (result.get("status") != "NOT_EXECUTED" or result.get("cases_passed") != 0))):
+        return ["SPOP H1 observer transport has mixed, unselected or missing source identity"]
     try:
         require_spop_h1_transport_payload(sources[0])
         original = sources[0]["spop_h1_observer_receipt"]
@@ -10681,8 +10841,10 @@ def spop_h1_observer_retention_errors(run_dir, result, source_payloads):
             raise ValueError("retained SPOP H1 source differs from canonical result")
         from modsecurity_test_framework import haproxy_spop_h1_admission as observer
         from modsecurity_test_framework.connector_context import connector_root
-        observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
-                                               artifact_root=run_dir)
+        projection = observer.validate_transported_receipt(reference, parent=connector_root(), framework=FRAMEWORK_ROOT,
+                                                          artifact_root=run_dir)
+        if selection_profile(result) == SPOP_H1_SELECTION_PROFILE:
+            require_spop_h1_canonical_retention(run_dir, result, reference, projection, observer)
     except (OSError, ValueError, KeyError, TypeError) as error:
         errors.append("SPOP H1 observer retained proof: " + str(error))
     return errors

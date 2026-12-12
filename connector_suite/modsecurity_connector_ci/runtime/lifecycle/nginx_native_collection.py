@@ -108,9 +108,9 @@ def expected_invocations(bundle, wrapper, case, contract, event):
             raise ValueError('event parent receipt path is not closed')
         _sealed_leaf(bundle, wrapper['parent_receipt_path'], wrapper['parent_receipt_sha256'])
         return expected
-    leaves = {'native_h1_parser_rejection': SOURCE_RESULT, 'native_phase4_request': SOURCE_RESULT,
-              'request_sequence': 'sequence-source.json', 'common_mapper_input_fault': 'input-fault-source.json'}
-    return [('main', leaves[contract['operation']])]
+    return [(name, path) for name, path, _ in SOURCE.main_source_paths(
+        contract['operation'], wrapper['run_id']
+    )]
 
 
 def validate_invocations(bundle, invocations, expected):

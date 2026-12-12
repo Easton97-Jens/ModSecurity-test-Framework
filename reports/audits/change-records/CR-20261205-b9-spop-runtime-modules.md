@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261205-b9-spop-runtime-modules |
 | UTC date | 2026-12-05 |
-| Framework base revision | `8ecfbf2a29608c8d28cf772dcf42b103e36a91b3` |
+| Framework base revision | `cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2` |
 
 ## Motivation and problem statement
 
@@ -62,7 +62,8 @@ The change touches the SPOP runtime reader, the SPOP source contracts and harnes
 - `connector_suite/modsecurity_connector_tests/`:
   - `haproxy_spop_request_target_test.c`, `haproxy_spop_response_companion_lifetime_test.c`: include the unity header;
   - `test_haproxy_spop_runtime_source.py`: new tests for the module layout, the Makefile list, broken layouts, and definition lookups;
-  - 13 further SPOP contract tests: definition lookups and unity includes.
+  - 13 further SPOP contract tests: definition lookups and unity includes;
+  - `test_haproxy_htx_filter_security_contract` (new on `master` with #247): finds the native bridge helpers through `runtime_file_defining` instead of the part file `haproxy_spop_runtime_native_bridge.h`.
 - `connector_suite/config/testing/active-cases.json`: source digests refreshed with `update-inventory-bindings.py --apply`; activation unchanged.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`: regenerated.
 

@@ -43,6 +43,11 @@ CASE_RESULTS = MappingProxyType({
     "phase2_at_limit": "request_body_at_limit",
     "phase2_over_limit": "request_body_over_limit",
     "phase2_truncated": "request_body_process_partial",
+    "phase2_marker_split_across_chunks": "request_marker_split_across_chunks",
+    "deny_response_body_marker_403": "legacy_phase4_deny_before_commit",
+    "phase4_deny_before_commit": "deny_before_commit",
+    "phase4_deny_before_commit_if_supported": "deny_before_commit",
+    **{case_id: case_id for case_id in bundle.TRANSPORT_CASES},
 })
 bundle.require(set(CASE_RESULTS) == bundle.CASE_IDS, "closed native semantic contracts required")
 PHASES = MappingProxyType({1: "request_headers", 2: "request_body", 3: "response_headers", 4: "response_body", 5: "logging"})
@@ -310,6 +315,11 @@ def mapped_field(field, case_id, proof, selected):
         return _mapped_host_field(field, case_id, proof, selected)
     if field == "content_type_scope":
         return _mapped_content_type_scope(proof, selected)
+    if field == "marker_split_across_chunks" and case_id in bundle.P2_SPLIT_CASES:
+        appends = [event for event in selected if event["event"] == "request_body_append"]
+        bundle.require(len(appends) == 2, "two original target request-body append events required")
+        return [True], [event_origin(proof, event, proof["events"].index(event), "body_bytes_seen")
+                        for event in appends] + [receipt_origin(proof, "main", "split_marker")]
     if field in {"end_of_stream_evaluation", "body_started", "marker_split_across_chunks"}:
         return _mapped_streaming_boundary(field, proof, selected)
     if field == "body_limit_outcome":
@@ -331,7 +341,7 @@ def semantic_event(proof, result, expected):
         kind, phase, rule = "rule_match", "request_headers", "1100402"
     elif expected["phase"] == 5:
         kind, rule = "transaction_cleanup", ""
-    elif rule == "1100001":
+    elif rule == "1100001" or case_id in bundle.P2_SPLIT_CASES:
         kind = "engine_decision"
     elif rule == "1100301":
         kind = "phase4_intervention"
@@ -387,6 +397,54 @@ def _native_phase_scope(case_id, phase, proof, result, selected):
     return phase_scope
 
 
+def derive_transport_contract(result, proof, expected):
+    phase = expected["phase"]
+    if phase != 5:
+        bundle.require(proof["transport_phase"] == PHASES[phase], "measured transport phase differs from catalog")
+    bundle.require(expected.get("expected_rule_id") is None, "transport case requires a rule-independent contract")
+    selected = result["selected_native_events"]
+    indexed = [(index, event) for index, event in enumerate(proof["events"]) if event in selected]
+    # The original event stays unchanged. A measured host boundary is separate
+    # from the phase attached to a logging cleanup or preceding native append.
+    phase_candidates = [(index, event) for index, event in indexed if event["phase"] == PHASES[phase]]
+    cleanup = [(index, event) for index, event in indexed if event["event"] == "transaction_cleanup"]
+    bundle.require(len(cleanup) == 1, "one actual transport cleanup event required")
+    semantic_index, semantic = (phase_candidates or cleanup)[-1]
+    semantic_origin = event_origin(proof, semantic, semantic_index, "event")
+    mapped = deepcopy(proof["transport_fields"])
+    origins = deepcopy(proof["transport_origins"])
+    mapped["phase"] = [PHASES[phase]]
+    origins["phase"] = ([event_origin(proof, cleanup[0][1], cleanup[0][0], "phase")]
+                        if phase == 5 else deepcopy(origins["transport_result"]))
+    for field in ("rule_id", "event", "message_id", "requested_action", "actual_action"):
+        mapped[field] = [deepcopy(semantic[field])]
+        origins[field] = [event_origin(proof, semantic, semantic_index, field)]
+    for field in expected.get("expected_event_fields", []):
+        bundle.require(mapped.get(field) and origins.get(field), "required transport evidence missing: " + field)
+    event_origins = [event_origin(proof, event, index, "event") for index, event in indexed]
+    result.update(
+        semantic_native_event=deepcopy(semantic), semantic_native_event_origin=semantic_origin,
+        semantic_native_event_origins=[semantic_origin], observed_rule_ids=[],
+        mapped_evidence_fields=mapped, mapped_evidence_origins=origins, native_event_origins=event_origins,
+        native_cause=[{key: deepcopy(event[key]) for key in ("event", "phase", "transaction_id", "rule_id",
+                       "http_status", "visible_http_status", "actual_action", "transport_result") if key in event}
+                      for event in selected],
+        semanticValues={"phase": phase, "phase_scope": "host_observation", "expected_result": result["case_id"],
+                        "wire_status": result["actual_status"], "rule_ids": [],
+                        "host_status": proof["host_status"], "response_complete": proof["response_complete"],
+                        "transport_phase": proof["transport_phase"],
+                        "native_release_count": proof["native_release_count"]},
+        semantic_evidence_origins={
+            "expected_result": {"kind": "closed_verified_operation", "case_id": result["case_id"],
+                                "operation": result["operation"], "source_pointer": "/case_id",
+                                "retained_file_sha256": {path: seal["sha256"] for path, seal in proof["files"].items()}},
+            "phase": {"kind": "host_observation", "event_origins": origins["phase"]},
+            "rule_ids": [],
+        },
+    )
+    return result
+
+
 def derive_native_operation_contract(case, strict_reader_proof):
     """Return transparent actual facts, mappings and semantics; raise on gaps.
 
@@ -403,6 +461,8 @@ observed_event_fields. Native and downstream status retain different meanings.
         bundle.require(expected.get("expected_result") == CASE_RESULTS[case_id], "closed native result contract mismatch")
         status = expected.get("expected_status")
         bundle.require(status is None or type(status) is int and status == result["actual_status"], "explicit native/wire status expectation mismatch")
+        if case_id in bundle.TRANSPORT_CASES:
+            return derive_transport_contract(result, proof, expected)
         phase = expected["phase"]
         selected = result["selected_native_events"]
         _validate_p1_completion(selected)

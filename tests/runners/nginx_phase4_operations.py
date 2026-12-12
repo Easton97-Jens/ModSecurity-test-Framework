@@ -185,6 +185,43 @@ def _reject(events, artifacts):
     return committed
 
 
+def _precommit(receipt, artifacts, spec, events, body):
+    fixture = artifacts.get("local-response.bin")
+    _require(fixture == body, "retained local response differs from the closed fixture")
+    seal = hashlib.sha256(fixture).hexdigest()
+    _require(receipt["raw_sha256"].get("local-response.bin") == seal,
+             "retained local response fixture digest mismatch")
+    local = receipt.get("local_response")
+    _equal_fields(local, {"fixture_leaf": "local-response.bin", "fixture_sha256": seal,
+                          "marker_visible": False, "response_complete": True}, "local response")
+    leaf = local.get("projection_leaf")
+    _require(leaf == "__modsec_smoke_ready", "closed local projection leaf required")
+    location = f'location = {spec["request_path"]} {{'.encode()
+    projection = receipt.get("docroot_projection_root")
+    _require(isinstance(projection, str) and projection.startswith("/"),
+             "local projected response root required")
+    config = artifacts["nginx.conf"]
+    alias = f'alias "{projection}/{leaf}";'.encode()
+    _require(location in config and alias in config and b"proxy_pass" not in config,
+             "local static response must come from the sealed projection")
+    _wire(receipt, artifacts, 403, None)
+    _require(body not in artifacts[RESPONSE_BODY_LEAF], "original marker leaked into the denial response")
+    _require(re.search(rb"(?im)^Content-Length: [1-9]\d*\r$", artifacts["response.headers"]),
+             "complete denial response must retain a positive Content-Length")
+    interventions = [event for event in events if event["event"] == "phase4_intervention"]
+    _require(len(interventions) == 1, "one actual precommit P4 rule decision required")
+    _equal_fields(interventions[0], {
+        "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
+        "status": "blocked", "action": "deny", "requested_action": "deny", "actual_action": "deny",
+        "http_status": 403, "original_http_status": 200, "visible_http_status": 403,
+        "headers_sent": False, "response_committed": False, "response_started": False,
+        "connection_aborted": False, "eos_seen": True,
+    }, "native precommit rule decision")
+    completion = next(event for event in events if event["event"] == "phase4_completion")
+    _require(events.index(completion) < events.index(interventions[0]),
+             "precommit intervention must follow native P4 completion")
+
+
 def validate_phase4_operation(record_id, receipt, raw_artifacts):
     """Return errors; empty means this operation layer passed, never global PASS."""
     try:
@@ -208,6 +245,9 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
         if reject:
             committed = _reject(events, raw_artifacts)
             _wire(receipt, raw_artifacts, 200 if committed else 403, None, aborted=committed)
+        elif record_id in contracts.LOCAL_PRECOMMIT_IDS:
+            _complete(events, sizes, retained)
+            _precommit(receipt, raw_artifacts, spec, events, body)
         else:
             _wire(receipt, raw_artifacts, 200, body)
             _complete(events, sizes, retained)

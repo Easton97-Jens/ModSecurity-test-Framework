@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261205-b9-spop-runtime-modules |
 | UTC-Datum | 2026-12-05 |
-| Framework-Basisrevision | `8ecfbf2a29608c8d28cf772dcf42b103e36a91b3` |
+| Framework-Basisrevision | `cdb7c6bfc321d4f7cd2ae2cb350c696f10e2e6d2` |
 
 ## Motivation und Problemstellung
 
@@ -62,7 +62,8 @@ Die Änderung betrifft den Leser der SPOP-Runtime, die SPOP-Quellverträge und -
 - `connector_suite/modsecurity_connector_tests/`:
   - `haproxy_spop_request_target_test.c`, `haproxy_spop_response_companion_lifetime_test.c`: inkludieren den Unity-Header;
   - `test_haproxy_spop_runtime_source.py`: neue Tests für das Modullayout, die Makefile-Liste, kaputte Layouts und Definitionssuchen;
-  - 13 weitere SPOP-Vertragstests: Definitionssuchen und Unity-Includes.
+  - 13 weitere SPOP-Vertragstests: Definitionssuchen und Unity-Includes;
+  - `test_haproxy_htx_filter_security_contract` (neu auf `master` mit #247): findet die Hilfsfunktionen der nativen Brücke über `runtime_file_defining` statt über die Teildatei `haproxy_spop_runtime_native_bridge.h`.
 - `connector_suite/config/testing/active-cases.json`: Quell-Digests mit `update-inventory-bindings.py --apply` aktualisiert; Aktivierung unverändert.
 - `connector_suite/reports/testing/test-selection-archive.generated.json`: neu erzeugt.
 

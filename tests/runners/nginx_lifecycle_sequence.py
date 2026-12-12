@@ -26,7 +26,7 @@ SEQUENCES = {
     "keepalive_allow_deny_allow": (200, 403, 200),
     "early_mapping_failure_cleanup": (500,),
     "transaction_begin_failure_cleanup": (500,),
-    "phase4_strict_http1_client_abort": (200,),
+    "phase4_strict_http1_client_abort": (200, 200),
     "phase4_strict_host_survives": (200, 200),
     "phase4_strict_followup_request_succeeds": (200, 200),
     "keepalive_after_strict_new_connection": (200, 200),
@@ -537,6 +537,103 @@ def late_observation_errors(value, case_id):
         errors.append("write resume must preserve exact native single-pass body accounting")
     if not _same_process_roles(value.get("post_sequence_roles"), roles):
         errors.append("same live root master and nobody worker must survive the sequence")
+    if strict:
+        errors.extend(strict_followup_errors(value))
+    return errors
+
+
+def _strict_partial_body(response):
+    """Decode the captured prefix only; never pad or invent terminal bytes."""
+    headers, encoded = WIRE.response_headers(response)
+    length, transfer = headers.get(b"content-length"), headers.get(b"transfer-encoding")
+    if length is not None and transfer is not None:
+        raise ValueError("strict prefix must have unambiguous original framing")
+    if length is not None and re.fullmatch(rb"[0-9]{1,5}", length):
+        if not 0 < len(encoded) < int(length):
+            raise ValueError("strict original Content-Length response must be incomplete")
+        return encoded
+    if transfer is None or transfer.lower() != b"chunked":
+        raise ValueError("strict original response requires actual finite or chunked framing")
+    body, offset = bytearray(), 0
+    for _ in range(32):
+        if offset == len(encoded):
+            if body:
+                return bytes(body)
+            break
+        end = encoded.find(b"\r\n", offset)
+        if end < 0 or re.fullmatch(rb"[0-9A-Fa-f]{1,6}", encoded[offset:end]) is None:
+            break
+        size = int(encoded[offset:end], 16)
+        offset = end + 2
+        if not 0 < size <= 32768 or len(body) + size > 32768:
+            break
+        if encoded[offset + size:offset + size + 2] != b"\r\n":
+            break
+        body.extend(encoded[offset:offset + size])
+        offset += size + 2
+    raise ValueError("strict original prefix requires complete data chunks without a terminal chunk")
+
+
+def strict_followup_errors(value):
+    """Check two actual sockets and original captured responses after Strict abort."""
+    requests, accesses = value.get("requests"), value.get("native_access")
+    if not isinstance(requests, list) or not isinstance(accesses, list) or len(requests) != 2 or len(accesses) != 2:
+        return ["Strict abort requires an independent real follow-up request"]
+    if any(not isinstance(row, dict) for row in requests + accesses):
+        return ["Strict request and access observations must be objects"]
+    errors, ports, times = [], [], []
+    for index, (request, access) in enumerate(zip(requests, accesses)):
+        port = request.get("client_port")
+        if type(port) is not int or not 1 <= port <= 65535:
+            errors.append("Strict requests require actual bounded client ports")
+        else:
+            ports.append(port)
+        if access.get("remote_port") != port or access.get("pid") != value["roles"].get("worker_pid"):
+            errors.append("Strict sockets must bind the same live native worker and client ports")
+        start, end = request.get("start_ns"), request.get("end_ns")
+        if not all(positive_integer(number) and number <= 2**64 - 1 for number in (start, end)) or start >= end:
+            errors.append("Strict requests require actual ordered monotonic boundaries")
+        else:
+            times.append((start, end))
+        path = request.get("path")
+        if not isinstance(path, str) or re.fullmatch(r"/no-crs/sequence/[A-Za-z0-9_/-]{1,128}", path) is None:
+            errors.append("Strict wire requires its bounded actual request path")
+            continue
+        expected_request = f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode("ascii")
+        try:
+            actual_request = WIRE.capture_bytes(request.get("request_hex"), 8192)
+            response = WIRE.capture_bytes(request.get("response_hex"), 32768)
+            if actual_request != expected_request:
+                errors.append("Strict original request wire must bind its exact URI and fresh connection")
+            if index == 0:
+                prefix = _strict_partial_body(response)
+                headers, _ = WIRE.response_headers(response)
+                length = headers.get(b"content-length")
+                prefix_metadata = {"observed_status": 200, "http_version": 11,
+                    "framing": "content_length" if length is not None else "chunked",
+                    "declared_length": int(length) if length is not None else None,
+                    "bytes_received": len(prefix), "body_sha256": hashlib.sha256(prefix).hexdigest()}
+                errors.extend(_framing_client_metadata_errors(request, prefix_metadata))
+                if request.get("client_error") != "incomplete_read":
+                    errors.append("Strict original captured prefix must match its actual incomplete client read")
+            else:
+                parsed = WIRE.parse_http11_response(response)
+                errors.extend(_framing_client_metadata_errors(request, parsed))
+                if (parsed["body"] != b"owned-followup\n"
+                        or request.get("transport_result") != "completed" or request.get("client_error") is not None):
+                    errors.append("Strict follow-up requires a complete independently parsed HTTP 200 without client error")
+        except ValueError as exc:
+            errors.append(str(exc))
+    if len(ports) != 2 or len(set(ports)) != 2:
+        errors.append("Strict follow-up must use a distinct actual socket")
+    if len(times) != 2 or times[0][1] > times[1][0]:
+        errors.append("Strict follow-up must start after the aborted request finishes")
+    events = value.get("native_events")
+    cleanup = [row for row in events if isinstance(row, dict) and row.get("event") == "transaction_cleanup"] if isinstance(events, list) else []
+    if len(cleanup) != 2 or any(sum(row.get("transaction_id") == access.get("transaction_id")
+                                    and row.get("uri") == request.get("path") for row in cleanup) != 1
+                                for request, access in zip(requests, accesses)):
+        errors.append("Strict original and follow-up transactions require separate exact native cleanup")
     return errors
 
 
