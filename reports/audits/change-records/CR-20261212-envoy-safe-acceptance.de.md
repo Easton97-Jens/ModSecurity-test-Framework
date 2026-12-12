@@ -36,7 +36,7 @@ Katalog und Fixture, Envoy-Protokollzuordnung, kanonische Vollständigkeitsprüf
 
 ## Befehle und Ergebnisse
 
-Katalog und generiertes Inventar wurden geprüft. 35 fokussierte Unit-Tests bestanden.
+Katalog und generiertes Inventar wurden geprüft. 35 fokussierte Unit-Tests bestanden. Der kanonische Kandidatenlauf bestätigte 64 ausgeführte PASS-Ergebnisse. 16 ausgewählte Fälle blieben offen. Der native P4-Safe-Fall, 25 etablierte Protokollzeilen und der P2-Split wurden verifiziert. Die Vollständigkeitsprüfung endete mit Exit 1.
 
 ## Sicherheitsauswirkung
 

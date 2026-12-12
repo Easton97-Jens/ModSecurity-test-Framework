@@ -36,7 +36,7 @@ Catalog and fixture, Envoy protocol dispatcher, canonical final-run verifier, ve
 
 ## Commands and results
 
-The catalog and generated inventory were checked and 35 focused unit tests passed.
+The catalog and generated inventory were checked and 35 focused unit tests passed. The canonical candidate completed 64 live PASS results and left 16 chosen cases unexecuted. Live P4 Safe, the 25 established protocol rows, and the P2 split were verified. The strict check exited 1.
 
 ## Security impact
 
