@@ -9,7 +9,8 @@
 | Change-ID | 20261212-01-nginx-upstream-profile |
 | UTC-Datum | 2026-12-12 |
 | Framework-Basisrevision | 07e233d3a5ca555845e28dca8ef43596d1c8412a |
-| Issue oder Pull Request | An diesem lokalen Implementierungsstand existiert kein Pull Request. |
+| Issue oder Pull Request | [PR #281](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/281) |
+| Veröffentlichter Implementierungs-Head | c3c533d14e2e4931a6148b5f47cb28ef1389d454 |
 
 ## Motivation und Problemstellung
 
@@ -97,6 +98,8 @@ erhält native Testergebnisse und bewahrt Berichte auch bei Fehlern auf.
   `modsecurity_test_framework/upstream_nginx_inventory.py` und
   `modsecurity_test_framework/upstream_nginx_runtime.py`.
 - Fokussierte Upstream-Profiltests unter `tests/upstream_nginx/`.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`:
+  Aktualisierung durch den kanonischen Generator für die drei neuen Testquelldateien.
 - `Makefile`: eigenes Upstream-Profil-Testtarget und zusätzliches Lint-Gate.
 - `.github/actions/nginx-upstream/action.yml`.
 - `docs/nginx-upstream.md`, die deutsche Fassung und beide
@@ -107,7 +110,7 @@ erhält native Testergebnisse und bewahrt Berichte auch bei Fehlern auf.
 
 ## Befehle und Ergebnisse
 
-Soweit nicht ausdrücklich als ergänzend gekennzeichnet, verwendeten die
+Soweit nicht ausdrücklich als gehostet oder ergänzend gekennzeichnet, verwendeten die
 folgenden Prüfungen die isolierte Framework-Umgebung mit Python 3.12.16.
 Der abschließende fokussierte Testlauf des Koordinators bestand 60 von 60
 harmlosen oder simulierten Tests: 19 CLI-, 17 Inventar- und 24
@@ -120,6 +123,8 @@ des tatsächlichen NGINX-/ModSecurity-Fallkorpus.
 | `make test-upstream-nginx` in der isolierten Framework-Umgebung | 0 | Abschließendes Koordinatorergebnis nach der Prozessexit-Korrektur: 60/60 Tests in 0,508 Sekunden bestanden; 19 CLI-, 17 Inventar- und 24 Laufzeitadaptertests. Ausschließlich harmlose Fixtures und simuliertes Hostverhalten. |
 | Fokussierte Upstream-Profilsuite in der Primary-Laufzeit | 0 | Abschließendes ergänzendes Koordinatorergebnis: Dieselben 60/60 synthetischen/gemockten Tests bestanden in 1,067 Sekunden mit Python 3.12.16 und PyYAML 6.0.3. |
 | Inventar-Quellbindungsprüfung mit `--check` | 0 | `INVENTORY_BINDINGS_VERIFIED`; bestehende Bindungen bleiben gültig. |
+| Gehosteter Lint-[Lauf 49021513526](https://github.com/Easton97-Jens/ModSecurity-test-Framework/actions/runs/49021513526) am veröffentlichten Implementierungs-Head | Fehlgeschlagen | Die Inventarbindungen bestanden. Der Schritt `Verify Connector inventory bindings and archive` stoppte vor dem eigentlichen Lint, weil das Spezialistenarchiv von seinen Inventar-/Quellgenerator-Eingaben abwich. |
+| `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py`, anschließend `--check` | 0, 0 | Der kanonische Generator aktualisierte das Spezialistenarchiv. Die Prüfung bestätigte die Übereinstimmung mit dem aktuellen Inventar und den beibehaltenen Quelldefinitionen. Die Regeneration führte keine Host- oder Korpustests aus. |
 | `make test-makefile-contract` | 0 | 3/3 Makefile-Vertragstests bestanden. |
 | `ci/tools/generate-framework-contract-catalog.py --check` | Blockiert, dann 0 | In der isolierten Umgebung fehlte PyYAML; der Aufruf stoppte vor der Prüfung. Die ergänzende Prüfung in der Primary-Laufzeit mit Python 3.12.16 und PyYAML 6.0.3 bestand. |
 | `ci/checks/documentation/check-doc-links.py` | 0 | Dokumentationslinks gültig, einschließlich des neuen eingecheckten Anleitungspaars. |
@@ -138,6 +143,14 @@ Konfigurationsprüfungen. Zusätzlich gibt es 167 Pflichteinträge ohne
 ausführbare Upstream-Implementierung. Dies sind Auswahlzahlen und keine
 Zahlen ausgeführter oder bestandener Laufzeitfälle. Ein ungefilterter
 `all`-Lauf bleibt deshalb unvollständig.
+
+Die Archivkorrektur ergänzt `tests/upstream_nginx/test_cli.py` (19 Definitionen),
+`tests/upstream_nginx/test_inventory.py` (17) und
+`tests/upstream_nginx/test_runtime.py` (24). Die Quellenzahl steigt von 737 auf
+740 und `on_demand_definition_count` von 9662 auf 9722. Dies sind katalogisierte
+Definitionen; den Ausführungsnachweis liefern die getrennt ausgewiesenen
+fokussierten Testergebnisse oben. Die Korrektur verändert weder
+Testerwartungen noch Gates.
 
 ## Sicherheitsauswirkung
 
@@ -158,7 +171,8 @@ Statische Prüfungen und Selbsttests können diese Nachweise nicht liefern.
 
 ## Nicht ausgeführte Prüfungen
 
-Gehostete CI für den aktuellen Head, tatsächliche NGINX/libModSecurity-
+Die vollständige gehostete Validierung der Archivkorrektur steht nach dem
+dokumentierten Fehler vor dem Lint noch aus. Tatsächliche NGINX/libModSecurity-
 Ausführung und die nachgelagerte Integration ins Upstream-Repository wurden
 an diesem Stand nicht ausgeführt. Der nachgelagerte Workflow ist ein
 Consumer-Beispiel; diese Framework-eigene Änderung installiert ihn nicht im
@@ -181,10 +195,12 @@ einen ausgelieferten Framework-Commit zu wählen.
 
 ## Finaler Diff- und Review-Status
 
-Die Framework-eigenen Änderungen sind auf `codex/nginx-upstream-profile`
-vorbereitet. Action-/Dokumentationsdiff und Whitespace wurden geprüft; die
-fokussierten Implementierungstests bestanden. Dieser Record beschreibt den
-lokalen Validierungsstand vor einer entfernten Veröffentlichung. Gehostete
-CI und tatsächliche NGINX-Validierung stehen aus. An diesem Stand werden weder
-entfernte Veröffentlichung noch Merge, Parent-Gitlink-Update oder
-MRTS-Eingriff behauptet.
+Die Framework-eigene Implementierung wurde in PR #281 aus
+`codex/nginx-upstream-profile` mit dem oben erfassten Head veröffentlicht.
+Action-/Dokumentationsdiff und Whitespace wurden geprüft; die 60 fokussierten
+Implementierungstests bestanden. Der erste gehostete Lint-Lauf fand das
+veraltete generierte Spezialistenarchiv vor Beginn des eigentlichen Lints.
+Die kanonische Archivaktualisierung und dieser gepaarte Record sind als
+nachfolgende Korrektur vorbereitet. Die vollständige gehostete Validierung
+dieser Korrektur und die tatsächliche NGINX-Validierung stehen aus. Merge,
+Parent-Gitlink-Update und MRTS-Eingriff werden nicht behauptet.

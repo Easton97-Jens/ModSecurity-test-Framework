@@ -9,7 +9,8 @@
 | Change ID | 20261212-01-nginx-upstream-profile |
 | UTC date | 2026-12-12 |
 | Framework base revision | 07e233d3a5ca555845e28dca8ef43596d1c8412a |
-| Issue or pull request | No pull request at this local implementation checkpoint. |
+| Issue or pull request | [PR #281](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/281) |
+| Published implementation head | c3c533d14e2e4931a6148b5f47cb28ef1389d454 |
 
 ## Motivation and problem statement
 
@@ -88,6 +89,8 @@ reports after failures.
   `modsecurity_test_framework/upstream_nginx_inventory.py` and
   `modsecurity_test_framework/upstream_nginx_runtime.py`.
 - Focused upstream-profile tests under `tests/upstream_nginx/`.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`:
+  canonical generator refresh to include the three new test source files.
 - `Makefile`: dedicated upstream-profile test target and additive lint gate.
 - `.github/actions/nginx-upstream/action.yml`.
 - `docs/nginx-upstream.md`, its German counterpart and both documentation
@@ -98,8 +101,8 @@ reports after failures.
 
 ## Commands and results
 
-Unless explicitly marked supplemental, the following checks used the isolated
-Framework environment with Python 3.12.16. The coordinator's final focused
+Unless explicitly marked hosted or supplemental, the following checks used the
+isolated Framework environment with Python 3.12.16. The coordinator's final focused
 test run passed 60 of 60 harmless or simulated tests: 19 CLI, 17 inventory
 and 24 runtime-adapter tests. These self-tests and documentation checks do not
 claim the maintained Python 3.15.2 CI matrix or execution of the actual
@@ -110,6 +113,8 @@ NGINX/ModSecurity case corpus.
 | `make test-upstream-nginx` in the isolated Framework environment | 0 | Final coordinator result after the process-exit correction: 60/60 tests passed in 0.508 seconds; 19 CLI, 17 inventory and 24 runtime-adapter tests. Harmless fixtures and simulated host behavior only. |
 | Focused upstream-profile suite in the Primary runtime | 0 | Final supplemental coordinator result: the same 60/60 synthetic/mocked tests passed in 1.067 seconds with Python 3.12.16 and PyYAML 6.0.3. |
 | Inventory source-binding check with `--check` | 0 | `INVENTORY_BINDINGS_VERIFIED`; existing bindings remain valid. |
+| Hosted lint [run 49021513526](https://github.com/Easton97-Jens/ModSecurity-test-Framework/actions/runs/49021513526) at the published implementation head | Failed | Inventory bindings passed. The step `Verify Connector inventory bindings and archive` stopped before actual lint because the specialist archive differed from its inventory/source generator inputs. |
+| `connector_suite/modsecurity_connector_ci/tools/update-test-archive.py`, followed by `--check` | 0, 0 | The canonical generator refreshed the specialist archive. The check confirmed that it matches the current inventory and retained source definitions. No host or corpus tests were executed by this regeneration. |
 | `make test-makefile-contract` | 0 | 3/3 Makefile contract tests passed. |
 | `ci/tools/generate-framework-contract-catalog.py --check` | Blocked, then 0 | The isolated environment lacked PyYAML and stopped before the check. The supplemental check in the Primary runtime with Python 3.12.16 and PyYAML 6.0.3 passed. |
 | `ci/checks/documentation/check-doc-links.py` | 0 | Documentation links valid, including the new tracked guide pair. |
@@ -127,6 +132,13 @@ It classifies 148 entries as ready: 140 HTTP cases and eight configuration
 checks. There are also 167 required entries without an executable upstream
 implementation. These are selection counts, not executed or passed runtime
 case counts. Consequently, an unfiltered `all` run remains incomplete.
+
+The archive correction adds `tests/upstream_nginx/test_cli.py` (19 definitions),
+`tests/upstream_nginx/test_inventory.py` (17) and
+`tests/upstream_nginx/test_runtime.py` (24). Its source count changes from 737 to
+740, and `on_demand_definition_count` changes from 9662 to 9722. These are
+cataloged definitions; the separate focused test results above provide the
+execution evidence. The correction changes no test expectations or gates.
 
 ## Security impact
 
@@ -146,10 +158,11 @@ that evidence.
 
 ## Checks not run
 
-Current-head hosted CI, real NGINX/libModSecurity execution and downstream
-upstream-repository integration have not been run at this checkpoint. The
-downstream workflow is a consumer example; it is not installed into the
-upstream repository by this Framework-only change.
+Complete hosted validation of the archive correction remains outstanding
+after the recorded pre-lint failure. Real NGINX/libModSecurity execution and
+downstream upstream-repository integration have not been run at this
+checkpoint. The downstream workflow is a consumer example; it is not
+installed into the upstream repository by this Framework-only change.
 
 The repository-wide workflow check passed as a supplemental tool check using
 the available Primary runtime. The maintained Python 3.15.2 environment and
@@ -167,9 +180,11 @@ selected connector revision and choosing a delivered Framework commit.
 
 ## Final diff and review status
 
-The Framework-only changes are prepared on `codex/nginx-upstream-profile`.
-The action/documentation diff and whitespace were reviewed, and the focused
-implementation tests passed. This record describes the local validation
-checkpoint before remote publication. Hosted CI and real NGINX validation
-remain outstanding. No remote publication, merge, Parent gitlink update or
-MRTS change is claimed at this checkpoint.
+The Framework-only implementation was published in PR #281 from
+`codex/nginx-upstream-profile` at the head recorded above. The
+action/documentation diff and whitespace were reviewed, and the 60 focused
+implementation tests passed. The first hosted lint run exposed the stale
+generated specialist archive before actual lint began. The canonical archive
+refresh and this paired record update are prepared as a follow-up correction.
+Complete hosted validation of that correction and real NGINX validation
+remain outstanding. No merge, Parent gitlink update or MRTS change is claimed.
