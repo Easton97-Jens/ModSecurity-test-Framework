@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9359,
+  "on_demand_definition_count": 9360,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5818,6 +5818,7 @@
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_lock_reuse_control_does_not_retry_a_job_timeout_as_lock_contention",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_lock_reuse_control_retries_only_observed_lock_contention",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_explicit_cap_runs_all_planned_jobs_without_exceeding_the_cap",
+        "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_mrts_preparation_failure_blocks_before_host_dispatch",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_parallel_scheduler_refills_a_freed_slot_before_a_slow_sibling_exits",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_refill_barrier_rejects_missing_queued_start_and_cleans_activity",
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_default_cap_uses_the_detected_online_cpu_count",
@@ -5829,7 +5830,7 @@
         "modsecurity_connector_tests.test_full_matrix_parallel_scheduler.FullMatrixParallelSchedulerTest.test_invalid_parallel_cap_stops_before_any_make_invocation"
       ],
       "source": "tests/test_full_matrix_parallel_scheduler.py",
-      "source_sha256": "a402ad5ac9e534993ff509935f0eda33723d9a2ee14b987942b6542143ad085c"
+      "source_sha256": "0fc25b4df36dd33c8fc04fabfaecc96c8dddcd07c119e00fe048d2148e834046"
     },
     {
       "contains_selected_definitions": [],
