@@ -194,10 +194,25 @@ The portable task roots are `chat05-continuation-20261211/h2-integrated-htx-run-
 and `chat05-continuation-20261211/h2-integrated-spop-run-01`.
 The initial HTX attempt under the default sandbox stopped in host preflight
 before case execution; the authorized host-rights retry produced the PASS above.
-These later receipts qualify only their exact recorded source pair; the final
-Framework PR revision after master integration still needs fresh host proof.
+Those receipts qualify only their exact recorded source pair. After the
+Framework master merge and the three fixture-rule corrections, the candidate
+`6ba4e2c12d2a7b63ef6063686ecc2dd9c2c423fb` was rebuilt with Parent
+`f4650ba75be1a10ebed1a7555665fd0656e115a5`. Native HTX run
+`h2-fw6ba-htx-native-02` and SPOP+HTX run `h2-fw6ba-spop-native-02`
+each passed all twelve profile cases with zero case-level `NOT_EXECUTED`.
+Independent `--require-complete-profile` reopening passed with
+`evaluated=12` and `complete_profile=true` for both. The HTX receipt is
+`feb48e1f616b7ae21d9e48b8bfa1123b7832c38705552df8b2aa844898835a29`;
+the SPOP receipt is
+`ffdbe8f670e9ff7c66e2e4cfae7e1e93c7b7a45674faf48bc4bf694c87cf7189`.
+Both task roots live under `chat05-continuation-20261211/`. The first
+default-sandbox HTX attempt stopped at host preflight; the host-rights retry
+produced the recorded result. The first SPOP invocation stopped before
+cases because its external storage root was too narrow; the corrected
+invocation produced the recorded result. A later source head needs its own
+qualification.
 
-For both recorded source pairs, `catalog_promotion` remains
+For all three recorded source pairs, `catalog_promotion` remains
 `not_performed`; the SPOP report records `full_acceptance_campaign=NOT_RUN`.
 The historical 51 cases and full active matrix remain open.
 

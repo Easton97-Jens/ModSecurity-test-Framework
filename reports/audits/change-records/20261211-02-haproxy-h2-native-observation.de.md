@@ -214,11 +214,26 @@ Die portablen Task-Wurzeln sind
 `chat05-continuation-20261211/h2-integrated-spop-run-01`.
 Der erste HTX-Versuch in der Standardsandbox stoppte in der Host-Vorprüfung
 vor jeder Fallausführung; der autorisierte Lauf mit Hostrechten lieferte den
-oben genannten PASS. Diese späteren Receipts qualifizieren nur ihr exaktes
-Quellpaar; die endgültige Framework-PR-Revision nach der Master-Integration
-benötigt einen frischen Hostnachweis.
+oben genannten PASS. Diese Receipts qualifizieren nur ihr exaktes Quellpaar. Nach der
+Framework-Master-Integration und den drei Fixture-Regelkorrekturen wurde
+der Kandidat `6ba4e2c12d2a7b63ef6063686ecc2dd9c2c423fb` mit Parent
+`f4650ba75be1a10ebed1a7555665fd0656e115a5` neu gebaut. Der native
+HTX-Lauf `h2-fw6ba-htx-native-02` und der SPOP+HTX-Lauf
+`h2-fw6ba-spop-native-02` bestanden jeweils zwölf Profilfälle ohne
+fallbezogenes `NOT_EXECUTED`. Das unabhängige erneute Öffnen mit
+`--require-complete-profile` bestand für beide mit `evaluated=12` und
+`complete_profile=true`. Das HTX-Receipt lautet
+`feb48e1f616b7ae21d9e48b8bfa1123b7832c38705552df8b2aa844898835a29`,
+das SPOP-Receipt
+`ffdbe8f670e9ff7c66e2e4cfae7e1e93c7b7a45674faf48bc4bf694c87cf7189`.
+Beide Task-Wurzeln liegen unter `chat05-continuation-20261211/`. Der erste
+HTX-Versuch in der Standardsandbox stoppte in der Host-Vorprüfung; der
+Lauf mit Hostrechten lieferte das aufgezeichnete Ergebnis. Der erste
+SPOP-Aufruf stoppte vor den Fällen wegen einer zu engen externen
+Storage-Wurzel; der korrigierte Aufruf lieferte das Ergebnis. Ein späterer
+Quellstand benötigt einen eigenen Nachweis.
 
-Für beide aufgezeichneten Quellpaare bleibt `catalog_promotion`
+Für alle drei aufgezeichneten Quellpaare bleibt `catalog_promotion`
 `not_performed`; der SPOP-Bericht enthält
 `full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle und die
 vollständige aktive Matrix bleiben offen.
