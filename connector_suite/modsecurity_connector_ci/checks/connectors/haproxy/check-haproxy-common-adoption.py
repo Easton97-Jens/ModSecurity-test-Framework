@@ -191,10 +191,42 @@ native_p2_entry = (spop_function(native_p2_signature)
                    if uses_native_p2_writer and native_p2_signature in spop_checked else '')
 decision_log_producer = decision_log_observation or decision_log_entry
 decision_log_renderer = spop_function('void decision_log_render_metadata(')
-metadata_renderer_call = (
+legacy_metadata_renderer_call = (
     'decision_log_render_metadata(file, state, request, decision, '
     'modsecurity_processed, decision_text, phase4_disruptive'
     + (', request_body_event);' if uses_native_p2_writer else ');')
+)
+derived_metadata_renderer_call = (
+    'decision_log_render_metadata(file, state, request, decision, '
+    'modsecurity_processed, decision_text'
+    + (', request_body_event);' if uses_native_p2_writer else ');')
+)
+uses_derived_phase4_state = derived_metadata_renderer_call in normalized_c(decision_log_producer)
+metadata_renderer_call = (derived_metadata_renderer_call if uses_derived_phase4_state
+                          else legacy_metadata_renderer_call)
+expected_phase4_predicate = """int decision_log_phase4_disruptive(
+        const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed) {
+    return modsecurity_processed && request->http_metadata.is_response_body &&
+        decision->phase == 4 && decision->disruptive != 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+}"""
+phase4_predicate = ''
+if 'int decision_log_phase4_disruptive(' in spop_checked:
+    try:
+        phase4_predicate = spop_function('int decision_log_phase4_disruptive(')
+    except ValueError:
+        pass
+phase4_predicate_assignment = (
+    r'phase4_disruptive\s*=\s*decision_log_phase4_disruptive\(\s*'
+    r'request\s*,\s*decision\s*,\s*modsecurity_processed\s*\)\s*;'
+)
+derived_phase4_state_is_checked = (
+    normalized_c(phase4_predicate) == normalized_c(expected_phase4_predicate)
+    and re.search(r'(?m)^\s*' + phase4_predicate_assignment, decision_log_producer) is not None
+    and re.search(r'(?m)^\s*const\s+int\s+' + phase4_predicate_assignment,
+                  decision_log_renderer) is not None
 )
 common_event_call = (
     'event_serialized = phase4_common_event_write(file, request, decision, '
@@ -212,6 +244,8 @@ def check(cond,msg):
     ok = ok and cond
 check(metadata_renderer_call in decision_log_producer_flat,
       'HAProxy mandatory decision writer invokes the metadata renderer with current operation state')
+check(not uses_derived_phase4_state or derived_phase4_state_is_checked,
+      'HAProxy derived Phase4 state uses the complete native predicate in writer and renderer')
 if uses_native_p2_writer:
     expected_entry = """int decision_log_write(
         agent_state *state, const notify_request *request,

@@ -11,7 +11,38 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from connector_suite.modsecurity_connector_ci.runtime.lifecycle import envoy_protocol_cases
 from tests.runners import protocol_acceptance_contract as contract
+
+
+class EnvoyLegacyP4SafeTests(unittest.TestCase):
+    def test_retained_identity_requires_real_safe_late_intervention(self):
+        proof = {
+            "event": {"requested_action": "deny", "response_committed": True},
+            "native": [{
+                "event": "phase4_intervention", "rule_id": 1100301, "requested_action": "deny",
+                "actual_action": "log_only", "late_intervention_mode": "safe",
+                "response_committed": True,
+            }],
+            "facts": {"response_completed": True, "upstream_eos_observed": True},
+            "actual_status": 200,
+        }
+        envoy_protocol_cases.validate_safe_late_intervention(proof)
+        for group, change in (
+            ("event", {"response_committed": False}),
+            ("native", {"late_intervention_mode": "off"}),
+            ("native", {"actual_action": "stream_reset"}),
+            ("facts", {"response_completed": False}),
+            ("facts", {"upstream_eos_observed": False}),
+        ):
+            with self.subTest(group=group, change=change):
+                invalid = copy.deepcopy(proof)
+                if group == "native":
+                    invalid[group][0].update(change)
+                else:
+                    invalid[group].update(change)
+                with self.assertRaises(ValueError):
+                    envoy_protocol_cases.validate_safe_late_intervention(invalid)
 
 
 class ProtocolAcceptanceContractTests(unittest.TestCase):
