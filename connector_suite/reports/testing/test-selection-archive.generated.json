@@ -6925,7 +6925,7 @@
         "modsecurity_connector_tests.test_haproxy_spop_h1_observer.H1TerminalClientTests.test_explicit_reject_target_uses_the_same_observation_only_boundary"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_haproxy_spop_h1_observer.py",
-      "source_sha256": "042fa82cc408706b9cfc6afba35cd3ae483a3f71df18036ab30e943a975c6879"
+      "source_sha256": "c333475b00d2e48d470d5bb76e9ccef2247f09c5fd4a2dcad703921e91929a6d"
     },
     {
       "contains_selected_definitions": [],
