@@ -13,7 +13,8 @@ from unittest import mock
 
 HELPER_PATH = Path(os.environ["CONNECTOR_ROOT"]) / "ci/tools/submodule-document-projection.py"
 SPEC = importlib.util.spec_from_file_location("submodule_document_projection", HELPER_PATH)
-assert SPEC is not None and SPEC.loader is not None
+assert SPEC is not None
+assert SPEC.loader is not None
 HELPER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(HELPER)
 PARENT = "a" * 40

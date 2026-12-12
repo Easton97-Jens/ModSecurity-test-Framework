@@ -12161,7 +12161,7 @@
         "modsecurity_connector_tests.test_submodule_document_projection.ProjectionTests.test_uses_admitted_bytes_after_artifact_swap"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_submodule_document_projection.py",
-      "source_sha256": "4aaa47ae3bc0a35c102ca70492a7781ada4c09fbf9617bf33c7b1df7856394af"
+      "source_sha256": "7cb524b1ab5fa2c8fbdeafdc7dfb05a38481e7d887d1ee53e3567825d42568f0"
     },
     {
       "contains_selected_definitions": [],

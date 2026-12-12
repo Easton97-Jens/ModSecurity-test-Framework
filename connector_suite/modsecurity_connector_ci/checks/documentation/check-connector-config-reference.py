@@ -60,10 +60,11 @@ REQUIRED_INVENTORY_FIELDS = frozenset({
     "description",
 })
 
+PROJECTION_INVENTORY_PATH = "reports/connector-configuration-inventory.json"
 PROJECTION_PATHS = frozenset({
     "examples/apache/configuration-reference.md",
     "examples/apache/configuration-reference.de.md",
-    "reports/connector-configuration-inventory.json",
+    PROJECTION_INVENTORY_PATH,
 })
 PROJECTION_MAX_BYTES = 4 * 1024 * 1024
 
@@ -78,6 +79,31 @@ def require_projection_context(root: Path, projection_root: Path) -> None:
         or Path.cwd() != root
     ):
         raise ValueError("document projection requires the official validator namespace")
+
+
+def read_projection_file(path: Path, metadata: os.stat_result) -> str:
+    """Admit one bounded regular file without following a changed leaf."""
+    if (
+        not stat.S_ISREG(metadata.st_mode)
+        or metadata.st_nlink != 1
+        or metadata.st_mode & 0o111
+        or metadata.st_size > PROJECTION_MAX_BYTES
+    ):
+        raise ValueError("unsafe or unregistered document projection entry")
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(opened.st_mode)
+            or opened.st_nlink != 1
+            or opened.st_mode & 0o111
+            or (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino)
+        ):
+            raise ValueError("document projection entry changed during admission")
+        content = stream.read(PROJECTION_MAX_BYTES + 1)
+    if len(content) > PROJECTION_MAX_BYTES:
+        raise ValueError("document projection entry exceeds its size limit")
+    return content.decode("utf-8")
 
 
 def read_projection(projection_root: Path) -> dict[str, str]:
@@ -95,31 +121,12 @@ def read_projection(projection_root: Path) -> dict[str, str]:
         metadata = path.lstat()
         if stat.S_ISDIR(metadata.st_mode) and relative in expected_directories:
             continue
-        if (
-            relative not in PROJECTION_PATHS
-            or not stat.S_ISREG(metadata.st_mode)
-            or metadata.st_nlink != 1
-            or metadata.st_mode & 0o111
-            or metadata.st_size > PROJECTION_MAX_BYTES
-        ):
+        if relative not in PROJECTION_PATHS:
             raise ValueError("unsafe or unregistered document projection entry")
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(descriptor, "rb") as stream:
-            opened = os.fstat(stream.fileno())
-            if (
-                not stat.S_ISREG(opened.st_mode)
-                or opened.st_nlink != 1
-                or opened.st_mode & 0o111
-                or (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino)
-            ):
-                raise ValueError("document projection entry changed during admission")
-            content = stream.read(PROJECTION_MAX_BYTES + 1)
-        if len(content) > PROJECTION_MAX_BYTES:
-            raise ValueError("document projection entry exceeds its size limit")
-        files[relative] = content.decode("utf-8")
+        files[relative] = read_projection_file(path, metadata)
     if files.keys() != PROJECTION_PATHS:
         raise ValueError("document projection is incomplete")
-    inventory = json.loads(files["reports/connector-configuration-inventory.json"])
+    inventory = json.loads(files[PROJECTION_INVENTORY_PATH])
     if not isinstance(inventory, dict):
         raise ValueError("document projection inventory must be a JSON object")
     return files
@@ -357,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     expected_json = inventory_json(root)
-    actual_json = reference_text(root, "reports/connector-configuration-inventory.json", projected)
+    actual_json = reference_text(root, PROJECTION_INVENTORY_PATH, projected)
     errors = profile_layout_errors(root, projected)
     errors.extend(logical_connector_example_errors(root))
     errors.extend(german_translation_errors(inventory))
