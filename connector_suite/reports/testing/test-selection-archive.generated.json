@@ -14857,7 +14857,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_native_canonical_binding.NativeCanonicalBindingTests.test_authority_retention_preserves_original_bytes_and_independent_tuple"
       ],
       "source": "framework/tests/no_crs/test_nginx_native_canonical_binding.py",
-      "source_sha256": "3e30f13880562816ea8dea5d768f9706ca6f91cd6a2399b999b828d3230a696a"
+      "source_sha256": "7f557a90cbdb57707b6a4a29ce814a1e02446f231771195a1c8e352bf2afb322"
     },
     {
       "contains_selected_definitions": [],
