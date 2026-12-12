@@ -128,6 +128,9 @@ def admitted_directory(path: Path, label: str) -> Path:
 # Generated in the include projection: the SPOP runtime main file and modules.
 SPOP_RUNTIME_UNITY = "haproxy_spop_runtime_unity.h"
 
+# Generated in the include projection: the Common runtime main file and modules.
+COMMON_RUNTIME_UNITY = "msconnector_runtime_unity.h"
+
 
 def file_hash(path: Path) -> str:
     if any(component.is_symlink() for component in (path, *path.parents)):
