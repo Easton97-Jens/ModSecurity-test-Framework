@@ -46,6 +46,7 @@ sys.path.insert(0, str(FRAMEWORK_ROOT))
 
 from modsecurity_test_framework.result_identity import validate_request_observation  # noqa: E402
 from msconnector_models import STATUS_MODEL, operation_status  # noqa: E402
+from modsecurity_connector_ci.runtime.lifecycle import envoy_configtest_evidence  # noqa: E402
 from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import validate_hostruntime_source  # noqa: E402
 from synchronized_upstream import first_byte_evidence_errors  # noqa: E402
 from nginx_migration_config_contracts import nginx_migration_config_contracts  # noqa: E402
@@ -4691,8 +4692,13 @@ def config_invocation_contract_errors(case: Mapping[str, Any]) -> list[str]:
     if "config_invocations" not in case:
         return []
     invocations = case["config_invocations"]
-    if not isinstance(invocations, Mapping) or not invocations or set(invocations) != {"nginx"}:
-        return ["config_invocations must declare the supported nginx host contract"]
+    if not isinstance(invocations, Mapping) or set(invocations) not in ({"nginx"}, {"nginx", "envoy"}):
+        return ["config_invocations must declare supported host contracts"]
+    if "envoy" in invocations and (
+        case.get("case_id") != envoy_configtest_evidence.CASE_ID
+        or invocations["envoy"] != envoy_configtest_evidence.CONTRACT
+    ):
+        return ["invalid explicit Envoy configtest contract"]
     invocation = config_invocation_for_case(case, "nginx")
     expected = NGINX_CONFIGTEST_CONTRACTS.get(str(case.get("case_id")))
     # Closed realizations: never turn an arbitrary phase-0 case into a
@@ -4710,6 +4716,12 @@ def config_invocation_contract_errors(case: Mapping[str, Any]) -> list[str]:
     return []
 
 
+def configtest_receipt_schema(record: Mapping[str, Any]) -> str:
+    if envoy_configtest_evidence.matches(record):
+        return envoy_configtest_evidence.SCHEMA_FILE
+    return "configtest-receipt.schema.json"
+
+
 def configtest_receipt_errors(
     record: Mapping[str, Any], case: Mapping[str, Any],
     connector: str, integration_mode: str | None,
@@ -4721,11 +4733,22 @@ def configtest_receipt_errors(
     errors = config_invocation_contract_errors(case)
     if not isinstance(receipt, Mapping):
         return [*errors, "configuration receipt is missing or invalid"]
-    schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / "configtest-receipt.schema.json")
+    schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / configtest_receipt_schema(record))
     if not isinstance(schema, Mapping):
         return [*errors, "configuration receipt schema is missing"]
     errors.extend(json_schema_errors(receipt, schema, location="configuration receipt"))
     errors.extend(forbidden_payload_errors(receipt, "configuration receipt"))
+    if envoy_configtest_evidence.matches(record):
+        errors.extend(envoy_configtest_evidence.identity_errors(record, receipt, integration_mode))
+        if (record.get("phase") != 0 or record.get("actual_status") != 2
+                or record.get("expected_status") != 2
+                or record.get("observed_result") != invocation["expected_outcome"]):
+            errors.append("Envoy configuration receipt does not establish its exact rejection")
+        if (any(record.get(field) for field in ("observed_rule_ids", "transaction_ids",
+                                               "observed_event_fields", "event_metadata_verified"))
+                or any(record.get(field) is not None for field in PHASE4_SEMANTIC_FIELDS)):
+            errors.append("Envoy configuration receipt cannot claim HTTP, rule or event observations")
+        return errors
     errors.extend(configtest_receipt_identity_errors(record, case, connector, integration_mode, receipt, invocation))
     errors.extend(configtest_receipt_observation_errors(record, receipt, invocation))
     errors.extend(configtest_native_invocation_errors(record, receipt))
@@ -5187,6 +5210,8 @@ VALID_RULES_STARTUP_CAPTURES = {
 
 
 def configtest_artifacts_for_record(record: Mapping[str, Any]) -> dict[str, tuple[str, int]]:
+    if envoy_configtest_evidence.matches(record):
+        return dict(envoy_configtest_evidence.ARTIFACTS)
     if record.get("case_id") == "valid_rules_file":
         artifacts = {**CONFIGTEST_ARTIFACTS, **VALID_RULES_ARTIFACTS}
         receipt = record.get("configtest_receipt")
@@ -5388,7 +5413,7 @@ def configtest_file_observation(path: Path, limit: int) -> tuple[str, bytes]:
                 raise ContractError(f"configuration artifact exceeds bound: {path.name}")
             digest.update(chunk)
             if path.name in {NGINX_CONFIG_FILE_NAME, STDOUT_LOG_FILE_NAME, STDERR_LOG_FILE_NAME, *VALID_RULES_ARTIFACTS,
-                             *VALID_RULES_STARTUP_CAPTURES,
+                             *VALID_RULES_STARTUP_CAPTURES, *envoy_configtest_evidence.TEXT_ARTIFACTS,
                              "invalid-content-type-scope.txt", "wildcard-content-type-scope.txt"}:
                 capture.extend(chunk)
         return digest.hexdigest(), bytes(capture)
@@ -5538,7 +5563,10 @@ def validated_configtest_bundle(
     bundle = configtest_bundle_directory(record, authority, canonical=canonical)
     captures = configtest_bundle_captures(record, bundle)
     validate_configtest_path_fixture(record, bundle)
-    validate_configtest_bundle_template(record, bundle, captures, canonical=canonical)
+    if envoy_configtest_evidence.matches(record):
+        envoy_configtest_evidence.validate_captures(record["configtest_receipt"], bundle, captures, canonical=canonical)
+    else:
+        validate_configtest_bundle_template(record, bundle, captures, canonical=canonical)
     return bundle
 
 
@@ -5651,7 +5679,9 @@ def normalize_case_record(
         matching_event, rule_witness, observed_rule_ids, transaction_ids,
     )
     expected_fields = [str(item) for item in case.get("expected_event_fields", [])]
-    expected_status = optional_int(case.get("expected_status"))
+    expected_status = optional_int(
+        configuration["expected_exit_code"] if configuration is not None else case.get("expected_status")
+    )
     event_errors = (
         canonical_event_errors(
             matching_event,
@@ -9916,7 +9946,7 @@ def case_result_schema_errors(
         ), label))
         errors.extend(case_result_identity_errors(record, label, connector, seen))
         if "configtest_receipt" in record:
-            receipt_schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / "configtest-receipt.schema.json")
+            receipt_schema = load_json(FRAMEWORK_ROOT / NO_CRS_SCHEMA_DIRECTORY / configtest_receipt_schema(record))
             if isinstance(receipt_schema, Mapping):
                 errors.extend(json_schema_errors(record["configtest_receipt"], receipt_schema, location=label))
             else:

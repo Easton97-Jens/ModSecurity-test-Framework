@@ -66,5 +66,34 @@ class ConfigtestExitSchemaTests(unittest.TestCase):
                 self.assertTrue(self.schema_errors(receipt))
 
 
+class EnvoyConfigtestExitTests(unittest.TestCase):
+    def test_explicit_envoy_configuration_case_leaves_nginx_exit_one(self) -> None:
+        no_crs = receipt_tests.no_crs
+        case = next(case for case in no_crs.catalog_cases(no_crs.load_catalog())
+                    if case["case_id"] == "unsafe_event_path")
+        self.assertEqual(no_crs.config_invocation_contract_errors(case), [])
+        self.assertEqual(no_crs.config_invocation_for_case(case, "nginx")["expected_exit_code"], 1)
+        self.assertEqual(no_crs.config_invocation_for_case(case, "envoy")["expected_exit_code"], 2)
+
+    def test_rejection_proof_requires_safe_control_process_exit_and_closed_listener(self) -> None:
+        evidence = receipt_tests.no_crs.envoy_configtest_evidence
+        origin = Path("/unit/envoy-configtest")
+        port = 31001
+        safe, unsafe = evidence.commands(origin, port)
+        control = {"argv": safe, "exit": 0}
+        rejection = {"argv": unsafe, "exit": 2, "pid": 42, "probes": 3,
+                     "listening": False, "listener_released": True}
+        before = [1, 2, 0o40700]
+        process = {"control": control, "rejection": rejection,
+                   "directory_before": before, "directory_after": before}
+        evidence.validate_process(process, origin, port)
+        for override in ({"exit": 1}, {"exit": -9}, {"listening": True}, {"probes": 0},
+                         {"listener_released": False}, {"argv": safe}):
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                evidence.validate_process(process | {"rejection": rejection | override}, origin, port)
+        with self.assertRaises(ValueError):
+            evidence.validate_process(process | {"control": control | {"exit": 2}}, origin, port)
+
+
 if __name__ == "__main__":
     unittest.main()
