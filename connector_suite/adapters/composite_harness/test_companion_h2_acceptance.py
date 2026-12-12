@@ -16,6 +16,94 @@ from connector_suite.adapters.composite_harness import (
 
 
 class CompanionReaderTests(unittest.TestCase):
+    def test_selection_admits_only_supported_extra_case_for_traefik(self):
+        for adapter in harness.PROFILES:
+            harness.validate_selection(adapter, "phase4_off")
+            harness.validate_selection(adapter, "allow")
+        harness.validate_selection("envoy_ext_authz_h2", "phase2_allow")
+        for adapter, case in (
+            ("traefik_forwardauth_h2", "phase2_allow"),
+            ("traefik_forwardauth_h2", "unknown"),
+            ("unknown", "phase4_off"),
+        ):
+            with self.subTest(adapter=adapter, case=case), self.assertRaises(ValueError):
+                harness.validate_selection(adapter, case)
+
+    def test_traefik_off_execution_stays_closed_without_runtime_mode_evidence(self):
+        with self.assertRaisesRegex(ValueError, "independent parsed-runtime mode evidence"):
+            harness.validate_selection("traefik_forwardauth_h2", "phase4_off", execution=True)
+        harness.validate_selection("envoy_ext_authz_h2", "phase4_off", execution=True)
+        harness.validate_selection("traefik_forwardauth_h2", "allow", execution=True)
+
+    def test_traefik_off_cli_rejects_before_executable_or_host_admission(self):
+        selected = mock.Mock(adapter="traefik_forwardauth_h2", case="phase4_off")
+        with (
+            mock.patch.object(harness.argparse.ArgumentParser, "parse_args", return_value=selected),
+            mock.patch.object(harness, "validate_executable") as admission,
+            self.assertRaisesRegex(ValueError, "independent parsed-runtime mode evidence"),
+        ):
+            harness.parse_arguments()
+        admission.assert_not_called()
+
+    def synthetic_traefik_off(self):
+        """Model Off reader inputs; these are not an observed host acceptance."""
+        proof = self.metadata_with_synthetic_digests("allow")
+        adapter, case = "traefik_forwardauth_h2", "phase4_off"
+        proof.update(adapter=adapter, case=case)
+        wire = proof["wire"]
+        for request in wire["requests"]:
+            role = request["path"].rsplit("/", 1)[1]
+            request.update(path=f"/{case}/{role}", transaction_id=f"{adapter}-{case}-{role}")
+            binding = hashlib.sha256(("GET\x00" + request["path"]).encode()).hexdigest()
+            for row in proof["records"]:
+                if row["decision_id"] == proof["mapping"][role]:
+                    row.update(connector="traefik", request_path="traefik.forwardAuth",
+                               response_path="traefik.native_uds",
+                               transport="traefik_forwardauth_private_uds", request_sha256=binding)
+        proof["access"] = [
+            {"RequestPath": request["path"], "RequestProtocol": "HTTP/2.0",
+             "request_X-Acceptance-Id": request["transaction_id"], "RequestMethod": "GET",
+             "ClientAddr": "127.0.0.1:12345", "RequestCount": request["stream_id"],
+             "DownstreamStatus": 200}
+            for request in wire["requests"]
+        ]
+        for row in proof["upstream"]:
+            role = row["transaction_id"].rsplit("-", 1)[1]
+            row["transaction_id"] = f"{adapter}-{case}-{role}"
+        wire["body_bytes"]["3"] = 33
+        wire["body_sha256"]["3"] = hashlib.sha256(b"first\nno-crs-response-body-marker").hexdigest()
+        first = next(row for row in wire["frames"] if row.get("type") == 0 and row.get("stream_id") == 3)
+        wire["frames"].append({"type": "first_byte_before_eos", "peer_held": True,
+                               "target_eos_held": True, "monotonic_ns": first["monotonic_ns"] + 1})
+        return proof
+
+    def test_synthetic_traefik_off_enforces_entity_digests_and_no_late_action(self):
+        original = self.synthetic_traefik_off()
+        self.assertEqual(harness.validate_case(**original)["status"], "PASS")
+        for stream in ("1", "3", "5"):
+            proof = copy.deepcopy(original)
+            proof["wire"]["body_sha256"][stream] = "0" * 64
+            with self.subTest(stream=stream), self.assertRaisesRegex(ValueError, "entity digest mismatch"):
+                harness.validate_case(**proof)
+        for phase in ("host_action", "host_action_request"):
+            proof = copy.deepcopy(original)
+            row = copy.deepcopy(next(row for row in proof["records"] if row["phase"] == "P4"))
+            row.update(phase=phase, decision_id=proof["mapping"]["target"])
+            proof["records"].append(row)
+            with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, "late host action"):
+                harness.validate_case(**proof)
+
+    def test_synthetic_traefik_off_rejects_truncation_and_missing_eos(self):
+        for mutation in (
+            lambda proof: proof["wire"]["body_bytes"].update({"3": 6}),
+            lambda proof: proof["wire"]["terminal"]["3"].update(flags=0),
+            lambda proof: proof["wire"].pop("body_sha256"),
+        ):
+            proof = self.synthetic_traefik_off()
+            mutation(proof)
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                harness.validate_case(**proof)
+
     def test_executable_admission_rejects_path_search_and_nonexecutables(self):
         with tempfile.TemporaryDirectory() as temporary:
             executable = Path(temporary) / "host"
