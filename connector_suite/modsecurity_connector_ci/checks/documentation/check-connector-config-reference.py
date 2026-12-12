@@ -16,7 +16,9 @@ from modsecurity_test_framework.connector_context import load_source
 import argparse
 import importlib.util
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -57,6 +59,78 @@ REQUIRED_INVENTORY_FIELDS = frozenset({
     "deprecated",
     "description",
 })
+
+PROJECTION_PATHS = frozenset({
+    "examples/apache/configuration-reference.md",
+    "examples/apache/configuration-reference.de.md",
+    "reports/connector-configuration-inventory.json",
+})
+PROJECTION_MAX_BYTES = 4 * 1024 * 1024
+
+
+def require_projection_context(root: Path, projection_root: Path) -> None:
+    """Admit projection only inside the official read-only validator namespace."""
+    if (
+        root != Path("/source")
+        or projection_root != Path("/external/submodule-docs")
+        or os.environ.get("VALIDATOR_EXTERNAL_ROOT") != "/external"
+        or os.environ.get("GITHUB_WORKSPACE") != "/source"
+        or Path.cwd() != root
+    ):
+        raise ValueError("document projection requires the official validator namespace")
+
+
+def read_projection(projection_root: Path) -> dict[str, str]:
+    """Read only bounded regular data from the three registered output paths."""
+    if not projection_root.is_absolute() or any(
+        path.is_symlink() for path in (projection_root, *projection_root.parents)
+    ):
+        raise ValueError("unsafe document projection root")
+    if not projection_root.is_dir():
+        raise ValueError("missing document projection root")
+    expected_directories = {"examples", "examples/apache", "reports"}
+    files: dict[str, str] = {}
+    for path in projection_root.rglob("*"):
+        relative = path.relative_to(projection_root).as_posix()
+        metadata = path.lstat()
+        if stat.S_ISDIR(metadata.st_mode) and relative in expected_directories:
+            continue
+        if (
+            relative not in PROJECTION_PATHS
+            or not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_nlink != 1
+            or metadata.st_mode & 0o111
+            or metadata.st_size > PROJECTION_MAX_BYTES
+        ):
+            raise ValueError("unsafe or unregistered document projection entry")
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or opened.st_nlink != 1
+                or opened.st_mode & 0o111
+                or (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino)
+            ):
+                raise ValueError("document projection entry changed during admission")
+            content = stream.read(PROJECTION_MAX_BYTES + 1)
+        if len(content) > PROJECTION_MAX_BYTES:
+            raise ValueError("document projection entry exceeds its size limit")
+        files[relative] = content.decode("utf-8")
+    if files.keys() != PROJECTION_PATHS:
+        raise ValueError("document projection is incomplete")
+    inventory = json.loads(files["reports/connector-configuration-inventory.json"])
+    if not isinstance(inventory, dict):
+        raise ValueError("document projection inventory must be a JSON object")
+    return files
+
+
+def reference_text(root: Path, relative: str, projected: dict[str, str] | None) -> str | None:
+    if projected is not None and relative in PROJECTION_PATHS:
+        return projected[relative]
+    path = root / relative
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
 
 PROFILE_README = "README.md"
 DETECTION_ONLY_RULES = "rules/detection-only.conf"
@@ -115,23 +189,34 @@ def profile_readme_errors(root: Path) -> list[str]:
     return errors
 
 
-def profile_local_path_errors(root: Path) -> list[str]:
+def profile_local_path_errors(root: Path, projected: dict[str, str] | None = None) -> list[str]:
     errors: list[str] = []
     local_path = re.compile(r"/(?:root/(?:git|conecter)|srv/modsecurity-work)(?:/|\b)")
-    for path in (root / "examples").rglob("*"):
-        if path.is_file() and path.suffix in {".md", ".conf", ".cfg", ".yaml", ".in", ".json"}:
-            if local_path.search(path.read_text(encoding="utf-8", errors="replace")):
-                errors.append(f"{path.relative_to(root)}: contains a local development path")
+    relatives = {
+        path.relative_to(root).as_posix()
+        for path in (root / "examples").rglob("*")
+        if path.is_file() and path.suffix in {".md", ".conf", ".cfg", ".yaml", ".in", ".json"}
+    }
+    if projected is not None:
+        relatives.update(relative for relative in PROJECTION_PATHS if relative.startswith("examples/"))
+    for relative in sorted(relatives):
+        actual = (
+            projected[relative]
+            if projected is not None and relative in PROJECTION_PATHS
+            else (root / relative).read_text(encoding="utf-8", errors="replace")
+        )
+        if local_path.search(actual):
+            errors.append(f"{relative}: contains a local development path")
     return errors
 
 
-def profile_layout_errors(root: Path) -> list[str]:
+def profile_layout_errors(root: Path, projected: dict[str, str] | None = None) -> list[str]:
     """Check the committed off/safe/strict/detection/disabled examples."""
     return [
         *profile_file_errors(root),
         *profile_rule_errors(root),
         *profile_readme_errors(root),
-        *profile_local_path_errors(root),
+        *profile_local_path_errors(root, projected),
     ]
 
 
@@ -199,14 +284,15 @@ def rendered_reference_errors(
     root: Path,
     rendered: dict[Path, str],
     names_by_doc: dict[str, set[str]],
+    projected: dict[str, str] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     for path, expected in rendered.items():
         relative = path.relative_to(root).as_posix()
-        if not path.is_file():
+        actual = reference_text(root, relative, projected)
+        if actual is None:
             errors.append(f"{relative}: missing generated reference")
             continue
-        actual = path.read_text(encoding="utf-8")
         if actual != expected:
             errors.append(f"{relative}: generated content differs from source-backed renderer")
         if relative.endswith(".de.md"):
@@ -221,16 +307,16 @@ def rendered_reference_errors(
     return errors
 
 
-def language_parity_errors(root: Path) -> list[str]:
+def language_parity_errors(root: Path, projected: dict[str, str] | None = None) -> list[str]:
     errors: list[str] = []
     # Technical bilingual parity is checked on the rendered structured content:
     # every documented option section and all source-derived values are emitted
     # from the same inventory in both companions.
     for connector in CONNECTORS:
-        english = root / documented_path(connector, False)
-        german = root / documented_path(connector, True)
-        if english.is_file() and german.is_file():
-            if option_sections(english.read_text(encoding="utf-8")) != option_sections(german.read_text(encoding="utf-8")):
+        english = reference_text(root, documented_path(connector, False), projected)
+        german = reference_text(root, documented_path(connector, True), projected)
+        if english is not None and german is not None:
+            if option_sections(english) != option_sections(german):
                 errors.append(f"{connector}: English/German option-section parity differs")
     for connector, filename in (("common", "common-connector-configuration"), ("engine", "modsecurity-directives")):
         english = root / f"examples/common/{filename}.md"
@@ -256,9 +342,14 @@ def inventory_json_schema_errors(expected_json: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=ROOT)
+    parser.add_argument("--projection-root", type=Path, help="registered outputs from the isolated submodule validator")
     args = parser.parse_args(argv)
     root = args.repo_root.resolve()
     try:
+        projected = None
+        if args.projection_root is not None:
+            require_projection_context(root, args.projection_root)
+            projected = read_projection(args.projection_root)
         inventory = build_inventory(root)
         rendered = rendered_files(root)
     except (OSError, ValueError) as error:
@@ -266,16 +357,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     expected_json = inventory_json(root)
-    inventory_path = root / "reports/connector-configuration-inventory.json"
-    errors = profile_layout_errors(root)
+    actual_json = reference_text(root, "reports/connector-configuration-inventory.json", projected)
+    errors = profile_layout_errors(root, projected)
     errors.extend(logical_connector_example_errors(root))
     errors.extend(german_translation_errors(inventory))
     inventory_errors, names_by_doc = inventory_validation_errors(inventory)
     errors.extend(inventory_errors)
-    errors.extend(rendered_reference_errors(root, rendered, names_by_doc))
-    errors.extend(language_parity_errors(root))
+    errors.extend(rendered_reference_errors(root, rendered, names_by_doc, projected))
+    errors.extend(language_parity_errors(root, projected))
     errors.extend(inventory_json_schema_errors(expected_json))
-    if not inventory_path.is_file() or inventory_path.read_text(encoding="utf-8") != expected_json:
+    if actual_json != expected_json:
         errors.append("reports/connector-configuration-inventory.json is stale or missing")
     if errors:
         print("connector config reference: FAIL", file=sys.stderr)
