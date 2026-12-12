@@ -1,5 +1,6 @@
 """Guard operation-specific native results and every actual caller."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ from modsecurity_connector_tests.c_source_contract import function_definition, m
 
 
 ROOT = connector_root()
-COMMON_RUNTIME = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 HAPROXY = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text(encoding="utf-8")
 APACHE_FILTERS = (source_path('connectors/apache/src/msc_filters.c', root=ROOT)).read_text(encoding="utf-8")
 

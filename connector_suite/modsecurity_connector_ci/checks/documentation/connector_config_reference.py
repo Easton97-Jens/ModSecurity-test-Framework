@@ -9,6 +9,7 @@ kept separate and carry their checked-in example as the source anchor.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, RUNTIME, runtime_file_defining
 
 from collections import defaultdict
@@ -1196,9 +1197,10 @@ def assert_response_companion_constants(root: Path) -> None:
 
 
 def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
-    source = "common/runtime/msconnector_runtime.c"
     # This is a parser-branch extractor, not a scan of a documentation list.
-    keys = common_runtime_parser_keys(_read(root, source))
+    # The runtime is one file or a main file with modules; both expand to the
+    # same text, so the parser branches keep their original order.
+    keys = common_runtime_parser_keys(read_common_runtime(root))
     if COMMON_RESPONSE_COMPANION_KEYS <= set(keys):
         assert_response_companion_constants(root)
     profile_keys = common_runtime_profile_keys(root)
@@ -1208,7 +1210,7 @@ def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
     limits = common_runtime_limits(root)
     options = []
     for name in keys:
-        option = common_runtime_option(name, source)
+        option = common_runtime_option(name, "common/runtime/msconnector_runtime.c")
         if name in limits:
             cap = limits[name]
             # Keep the explicit unit/security wording from the shared

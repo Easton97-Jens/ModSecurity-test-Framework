@@ -174,7 +174,7 @@
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/envoy/write_report.py": {"modsecurity_test_framework.connector_context.load_tool": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/artifact.py": {"importlib.util": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/current_ledger.py": {"importlib.util": 1},
-  "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/diagnostic_configuration.py": {"importlib.util": 1, "sys": 1},
+  "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/diagnostic_configuration.py": {"sys": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/diagnostic_coverage.py": {"importlib.util": 1, "sys": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/diagnostic_extended_cases.py": {"sys": 1},
   "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/diagnostic_packets.py": {"importlib.util": 1, "sys": 1},

@@ -1,5 +1,6 @@
 """Inert metadata and retained-link boundary regressions; no compiler or host runs."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_source_names
 from modsecurity_test_framework.storage import storage_root
 import hashlib
 import importlib.util
@@ -50,7 +51,8 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
             argv += ['-I', str(source / relative)]
         argv += ['-DMSCONNECTOR_STOCK_SIDECAR_MAIN',
                  str(source / 'connectors/lighttpd/stock_sidecar/stock_sidecar.c'),
-                 str(source / 'common/runtime/msconnector_runtime.c'),
+                 *[str(source / 'common/runtime' / name)
+                   for name in runtime_source_names(source)],
                  str(source / 'connectors/profile_registry.c')]
         argv += [str(source / 'common/src' / path.name)
                  for path in sorted((source_path('common/src', root=ROOT)).glob('*.c'))]

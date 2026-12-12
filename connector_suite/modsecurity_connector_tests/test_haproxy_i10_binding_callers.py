@@ -2,6 +2,7 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 from modsecurity_test_framework.storage import storage_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_translation_units
 from pathlib import Path
 import os
 import re
@@ -128,7 +129,9 @@ int verify_native_request_body_fixture(void) {
                        if line.startswith("COMMON_SDK_SRCS :="))
             sources = [source_path('common/src', root=ROOT) / item.rsplit("/",1)[1] for item in sdk]
             if spop:
-                sources.extend([binding, source_path('common/runtime/msconnector_runtime.c', root=ROOT),
+                sources.extend([binding,
+                    *(runtime_translation_units(
+                        source_path('common/runtime/msconnector_runtime.c', root=ROOT))),
                     source_path('common/runtime/response_companion_transport.c', root=ROOT),
                     source_path('common/runtime/response_companion_client.c', root=ROOT),
                     source_path('connectors/haproxy/src/haproxy_spop_response_companion_backend.c', root=ROOT)])

@@ -1,6 +1,14 @@
 """Exercise real diagnostic preparation on private source copies, never a host."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import (
+    expand_runtime_text, runtime_part_paths, runtime_receipt_bytes)
+
+
+def digest_receipt(runtime):
+    """Receipt digest over every runtime part in part order."""
+    import hashlib
+    return hashlib.sha256(runtime_receipt_bytes(runtime)).hexdigest()
 
 import ast
 import hashlib
@@ -72,6 +80,12 @@ class OfflinePreparationTests(unittest.TestCase):
             destination = self.repository / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source_path(name, root=ROOT), destination)
+        # The runtime is one file or a main file plus modules; a faithful
+        # synthetic repository carries every runtime part.
+        for part in runtime_part_paths(source_path(RUNTIME, root=ROOT)):
+            destination = self.repository / part.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(part, destination)
         self.environment = mock.patch.dict(os.environ, {"I12_TEST_ROOT": str(self.external)})
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -107,7 +121,13 @@ class OfflinePreparationTests(unittest.TestCase):
         """Stand in only for source-export/observer compilation and its outputs."""
         source = args.output / "source"
         source.mkdir(mode=0o700)
-        for name in (MODULE, RUNTIME):
+        # The runtime is one file or a main file plus modules; a faithful
+        # materialization copies every runtime part with it.
+        for part in runtime_part_paths(source_path(RUNTIME, root=ROOT)):
+            destination = source / part.relative_to(ROOT)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(part, destination)
+        for name in (MODULE,):
             destination = source / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(args.repository / name, destination)
@@ -182,12 +202,13 @@ class OfflinePreparationTests(unittest.TestCase):
         faults = json.loads((output / "extended-fault-overlay.json").read_text())
         self.assertIs(faults["stripped_input_identity"], True)
         self.assertIs(faults["native_sdk_return_mutated"], False)
-        self.assertEqual(faults["fault_runtime_sha256"], digest(source / RUNTIME))
+        self.assertEqual(faults["fault_runtime_sha256"],
+                       digest_receipt(source / RUNTIME))
         for key, filename in (("sink_header_sha256", "patched_faults.h"),
                               ("budget_observer_sha256", "diagnostic_budget_observer.h"),
                               ("finish_observer_sha256", "diagnostic_finish_observer.h")):
             self.assertEqual(faults[key], digest(source / filename))
-        runtime = (source / RUNTIME).read_text()
+        runtime = expand_runtime_text(source / RUNTIME)
         self.assertIn('i12_diagnostic_boundary_result("request_headers", msc_process_request_headers(', runtime)
         self.assertIn('i12_diagnostic_boundary_result("logging", msc_process_logging(', runtime)
         self.assertIn("static int i12_diagnostic_finish_implementation(", runtime)
@@ -214,7 +235,8 @@ class OfflinePreparationTests(unittest.TestCase):
         self.assertEqual(preparation["pre_observation_materialized_module_sha256"], digest(ROOT / MODULE))
         self.assertEqual(preparation["source_variant_receipt_sha256"], digest(source / "i12-source-application-receipt.json"))
         self.assertEqual(preparation["stock_module_after_diagnostic_overlay_sha256"], digest(source / MODULE))
-        self.assertEqual(preparation["runtime_after_fault_overlay_sha256"], digest(source / RUNTIME))
+        self.assertEqual(preparation["runtime_after_fault_overlay_sha256"],
+                       digest_receipt(source / RUNTIME))
         self.assertEqual(preparation["diagnostic_overlay_sha256"], digest(source / "diagnostic_native_observer.h"))
         self.assertEqual(preparation["fault_overlay_sha256"], digest(source / "diagnostic_faults.h"))
         self.assertEqual(preparation["host_module_sha256"], digest(output / "artifacts/modules/mod_msconnector.so"))

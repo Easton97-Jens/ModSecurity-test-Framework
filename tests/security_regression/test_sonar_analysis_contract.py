@@ -488,7 +488,9 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             with patch.object(NATIVE.subprocess, "run", side_effect=compiler_witness) as compiler:
                 record, receipt = NATIVE.compile_unit(capture, base, source)
             compiler.assert_called_once()
-            runtime = capture.product / "common/runtime/msconnector_runtime.c"
+            # The probe includes the whole runtime through the projected
+            # unity header: main file and modules, in both source layouts.
+            runtime = capture.projection / "msconnector_runtime_unity.h"
             self.assertIn(f'-DRUNTIME_SOURCE="{runtime}"', record["arguments"])
             self.assertEqual(record["arguments"].count("-c"), 1)
             self.assertEqual(record["arguments"][record["arguments"].index("-c") + 1], str(source))

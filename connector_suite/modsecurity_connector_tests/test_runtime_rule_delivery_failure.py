@@ -1,6 +1,7 @@
 """Compile real Common pending rule delivery, terminal event and lifecycle code."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -18,7 +19,7 @@ from modsecurity_connector_tests.test_runtime_event_sink_failures import (
 )
 
 ROOT = connector_root()
-RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME = read_common_runtime(root=ROOT)
 MAIN = r'''
 int main(int argc, char **argv) {
     msconnector_runtime runtime = {0};
@@ -122,8 +123,9 @@ class RuntimeRuleDeliveryFailureTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="rule-delivery-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         cls.directory = Path(temporary.name)
-        source = RUNTIME.read_text()
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = RUNTIME
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         names = list(FUNCTIONS) + ["handle_decision", "msconnector_runtime_transaction_fail"]
         definitions = runtime_fixture_definitions(source, names)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)

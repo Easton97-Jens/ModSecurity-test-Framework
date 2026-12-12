@@ -128,6 +128,9 @@ def admitted_directory(path: Path, label: str) -> Path:
 # Generated in the include projection: the SPOP runtime main file and modules.
 SPOP_RUNTIME_UNITY = "haproxy_spop_runtime_unity.h"
 
+# Generated in the include projection: the Common runtime main file and modules.
+COMMON_RUNTIME_UNITY = "msconnector_runtime_unity.h"
+
 
 def file_hash(path: Path) -> str:
     if any(component.is_symlink() for component in (path, *path.parents)):
@@ -494,6 +497,9 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
         else:
             (capture.projection / name).symlink_to(capture.product / relative)
     runtime_hash = file_hash(capture.projection / "PRODUCT_RUNTIME")
+    # The Common runtime unity header: main file and modules, one unit.
+    (capture.projection / COMMON_RUNTIME_UNITY).write_text(
+        capture.recipes["common_runtime_unity_includes"](capture.product))
     generated = capture.recipes["materialize_host_includes"](
         (
             capture.product
@@ -503,6 +509,7 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     )
     generated["PRODUCT_RUNTIME"] = runtime_hash
     generated[SPOP_RUNTIME_UNITY] = file_hash(capture.projection / SPOP_RUNTIME_UNITY)
+    generated['msconnector_runtime_unity.h'] = file_hash(capture.projection / 'msconnector_runtime_unity.h')
     parts = capture.recipes["lighttpd_parts"](
         native=(
             capture.product / "connectors/lighttpd/module/mod_msconnector.c"
@@ -633,7 +640,9 @@ def compile_unit(
                 source == capture.suite
                 / "modsecurity_connector_tests/runtime_parallel_transactions_probe.c"
             ):
-                runtime = capture.product / "common/runtime/msconnector_runtime.c"
+                # The probe includes the whole runtime through the projected
+                # unity header: main file and modules, in both source layouts.
+                runtime = capture.projection / COMMON_RUNTIME_UNITY
                 arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
             arguments[:0] = parser_fuzz_defines(capture, source)
             if (

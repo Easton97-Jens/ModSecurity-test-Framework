@@ -1,5 +1,6 @@
 """Regression contracts for the bounded HAProxy SPOP peer runtime."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 from pathlib import Path
 
@@ -22,9 +23,7 @@ HARNESS = (source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=R
 COMMON_TRANSPORT = (
     source_path('common/runtime/response_companion_transport.c', root=ROOT)
 ).read_text(encoding="utf-8")
-COMMON_RUNTIME = (
-    source_path('common/runtime/msconnector_runtime.c', root=ROOT)
-).read_text(encoding="utf-8")
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 
 
 class HAProxySPOPPeerIsolationContractTests(unittest.TestCase):

@@ -5,6 +5,7 @@ cleanup boundaries, not physical HTTP reuse or native engine EOS behavior.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -169,8 +170,9 @@ class RuntimeTrustedProvenanceTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="trusted-provenance-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         directory = Path(temporary.name)
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = read_common_runtime(root=ROOT)
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         definitions = runtime_fixture_definitions(source, FUNCTIONS + EXTRA)
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)
         text = (INCLUDES + types + runtime_fixture_lock_macros(source) + declarations +

@@ -4,7 +4,8 @@ Production append, contract and event serialization are compiled. Only native
 append/logging/free callbacks are controlled; no live host or transport claim.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
 import os
@@ -115,8 +116,9 @@ class RuntimeBodyPhaseTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="i09-body-phase-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         cls.directory = Path(temporary.name)
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = read_common_runtime(root=ROOT)
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         names = tuple(dict.fromkeys((*FUNCTIONS, *EXTRA_FUNCTIONS)))
         definitions = [function_definition(source, name) for name in names]
         declarations = "\n".join(value[:value.index("{")] + ";" for value in definitions)

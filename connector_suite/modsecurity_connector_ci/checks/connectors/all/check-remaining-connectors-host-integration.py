@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that each remaining connector has a live host-to-Common path."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import sys
 
@@ -72,7 +73,7 @@ for connector, files in checks.items():
             if token not in content:
                 errors.append(f"{connector}: {relative} missing live-path token {token}")
 
-runtime = text("common/runtime/msconnector_runtime.c")
+runtime = read_common_runtime(root=ROOT)
 service = text("common/runtime/http_authorization_service.c")
 for token in (
     "msconnector_runtime_transaction_begin",

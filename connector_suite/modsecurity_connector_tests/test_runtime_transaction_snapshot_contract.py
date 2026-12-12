@@ -1,13 +1,14 @@
 """Static contract checks for the payload-free Common transaction snapshot."""
 from pathlib import Path
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import unittest
 
 
 ROOT = connector_root()
 HEADER = source_path('common/runtime/msconnector_runtime.h', root=ROOT)
-IMPLEMENTATION = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+IMPLEMENTATION = read_common_runtime(root=ROOT)
 
 
 class RuntimeTransactionSnapshotContractTest(unittest.TestCase):
@@ -23,7 +24,7 @@ class RuntimeTransactionSnapshotContractTest(unittest.TestCase):
         self.assertIn("msconnector_runtime_transaction_snapshot_get", source)
 
     def test_accessor_copies_only_bounded_members(self) -> None:
-        source = IMPLEMENTATION.read_text(encoding="utf-8")
+        source = IMPLEMENTATION
         start = source.index("int msconnector_runtime_transaction_snapshot_get")
         end = source.index("int msconnector_runtime_transaction_process_response", start)
         function = source[start:end]
@@ -34,7 +35,7 @@ class RuntimeTransactionSnapshotContractTest(unittest.TestCase):
         self.assertNotIn("body.data", function)
 
     def test_finalizer_captures_only_the_completed_cleanup_state(self) -> None:
-        source = IMPLEMENTATION.read_text(encoding="utf-8")
+        source = IMPLEMENTATION
         start = source.index("int msconnector_runtime_transaction_finalize_and_snapshot")
         end = source.index("int msconnector_runtime_transaction_process_response", start)
         function = source[start:end]

@@ -53,8 +53,10 @@ CLANG_BIN=$(command -v clang 2>/dev/null || true)
 [ -n "$CLANG_BIN" ] || blocked "missing clang with libFuzzer support"
 
 FUZZ_DIR="$TEST_ROOT/connector_suite/fuzz"
+# The Common runtime is one file or a main file plus its modules; the glob
+# covers exactly the translation units in both layouts.
 COMMON_SOURCES=""
-for source in "$REPO_ROOT/common/runtime/msconnector_runtime.c" "$REPO_ROOT"/common/src/*.c; do
+for source in "$REPO_ROOT"/common/runtime/msconnector_runtime*.c "$REPO_ROOT"/common/src/*.c; do
     COMMON_SOURCES="$COMMON_SOURCES $source"
 done
 

@@ -9,6 +9,7 @@ not establish a full live-host deployment acceptance result.
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import re
 import shutil
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = connector_root()
 AUTH = source_path('common/runtime/http_authorization_service.c', root=ROOT)
 SIDECAR = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)
-RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+RUNTIME = read_common_runtime(root=ROOT)
 
 
 def balanced_block(source: str, opening: int) -> str:
@@ -211,7 +212,7 @@ int main(void) {
 
 
     def test_response_companion_directory_chain_is_canonical_and_fail_closed(self) -> None:
-        source = RUNTIME.read_text(encoding="utf-8")
+        source = RUNTIME
         helper = function_body(
             source, "msconnector_runtime_private_directory_ancestors_are_safe"
         )

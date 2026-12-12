@@ -1,5 +1,7 @@
 """Executable Common runtime policy evidence using genuine libModSecurity."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_connector_ci.lib.common_runtime_source import (
+    runtime_file_containing, runtime_source_names)
 from modsecurity_test_framework.storage import storage_root
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,7 +45,7 @@ def native_compile_command(source, binary, *, extra_sources=(), extra_flags=()):
     return shlex.split(os.environ.get("CC", "cc")) + [
         "-std=c17", "-Wall", "-Wextra", "-Werror", "-I.", "-Icommon/include",
     ] + (["-I" + include] if include else []) + list(extra_flags) + [
-        source, "common/runtime/msconnector_runtime.c",
+        source, *runtime_source_names(ROOT),
     ] + list(extra_sources) + [str(p.relative_to(ROOT)) for p in sorted((source_path('common/src', root=ROOT)).glob("*.c"))] + [
         "connectors/profile_registry.c",
     ] + link + ["-pthread", "-o", str(binary)]
@@ -146,8 +148,10 @@ class EngineResponseLimits(unittest.TestCase):
         Omit only the actual expiry update in a compiled negative control;
         the physical query succeeds but the >5-second trusted claim must fail.
         """
-        source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text()
         anchor = "entry->expires_at_ms = entry->preclaim_deadline_ms;"
+        holder = runtime_file_containing(
+            source_path('common/runtime/msconnector_runtime.c', root=ROOT), anchor)
+        source = holder.read_text()
         self.assertEqual(source.count(anchor), 1)
         candidate = self.directory / "missing-preclaim-refresh.c"
         candidate.write_text(source.replace(anchor,
@@ -156,7 +160,7 @@ class EngineResponseLimits(unittest.TestCase):
         command = native_compile_command("tests/transaction_phase_runtime_companion_test.c", binary,
             extra_sources=["connectors/traefik/src/traefik_provenance.c"],
             extra_flags=["-Icommon/runtime"])
-        command[command.index("common/runtime/msconnector_runtime.c")] = str(candidate)
+        command[command.index(holder.relative_to(ROOT).as_posix())] = str(candidate)
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         with tempfile.TemporaryDirectory(dir=self.directory) as directory:
