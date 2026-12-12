@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9359,
+  "on_demand_definition_count": 9360,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15068,6 +15068,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_real_quic_header_metadata_excludes_payload_and_raw_connection_id",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_unsupported_reset_and_multiplex_operations_have_no_executor",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_reopen_detects_mutation_foreign_request_and_cleanup",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_access_ids_cannot_be_reused_across_cases_in_one_run",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_unknown_shell_protocol_is_rejected_before_host_dispatch",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_selected_cli_rejects_unsafe_or_duplicate_identities_before_sources",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_catalog_binding_rejects_changed_rule_or_protocol",
@@ -15085,7 +15086,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_allow_body_has_no_phase4_marker"
       ],
       "source": "framework/tests/no_crs/test_nginx_protocol_executor.py",
-      "source_sha256": "48f6f8bfea3d5200b0341f78eebd4927943b391e2cbec7431facbcd76a459517"
+      "source_sha256": "2c919aaff0e10aa534447443e906af8faa49faa407ec6e2f1d4ef334eb4de18d"
     },
     {
       "contains_selected_definitions": [],
