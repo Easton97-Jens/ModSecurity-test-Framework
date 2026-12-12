@@ -19,6 +19,12 @@ completeness, the actual host action or isolation of another stream. Native
 P2 evidence also needs a legitimate POST control with independently observed
 upstream body identity.
 
+A bounded investigation of three historical expected-403/observed-200 HAProxy
+fixtures found rule/fixture mismatches: the original request headers use Title-Case
+while their operators search lowercase names, and the malformed XML case tests a
+bare XML target instead of the parser-error flag. The diagnostic compared native
+ModSecurity, atomic Binding and HTX streaming Binding with identical inputs.
+
 ## Affected components and security boundaries
 
 The change affects the separate HTX and SPOP/HTX H2 adapters, their reusable
@@ -69,6 +75,12 @@ observer builder inserts logging immediately after the native EOS call and
 preserves following production statements; missing, changed and duplicate
 anchors fail its regression tests.
 
+The two affected REQUEST_HEADERS_NAMES fixtures now apply `t:lowercase` to
+the header-name value before matching. The malformed XML fixture checks
+`REQBODY_ERROR @eq 1` in phase 2, matching its parser-error intent. The
+existing rule IDs, expected 403 status and original request bytes remain.
+These changes affect Framework test definitions, not Parent runtime behavior.
+
 ## Changed files and tests
 
 Changes cover `haproxy_h2_acceptance.py`, `haproxy_spop_h2_acceptance.py`,
@@ -79,6 +91,12 @@ a generic teardown error only for the selected target together with independent
 client-RST or upstream-abort evidence. Negative tests mutate completeness,
 phase, owner claims, counter values, upstream body identity, OUTCOME ordering
 and contradictions, teardown causes, required case selection and builder anchors.
+
+The same Framework branch also changes three HAProxy case YAMLs:
+`duplicate_header_case_normalization_gap.yaml`,
+`v3_request_headers_names_lowercase_runtime_difference.yaml`, and
+`xml_request_body_malformed_connector_gap.yaml`. The generated test-selection
+archive was regenerated and checked; these three YAML edits did not change its output.
 
 ## Commands and results
 
@@ -115,6 +133,25 @@ An independent replay of the four formerly failing real cases and their
 negative controls passed 87/87 assertions. The replay covers P3, Safe,
 client cancellation and upstream reset; it is separate from the complete
 native profile runs below.
+
+A bounded external native differential at Parent `00ce6e8e` and Framework
+context `b24dbe79` compiled and ran 17 inputs through three API paths:
+51 executions, zero native-versus-Binding disagreement. Title-Case original
+header inputs allowed 200 until `t:lowercase` restored 403/P1; the original
+malformed XML input allowed 200 with bare `XML` and `XML:/*`, while
+`REQBODY_ERROR @eq 1` denied 403/P2. Four legitimate controls allowed 200.
+This task-only diagnostic is recorded in
+`chat05-continuation-20261211/historical12-native-probe/summary.json` and is
+not a canonical HAProxy host rerun. The
+[ModSecurity variable reference](https://modsecurity.org/docs/3-reference-manual/3-3-variables/#reqbody_error)
+documents the parser-error flag.
+
+After the merge of Framework master `791b980f`, the nine focused HAProxy
+H1/H2/checker modules passed 153/153 tests with Python 3.15.2 and a short
+external runtime path. The archive and inventory generator checks, staged
+diff check and `make check-documentation` passed. The two earlier aggregate
+unit invocations failed because their explicit runtime path/profile inputs
+were incomplete; they are not passing evidence.
 
 ## Security impact
 
@@ -175,7 +212,8 @@ path and Change Record checks passed with a populated Parent checkout.
 
 ## Checks not run
 
-CI for the final revision, SonarQubeCloud quality gate with zero new issues,
+Native HAProxy host reruns of the three corrected YAMLs, CI for the final
+revision, SonarQubeCloud quality gate with zero new issues,
 Parent gitlink/pin integration and PR delivery remain pending. Each recorded
 native profile receipt qualifies only its named exact Parent/Framework source
 pair. Every later PR head requires fresh host qualification and applicable
@@ -192,6 +230,6 @@ and admission paths.
 
 ## Final diff and review status
 
-This record covers the H2 candidate only. Main-agent review, current-revision
+This record covers the H2 candidate and three HAProxy fixture corrections. Main-agent review, current-revision
 gates and delivery remain pending. Logs, request/response payloads and secrets
 are retained outside this record.

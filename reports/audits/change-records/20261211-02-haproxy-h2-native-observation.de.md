@@ -20,6 +20,14 @@ Isolation eines anderen Streams. Der native P2-Nachweis benötigt außerdem
 einen legitimen POST-Kontrollfall mit unabhängig beobachteter
 Upstream-Bodyidentität.
 
+Eine begrenzte Untersuchung von drei historischen HAProxy-Fixtures mit
+erwartetem 403 und beobachtetem 200 fand Abweichungen zwischen Regel und
+Fixture: Die ursprünglichen Headernamen verwenden Großbuchstaben, während
+die Operatoren nach Kleinbuchstaben suchen. Der fehlerhafte XML-Fall prüft
+ein unqualifiziertes XML-Ziel statt des Parserfehler-Flags. Der Diagnoseversuch
+verglich native ModSecurity-API, atomares Binding und HTX-Streaming-Binding
+mit identischen Eingaben.
+
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
 Die Änderung betrifft die getrennten HTX- und SPOP/HTX-H2-Adapter, ihren
@@ -75,6 +83,13 @@ Logging direkt nach dem nativen EOS-Aufruf ein und erhält nachfolgende
 Produktionsanweisungen. Fehlende, geänderte und doppelte Anker lassen seine
 Regressionstests scheitern.
 
+Die beiden betroffenen `REQUEST_HEADERS_NAMES`-Fixtures wenden jetzt
+`t:lowercase` auf Headernamen an. Das fehlerhafte XML-Fixture prüft
+`REQBODY_ERROR @eq 1` in Phase 2 entsprechend seiner Parserfehler-Absicht.
+Die bestehenden Regel-IDs, der erwartete Status 403 und die ursprünglichen
+Request-Bytes bleiben erhalten. Die Änderungen betreffen
+Framework-Testdefinitionen, nicht das Parent-Laufzeitverhalten.
+
 ## Geänderte Dateien und Tests
 
 Die Änderung umfasst `haproxy_h2_acceptance.py`,
@@ -87,6 +102,12 @@ die ausgewählte Zielanfrage zusammen mit unabhängigen Client-RST- oder
 Upstream-Abbruchbelegen zu. Negativtests verändern Vollständigkeit, Phase,
 Owner-Claims, Zählerwerte, Upstream-Bodyidentität, OUTCOME-Reihenfolge und
 Widersprüche, Teardown-Ursachen, Pflichtfallauswahl und Builder-Anker.
+
+Derselbe Framework-Branch ändert zudem drei HAProxy-YAML-Fälle:
+`duplicate_header_case_normalization_gap.yaml`,
+`v3_request_headers_names_lowercase_runtime_difference.yaml` und
+`xml_request_body_malformed_connector_gap.yaml`. Das generierte
+Testauswahlarchiv wurde mit dem eingecheckten Generator erneut erzeugt und geprüft; die drei YAML-Änderungen änderten seine Ausgabe nicht.
 
 ## Befehle und Ergebnisse
 
@@ -125,6 +146,25 @@ Eine unabhängige Wiederprüfung der vier zuvor fehlgeschlagenen echten Fälle
 und ihrer Negativkontrollen bestand 87/87 Assertions. Sie umfasst P3, Safe,
 Clientabbruch und Upstream-Reset und ist von den nachfolgenden vollständigen
 nativen Profilläufen getrennt.
+
+Eine begrenzte externe native Gegenprobe bei Parent `00ce6e8e` und
+Framework-Kontext `b24dbe79` übersetzte und prüfte 17 Eingaben auf drei
+API-Pfaden: 51 Ausführungen ohne Abweichung zwischen nativer API und Binding.
+Die ursprünglichen Header mit Großbuchstaben ergaben 200; `t:lowercase`
+erreichte 403/P1. Der ursprüngliche fehlerhafte XML-Body ergab mit bloßem
+`XML` und `XML:/*` 200; `REQBODY_ERROR @eq 1` erreichte 403/P2. Vier
+legitime Kontrollen ergaben 200. Die taskgebundene Diagnose liegt unter
+`chat05-continuation-20261211/historical12-native-probe/summary.json` und
+ersetzt keinen kanonischen HAProxy-Hostlauf. Die
+[ModSecurity-Variablenreferenz](https://modsecurity.org/docs/3-reference-manual/3-3-variables/#reqbody_error)
+beschreibt das Parserfehler-Flag.
+
+Nach Integration des Framework-Masters `791b980f` bestanden neun gezielte
+HAProxy-H1/H2/Checker-Module 153/153 Tests mit Python 3.15.2 und einem kurzen
+externen Laufzeitpfad. Archiv- und Inventargenerator-Prüfungen, staged Diff
+und `make check-documentation` bestanden. Zwei frühere Gesamttestaufrufe
+brachen wegen unvollständiger externer Laufzeitpfad-/Profileingaben ab und
+sind kein PASS-Nachweis.
 
 ## Sicherheitsauswirkung
 
@@ -195,7 +235,8 @@ bestückten Parent-Checkout.
 
 ## Nicht ausgeführte Prüfungen
 
-CI für die endgültige Revision, SonarQubeCloud Quality Gate mit null neuen
+Native HAProxy-Hostläufe für die drei korrigierten YAMLs, CI für die
+endgültige Revision, SonarQubeCloud Quality Gate mit null neuen
 Issues, Parent-Gitlink-/Pin-Integration und PR-Auslieferung bleiben offen.
 Jedes aufgezeichnete native Profil-Receipt qualifiziert nur sein jeweils
 genanntes exaktes Parent-/Framework-Quellpaar. Jeder spätere PR-Stand benötigt
@@ -212,6 +253,6 @@ vollständige aktive Kampagne verlangen eigene Ausführungs- und Zulassungspfade
 
 ## Finaler Diff- und Review-Status
 
-Dieser Nachweis betrifft nur den H2-Kandidaten. Hauptagentenreview,
+Dieser Nachweis betrifft den H2-Kandidaten und drei HAProxy-Fixture-Korrekturen. Hauptagentenreview,
 Prüfungen der aktuellen Revision und Auslieferung bleiben offen. Logs,
 Anfrage-/Antwortnutzlasten und Secrets verbleiben außerhalb dieses Nachweises.
