@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9639,
+  "on_demand_definition_count": 9640,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3667,6 +3667,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_upstream_writer_preserves_consumed_post_entity",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_distinct_header_and_uri_rules_and_allowed_post",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_allowed_controls_reject_disruptive_rules",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_limit_rules_and_native_engine_provenance",
@@ -3687,7 +3688,7 @@
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_same_final_peer_data_frame_can_supply_first_byte_and_completion"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
-      "source_sha256": "c957f8f0e29e784f019103807664d4d07c613982535ee5aa98edfba11e1ee2a0"
+      "source_sha256": "37cc2374de54077d5c1e01c74c20b2afd9306afd04f7ce9c3d1650b82233269a"
     },
     {
       "contains_selected_definitions": [],
