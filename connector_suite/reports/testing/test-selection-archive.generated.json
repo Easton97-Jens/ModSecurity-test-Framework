@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "50755e8128ba5460812a231d441430a812e206f706a7e98f171183abbadc9c50",
+  "inventory_sha256": "772cc80c765bd7a473754d5b3bce0525bb136df368cb3c52272d166d558a37da",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9352,
+  "on_demand_definition_count": 9354,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15238,6 +15238,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/no_crs/test_protocol_acceptance_contract.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.EnvoyLegacyP4SafeTests.test_retained_identity_requires_real_safe_late_intervention",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_registry_is_separate_and_strict_requires_server_reset",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_all_preparation_cases_accept_consistent_evidence",
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_corrupted_independent_witnesses_are_rejected",
@@ -15260,7 +15261,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_protocol_acceptance_contract.ProtocolAcceptanceContractTests.test_unknown_case_and_cross_run_never_pass"
       ],
       "source": "framework/tests/no_crs/test_protocol_acceptance_contract.py",
-      "source_sha256": "aa422a04dc44e54f2492699fe3668213fcb80a300e8cf47806d16a06b3a44008"
+      "source_sha256": "9b0d7e10cfc5ec31234d5a84a10ef4c89a758f3d811d3e030240e90e61621f7f"
     },
     {
       "contains_selected_definitions": [],
@@ -15280,6 +15281,7 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_published_output_schemas_admit_exact_named_traefik_profiles",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_named_traefik_blocked_finalize_preserves_output_schema_validity",
+        "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_envoy_full_lifecycle_requires_an_exact_live_pass_matrix",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_out_of_scope_not_executed_does_not_block_selected_pass",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_selected_missing_evidence_still_blocks_pass",
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_legacy_unscoped_aggregation_keeps_pass_precedence",
@@ -15291,7 +15293,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_selected_scope_status.SelectedScopeStatusTest.test_post_init_plan_tamper_is_rejected_by_finalize_and_status_validator"
       ],
       "source": "framework/tests/no_crs/test_selected_scope_status.py",
-      "source_sha256": "47dd5e93139c5849efa7792b93f117e9980f277c80310acd0c82564ae5a271fb"
+      "source_sha256": "b31852acadce5c7a4c44665cc4a903366b5d5305460ec611305b6993204c42cd"
     },
     {
       "contains_selected_definitions": [],

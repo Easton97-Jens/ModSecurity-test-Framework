@@ -1214,7 +1214,7 @@ def validate_catalog(catalog: Mapping[str, Any]) -> list[str]:
             {"end_of_stream_evaluation", "body_started"},
         ),
         "phase4_deny_after_commit_log_only_minimal": (
-            "late_intervention_log_only_minimal", 4,
+            "late_intervention_log_only_safe", 4,
             {"late_intervention", "late_intervention_log_only", "late_intervention_status_metadata", "event_jsonl"},
             {"late_intervention", "late_intervention_mode", "actual_action", "connection_aborted"},
         ),
@@ -11185,6 +11185,35 @@ def validation_run_errors(
     return errors
 
 
+def envoy_full_lifecycle_acceptance_errors(run_dir: Path) -> list[str]:
+    """Require a completed native PASS for each ID in the fixed Envoy catalog."""
+    expected = load_json(
+        FRAMEWORK_ROOT / "tests/cases/no-crs-baseline/envoy-full-lifecycle-v1.json"
+    )
+    plan = load_json(run_dir / PLAN_FILE_NAME)
+    result = load_json(run_dir / RESULT_FILE_NAME)
+    records = read_jsonl(run_dir / CASE_RESULTS_FILE_NAME)
+    if (result.get("connector"), result.get("artifact_profile"), result.get("host_profile")) != (
+            "envoy", FULL_LIFECYCLE_ARTIFACT_PROFILE, "ext_proc"):
+        return ["Envoy acceptance requires a full_lifecycle ext_proc run"]
+    required = set(expected)
+    selected = [case["case_id"] for case in plan["cases"] if case["selection_status"] == "SELECTED"]
+    if len(expected) != 80 or len(required) != 80 or sorted(selected) != sorted(required):
+        return ["Envoy acceptance selection differs from the 80 required case IDs"]
+    selected_rows = [record for record in records if record["case_id"] in required]
+    if sorted(row["case_id"] for row in selected_rows) != sorted(required):
+        return ["Envoy acceptance requires exactly one result per selected ID"]
+    incomplete = sorted(
+        row["case_id"] for row in selected_rows
+        if row.get("status") != "PASS" or row.get("live_executed") is not True
+    )
+    if incomplete:
+        return ["Envoy acceptance incomplete: " + ", ".join(incomplete)]
+    if result.get("status") != "PASS":
+        return ["Envoy acceptance requires a canonical PASS"]
+    return []
+
+
 def validate_command(args: argparse.Namespace) -> int:
     checks = tuple(VALID_CHECKS) if args.check == "all" else (args.check,)
     evidence_root = Path(args.evidence_root)
@@ -11199,6 +11228,8 @@ def validate_command(args: argparse.Namespace) -> int:
             connector, run_dir, connector_root, args.capabilities, checks,
             check_current_provenance, current_connector_commit, current_framework_commit,
         ))
+        if args.require_envoy_full_lifecycle_pass:
+            errors.extend(envoy_full_lifecycle_acceptance_errors(run_dir))
     if errors:
         for error in errors:
             print(f"no-crs-evidence: {error}", file=sys.stderr)
@@ -11623,6 +11654,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate_parser.add_argument("--capabilities")
     validate_parser.add_argument("--connector-root")
     validate_parser.add_argument("--check", required=True, choices=("all", *VALID_CHECKS))
+    validate_parser.add_argument("--require-envoy-full-lifecycle-pass", action="store_true")
     validate_parser.set_defaults(func=validate_command)
 
     summary_parser = subparsers.add_parser("summarize", help="generate a result-only six-connector summary")
