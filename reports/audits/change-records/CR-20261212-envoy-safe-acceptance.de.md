@@ -28,7 +28,7 @@ Eine Ablehnung ungültiger Konfiguration belegt den positiven Eingriff nach dem 
 
 ## Implementierungsentscheidung
 
-Die historische ID führt den nativen H2-Safe-Test aus. Common-Entscheidung, Eingriff, Clientstream, Upstream-EOS und Cleanup werden aus demselben Lauf erneut geprüft.
+Die historische ID führt den nativen H2-Safe-Test aus. Common-Entscheidung, Eingriff, Clientstream, Upstream-EOS und Cleanup werden aus demselben Lauf erneut geprüft. Die H2-spezifische Fixture-Prüfung sitzt in der H2-Belegöffnung.
 
 ## Geänderte Dateien und Tests
 

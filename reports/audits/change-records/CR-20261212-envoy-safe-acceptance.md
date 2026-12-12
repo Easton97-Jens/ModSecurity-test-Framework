@@ -28,7 +28,7 @@ An invalid-mode configuration test alone cannot establish the positive post-comm
 
 ## Implementation decision
 
-Schedule the native H2 Safe exchange for the retained ID. Reopen Common decision, intervention, client stream, upstream EOS, and cleanup from the same run.
+Schedule the native H2 Safe exchange for the retained ID. Reopen Common decision, intervention, client stream, upstream EOS, and cleanup from the same run. The H2-specific fixture validation stays with the H2 bundle opener.
 
 ## Changed files and tests
 

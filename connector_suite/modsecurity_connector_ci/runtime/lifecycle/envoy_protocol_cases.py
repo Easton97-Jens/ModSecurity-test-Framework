@@ -90,25 +90,33 @@ def validate_phase2_bundle(root, request, run_id, parent_revision, framework_rev
     )
 
 
+def open_h2_bundle(root, case_id, request, run_id, parent_revision, framework_revision, expected_sha256):
+    from connector_suite.adapters.envoy.harness.envoy_h2_lifecycle_evidence import validate_bundle as validate_h2
+
+    native_case, rule_id, phase, result = H2_CASES[case_id]
+    if case_id == LEGACY_P4_SAFE_CASE:
+        if request != {
+            "fixture": "full-lifecycle/phase4_late_intervention.yaml",
+            "late_intervention_mode": "safe",
+        }:
+            raise ValueError("legacy P4 identity requires the current Safe fixture")
+    elif request.get("protocol_profile") != "h2":
+        raise ValueError("Envoy H2 bundle requires the catalog's H2 protocol contract")
+    proof = validate_h2(
+        root, case=native_case, parent_revision=parent_revision, framework_revision=framework_revision,
+        expected_sha256=expected_sha256, run_id=run_id,
+    )
+    return proof, rule_id, phase, result
+
+
 def open_transport_bundle(root, case, run_id, parent_revision, framework_revision, expected_sha256):
     case_id = case["case_id"]
     request = case["request"]
     if case_id in H2_CASES:
-        from connector_suite.adapters.envoy.harness.envoy_h2_lifecycle_evidence import validate_bundle as validate_h2
-
-        native_case, rule_id, phase, result = H2_CASES[case_id]
-        if case_id == LEGACY_P4_SAFE_CASE:
-            if request != {
-                "fixture": "full-lifecycle/phase4_late_intervention.yaml",
-                "late_intervention_mode": "safe",
-            }:
-                raise ValueError("legacy P4 identity requires the current Safe fixture")
-        elif request.get("protocol_profile") != "h2":
-            raise ValueError("Envoy H2 bundle requires the catalog's H2 protocol contract")
-        proof = validate_h2(root, case=native_case, parent_revision=parent_revision,
-                            framework_revision=framework_revision, expected_sha256=expected_sha256,
-                            run_id=run_id)
-    elif case_id in H1_CASES:
+        return open_h2_bundle(
+            root, case_id, request, run_id, parent_revision, framework_revision, expected_sha256,
+        )
+    if case_id in H1_CASES:
         from connector_suite.adapters.envoy.harness.envoy_h1_strict_lifecycle import validate_bundle as validate_h1
 
         rule_id, phase, result = 1100301, 4, H1_CASES[case_id]
