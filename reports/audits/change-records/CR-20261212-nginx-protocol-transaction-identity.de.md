@@ -38,7 +38,7 @@ Der Treiber erzeugt die fallbezogene ID. Der Protokollleser prüft die vollstän
 
 ## Befehle und Ergebnisse
 
-Die gezielten Runner- und Transport-Hardening-Tests decken die Änderung und die bestehenden Evidenzverträge ab.
+Die fokussierten Suiten bestanden 63 Tests. Der H2-Allow-Nachweis prüft für jede Anfrage den originalen P4-Abschluss und genau ein terminales reguläres Cleanup. Der Transportprüfer bindet dieselben Transaktionen an kanonische Lebenszyklusereignisse und das Zählerinventar. Der Vorbereitungsrunner übernimmt die Fall-ID in die Konfiguration.
 
 ## Sicherheitsauswirkung
 

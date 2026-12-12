@@ -207,8 +207,41 @@ def intervention_matches(row, phase, request_path):
     return False
 
 
+def h2_allow_lifecycle(native, transactions, request_path, run_id, case_id):
+    """Bind both TLS-H2 requests to originals with an action and regular cleanup."""
+    require(all(row.get("transport_case_id") == case_id and row.get("run_id") == run_id
+                and row.get("connector") == "nginx" and row.get("integration_mode") == MODE
+                and row.get("transaction_id") in transactions for row in native),
+            "native H2 lifecycle contains a foreign event")
+    target = None
+    for transaction, path in zip(transactions, ("/no-crs/protocol/allow", request_path), strict=True):
+        rows = [row for row in native if row["transaction_id"] == transaction]
+        headers = original_allow(rows, transaction, path, run_id, case_id)
+        completions = [row for row in rows if row.get("event") == "phase4_completion"]
+        cleanups = [row for row in rows if row.get("event") == "transaction_cleanup"]
+        require(len(headers) == len(completions) == len(cleanups) == 1,
+                "native H2 lifecycle requires one headers event, response completion and cleanup per transaction")
+        completion, cleanup = completions[0], cleanups[0]
+        require(rows.index(headers[0]) < rows.index(completion) < rows.index(cleanup) == len(rows) - 1,
+                "native H2 lifecycle events are out of order or cleanup is not terminal")
+        require(completion.get("phase") == "response_body" and completion.get("uri") == path
+                and completion.get("actual_action") == "allow" and completion.get("requested_action") == "allow"
+                and completion.get("status") == "ok" and completion.get("eos_seen") is True
+                and completion.get("response_committed") is True,
+                "native H2 response completion does not prove the actual allow action")
+        require(cleanup.get("phase") == "logging" and cleanup.get("cleanup_reason") == "normal"
+                and cleanup.get("status") == "ok" and cleanup.get("actual_action") == "allow",
+                "native H2 transaction did not complete with regular allow cleanup")
+        require(all(row.get("actual_action") in (None, "", "allow", "pass") for row in rows),
+                "native H2 lifecycle contains a contradictory action")
+        target = completion
+    return [target]
+
+
 def native_semantic_witness(native, transactions, observed, case_id, run_id):
     """Use original same-transaction events without synthesizing native fields."""
+    if case_id == "transport_http2_if_supported":
+        return h2_allow_lifecycle(native, transactions, observed.get("request_path"), run_id, case_id)
     _, phase, _, rule = CASES[case_id]
     require(original_allow(native, transactions[0], "/no-crs/protocol/allow", run_id, case_id),
             "actual allow request lacks original native P1 completion")

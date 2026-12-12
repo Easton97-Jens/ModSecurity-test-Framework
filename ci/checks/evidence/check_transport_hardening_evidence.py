@@ -1130,6 +1130,63 @@ def _native_sequence_readback(
     return remaining, native_ids, errors
 
 
+def _uses_native_h2_allow_receipt(record: Mapping[str, Any]) -> bool:
+    return (record.get("connector") == "nginx" and record.get("case_id") == "transport_http2_if_supported"
+            and "protocol_bundle" in record)
+
+
+def _native_h2_allow_errors(
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    record: Mapping[str, Any],
+    case: Mapping[str, Any],
+    events: Sequence[Mapping[str, Any]],
+    counters: Mapping[str, Any] | None,
+    transaction_counts: Mapping[str, Any] | None,
+) -> list[str]:
+    """Independently bind the sealed H2 allow action and lifecycle to its counters."""
+    case_id = str(record["case_id"])
+    errors = _record_run_context_errors(record, manifest)
+    try:
+        proof = no_crs.verified_protocol_record_proof(record, case, "nginx", run_dir)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return errors + [f"{case_id}: native H2 transport readback failed: {exc}"]
+    target = proof["matching_events"][0]
+    if (record.get("actual_action") != target.get("actual_action") or record.get("actual_action") != "allow"
+            or record.get("requested_action") != target.get("requested_action")):
+        errors.append(f"{case_id}: action differs from original native response completion")
+    transactions = proof["transaction_ids"]
+    if (record.get("transaction_ids") != transactions or len(transactions) != 2
+            or len(set(transactions)) != 2):
+        errors.append(f"{case_id}: transaction IDs differ from original native H2 access records")
+    scoped = [event for event in events if event.get("transport_case_id") == case_id
+              or event.get("transaction_id") in transactions]
+    for event in scoped:
+        errors.extend(_event_run_context_errors(case_id, event, manifest))
+        if event.get("transport_case_id") != case_id or event.get("transaction_id") not in transactions:
+            errors.append(f"{case_id}: canonical lifecycle includes a foreign case or transaction")
+    for transaction in transactions:
+        rows = [event for event in scoped if event.get("transaction_id") == transaction]
+        completions = [event for event in rows if event.get("event") == "phase4_completion"]
+        cleanups = [event for event in rows if event.get("event") == "transaction_cleanup"]
+        if (len(completions) != 1 or completions[0].get("eos_seen") is not True
+                or completions[0].get("response_committed") is not True
+                or completions[0].get("actual_action") not in (None, "allow")
+                or len(cleanups) != 1 or rows[-1] != cleanups[0] or cleanups[0].get("cleanup_reason") != "normal"):
+            errors.append(f"{case_id}: canonical completion or cleanup differs for transaction {transaction}")
+    if counters is None or transaction_counts is None:
+        return errors + [f"{case_id}: native H2 action requires transaction and lifecycle counter inventories"]
+    count_ids, count_errors = _transaction_count_ids(transaction_counts)
+    errors.extend(count_errors)
+    if not set(transactions) <= count_ids:
+        errors.append(f"{case_id}: H2 transactions are absent from aggregate transaction counts")
+    for field in ("transactions_started", "transactions_finished", "transactions_destroyed",
+                  "response_body_finishes", "cleanup_normal"):
+        if _counter_value(counters, field) < len(transactions):
+            errors.append(f"{case_id}: lifecycle_counters.{field} is below native H2 lifecycle accounting")
+    return errors
+
+
 def _native_sidecar_claim_errors(
     native_ids: set[str], observations: Mapping[str, Any] | None,
     lifecycle: Mapping[str, Any] | None,
@@ -1172,10 +1229,16 @@ def transport_hardening_errors(run_dir: Path) -> list[str]:
     native_ids.update(sequence_ids)
     errors.extend(sequence_errors)
 
+    native_h2 = [(record, case) for record, case in passes if _uses_native_h2_allow_receipt(record)]
+    passes = [(record, case) for record, case in passes if not _uses_native_h2_allow_receipt(record)]
     observations, lifecycle, barrier_events, counters, transaction_counts, inventory_errors = _inventory_errors(
         run_dir, manifest, required=bool(passes)
     )
     errors.extend(inventory_errors)
+    for record, case in native_h2:
+        native_ids.add(str(record["case_id"]))
+        errors.extend(_native_h2_allow_errors(run_dir, manifest, record, case or {}, events, counters,
+                                              transaction_counts))
     errors.extend(_native_sidecar_claim_errors(native_ids, observations, lifecycle))
     # With no event/sidecar transport PASS, supplied sidecars are diagnostic only.  We
     # still validate their schemas, local lifecycle cardinality, duplicate

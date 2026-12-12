@@ -82,7 +82,17 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                           headers_sent=True, late_intervention=True, late_intervention_mode="safe", connection_aborted=False)
         if rule is None:
             native = dict(allow, transaction_id=transactions[1], uri=rows[1]["uri"])
-        raws["native-events.jsonl"] = b"\n".join(json.dumps(row).encode() for row in (allow, native)) + b"\n"
+        native_rows = [allow, native]
+        if case == "transport_http2_if_supported":
+            native_rows = []
+            for headers in (allow, native):
+                headers.update(run_id=run, transport_case_id=case)
+                completion = dict(headers, event="phase4_completion", phase="response_body",
+                                  actual_action="allow", eos_seen=True, response_committed=True)
+                cleanup = dict(headers, event="transaction_cleanup", phase="logging", cleanup_reason="normal",
+                               actual_action="allow")
+                native_rows.extend((headers, completion, cleanup))
+        raws["native-events.jsonl"] = b"\n".join(json.dumps(row).encode() for row in native_rows) + b"\n"
         receipt = {"case_id": case, "run_id": run, "integration_mode": protocol.MODE,
                    **dict.fromkeys(("parent_sha", "framework_sha", "mrts_sha"), "a" * 40),
                    **dict.fromkeys(("binary_sha256", "module_sha256"), "b" * 64),
@@ -182,6 +192,20 @@ class NginxProtocolExecutorTest(unittest.TestCase):
             changed["expected_rule_id"] = 999
             with self.assertRaises(ValueError):
                 protocol.invocation(changed)
+
+    def test_acceptance_configuration_passes_case_identity_to_shared_driver(self):
+        from modsecurity_test_framework.connector_context import load_source
+
+        framework = Path(__file__).resolve().parents[2]
+        runner = load_source(framework / "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py")
+        for profile in ("h2", "h2c", "h3"):
+            with self.subTest(profile=profile):
+                case_id = f"{profile}_preparation"
+                config = runner.configuration(Path("/owned"), 18001, 18002, profile, "test-run", case_id, "strict")
+                transaction = f"test-run-{case_id}-$connection-$connection_requests"
+                self.assertIn(f'"transaction_id":"{transaction}"', config)
+                self.assertIn(f'modsecurity_transaction_id "{transaction}";', config)
+                self.assertIn("modsecurity_phase4_mode strict;", config)
 
     def test_executor_forces_protocol_and_rejects_successful_http1_transfer(self):
         from modsecurity_test_framework.connector_context import load_source
@@ -289,6 +313,26 @@ class NginxProtocolExecutorTest(unittest.TestCase):
         receipt["sha256"]["native-events.jsonl"] = protocol.digest(raw)
         (root / "receipt.json").write_text(json.dumps(receipt))
 
+    def test_h2_allow_requires_original_action_and_exact_regular_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case, run, receipt = self.fixture(root, "transport_http2_if_supported")
+            native = [json.loads(line) for line in (root / "native-events.jsonl").read_bytes().splitlines()]
+            proof = protocol.validate_bundle(root, case_id=case, run_id=run)
+            self.assertEqual(proof["matching_events"], [native[4]])
+            for rows, reason in (
+                (native[:4] + native[5:], "one headers event, response completion and cleanup"),
+                (native + [native[-1]], "one headers event, response completion and cleanup"),
+                (native[:4] + [dict(native[4], actual_action="deny")] + native[5:], "actual allow action"),
+                (native[:-1] + [dict(native[-1], cleanup_reason="cancelled")], "regular allow cleanup"),
+                (native[:-2] + [native[-1], native[-2]], "cleanup is not terminal"),
+                (native[:-1] + [dict(native[-1], transport_case_id="foreign")], "foreign event"),
+            ):
+                with self.subTest(reason=reason):
+                    self.reseal_native(root, receipt, rows)
+                    with self.assertRaisesRegex(ValueError, reason):
+                        protocol.validate_bundle(root, case_id=case, run_id=run)
+
     def test_h3_backend_without_client_alpn_requires_independent_server_alpn(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -370,7 +414,9 @@ class NginxProtocolExecutorTest(unittest.TestCase):
                 case, run, receipt = self.fixture(root, case)
                 protocol.validate_bundle(root, case_id=case, run_id=run)
                 self.reseal_native(root, receipt, [])
-                with self.assertRaisesRegex(ValueError, "allow request lacks original native"):
+                expected = ("one headers event, response completion and cleanup"
+                            if case == "transport_http2_if_supported" else "allow request lacks original native")
+                with self.assertRaisesRegex(ValueError, expected):
                     protocol.validate_bundle(root, case_id=case, run_id=run)
 
     def test_phase3_native_intervention_uses_same_transaction_uri_witness(self):

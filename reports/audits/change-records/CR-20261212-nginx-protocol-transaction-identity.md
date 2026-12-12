@@ -38,7 +38,7 @@ The driver generates the case-qualified ID. The protocol reader checks the full 
 
 ## Commands and results
 
-The focused executor and transport-hardening test modules cover the change and exercise the existing evidence contracts.
+The focused suites passed 63 tests. The H2 allow proof independently checks the original P4 completion and one terminal normal cleanup for each request. The transport checker binds those same two transactions to canonical lifecycle events and the run counter inventory. The preparation driver preserves the case ID when generating its configuration.
 
 ## Security impact
 

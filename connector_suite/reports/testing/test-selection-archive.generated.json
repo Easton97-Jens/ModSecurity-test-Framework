@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9360,
+  "on_demand_definition_count": 9364,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15072,10 +15072,12 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_unknown_shell_protocol_is_rejected_before_host_dispatch",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_selected_cli_rejects_unsafe_or_duplicate_identities_before_sources",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_catalog_binding_rejects_changed_rule_or_protocol",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_acceptance_configuration_passes_case_identity_to_shared_driver",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_executor_forces_protocol_and_rejects_successful_http1_transfer",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_canonical_roundtrip_keeps_host_facts_separate_and_reopens_bytes",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_canonical_retention_copies_original_bytes_and_pins_exact_pair",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_deprecated_alias_preserves_own_allow_bundle_without_borrowing_deny",
+        "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_h2_allow_requires_original_action_and_exact_regular_cleanup",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_h3_backend_without_client_alpn_requires_independent_server_alpn",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_h3_missing_or_contradictory_server_or_client_alpn_fails",
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_native_allow_cannot_prove_phase1_phase2_or_phase3_deny",
@@ -15086,7 +15088,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_nginx_protocol_executor.NginxProtocolExecutorTest.test_allow_body_has_no_phase4_marker"
       ],
       "source": "framework/tests/no_crs/test_nginx_protocol_executor.py",
-      "source_sha256": "2c919aaff0e10aa534447443e906af8faa49faa407ec6e2f1d4ef334eb4de18d"
+      "source_sha256": "3218b827d0f3365b762e432c5a96ad1c02df073f09700cdba5f9292cd68f4f40"
     },
     {
       "contains_selected_definitions": [],
@@ -15332,6 +15334,8 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_rejects_unbound_stream_reset",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_event_error_groups_preserve_canonical_order",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.TransportHardeningEvidenceTest.test_invalid_required_counter_still_short_circuits_bound_checks",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeH2AllowReadbackTest.test_native_allow_action_and_counters_are_bound",
+        "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeH2AllowReadbackTest.test_native_allow_requires_original_and_unique_canonical_cleanup",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_closed_native_contract_is_independently_reopened",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_canonical_null_protocol_fields_reopen_as_absent_invocation_fields",
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.NativeTransportReadbackTest.test_claimed_receipt_does_not_hide_reopened_contract_failure",
@@ -15360,7 +15364,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_transport_hardening_evidence.StrictNativeReadbackTest.test_wrong_rule_or_reused_socket_is_rejected"
       ],
       "source": "framework/tests/no_crs/test_transport_hardening_evidence.py",
-      "source_sha256": "55242c4b38fc6aa217fb6721f48bda44a71753c4d179256f30c6c6e2ea0d1465"
+      "source_sha256": "9e03813d6c0362ce7ee926bb96f2db527563fc015c75251e9af6ac4901a3d258"
     },
     {
       "contains_selected_definitions": [],
