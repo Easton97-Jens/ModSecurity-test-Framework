@@ -18,7 +18,7 @@ capabilities:
   intervention: true
 rules: |
   SecRuleEngine On
-  SecRule REQUEST_HEADERS_NAMES "@contains x-smoke-header" "id:4401,phase:1,deny,status:403,msg:'former XFAIL lowercase header names runtime difference'"
+  SecRule REQUEST_HEADERS_NAMES "@contains x-smoke-header" "id:4401,phase:1,t:lowercase,deny,status:403,msg:'former XFAIL lowercase header names runtime difference'"
 request:
   method: GET
   path: /
