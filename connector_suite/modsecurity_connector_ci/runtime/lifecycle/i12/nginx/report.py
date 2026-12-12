@@ -17,6 +17,8 @@ from pathlib import Path
 
 BASELINE_SHA256 = "a3a901db7d70884d2f491c95246629071cd55280ad94ee0fd86049c2e954c7ff"
 REPOSITORY_ROOT = connector_root()
+# Logical ID of the tracked machine artifact; the source map names its owner.
+EVIDENCE_NAME = "ci/runtime/lifecycle/i12/nginx/evidence-20261015.json"
 JSON_FENCE = "```json"
 
 
@@ -63,7 +65,7 @@ def evidence_path(path):
 def output_path(path, tracked_name):
     """Restrict publication to exactly this task's versioned report file."""
     path = Path(path).absolute()
-    tracked = REPOSITORY_ROOT / tracked_name
+    tracked = source_path(tracked_name)
     if ".." in path.parts or path != tracked:
         raise ValueError("Output is outside the NGINX report publication boundary")
     trusted_ancestry(path.parent)
@@ -401,8 +403,7 @@ def main():
     args.verification = [evidence_path(path) for path in args.verification]
     # CLI destinations are assertions of the fixed publication contract. Never
     # carry a caller-supplied path to a write, even after checking equality.
-    output_path(args.output, "ci/runtime/lifecycle/i12/nginx/evidence-20261015.json")
-    machine = REPOSITORY_ROOT / "ci/runtime/lifecycle/i12/nginx/evidence-20261015.json"
+    machine = output_path(args.output, EVIDENCE_NAME)
     reports = [(False, REPOSITORY_ROOT / "docs/pr-410-i12-nginx-evidence-20261015.md"),
                (True, REPOSITORY_ROOT / "docs/pr-410-i12-nginx-evidence-20261015.de.md")]
     for german, destination in reports:
@@ -411,7 +412,7 @@ def main():
     data = compact(read(args.ledger), args.ledger, args.observations, args.verification)
     machine.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for german, path in reports:
-        path.write_text(report(data, machine.relative_to(REPOSITORY_ROOT), german), encoding="utf-8")
+        path.write_text(report(data, Path(EVIDENCE_NAME), german), encoding="utf-8")
 
 
 if __name__ == "__main__":

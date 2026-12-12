@@ -1,6 +1,6 @@
 """Focused source contract checks for the HAProxy transaction adapter."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source, write_runtime_unity_header
 
 import os
 import shutil
@@ -264,9 +264,7 @@ def test_spop_response_body_chunks_do_not_finalize_without_transport_eos() -> No
     response_start = spop_source.index(
         "static void process_production_response_notify("
     )
-    response_end = spop_source.index(
-        "static void build_modsecurity_request_from_notify(", response_start
-    )
+    response_end = definition_index(spop_source, "void build_modsecurity_request_from_notify(", response_start)
     response_path = spop_source[response_start:response_end]
     assert "append_response_body_chunk" in response_path
     assert "haproxy_modsecurity_transaction_process_response_body(" not in response_path
@@ -277,9 +275,7 @@ def test_spop_response_body_chunks_do_not_finalize_without_transport_eos() -> No
 def test_spop_pending_response_cache_aborts_on_expiry_eviction_and_shutdown() -> None:
     spop_source = read_runtime_source(connector_root())
     expiry_start = spop_source.index("static void transaction_cache_expire(")
-    expiry_end = spop_source.index(
-        "static int transaction_cache_store(", expiry_start
-    )
+    expiry_end = definition_index(spop_source, "int transaction_cache_store(", expiry_start)
     expiry_path = spop_source[expiry_start:expiry_end]
     assert "response_body_timeout_ms" in expiry_path
     assert "transaction_slot_clear(slot, 0)" in expiry_path
@@ -290,7 +286,7 @@ def test_spop_pending_response_cache_aborts_on_expiry_eviction_and_shutdown() ->
         eviction_start:eviction_end
     ]
 
-    destroy_start = spop_source.index("static void transaction_cache_destroy(")
+    destroy_start = definition_index(spop_source, "void transaction_cache_destroy(")
     destroy_end = spop_source.index("static void runtime_init_decision(", destroy_start)
     assert "transaction_slot_clear(&state->transactions[i], 0)" in spop_source[
         destroy_start:destroy_end
@@ -337,7 +333,7 @@ def test_spop_handoff_requires_a_live_common_response_listener() -> None:
     """Ownership reaches the backend only after Common recovers its listener."""
     spop_source = read_runtime_source(connector_root())
     request_start = spop_source.index("static void process_production_request_notify(")
-    request_end = spop_source.index("static int process_production_notify(", request_start)
+    request_end = definition_index(spop_source, "int process_production_notify(", request_start)
     request_path = spop_source[request_start:request_end]
     listener = request_path.index(
         "msconnector_response_companion_transport_ensure_running("
@@ -402,7 +398,7 @@ def test_spop_failed_release_propagates_native_consumption_before_error() -> Non
     request_start = spop_source.index(
         "static void process_production_request_notify("
     )
-    request_end = spop_source.index("static int process_production_notify(", request_start)
+    request_end = definition_index(spop_source, "int process_production_notify(", request_start)
     request_path = spop_source[request_start:request_end]
     assert request_path.count(
         "haproxy_modsecurity_transaction_abort(transaction);\n            transaction = 0;"
@@ -501,9 +497,7 @@ def test_spop_response_bridge_owns_decision_text_through_the_transport_callback(
     )[1]
     assert "haproxy_spop_response_companion_decision_storage decision_storage;" in spop_source
     prepare_start = spop_source.index("static int prepare_spop_bridge_context(")
-    prepare_end = spop_source.index(
-        "static int spop_response_companion_owner_dispatch(", prepare_start
-    )
+    prepare_end = definition_index(spop_source, "int spop_response_companion_owner_dispatch(", prepare_start)
     assert "context->command.decision_storage = &context->decision_storage;" in spop_source[
         prepare_start:prepare_end
     ]
@@ -536,6 +530,10 @@ class DelayedOwnerLifetimeTest(unittest.TestCase):
         )
         cls.addClassCleanup(temporary.cleanup)
         cls.binary = Path(temporary.name) / "haproxy_spop_owner_lifetime"
+        write_runtime_unity_header(
+            source_path("connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"),
+            Path(temporary.name),
+        )
         compiled = subprocess.run(
             [
                 compiler,
@@ -547,6 +545,7 @@ class DelayedOwnerLifetimeTest(unittest.TestCase):
                 "-fno-omit-frame-pointer",
                 "-ffunction-sections",
                 "-fdata-sections",
+                "-I", temporary.name,
                 "-I", str(root),
                 "-I", str(source_path("common/include")),
                 "-I", str(source_path("common/runtime")),
@@ -602,7 +601,7 @@ def test_spop_stop_failure_exits_without_releasing_worker_owned_state() -> None:
     """Incomplete transport cleanup must terminate before stack state unwinds."""
     spop_source = read_runtime_source(connector_root())
     start = spop_source.index("static int destroy_agent_runtime(")
-    end = spop_source.index("static int run_agent_server(", start)
+    end = definition_index(spop_source, "int run_agent_server(", start)
     cleanup = spop_source[start:end]
     stop_helper = spop_source[spop_source.index("static void stop_response_transport_or_exit("):
                               spop_source.index("static void destroy_agent_owner_queue_or_exit(")]

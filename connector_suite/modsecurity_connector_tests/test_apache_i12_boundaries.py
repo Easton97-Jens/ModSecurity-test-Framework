@@ -88,7 +88,7 @@ class ApacheBoundaryTests(unittest.TestCase):
             'SecRule RESPONSE_BODY "@contains marker" \\\n    "msg:' + 'a' * 100000 + ',id:1100302"\n',
         )
         for source in sources:
-            tree = ast.parse((ROOT / source).read_text())
+            tree = ast.parse(source_path(source).read_text())
             expressions = [node for node in ast.walk(tree)
                            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                            and node.func.attr == 'compile' and node.args

@@ -88,6 +88,8 @@ def response_tail(name, scenario):
     if name == "target":
         if scenario in {"safe", "strict", "phase4-off"}:
             return b"no-crs-response-body-marker"
+        if scenario == "phase4-sentinel":
+            return b"no-crs-phase4-exec-sentinel"
         if scenario in {"limit-reject", "limit-high-control", "limit-mime-control"}:
             return b"bounded-response-tail-00000"
     return b"complete"
@@ -96,7 +98,33 @@ def response_tail(name, scenario):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def do_POST(self):
+        # The opt-in P2 allow control needs the independently received entity,
+        # never a client-side byte count alone. Refuse ambiguous/broad bodies.
+        lengths = self.headers.get_all("Content-Length", [])
+        if self.headers.get_all("Transfer-Encoding") or len(lengths) != 1 or len(lengths[0]) > 4 or not lengths[0].isascii() or not lengths[0].isdigit():
+            self.send_error(400)
+            self.close_connection = True
+            return
+        length = int(lengths[0])
+        if not 0 < length <= 1024:
+            self.send_error(413)
+            self.close_connection = True
+            return
+        body = self.rfile.read(length)
+        if len(body) != length:
+            self.send_error(400)
+            self.close_connection = True
+            return
+        self.request_entity = {"method": "POST", "body_bytes": length,
+                               "body_sha256": hashlib.sha256(body).hexdigest()}
+        self.do_GET()
+
     def do_GET(self):
+        entity = getattr(self, "request_entity", {"method": "GET", "body_bytes": 0,
+                                                  "body_sha256": hashlib.sha256(b"").hexdigest()})
+        if hasattr(self, "request_entity"):
+            del self.request_entity
         state = self.server
         if self.path not in state.paths.values():
             self.send_error(404)
@@ -104,6 +132,7 @@ class Handler(BaseHTTPRequestHandler):
         name = next(name for name, path in state.paths.items() if path == self.path)
         row = {"arrivals": 1, "eos_sent": False, "response_finished": False,
                "first_byte_observed_before_eos": False, "write_error": None}
+        row.update(entity)
         with state.lock:
             if self.path in state.proof["paths"]:
                 state.proof["driver_error"] = "duplicate upstream request"
@@ -124,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         state = self.server
         first = b"acceptance-prefix-"
         tail = response_tail(name, state.scenario)
-        if state.scenario in {"phase4-off", "limit-reject", "limit-high-control", "limit-mime-control"}:
+        if state.scenario in {"phase4-off", "phase4-sentinel", "limit-reject", "limit-high-control", "limit-mime-control"}:
             row.update(fixture_body_bytes=len(first + tail), fixture_body_sha256=hashlib.sha256(first + tail).hexdigest(),
                        fixture_content_type="text/plain")
         self.send_response(200)

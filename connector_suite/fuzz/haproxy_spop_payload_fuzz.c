@@ -1,8 +1,9 @@
 /*
  * libFuzzer target for the HAProxy SPOP frame payload decoders (review item
- * B10). The Parent SPOA runtime translation unit is included (its main()
- * renamed by the build) so the static HELLO and NOTIFY decoders run exactly
- * as the agent calls them for a received frame payload. The first input byte
+ * B10). The build passes the Parent SPOA runtime as SPOP_SOURCE: a generated
+ * header that includes the main file and its modules (main() renamed by the
+ * build), so the HELLO and NOTIFY decoders run exactly as the agent calls
+ * them for a received frame payload. The first input byte
  * selects the decoder; the rest is the frame payload.
  */
 #include SPOP_SOURCE

@@ -8,9 +8,11 @@ import subprocess
 import tempfile
 import unittest
 
-CONNECTOR = source_path('connectors/lighttpd')
-PATCH = CONNECTOR / "patches/0001-lighttpd-msconnector-stream-hooks.patch"
-SPEC = importlib.util.spec_from_file_location("lighttpd_core_fragments", CONNECTOR / "tests/test_empty_response_eos.py")
+PATCH = source_path("connectors/lighttpd/patches/0001-lighttpd-msconnector-stream-hooks.patch")
+SPEC = importlib.util.spec_from_file_location(
+    "lighttpd_core_fragments",
+    source_path("connectors/lighttpd/tests/test_empty_response_eos.py"),
+)
 FRAGMENTS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FRAGMENTS)
 UPSTREAM_SPLICE = 'static int http_response_append_splice(request_st * const r, http_response_opts * const opts, buffer * const b, const int fd, unsigned int toread) {\n    /* check if worthwhile to splice() to avoid copying through userspace */\n    /*assert(opts->simple_accum);*//*(checked in caller)*/\n    if (r->resp_body_scratchpad >= toread\n        && (toread > 32768\n            || (toread >= 8192 /*(!http_response_append_buffer_simple_accum())*/\n                && r->write_queue.last && r->write_queue.last->file.is_temp))) {\n\n        if (!buffer_is_blank(b)) {\n            /*(flush small reads previously accumulated in b)*/\n            int rc = http_response_append_buffer(r, b, 0); /*(0 to flush)*/\n            chunk_buffer_yield(b); /*(improve large buf reuse)*/\n            if (__builtin_expect( (0 != rc), 0)) return -1; /* error */\n        }\n\n        /*assert(opts->fdfmt == S_IFSOCK || opts->fdfmt == S_IFIFO);*/\n        ssize_t n = (opts->fdfmt == S_IFSOCK)\n          ? chunkqueue_append_splice_sock_tempfile(\n              &r->write_queue, fd, toread, r->conf.errh)\n          : chunkqueue_append_splice_pipe_tempfile(\n              &r->write_queue, fd, toread, r->conf.errh);\n        if (__builtin_expect( (n >= 0), 1)) {\n            if (0 == (r->resp_body_scratchpad -= n))\n                r->resp_body_finished = 1;\n            return 1; /* success */\n        }\n        else if (n != -EINVAL)\n            return -1; /* error */\n        /*(fall through; target filesystem w/o splice() support)*/\n    }\n    return 0; /* not handled */\n}'

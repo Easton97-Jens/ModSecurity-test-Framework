@@ -40,11 +40,15 @@ class H1ObserverProofTests(unittest.TestCase):
             htx = f"haproxy-htx-{index + 1}"
             handle, lease = str(index + 1) * 64, str(index + 11)
             early = case in PROOF.REQUEST_CASES and role == "target"
-            client_port = 31001 + index if case in PROOF.REQUEST_CASES else 31001
+            client_port = 31001 + index if case in (*PROOF.REQUEST_CASES, *PROOF.TERMINAL_CASES) else 31001
             status = 403 if early or case == "phase3" and role == "target" else 200
-            body = b"Forbidden" if status == 403 else PROOF.RESPONSE if role == "target" else PROOF.FOLLOWUP
+            body = b"Forbidden" if status == 403 else PROOF.response_entity(case) if role == "target" else PROOF.FOLLOWUP
             raw[f"request-{index}.bin"] = PROOF.request_message(path, case=case, role=role)
             raw[f"response-{index}.bin"] = (f"HTTP/1.1 {status} Example\r\nContent-Length: {len(body)}\r\n\r\n").encode() + body
+            if case in PROOF.TERMINAL_CASES and role == "target":
+                body = PROOF.RESPONSE if case == "phase4_strict" else PROOF.FIRST_PREFIX
+                raw[f"response-{index}.bin"] = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + f"{len(body):x}\r\n".encode() + body + b"\r\n")
             access.append({"uri": path, "status": status, "http_major": 1,
                            "transaction_id": htx, "spop_transaction_id": transaction, "client_port": client_port})
             decisions.append({"transaction_id": transaction, "request_id": transaction, "phase": int(case[-1]) if early else 2,
@@ -52,9 +56,14 @@ class H1ObserverProofTests(unittest.TestCase):
                               "live_executed": True, "runtime_mode": "production", "disruptive": early,
                               "http_status": status if early else 200, "decision": "deny" if early else "pass",
                               "rule_id": (1100001 if case == "phase1" else 1100101) if early else 0})
+            if not early:
+                decisions[-1].update(connector="haproxy", integration_mode="spoe-spop-agent", status="ok",
+                                     eos_seen=True, body_truncated=False,
+                                     body_bytes_seen=len(PROOF.BODY), body_bytes_inspected=len(PROOF.BODY))
             agent.append(f"spop-h2-test: event=cleanup transaction_id={transaction} native_cleanup_returned=1 contract_cleared=1")
             if early:
-                native.append(f"modsecurity-htx-test: context_detached host_stream_id={index + 1} handle_present=0 native_released=1 companion_closed=0")
+                native += ["modsecurity-htx-test: cleanup transaction_id= native_released=1 companion_closed=0",
+                           f"modsecurity-htx-test: context_detached host_stream_id={index + 1} handle_present=0 native_released=1 companion_closed=0"]
             else:
                 agent += [f"spop-h2-test: event=handoff transaction_id={transaction} handle_sha256={handle} lease={lease}",
                           f"spop-h2-test: event=claim transaction_id=none handle_sha256={handle} lease={lease}"]
@@ -64,29 +73,43 @@ class H1ObserverProofTests(unittest.TestCase):
             if role == "target" and not early:
                 decision = {"transaction_id": transaction, "http_status": 403, "requested_action": "deny",
                             "rule_id": "1100201" if case == "phase3" else "1100301",
-                            "phase": "response_headers" if case == "phase3" else "response_body"}
-                if case in ("phase4_safe", "phase4_off"):
+                            "phase": "response_headers" if case == "phase3" else "response_body",
+                            "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED" if case == "phase3" else "MSCONN_EVENT_PHASE4_LATE_INTERVENTION",
+                            "event": "phase3_intervention" if case == "phase3" else "phase4_intervention",
+                            "status": "blocked"}
+                if case in ("phase4_safe", "phase4_off", "phase4_strict"):
                     decision.update(actual_action="log_only", visible_http_status=200, original_http_status=200,
                                     headers_sent=True, body_started=True, response_committed=True, eos_seen=True,
                                     connection_aborted=False, body_bytes_seen=len(PROOF.RESPONSE),
                                     body_bytes_inspected=len(PROOF.RESPONSE))
                     agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=1100301 status=403 disruptive=1")
-                    if case == "phase4_safe":
-                        native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action=log_only")
+                    if case in ("phase4_safe", "phase4_strict"):
+                        action = "log_only" if case == "phase4_safe" else "abort_connection"
+                        native.append(f"response-companion phase-4 intervention; transaction_id={htx} rule_id= requested=deny host_action={action}")
+                elif case == "phase4_reject":
+                    agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=403 disruptive=1")
+                    native.append(f"modsecurity-htx: response-companion phase-4 native body-limit intervention; transaction_id={htx} requested=deny host_action=abort_connection body_limit=1")
                 else:
                     decision.update(actual_action="deny", original_http_status=200, visible_http_status=403,
                                     headers_sent=False, response_committed=False, transport_result="http_status")
-                if case != "phase4_off":
+                if case not in ("phase4_off", "phase4_strict", "phase4_reject"):
                     decisions.append(decision)
             elif not early:
                 agent.append(f"spop-h2-test: event=owner_eos transaction_id={transaction} phase=4 rule_id=0 status=200 disruptive=0")
             operations.append({"path": path, "client_port": client_port,
                                "request_sha256": PROOF.digest(raw[f"request-{index}.bin"]),
                                "response_sha256": PROOF.digest(raw[f"response-{index}.bin"])})
+            if case in PROOF.TERMINAL_CASES and role == "target":
+                terminal = PROOF.parse_incomplete_response(raw[f"response-{index}.bin"], terminal="peer_eof")
+                observation = {key: value for key, value in terminal.items() if key != "body"}
+                observation.update(run_id=run, case=case, role=role, path=path, client_port=client_port,
+                    request_sha256=PROOF.digest(raw[f"request-{index}.bin"]),
+                    response_sha256=PROOF.digest(raw[f"response-{index}.bin"]))
+                operations[-1]["terminal_observation"] = observation
             if not early:
                 upstream[path] = {"count": 1, "method": "POST", "body_sha256": PROOF.digest(PROOF.BODY), "status": 200}
         first_byte = None
-        if case in ("phase4_safe", "phase4_off"):
+        if case in PROOF.STREAMING_CASES:
             observation = {"path": operations[0]["path"], "client_port": operations[0]["client_port"],
                            "observed_ns": 200, "body_bytes": len(PROOF.FIRST_PREFIX),
                            "body_sha256": PROOF.digest(PROOF.FIRST_PREFIX)}
@@ -110,6 +133,127 @@ class H1ObserverProofTests(unittest.TestCase):
             record["first_byte"] = first_byte
             raw["upstream.json"] = encoded(record)
         return run, raw
+
+    def test_terminal_cases_reopen_action_wire_owner_and_fresh_followup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.TERMINAL_CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                result = PROOF.validate_case(case, run, raw, case_root=root)
+                self.assertEqual(result["status"], "PASS")
+                self.assertTrue(result["same_transaction_companion_join"])
+                self.assertTrue(result["first_byte_before_eos"])
+                self.assertFalse(result["same_tcp_connection"])
+                self.assertEqual(result["legitimate_followup_status"], 200)
+                self.assertEqual(result["target_host_action"], "abort_connection")
+                self.assertEqual(result["target_client_observation"], "truncated_response")
+                self.assertEqual(result["target_framing"], "chunked")
+                self.assertEqual(result["target_rule_id"], 1100301 if case == "phase4_strict" else 0)
+
+    def test_terminal_case_requires_original_native_action_and_unfinished_wire(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.TERMINAL_CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                wire = raw["response-0.bin"] + b"0\r\n\r\n"
+                client = json.loads(raw["client.json"])
+                client["requests"][0]["response_sha256"] = PROOF.digest(wire)
+                client["requests"][0]["terminal_observation"]["response_sha256"] = PROOF.digest(wire)
+                controls = [{"response-0.bin": wire, "client.json": encoded(client)},
+                            {"native.log": raw["native.log"].replace(b"abort_connection", b"log_only")},
+                            {"native.log": raw["native.log"] + b'{"event":"connector_error"}\n'}]
+                for index, changed in enumerate(controls):
+                    with self.subTest(case=case, control=index), self.assertRaises(ValueError):
+                        PROOF.validate_case(case, run, {**raw, **changed}, case_root=root)
+
+    def test_reject_requires_exact_owner_eos_and_typed_native_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_reject"
+            run, raw = self.fixture("phase4_reject", root)
+            rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+            self.assertEqual(len(rows), 2)
+            self.assertTrue(all(row["phase"] == 2 and row["status"] == "ok" for row in rows))
+            target_eos = next(line for line in raw["agent.log"].splitlines(keepends=True)
+                              if b"event=owner_eos" in line and b"status=403" in line)
+            controls = [{"agent.log": raw["agent.log"].replace(target_eos, b"")},
+                        {"agent.log": raw["agent.log"] + target_eos}]
+            for old, new in ((rows[0]["transaction_id"].encode(), rows[1]["transaction_id"].encode()),
+                             (b"phase=4", b"phase=2"), (b"rule_id=0", b"rule_id=1100301"),
+                             (b"status=403", b"status=200"), (b"disruptive=1", b"disruptive=0")):
+                controls.append({"agent.log": raw["agent.log"].replace(target_eos, target_eos.replace(old, new))})
+            for key, value in (("phase", 4), ("status", "error"),
+                               ("error_code", "native_error"), ("eos_seen", False)):
+                changed = [dict(row) for row in rows]
+                changed[0][key] = value
+                controls.append({"decision.jsonl": jsonl(changed)})
+            invented = {"transaction_id": rows[0]["transaction_id"], "connector": "haproxy",
+                        "phase": "response_body", "http_status": 403, "status": "blocked",
+                        "requested_action": "deny", "rule_id": 0,
+                        "message_id": "MSCONN_EVENT_BODY_LIMIT", "event": "body_limit",
+                        "reason": "response_body_limit_exceeded", "body_limit_outcome": "reject"}
+            controls.append({"decision.jsonl": jsonl(rows + [invented])})
+            action = next(line for line in raw["native.log"].splitlines(keepends=True)
+                          if b"native body-limit intervention;" in line)
+            for old, new in ((b"abort_connection", b"log_only"),
+                             (b"haproxy-htx-1", b"haproxy-htx-2"),
+                             (b"body_limit=1", b"body_limit=0"),
+                             (b"requested=deny", b"requested=allow")):
+                changed_action = action.replace(old, new)
+                controls.extend(({"native.log": raw["native.log"].replace(action, changed_action)},
+                                 {"native.log": raw["native.log"] + changed_action}))
+            controls.extend([
+                {"native.log": raw["native.log"] + action},
+                {"native.log": raw["native.log"].replace(action, b"")},
+                {"native.log": raw["native.log"] +
+                    b'{"message_id":"MSCONN_EVENT_CONNECTOR_ERROR","status":"blocked"}\n'},
+                {"native.log": raw["native.log"] +
+                    b"modsecurity-htx: fail-closed postcommit response-companion body; transaction_id=haproxy-htx-1\n"}])
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_reject", run, {**raw, **changed}, case_root=root)
+
+    def test_strict_requires_a_closed_single_native_intervention_set(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_strict"
+            run, raw = self.fixture("phase4_strict", root)
+            original = next(line for line in raw["native.log"].splitlines(keepends=True)
+                            if b"response-companion phase-4 intervention;" in line)
+            for extra in (original, original.replace(b"abort_connection", b"log_only"),
+                          original.replace(b"haproxy-htx-1", b"haproxy-htx-2"),
+                          original.replace(b"requested=deny", b"requested=allow"),
+                          original.replace(b"rule_id= ", b"rule_id=1100999 "),
+                          original.rstrip()+b" unexpected=1\n"):
+                with self.subTest(extra=extra), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_strict", run,
+                        {**raw, "native.log": raw["native.log"] + extra}, case_root=root)
+
+    def test_terminal_observation_cannot_borrow_a_connection_or_peer_terminal(self):
+        import copy
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "phase4_strict"
+            run, raw = self.fixture("phase4_strict", root)
+            original = json.loads(raw["client.json"])
+            controls = []
+            for key, value in (("terminal", "timeout"), ("path", "/foreign"), ("complete", True),
+                               ("intervention_verified", True), ("client_port", 31002),
+                               ("received_body_bytes", 1), ("body_sha256", "0" * 64)):
+                client = copy.deepcopy(original)
+                client["requests"][0]["terminal_observation"][key] = value
+                controls.append({"client.json": encoded(client)})
+            client = copy.deepcopy(original)
+            access = [json.loads(row) for row in raw["access.log"].splitlines()]
+            access[2]["client_port"] = client["requests"][1]["client_port"] = 31001
+            controls.append({"client.json": encoded(client), "access.log": jsonl(access)})
+            controls.append({"agent.log": raw["agent.log"].replace(b"rule_id=1100301", b"rule_id=0")})
+            controls.append({"native.log": raw["native.log"] +
+                b"modsecurity-htx: fail-closed postcommit foreign; transaction_id=haproxy-htx-1\n"})
+            controls.append({"native.log": raw["native.log"] +
+                b'{"message_id":"MSCONN_EVENT_CONNECTOR_ERROR","status":"blocked"}\n'})
+            controls.append({"native.log": raw["native.log"] +
+                b"response-companion phase-4 native body-limit intervention; transaction_id=haproxy-htx-1 requested=deny host_action=abort_connection body_limit=1\n"})
+            for index, changed in enumerate(controls):
+                with self.subTest(control=index), self.assertRaises(ValueError):
+                    PROOF.validate_case("phase4_strict", run, {**raw, **changed}, case_root=root)
 
     def test_off_proves_owner_deny_without_terminal_host_action(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -358,6 +502,31 @@ class H1ObserverProofTests(unittest.TestCase):
                     with self.subTest(case=case, control=index), self.assertRaises(ValueError):
                         PROOF.validate_case(case, run, {**raw, **changed}, case_root=root)
 
+    def test_early_denial_cleanup_requires_both_native_rows_and_ordered_detach(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.REQUEST_CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                lines = raw["native.log"].splitlines(keepends=True)
+                target_cleanup, target_detach, followup_claim, followup_cleanup, followup_detach = lines
+                self.assertIn(b"cleanup transaction_id= native_released=1 companion_closed=0", target_cleanup)
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                controls = [
+                    raw["native.log"].replace(target_cleanup, b"", 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"transaction_id= ", b"transaction_id=foreign "), 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"native_released=1", b"native_released=0"), 1),
+                    raw["native.log"].replace(target_cleanup, target_cleanup.replace(b"companion_closed=0", b"companion_closed=1"), 1),
+                    raw["native.log"] + target_cleanup,
+                    raw["native.log"] + target_detach,
+                    followup_claim + followup_cleanup + followup_detach + target_cleanup + target_detach,
+                    target_cleanup + followup_detach + followup_claim + followup_cleanup + target_detach,
+                    target_cleanup + followup_claim + followup_cleanup + target_detach + followup_detach,
+                    target_cleanup + target_detach + followup_claim + followup_detach + followup_cleanup,
+                ]
+                for index, native in enumerate(controls):
+                    with self.subTest(case=case, control=index), self.assertRaises(ValueError):
+                        PROOF.validate_case(case, run, {**raw, "native.log": native}, case_root=root)
+
     def test_request_denial_needs_complete_independent_control_and_cleanup(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "phase2"
@@ -418,6 +587,33 @@ class H1ObserverProofTests(unittest.TestCase):
         with mock.patch.object(PROOF.socket, "create_connection", side_effect=ConnectionRefusedError):
             self.assertFalse(PROOF.record_readiness(21001, {}))
 
+    def test_terminal_exchange_dispatches_incomplete_target_and_fresh_complete_control(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.TERMINAL_CASES:
+                root = Path(directory) / case
+                root.mkdir()
+                paths = {role: f"/h1-observer/unit-{case}/{role}" for role in ("target", "followup")}
+                target, followup = mock.Mock(port=31001), mock.Mock(port=31002)
+                terminal = {"terminal": "peer_eof", "complete": False}
+                target.request_incomplete.return_value = (b"target-request", b"target-wire", terminal)
+                followup.request.return_value = (b"control-request", b"control-wire")
+                operations = []
+                with mock.patch.object(PROOF, "H1Client", side_effect=[target, followup]) as clients:
+                    PROOF.exchange_requests(21001, case, paths, root, operations, mock.Mock())
+                self.assertEqual(clients.call_count, 2)
+                target.request.assert_not_called()
+                target.request_incomplete.assert_called_once()
+                followup.request.assert_called_once()
+                followup.request_incomplete.assert_not_called()
+                self.assertEqual(operations[0]["terminal_observation"], terminal)
+                self.assertEqual(operations[0]["client_port"], 31001)
+                self.assertEqual(operations[1]["client_port"], 31002)
+                self.assertNotIn("terminal_observation", operations[1])
+                self.assertEqual((root / "response-0.bin").read_bytes(), b"target-wire")
+                self.assertEqual((root / "response-1.bin").read_bytes(), b"control-wire")
+                self.assertTrue(target.close.called)
+                followup.close.assert_called()
+
     def test_request_exchange_closes_client_when_original_response_fails(self):
         client = mock.Mock()
         client.request.side_effect = OSError("incomplete original response")
@@ -459,6 +655,154 @@ class H1ObserverProofTests(unittest.TestCase):
             for index, changed in enumerate(controls):
                 with self.subTest(control=index), self.assertRaises(ValueError):
                     PROOF.validate_case("phase4_safe", run, changed, case_root=root)
+
+    def test_successful_p2_requires_complete_same_owner_native_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                for index, row in enumerate(rows):
+                    if row.get("phase") != 2 or row.get("disruptive") is not False:
+                        continue
+                    self.assertEqual(row["status"], "ok")
+                    for key, value in (("status", None), ("status", ""), ("status", "blocked"),
+                                       ("status", "error"), ("status", "unsupported"),
+                                       ("connector", "nginx"), ("integration_mode", "native-htx-filter"),
+                                       ("integration_mode", ""), ("request_id", "foreign"),
+                                       ("transaction_id", "foreign"), ("phase", True), ("phase", "2"),
+                                       ("eos_seen", False), ("eos_seen", 1),
+                                       ("body_truncated", True), ("body_truncated", None),
+                                       ("body_truncated", 0), ("body_truncated", "false"),
+                                       ("body_bytes_seen", 0), ("body_bytes_seen", True),
+                                       ("body_bytes_seen", len(PROOF.BODY) + 1),
+                                       ("body_bytes_inspected", 0), ("body_bytes_inspected", True),
+                                       ("body_bytes_inspected", 8), ("body_bytes_inspected", len(PROOF.BODY) + 1)):
+                        changed = [dict(value) for value in rows]
+                        changed[index][key] = value
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, key=key, value=value), self.assertRaises(ValueError):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+                    for key in ("status", "connector", "integration_mode", "eos_seen", "body_truncated", "body_bytes_seen", "body_bytes_inspected"):
+                        changed = [dict(value) for value in rows]
+                        del changed[index][key]
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, missing=key), self.assertRaises(ValueError):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+
+    def test_early_request_denial_cannot_be_relabelled_as_healthy_p2(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.REQUEST_CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                rows[0].update(connector="haproxy", integration_mode="spoe-spop-agent", status="ok", eos_seen=True,
+                               body_bytes_seen=len(PROOF.request_body(case, "target")),
+                               body_bytes_inspected=len(PROOF.request_body(case, "target")))
+                decision_bytes = jsonl(rows)
+                with self.subTest(case=case), self.assertRaises(ValueError):
+                    PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+
+    def test_every_explicit_native_decision_connector_must_be_haproxy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                # Early-denial observations omit the snapshot. Healthy P2
+                # observations carry the exact live owner's complete snapshot.
+                if case in PROOF.REQUEST_CASES:
+                    self.assertNotIn("connector", rows[0])
+                else:
+                    self.assertEqual(rows[0]["connector"], "haproxy")
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                valid = [dict(row, connector="haproxy") for row in rows]
+                self.assertEqual(PROOF.validate_case(case, run,
+                    {**raw, "decision.jsonl": jsonl(valid)}, case_root=root)["status"], "PASS")
+                for index in range(len(rows)):
+                    for connector in ("nginx", "", None, False, 7):
+                        changed = [dict(row) for row in rows]
+                        changed[index]["connector"] = connector
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, connector=connector), self.assertRaisesRegex(ValueError, "connector"):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+
+    def test_host_and_agent_logs_admit_no_extra_structured_event_kind(self):
+        message_ids = ("MSCONN_EVENT_INTERNAL_ERROR", "MSCONN_EVENT_CONFIG_ERROR", "MSCONN_EVENT_RULE_PARSE_ERROR",
+                       "MSCONN_EVENT_ENGINE_TIMEOUT", "MSCONN_EVENT_ENGINE_UNAVAILABLE", "MSCONN_EVENT_INVALID_ENGINE_RESPONSE",
+                       "MSCONN_EVENT_CONNECTOR_ERROR", "MSCONN_EVENT_PROTOCOL_ERROR", "MSCONN_EVENT_UNSUPPORTED_CAPABILITY",
+                       "MSCONN_EVENT_CLIENT_CANCEL", "MSCONN_EVENT_UPSTREAM_DISCONNECT", "MSCONN_EVENT_UNKNOWN_FUTURE_CODE")
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                for name in ("native.log", "agent.log"):
+                    for message_id in message_ids:
+                        event = {"message_id": message_id, "event": "phase3_intervention", "status": "blocked",
+                                 "connector": "haproxy", "phase": "response_headers", "http_status": 403}
+                        plain = encoded(event)
+                        escaped = plain.replace(b'message_id', b'message_\\u0069d').replace(b'INTERNAL', b'INTERN\\u0041L')
+                        for payload in (plain, escaped, b"[WARNING] (1) : " + escaped,
+                                        encoded([event]), plain.rstrip()+plain,
+                                        b'{"message_id":"MSCONN_EVENT_INTERNAL_ERROR","message_id":null}\n'):
+                            with self.subTest(case=case, log=name, message_id=message_id), self.assertRaises(ValueError):
+                                PROOF.validate_case(case, run, {**raw, name: raw[name] + payload}, case_root=root)
+
+    def test_native_decision_taxonomy_rejects_all_unexpected_and_cross_kind_metadata(self):
+        forbidden = ("MSCONN_EVENT_INTERNAL_ERROR", "MSCONN_EVENT_CONFIG_ERROR", "MSCONN_EVENT_RULE_PARSE_ERROR",
+                     "MSCONN_EVENT_UNSUPPORTED_CAPABILITY", "MSCONN_EVENT_CLIENT_CANCEL", "MSCONN_EVENT_UPSTREAM_DISCONNECT",
+                     "MSCONN_EVENT_UNKNOWN_FUTURE_CODE", "", False, 7, [], {})
+        pairs = ((None, None), ("MSCONN_EVENT_RESPONSE_BLOCKED", "phase3_intervention"),
+                 ("MSCONN_EVENT_PHASE4_LATE_INTERVENTION", "phase4_intervention"),
+                 ("MSCONN_EVENT_BODY_LIMIT", "body_limit"))
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                for index, row in enumerate(rows):
+                    for message_id in forbidden:
+                        changed = [dict(value) for value in rows]
+                        changed[index]["message_id"] = message_id
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, message_id=message_id), self.assertRaises(ValueError):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+                    original_pair = (row.get("message_id"), row.get("event"))
+                    for message_id, event in pairs:
+                        if (message_id, event) == original_pair:
+                            continue
+                        changed = [dict(value) for value in rows]
+                        changed[index].update(message_id=message_id, event=event)
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, pair=(message_id, event)), self.assertRaises(ValueError):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+                    for event in ("engine_timeout", "config_error", "rule_parse_error", "unsupported_capability",
+                                  "client_cancel", "upstream_disconnect", "unknown_event"):
+                        changed = [dict(value) for value in rows]
+                        changed[index]["event"] = event
+                        decision_bytes = jsonl(changed)
+                        with self.subTest(case=case, index=index, event=event), self.assertRaises(ValueError):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
+
+    def test_technical_decision_message_ids_cannot_supply_any_native_phase_pass(self):
+        technical_ids = ("MSCONN_EVENT_ENGINE_TIMEOUT", "MSCONN_EVENT_ENGINE_UNAVAILABLE",
+                         "MSCONN_EVENT_INVALID_ENGINE_RESPONSE", "MSCONN_EVENT_INVALID_TRANSACTION_STATE",
+                         "MSCONN_EVENT_CONNECTOR_ERROR", "MSCONN_EVENT_PROTOCOL_ERROR")
+        with tempfile.TemporaryDirectory() as directory:
+            for case in PROOF.CASES:
+                root = Path(directory) / case
+                run, raw = self.fixture(case, root)
+                self.assertEqual(PROOF.validate_case(case, run, raw, case_root=root)["status"], "PASS")
+                rows = [json.loads(row) for row in raw["decision.jsonl"].splitlines()]
+                for message_id in technical_ids:
+                    changed = [dict(row) for row in rows]
+                    changed[0]["message_id"] = message_id
+                    for decision_bytes in (jsonl(changed),
+                            jsonl(changed).replace(b'message_id', b'message_\\u0069d').replace(b'TIMEOUT', b'TIMEO\\u0055T')):
+                        with self.subTest(case=case, message_id=message_id), self.assertRaisesRegex(ValueError, "technical native"):
+                            PROOF.validate_case(case, run, {**raw, "decision.jsonl": decision_bytes}, case_root=root)
 
     def test_unrelated_p2_or_wrong_run_cannot_supply_request_evaluation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -679,6 +1023,19 @@ class H1IncompleteResponseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     PROOF.parse_message(raw)
 
+    def test_chunked_terminal_requires_missing_final_chunk_and_valid_original_framing(self):
+        header = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        raw = header + b"3\r\nabc\r\n"
+        result = PROOF.parse_incomplete_response(raw, terminal="peer_eof")
+        self.assertEqual(result["body"], b"abc")
+        self.assertEqual(result["framing"], "chunked")
+        self.assertIsNone(result["declared_body_bytes"])
+        for changed in (raw+b"0\r\n\r\n", raw+b"0\r\n\r\ntrailing", header+b"z\r\nabc",
+                        header+b"3;extension\r\nabc\r\n", header+b"3\r\nabcxx",
+                        header.replace(b"Transfer-Encoding: chunked", b"Transfer-Encoding: chunked\r\nContent-Length: 3") + b"3\r\nabc\r\n"):
+            with self.subTest(raw=changed), self.assertRaises(ValueError):
+                PROOF.parse_incomplete_response(changed, terminal="peer_eof")
+
     def test_terminal_parser_rejects_ambiguous_malformed_or_complete_entities(self):
         header = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n"
         corruptions = [header+b"\r\n", header+b"\r\n12345", header+b"\r\n123456",
@@ -756,6 +1113,23 @@ class H1TerminalClientTests(unittest.TestCase):
                 self.assertEqual(seen[0]["path"], result["path"])
                 self.assertEqual(seen[0]["client_port"], result["client_port"])
                 self.assertTrue(sock.closed)
+
+    def test_chunked_client_observes_decoded_prefix_and_retains_missing_eos(self):
+        header = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        tail = PROOF.RESPONSE[len(PROOF.FIRST_PREFIX):]
+        sock = self.Socket([header, b"9\r", b"\n" + PROOF.FIRST_PREFIX, b"\r", b"\n",
+            f"{len(tail):x}\r\n".encode() + tail + b"\r\n", b""])
+        seen = []
+        _, response, result = self.collect(sock, observe_first_byte=seen.append)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0]["body_bytes"], len(PROOF.FIRST_PREFIX))
+        self.assertEqual(seen[0]["body_sha256"], PROOF.digest(PROOF.FIRST_PREFIX))
+        self.assertEqual(result["framing"], "chunked")
+        self.assertEqual(result["received_body_bytes"], len(PROOF.RESPONSE))
+        self.assertEqual(result["body_sha256"], PROOF.digest(PROOF.RESPONSE))
+        self.assertEqual(result["response_sha256"], PROOF.digest(response))
+        self.assertFalse(result["complete"])
+        self.assertTrue(sock.closed)
 
     def test_send_reset_timeout_and_unrelated_receive_errors_are_not_peer_terminal(self):
         for sock, error in ((self.Socket([], send_error=ConnectionResetError()), ConnectionResetError),
