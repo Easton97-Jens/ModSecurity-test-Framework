@@ -268,6 +268,33 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
 """,
         )
 
+    def write_fake_mrts_interpreter(self, bin_dir: Path) -> Path:
+        launcher = bin_dir / "matrix-test-python"
+        self.write_executable(
+            launcher,
+            f"#!{sys.executable}\n" + """import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+if not args or Path(args[0]).name != 'mrts-package.py':
+    os.execv(sys.executable, [sys.executable, *args])
+
+if args[1] != 'prepare':
+    raise SystemExit('matrix preparation must only create a package')
+root = Path(args[args.index('--mrts-root') + 1])
+if not root.is_dir():
+    raise SystemExit(77)
+build = Path(args[args.index('--build-root') + 1])
+package = Path(args[args.index('--package-root') + 1])
+if package != build / 'mrts/package':
+    raise SystemExit('matrix package escaped its job build directory')
+package.mkdir(parents=True)
+(package / 'manifest.json').write_text('{}\\n', encoding='utf-8')
+""",
+        )
+        return launcher
+
     def matrix_environment(self, root: Path, bin_dir: Path, capture_file: Path) -> dict[str, str]:
         configured_root = Path(
             os.environ.get(
@@ -312,6 +339,7 @@ printf '%s|%s\\n' "$connector" "$PORT" >> "$CAPTURE_FILE"
                 "CAPTURE_FILE": str(capture_file),
                 "FAKE_STATE_DIR": str(state_dir),
                 "FAKE_PYTHON": sys.executable,
+                "PYTHON": str(self.write_fake_mrts_interpreter(bin_dir)),
                 "FAKE_MAKE_SLEEP": "0.15",
                 "CONNECTOR_ROOT": str(ROOT),
                 "FRAMEWORK_ROOT": str(framework_root),

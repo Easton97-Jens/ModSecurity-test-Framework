@@ -580,7 +580,7 @@ prepare_job_mrts() {
         MODSECURITY_MRTS_VARIANT=with-mrts \
         MODSECURITY_MRTS_PREPARED=0 \
         MRTS_PACKAGE_READY=0 MRTS_RUNTIME_READY=0 \
-        sh -eu -c '. "$FRAMEWORK_ROOT/ci/lib/common.sh"; . "$FRAMEWORK_ROOT/ci/lib/mrts-common.sh"; prepare_mrts_runtime_variant' \
+        sh -eu -c '. "$FRAMEWORK_ROOT/ci/lib/common.sh"; . "$FRAMEWORK_ROOT/ci/lib/mrts-common.sh"; mrts_generate_all_corpora' \
         > "$job_log_root/mrts-prepare.log" 2>&1
 }
 
