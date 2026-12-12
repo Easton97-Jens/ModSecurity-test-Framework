@@ -199,8 +199,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def configuration(output, port, upstream, protocol, run_id, scenario):
-    config = MODERN.configuration(output, port, upstream, "h3" if protocol == "h3" else "h2", run_id)
+def configuration(output, port, upstream, protocol, run_id, case_id, scenario):
+    config = MODERN.configuration(
+        output, port, upstream, "h3" if protocol == "h3" else "h2", run_id, case_id,
+    )
     config = config.replace('"alpn":"$ssl_alpn_protocol"',
                             '"alpn":"$ssl_alpn_protocol","connection_id":"$connection",'
                             '"transport_endpoint":"$remote_addr:$remote_port"')
@@ -334,7 +336,9 @@ def run(args):
     try:
         with MODERN.tls_material(output):
             config = output / "nginx.conf"
-            config.write_text(configuration(output, port, backend.server_port, protocol, args.run_id, scenario))
+            config.write_text(configuration(
+                output, port, backend.server_port, protocol, args.run_id, args.case_id, scenario,
+            ))
             (output / ACCESS_EVENTS).touch(mode=0o600)
             argv = [str(output / "nginx-binary"), "-p", str(output) + "/", "-c", str(config)]
             code, out, err, failure = HOST.BASE.invoke([*argv, "-t"], environment)

@@ -224,6 +224,62 @@ printf '%s|%s|%s|%s|%s|%s\\n' \\
                 run_log.read_text(encoding="utf-8"),
             )
 
+    def test_matrix_crs_handoff_survives_snapshot_and_rejects_foreign_or_linked_roots(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="matrix-crs-snapshot-") as temporary:
+            root = Path(temporary)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            capture = root / "source-paths.txt"
+            owner = root / "verified/cache-v2/shared/builds/connectors"
+            environment, expected_owner, verified = self.matrix_environment(
+                root, bin_dir, capture, connectors="nginx",
+                apache_build_root=owner / "apache/key/build",
+                nginx_build_root=owner / "nginx/key/build",
+            )
+            cache = expected_owner.parents[1]
+            output = verified / "build/runtime-component-reports"
+            output.mkdir(parents=True)
+            snapshot = output / "runtime-env-snapshot.crs.sh"
+            snapshot.write_text(
+                f"export SOURCE_ROOT='{cache}/src'\n"
+                f"export CRS_SOURCE_DIR='{cache}/src/coreruleset'\n"
+                "export RUNTIME_COMPONENT_ENV_SNAPSHOT_TARGET='all'\n"
+                f"export RUNTIME_COMPONENT_ENV_SNAPSHOT_CACHE='{cache}'\n",
+                encoding="utf-8",
+            )
+            fresh = verified / "matrix/with-crs/no-mrts/_batch/crs-fresh-source"
+            fresh.mkdir(parents=True)
+            environment.update(
+                CONNECTOR_TEST_PROFILE="full-matrix",
+                MATRIX_ROOT=str(verified / "matrix"),
+                RUNTIME_REPORT_OUTPUT_ROOT=str(output),
+                RUNTIME_COMPONENT_TARGET="all",
+                RUNTIME_COMPONENT_ENV_SNAPSHOT=str(snapshot),
+                SKIP_RUNTIME_COMPONENT_PREPARE="1",
+                MODSECURITY_TEST_VARIANT="with-crs",
+                MODSECURITY_MRTS_VARIANT="no-mrts",
+                FULL_MATRIX_CRS_SOURCE_ROOT=str(fresh),
+            )
+            command = ["sh", str(WITH_RUNTIME_COMPONENTS), "sh", "-c",
+                       'printf "%s\\n" "$SOURCE_ROOT" "$CRS_SOURCE_DIR" > "$CAPTURE_FILE"']
+            process = subprocess.run(command, cwd=ROOT, env=environment,
+                                     capture_output=True, text=True, check=False)
+            self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+            self.assertEqual(capture.read_text().splitlines(), [str(fresh), str(fresh / "coreruleset")])
+            capture.unlink()
+            foreign = environment.copy()
+            foreign["FULL_MATRIX_CRS_SOURCE_ROOT"] = str(cache / "src")
+            process = subprocess.run(command, cwd=ROOT, env=foreign,
+                                     capture_output=True, text=True, check=False)
+            self.assertEqual(process.returncode, 77, process.stdout + process.stderr)
+            self.assertFalse(capture.exists())
+            fresh.rmdir()
+            fresh.symlink_to(cache, target_is_directory=True)
+            process = subprocess.run(command, cwd=ROOT, env=environment,
+                                     capture_output=True, text=True, check=False)
+            self.assertEqual(process.returncode, 77, process.stdout + process.stderr)
+            self.assertFalse(capture.exists())
+
     def test_direct_runtime_matrix_consumes_snapshot_owner_roots(self) -> None:
         """The direct runtime-matrix target must not fall back to job BUILD_ROOT."""
         with tempfile.TemporaryDirectory(prefix="runtime-matrix-owner-root-") as temporary:
