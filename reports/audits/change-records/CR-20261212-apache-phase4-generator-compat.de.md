@@ -8,8 +8,8 @@
 | --- | --- |
 | Change-ID | CR-20261212-apache-phase4-generator-compat |
 | UTC-Datum | 2026-12-12; Validierung läuft |
-| Framework-Basisrevision | `fce679af0f968067d039a8a519848a27289d8415` |
-| Issue oder Pull Request | Fortsetzung des integrierten [PR #256](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/256); Folge-PR ausstehend |
+| Ursprüngliche Framework-Basisrevision | `fce679af0f968067d039a8a519848a27289d8415` |
+| Issue oder Pull Request | [PR #264](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/264), Fortsetzung des integrierten [PR #256](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/256) |
 
 ## Motivation und Problemstellung
 
@@ -17,7 +17,7 @@ Der Konfigurationsreferenzgenerator beschrieb den neuen Apache-Phase-4-Ausgabepf
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Framework-eigene Dateien sind `connector_suite/modsecurity_connector_ci/checks/documentation/connector_config_reference.py`, `connector_suite/modsecurity_connector_tests/test_connector_config_reference.py` und dieses englische/deutsche Berichtspaar. Die Grenze ist die quellbasierte Dokumentation: Erkannter Quellcode muss die zugehörige Beschreibung auswählen; unbekannter Quellcode muss abgewiesen werden. Parent- und MRTS-Änderungen liegen außerhalb dieses Framework-Commits.
+Framework-eigene Dateien sind `connector_suite/modsecurity_connector_ci/checks/documentation/connector_config_reference.py`, `connector_suite/modsecurity_connector_tests/test_connector_config_reference.py`, das generierte `connector_suite/reports/testing/test-selection-archive.generated.json` und dieses englische/deutsche Berichtspaar. Die Grenze ist die quellbasierte Dokumentation: Erkannter Quellcode muss die zugehörige Beschreibung auswählen; unbekannter Quellcode muss abgewiesen werden. Parent- und MRTS-Änderungen liegen außerhalb dieses Framework-Commits.
 
 ## Akzeptanzkriterien
 
@@ -33,7 +33,7 @@ Der Generator entfernt C-Kommentare unter Erhalt der Literale, erkennt genau ein
 
 ## Geänderte Dateien und Tests
 
-Der Generator ergänzt die Quellauswahl und stellt die bisherige deutsche Übersetzung wieder her. Tests prüfen beide Beschreibungen in beiden Sprachen bei wechselnden Wurzeln und weisen fehlerhafte Pfade ab, einschließlich ausschließlich kommentierter Zweige und doppelter Filter.
+Der Generator ergänzt die Quellauswahl und stellt die bisherige deutsche Übersetzung wieder her. Tests prüfen beide Beschreibungen in beiden Sprachen bei wechselnden Wurzeln und weisen fehlerhafte Pfade ab, einschließlich ausschließlich kommentierter Zweige und doppelter Filter. Der ursprüngliche Archivgenerator aktualisierte das generierte Testauswahlarchiv für die zwei neuen Tests; dessen unveränderte Prüfung besteht.
 
 ## Befehle und Ergebnisse
 
@@ -45,6 +45,11 @@ Der Generator ergänzt die Quellauswahl und stellt die bisherige deutsche Übers
 | `make check-documentation` | 0 | Dokumentationsprüfungen bestanden | `apache-closeout-20261211` |
 | Vollständiges Framework-`make quick-check`, erster Versuch mit bloßem Python | 2 | PyYAML fehlte in der Umgebung; kein vollständiger Suitenerfolg | `apache-closeout-20261211` |
 | Vollständiges Framework-`make quick-check`, Wiederholung | 2 | 23 CRS-Provenienztests ausgeführt; zwei unveränderte 15-Sekunden-Subprozess-Timeouts in `test_rejects_nonempty_gitmodules_forms` während paralleler nativer Apache-Konfigurationsladearbeit | `apache-closeout-20261211` |
+| Vollständiges Framework-`make quick-check` auf `9dbf4b8e`, gepinntes Python | 2 | CRS und nachfolgende Security-Module bestanden; der Canonical-Pin-Test wählte die falsche geerbte Framework-Wurzel | `candidate-master-fce/framework-pincompat-head9db-quickcheck-final.log` |
+| Vollständiges Framework-`make quick-check` auf `7c0ccf7b`, isolierte Parent-Produktwurzel | 2 | Parent-Dokumentlinks konnten das dort noch leere Framework-Submodul nicht auflösen; die unveränderte Prüfung `check-doc-links` bestand mit vollständig ausgechecktem Parent | `candidate-master-fce/framework-pincompat-head7c0-quickcheck.log` |
+| Vollständiges Framework-`make quick-check` auf `7c0ccf7b`, vollständig ausgecheckter Parent | 2 | Vier ursprüngliche ModSecurity-V3-Provenienz-Subprozesse überschritten bei erhöhter lokaler Last ihre unveränderte 45-Sekunden-Grenze; kein vollständiger lokaler Suitenerfolg | `candidate-master-fce/framework-pincompat-head7c0-quickcheck-fullparent.log` |
+| PR #264 `7c0ccf7b`, CI-Workflow `lint` | 0 | Vollständiges `make lint` einschließlich des gesamten Provenienzmoduls, aller ursprünglichen Tests und Dokumentationsprüfungen bestanden | GitHub-Actions-Lauf `48969229011` |
+| `make -o lint quick-check` auf `7c0ccf7b` | 0 | Alle drei Schritte nach `lint` bestanden lokal: Python-Kompilierung, MRTS-Importer-Prüfung und `git diff --check`; CI führte den vollständigen `lint`-Teil tatsächlich aus | `candidate-master-fce/framework-pincompat-head7c0-quickcheck-suffix.log` |
 
 ## Sicherheitsauswirkung
 
@@ -56,7 +61,7 @@ Dieser Bericht besitzt ein abgestimmtes englisches Gegenstück. Der Generator w�
 
 ## Nicht ausgeführte Prüfungen
 
-Die Validierung ist unvollständig. Die Wiederholung des vollständigen Framework-`make quick-check` endete nach 23 CRS-Provenienztests mit Exit-Code 2: Zwei unveränderte 15-Sekunden-Subprozess-Timeouts traten in `test_rejects_nonempty_gitmodules_forms` auf, während native Apache-Konfigurationsladearbeit parallel lief. Test und Timeout bleiben unverändert. Der Koordinator muss die vollständige Suite bei beruhigter Hostlast erneut ausführen. Folge-PR-CI, SonarQube-Cloud-Analyse und abschließendes Secrets-/Diff-Review stehen ebenfalls aus; diese Prüfungen müssen vor der Integration bestehen.
+Das ursprüngliche vollständige `make lint` lief auf PR-Head `7c0ccf7b` in GitHub Actions und bestand. Die drei weiteren `quick-check`-Schritte liefen und bestanden lokal auf demselben Head. Ein einzelner lokaler Aufruf von `make quick-check` bestand nicht: Der jüngste Versuch traf auf vier unveränderte 45-Sekunden-Timeouts im ModSecurity-V3-Provenienzmodul. Dieser Fehler bleibt als lokale Ausführungsgrenze dokumentiert und wird nicht als PASS gezählt. Nach der Änderung dieses Records müssen CI und die abgeschlossene SonarQube-Cloud-PR-Analyse für den dann neuen exakten Commit erneut geprüft werden. Parent-Pin und Hostabnahme gehören zum koordinierenden Auftrag.
 
 ## Einschränkungen und Restrisiko
 
@@ -64,4 +69,4 @@ Die erkannten Quellabschnitte sind absichtlich geschlossen. Künftige Ausgabefil
 
 ## Finaler Diff- und Review-Status
 
-Der Koordinator hat den Implementierungsdiff und die gezielten Ergebnisse geprüft. Dieses neue Berichtspaar benötigt vor erneutem Lesen den Secrets-Scan des Hauptagenten, das abschließende Diff-Review, Commit und PR-Auslieferung. Dieser Bericht behauptet weder die abgeschlossene Folgeintegration noch ein Cloud Quality Gate.
+Der Koordinator prüfte den fünf Dateien umfassenden PR-Diff, die gezielten Ergebnisse, das generierte Archiv und die abgeschlossene CI auf `7c0ccf7b`. Diese Record-Aktualisierung erfordert einen neuen Secrets-Scan, Dokumentationsprüfung, finale CI und Cloud-Prüfung des exakten Heads. Eine Integration des Folge-PRs oder des Parents wird hier nicht behauptet.

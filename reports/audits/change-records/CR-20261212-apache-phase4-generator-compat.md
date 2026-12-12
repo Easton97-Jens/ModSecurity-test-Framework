@@ -8,8 +8,8 @@
 | --- | --- |
 | Change ID | CR-20261212-apache-phase4-generator-compat |
 | UTC date | 2026-12-12; validation in progress |
-| Framework base revision | `fce679af0f968067d039a8a519848a27289d8415` |
-| Issue or pull request | Follow-up to merged [PR #256](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/256); follow-up PR pending |
+| Initial Framework base revision | `fce679af0f968067d039a8a519848a27289d8415` |
+| Issue or pull request | [PR #264](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/264), follow-up to merged [PR #256](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/256) |
 
 ## Motivation and problem statement
 
@@ -17,7 +17,7 @@ The configuration-reference generator described the new Apache Phase-4 output pa
 
 ## Affected components and security boundaries
 
-Framework-owned files are `connector_suite/modsecurity_connector_ci/checks/documentation/connector_config_reference.py`, `connector_suite/modsecurity_connector_tests/test_connector_config_reference.py`, and this English/German record pair. The boundary is source-derived documentation: recognized source must select the corresponding description, and unknown source must be rejected. Parent and MRTS changes are outside this Framework commit.
+Framework-owned files are `connector_suite/modsecurity_connector_ci/checks/documentation/connector_config_reference.py`, `connector_suite/modsecurity_connector_tests/test_connector_config_reference.py`, the generated `connector_suite/reports/testing/test-selection-archive.generated.json`, and this English/German record pair. The boundary is source-derived documentation: recognized source must select the corresponding description, and unknown source must be rejected. Parent and MRTS changes are outside this Framework commit.
 
 ## Acceptance criteria
 
@@ -33,7 +33,7 @@ The generator removes C comments while preserving literals, recognizes one Apach
 
 ## Changed files and tests
 
-The generator adds source selection and restores the legacy German translation. Tests exercise both descriptions in both languages across alternating roots and reject malformed paths, including comment-only branches and duplicated filters.
+The generator adds source selection and restores the legacy German translation. Tests exercise both descriptions in both languages across alternating roots and reject malformed paths, including comment-only branches and duplicated filters. The original archive generator refreshed the generated test-selection archive for the two added tests; its original check passes.
 
 ## Commands and results
 
@@ -45,6 +45,11 @@ The generator adds source selection and restores the legacy German translation. 
 | `make check-documentation` | 0 | Documentation checks passed | `apache-closeout-20261211` |
 | Full Framework `make quick-check`, first bare-Python attempt | 2 | Environment lacked PyYAML; no complete suite pass | `apache-closeout-20261211` |
 | Full Framework `make quick-check`, retry | 2 | 23 CRS provenance tests ran; two unchanged 15-second subprocess timeouts in `test_rejects_nonempty_gitmodules_forms` during concurrent native Apache configuration-load work | `apache-closeout-20261211` |
+| Full Framework `make quick-check` on `9dbf4b8e`, pinned Python | 2 | CRS and subsequent security modules passed; canonical-pin test selected the wrong inherited Framework root | `candidate-master-fce/framework-pincompat-head9db-quickcheck-final.log` |
+| Full Framework `make quick-check` on `7c0ccf7b`, isolated Parent product root | 2 | Parent documentation links could not resolve its unpopulated Framework submodule; unchanged `check-doc-links` passed against the populated Parent checkout | `candidate-master-fce/framework-pincompat-head7c0-quickcheck.log` |
+| Full Framework `make quick-check` on `7c0ccf7b`, populated Parent root | 2 | Four original ModSecurity-V3 provenance subprocesses exceeded their unchanged 45-second bound under elevated local load; no full local-suite PASS | `candidate-master-fce/framework-pincompat-head7c0-quickcheck-fullparent.log` |
+| PR #264 `7c0ccf7b` CI `lint` workflow | 0 | Completed `make lint` including the full provenance module, all original tests and documentation gates | GitHub Actions run `48969229011` |
+| `make -o lint quick-check` on `7c0ccf7b` | 0 | All three post-lint recipes passed locally: Python compilation, MRTS importer check and `git diff --check`; CI supplied the actual complete lint run | `candidate-master-fce/framework-pincompat-head7c0-quickcheck-suffix.log` |
 
 ## Security impact
 
@@ -56,7 +61,7 @@ This record has a matching German companion. The generator selects the existing 
 
 ## Checks not run
 
-Validation remains incomplete. The full Framework `make quick-check` retry ended with exit code 2 after 23 CRS provenance tests, with two unchanged 15-second subprocess timeouts in `test_rejects_nonempty_gitmodules_forms` while native Apache configuration-load work ran concurrently. The test and timeout remain unchanged. The coordinator must repeat the complete suite when host load settles. Follow-up PR CI, SonarQube Cloud analysis, and final Secrets/diff review also remain pending; these checks must pass before integration.
+The original complete `make lint` ran and passed on PR head `7c0ccf7b` in GitHub Actions. The three further `quick-check` recipes ran and passed locally on the same head. A single local `make quick-check` invocation has not passed: its latest attempt encountered four unchanged 45-second timeouts in the ModSecurity-V3 provenance module. The failure is retained as a local execution limit, not counted as a pass. After this record changes the PR head, CI and the completed SonarQube Cloud PR analysis must be checked again for that exact new commit before integration. Parent pin and host acceptance belong to the coordinating task.
 
 ## Limitations and residual risk
 
@@ -64,4 +69,4 @@ The recognized source tails are intentionally closed. Future output-filter chang
 
 ## Final diff and review status
 
-The implementation diff and targeted results have been reviewed by the coordinator. This new record pair awaits the main-agent Secrets scan before rereading, final diff review, commit, and PR delivery. This record claims no completed follow-up integration or Cloud Quality Gate.
+The five-file PR diff, targeted results, generated archive and completed CI on `7c0ccf7b` were reviewed by the coordinator. This record update requires a new Secrets check, documentation check, final CI and exact-head Cloud review. No follow-up merge or integrated Parent result is claimed here.
