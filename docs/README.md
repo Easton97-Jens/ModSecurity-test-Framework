@@ -7,6 +7,7 @@
 | Task | Read |
 | --- | --- |
 | Run connector tests | [Test suite](connector-test-suite.md) and [connector integration](connector-integration.md) |
+| Integrate tests into upstream ModSecurity-nginx | [Upstream NGINX profile](nginx-upstream.md) |
 | Define or select test cases | [Catalog and cases](catalog-and-cases.md) and [framework contract API](framework-contract-api.md) |
 | Interpret results | [Testing and evidence](testing-and-evidence.md) |
 | Run the on-demand SPOP/HTX H1 observer | [Prepared observer and retained receipt](testing/haproxy-spop-htx-h1-observer.md) |

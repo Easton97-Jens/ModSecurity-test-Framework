@@ -478,6 +478,8 @@ inputs still require provenance review before use.
 | `RESULTS_DIR`, `LOG_DIR`, `RUN_DIR`, `STDOUT_LOG`, `STDERR_LOG`, `RAW_RESULT` | generated runtime/evidence paths | below `BUILD_ROOT` or the run directory | `<temporary-work-root>/build/results`; logs may contain sensitive diagnostics. |
 | `CANONICAL_EVENTS`, `HOST_RC`, `HOST_VERSION`, `NAME`, `NO_CRS_BASELINE`, `RUN_ID` | evidence metadata value or `--source-log NAME=PATH` label | evidence tool or caller | `RUN_ID=six-connectors-core-20260712T164725Z`; do not place secrets in metadata. |
 | `GITHUB_WORKSPACE`, `RUNNER_TEMP` | CI-provided absolute paths | GitHub Actions runner | set by the runner; never assume them on a local host. |
+| `GITHUB_OUTPUT` | CI-provided output-file path for the current step | GitHub Actions runner | append only validated step outputs; the upstream integration example uses it for the checked-out connector revision. |
+| `FRAMEWORK_REVISION` | complete selected Framework Git commit | explicit caller input | the upstream integration example verifies a 40-character commit before checkout and compares the resulting HEAD before invoking Framework code. |
 | `HOME`, `PWD`, `TMPDIR` | host shell paths | host shell | inherited from the shell; use an explicit Framework root for reproducibility. |
 | `ON_DEMAND_TRIAGE_OUTPUT`, `ON_DEMAND_TRIAGE_JOBS` | triage output directory or positive child count | `TEST_STORAGE_ROOT/on-demand-triage` and `nproc`; caller | Output stays outside both checkouts and inside `TEST_STORAGE_ROOT`; the summary holds test IDs and first error lines only. |
 | `TARGET` | Make target name | supplied by `make` or the caller | `TARGET=linux-glibc`; allowed values depend on the invoked upstream build. |

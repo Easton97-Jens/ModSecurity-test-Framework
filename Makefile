@@ -280,6 +280,7 @@ lint:
 	$(MAKE) test-workflow-action-pins
 	$(MAKE) test-workflow-contract
 	$(MAKE) test-contract-api
+	$(MAKE) test-upstream-nginx
 	$(PYTHON) ci/tools/check-python-deps.py
 	$(PYTHON) ci/checks/documentation/check-workflow-yaml.py
 	$(MAKE) check-python-version
@@ -401,6 +402,10 @@ check-framework-contract-catalog:
 
 test-contract-api: check-framework-contract-catalog
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" TMPDIR="$(TMP_ROOT)" $(PYTHON) -m unittest discover -s tests/contract_api -v
+
+.PHONY: test-upstream-nginx
+test-upstream-nginx:
+	PYTHONDONTWRITEBYTECODE=1 TMPDIR="$(TMP_ROOT)" $(PYTHON) -m unittest discover -s tests/upstream_nginx -v
 
 test-workflow-contract:
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" $(PYTHON) -m unittest discover -s tests/workflow_contract -v

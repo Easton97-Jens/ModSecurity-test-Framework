@@ -1,0 +1,63 @@
+name: Upstream NGINX connector tests
+description: Run the Framework upstream profile against the caller's existing NGINX build.
+inputs:
+  connector-root:
+    description: Absolute path to the standalone ModSecurity-nginx Git checkout.
+    required: true
+  connector-revision:
+    description: Exact Git HEAD of the selected ModSecurity-nginx checkout.
+    required: true
+  nginx-binary:
+    description: Absolute path to the NGINX binary built from that checkout.
+    required: true
+  module-mode:
+    description: builtin for a statically compiled connector, or dynamic for a separate module.
+    required: false
+    default: builtin
+  module-path:
+    description: Absolute path to the matching module file when module-mode is dynamic.
+    required: false
+    default: ''
+  output-root:
+    description: Existing private output parent outside both source checkouts.
+    required: true
+  suite:
+    description: all requires complete applicable coverage; http explicitly selects the portable HTTP scope.
+    required: false
+    default: all
+  python:
+    description: Python 3.11+ with reviewed PyYAML; executable path or command name, without extra arguments.
+    required: false
+    default: python3
+runs:
+  using: composite
+  steps:
+    - name: Run upstream NGINX profile
+      shell: bash
+      env:
+        UPSTREAM_CONNECTOR_ROOT: ${{ inputs.connector-root }}
+        UPSTREAM_CONNECTOR_REVISION: ${{ inputs.connector-revision }}
+        UPSTREAM_NGINX_BINARY: ${{ inputs.nginx-binary }}
+        UPSTREAM_MODULE_MODE: ${{ inputs.module-mode }}
+        UPSTREAM_MODULE_PATH: ${{ inputs.module-path }}
+        UPSTREAM_OUTPUT_ROOT: ${{ inputs.output-root }}
+        UPSTREAM_SUITE: ${{ inputs.suite }}
+        UPSTREAM_PYTHON: ${{ inputs.python }}
+      run: |
+        set -euo pipefail
+        framework_root="$(cd -- "$GITHUB_ACTION_PATH/../../.." && pwd -P)"
+        export PYTHONPATH="$framework_root"
+        export PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1
+        arguments=(
+          run
+          --connector-root "$UPSTREAM_CONNECTOR_ROOT"
+          --connector-revision "$UPSTREAM_CONNECTOR_REVISION"
+          --nginx-binary "$UPSTREAM_NGINX_BINARY"
+          --module-mode "$UPSTREAM_MODULE_MODE"
+          --output-root "$UPSTREAM_OUTPUT_ROOT"
+          --suite "$UPSTREAM_SUITE"
+        )
+        if [[ -n "$UPSTREAM_MODULE_PATH" ]]; then
+          arguments+=(--module-path "$UPSTREAM_MODULE_PATH")
+        fi
+        "$UPSTREAM_PYTHON" -P -m modsecurity_test_framework.upstream_nginx "${arguments[@]}"

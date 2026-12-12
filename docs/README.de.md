@@ -7,6 +7,7 @@
 | Aufgabe | Anleitung |
 | --- | --- |
 | Connector-Tests ausführen | [Test-Suite](connector-test-suite.de.md) und [Connector-Integration](connector-integration.de.md) |
+| Tests in Upstream-ModSecurity-nginx integrieren | [Upstream-NGINX-Profil](nginx-upstream.de.md) |
 | Testfälle definieren oder auswählen | [Katalog und Fälle](catalog-and-cases.de.md) und [Framework-Contract-API](framework-contract-api.de.md) |
 | Ergebnisse einordnen | [Tests und Nachweise](testing-and-evidence.de.md) |
 | On-demand SPOP/HTX-H1-Observer ausführen | [Vorbereiteter Observer und aufbewahrtes Receipt](testing/haproxy-spop-htx-h1-observer.de.md) |
