@@ -64,6 +64,20 @@ static int native_calls;
 const char *ap_get_protocol(conn_rec *connection) {
     (void)connection; return "http/1.1";
 }
+/* These fixtures exercise H1 callers without a hosted connection-filter
+ * chain. An unexpected entry into the H2 transport boundary must fail the
+ * fixture; a successful stub would falsely certify a stream reset. */
+apr_bucket *ap_bucket_error_create(int status, const char *data,
+        apr_pool_t *pool, apr_bucket_alloc_t *allocator) {
+    (void)status; (void)data; (void)pool; (void)allocator;
+    fputs("unexpected HTTP/2 error-bucket boundary in H1 fixture\n", stderr);
+    abort();
+}
+apr_status_t ap_pass_brigade(ap_filter_t *filter, apr_bucket_brigade *brigade) {
+    (void)filter; (void)brigade;
+    fputs("unexpected downstream transport boundary in sink fixture\n", stderr);
+    abort();
+}
 static uint64_t apache_contract_now_ms(void) { return 100U; }
 static void fixture_log(const char *file, ...) { (void)file; ++diagnostics; }
 #undef ap_log_rerror
