@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from connector_suite.adapters.envoy.harness import envoy_h1_event_boundary as event_boundary
 from connector_suite.adapters.envoy.harness import envoy_h1_phase1_lifecycle as phase1
 
 BUNDLE_LIMIT = 4 * 1024 * 1024
@@ -73,6 +74,21 @@ def validate_phase1_bundle(root, case, run_id, parent_revision, framework_revisi
     observed = set(proof["event"]) | set(proof["facts"])
     if not set(case.get("expected_event_fields", ())).issubset(observed):
         raise ValueError("Envoy P1 case lacks required audit or completion metadata")
+    return proof
+
+
+def validate_event_boundary_bundle(root, case, run_id, parent_revision, framework_revision, expected_sha256):
+    case_id = case["case_id"]
+    generator, result, _ = event_boundary.CASES[case_id]
+    if (case["request"] != {"generator": generator} or case["phase"] != 1
+            or case["expected_rule_id"] != event_boundary.RULE_ID or case["expected_status"] != 200
+            or case["expected_result"] != result):
+        raise ValueError("catalog event boundary differs from the native Envoy fixture")
+    proof = event_boundary.validate_case(root, case_id, run_id=run_id, parent_revision=parent_revision,
+                                         framework_revision=framework_revision, expected_sha256=expected_sha256)
+    observed = set(proof["event"]) | set(proof["facts"])
+    if not set(case.get("expected_event_fields", ())).issubset(observed):
+        raise ValueError("Envoy event boundary lacks required native metadata")
     return proof
 
 
@@ -177,6 +193,10 @@ def validate_bundle(
     case_id = case["case_id"]
     if case_id in phase1_probe_cases():
         return validate_phase1_bundle(
+            root, case, run_id, parent_revision, framework_revision, expected_sha256,
+        )
+    if case_id in event_boundary.CASES:
+        return validate_event_boundary_bundle(
             root, case, run_id, parent_revision, framework_revision, expected_sha256,
         )
     proof, rule_id, phase, result = open_transport_bundle(
