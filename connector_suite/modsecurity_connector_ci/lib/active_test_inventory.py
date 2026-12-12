@@ -26,6 +26,7 @@ import unittest
 
 from modsecurity_test_framework.connector_context import (
     ConnectorContext, ContextError, connector_root, source_path, test_root, validate_checkout,
+    validate_framework_checkout,
 )
 
 
@@ -916,7 +917,7 @@ def python_child(target: str) -> int:
         # process/network guard. Later fixture imports use that pinned context.
         if os.environ.get("CONNECTOR_ROOT"):
             connector_root()
-            test_root()
+            validate_framework_checkout()
         try:
             _guard_offline_test_effects(target)
         except InventoryError as error:

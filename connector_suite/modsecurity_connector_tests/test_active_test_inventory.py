@@ -19,7 +19,60 @@ import time
 import unittest
 from unittest.mock import patch
 
+from modsecurity_test_framework import connector_context as context
 from modsecurity_connector_ci.lib import active_test_inventory as active
+
+
+class OfflineFrameworkBootstrapTests(unittest.TestCase):
+    def setUp(self):
+        context._framework_checkout.cache_clear()
+        self.addCleanup(context._framework_checkout.cache_clear)
+
+    def test_framework_is_verified_before_guard_and_reused_by_test_body(self):
+        events = []
+        root, revision = Path("/explicit/framework"), "a" * 40
+        target = "fixture.Case.test_method"
+
+        def verify():
+            events.append("framework")
+            return context.validate_framework_checkout()
+
+        def guard(_target):
+            events.append("guard")
+            query.side_effect = AssertionError("offline process start")
+
+        def body():
+            events.append("method")
+            self.assertEqual(context.framework_revision(), revision)
+
+        case = unittest.FunctionTestCase(body)
+        with (patch.dict(os.environ, {"ACTIVE_TEST_OFFLINE_I12": "1",
+                                     "CONNECTOR_ROOT": "/explicit/parent",
+                                     "FRAMEWORK_REVISION": revision}),
+              patch.object(active, "connector_root", side_effect=lambda: events.append("parent")),
+              patch.object(context, "test_root", return_value=root),
+              patch.object(context.subprocess, "run") as query,
+              patch.object(active, "validate_framework_checkout", side_effect=verify),
+              patch.object(active, "_guard_offline_test_effects", side_effect=guard),
+              patch.object(active, "_discover_python_case", return_value=(unittest.TestSuite([case]), [target])),
+              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            query.return_value.stdout = f"{root}\n{revision}\n"
+            self.assertEqual(active.python_child(target), 0)
+        self.assertEqual(events, ["parent", "framework", "guard", "method"])
+        query.assert_called_once()
+
+    def test_invalid_framework_binding_stops_before_guard_and_discovery(self):
+        with (patch.dict(os.environ, {"ACTIVE_TEST_OFFLINE_I12": "1",
+                                     "CONNECTOR_ROOT": "/explicit/parent"}),
+              patch.object(active, "connector_root"),
+              patch.object(active, "validate_framework_checkout",
+                           side_effect=context.ContextError("Framework revision mismatch")),
+              patch.object(active, "_guard_offline_test_effects") as guard,
+              patch.object(active, "_discover_python_case") as discover):
+            with self.assertRaisesRegex(context.ContextError, "Framework revision mismatch"):
+                active.python_child("fixture.Case.test_method")
+        guard.assert_not_called()
+        discover.assert_not_called()
 
 
 class ActiveTestInventoryTests(unittest.TestCase):

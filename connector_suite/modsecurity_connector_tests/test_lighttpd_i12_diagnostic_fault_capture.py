@@ -61,8 +61,15 @@ class DiagnosticFaultBoundaryTests(unittest.TestCase):
             "missing function": begin.replace(header, "int msconnector_runtime_transaction_start(\n", 1),
             "duplicate function": begin + "\n" + begin,
         }
+        case_prefix = "offline.lighttpd-diagnostic-fault.missing-or-duplicate-current-begin-anchor-rejects-without-writes"
+        case_suffixes = {
+            "missing delegation": "missing-delegation",
+            "duplicate delegation": "duplicate-delegation",
+            "missing function": "missing-anchor",
+            "duplicate function": "duplicate-anchor",
+        }
         for label, replacement in variants.items():
-            with self.subTest(variant=label):
+            with self.subTest(variant=label, inventory_case_id=f"{case_prefix}.{case_suffixes[label]}"):
                 with tempfile.TemporaryDirectory() as temporary:
                     source = Path(temporary)
                     runtime = source / "common/runtime/msconnector_runtime.c"
