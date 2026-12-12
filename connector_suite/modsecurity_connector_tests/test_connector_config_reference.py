@@ -4,6 +4,7 @@ from modsecurity_test_framework.connector_context import connector_root, test_ro
 import ast
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -115,6 +116,123 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         self.assertTrue(
             all(example_by_directive[directive] == safe_example for directive in safe_directives)
         )
+
+    @staticmethod
+    def apache_output_fixture(*, precommit: bool) -> str:
+        prepare = """
+    rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
+        &eos_bucket);
+    if (rc != APR_SUCCESS)
+    {
+        return rc;
+    }
+"""
+        empty = """
+    if (APR_BRIGADE_EMPTY(bb_in))
+    {
+        /* An empty callback establishes P3 without committing output. */
+        return APR_SUCCESS;
+    }
+"""
+        nonterminal = """
+    if (eos_bucket == NULL)
+    {
+        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+    }
+"""
+        uncommitted = """
+    if (!apache_phase4_response_committed(msr, r))
+    {
+        return apache_output_filter_finish_response(msr, conf, f,
+            bb_in, bb_in);
+    }
+"""
+        terminal = """
+    terminal_brigade = apr_brigade_split_ex(bb_in, eos_bucket, NULL);
+    if (terminal_brigade == NULL)
+    {
+        return apache_phase4_fail_closed(msr, f, bb_in,
+            "failed to split response brigade at EOS");
+    }
+    if (APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in))
+    {
+        rc = apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+        if (rc != APR_SUCCESS)
+        {
+            apr_brigade_cleanup(terminal_brigade);
+            return rc;
+        }
+    }
+    return apache_output_filter_finish_response(msr, conf, f,
+        terminal_brigade, terminal_brigade);
+"""
+        body = prepare + (empty if precommit else "") + nonterminal
+        body += (uncommitted if precommit else "") + terminal
+        return "apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n" + body + "}\n"
+
+    def test_apache_phase4_descriptions_follow_each_parent_without_shared_state(self) -> None:
+        old_root, new_root = Path("/fixture/apache-old"), Path("/fixture/apache-new")
+        sources = {
+            old_root: self.apache_output_fixture(precommit=False),
+            new_root: self.apache_output_fixture(precommit=True),
+        }
+        original_read = REFERENCE._read
+
+        def read(root: Path, relative: str) -> str:
+            if relative == "connectors/apache/src/msc_filters.c":
+                return sources[root]
+            return original_read(ROOT, relative)
+
+        original_detail = dict(REFERENCE.APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"])
+        with patch.object(REFERENCE, "_read", side_effect=read):
+            for root in (old_root, new_root, old_root, new_root):
+                with self.subTest(root=root):
+                    option = next(item for item in REFERENCE.extract_apache(root)
+                                  if item["name"] == "modsecurity_phase4_mode")
+                    german = REFERENCE._german_option(option)
+                    self.assertEqual(option["description"], option["runtime_effect"])
+                    self.assertEqual(german["description"], german["runtime_effect"])
+                    if root == old_root:
+                        self.assertIn("retains only the terminal EOS fragment", option["runtime_effect"])
+                        self.assertIn("hält nur das terminale EOS-Fragment", german["runtime_effect"])
+                        self.assertNotIn("Before commitment", option["runtime_effect"])
+                    else:
+                        self.assertIn("current EOS-containing brigade before forwarding", option["runtime_effect"])
+                        self.assertIn("Vor dem Commit beendet es P4", german["runtime_effect"])
+                        self.assertIn("keine Response-Brigaden über Filteraufrufe", german["runtime_effect"])
+                    self.assertEqual(REFERENCE.german_translation_errors([option]), [])
+        self.assertEqual(REFERENCE.APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"], original_detail)
+
+    def test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected(self) -> None:
+        current = self.apache_output_fixture(precommit=True)
+        old = self.apache_output_fixture(precommit=False)
+        empty_start = current.index("    if (APR_BRIGADE_EMPTY(bb_in))")
+        empty_end = current.index("    if (eos_bucket == NULL)", empty_start)
+        empty = current[empty_start:empty_end]
+        branch_start = current.index("    if (!apache_phase4_response_committed(msr, r))")
+        branch_end = current.index("    terminal_brigade =", branch_start)
+        branch = current[branch_start:branch_end]
+        malformed = {
+            "unknown output": "apr_status_t output_filter(void)\n{\nreturn 0;\n}\n",
+            "empty callback missing": current[:empty_start] + current[empty_end:],
+            "precommit branch missing": current[:branch_start] + current[branch_end:],
+            "precommit after split": current.replace(branch, "").replace(
+                "    if (terminal_brigade == NULL)", branch + "    if (terminal_brigade == NULL)"),
+            "uninspected output before decision": current.replace(branch, "    forward(bb_in);\n" + branch),
+            "inverted commitment": current.replace("if (!apache_phase4_response_committed", "if (apache_phase4_response_committed"),
+            "different finish input": current.replace("            bb_in, bb_in);", "            terminal_brigade, bb_in);"),
+            "comment-only branch": old.replace("    terminal_brigade =", "/* " + empty + branch + " */\n    terminal_brigade =").replace(
+                "        /* An empty callback establishes P3 without committing output. */", ""),
+            "duplicate output filters": current + old,
+        }
+        # Comments containing the complete new path must not upgrade old code.
+        comment_only = malformed.pop("comment-only branch")
+        with patch.object(REFERENCE, "_read", return_value=comment_only):
+            self.assertEqual(REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.APACHE_LEGACY_PHASE4_EFFECT)
+        for label, source in malformed.items():
+            with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
+                with self.assertRaisesRegex(ValueError, "output-filter source contract"):
+                    REFERENCE.apache_phase4_runtime_effect(ROOT)
 
     def test_haproxy_spop_limits_match_runtime_contract(self) -> None:
         options = {
