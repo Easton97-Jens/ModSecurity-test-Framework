@@ -55,6 +55,9 @@ repeat the scan before test execution while pruning only that exact trusted
 subtree. Run the trusted test from its Framework directory with Python `-P` and
 `PYTHONSAFEPATH=1`; retain the safe-path setting in the helper's cleared child
 environment.
+Bind the exact amended workflow bytes to the existing immutable Connector
+integration snapshot with a reviewed current-source digest. Do not change the
+snapshot or create an unbounded workflow exemption.
 
 ## Changed files and tests
 
@@ -62,6 +65,8 @@ environment.
 tests, the Lighttpd and native Sonar tests, `active-cases.json`, and
 `test-selection-archive.generated.json` change together. The protected Lighttpd
 namespace workflow, its contract test, and the fixture helper and test also
+change.
+The Connector integration authority and its exact-digest regression test also
 change.
 
 ## Commands and results
@@ -75,6 +80,10 @@ revision.
 Three targeted namespace workflow/helper contracts passed after the change.
 All 16 namespace contract tests passed after replacing one stale source-spelling
 assertion with a semantic `/tmp` path check.
+The first current-head `scaffold-lint` failed because the integration authority
+still expected the baseline workflow digest. The amended digest is now bound to
+this Change Record; canonical-pin lint and regression checks must pass on the
+new head.
 The protected run above failed before the fixture; it is not host evidence.
 
 ## Security impact

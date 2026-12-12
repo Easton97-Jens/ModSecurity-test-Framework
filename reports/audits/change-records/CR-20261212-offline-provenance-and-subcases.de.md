@@ -58,6 +58,9 @@ auf Symlinks prüfen und unmittelbar vor Teststart erneut prüfen; bei der zweit
 Prüfung nur dessen exakten, verifizierten Unterbaum ausnehmen. Den Test aus dem
 Framework-Verzeichnis mit Python `-P` und `PYTHONSAFEPATH=1` starten; die
 Safe-Path-Einstellung auch in die bereinigte Kindumgebung übernehmen.
+Die exakten geänderten Workflow-Bytes mit einem geprüften Current-Source-Digest
+an den unveränderlichen Connector-Integrations-Snapshot binden. Weder den
+Snapshot ändern noch eine unbeschränkte Workflow-Ausnahme einführen.
 
 ## Geänderte Dateien und Tests
 
@@ -66,6 +69,8 @@ Tests, Lighttpd- und native Sonar-Tests, `active-cases.json` und
 `test-selection-archive.generated.json` ändern sich gemeinsam.
 Der geschützte Lighttpd-Namespace-Workflow, sein Vertragstest sowie der
 Fixture-Helper und dessen Test ändern sich ebenfalls.
+Die Connector-Integrationsautorität und ihr Exakt-Digest-Regressionstest ändern
+sich ebenfalls.
 
 ## Befehle und Ergebnisse
 
@@ -78,6 +83,10 @@ keine Prüfung einer sauberen PR-Revision.
 Drei gezielte Namespace-Workflow-/Helper-Verträge bestanden nach der Änderung.
 Alle 16 Namespace-Vertragstests bestanden nach Ersatz einer veralteten
 Quelltext-Schreibweisenprüfung durch einen semantischen `/tmp`-Pfadvergleich.
+Das erste `scaffold-lint` auf dem aktuellen Head scheiterte, weil die
+Integrationsautorität noch den Baseline-Workflow-Digest erwartete. Der geänderte
+Digest ist nun an diesen Change Record gebunden; Canonical-Pin-Lint und
+Regressionstests müssen auf dem neuen Head bestehen.
 Der oben genannte geschützte Lauf scheiterte vor dem Fixture und ist kein
 Hostbeleg.
 
