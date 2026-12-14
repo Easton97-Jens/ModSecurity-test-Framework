@@ -54,6 +54,13 @@ native lifecycle lane, with the run-bound inputs required by that target.
 A blocked host or a missing receipt is not a pass and must not be replaced
 by another profile.
 
+The native aggregate is an acceptance gate, not a smoke report. It requires a
+fresh run ID and all six distinct connectors. A missing, unexecuted, skipped,
+blocked, canceled or stale **required** observation cannot pass. It runs the
+canonical evidence validator and the six-connector core check after the
+hosts. Out-of-scope catalog entries and historical records remain distinct
+and are not counted as coverage for this run.
+
 Two internal checks are still available, but are no longer in the default
 budget: a synthetic HAProxy/SPOP observation and the historical
 configuration ledger. With the explicit Connector context above,
