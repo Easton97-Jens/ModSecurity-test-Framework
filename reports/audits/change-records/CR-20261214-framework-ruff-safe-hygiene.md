@@ -34,12 +34,16 @@ Run `ruff check --fix` with the repository configuration (`select = ["E4","E7","
 
 625 Python files (connector_suite 612, tests 9, ci 4). `modsecurity_test_framework/` and `src/` had no safe-fixable findings. No `__init__.py` was touched, so no re-export surface changed. The single removed `# noqa` line (`ci/reporting/write-case-matrix.py`) suppressed E402 only; the import was genuinely unused and the target module has no import-time side effects. The one remaining F811 is not safe-fixable.
 
+Two contract artifacts were refreshed with their canonical tools after the sweep: `ci/checks/analysis/unused-imports.baseline.json` was shrunk by `check-unused-imports.py --update` (only drops entries; now 0 recorded), and the embedded schema-5 source digests in `connector_suite/config/testing/active-cases.json` were refreshed by `update-inventory-bindings.py --apply` (only existing slots; the only changed field across all 540 source bindings is `sha256`; re-verified `INVENTORY_BINDINGS_VERIFIED`).
+
 ## Commands and results
 
 - `ruff check --statistics` before: 3,027 findings (1,587 safe-fixable); after: 1,423.
 - `python -m compileall -q ci connector_suite tests` (changed dirs): exit 0.
 - Focused unittest modules: `tests.security_regression.test_normalizer_payload_safety`, `test_security_data_flow_case_schema`, `test_mrts_common_posix_reliability`, `tests.no_crs.test_nginx_migration_receipts`, `test_nginx_native_canonical_binding`, `tests.protocol_client.test_check_protocol_evidence`, `tests.makefile_contract.test_makefile_local_scripts` — all OK.
 - Diff verified free of forbidden paths (pyproject.toml, reports/, tools/MRTS, TEST-COVERAGE-SUMMARY*, active-cases.json).
+- `check-unused-imports.py --update`: baseline shrunk; verification `unused imports: ok (0 recorded, none new)`.
+- `update-inventory-bindings.py --apply` then `--check`: `INVENTORY_BINDINGS_UPDATED` then `INVENTORY_BINDINGS_VERIFIED`.
 
 ## Security impact
 

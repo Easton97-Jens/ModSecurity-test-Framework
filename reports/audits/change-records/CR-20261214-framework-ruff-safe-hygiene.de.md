@@ -34,12 +34,16 @@ Framework-Python unter `connector_suite/`, `tests/` und `ci/`. Checks, Validiere
 
 625 Python-Dateien (connector_suite 612, tests 9, ci 4). `modsecurity_test_framework/` und `src/` hatten keine safe-fixable Befunde. Kein `__init__.py` wurde geändert, es gibt also keine Re-Export-Fläche. Die einzige entfernte `# noqa`-Zeile (`ci/reporting/write-case-matrix.py`) unterdrückte nur E402; der Import war tatsächlich ungenutzt, das Zielmodul hat keine Importnebeneffekte. Der verbleibende F811 ist nicht safe-fixable.
 
+Zwei Vertragsartefakte wurden nach dem Sweep mit ihren kanonischen Werkzeugen aufgefrischt: `ci/checks/analysis/unused-imports.baseline.json` wurde per `check-unused-imports.py --update` geschrumpft (entfernt nur Einträge; jetzt 0 erfasst), und die eingebetteten Schema-5-Quell-Digests in `connector_suite/config/testing/active-cases.json` wurden per `update-inventory-bindings.py --apply` aufgefrischt (nur bestehende Slots; einziges geändertes Feld über alle 540 Source-Bindings ist `sha256`; erneut verifiziert `INVENTORY_BINDINGS_VERIFIED`).
+
 ## Befehle und Ergebnisse
 
 - `ruff check --statistics` vorher: 3.027 Befunde (1.587 safe-fixable); nachher: 1.423.
 - `python -m compileall -q ci connector_suite tests` (geänderte Verzeichnisse): Exit 0.
 - Fokussierte Unittest-Module: `tests.security_regression.test_normalizer_payload_safety`, `test_security_data_flow_case_schema`, `test_mrts_common_posix_reliability`, `tests.no_crs.test_nginx_migration_receipts`, `test_nginx_native_canonical_binding`, `tests.protocol_client.test_check_protocol_evidence`, `tests.makefile_contract.test_makefile_local_scripts` — alle OK.
 - Diff auf verbotene Pfade geprüft (pyproject.toml, reports/, tools/MRTS, TEST-COVERAGE-SUMMARY*, active-cases.json): frei.
+- `check-unused-imports.py --update`: Baseline geschrumpft; Verifikation `unused imports: ok (0 recorded, none new)`.
+- `update-inventory-bindings.py --apply` und danach `--check`: `INVENTORY_BINDINGS_UPDATED` und `INVENTORY_BINDINGS_VERIFIED`.
 
 ## Sicherheitsauswirkung
 
