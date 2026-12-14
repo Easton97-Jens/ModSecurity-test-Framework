@@ -1,9 +1,7 @@
 """Execute real adapter callbacks for technical response delivery and commit."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 import os
-from pathlib import Path
 import subprocess
-import sys
 import unittest
 
 ROOT = connector_root()

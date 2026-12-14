@@ -1,15 +1,13 @@
 """Contracts for the fixed Traefik build-root to raw-run staging bridge."""
 
 from __future__ import annotations
-import importlib.util
 import copy
 import hashlib
 import json
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 from pathlib import Path
 import stat
-import sys
 import tempfile
 import unittest
 

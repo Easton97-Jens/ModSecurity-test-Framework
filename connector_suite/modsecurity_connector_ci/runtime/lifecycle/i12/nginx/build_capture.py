@@ -1,7 +1,16 @@
 """Fresh ordinary or source-observed NGX module; no hosts or old-output writes."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
-import argparse, ast, hashlib, json, re, shlex, subprocess, shutil, os, stat, threading
-import importlib.util
+from modsecurity_test_framework.connector_context import connector_root, load_source
+import argparse
+import ast
+import hashlib
+import json
+import re
+import shlex
+import subprocess
+import shutil
+import os
+import stat
+import threading
 import io
 import tarfile
 from concurrent.futures import ThreadPoolExecutor

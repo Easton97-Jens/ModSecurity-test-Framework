@@ -11,7 +11,6 @@ from modsecurity_test_framework.connector_context import load_source
 import copy
 from collections import namedtuple
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path

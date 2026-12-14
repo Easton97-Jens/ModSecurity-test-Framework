@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate portable repository documentation references after reorganization."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import re
 import sys
