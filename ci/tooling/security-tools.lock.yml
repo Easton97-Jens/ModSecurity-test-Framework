@@ -41,6 +41,16 @@ actions:
     purpose: Select the exact Node.js runtime used to execute the checksum-verified Pyright package.
     platform: GitHub Actions
     update_procedure: Verify the upstream tag-to-commit identity, exact Node.js runtime version, and MIT license, then update this record, every matching version comment, and the contract test together.
+  actions/setup-go:
+    name: actions/setup-go
+    version: v7.0.0
+    immutable_commit: b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+    upstream_release: https://github.com/actions/setup-go/releases/tag/v7.0.0
+    release_resolution: latest-release
+    license: MIT
+    purpose: Select the pinned Go toolchain for the nightly on-demand execution slices' Go and native specialist executions.
+    platform: GitHub Actions
+    update_procedure: Verify the upstream tag-to-commit identity and MIT license, then update this record, every matching version comment, and the contract test together.
   actions/upload-artifact:
     name: actions/upload-artifact
     version: v7.0.2

@@ -146,7 +146,7 @@ runs:
       run: |
         set -euo pipefail
         case "$CONNECTOR" in
-          apache|haproxy) component_target="$CONNECTOR" ;;
+          apache|haproxy|nginx) component_target="$CONNECTOR" ;;
           envoy|traefik|lighttpd) component_target=shared ;;
           *)
             echo "FAIL: connector is outside the fixed profile: $CONNECTOR" >&2
@@ -192,7 +192,7 @@ runs:
           lighttpd)
             make prepare-lighttpd-runtime-build
             ;;
-          apache|haproxy) : ;;
+          apache|haproxy|nginx) : ;;
           *)
             echo "FAIL: connector is outside the fixed profile: $CONNECTOR" >&2
             exit 2

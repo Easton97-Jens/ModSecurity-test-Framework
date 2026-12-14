@@ -37,9 +37,9 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
 
     def test_exact_mapping_and_unknown_connector_rejection(self) -> None:
         self.assertEqual(tuple(row["connector"] for row in PROFILE.ROWS), PROFILE.CONNECTORS)
-        self.assertNotIn("nginx", PROFILE.CONNECTORS)
+        self.assertIn("nginx", PROFILE.CONNECTORS)
         with self.assertRaisesRegex(ValueError, "closed no-crs profile"):
-            PROFILE.profile_row("nginx")
+            PROFILE.profile_row("unknown-host")
         self.assertEqual(PROFILE.main(["--profile", "no-crs", "--emit-connectors"]), 0)
         for unsupported in ("unknown", "with-crs", "with-mrts"):
             with self.subTest(profile=unsupported), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -67,10 +67,27 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "http1_content_length"):
                 PROFILE.verify_connector("apache")
         with self.assertRaisesRegex(ValueError, "closed no-crs profile"):
-            PROFILE.verify_connector("nginx")
+            PROFILE.verify_connector("unknown-host")
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             PROFILE.parse_args(["--profile", "no-crs", "--verify-connector", "--connector", "apache",
                                 "--capabilities", "connectors/apache/capabilities.json"])
+
+    def test_nginx_row_is_admitted_with_native_module_contract(self) -> None:
+        row = PROFILE.profile_row("nginx")
+        self.assertEqual(row["integration_mode"], "native-nginx-http-module")
+        self.assertEqual(row["phase4_mode"], "not_applicable")
+        self.assertIn(row["evidence_scope"], PROFILE.NO_RESPONSE_BODY_EVIDENCE_SCOPES)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "capabilities.json"
+            path.write_text(json.dumps(self.manifest("nginx")), encoding="utf-8")
+            original_path = PROFILE.canonical_capabilities_path
+            self.addCleanup(setattr, PROFILE, "canonical_capabilities_path", original_path)
+            PROFILE.canonical_capabilities_path = lambda _: path
+            self.assertEqual(PROFILE.verify_connector("nginx"), row)
+            wrong = dict(row)
+            wrong["integration_mode"] = "http-forwardauth-service"
+            with self.assertRaisesRegex(ValueError, "integration_mode"):
+                PROFILE.verify_row(wrong)
 
     def test_not_applicable_row_admits_only_unasserted_phase4_outside_body_scope(self) -> None:
         row = PROFILE.profile_row("lighttpd")
@@ -226,7 +243,7 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
                 if label == "missing":
                     shutil.rmtree(evidence / "lighttpd")
                 else:
-                    (evidence / "nginx").mkdir()
+                    (evidence / "unknown-host").mkdir()
                 rc = AGGREGATE.main(["--profile", "no-crs", "--evidence-root", str(evidence),
                     "--canonical-validation-status", "passed",
                     "--run-id", RUN_ID, "--connector-commit", COMMIT, "--framework-commit", FRAMEWORK_COMMIT,

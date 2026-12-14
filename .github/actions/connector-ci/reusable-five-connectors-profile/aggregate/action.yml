@@ -79,6 +79,7 @@ runs:
           echo "::error::No five-profile artifacts were downloaded"
           status=1
         else
+          expected_count=$(grep -c . "$connector_list")
           for artifact_dir in "$artifact_root"/*; do
             if [ ! -d "$artifact_dir" ] || [ -L "$artifact_dir" ]; then
               echo "::error::Downloaded artifact path is not a regular directory: $artifact_dir"
@@ -92,8 +93,8 @@ runs:
               status=1
             fi
           done
-          if [ "$artifact_count" -ne 5 ]; then
-            echo "::error::Expected exactly five five-profile artifacts; got $artifact_count"
+          if [ "$artifact_count" -ne "$expected_count" ]; then
+            echo "::error::Expected exactly $expected_count five-profile artifacts; got $artifact_count"
             status=1
           fi
         fi

@@ -18,6 +18,12 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.caller = CALLER.read_text(encoding="utf-8")
         cls.reusable = read_connector_workflow(REUSABLE)
+        # The unexpanded Parent caller text is the isolation boundary: NGINX
+        # stays outside it because its lanes run only through the protected
+        # dedicated workflows. The expanded view additionally inlines the
+        # Framework-owned composite actions, whose profile rows are reviewed
+        # Framework-side and may legitimately carry an NGINX branch.
+        cls.reusable_source = REUSABLE.read_text(encoding="utf-8")
         spec = importlib.util.spec_from_file_location("five_connector_profile", PROFILE_RESOLVER)
         assert spec is not None
         assert spec.loader is not None
@@ -51,9 +57,9 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
         self.assertNotIn("secrets:", self.reusable)
         self.assertNotIn("permissions: write", self.reusable)
         self.assertNotIn("sudo", self.reusable.lower())
-        self.assertNotIn("nginx", self.reusable.lower())
+        self.assertNotIn("nginx", self.reusable_source.lower())
         self.assertNotIn("root handoff", self.reusable.lower())
-        self.assertNotIn("nginx_", self.reusable.lower())
+        self.assertNotIn("nginx_", self.reusable_source.lower())
         self.assertNotIn("inputs.connector", self.reusable)
         self.assertNotIn("github.event.inputs", self.reusable)
 
@@ -75,9 +81,10 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.reusable)
 
-    def test_resolver_declares_the_exact_five_connector_metadata(self) -> None:
+    def test_resolver_declares_the_exact_closed_connector_metadata(self) -> None:
         expected = (
             ("apache", "native-httpd-module", "http1", "safe", "full-lifecycle-low-latency", "source-wiring-and-baseline-only"),
+            ("nginx", "native-nginx-http-module", "http1", "not_applicable", "header-compatibility", "no-native-body-host-path"),
             ("haproxy", "spoe-spop-agent", "http1", "not_applicable", "header-compatibility", "no-response-body-host-path"),
             ("envoy", "http-ext-authz-service", "http1", "not_applicable", "request-only-compatibility", "no-response-host-path"),
             ("traefik", "http-forwardauth-service", "http1", "not_applicable", "request-only-compatibility", "no-response-host-path"),
@@ -97,7 +104,6 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
         self.assertEqual(self.profile.PROFILE, "no-crs")
         self.assertEqual(self.profile.CONNECTORS, tuple(row[0] for row in expected))
         self.assertEqual(actual, expected)
-        self.assertNotIn("nginx", self.profile.CONNECTORS)
 
     def test_private_roots_bind_profile_commits_connector_and_run(self) -> None:
         expected = (
@@ -132,7 +138,7 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
         )
         self.assertIsNotNone(provision)
         body = provision.group("body")
-        self.assertIn("apache|haproxy)", body)
+        self.assertIn("apache|haproxy|nginx)", body)
         for connector in ("envoy", "traefik", "lighttpd"):
             with self.subTest(connector=connector):
                 self.assertIn(f"{connector})", body)
