@@ -17,6 +17,20 @@
       "source_provenance": "github-release:release-1.31.8"
     },
     {
+      "id": "nginx-h1-h2",
+      "component": "nginx",
+      "profile": "http/1.1+h2",
+      "version": "1.31.8",
+      "series": "",
+      "os": "linux",
+      "arch": "amd64",
+      "asset_name": "nginx-1.31.8.tar.gz",
+      "download_url": "https://github.com/nginx/nginx/releases/download/release-1.31.8/nginx-1.31.8.tar.gz",
+      "sha256": "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1",
+      "source_url": "https://github.com/nginx/nginx",
+      "source_provenance": "github-release:release-1.31.8"
+    },
+    {
       "id": "haproxy-htx",
       "component": "haproxy",
       "profile": "htx",
