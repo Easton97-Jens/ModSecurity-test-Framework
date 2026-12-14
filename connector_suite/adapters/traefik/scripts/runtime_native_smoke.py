@@ -1552,8 +1552,25 @@ def write_static_config(path: Path, dynamic_path: Path, port: int, module_name: 
     path.write_text(config_snapshot.render_static(dynamic_path, port, module_name), encoding="utf-8")
 
 
-def write_dynamic_config(path: Path, upstream_port: int, engine_socket: Path) -> None:
-    path.write_text(config_snapshot.render_dynamic(upstream_port, engine_socket, selected_phase4_mode()), encoding="utf-8")
+def write_dynamic_config(path: Path, upstream_port: int, engine_socket: Path,
+                         request_hold_dir: Path | None = None) -> None:
+    path.write_text(config_snapshot.render_dynamic(upstream_port, engine_socket, selected_phase4_mode(),
+                                                   request_hold_dir), encoding="utf-8")
+
+
+def resolve_request_hold_dir(runtime_root: Path) -> Path | None:
+    """Provision the private hold spool only for the blocking CRS runtime.
+
+    The request-body hold policy makes the CRS cell a blocking profile: the
+    middleware spools inspected bytes below this private 0700 directory and
+    replays them only after a Phase 2 allow.
+    """
+    if os.environ.get("MSCONNECTOR_CRS_RUNTIME") != "1":
+        return None
+    hold_dir = runtime_root / "request-hold"
+    hold_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+    os.chmod(hold_dir, 0o700)
+    return hold_dir
 
 
 class CompletionHTTPResponse(http.client.HTTPResponse):
@@ -2582,7 +2599,8 @@ def start_native_runtime_setup(
         upstream_port = free_port()
         traefik_port = free_port()
         write_static_config(artifacts.static_config, artifacts.dynamic_config, traefik_port, inputs.module_name)
-        write_dynamic_config(artifacts.dynamic_config, upstream_port, engine_socket)
+        write_dynamic_config(artifacts.dynamic_config, upstream_port, engine_socket,
+                             resolve_request_hold_dir(inputs.runtime_root))
         rules_file = inputs.rules_file
         if PHASE4_MODE_ENV in os.environ or os.environ.get("TRAEFIK_CANONICAL_OBSERVATIONS") == "1":
             rules_file = artifacts.engine_config.parent / PHASE4_PROBE_RULES_FILENAME
@@ -2635,7 +2653,7 @@ def start_native_runtime_setup(
 
 
 def native_config_context(inputs, artifacts, setup):
-    return {
+    context = {
         "run_id": inputs.run_id, "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
         "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
         "runtime_root": str(inputs.runtime_root), "phase4_mode": selected_phase4_mode(),
@@ -2647,6 +2665,9 @@ def native_config_context(inputs, artifacts, setup):
                   "engine": str(artifacts.engine_config)},
         "spawn_config_paths": {"engine": str(artifacts.engine_config), "host": str(artifacts.static_config)},
     }
+    if os.environ.get("MSCONNECTOR_CRS_RUNTIME") == "1":
+        context["request_hold_dir"] = str(inputs.runtime_root / "request-hold")
+    return context
 
 
 def capture_native_config_snapshot(inputs, artifacts, setup):
