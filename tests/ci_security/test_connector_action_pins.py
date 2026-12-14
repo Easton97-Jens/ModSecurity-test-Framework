@@ -26,6 +26,9 @@ MATRIX_AMENDED = (
 LIGHTTPD_NAMESPACE_AMENDED = (
     ".github/workflows/connector-trusted-lighttpd-namespace.yml"
 )
+AGGREGATE_AMENDED = (
+    ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):
@@ -179,7 +182,11 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
             NO_CRS_AMENDED: (
                 "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-                "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
+                "bd397b4c0ad946d588e3550df068cb0036aef2297d506984545a1e97874e8df9",
+            ),
+            AGGREGATE_AMENDED: (
+                "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
+                "6a15d2993da71f5b2b2c4b27d9db365de352ff80d9125f04932a54728626d429",
             ),
         }
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]

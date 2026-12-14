@@ -37,10 +37,19 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
-        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot"
-        " and give the native lighttpd build its staged source and build trees.",
-        "change_record": "20261130-03-no-crs-lighttpd-build-paths",
+        "current_sha256": "bd397b4c0ad946d588e3550df068cb0036aef2297d506984545a1e97874e8df9",
+        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot,"
+        " give the native lighttpd build its staged source and build trees, and admit the NGINX"
+        " native-module row of the extended closed No-CRS profile.",
+        "change_record": "CR-20261214-framework-ci-schedules",
+    },
+    ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml": {
+        "baseline_sha256": "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
+        "current_sha256": "6a15d2993da71f5b2b2c4b27d9db365de352ff80d9125f04932a54728626d429",
+        "reason": "Derive the expected five-profile artifact count from the emitted profile connector"
+        " list instead of the historical literal five, so the extended closed profile aggregates"
+        " every admitted row.",
+        "change_record": "CR-20261214-framework-ci-schedules",
     },
     ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml": {
         "baseline_sha256": "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",

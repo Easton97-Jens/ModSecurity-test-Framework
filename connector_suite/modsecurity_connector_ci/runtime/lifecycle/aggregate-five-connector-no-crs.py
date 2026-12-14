@@ -102,7 +102,7 @@ def aggregate(evidence_root: Path, *, run_id: str, connector_commit: str,
         raise ValueError("evidence root is missing or unsafe")
     actual = [child.name for child in evidence_root.iterdir() if child.is_dir() or child.is_symlink()]
     if len(actual) != len(set(actual)) or set(actual) != set(profile.CONNECTORS):
-        raise ValueError("evidence root must contain exactly the five canonical connector directories")
+        raise ValueError("evidence root must contain exactly the canonical profile connector directories")
     rows = [validate_run(evidence_root, connector, run_id=run_id, connector_commit=connector_commit, framework_commit=framework_commit) for connector in profile.CONNECTORS]
     return {"schema_version": 1, "profile": profile.PROFILE, "run_id": run_id,
             "connector_commit": connector_commit, "framework_commit": framework_commit,

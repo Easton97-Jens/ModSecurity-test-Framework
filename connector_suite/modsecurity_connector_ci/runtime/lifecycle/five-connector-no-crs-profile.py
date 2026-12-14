@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Resolve and attest the closed five-connector ``no-crs`` CI profile.
+"""Resolve and attest the closed ``no-crs`` CI connector profile.
 
 This intentionally does not infer a row from a capability file: the small
 checked-in inventory is the profile boundary, and rows outside it are rejected.
+The historical ``five-connector`` name stays because Parent workflows pin the
+file path; the row inventory below is the actual profile boundary.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from typing import Any, Callable, Mapping, Sequence
 from modsecurity_connector_ci.lib.runtime_path_utils import prepare_verified_runtime_artifact_root, runtime_artifact_path, write_runtime_artifact_text_atomic
 
 PROFILE = "no-crs"
-CONNECTORS = ("apache", "haproxy", "envoy", "traefik", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 RECEIPT_KEY = "five_connector_profile_receipt"
 RECEIPT_PATH = "logs/five_connector_profile_receipt.log"
 SHA256 = re.compile(r"[0-9a-f]{40,64}\Z")
@@ -29,6 +31,7 @@ RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 # rows compact because this JSON is emitted directly as a GitHub matrix.
 ROWS: tuple[dict[str, str], ...] = (
     {"connector": "apache", "integration_mode": "native-httpd-module", "protocol": "http1", "phase4_mode": "safe", "connector_profile": "full-lifecycle-low-latency", "evidence_scope": "source-wiring-and-baseline-only"},
+    {"connector": "nginx", "integration_mode": "native-nginx-http-module", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "header-compatibility", "evidence_scope": "no-native-body-host-path"},
     {"connector": "haproxy", "integration_mode": "spoe-spop-agent", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "header-compatibility", "evidence_scope": "no-response-body-host-path"},
     {"connector": "envoy", "integration_mode": "http-ext-authz-service", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "request-only-compatibility", "evidence_scope": "no-response-host-path"},
     {"connector": "traefik", "integration_mode": "http-forwardauth-service", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "request-only-compatibility", "evidence_scope": "no-response-host-path"},
