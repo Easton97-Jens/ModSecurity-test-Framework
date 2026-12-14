@@ -3,10 +3,9 @@
 The reviewed controller is supplied separately. This script never launches it.
 Historical source snapshots supply build scaffolding, never runtime evidence.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import source_path, load_source
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path

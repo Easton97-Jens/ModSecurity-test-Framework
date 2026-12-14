@@ -19,7 +19,6 @@ for path in (RUNNERS, LIB_DIR):
         sys.path.insert(0, str(path))
 
 from runner_core import case_info, load_case  # noqa: E402
-from response_body_status import is_response_body_related  # noqa: E402
 
 
 def result_status(results: dict[str, object], connector: str, name: str) -> str:

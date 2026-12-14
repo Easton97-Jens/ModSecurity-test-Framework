@@ -8,13 +8,12 @@ and, when supplied, the correlated Strict incomplete-EOF and recovery evidence.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import sys
 from typing import Any, Iterable
 
 from adapters.lighttpd.harness.patched_event_validation import load_events, nonnegative, phase_is_four

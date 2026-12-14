@@ -3,7 +3,6 @@ from modsecurity_test_framework.connector_context import load_source
 
 import contextlib
 import hashlib
-import importlib.util
 import io
 import json
 import os
