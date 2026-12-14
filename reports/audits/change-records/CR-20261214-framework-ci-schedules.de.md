@@ -183,7 +183,7 @@ Rohprotokolle unter
 im laufbezogenen Verzeichnis außerhalb des Checkouts.
 Python: the pinned Framework venv interpreter (invoked with -P);
 `TEST_ROOT` = Worktree, `CONNECTOR_ROOT` = Parent-Checkout
-`/root/git/ModSecurity-conector` (master `04527454`, Gitlink `148f300c`).
+dem lokalen Parent-Checkout (master `04527454`, Gitlink `148f300c`).
 
 - `unittest … test_all_connectors_no_crs_workflow_contract
   test_five_connector_no_crs_profile test_collect_no_crs_source_helpers

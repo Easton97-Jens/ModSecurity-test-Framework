@@ -170,7 +170,7 @@ Tests: the three contract test modules above plus
 Raw logs in the run-scoped directory outside the checkout.
 Python: the pinned Framework venv interpreter (invoked with -P);
 `TEST_ROOT` = the worktree, `CONNECTOR_ROOT` = Parent checkout
-`/root/git/ModSecurity-conector` (master `04527454`, gitlink `148f300c`).
+the local Parent checkout (master `04527454`, gitlink `148f300c`).
 
 - `unittest … test_all_connectors_no_crs_workflow_contract
   test_five_connector_no_crs_profile test_collect_no_crs_source_helpers
