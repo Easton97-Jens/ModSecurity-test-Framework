@@ -534,7 +534,7 @@ EXPAT_PROMPT_EXPECTED_LATEST="$EXPAT_GIT_REF"
 # tools.  Repository identifiers are part of the upstream identity; keep
 # release and asset URLs derived from them rather than duplicating URLs in
 # workflow or lock files.
-CI_CANONICAL_PYTHON_VERSION="3.15.2"
+CI_CANONICAL_PYTHON_VERSION="3.15.3"
 CI_CANONICAL_PYYAML_VERSION="6.0.3"
 CI_CANONICAL_PYYAML_SHA256="d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f"
 CI_CANONICAL_PYYAML_ARTIFACT="pyyaml-6.0.3.tar.gz"
