@@ -14,6 +14,10 @@
 
 The with-CRS/no-MRTS Envoy cell runs the ext_proc route as a blocking profile, but still exercised streamed request-body forwarding, so the request-body hold policy's receipt probe was never exercised by the recurring CI path.
 
+## Affected components and security boundaries
+
+The with-CRS/no-MRTS Envoy runtime path in the lifecycle runner is affected. Security boundary: the Phase 2 hold guarantee exercised by the recurring CRS cell; STREAMED behavior stays reachable via the explicit override.
+
 ## Acceptance criteria
 
 The with-CRS/no-MRTS Envoy runtime defaults `ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED` unless a caller sets it explicitly, so the cell renders Envoy's buffered request-body mode, tells the Common runtime `request_body_mode=buffered`, and runs the Phase 2 deny receipt probe whose upstream marker must stay absent. Traefik and lighttpd behavior is unchanged.
@@ -25,6 +29,12 @@ Switching the Traefik CRS cell to the hold in the same change was rejected: the 
 ## Implementation decision
 
 One conditional export in `run-with-crs-no-mrts.sh` at the single point every Envoy with-CRS/no-MRTS run passes through; the harness and runtime-config script already understand the mode (Framework #289/#295, Parent #559).
+
+## Commands and results
+
+- `bash -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`: clean.
+- `update-inventory-bindings.py --apply`: `INVENTORY_BINDINGS_UPDATED`.
+- Change Record contract: PASS after template alignment.
 
 ## Changed files and tests
 
