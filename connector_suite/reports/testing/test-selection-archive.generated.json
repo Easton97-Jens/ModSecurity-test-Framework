@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "3a40fc61d810158112597a168b7d9933dc7ad46ea60dc666f249181ee467faae",
+  "inventory_sha256": "bd1dc43104ac43706cf39bb74bc8415868ea86389adbcc052bdc0bf74f11c730",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9746,
+  "on_demand_definition_count": 9747,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8400,6 +8400,7 @@
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_connector_navigation_docs_preserve_all_ten_logical_profiles",
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_root_documentation_catalogues_all_ten_logical_solutions",
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_all_profiles_are_materialized_with_real_phase4_values",
+        "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_request_body_hold_modes_are_consistent",
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_ext_authz_response_handle_is_removed_before_upstream",
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_existing_off_safe_and_strict_layouts_remain_materialized",
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_missing_all_artifact_is_reported",
@@ -8410,7 +8411,7 @@
         "modsecurity_connector_tests.test_logical_connector_all_examples.LogicalConnectorAllExamplesTests.test_request_controlled_transaction_identifier_is_reported"
       ],
       "source": "tests/test_logical_connector_all_examples.py",
-      "source_sha256": "02afb2d4cd882ff3f37abcc9d21300b6097245a38d1b0fcfc5790ce992c4350c"
+      "source_sha256": "662646e7239ce26ee85239070d4714473d5854fad47231f941f8e027dce35d86"
     },
     {
       "contains_selected_definitions": [],
