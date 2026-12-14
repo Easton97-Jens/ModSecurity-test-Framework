@@ -36,6 +36,8 @@ Run `ruff check --fix` with the repository configuration (`select = ["E4","E7","
 
 Two contract artifacts were refreshed with their canonical tools after the sweep: `ci/checks/analysis/unused-imports.baseline.json` was shrunk by `check-unused-imports.py --update` (only drops entries; now 0 recorded), and the embedded schema-5 source digests in `connector_suite/config/testing/active-cases.json` were refreshed by `update-inventory-bindings.py --apply` (only existing slots; the only changed field across all 540 source bindings is `sha256`; re-verified `INVENTORY_BINDINGS_VERIFIED`). In a second remediation round, `update-test-archive.py` regenerated `connector_suite/reports/testing/test-selection-archive.generated.json` from the current inventory and retained source definitions (re-verified: "Specialist archive matches current inventory and retained source definitions"; `INVENTORY_BINDINGS_VERIFIED` still holds).
 
+A third remediation round amends one test contract, with user approval: `tests/ci_security/test_test_health_tools.py::test_repository_baseline_is_well_formed` asserted a non-empty baseline (`sum(...) > 0`). Once the sweep legitimately fixed every recorded unused import, the truthful baseline is empty and the non-emptiness assumption no longer matches the ratchet's design. The test now asserts the same well-formedness `load_baseline` enforces (parses, schema-valid, Counter type, only positive counts) and explicitly documents the empty-baseline end state. The ratchet behavior itself (new findings fail, fixed findings must be dropped via `--update`) is unchanged and still covered by its dedicated tests.
+
 ## Commands and results
 
 - `ruff check --statistics` before: 3,027 findings (1,587 safe-fixable); after: 1,423.
