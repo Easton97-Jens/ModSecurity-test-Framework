@@ -66,7 +66,7 @@ Header-Modus.
   Umfangs (keine Parent-Änderungen; die Manifeste behalten den dokumentierten
   Kompatibilitätsstandard und deklarieren beide Vertragsprofile).
 
-## Implementierungsentscheidung und Begründung
+## Implementierungsentscheidung
 
 - Zeilen auf die selektierten nativen Modi umgestellt mit `phase4_mode: not_applicable`,
   `connector_profile: full-lifecycle-native` und Evidence-Scope
@@ -158,7 +158,7 @@ laufen heute in den Native-Security-Jobs auf demselben Runner-Image.
 Keine Workflow- oder Composite-Action-Datei wurde geändert; die reviewten
 Action-Pins bleiben unverändert.
 
-## Ausgeführte Befehle und Ergebnisse
+## Befehle und Ergebnisse
 
 Alle Befehle liefen mit `TEST_ROOT`/`PYTHONPATH` auf diesem Worktree, der gepinnten
 Framework-Virtual-Env als `PYTHON` und dem gepinnten ruff auf `PATH`.
@@ -203,7 +203,7 @@ auscheckt), drei Native-Authority-Reservierungsfehler, sechs
 `test_collect_no_crs_source_helpers`-Attributfehler sowie acht
 `test_hostruntime_workflow_evidence_contract`/`test_collect_no_crs_source`-Fehler.
 
-## Security-Auswirkung (Sicherheitsauswirkung)
+## Sicherheitsauswirkung
 
 Keine Berechtigungsänderung und keine abgeschwächte Prüfung. Das
 Specialist-Native-Lifecycle-Gate bleibt für jeden Aufrufer außer den beiden schmalen
@@ -213,7 +213,7 @@ Capability-Gates, die Belegbindung und die Aggregate-Identitätsprüfungen laufe
 Das lauflokale Overlay hebt keine Capability an und verändert nie ein eingechecktes
 Manifest.
 
-## Runtime-Evidence und Dokumentation
+## Dokumentation und Runtime-Evidenz
 
 Diese Änderung belegt Verdrahtung, Vertragsidentität und Auswahlverhalten — nicht
 mehr. Sie erhebt keinen Host-Ergebnisanspruch: Keine native Wochenlane ist hier
@@ -222,22 +222,19 @@ dessen Belege, kanonische Ergebnisse und Aggregate die selektierten Identitäten
 tragen. Die Dokumentation der selektierten Routen liegt im Parent-Readiness-Bericht;
 das Zeileninventar des Profilmoduls bleibt die einzige eingecheckte Profilgrenze.
 
-## Bekannte Einschränkungen
+## Einschränkungen und Restrisiko
 
 - Das kanonische `host_profile`-Feld dieser Generic-Profil-Lanen bleibt `default`; die
   selektierte Route wird über die effektive Manifest-Identität, den Beleg und das
   Aggregate erfasst. Ein Nachfolgeschritt könnte den Routennamen zusätzlich in
   `host_profile` binden.
 - Der Per-PR-CRS-Einzelfall für HAProxy bleibt auf der SPOE/SPOP-Route (siehe oben).
-
-## Verbleibende Risiken
-
 - Die nativen Harnesses haben zuvor noch nicht unter dem generischen Artefaktprofil
   finalisiert; falls eine Lane nicht finalisieren kann, scheitert sie zu (kanonisches
   FAIL/BLOCKED) und weicht nie stillschweigend auf Kompatibilitäts-Evidence aus. Das
   Restrisiko ist daher eine rote Wochenlane, kein stiller Evidence-Drift.
 
-## Nicht ausgeführte Prüfungen mit Begründung
+## Nicht ausgeführte Prüfungen
 
 - build-migration-map.py: umgebungsweit blockiert (Baseline-Blob nicht erreichbar);
   kein Test wurde umbenannt, die Migrationskarte bleibt also gültig.

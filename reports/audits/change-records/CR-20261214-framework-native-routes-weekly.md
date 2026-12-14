@@ -49,7 +49,7 @@ the forwardAuth service, and the stock header-mode host respectively.
    plan-versus-inventory binding check still runs in the weekly.
 5. No check, test, or permission is weakened; nothing is committed here.
 
-## Considered alternatives
+## Alternatives considered
 
 - Routing the weekly through the `full_lifecycle` artifact profile: rejected — the
   canonical runner explicitly rejects `full_lifecycle` under the closed five-connector
@@ -61,7 +61,7 @@ the forwardAuth service, and the stock header-mode host respectively.
   (Parent edits are excluded; the manifests keep the documented compatibility default
   and declare both contract profiles).
 
-## Implementation decision and rationale
+## Implementation decision
 
 - Rows updated to the selected native modes with `phase4_mode: not_applicable`,
   `connector_profile: full-lifecycle-native`, and evidence scope
@@ -152,7 +152,7 @@ security jobs on the same runner image.
 No workflow or composite action file changed, so the reviewed action pins are
 unchanged.
 
-## Commands executed and results
+## Commands and results
 
 All commands ran with `TEST_ROOT`/`PYTHONPATH` bound to this worktree, the pinned
 framework virtual environment as `PYTHON`, and the pinned ruff on `PATH`.
@@ -202,7 +202,7 @@ binding, provenance binding, capability gates, receipt binding, and aggregate id
 checks all still execute. The run-local overlay never upgrades a capability and never
 modifies a checked-in manifest.
 
-## Runtime evidence and documentation
+## Documentation and runtime evidence
 
 This change proves wiring, contract identity, and selection behavior only. It does not
 claim host outcomes: no native weekly lane has executed here. Host evidence arrives
@@ -211,21 +211,18 @@ aggregate will carry the selected identities. Documentation of the selected rout
 lives in the Parent readiness report; the profile module's row inventory remains the
 single checked-in profile boundary.
 
-## Known limitations
+## Limitations and residual risk
 
 - The canonical `host_profile` field of these generic-profile lanes stays `default`;
   the selected route is recorded through the effective manifest identity, the receipt,
   and the aggregate. A follow-up could bind the route name into `host_profile` as well.
 - The per-PR CRS single case for HAProxy remains on the SPOE/SPOP route (see above).
-
-## Remaining risks
-
 - The native harnesses have not finalized under the generic artifact profile before;
   if a lane cannot finalize, it fails closed (canonical FAIL/BLOCKED), never silently
   reroutes to compatibility evidence. The residual risk is therefore a red weekly
   lane, not silent evidence drift.
 
-## Checks not run and rationale
+## Checks not run
 
 - build-migration-map.py: blocked environment-wide (baseline blob unreachable);
   no test was renamed, so the migration map is not stale through this change.
