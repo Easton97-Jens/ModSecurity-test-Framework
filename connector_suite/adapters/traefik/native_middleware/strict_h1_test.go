@@ -393,65 +393,82 @@ func (tx *holdTestTransaction) ProcessBody(_ context.Context, direction Directio
 }
 func (*holdTestTransaction) Close(context.Context, Summary) {}
 
+type requestHoldFixture struct {
+	name                  string
+	p2, p3                bool
+	wantStatus, wantCalls int
+}
+
+func requestHoldFixtureConfig(t *testing.T) (*Config, string) {
+	t.Helper()
+	config := CreateConfig()
+	config.EngineSocketPath = "/test/engine.sock"
+	directory := t.TempDir()
+	reflect.ValueOf(config).Elem().FieldByName("RequestHoldDirectory").SetString(directory)
+	if err := os.Chmod(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	config.MaxRequestChunkBytes = 2
+	return config, directory
+}
+
+func requestHoldFixtureHandler(t *testing.T, tx *holdTestTransaction, recorder *httptest.ResponseRecorder, calls *int) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		*calls++
+		if !tx.requestEOS {
+			t.Error("handler ran before P2 EOS")
+		}
+		data, err := io.ReadAll(r.Body)
+		if err != nil || string(data) != "benign fixture" {
+			t.Errorf("replayed body %q, err=%v", data, err)
+		}
+		w.Header().Set("X-From-App", "test")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("first-"))
+		if !tx.denyResponse && (recorder.Body.String() != "first-" || tx.responseEOS) {
+			t.Error("first response bytes did not arrive before response EOS")
+		}
+		_, _ = w.Write([]byte("second"))
+	}
+}
+
+func runRequestHoldFixture(t *testing.T, test requestHoldFixture) {
+	t.Helper()
+	tx := &holdTestTransaction{denyRequest: test.p2, denyResponse: test.p3}
+	recorder := httptest.NewRecorder()
+	config, directory := requestHoldFixtureConfig(t)
+	calls := 0
+	next := requestHoldFixtureHandler(t, tx, recorder, &calls)
+	middleware, err := newWithEngine(next, config, "test", holdTestEngine{tx})
+	if err != nil {
+		t.Fatal(err)
+	}
+	middleware.ServeHTTP(recorder, httptest.NewRequest("POST", "http://example.test/", strings.NewReader("benign fixture")))
+	if recorder.Code != test.wantStatus || calls != test.wantCalls {
+		t.Fatalf("status=%d, handler calls=%d", recorder.Code, calls)
+	}
+	if test.p3 && (recorder.Result().Header.Get("X-From-App") != "" || strings.Contains(recorder.Body.String(), "first-")) {
+		t.Error("application response passed a P3 deny")
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("request spool was not cleaned: %v, %v", entries, err)
+	}
+}
+
 func TestRequestHoldGatesP2AndP3WithoutWaitingForP4(t *testing.T) {
 	// Build against Parent before the optional hold feature lands. Strict
 	// hold validation must select the candidate Parent and require PASS.
 	if _, ok := reflect.TypeOf(Config{}).FieldByName("RequestHoldDirectory"); !ok {
 		t.Skip("selected Parent does not expose optional native request holding")
 	}
-	for _, test := range []struct {
-		name                  string
-		p2, p3                bool
-		wantStatus, wantCalls int
-	}{
+	for _, test := range []requestHoldFixture{
 		{"allow", false, false, 200, 1},
 		{"deny request at EOS", true, false, 403, 0},
 		{"deny response headers", false, true, 403, 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			tx := &holdTestTransaction{denyRequest: test.p2, denyResponse: test.p3}
-			recorder := httptest.NewRecorder()
-			config := CreateConfig()
-			config.EngineSocketPath = "/test/engine.sock"
-			directory := t.TempDir()
-			reflect.ValueOf(config).Elem().FieldByName("RequestHoldDirectory").SetString(directory)
-			if err := os.Chmod(directory, 0700); err != nil {
-				t.Fatal(err)
-			}
-			config.MaxRequestChunkBytes = 2
-			calls := 0
-			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
-				if !tx.requestEOS {
-					t.Error("handler ran before P2 EOS")
-				}
-				data, err := io.ReadAll(r.Body)
-				if err != nil || string(data) != "benign fixture" {
-					t.Errorf("replayed body %q, err=%v", data, err)
-				}
-				w.Header().Set("X-From-App", "test")
-				w.WriteHeader(200)
-				_, _ = w.Write([]byte("first-"))
-				if !test.p3 && (recorder.Body.String() != "first-" || tx.responseEOS) {
-					t.Error("first response bytes did not arrive before response EOS")
-				}
-				_, _ = w.Write([]byte("second"))
-			})
-			middleware, err := newWithEngine(next, config, "test", holdTestEngine{tx})
-			if err != nil {
-				t.Fatal(err)
-			}
-			middleware.ServeHTTP(recorder, httptest.NewRequest("POST", "http://example.test/", strings.NewReader("benign fixture")))
-			if recorder.Code != test.wantStatus || calls != test.wantCalls {
-				t.Fatalf("status=%d, handler calls=%d", recorder.Code, calls)
-			}
-			if test.p3 && (recorder.Result().Header.Get("X-From-App") != "" || strings.Contains(recorder.Body.String(), "first-")) {
-				t.Error("application response passed a P3 deny")
-			}
-			entries, err := os.ReadDir(directory)
-			if err != nil || len(entries) != 0 {
-				t.Fatalf("request spool was not cleaned: %v, %v", entries, err)
-			}
+			runRequestHoldFixture(t, test)
 		})
 	}
 }

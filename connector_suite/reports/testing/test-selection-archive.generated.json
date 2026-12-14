@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "c81ff9708c29b1732dd795ff4a88813f6543ce123171820f489c630fda4333dc",
+  "inventory_sha256": "cee7ce95f4ba61c33a16949e7ddcba9b55ed780a571e0077137c8eb7f77a9e53",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -2705,7 +2705,7 @@
         "TestRequestHoldGatesP2AndP3WithoutWaitingForP4"
       ],
       "source": "connectors/traefik/native_middleware/strict_h1_test.go",
-      "source_sha256": "8b0acd81d929be01ca827ebe9a1197bcd010dddf6ef58ef22dfd626011025402"
+      "source_sha256": "9c979795f57a342acd1e499203d84b37630de721c0644ac7b6ae23e2f1918eff"
     },
     {
       "contains_selected_definitions": [],
