@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
 
 import argparse
 import hashlib

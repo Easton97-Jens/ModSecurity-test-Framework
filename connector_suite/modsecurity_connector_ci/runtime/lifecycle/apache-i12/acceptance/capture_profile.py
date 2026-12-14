@@ -6,9 +6,8 @@ not verify the complete cross-connector manifest. Source identity, disposable
 export inventory, base bytes, modes, writes and application receipt retain the
 unchanged shared capture_sources.apply contract. No runtime claim is made.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import source_path, load_source
 import argparse
-import importlib.util
 import json
 from pathlib import Path
 

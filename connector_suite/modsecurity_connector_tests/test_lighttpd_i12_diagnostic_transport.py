@@ -1,7 +1,6 @@
 """Verify wire observations against real independent loopback peers."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import socket

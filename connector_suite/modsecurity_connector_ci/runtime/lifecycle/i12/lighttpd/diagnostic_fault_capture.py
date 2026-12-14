@@ -183,23 +183,27 @@ int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *tran
             self.edited[part] = text[:first_include.end()] + prefix + text[first_include.end():]
             self.applied[part].append((prefix, ""))
 
+    def _strip_part(self, restored, changes):
+        """Return ``restored`` with its recorded edits undone in reverse."""
+        for before, after in reversed(changes):
+            # An include insertion records (prefix, ""); a fragment edit
+            # records (original fragment, replacement).
+            if after:
+                if restored.count(after) != 1:
+                    raise ValueError(STRIP_ERROR)
+                restored = restored.replace(after, before, 1)
+            else:
+                if restored.count(before) != 1:
+                    raise ValueError(STRIP_ERROR)
+                restored = restored.replace(before, "", 1)
+        return restored
+
     def verify_strip(self):
         """Restore every edited unit byte for byte before anything is written."""
         for part in self.parts:
             if part not in self.edited:
                 continue
-            restored = self.edited[part]
-            for before, after in reversed(self.applied[part]):
-                # An include insertion records (prefix, ""); a fragment edit
-                # records (original fragment, replacement).
-                if after:
-                    if restored.count(after) != 1:
-                        raise ValueError(STRIP_ERROR)
-                    restored = restored.replace(after, before, 1)
-                else:
-                    if restored.count(before) != 1:
-                        raise ValueError(STRIP_ERROR)
-                    restored = restored.replace(before, "", 1)
+            restored = self._strip_part(self.edited[part], self.applied[part])
             if restored.encode() != self.originals[part]:
                 raise ValueError(STRIP_ERROR)
 

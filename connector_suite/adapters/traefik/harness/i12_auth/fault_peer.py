@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import signal
 import socket
-import sys
 import time
 
 path = '/task/sockets/fault.sock'

@@ -5,7 +5,7 @@ Rules and original oracles remain separate from candidate expectations. This
 module plans real operations. A driver must reject unsupported seams instead of
 claiming their operation or manufacturing an observation.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 
 import argparse
 import base64
@@ -14,7 +14,6 @@ import hashlib
 import runpy
 import json
 from pathlib import Path
-import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

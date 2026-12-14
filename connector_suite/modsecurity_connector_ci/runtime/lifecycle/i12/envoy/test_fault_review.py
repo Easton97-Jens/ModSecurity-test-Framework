@@ -1,5 +1,4 @@
 """Mutation controls for independently scoped Response-EOS fault evidence."""
-import copy
 import hashlib
 import json
 import unittest

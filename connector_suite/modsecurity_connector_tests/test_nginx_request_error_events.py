@@ -5,7 +5,7 @@ The producer, access-result gate, initializer and serializer are real source.
 This is not a live NGINX, transport, or ten-route integration result.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import os
