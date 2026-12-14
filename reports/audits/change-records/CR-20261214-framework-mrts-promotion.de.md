@@ -59,4 +59,4 @@ Die Konfliktfläche mit der parallelen Coverage-Summary-Regeneration beschränkt
 
 ## Finaler Diff- und Review-Status
 
-Entwurf zur Review; der Diff ist uncommitted auf `claude/fw-mrts-promotion-20261214`. Kein Merge, kein Push, keine Parent-Änderung.
+Committed auf `claude/fw-mrts-promotion-20261214` (1de05add). Nachdem die Digest-Sweep-Änderungen auf master gelandet waren, wurde master ohne Rebase und ohne Force-Push in den Branch gemerged; die beiden Inventory-/Archive-Digest-Artefakte wurden gegen den gemergten Baum kanonisch neu abgeleitet (`update-inventory-bindings.py --apply`, danach Regeneration des Test-Selection-Archivs; beide `--check`-Modi bestanden). Review steht aus; kein Merge nach master, keine Parent-Änderung.

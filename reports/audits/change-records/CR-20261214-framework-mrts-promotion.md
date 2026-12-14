@@ -59,4 +59,4 @@ Cross-PR conflict surface with the parallel coverage-summary regeneration is lim
 
 ## Final diff and review status
 
-Draft for review; the diff is uncommitted on `claude/fw-mrts-promotion-20261214`. No merge, no push, no Parent change.
+Committed on `claude/fw-mrts-promotion-20261214` (1de05add). After the digest-sweep changes landed on master, master was merged into the branch without rebase or force-push; the two inventory/archive digest artifacts were re-derived canonically against the merged tree (`update-inventory-bindings.py --apply`, then the test-selection archive regeneration; both `--check` modes pass). Review pending; no merge into master, no Parent change.
