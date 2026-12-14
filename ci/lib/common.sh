@@ -2907,7 +2907,7 @@ ci_require_approved_modsecurity_v3_provenance() {
 ci_modsecurity_v3_root_gitlinks() {
     printf '%s\n' \
         'bindings/python|bc625d5bb0bac6a64bcce8dc9902208612399348' \
-        'others/libinjection|211782219663f889f471650150df12b623c5766e' \
+        'others/libinjection|40946c5c6a0800a6d6c77d829635e66a6353a934' \
         'others/mbedtls|0fe989b6b514192783c469039edd325fd0989806' \
         'test/test-cases/secrules-language-tests|f73c73027ef49ccf99c7911744929a71d15ff419'
 }
