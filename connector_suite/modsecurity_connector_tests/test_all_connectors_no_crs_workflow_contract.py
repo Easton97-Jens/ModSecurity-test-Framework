@@ -85,10 +85,10 @@ class AllConnectorsNoCrsWorkflowContractTest(unittest.TestCase):
         expected = (
             ("apache", "native-httpd-module", "http1", "safe", "full-lifecycle-low-latency", "source-wiring-and-baseline-only"),
             ("nginx", "native-nginx-http-module", "http1", "not_applicable", "header-compatibility", "no-native-body-host-path"),
-            ("haproxy", "spoe-spop-agent", "http1", "not_applicable", "header-compatibility", "no-response-body-host-path"),
-            ("envoy", "http-ext-authz-service", "http1", "not_applicable", "request-only-compatibility", "no-response-host-path"),
-            ("traefik", "http-forwardauth-service", "http1", "not_applicable", "request-only-compatibility", "no-response-host-path"),
-            ("lighttpd", "native-lighttpd-plugin", "http1", "not_applicable", "header-compatibility", "no-native-body-host-path"),
+            ("haproxy", "native-htx-filter", "http1", "not_applicable", "full-lifecycle-native", "no-native-body-host-path"),
+            ("envoy", "ext_proc", "http1", "not_applicable", "full-lifecycle-native", "no-native-body-host-path"),
+            ("traefik", "native-traefik-middleware", "http1", "not_applicable", "full-lifecycle-native", "no-native-body-host-path"),
+            ("lighttpd", "patched-native-lighttpd", "http1", "not_applicable", "full-lifecycle-native", "no-native-body-host-path"),
         )
         actual = tuple(
             (

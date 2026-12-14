@@ -29,15 +29,52 @@ RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 
 # This is proven row metadata, not a derived compatibility claim.  Keep the
 # rows compact because this JSON is emitted directly as a GitHub matrix.
+# Every row names the connector's selected integration (Parent readiness
+# report, "Selected integration" column): Apache and NGINX run their native
+# modules directly, while HAProxy, Envoy, Traefik, and lighttpd run the
+# selected native host route (HTX filter, ext_proc, native middleware with
+# the persistent UDS engine service, patched-native module) instead of the
+# compatibility route their checked-in manifest describes by default.
 ROWS: tuple[dict[str, str], ...] = (
     {"connector": "apache", "integration_mode": "native-httpd-module", "protocol": "http1", "phase4_mode": "safe", "connector_profile": "full-lifecycle-low-latency", "evidence_scope": "source-wiring-and-baseline-only"},
     {"connector": "nginx", "integration_mode": "native-nginx-http-module", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "header-compatibility", "evidence_scope": "no-native-body-host-path"},
-    {"connector": "haproxy", "integration_mode": "spoe-spop-agent", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "header-compatibility", "evidence_scope": "no-response-body-host-path"},
-    {"connector": "envoy", "integration_mode": "http-ext-authz-service", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "request-only-compatibility", "evidence_scope": "no-response-host-path"},
-    {"connector": "traefik", "integration_mode": "http-forwardauth-service", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "request-only-compatibility", "evidence_scope": "no-response-host-path"},
-    {"connector": "lighttpd", "integration_mode": "native-lighttpd-plugin", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "header-compatibility", "evidence_scope": "no-native-body-host-path"},
+    {"connector": "haproxy", "integration_mode": "native-htx-filter", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "full-lifecycle-native", "evidence_scope": "no-native-body-host-path"},
+    {"connector": "envoy", "integration_mode": "ext_proc", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "full-lifecycle-native", "evidence_scope": "no-native-body-host-path"},
+    {"connector": "traefik", "integration_mode": "native-traefik-middleware", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "full-lifecycle-native", "evidence_scope": "no-native-body-host-path"},
+    {"connector": "lighttpd", "integration_mode": "patched-native-lighttpd", "protocol": "http1", "phase4_mode": "not_applicable", "connector_profile": "full-lifecycle-native", "evidence_scope": "no-native-body-host-path"},
 )
 ROW_BY_CONNECTOR = {row["connector"]: row for row in ROWS}
+
+# The checked-in Parent manifests describe each connector's default
+# compatibility path.  For the four connectors whose selected route differs,
+# verification therefore binds the row to the route the manifest itself
+# declares: the manifest keeps its compatibility identity and must list the
+# selected transaction contract profile.  The run-local effective manifest
+# for the selected route is materialized by resolve-full-lifecycle-profile.py
+# (the same overlay the full-lifecycle targets use), so canonical evidence
+# records the selected identity instead of the compatibility identity.
+SELECTED_ROUTES: dict[str, dict[str, str]] = {
+    "haproxy": {
+        "integration_mode": "native-htx-filter",
+        "contract_profile": "haproxy-htx",
+        "manifest_integration_mode": "spoe-spop-agent",
+    },
+    "envoy": {
+        "integration_mode": "ext_proc",
+        "contract_profile": "envoy-ext-proc",
+        "manifest_integration_mode": "http-ext-authz-service",
+    },
+    "traefik": {
+        "integration_mode": "native-traefik-middleware",
+        "contract_profile": "traefik-native-uds",
+        "manifest_integration_mode": "http-forwardauth-service",
+    },
+    "lighttpd": {
+        "integration_mode": "patched-native-lighttpd",
+        "contract_profile": "lighttpd-patched",
+        "manifest_integration_mode": "native-lighttpd-plugin",
+    },
+}
 
 UNAVAILABLE_PHASE4_STATES = frozenset({"not_implemented", "unsupported_by_host_model"})
 # A lane whose evidence scope never reaches the response-body host path cannot
@@ -81,8 +118,22 @@ def verify_connector(connector: str) -> dict[str, str]:
     manifest = load_json(canonical_capabilities_path(connector), "capability manifest")
     if manifest.get("connector") != connector:
         raise fail("capability manifest connector does not match selected row")
-    if manifest.get("integration_mode") != row["integration_mode"]:
-        raise fail("capability manifest integration_mode does not match selected row")
+    selected = SELECTED_ROUTES.get(connector)
+    if selected is None:
+        if manifest.get("integration_mode") != row["integration_mode"]:
+            raise fail("capability manifest integration_mode does not match selected row")
+    else:
+        # The checked-in manifest keeps its compatibility identity; the
+        # selected native route must be one of the manifest's own declared
+        # transaction contract profiles and must match the row exactly.
+        if manifest.get("integration_mode") != selected["manifest_integration_mode"]:
+            raise fail("capability manifest integration_mode does not match the declared compatibility identity")
+        if row["integration_mode"] != selected["integration_mode"]:
+            raise fail("selected row integration_mode does not match the selected route")
+        contract_profiles = manifest.get("transaction_contract_profiles")
+        if (not isinstance(contract_profiles, list)
+                or selected["contract_profile"] not in contract_profiles):
+            raise fail("capability manifest does not declare the selected transaction contract profile")
     capabilities_value = manifest.get("capabilities")
     if not isinstance(capabilities_value, dict):
         raise fail("capability manifest is missing capabilities")
