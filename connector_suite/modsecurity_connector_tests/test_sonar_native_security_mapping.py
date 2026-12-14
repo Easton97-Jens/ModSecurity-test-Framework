@@ -21,6 +21,19 @@ with patch.dict(sys.modules, {"source_mapping": MAPPING, "go_provenance": GO_PRO
     BUILD_SPEC.loader.exec_module(BUILDER)
 
 
+class LighttpdRuntimeSourceNamesTest(unittest.TestCase):
+    def test_native_lighttpd_producers_use_relative_runtime_names(self):
+        validator = load_source(source_path(
+            'ci/checks/analysis/sonar-native-security/validate.py', root=ROOT))
+        names = BUILDER.runtime_source_names(ROOT)
+        self.assertIn("common/runtime/msconnector_runtime.c", names)
+        for target in ("lighttpd-patched-module", "lighttpd-stock-sidecar"):
+            with self.subTest(target=target):
+                accepted = validator._declared_sources(
+                    {"target": target, "sources": names}, ROOT)
+                self.assertEqual(accepted, {str(ROOT / name) for name in names})
+
+
 class NativeSourceMappingTest(unittest.TestCase):
     def setUp(self):
         storage = storage_root()
