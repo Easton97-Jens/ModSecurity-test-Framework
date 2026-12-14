@@ -2,7 +2,7 @@
 """Contract tests for the advisory Clang analysis baseline."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import hashlib
 import json

@@ -10,10 +10,9 @@ import hashlib
 import ipaddress
 import json
 import stat
-from pathlib import Path
 import struct
 
-from connector_suite.adapters.haproxy.harness.i12_spop_wire import Reader, InvalidFrame, decode_frame, MAX_FRAME
+from connector_suite.adapters.haproxy.harness.i12_spop_wire import Reader, InvalidFrame, decode_frame
 from connector_suite.adapters.haproxy.harness.i12_oracle_fixture import source_hash_map
 
 LEG = "haproxy-spop-request"

@@ -5,7 +5,7 @@ block-error destinations, audit ownership, native return values and event sinks.
 libmodsecurity, error_page-routing, or transport evidence.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import os
 from pathlib import Path

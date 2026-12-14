@@ -1,7 +1,6 @@
 """Real loopback/APR/SDK controls for the Apache-only physical boundary observer."""
 from __future__ import annotations
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_test_framework.storage import storage_root
 import json
 import hashlib

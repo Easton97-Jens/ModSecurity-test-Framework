@@ -1,6 +1,5 @@
 from __future__ import annotations
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import errno
@@ -9,7 +8,6 @@ import os
 import re
 import socket
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path

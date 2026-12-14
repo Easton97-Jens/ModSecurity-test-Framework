@@ -4,7 +4,7 @@ Production append, contract and event serialization are compiled. Only native
 append/logging/free callbacks are controlled; no live host or transport claim.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import json
