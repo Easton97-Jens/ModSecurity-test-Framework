@@ -235,9 +235,10 @@ class EnvoyH1EventBoundaryRedactionTests(unittest.TestCase):
             with self.subTest(field=field):
                 event = boundary_event()
                 event[field] = value
+                raw = jsonl_bytes([event])
                 with self.assertRaisesRegex(
                         ValueError, "unexpected native event or unredacted query"):
-                    boundary.event_rows(jsonl_bytes([event]), RUN_ID, {"tx"})
+                    boundary.event_rows(raw, RUN_ID, {"tx"})
 
 
 class EnvoyH1EventBoundaryTransactionTests(unittest.TestCase):
@@ -345,8 +346,9 @@ class EnvoyH1EventBoundaryIndexTests(unittest.TestCase):
 
 class EnvoyH1EventBoundaryReportTests(unittest.TestCase):
     def assert_rejected(self, report):
+        raw = json.dumps(report).encode()
         with self.assertRaisesRegex(ValueError, CLEANUP_IDENTITY_ERROR):
-            boundary.assert_report(json.dumps(report).encode(), run_id=RUN_ID,
+            boundary.assert_report(raw, run_id=RUN_ID,
                                    scenario="event_metadata_truncation",
                                    parent_revision=PARENT_REVISION,
                                    framework_revision=FRAMEWORK_REVISION,
@@ -405,9 +407,9 @@ class EnvoyH1EventBoundaryWriterConfigTests(unittest.TestCase):
         )
         for overrides in mutations:
             with self.subTest(overrides=sorted(overrides)):
+                raws = self.raws(**overrides)
                 with self.assertRaisesRegex(ValueError, WRITER_CONFIG_ERROR):
-                    boundary.assert_writer_config(self.raws(**overrides),
-                                                  boundary.EVENT_JSON_BYTES)
+                    boundary.assert_writer_config(raws, boundary.EVENT_JSON_BYTES)
 
     def test_rejects_a_duplicated_transaction_header_line(self):
         raws = self.raws()

@@ -283,10 +283,10 @@ class EnvoyH1SequenceCompletionTests(unittest.TestCase):
                     sequence.validate_sequence_completion(rows, TRANSACTIONS[0])
         for overrides in ({"rule_evaluation": "builtin"}, {"late_action": "safe"}):
             with self.subTest(overrides=sorted(overrides)):
+                drifted = [completion_row(0, 200, **overrides)]
                 with self.assertRaisesRegex(
                         ValueError, "another runtime or late action"):
-                    sequence.validate_sequence_completion(
-                        [completion_row(0, 200, **overrides)], TRANSACTIONS[0])
+                    sequence.validate_sequence_completion(drifted, TRANSACTIONS[0])
 
     def test_allow_completion_binds_forwarding_and_upstream_eos(self):
         completion = completion_row(0, 200)
@@ -304,15 +304,16 @@ class EnvoyH1SequenceCompletionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "completely forwarded"):
                     sequence.validate_allow_completion(
                         request, completion, received, upstream, TRANSACTIONS[0])
+        request = wire_request(0, 200)
+        immediate = completion_row(0, 200,
+                                   close_reason="request_immediate_response")
+        without_eos = [upstream_request(0)]
         with self.assertRaisesRegex(ValueError, "completely forwarded"):
             sequence.validate_allow_completion(
-                wire_request(0, 200),
-                completion_row(0, 200, close_reason="request_immediate_response"),
-                received, upstream, TRANSACTIONS[0])
+                request, immediate, received, upstream, TRANSACTIONS[0])
         with self.assertRaisesRegex(ValueError, "did not reach EOS"):
             sequence.validate_allow_completion(
-                wire_request(0, 200), completion, received,
-                [upstream_request(0)], TRANSACTIONS[0])
+                request, completion, received, without_eos, TRANSACTIONS[0])
 
     def test_deny_completion_binds_local_response(self):
         completion = completion_row(DENIED_INDEX, 403)
@@ -320,10 +321,10 @@ class EnvoyH1SequenceCompletionTests(unittest.TestCase):
             completion, [], [intervention_row()], TRANSACTIONS[DENIED_INDEX])
         self.assertEqual(decision["visible_http_status"], 403)
         forwarded = [upstream_request(DENIED_INDEX)]
+        common = [intervention_row()]
         with self.assertRaisesRegex(ValueError, "denied request was forwarded"):
             sequence.validate_deny_completion(
-                completion, forwarded, [intervention_row()],
-                TRANSACTIONS[DENIED_INDEX])
+                completion, forwarded, common, TRANSACTIONS[DENIED_INDEX])
 
     def test_deny_completion_requires_a_unique_witness(self):
         completion = completion_row(DENIED_INDEX, 403)

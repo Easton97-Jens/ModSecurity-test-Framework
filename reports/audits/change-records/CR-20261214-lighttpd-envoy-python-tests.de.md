@@ -34,13 +34,14 @@ Drei fokussierte Unittest-Module nach den bestehenden Suite-Konventionen: Die En
 
 - `connector_suite/modsecurity_connector_tests/test_envoy_h1_event_boundary_validation.py` (22 Tests)
 - `connector_suite/modsecurity_connector_tests/test_envoy_h1_sequence_lifecycle_validation.py` (26 Tests)
-- `connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py` (22 Tests)
+- `connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py` (24 Tests)
 - dieses zweisprachige Change-Record-Paar
 
 ## Befehle und Ergebnisse
 
 - `python -m ruff check` (ruff 0.17.7 als Modul aus einer isolierten Tools-Installation neben dem gepinnten Framework-Venv) über die drei neuen Dateien: 0 Befunde.
-- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` mit `TEST_ROOT` auf dem Aufgaben-Worktree und deaktiviertem Bytecode-Schreiben: 70 Tests, 0 Fehler, 0 Exceptions (22 + 22 + 26). Das Lighttpd-Modul läuft gemäß seines Discovery-Hooks mit `ON_DEMAND_TESTS=1`; die beiden Envoy-Module laufen ohne, entsprechend ihrer Nachbar-Konvention.
+- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` mit `TEST_ROOT` auf dem Aufgaben-Worktree und deaktiviertem Bytecode-Schreiben: 72 Tests, 0 Fehler, 0 Exceptions (24 + 22 + 26). Das Lighttpd-Modul läuft gemäß seines Discovery-Hooks mit `ON_DEMAND_TESTS=1`; die beiden Envoy-Module laufen ohne, entsprechend ihrer Nachbar-Konvention.
+- Nach den SonarCloud-S5778-Befunden wurden die markierten Ausnahmetests überarbeitet: der Lighttpd-Identitätstoken-Test wurde in fokussierte Tests aufgeteilt und die bewachte Argumentkonstruktion wurde aus den assertRaises-Kontexten gehoben, sodass jeder Ausnahmetest genau eine potenziell auslösende Invokation behält, ohne eine Assertion abzuschwächen oder zu entfernen.
 - Laufartefakte (synthetische Bundles, private Laufzeitverzeichnisse) liegen in einem laufbezogenen Verzeichnis außerhalb des Checkouts.
 - Nachdem das CI-Gerüst-Lint die neuen Testquellen bemängelte, erzeugte `update-test-archive.py` das `connector_suite/reports/testing/test-selection-archive.generated.json` neu; `--check` meldet „Specialist archive matches current inventory and retained source definitions“.
 

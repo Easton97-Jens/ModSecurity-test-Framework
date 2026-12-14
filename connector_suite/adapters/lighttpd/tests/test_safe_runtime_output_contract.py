@@ -189,10 +189,23 @@ class SafeBoundDirectoryTests(unittest.TestCase):
             root, name=name, identity=identity)
         self.assertEqual(reopened.name, name)
         reopened.close()
+
+    def test_open_rejects_a_changed_identity_token(self):
+        root = fresh_runtime_root("bound-open-changed")
+        handle = safe_output.BoundRuntimeDirectory.create(root, prefix=".run-")
+        name, identity = handle.name, handle.identity
+        handle.close()
+        changed = f"{identity.rsplit(':', 1)[0]}:" \
+            f"{int(identity.rsplit(':', 1)[1]) + 1}"
         with self.assertRaisesRegex(ValueError, "identity changed"):
             safe_output.BoundRuntimeDirectory.open(
-                root, name=name, identity=f"{identity.rsplit(':', 1)[0]}:"
-                f"{int(identity.rsplit(':', 1)[1]) + 1}")
+                root, name=name, identity=changed)
+
+    def test_open_rejects_a_malformed_identity_token(self):
+        root = fresh_runtime_root("bound-open-malformed")
+        handle = safe_output.BoundRuntimeDirectory.create(root, prefix=".run-")
+        name = handle.name
+        handle.close()
         with self.assertRaisesRegex(ValueError, "must be dev:ino"):
             safe_output.BoundRuntimeDirectory.open(
                 root, name=name, identity="not-a-token")

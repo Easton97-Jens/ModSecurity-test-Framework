@@ -34,13 +34,14 @@ Add three focused unittest modules following the existing suite conventions: Env
 
 - `connector_suite/modsecurity_connector_tests/test_envoy_h1_event_boundary_validation.py` (22 tests)
 - `connector_suite/modsecurity_connector_tests/test_envoy_h1_sequence_lifecycle_validation.py` (26 tests)
-- `connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py` (22 tests)
+- `connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py` (24 tests)
 - this EN/DE Change Record pair
 
 ## Commands and results
 
 - `python -m ruff check` (ruff 0.17.7 as a module from an isolated tools installation alongside the pinned Framework venv) on the three new files: 0 findings.
-- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` with `TEST_ROOT` pointing at the task worktree and bytecode writing disabled: 70 tests, 0 failures, 0 errors (22 + 22 + 26). The Lighttpd module runs with `ON_DEMAND_TESTS=1` per its discovery hook; the two Envoy modules run without it, matching their sibling convention.
+- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` with `TEST_ROOT` pointing at the task worktree and bytecode writing disabled: 72 tests, 0 failures, 0 errors (24 + 22 + 26). The Lighttpd module runs with `ON_DEMAND_TESTS=1` per its discovery hook; the two Envoy modules run without it, matching their sibling convention.
+- After the SonarCloud S5778 findings, the flagged exception tests were refactored: the Lighttpd identity-token test was split into focused tests and guarded argument construction was hoisted outside the assertRaises contexts, so each exception test keeps exactly one possibly-throwing invocation with no assertion weakened or removed.
 - Run artifacts (synthetic bundles, private runtime directories) were kept in a run-scoped directory outside the checkout.
 - After the CI scaffold-lint gate flagged the new test sources, `update-test-archive.py` regenerated `connector_suite/reports/testing/test-selection-archive.generated.json`; `--check` reports "Specialist archive matches current inventory and retained source definitions".
 
