@@ -55,6 +55,14 @@ startet der Parent explizit mit
 benötigten laufspezifischen Eingaben. Ein blockierter Host oder fehlender
 Beleg ist kein PASS und darf nicht durch ein anderes Profil ersetzt werden.
 
+Der native Gesamtlauf ist eine Abnahme, kein Smoke-Bericht. Er verlangt eine
+frische Lauf-ID und alle sechs unterschiedlichen Connectoren. Ein fehlender,
+nicht ausgeführter, übersprungener, blockierter, abgebrochener oder veralteter
+**Pflichtfall** verhindert die Abnahme. Nach den Host-Läufen werden die
+kanonischen Nachweise und der gemeinsame Sechs-Connector-Kern geprüft.
+Nicht gewählte Katalogeinträge und historische Berichte bleiben getrennt
+und zählen nicht als Abdeckung dieses Laufs.
+
 Zwei interne Prüfungen bleiben verfügbar, laufen aber nicht mehr im
 Standard: eine synthetische HAProxy/SPOP-Beobachtung und das historische
 Konfigurations-Ledger. Im oben beschriebenen Connector-Kontext

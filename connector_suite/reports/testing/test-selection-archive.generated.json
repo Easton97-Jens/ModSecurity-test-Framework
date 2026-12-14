@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9667,
+  "on_demand_definition_count": 9676,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14971,6 +14971,23 @@
       ],
       "source": "framework/tests/no_crs/test_exact_reuse_mapping.py",
       "source_sha256": "aa2d014f7002bb31547f689dbc3bcdafb6ceb5dae79bd01e163a22c6d793399d"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/no_crs/test_full_lifecycle_aggregate_completion.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_exact_six_with_final_evidence_calls_both_validators",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_partial_selection_is_rejected_before_provisioning",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_duplicate_selection_is_rejected_before_provisioning",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_missing_result_from_successful_child_fails_and_keeps_other_hosts",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_unexecuted_result_is_not_a_pass",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_blocked_host_is_preserved_and_other_hosts_still_run",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_selected_case_validation_failure_is_not_green",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_core_evidence_validation_failure_is_not_green",
+        "modsecurity_test_framework.selftests.no_crs.test_full_lifecycle_aggregate_completion.FullLifecycleAggregateTests.test_reused_run_id_cannot_start_new_hosts"
+      ],
+      "source": "framework/tests/no_crs/test_full_lifecycle_aggregate_completion.py",
+      "source_sha256": "941ab465b938b1c47d7abfe3d81cd5b1886e54677299ba8ecb46f6f6c1548020"
     },
     {
       "contains_selected_definitions": [],
