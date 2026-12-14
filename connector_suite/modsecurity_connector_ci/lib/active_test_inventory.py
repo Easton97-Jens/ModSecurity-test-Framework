@@ -100,6 +100,15 @@ INFORMATIONAL_SPECIALISTS["specialist.sec-traefik-native-001.host"] = {
 }
 
 
+TRAEFIK_REQUEST_HOLD_SPECIALIST_ID = "specialist.traefik-native-request-hold.gates-p2-and-p3"
+TRAEFIK_REQUEST_HOLD_SPECIALIST = {
+    "kind": "go",
+    "module": "connectors/traefik/native_middleware",
+    "package": ".",
+    "test": "TestRequestHoldGatesP2AndP3WithoutWaitingForP4"
+}
+
+
 class InventoryError(ValueError):
     """The complete active selection cannot be admitted safely."""
 
@@ -721,6 +730,11 @@ def _migration_integration(execution: dict[str, Any]) -> bool:
 
 def _validate_offline_exceptions(exceptions: list[dict[str, Any]]) -> None:
     for execution in exceptions:
+        if (execution["id"] == TRAEFIK_REQUEST_HOLD_SPECIALIST_ID and
+                execution["selector"] == TRAEFIK_REQUEST_HOLD_SPECIALIST and
+                set(execution["groups"]) == {"traefik-native-request-hold"} and
+                "expected_subtests" not in execution):
+            continue
         if (execution["id"] in INFORMATIONAL_SPECIALISTS and
                 execution["selector"] == INFORMATIONAL_SPECIALISTS[execution["id"]] and
                 set(execution["groups"]) == {"security-regression", "traefik-native-informational"} and

@@ -103,11 +103,11 @@ TARGETS = {
 }
 
 
-def runtime_source_paths(checkout):
-    """Return the Common runtime translation units of the selected Parent."""
+def runtime_source_names(checkout):
+    """Return checkout-relative Common runtime translation unit names."""
     helper = runpy.run_path(str(Path(__file__).resolve().parents[3]
         / "lib" / "common_runtime_source.py"))
-    return helper["runtime_translation_units"](checkout / "common/runtime/msconnector_runtime.c")
+    return helper["runtime_source_names"](checkout)
 
 
 def spop_runtime_sources(text):
@@ -576,7 +576,7 @@ def build_lighttpd_patched(checkout, root, environment, archive, log):
     sources = sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
     # The runtime is one file or a main file plus modules; the Sonar scan
     # covers every translation unit the connector build compiles.
-    sources += [str(path) for path in runtime_source_paths(checkout)]
+    sources += runtime_source_names(checkout)
     sources += [PROFILE_REGISTRY_SOURCE,
                 "connectors/lighttpd/src/lighttpd_modsecurity_mapper.c", "connectors/lighttpd/module/mod_msconnector.c"]
     patchfile = checkout / "connectors/lighttpd/patches" / pin["LIGHTTPD_PATCH_FILENAME"]
@@ -598,7 +598,7 @@ def build_lighttpd_split(checkout, root, sdk, environment, log):
     sidecar executable is executed by this compilation-only comparison.
     """
     sources = ["connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-               *(str(path) for path in runtime_source_paths(checkout)), PROFILE_REGISTRY_SOURCE]
+               *runtime_source_names(checkout), PROFILE_REGISTRY_SOURCE]
     sources += sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
     flags = ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
              "-DMSCONNECTOR_STOCK_SIDECAR_MAIN"]

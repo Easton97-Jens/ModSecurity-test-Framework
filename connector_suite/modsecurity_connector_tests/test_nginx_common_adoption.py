@@ -501,8 +501,41 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
                     replace_in_function(repo / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
                                         signature, old, new), message)
 
+    def test_precommit_streaming_only_gate_accepts_exact_shape(self) -> None:
+        source = NGINX / "src/ngx_http_modsecurity_header_filter.c"
+        if "ngx_http_modsecurity_allow_response_headers" not in source.read_text(encoding="utf-8"):
+            self.skipTest("bound Parent uses the legacy direct-only path")
+        signature = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
+        mode = "mcf->phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF"
+        gate = "!mcf->phase4_streaming_only &&\n        "
+        source_text = source.read_text(encoding="utf-8")
+        start, end = function_bounds(source_text, signature)
+        current = gate + mode if gate + mode in source_text[start:end] else mode
+
+        def mutate(repo, replacement):
+            replace_in_function(
+                repo / "connectors/nginx/src/ngx_http_modsecurity_header_filter.c",
+                signature, current, replacement,
+            )
+
+        for equivalent in (mode, gate + mode):
+            with self.subTest(equivalent=equivalent):
+                result = self._run_checker(lambda repo: mutate(repo, equivalent))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        for invalid in (
+            gate.removeprefix("!") + mode,
+            gate.replace("&&", "||") + mode,
+            gate + "1",
+        ):
+            with self.subTest(invalid=invalid):
+                self._assert_rejected(
+                    lambda repo: mutate(repo, invalid),
+                    "NGINX response-body filter retains only the direct prepared chain path",
+                )
+
     def test_bounded_precommit_symbols_cannot_be_macro_redefined(self) -> None:
-        for symbol in ("phase4_precommit_active", "response_headers_pending", "ngx_buf_size", "MSCONNECTOR_PHASE4_MODE_OFF"):
+        for symbol in ("phase4_precommit_active", "response_headers_pending", "phase4_streaming_only", "ngx_buf_size", "MSCONNECTOR_PHASE4_MODE_OFF"):
             with self.subTest(symbol=symbol):
                 self._assert_rejected(lambda repo, symbol=symbol:
                     prepend_directive(repo / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c",

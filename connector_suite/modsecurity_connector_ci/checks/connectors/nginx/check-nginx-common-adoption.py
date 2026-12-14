@@ -833,7 +833,7 @@ ngx_http_modsecurity_process_response_body_chain(ngx_http_request_t *r,
 }
 """)
 
-HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+HEADER_PRECOMMIT_ALLOW_CONTRACT = r"""
 static ngx_int_t
 ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx)
@@ -852,7 +852,17 @@ ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
     }
     return ngx_http_next_header_filter(r);
 }
-""")
+"""
+
+HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN = c_reviewed_contract_pattern(
+    HEADER_PRECOMMIT_ALLOW_CONTRACT
+)
+HEADER_PRECOMMIT_OPT_IN_ALLOW_CONTRACT_PATTERN = c_reviewed_contract_pattern(
+    HEADER_PRECOMMIT_ALLOW_CONTRACT.replace(
+        "        mcf->phase4_mode", "        !mcf->phase4_streaming_only &&\n        mcf->phase4_mode"
+    )
+)
+
 
 HEADER_PRECOMMIT_RELEASE_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
 ngx_int_t
@@ -1360,6 +1370,7 @@ SECURITY_CRITICAL_MACRO_SYMBOLS = frozenset((
     'response_body_bytes_seen', 'response_body_bytes_inspected',
     'response_body_append_calls', 'buffered',
     'response_headers_pending', 'phase4_precommit_active', 'ngx_buf_size',
+    'phase4_streaming_only',
     'ngx_http_modsecurity_complete_first_response_chain',
     'ngx_http_modsecurity_release_response_headers',
     'ngx_http_modsecurity_allow_response_headers',
@@ -2417,7 +2428,10 @@ body_filter_precommit_is_bounded = (
     and (BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None
          or BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None)
     and BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN.fullmatch(body_precommit_chain) is not None
-    and HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+    and (
+        HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+        or HEADER_PRECOMMIT_OPT_IN_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+    )
     and HEADER_PRECOMMIT_RELEASE_CONTRACT_PATTERN.fullmatch(header_precommit_release) is not None
     and BODY_PRECOMMIT_STARTED_CONTRACT_PATTERN.fullmatch(body_precommit_started) is not None
     and len(c_direct_matches(header_filter, HEADER_PRECOMMIT_INTERVENTION_GUARD_PATTERN)) == 1
