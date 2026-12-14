@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "04269d850a91f18092803852d046d75d4c516371d13838d7297df5353e648090",
+  "inventory_sha256": "151d06629b472b00016bdba6b4ca7022adc17d2883aad8cd8203dae489654f12",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -3557,7 +3557,7 @@
         "modsecurity_connector_tests.test_all_connectors_no_crs_workflow_contract.AllConnectorsNoCrsWorkflowContractTest.test_makefile_keeps_absent_apr_util_variables_absent"
       ],
       "source": "tests/test_all_connectors_no_crs_workflow_contract.py",
-      "source_sha256": "8912d81380ec489dc75bddbe670ad18bac765ecea302260bef6ab1f21d5007b3"
+      "source_sha256": "b11a9a731b2c2e45931e1d13fbe39af592366217eeaf47dcd7efe6065a7d203a"
     },
     {
       "contains_selected_definitions": [],
@@ -5785,7 +5785,7 @@
         "modsecurity_connector_tests.test_five_connector_no_crs_profile.FiveConnectorNoCrsProfileTest.test_missing_or_extra_connector_directory_fails_closed"
       ],
       "source": "tests/test_five_connector_no_crs_profile.py",
-      "source_sha256": "abce975ff93973c8efc3cfb583b6b7109bf61845705cc59a664e3906e9f393b2"
+      "source_sha256": "041827d130390d31d5f6dd753441a945b36dc7ea4857fc5ee665eb6a4a6ff926"
     },
     {
       "contains_selected_definitions": [],
@@ -14079,7 +14079,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "26562d67a2c33b099a4689775d32120db41db4bb623b17b90b03828cd08bd0bb"
+      "source_sha256": "9e5b4d9ccc736d5dbe02fcb970ac70d1c731278532c4782a7ee8870296f98868"
     },
     {
       "contains_selected_definitions": [],
