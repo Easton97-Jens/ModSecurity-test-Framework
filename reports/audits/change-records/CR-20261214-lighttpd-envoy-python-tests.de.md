@@ -42,6 +42,7 @@ Drei fokussierte Unittest-Module nach den bestehenden Suite-Konventionen: Die En
 - `python -m ruff check` (ruff 0.17.7 über `PYTHONPATH=/var/tmp/codex/tools/ruff-lib` und das gepinnte Framework-Venv) über die drei neuen Dateien: 0 Befunde.
 - `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` mit `TEST_ROOT` auf dem Aufgaben-Worktree und `PYTHONDONTWRITEBYTECODE=1`: 70 Tests, 0 Fehler, 0 Exceptions (22 + 22 + 26). Das Lighttpd-Modul läuft gemäß seines Discovery-Hooks mit `ON_DEMAND_TESTS=1`; die beiden Envoy-Module laufen ohne, entsprechend ihrer Nachbar-Konvention.
 - Laufartefakte (synthetische Bundles, private Laufzeitverzeichnisse) liegen unter `/var/tmp/codex/ModSecurity-conector/runs/claude-fw-lightenv-20261214-a1/`.
+- Nachdem das CI-Gerüst-Lint die neuen Testquellen bemängelte, erzeugte `update-test-archive.py` das `connector_suite/reports/testing/test-selection-archive.generated.json` neu; `--check` meldet „Specialist archive matches current inventory and retained source definitions“.
 
 ## Sicherheitsauswirkung
 

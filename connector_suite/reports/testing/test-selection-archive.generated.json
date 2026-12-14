@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9676,
+  "on_demand_definition_count": 9746,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2276,6 +2276,36 @@
       ],
       "source": "connectors/lighttpd/tests/test_response_splice_hook.py",
       "source_sha256": "b3c5918e687be00953d3149ed15d4dd31c1b0164b12ceb01a509e14563a2aa83"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py",
+      "on_demand_definitions": [
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeRuntimeRootTests.test_verified_root_rejects_relative_and_broad_roots",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeRuntimeRootTests.test_verified_root_rejects_relative_paths",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeRuntimeRootTests.test_verified_root_rejects_symbolic_links",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeRuntimeRootTests.test_verified_root_creates_a_missing_leaf",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeOutputPathTests.test_safe_output_path_requires_an_absolute_child_of_the_root",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeOutputPathTests.test_safe_output_path_rejects_symbolic_leaves_and_parents",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeAtomicWriteTests.test_module_write_text_atomic_writes_content_without_temporaries",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeAtomicWriteTests.test_module_write_text_atomic_replaces_an_existing_file",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeAtomicWriteTests.test_module_write_text_atomic_refuses_a_symlink_destination",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeBoundDirectoryTests.test_create_rejects_bad_prefix_shapes",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeBoundDirectoryTests.test_create_refuses_legacy_children",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeBoundDirectoryTests.test_create_rejects_an_unsafe_root",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeBoundDirectoryTests.test_created_child_is_private_and_held_by_a_descriptor",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeBoundDirectoryTests.test_open_requires_the_exact_identity_token",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_leaf_name_rules_reject_path_expressions",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_create_empty_file_and_require_absent_are_fresh_only",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_bound_writes_are_atomic_and_refuse_replacement",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_bound_reads_are_bounded_and_utf8_only",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_cleanup_allowed_removes_only_known_artifacts",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeArtifactOperationTests.test_cleanup_allowed_rejects_duplicate_or_closed_requests",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeHandleLifetimeTests.test_close_is_idempotent_and_descriptor_access_fails_after_close",
+        "connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract.SafeHandleLifetimeTests.test_context_manager_closes_the_held_descriptor"
+      ],
+      "source": "framework/connector_suite/adapters/lighttpd/tests/test_safe_runtime_output_contract.py",
+      "source_sha256": "142ae3a5d00a8f15e8d90220bf7c76a87f525bf34ee5dd38f508943c5559c5a9"
     },
     {
       "contains_selected_definitions": [],
@@ -5399,6 +5429,36 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_event_boundary_validation.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRequestTests.test_request_paths_keep_the_variant_prefix_and_query",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRequestTests.test_read_lines_decodes_every_jsonl_record",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRequestTests.test_event_rows_bind_the_expected_transactions",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRequestTests.test_event_rows_reject_unframed_lines",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRequestTests.test_event_rows_reject_oversized_lines",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRedactionTests.test_event_rows_reject_the_unredacted_query",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryRedactionTests.test_event_rows_reject_foreign_identity_fields",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryTransactionTests.test_accepts_the_complete_boundary_witness",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryTransactionTests.test_requires_one_normal_end_of_stream_cleanup",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryTransactionTests.test_requires_the_exact_truncated_uri_witness",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryTransactionTests.test_requires_the_correlated_audit_witness",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryTransactionTests.test_requires_the_native_completion_witness",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryIndexTests.test_index_requires_exactly_one_entry_per_transaction",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryReportTests.test_accepts_the_declared_cleanup_and_identity",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryReportTests.test_rejects_mismatched_run_identity",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryReportTests.test_rejects_mismatched_cleanup_evidence",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryWriterConfigTests.test_accepts_the_bounded_writer_configuration",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryWriterConfigTests.test_rejects_a_changed_writer_limit_or_header",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryWriterConfigTests.test_rejects_a_duplicated_transaction_header_line",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryBundleTests.test_accepts_the_sealed_boundary_bundle",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryBundleTests.test_rejects_tampered_wire_or_retained_digests",
+        "modsecurity_connector_tests.test_envoy_h1_event_boundary_validation.EnvoyH1EventBoundaryBundleTests.test_budget_case_delegates_to_the_budget_validator"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_event_boundary_validation.py",
+      "source_sha256": "fe17d135a5b6723f76193a619b13467aad483fc4a46cc32b5065e4db0e7e2a53"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_event_json_budget.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_envoy_h1_event_json_budget.EnvoyEventJsonBudgetTests.test_native_receipt_requires_adjacent_byte_boundaries",
@@ -5436,6 +5496,40 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
       "source_sha256": "1fa687407a505c163d6b870a100178eb5a27ac908b85549d519520640cbdb0c4"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_sequence_lifecycle_validation.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_scenarios_and_expected_body_digest_are_pinned",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_validate_client_request_accepts_complete_metadata",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_validate_client_request_rejects_metadata_drift",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_validate_client_request_rejects_time_drift",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_validate_client_request_rejects_connection_drift",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceRequestTests.test_validate_client_request_rejects_overlapping_times",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceCompletionTests.test_requires_a_unique_normal_completion",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceCompletionTests.test_allow_completion_binds_forwarding_and_upstream_eos",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceCompletionTests.test_deny_completion_binds_local_response",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceCompletionTests.test_deny_completion_requires_a_unique_witness",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceCompletionTests.test_deny_completion_requires_the_observed_local_response",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceObservationsTests.test_validate_observations_binds_the_single_sequence",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceObservationsTests.test_validate_observations_binds_allow_deny_allow",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceObservationsTests.test_validate_observations_rejects_extra_client_requests",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceObservationsTests.test_validate_observations_rejects_missing_completions",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceObservationsTests.test_validate_observations_rejects_a_missing_denial_witness",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceShutdownTests.test_validate_shutdown_accepts_the_resource_receipt",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceShutdownTests.test_validate_shutdown_rejects_drift",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceShutdownTests.test_validate_shutdown_rejects_receipt_drift",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceShutdownTests.test_validate_shutdown_rejects_live_resources",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_accepts_the_sealed_single_bundle",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_accepts_the_sealed_allow_deny_allow_bundle",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_rejects_an_unknown_scenario",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_rejects_inventory_or_digest_changes",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_rejects_oversized_or_linked_artifacts",
+        "modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation.EnvoyH1SequenceBundleTests.test_rejects_a_shutdown_before_the_final_response"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_sequence_lifecycle_validation.py",
+      "source_sha256": "7cad0a4665c7d1c21be0919b37fc43bc0f82ced864b19c1f6989ef53b9d3b507"
     },
     {
       "contains_selected_definitions": [],
