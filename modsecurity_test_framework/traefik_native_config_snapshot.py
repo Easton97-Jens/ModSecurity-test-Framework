@@ -62,16 +62,22 @@ def render_static(dynamic_path, port, module_name):
         "  sendAnonymousUsage: false", "log:", "  level: INFO", ""))
 
 
-def render_dynamic(upstream_port, engine_socket, mode):
-    return "\n".join(("http:", "  routers:", "    native:", "      entryPoints: [web]",
+def render_dynamic(upstream_port, engine_socket, mode, request_hold_dir=None):
+    lines = ["http:", "  routers:", "    native:", "      entryPoints: [web]",
         '      rule: "PathPrefix(`/`)"', "      middlewares: [native]", "      service: upstream",
         "  middlewares:", "    native:", "      plugin:", f"        {PLUGIN}:",
         "          maxHeaderCount: 128", "          maxHeaderBytes: 65536",
         "          maxRequestChunkBytes: 32768", "          maxResponseChunkBytes: 32768",
         "          transactionIDHeader: X-Request-Id", "          engineMode: uds",
-        f"          phase4Mode: {mode}", f"          engineSocketPath: {json.dumps(str(engine_socket))}",
-        "  services:", "    upstream:", "      loadBalancer:", "        servers:",
-        f"          - url: http://127.0.0.1:{upstream_port}", ""))
+        f"          phase4Mode: {mode}", f"          engineSocketPath: {json.dumps(str(engine_socket))}"]
+    if request_hold_dir is not None:
+        # Request-body hold policy: the blocking CRS cell selects the
+        # experimental pre-upstream Phase 2 hold, so a Phase 2 deny leaves
+        # the upstream with zero body bytes.
+        lines.append(f"          requestHoldDirectory: {json.dumps(str(request_hold_dir))}")
+    lines.extend(["  services:", "    upstream:", "      loadBalancer:", "        servers:",
+        f"          - url: http://127.0.0.1:{upstream_port}", ""])
+    return "\n".join(lines)
 
 
 def render_engine(rules_file, event_path, mode):
@@ -84,14 +90,17 @@ def render_engine(rules_file, event_path, mode):
 
 def rendered_configs(context):
     return {"static": render_static(context["paths"]["dynamic"], context["host_port"], context["module_name"]),
-            "dynamic": render_dynamic(context["upstream_port"], context["engine_socket"], context["phase4_mode"]),
+            "dynamic": render_dynamic(context["upstream_port"], context["engine_socket"], context["phase4_mode"],
+                                      context.get("request_hold_dir")),
             "engine": render_engine(context["rules_file"], context["event_path"], context["phase4_mode"])}
 
 
 def validate_context(context):
     expected = {*IDENTITY, "runtime_root", "phase4_mode", "module_name", "host_port", "upstream_port",
                 "engine_socket", "rules_file", "event_path", "paths", "spawn_config_paths"}
-    require(isinstance(context, dict) and set(context) == expected, "Native config context fields differ")
+    extra = set(context) - expected
+    require(isinstance(context, dict) and (not extra or extra == {"request_hold_dir"}),
+            "Native config context fields differ")
     require(isinstance(context["run_id"], str)
             and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", context["run_id"]), "Native config run differs")
     for key in IDENTITY[1:]:
@@ -113,6 +122,9 @@ def validate_context(context):
     require(Path(context["engine_socket"]).name == "engine.sock", "Native engine socket differs")
     require(context["spawn_config_paths"] == {"engine": paths["engine"], "host": paths["static"]},
             "Native config spawn references differ")
+    if "request_hold_dir" in context:
+        absolute_path(context["request_hold_dir"])
+        require(Path(context["request_hold_dir"]).name == "request-hold", "Native hold directory differs")
 
 
 def make_snapshot(context):
