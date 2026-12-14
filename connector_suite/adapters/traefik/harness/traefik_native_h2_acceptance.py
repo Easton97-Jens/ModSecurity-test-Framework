@@ -25,7 +25,6 @@ from connector_suite.adapters.composite_harness.companion_h2_acceptance import (
 from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import (
     Fixture,
     Handler,
-    MAX_LOG,
     read_text,
     private_runtime_root,
     read_records,

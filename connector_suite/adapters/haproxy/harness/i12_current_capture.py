@@ -4,7 +4,7 @@
 Historical objects remain unchanged. This consumer retains complete v2 export
 inventories and current before/after deltas; compilation never qualifies a host.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import load_tool, load_source
 from modsecurity_connector_ci.lib.common_runtime_source import runtime_source_names
 from modsecurity_test_framework.storage import storage_root
 import argparse
@@ -12,7 +12,6 @@ from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import hashlib
-import importlib.util
 import io
 import json
 import os

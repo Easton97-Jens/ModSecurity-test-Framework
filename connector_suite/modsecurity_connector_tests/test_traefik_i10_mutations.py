@@ -1,6 +1,6 @@
 """Executable Traefik I10 negative controls in external source/module copies."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import ctypes.util
 import os
