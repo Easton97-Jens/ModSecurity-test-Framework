@@ -1717,6 +1717,10 @@ check-active-inventory:
 test-active:
 	$(ACTIVE_TEST_RUNNER)
 
+.PHONY: test-host-smoke
+test-host-smoke:
+	$(ACTIVE_TEST_RUNNER) --group runtime-no-crs-host --keep-going
+
 # The clean-combination verifier reaches this through the Parent thin dispatcher.
 .PHONY: test-framework-integration-probe
 test-framework-integration-probe:

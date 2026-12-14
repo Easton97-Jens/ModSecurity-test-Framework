@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "e11fa0baa50cccbfb4c8787aec805721ae2a389c558659a3d3ed004af91a009c",
+  "inventory_sha256": "c81ff9708c29b1732dd795ff4a88813f6543ce123171820f489c630fda4333dc",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9665,
+  "on_demand_definition_count": 9667,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -6641,8 +6641,7 @@
     },
     {
       "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_and_forwarded_capture_do_not_double_join_or_double_free",
-        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_spop_file_schema_keeps_request_only_native_facts"
+        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_and_forwarded_capture_do_not_double_join_or_double_free"
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_i12_route_observe.py",
       "on_demand_definitions": [
@@ -6661,6 +6660,7 @@
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_current_completion_seal_provenance_binds_all_images",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_cross_client_payload_and_missing_callback_cannot_complete_association",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_independent_client_digest_and_host_artifact_seal_are_enforced",
+        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_spop_file_schema_keeps_request_only_native_facts",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_actual_namespace_maps_bind_sdk_and_both_binary_images",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_sealed_batch_member_cannot_transfer_to_sibling_data_root",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_fresh_actual_client_window_and_endpoint_must_agree",
@@ -7509,8 +7509,7 @@
     },
     {
       "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_i12_lifecycle_ledger.LifecycleLedgerTests.test_transport_receipt_cannot_prove_native_free",
-        "modsecurity_connector_tests.test_i12_lifecycle_ledger.ConfigurationLedgerTests.test_build_ledger_dispatches_parser_and_preserves_historical_contract"
+        "modsecurity_connector_tests.test_i12_lifecycle_ledger.LifecycleLedgerTests.test_transport_receipt_cannot_prove_native_free"
       ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_i12_lifecycle_ledger.py",
       "on_demand_definitions": [
@@ -7539,6 +7538,7 @@
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.ConfigurationLedgerTests.test_independent_expectation_cannot_be_implementation_or_unversioned",
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.ConfigurationLedgerTests.test_configuration_and_source_identity_changes_rejected",
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.ConfigurationLedgerTests.test_physical_stdout_stderr_and_executable_cannot_be_substituted",
+        "modsecurity_connector_tests.test_i12_lifecycle_ledger.ConfigurationLedgerTests.test_build_ledger_dispatches_parser_and_preserves_historical_contract",
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.PreNativeRejectionTests.test_separate_pre_native_scope_preserves_native_alternative_and_no_fake_lifecycle",
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.PreNativeRejectionTests.test_untrusted_long_process_status_cannot_supply_pid_or_uid",
         "modsecurity_connector_tests.test_i12_lifecycle_ledger.PreNativeRejectionTests.test_unterminated_long_pid_diagnostic_cannot_qualify_another_process",

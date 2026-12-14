@@ -60,7 +60,7 @@ NATIVE_ARGUMENTS = {
     "ci/checks/common/run-active-authorization-timeout.sh": frozenset(
         (scenario,) for scenario in ("incomplete-headers", "incomplete-body")),
     "ci/runtime/lifecycle/run-active-no-crs-case.sh": frozenset(
-        (connector,) for connector in RUNTIME_CONNECTORS),
+        (connector,) for connector in (*RUNTIME_CONNECTORS, "nginx")),
     "ci/runtime/lifecycle/run-active-crs-case.sh": frozenset(
         (connector,) for connector in RUNTIME_CONNECTORS),
     "ci/runtime/lifecycle/run-connector-stage.sh": frozenset(
