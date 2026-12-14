@@ -39,9 +39,9 @@ Add three focused unittest modules following the existing suite conventions: Env
 
 ## Commands and results
 
-- `python -m ruff check` (ruff 0.17.7 via `PYTHONPATH=/var/tmp/codex/tools/ruff-lib` and the pinned Framework venv) on the three new files: 0 findings.
-- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` with `TEST_ROOT` pointing at the task worktree and `PYTHONDONTWRITEBYTECODE=1`: 70 tests, 0 failures, 0 errors (22 + 22 + 26). The Lighttpd module runs with `ON_DEMAND_TESTS=1` per its discovery hook; the two Envoy modules run without it, matching their sibling convention.
-- Run artifacts (synthetic bundles, private runtime directories) were placed under `/var/tmp/codex/ModSecurity-conector/runs/claude-fw-lightenv-20261214-a1/`.
+- `python -m ruff check` (ruff 0.17.7 as a module from an isolated tools installation alongside the pinned Framework venv) on the three new files: 0 findings.
+- `python -m unittest connector_suite.adapters.lighttpd.tests.test_safe_runtime_output_contract connector_suite.modsecurity_connector_tests.test_envoy_h1_event_boundary_validation connector_suite.modsecurity_connector_tests.test_envoy_h1_sequence_lifecycle_validation` with `TEST_ROOT` pointing at the task worktree and bytecode writing disabled: 70 tests, 0 failures, 0 errors (22 + 22 + 26). The Lighttpd module runs with `ON_DEMAND_TESTS=1` per its discovery hook; the two Envoy modules run without it, matching their sibling convention.
+- Run artifacts (synthetic bundles, private runtime directories) were kept in a run-scoped directory outside the checkout.
 - After the CI scaffold-lint gate flagged the new test sources, `update-test-archive.py` regenerated `connector_suite/reports/testing/test-selection-archive.generated.json`; `--check` reports "Specialist archive matches current inventory and retained source definitions".
 
 ## Security impact
