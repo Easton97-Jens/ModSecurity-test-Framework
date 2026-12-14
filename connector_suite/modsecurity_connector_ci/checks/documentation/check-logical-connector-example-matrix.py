@@ -56,7 +56,12 @@ MATRIX = {
                         ("ext_authz", "response_observer", "request_body_mode=buffered",
                          RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
     "envoy-ext-proc": (_files("examples/envoy/ext-proc", ("envoy.yaml.in", "service.json", RUNTIME_CONFIG)),
-                       ("processing_mode", "request_body_mode=streaming", RESPONSE_BODY_MODE_STREAMING,
+                       # Request-body hold transition: the per-variant
+                       # request-body mode is validated for cross-file
+                       # consistency instead of pinning `streaming`, so the
+                       # blocking variants may select the buffered hold
+                       # before and after the Parent flip.
+                       ("processing_mode", RESPONSE_BODY_MODE_STREAMING,
                         PHASE4_MODE_TEMPLATE)),
     "traefik-forwardauth": (_files("examples/traefik/forwardauth", ("traefik-static.yaml", "traefik-dynamic.yaml", "traefik-engine-service.conf")),
                             ("forwardBody: true", "maxBodySize", "modsecurityResponseObserver", "socketPath",
@@ -107,6 +112,29 @@ def _variant_errors(profile: str, variant: str, paths: tuple[str, ...], required
     return errors
 
 
+def _envoy_request_body_mode_errors(root: Path) -> list[str]:
+    """The ext_proc variants must state one consistent request-body mode.
+
+    The rendered Envoy template and the Common runtime config must agree on
+    `streaming` or `buffered`; the buffered hold mode is the request-body
+    hold policy's blocking default.
+    """
+    errors: list[str] = []
+    for variant in VARIANTS:
+        template = root / f"examples/envoy/ext-proc/{variant}/envoy.yaml.in"
+        runtime = root / f"examples/envoy/ext-proc/{variant}/{RUNTIME_CONFIG}"
+        if not template.is_file() or not runtime.is_file():
+            continue
+        text = template.read_text(encoding="utf-8", errors="replace") + "\n" + runtime.read_text(encoding="utf-8", errors="replace")
+        buffered = "request_body_mode: BUFFERED" in text and "request_body_mode=buffered" in text
+        streamed = "request_body_mode: STREAMED" in text and "request_body_mode=streaming" in text
+        if buffered == streamed:
+            errors.append(
+                f"envoy-ext-proc/{variant}: Envoy template and Common runtime config must state exactly one consistent request_body_mode"
+            )
+    return errors
+
+
 def logical_connector_example_errors(root: Path) -> list[str]:
     errors: list[str] = []
     if set(MATRIX) != EXPECTED_PROFILES:
@@ -114,6 +142,7 @@ def logical_connector_example_errors(root: Path) -> list[str]:
     for profile, (variant_paths, required) in MATRIX.items():
         for variant, paths in zip(VARIANTS, variant_paths):
             errors.extend(_variant_errors(profile, variant, paths, required, root))
+    errors.extend(_envoy_request_body_mode_errors(root))
     return errors
 
 
