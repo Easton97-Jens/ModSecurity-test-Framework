@@ -32,6 +32,7 @@ Env-Default an der einzigen No-CRS-Eintrittsstelle für NGINX plus ein explizite
 
 ## Geänderte Dateien und Tests
 
+- `ci/tooling/connector-actions.lock.json` und `ci/checks/security/connector_action_pins.py`: Die geprüfte Integrations-Authority ist für die geänderte NGINX-Action-Quelle erneuert (Digest + Sources-Abschnitt-Digest), nach der Präzedenz der CR-20261103-Vertragserneuerung.
 - `ci/tools/sync-runtime-components.py`
 - `ci/provisioning/runtime-component-lock.json`
 - `.github/actions/connector-ci/test-nginx/nginx-structure/action.yml`
@@ -42,6 +43,7 @@ Env-Default an der einzigen No-CRS-Eintrittsstelle für NGINX plus ein explizite
 ## Befehle und Ergebnisse
 
 - `sync-runtime-components.py --check`: PASS gegen den regenerierten Lock.
+- `check-common-versions.py --validate-canonical`: PASS nach der Authority-Erneuerung; `sync-canonical-workflow-pins.py --check`: PASS; `tests.ci_security.test_sync_canonical_workflow_pins`: OK, 14 Tests.
 - `test_runtime_component_lock`: OK, 13 Tests.
 - `update-inventory-bindings.py --apply`: verifiziert.
 - Lokaler `h1-h2`-NGINX-Build (Parent-Master-Quellen, gepinnte libModSecurity aus dem Codex-Cache): PASS; `nginx -V` zeigt `--with-http_ssl_module --with-http_v2_module`.

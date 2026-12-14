@@ -32,6 +32,7 @@ Env-default at the single No-CRS entry point for NGINX plus an explicit lock pro
 
 ## Changed files and tests
 
+- `ci/tooling/connector-actions.lock.json` and `ci/checks/security/connector_action_pins.py`: the reviewed integration authority is renewed for the edited NGINX action source (digest + sources-section digest), per the CR-20261103 reviewed-source-contract renewal precedent.
 - `ci/tools/sync-runtime-components.py`
 - `ci/provisioning/runtime-component-lock.json`
 - `.github/actions/connector-ci/test-nginx/nginx-structure/action.yml`
@@ -42,6 +43,7 @@ Env-default at the single No-CRS entry point for NGINX plus an explicit lock pro
 ## Commands and results
 
 - `sync-runtime-components.py --check`: PASS against the regenerated lock.
+- `check-common-versions.py --validate-canonical`: PASS after the authority renewal; `sync-canonical-workflow-pins.py --check`: PASS; `tests.ci_security.test_sync_canonical_workflow_pins`: OK, 14 tests.
 - `test_runtime_component_lock`: OK, 13 tests.
 - `update-inventory-bindings.py --apply`: verified.
 - Local `h1-h2` NGINX build (Parent master sources, pinned libModSecurity from the Codex cache): PASS; `nginx -V` shows `--with-http_ssl_module --with-http_v2_module`.
