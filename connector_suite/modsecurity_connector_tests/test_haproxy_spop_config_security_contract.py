@@ -1,5 +1,5 @@
 """Regression contracts for the SPOP production configuration boundary."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source
 
 import os

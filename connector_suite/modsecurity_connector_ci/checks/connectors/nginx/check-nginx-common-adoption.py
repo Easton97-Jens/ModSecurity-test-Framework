@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from pathlib import Path
-import re, sys
+from modsecurity_test_framework.connector_context import connector_root, source_path
+import re
+import sys
 ROOT = connector_root()
 nginx = source_path('connectors/nginx/src', root=ROOT)
 common_h = (nginx/'ngx_http_modsecurity_common.h').read_text()

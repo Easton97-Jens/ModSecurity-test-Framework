@@ -8,7 +8,6 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import sys
 from typing import Any
 
 

@@ -7,7 +7,7 @@ Stock module remains an explicit P1/P3-only compatibility translation.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, framework_revision
+from modsecurity_test_framework.connector_context import connector_root, source_path, framework_revision
 from modsecurity_connector_ci.lib.common_runtime_source import (
     read_common_runtime, runtime_translation_units)
 from modsecurity_connector_tests.c_source_contract import function_definition

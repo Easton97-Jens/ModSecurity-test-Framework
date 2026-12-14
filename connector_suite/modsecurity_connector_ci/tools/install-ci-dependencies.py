@@ -5,7 +5,7 @@ All archives are verified before backend execution. Build tools remain in a
 fresh external virtual environment; the selected target receives only PyYAML.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import argparse
 from email.parser import BytesParser

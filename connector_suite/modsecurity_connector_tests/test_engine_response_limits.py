@@ -1,5 +1,5 @@
 """Executable Common runtime policy evidence using genuine libModSecurity."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.common_runtime_source import (
     runtime_file_containing, runtime_source_names)
 from modsecurity_test_framework.storage import storage_root
