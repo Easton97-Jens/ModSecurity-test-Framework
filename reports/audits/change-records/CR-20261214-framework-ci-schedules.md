@@ -9,7 +9,7 @@
 | Change ID | CR-20261214-framework-ci-schedules |
 | UTC date | 2026-12-14 |
 | Framework base revision | `148f300c359b4de2200983257bbd879a965b1703` |
-| Issue or pull request | Framework pull request for branch `claude/fw-ci-schedules-20261214` (not yet created; worktree `/var/tmp/codex/worktrees/claude-fw-cisched-20261214-a1`, no commit made by this run) |
+| Issue or pull request | Framework pull request for branch `claude/fw-ci-schedules-20261214` (run-scoped worktree outside the checkout) |
 | Run ID | `claude-fw-cisched-20261214-a1` |
 
 ## Motivation and problem statement
@@ -167,8 +167,8 @@ Tests: the three contract test modules above plus
 
 ## Commands and results
 
-Raw logs under `/var/tmp/codex/ModSecurity-conector/runs/claude-fw-cisched-20261214-a1/`.
-Python: `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P`;
+Raw logs in the run-scoped directory outside the checkout.
+Python: the pinned Framework venv interpreter (invoked with -P);
 `TEST_ROOT` = the worktree, `CONNECTOR_ROOT` = Parent checkout
 `/root/git/ModSecurity-conector` (master `04527454`, gitlink `148f300c`).
 

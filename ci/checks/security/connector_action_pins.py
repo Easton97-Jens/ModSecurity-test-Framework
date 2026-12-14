@@ -45,7 +45,7 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml": {
         "baseline_sha256": "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
-        "current_sha256": "6a15d2993da71f5b2b2c4b27d9db365de352ff80d9125f04932a54728626d429",
+        "current_sha256": "bb7f4fb8d69b8456b08e73a2d51c0ab83c72fbc5a25dfa978dc4e82e38d924d4",
         "reason": "Derive the expected five-profile artifact count from the emitted profile connector"
         " list instead of the historical literal five, so the extended closed profile aggregates"
         " every admitted row.",
