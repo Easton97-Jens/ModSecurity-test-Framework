@@ -30,12 +30,6 @@ Die Traefik-CRS-Zelle im selben Zug auf den Hold umzustellen wurde abgelehnt: da
 
 Ein bedingter Export in `run-with-crs-no-mrts.sh` an der einzigen Stelle, die jeder Envoy-with-CRS/no-MRTS-Lauf passiert; Harness und Runtime-Config-Skript verstehen den Modus bereits (Framework #289/#295, Parent #559).
 
-## Befehle und Ergebnisse
-
-- `bash -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`: sauber.
-- `update-inventory-bindings.py --apply`: `INVENTORY_BINDINGS_UPDATED`.
-- Change-Record-Contract: PASS nach Vorlagenangleichung.
-
 ## Geänderte Dateien und Tests
 
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`
@@ -44,11 +38,17 @@ Ein bedingter Export in `run-with-crs-no-mrts.sh` an der einzigen Stelle, die je
 
 Checks: `bash -n` sauber; `update-inventory-bindings.py --apply` verifiziert. Der echte gepufferte CRS-Zellenlauf erfolgt in der CI nach dem Merge.
 
+## Befehle und Ergebnisse
+
+- `bash -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`: sauber.
+- `update-inventory-bindings.py --apply`: `INVENTORY_BINDINGS_UPDATED`.
+- Change-Record-Contract: PASS nach Vorlagenangleichung.
+
 ## Sicherheitsauswirkung
 
 Der wiederkehrende CRS-Pfad belegt jetzt, dass ein CRS-Phase-2-Deny das Backend mit null Request-Body-Bytes lässt. Das STREAMED-Verhalten bleibt über den expliziten Env-Override erreichbar.
 
-## Dokumentation und Runtime-Evidence
+## Dokumentation und Runtime-Evidenz
 
 Zu diesem Framework-only-Change gehört kein Host-Lauf; der gepufferte CRS-Zellenlauf wird nach der Pin-Kette von der CI ausgeübt. Keine Parent-Quellcode-Änderung in diesem Record.
 

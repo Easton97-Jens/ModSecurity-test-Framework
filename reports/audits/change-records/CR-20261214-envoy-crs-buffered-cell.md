@@ -30,12 +30,6 @@ Switching the Traefik CRS cell to the hold in the same change was rejected: the 
 
 One conditional export in `run-with-crs-no-mrts.sh` at the single point every Envoy with-CRS/no-MRTS run passes through; the harness and runtime-config script already understand the mode (Framework #289/#295, Parent #559).
 
-## Commands and results
-
-- `bash -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`: clean.
-- `update-inventory-bindings.py --apply`: `INVENTORY_BINDINGS_UPDATED`.
-- Change Record contract: PASS after template alignment.
-
 ## Changed files and tests
 
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`
@@ -43,6 +37,12 @@ One conditional export in `run-with-crs-no-mrts.sh` at the single point every En
 - this EN/DE Change Record pair
 
 Checks: `bash -n` clean; `update-inventory-bindings.py --apply` verified. The real buffered CRS cell run happens in CI after this merges.
+
+## Commands and results
+
+- `bash -n connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-with-crs-no-mrts.sh`: clean.
+- `update-inventory-bindings.py --apply`: `INVENTORY_BINDINGS_UPDATED`.
+- Change Record contract: PASS after template alignment.
 
 ## Security impact
 
