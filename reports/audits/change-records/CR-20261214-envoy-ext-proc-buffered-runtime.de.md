@@ -40,6 +40,7 @@ Modus-abhängige Assertions plus ein eigener Receipt-Pfad (`/vector/p2-receipt`)
 - `connector_suite/adapters/envoy/harness/run_envoy_ext_proc_runtime.sh`
 - `connector_suite/adapters/envoy/harness/envoy_smoke_helper.py`
 - `connector_suite/config/testing/active-cases.json` (Review-Source-Digest-Refresh via `update-inventory-bindings.py --apply`)
+- `connector_suite/modsecurity_connector_tests/test_logical_connector_all_examples.py`: Die Envoy-ext_proc-`all`-Erwartung verzichtet auf die harte `STREAMED`/`streaming`-Anforderung zugunsten eines eigenen Konsistenztests, der während des Übergangs beide Modi akzeptiert, verlangt, dass Envoy-Template und Common-Runtime-Config denselben Modus angeben, den HAProxy-gepufferten Modus an `option http-buffer-request` koppelt und ein absolutes Traefik-Hold-Verzeichnis fordert. Die Framework-CI bleibt gegen den ungeflippten Parent grün; ein Folgender pinnt den Hold, sobald der Parent gelandet ist.
 - dieses EN/DE-Change-Record-Paar
 
 ## Befehle und Ergebnisse

@@ -40,6 +40,7 @@ Mode-conditional assertions plus a dedicated receipt path (`/vector/p2-receipt`)
 - `connector_suite/adapters/envoy/harness/run_envoy_ext_proc_runtime.sh`
 - `connector_suite/adapters/envoy/harness/envoy_smoke_helper.py`
 - `connector_suite/config/testing/active-cases.json` (reviewed source digest refresh via `update-inventory-bindings.py --apply`)
+- `connector_suite/modsecurity_connector_tests/test_logical_connector_all_examples.py`: the envoy ext_proc `all` expectation drops its hard `STREAMED`/`streaming` requirement in favor of a dedicated consistency test that accepts either mode during the transition, requires the Envoy template and Common runtime config to state the same mode, pairs the HAProxy buffered mode with `option http-buffer-request`, and requires an absolute Traefik hold directory. Framework CI stays green against the unflipped Parent; a follow-up pins the hold once the Parent lands.
 - this EN/DE Change Record pair
 
 ## Commands and results
