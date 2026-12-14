@@ -1,5 +1,5 @@
 """Compiled regression for SPOP self-test metadata cleanup."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, expand_runtime_text, runtime_unity_includes
 
 from pathlib import Path

@@ -1,5 +1,5 @@
 """Driver unit controls are not substitutes for actual native runtime evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import importlib.util
 import json

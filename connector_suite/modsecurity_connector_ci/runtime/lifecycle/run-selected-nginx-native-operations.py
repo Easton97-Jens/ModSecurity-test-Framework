@@ -2,7 +2,6 @@
 """Dispatch selected native contracts; never generate PASS."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source, connector_root
-import importlib.util
 
 import fcntl
 import json

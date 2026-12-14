@@ -5,7 +5,6 @@ first stage the integrated product through the existing native prepare owner.
 """
 from modsecurity_test_framework.connector_context import load_source
 import argparse
-import importlib.util
 import json
 import re
 from pathlib import Path
