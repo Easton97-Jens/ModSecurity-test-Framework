@@ -22,6 +22,8 @@ The NGINX TODO and the prior evaluation recorded that the canonical NGINX host l
 
 The reviewed lock gains the `nginx-h1-h2` profile (same pinned 1.31.8 source tuple), the NGINX preflight evidence collector selects it, and the canonical NGINX No-CRS case builds the host with `NGINX_PROTOCOL_PROFILE=h1-h2` unless a caller overrides it. The harness verifies the required build flags and records the HTTP/2 applicability from `nginx -V`. The runtime transport and case selection stay unchanged in this change; HTTP/2-transport runtime evidence remains separate follow-up work.
 
+
+The same change renews every drifted host pin per the 2026-12-14 version audit, because the h1-h2 lane must build against the reviewed pins: NGINX `release-1.31.8` -> `release-1.31.11` (vulnerability fixes, SHA-256 `70a9423c...`), libModSecurity `v3.0.17` -> `v3.0.18` (security-fix release, approved commit `98f35453fc7e555bf7e2a1ed663e4b908bbada55`), HAProxy `3.2.26` -> `3.2.28` (generic and HTX tuples), Traefik `3.7.17` -> `3.7.22`, httpd `2.4.71` -> `2.4.72`, Python `3.15.2` -> `3.15.3`, Go `1.27.4` -> `1.27.5`. Envoy and lighttpd are current and unchanged. The canonical sync tool propagated the NGINX handoff consumers (exact-head action, provisioning, broker scripts, evidence writer) and regenerated the lock and manifest; the immutable integration authority was renewed for both edited action sources.
 ## Alternatives considered
 
 Switching the runtime transport to HTTP/2 in the same change was rejected: the H2 transport cases need their own validated run, and the build-flag lane is the prerequisite the evaluation asked for.
@@ -32,6 +34,7 @@ Env-default at the single No-CRS entry point for NGINX plus an explicit lock pro
 
 ## Changed files and tests
 
+- `ci/lib/common.sh`, `.go-version`, `.python-version`, `tests/ci_security/test_component_sbom.py` (pin values and the ninth lock row)
 - `ci/tooling/connector-actions.lock.json` and `ci/checks/security/connector_action_pins.py`: the reviewed integration authority is renewed for the edited NGINX action source (digest + sources-section digest), per the CR-20261103 reviewed-source-contract renewal precedent.
 - `ci/tools/sync-runtime-components.py`
 - `ci/provisioning/runtime-component-lock.json`
@@ -42,7 +45,8 @@ Env-default at the single No-CRS entry point for NGINX plus an explicit lock pro
 
 ## Commands and results
 
-- `sync-runtime-components.py --check`: PASS against the regenerated lock.
+- `sync-runtime-components.py --check`: PASS against the regenerated lock (after `--write` propagated the NGINX handoff consumers).
+- Local `h1-h2` build against the new pins (nginx 1.31.11 sources, libModSecurity v3.0.18 security-fix commit): result recorded before merge.
 - `check-common-versions.py --validate-canonical`: PASS after the authority renewal; `sync-canonical-workflow-pins.py --check`: PASS; `tests.ci_security.test_sync_canonical_workflow_pins`: OK, 14 tests.
 - `test_runtime_component_lock`: OK, 13 tests.
 - `update-inventory-bindings.py --apply`: verified.
