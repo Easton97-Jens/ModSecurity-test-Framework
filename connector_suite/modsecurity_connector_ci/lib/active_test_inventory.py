@@ -50,8 +50,9 @@ IDENTIFIER = re.compile(r"[a-z][a-z0-9_.-]{0,127}", re.ASCII)
 PYTHON_TARGET = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,}", re.ASCII)
 GO_TEST = re.compile(r"Test\w+(?:/[A-Za-z0-9_.:=+-]+)*", re.ASCII)
 GO_ALL_PACKAGES = "./..."
+TRAEFIK_NATIVE_MODULE = "connectors/traefik/native_middleware"
 GO_MODULES = frozenset({
-    "connectors/envoy/ext_proc", "connectors/traefik/native_middleware",
+    "connectors/envoy/ext_proc", TRAEFIK_NATIVE_MODULE,
     "connectors/traefik/response_observer", "connectors/traefik/composite_middleware",
 })
 RUNTIME_CONNECTORS = ("apache", "haproxy", "envoy", "traefik", "lighttpd")
@@ -82,7 +83,7 @@ NATIVE_ARGUMENTS = {
 # expansion, provenance, output-path, or runtime identity validation.
 INFORMATIONAL_SPECIALISTS = {
     "specialist.sec-traefik-native-001." + suffix: {
-        "kind": "go", "module": "connectors/traefik/native_middleware",
+        "kind": "go", "module": TRAEFIK_NATIVE_MODULE,
         "package": ".", "test": test,
     }
     for suffix, test in (
@@ -97,6 +98,15 @@ INFORMATIONAL_SPECIALISTS = {
 INFORMATIONAL_SPECIALISTS["specialist.sec-traefik-native-001.host"] = {
     "kind": "native", "script": "connectors/traefik/scripts/runtime-native-informational.sh",
     "args": [],
+}
+
+
+TRAEFIK_REQUEST_HOLD_SPECIALIST_ID = "specialist.traefik-native-request-hold.gates-p2-and-p3"
+TRAEFIK_REQUEST_HOLD_SPECIALIST = {
+    "kind": "go",
+    "module": TRAEFIK_NATIVE_MODULE,
+    "package": ".",
+    "test": "TestRequestHoldGatesP2AndP3WithoutWaitingForP4"
 }
 
 
@@ -721,6 +731,11 @@ def _migration_integration(execution: dict[str, Any]) -> bool:
 
 def _validate_offline_exceptions(exceptions: list[dict[str, Any]]) -> None:
     for execution in exceptions:
+        if (execution["id"] == TRAEFIK_REQUEST_HOLD_SPECIALIST_ID and
+                execution["selector"] == TRAEFIK_REQUEST_HOLD_SPECIALIST and
+                set(execution["groups"]) == {"traefik-native-request-hold"} and
+                "expected_subtests" not in execution):
+            continue
         if (execution["id"] in INFORMATIONAL_SPECIALISTS and
                 execution["selector"] == INFORMATIONAL_SPECIALISTS[execution["id"]] and
                 set(execution["groups"]) == {"security-regression", "traefik-native-informational"} and

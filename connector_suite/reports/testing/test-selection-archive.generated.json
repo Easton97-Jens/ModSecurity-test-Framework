@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0a04bf3139246e9ef954c9841eed8ea8e70ac9f0ccc1fd823fe557a5d61cf128",
+  "inventory_sha256": "cee7ce95f4ba61c33a16949e7ddcba9b55ed780a571e0077137c8eb7f77a9e53",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9673,
+  "on_demand_definition_count": 9676,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2701,10 +2701,11 @@
         "TestAbortResultCannotBecomeOrdinaryEngineDecision",
         "TestStrictH1ActualServerClosesWithoutChunkTerminator",
         "TestLogOnlyOutcomeRejectsUnrequestedAbortACK",
-        "TestStrictACKRejectsCommonResponseHeadersWirePhase"
+        "TestStrictACKRejectsCommonResponseHeadersWirePhase",
+        "TestRequestHoldGatesP2AndP3WithoutWaitingForP4"
       ],
       "source": "connectors/traefik/native_middleware/strict_h1_test.go",
-      "source_sha256": "a40a317fce393f9d8d1184759847f1f57cccf5fe51de5439074e39032a868191"
+      "source_sha256": "9c979795f57a342acd1e499203d84b37630de721c0644ac7b6ae23e2f1918eff"
     },
     {
       "contains_selected_definitions": [],
@@ -8646,6 +8647,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_current_helper_aware_contract_is_accepted",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_precommit_const_request_has_identical_checker_result",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_bounded_precommit_admission_and_streaming_guards_are_required",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_precommit_streaming_only_gate_accepts_exact_shape",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_bounded_precommit_symbols_cannot_be_macro_redefined",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_phase4_default_alias_retains_exact_off_semantics",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_legacy_direct_only_path_remains_accepted",
@@ -8775,7 +8777,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "647b6f27a09e582eaec878a05f8b9100b8526f5ad52852658269316699caaa51"
+      "source_sha256": "042ad33b3c505741053e086cd49cbce5282d31ca44ca5f783e55b9cf49d11f3a"
     },
     {
       "contains_selected_definitions": [],
@@ -12144,12 +12146,13 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_security_mapping.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_sonar_native_security_mapping.LighttpdRuntimeSourceNamesTest.test_native_lighttpd_producers_use_relative_runtime_names",
         "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_original_source_and_header_context_admitted",
         "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_altered_copied_header_rejected",
         "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_shared_writable_ancestor_rejected"
       ],
       "source": "tests/test_sonar_native_security_mapping.py",
-      "source_sha256": "7a1b9c8a03cb630784de57ece9e61c78aed3907420a39bc901b54ea607652246"
+      "source_sha256": "ea08345b85c8ebf5cc98491b883c81b99431bff8c328bd6e44225f83121bd09c"
     },
     {
       "contains_selected_definitions": [],
