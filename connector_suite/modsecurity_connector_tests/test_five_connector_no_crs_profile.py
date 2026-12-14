@@ -31,9 +31,21 @@ class FiveConnectorNoCrsProfileTest(unittest.TestCase):
     def manifest(self, connector: str) -> dict[str, object]:
         row = PROFILE.profile_row(connector)
         state = "implemented_not_asserted" if row["phase4_mode"] == "safe" else "not_implemented"
-        return {"connector": connector, "integration_mode": row["integration_mode"], "capabilities": {
-            "phase4": {"state": state}, "http1_content_length": {"state": "configured_not_exercised"},
-        }}
+        manifest: dict[str, object] = {
+            "connector": connector,
+            "integration_mode": row["integration_mode"],
+            "capabilities": {
+                "phase4": {"state": state},
+                "http1_content_length": {"state": "configured_not_exercised"},
+            },
+        }
+        selected = PROFILE.SELECTED_ROUTES.get(connector)
+        if selected is not None:
+            # A selected native route keeps the checked-in compatibility
+            # identity and must declare the selected transaction contract.
+            manifest["integration_mode"] = selected["manifest_integration_mode"]
+            manifest["transaction_contract_profiles"] = [selected["contract_profile"]]
+        return manifest
 
     def test_exact_mapping_and_unknown_connector_rejection(self) -> None:
         self.assertEqual(tuple(row["connector"] for row in PROFILE.ROWS), PROFILE.CONNECTORS)

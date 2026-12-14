@@ -11488,6 +11488,12 @@ def validation_capabilities_path(
     manifest would reject valid non-promoted native-host evidence.  Provenance
     checks still bind the run to the current connector commit when validation
     is invoked with ``--check all``.
+
+    The closed five-connector profile uses the same overlay mechanism for its
+    selected native host routes: a generic run whose inventory records a
+    different integration mode than the connector's default compatibility
+    manifest selected and finalized against that run-local effective
+    manifest, so the inventory copy is again the exact effective contract.
     """
     if explicit_capabilities:
         return Path(explicit_capabilities)
@@ -11498,7 +11504,18 @@ def validation_capabilities_path(
              or manifest.get("selection_profile") == SPOP_H1_SELECTION_PROFILE)
     ):
         return run_dir / CAPABILITIES_INVENTORY_FILE_PATH
-    return connector_root / f"connectors/{connector}/capabilities.json"
+    default_path = connector_root / f"connectors/{connector}/capabilities.json"
+    try:
+        inventory = load_json(run_dir / CAPABILITIES_INVENTORY_FILE_PATH)
+        declared = load_json(default_path)
+    except (OSError, ValueError):
+        return default_path
+    if (
+        isinstance(inventory, Mapping) and isinstance(declared, Mapping)
+        and inventory.get("integration_mode") != declared.get("integration_mode")
+    ):
+        return run_dir / CAPABILITIES_INVENTORY_FILE_PATH
+    return default_path
 
 
 def validation_run_dir_for_connector(
