@@ -227,7 +227,7 @@ Python: `/var/tmp/codex/ModSecurity-conector/venvs/framework/bin/python -P`;
 - The generated maintenance views that embed the changed sources now differ
   and must be refreshed before commit (see below).
 
-## Not executed checks
+## Checks not run
 
 - `update-inventory-bindings.py --apply`,
   `update-test-archive.py` (write mode) and `build-migration-map.py`
