@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "bd1dc43104ac43706cf39bb74bc8415868ea86389adbcc052bdc0bf74f11c730",
+  "inventory_sha256": "5c1cf79cb340f7aa9f12e6c8a19f1bc1ed21a2bcae55ea5c8b106d58256a2476",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9747,
+  "on_demand_definition_count": 9750,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3051,11 +3051,10 @@
       "source_sha256": "6f43e94add9b66ed534f0cd6cfd92876d9192782f289d810b9394e6e5f09dcfb"
     },
     {
-      "contains_selected_definitions": [
-        "modsecurity_connector_ci.runtime.lifecycle.i12.envoy.test_qualify_originals.PredicateMutations.test_complete_control"
-      ],
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/envoy/test_qualify_originals.py",
       "on_demand_definitions": [
+        "modsecurity_connector_ci.runtime.lifecycle.i12.envoy.test_qualify_originals.PredicateMutations.test_complete_control",
         "modsecurity_connector_ci.runtime.lifecycle.i12.envoy.test_qualify_originals.PredicateMutations.test_missing_remote_status_never_success",
         "modsecurity_connector_ci.runtime.lifecycle.i12.envoy.test_qualify_originals.PredicateMutations.test_success_receipt_cannot_replace_actual_failed_client_process",
         "modsecurity_connector_ci.runtime.lifecycle.i12.envoy.test_qualify_originals.PredicateMutations.test_missing_actual_command_is_unknown",
@@ -9167,10 +9166,7 @@
       "source_sha256": "cb369e99e6ed405350a3da50c6b89b4ed931f7846ca4d8d551ee113e4dd09e25"
     },
     {
-      "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_wait_mode_uses_nested_retained_fd_paths",
-        "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_publish_evidence_contains_only_root_derived_allowlist"
-      ],
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_exact_head_root_launcher.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_retained_proc_cell_fd_is_a_working_root_side_read_authority",
@@ -9184,6 +9180,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_identity_creation_refuses_group_replacement_during_rollback",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_subordinate_cleanup_refuses_replaced_runner_identity",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_main_converts_subprocess_timeouts_to_controlled_failure",
+        "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_wait_mode_uses_nested_retained_fd_paths",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_owned_child_directory_is_created_descriptor_relative_and_verified",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_owned_child_directory_rejects_unsafe_leaf_before_creation",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_root_evidence_path_requires_fixed_protocol_leaf",
@@ -9210,6 +9207,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_identity_parser_checks_roles_and_admitted_inode",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_mode_evidence_requires_fresh_jsonl_and_callback_separation",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_mode_evidence_rejects_boolean_integrity_fields",
+        "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_publish_evidence_contains_only_root_derived_allowlist",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_root_evidence_write_survives_runner_directory_replacement",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_exit_77_is_a_fatal_runtime_failure",
         "modsecurity_connector_tests.test_nginx_exact_head_root_launcher.RootLauncherContractTests.test_checked_commands_reject_shell_syntax_and_relative_executables",
