@@ -211,6 +211,15 @@ aggregate will carry the selected identities. Documentation of the selected rout
 lives in the Parent readiness report; the profile module's row inventory remains the
 single checked-in profile boundary.
 
+## Checks not run
+
+- build-migration-map.py: blocked environment-wide (baseline blob unreachable);
+  no test was renamed, so the migration map is not stale through this change.
+- Host runtime execution of the four native weekly lanes (requires the pinned hosts).
+- The full `make quick-check`/`smoke` portfolio beyond the checks listed above.
+- `run-active-tests.py --group inventory` was covered equivalently by the direct
+  inventory and contract test runs instead of the group runner.
+
 ## Limitations and residual risk
 
 - The canonical `host_profile` field of these generic-profile lanes stays `default`;
@@ -221,15 +230,6 @@ single checked-in profile boundary.
   if a lane cannot finalize, it fails closed (canonical FAIL/BLOCKED), never silently
   reroutes to compatibility evidence. The residual risk is therefore a red weekly
   lane, not silent evidence drift.
-
-## Checks not run
-
-- build-migration-map.py: blocked environment-wide (baseline blob unreachable);
-  no test was renamed, so the migration map is not stale through this change.
-- Host runtime execution of the four native weekly lanes (requires the pinned hosts).
-- The full `make quick-check`/`smoke` portfolio beyond the checks listed above.
-- `run-active-tests.py --group inventory` was covered equivalently by the direct
-  inventory and contract test runs instead of the group runner.
 
 ## Final diff and review status
 

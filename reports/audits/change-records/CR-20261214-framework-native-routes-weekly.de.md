@@ -222,6 +222,17 @@ dessen Belege, kanonische Ergebnisse und Aggregate die selektierten Identitäten
 tragen. Die Dokumentation der selektierten Routen liegt im Parent-Readiness-Bericht;
 das Zeileninventar des Profilmoduls bleibt die einzige eingecheckte Profilgrenze.
 
+## Nicht ausgeführte Prüfungen
+
+- build-migration-map.py: umgebungsweit blockiert (Baseline-Blob nicht erreichbar);
+  kein Test wurde umbenannt, die Migrationskarte bleibt also gültig.
+- Host-Laufzeitausführung der vier nativen Wochenlanen (erfordert die gepinnten
+  Hosts).
+- Das übrige `make quick-check`/`smoke`-Portfolio über die oben gelisteten Prüfungen
+  hinaus.
+- `run-active-tests.py --group inventory` wurde äquivalent durch die direkten
+  Inventar- und Vertragstestläufe abgedeckt statt über den Gruppenrunner.
+
 ## Einschränkungen und Restrisiko
 
 - Das kanonische `host_profile`-Feld dieser Generic-Profil-Lanen bleibt `default`; die
@@ -233,17 +244,6 @@ das Zeileninventar des Profilmoduls bleibt die einzige eingecheckte Profilgrenze
   finalisiert; falls eine Lane nicht finalisieren kann, scheitert sie zu (kanonisches
   FAIL/BLOCKED) und weicht nie stillschweigend auf Kompatibilitäts-Evidence aus. Das
   Restrisiko ist daher eine rote Wochenlane, kein stiller Evidence-Drift.
-
-## Nicht ausgeführte Prüfungen
-
-- build-migration-map.py: umgebungsweit blockiert (Baseline-Blob nicht erreichbar);
-  kein Test wurde umbenannt, die Migrationskarte bleibt also gültig.
-- Host-Laufzeitausführung der vier nativen Wochenlanen (erfordert die gepinnten
-  Hosts).
-- Das übrige `make quick-check`/`smoke`-Portfolio über die oben gelisteten Prüfungen
-  hinaus.
-- `run-active-tests.py --group inventory` wurde äquivalent durch die direkten
-  Inventar- und Vertragstestläufe abgedeckt statt über den Gruppenrunner.
 
 ## Finaler Diff- und Review-Status
 
