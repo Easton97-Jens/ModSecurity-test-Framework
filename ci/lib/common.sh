@@ -3129,7 +3129,7 @@ ci_require_approved_modsecurity_v3_checkout() {
     ci_modsecurity_v3_require_checkout \
         "$ci_v3_root/others/libinjection" "$ci_v3_root/others/libinjection" \
         "https://github.com/libinjection/libinjection.git" \
-        "211782219663f889f471650150df12b623c5766e" \
+        "40946c5c6a0800a6d6c77d829635e66a6353a934" \
         "$ci_v3_root/.git/modules/others/libinjection" "" "others/libinjection" child "$ci_v3_root" || return 77
     ci_modsecurity_v3_require_checkout \
         "$ci_v3_root/others/mbedtls" "$ci_v3_root/others/mbedtls" \
