@@ -182,7 +182,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
             NO_CRS_AMENDED: (
                 "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-                "bd397b4c0ad946d588e3550df068cb0036aef2297d506984545a1e97874e8df9",
+                "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
             ),
             AGGREGATE_AMENDED: (
                 "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",

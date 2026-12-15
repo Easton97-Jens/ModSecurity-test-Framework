@@ -37,11 +37,12 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "bd397b4c0ad946d588e3550df068cb0036aef2297d506984545a1e97874e8df9",
+        "current_sha256": "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
         "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot,"
         " give the native lighttpd build its staged source and build trees, and admit the NGINX"
-        " native-module row of the extended closed No-CRS profile.",
-        "change_record": "CR-20261214-framework-ci-schedules",
+        " native-module row of the extended closed No-CRS profile; retain CR/LF rejection"
+        " using shell syntax supported by the static Python contract parser.",
+        "change_record": "CR-20261215-maintenance-validator-repair",
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml": {
         "baseline_sha256": "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",

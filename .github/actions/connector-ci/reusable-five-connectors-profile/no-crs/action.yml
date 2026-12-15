@@ -168,13 +168,11 @@ runs:
         : "${MODSECURITY_INCLUDE_DIR:?pinned libModSecurity headers unavailable}"
         : "${MODSECURITY_LIB_DIR:?pinned libModSecurity library unavailable}"
         for runtime_path in "$MODSECURITY_PREFIX" "$MODSECURITY_INCLUDE_DIR" "$MODSECURITY_LIB_DIR"; do
-          case "$runtime_path" in
-            *$'\r'*|*$'\n'*)
-              echo "FAIL: libModSecurity build paths must occupy one line" >&2
-              exit 1
-              ;;
-            *) : ;;
-          esac
+          single_line_path=$(printf '%s' "$runtime_path" | tr -d '\r\n')
+          if [ "$runtime_path" != "$single_line_path" ]; then
+            echo "FAIL: libModSecurity build paths must occupy one line" >&2
+            exit 1
+          fi
         done
         {
           echo "MODSECURITY_PREFIX=$MODSECURITY_PREFIX"
