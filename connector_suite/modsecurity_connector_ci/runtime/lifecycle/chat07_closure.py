@@ -450,7 +450,9 @@ def validate_native_cleanup_present_entry(entry, uid, role):
         raise ClosureError("Native cleanup filesystem identity is invalid")
     expected_kind = "socket" if role == "socket" else "directory"
     mode = entry["mode"]
-    private_mode = mode == (0o600 if role == "socket" else 0o700)
+    # The native producer creates an owner-only Unix socket with mode 0700.
+    # Socket execute bits grant no additional access; both forms stay private.
+    private_mode = mode in ((0o600, 0o700) if role == "socket" else (0o700,))
     workspace_mode = role in NATIVE_CLEANUP_PATH_ROLES[4:] and mode & 0o022 == 0 and mode & 0o700 == 0o700
     if entry["kind"] != expected_kind or not (private_mode or workspace_mode):
         raise ClosureError("Native cleanup filesystem kind or privacy differs")
@@ -1434,10 +1436,10 @@ def nginx_admission_selection(case, capabilities, profile):
             "traefik_mrc1_h1_v1": "classic-mrc1-response-observer"}[profile]
     module["validate_selection_host_profile"](profile, host)
     invocations = require_object(case.get("config_invocations"), "configuration invocations")
-    if (set(invocations) != {"nginx"} or case.get("phase") != 0
+    if (set(invocations) not in ({"nginx"}, {"nginx", "envoy"}) or case.get("phase") != 0
             or module["config_invocation_contract_errors"](case)
             or module["config_invocation_for_case"](case, "traefik") is not None):
-        raise ClosureError("catalog admission is not the fixed NGINX-only invocation contract")
+        raise ClosureError("catalog admission is not the fixed non-Traefik invocation contract")
     catalog = json.loads(current_apache_catalog_bytes(), object_pairs_hook=unique_json,
                          parse_constant=reject_json_constant)
     named = module["selected_catalog_cases"](catalog, "no_crs_baseline", profile)
@@ -1448,7 +1450,7 @@ def nginx_admission_selection(case, capabilities, profile):
     if "config_invocation" in selection:
         raise ClosureError("NGINX-only admission acquired a Traefik config invocation")
     return {**selection, "named_selection_case_ids": selected_ids,
-            "config_contract_connectors": ["nginx"],
+            "config_contract_connectors": sorted(invocations),
             "config_contract_validated": True, "traefik_config_invocation_available": False}
 
 

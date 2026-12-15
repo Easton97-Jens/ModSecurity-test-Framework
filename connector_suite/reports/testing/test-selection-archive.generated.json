@@ -14923,7 +14923,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_chat07_closure.Chat07ClosureTest.test_c_api_invariants_require_contract_evidence"
       ],
       "source": "framework/tests/no_crs/test_chat07_closure.py",
-      "source_sha256": "fe3cbc764ef1a2c86fdeb831a95485e566eba8bed6ee93ac90fa8f845461d10e"
+      "source_sha256": "04e63483402651e430e822f268343cb0283bd333a0be74a26914d4f272f03bff"
     },
     {
       "contains_selected_definitions": [],
