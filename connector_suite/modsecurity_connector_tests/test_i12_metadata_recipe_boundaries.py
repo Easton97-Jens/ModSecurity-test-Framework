@@ -39,6 +39,13 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
         self.input = self.scratch / 'receipt.json'
         self.input.write_text('{"bound": true}')
         self.input.chmod(0o644)
+        previous = self.scratch / 'previous'
+        runtime = previous / 'stock/capture-04/source/common/runtime/msconnector_runtime.c'
+        runtime.parent.mkdir(parents=True)
+        runtime.write_text('/* inert single-file Common runtime fixture */\n')
+        previous_patch = patch.object(self.link, 'PREVIOUS', previous)
+        previous_patch.start()
+        self.addCleanup(previous_patch.stop)
 
     def canonical_recipe(self):
         old = self.link.PREVIOUS / 'stock'
@@ -50,7 +57,7 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
             argv += ['-I', str(source / relative)]
         argv += ['-DMSCONNECTOR_STOCK_SIDECAR_MAIN',
                  str(source / 'connectors/lighttpd/stock_sidecar/stock_sidecar.c'),
-                 *[str(source / 'common/runtime' / name)
+                 *[str(source / name)
                    for name in runtime_source_names(source)],
                  str(source / 'connectors/profile_registry.c')]
         argv += [str(source / 'common/src' / path.name)
@@ -59,6 +66,11 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
         argv += ['-Wl,--wrap=' + name for name in sorted(self.link.WRAPPED_SYMBOLS)]
         return argv + ['-lstdc++', '-lmodsecurity', '-lcrypto', '-lyajl', '-o',
                        str(build / 'lighttpd-stock-sidecar')]
+
+    def test_recipe_runtime_units_use_exact_relative_paths(self):
+        source = self.link.PREVIOUS / 'stock/capture-04/source'
+        self.assertEqual(self.link.runtime_units(source),
+                         [str(source / 'common/runtime/msconnector_runtime.c')])
 
     def test_native_bound_metadata_load_reference_and_hash(self):
         expected = hashlib.sha256(self.input.read_bytes()).hexdigest()

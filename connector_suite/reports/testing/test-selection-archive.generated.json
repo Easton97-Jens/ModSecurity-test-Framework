@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f2281f4eee9a874ccc37547b34fa66a429db8da50a051fb1b2abe43d7efea619",
+  "inventory_sha256": "51a8eef60a2134902e8b5c9030eb159296afdae3ff92b9ae2c17d5eff1b8bf4b",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9784,
+  "on_demand_definition_count": 9785,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -7667,6 +7667,7 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_i12_metadata_recipe_boundaries.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_i12_metadata_recipe_boundaries.MetadataRecipeBoundaryTests.test_recipe_runtime_units_use_exact_relative_paths",
         "modsecurity_connector_tests.test_i12_metadata_recipe_boundaries.MetadataRecipeBoundaryTests.test_native_bound_metadata_load_reference_and_hash",
         "modsecurity_connector_tests.test_i12_metadata_recipe_boundaries.MetadataRecipeBoundaryTests.test_native_rejects_outside_metadata_before_probe",
         "modsecurity_connector_tests.test_i12_metadata_recipe_boundaries.MetadataRecipeBoundaryTests.test_native_rejects_mismatched_hash",
@@ -7690,7 +7691,7 @@
         "modsecurity_connector_tests.test_i12_metadata_recipe_boundaries.MetadataRecipeBoundaryTests.test_recipe_preserves_private_probe_substitutions"
       ],
       "source": "tests/test_i12_metadata_recipe_boundaries.py",
-      "source_sha256": "486e059624e94cc55e7ad1788e463fa3e712a86d10e4de1f9f8e8038206e9945"
+      "source_sha256": "55af37fc502874ffbb77487851b21614b944510133d1f0821f4895c1d53d1abe"
     },
     {
       "contains_selected_definitions": [],
@@ -12808,7 +12809,7 @@
         "modsecurity_connector_tests.test_traefik_i12_native_acceptance.NativeAcceptanceControls.test_sink_close_is_real_ebadf_and_once"
       ],
       "source": "tests/test_traefik_i12_native_acceptance.py",
-      "source_sha256": "68e6782f3391309c4b8097af460c0149eaf7aeacf389b2aba538ab3f0c79ce60"
+      "source_sha256": "f90372dcb92bf77ab8ca140b099ebc0f0fb3c061d4dc1b3d34ff79da730def71"
     },
     {
       "contains_selected_definitions": [],
