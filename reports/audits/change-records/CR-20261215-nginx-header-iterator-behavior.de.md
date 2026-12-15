@@ -9,7 +9,7 @@
 | Change-ID | CR-20261215-nginx-header-iterator-behavior |
 | UTC-Datum | 2026-12-15 |
 | Framework-Basisrevision | `0bf377f873acc405d290f980dbb99421777a33d5` |
-| Issue oder Pull Request | Lokale Framework-Änderung für Parent-PR #564; kein Framework-PR erstellt |
+| Issue oder Pull Request | Framework-Draft-PR #305 für Parent-PR #564 |
 
 ## Motivation und Problemstellung
 
@@ -34,7 +34,7 @@ Die extrahierte Funktion wird mit minimalen Listen-/Headertypen unter C17 und `-
 ## Geänderte Dateien und Tests
 
 - `connector_suite/modsecurity_connector_tests/test_nginx_header_iteration_contract.py`: ersetzt zwei Quelltextprüfungen durch sechs kompilierte Verhaltenstests.
-- `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: bestehende sichere JSON-/Text-Helfer als Aliase der pfadgeprüften Funktionen wiederherstellen.
+- `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: bestehende sichere JSON-/Text-Helfer als Aliase der pfadgeprüften Funktionen wiederherstellen; ausdrückliche Modul-Attributzuweisungen erhalten die Kompatibilität, ohne neue ungenutzte Importe zu erzeugen.
 - `connector_suite/modsecurity_connector_tests/{header_driver_test_support,test_apache_i12_control_review,test_apache_i12_package,test_optional_prerequisite_status,test_focused_analysis_utils,test_report_presentation_literals}.py`: Wire-Fixture-Stubs, umbenannte Fixtures, isolierte Git-Verfügbarkeit, aktuelle Framework-Target-Zuständigkeit, Assertions zu tatsächlich verwendeten Helfern und kanonische NGINX-Release-Fixture korrigieren.
 - `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` und `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: reine Framework-Quellhashes von externen Artefakthashes trennen und vier Regressionsmethoden ergänzen. Zuvor lehnte der Adapter seine eigenen Quellhashes vor dem Host-Preflight ab.
 - `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` und `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: eine kompakte erfolgreiche Kern-Readiness ohne unbelegte Ergebniszelle für den erweiterten Katalog zulassen. Beide Sprachen müssen die Geltungsgrenze nennen, jede ausgewählte Kernzelle muss exakt PASS sein und alle acht Kern-Evidence-Zellen bleiben PASS.
@@ -51,11 +51,13 @@ Der gezielte Aufruf `python3 -P -m unittest -v modsecurity_connector_tests.test_
 
 Gezielte Nachprüfungen bestanden: 57/57 Berichtshelfer- und Darstellungstests, 11/11 Apache-Header-Wire-Methoden (ein separater nativer Setup-Skip), 46/46 Apache-Kontroll-/Paketmethoden und 20/20 Methoden für optionale Voraussetzungen (ein deklarierter Skip). `update-inventory-bindings.py --apply` erneuerte den geprüften Digest des geänderten Helfers. Die breite Triage des gepinnten Frameworks ging diesen Reparaturen voraus und wird nicht als grüne Gesamtsuite dargestellt.
 
-Framework `make lint` bestand vor der zusätzlichen Apache-Adapter-Reparatur mit 762 unittest-Methoden in 19 Gruppen. Das reparierte Apache-Adapter-Testmodul bestand danach 23/23 Methoden, darunter vier neue Methoden für die Quellgrenze. Der reine Quellhash-Einstieg lässt nun die genaue Framework-Wurzel zu; deskriptorrelative No-Follow-Öffnungen, reguläre Dateien mit genau einem Link und Identitätsprüfungen vor/nach dem Hashing bleiben erhalten. Artefaktschreibzugriffe erfordern weiterhin die externe Speicherwurzel. Das Spezialistenarchiv wurde nach den neuen Methoden erneuert; vollständiger Lint und ein Host-Nachlauf dieser zusätzlichen Reparatur stehen noch aus.
+Framework `make lint` bestand vor der zusätzlichen Apache-Adapter-Reparatur mit 762 unittest-Methoden in 19 Gruppen. Das reparierte Apache-Adapter-Testmodul bestand danach 23/23 Methoden, darunter vier neue Methoden für die Quellgrenze. Der reine Quellhash-Einstieg lässt nun die genaue Framework-Wurzel zu; deskriptorrelative No-Follow-Öffnungen, reguläre Dateien mit genau einem Link und Identitätsprüfungen vor/nach dem Hashing bleiben erhalten. Artefaktschreibzugriffe erfordern weiterhin die externe Speicherwurzel. Der anschließende vollständige Lint und Apache-H2-Host-Nachlauf sind unten beschrieben.
 
 Das gezielte Readiness-Vertragsmodul bestand 13/13 Methoden. Es lehnt fehlende EN/DE-Geltungssätze, frei stehendes PASS bei fehlgeschlagenem ausgewähltem Kern, eine zusätzliche Ergebnisspalte für den erweiterten Katalog, doppelte Connector-Zeilen, unvollständige Acht-PASS-Kernzeilen, abweichende Run-IDs sowie fehlende oder fehlgeschlagene Aggregat-Evidence ab. Für Berichte ohne Kernlauf bleibt der bisherige Vertrag erhalten. Das Spezialistenarchiv wurde nach dieser Änderung erneuert und geprüft.
 
 Nach den Harness-Fehlern des Parent-Sechs-Routen-Versuchs bestanden gezielte Nachprüfungen: Apache-Supervisor-Start 2/2, Sicherheitsgrenze des synchronisierten Upstreams 11/11 und Envoy-Phase-2-Lifecycle 12/12. Die zehn betroffenen CI-Vertragsmethoden bestanden 10/10 und das reparierte CI-Workflow-Modul 48/48, als die Framework-Testquellen über den tatsächlich gepinnten Parent-Framework-Kontext gelegt wurden. Der erste Parent-Kernversuch schlug selbst fehl und gilt nicht als Readiness-Nachweis. Beide Generatorprüfungen für Inventarbindungen und Spezialistenarchiv bestanden nach den Fixture-Änderungen. Der vollständige Framework-Lauf `make lint` bestand anschließend mit 771 unittest-Methoden in 19 Gruppen sowie seinen eingecheckten Workflow-, Sicherheitsdatenfluss-, Katalog- und Dokumentationsprüfungen. Ein korrigierter Apache-H2-Komponentenbau und neun native TLS-Wire-Fälle bestanden 9/9 mit `tls_alpn=h2` gegen die Parent-Produktquellen und den sauberen Framework-Snapshot `0c863037`. Das qualifiziert nicht die weiterhin im Parent gepinnte Revision `0bf377f8`. Ein erfolgreicher Parent-Kernnachlauf steht noch aus.
+
+Der erste entfernte CI-Lauf für Draft-PR #305 meldete drei Kompatibilitätsexporte in `focused_analysis_utils.py` als neue ungenutzte Importe. Die Exporte verwenden jetzt ausdrückliche Modul-Attributzuweisungen und behalten dieselben Funktionsidentitäten. Die genaue repositoryweite Ruff-Prüfung `F821,F823` bestand, die Prüfung ungenutzter Importe meldete null neue Importe, und alle drei Exportidentitäten bestanden einen direkten Test. Inventarbindungen und generiertes Spezialistenarchiv wurden erneuert; beide Generatorprüfungen bestanden. Die entfernte CI muss auf diesem Reparaturstand erneut laufen. Der vollständige lokale CI-Vertrag mit vierzehn Modulen gegen das Framework-Kandidatenpaar erfasste 354 Tests: 332 bestanden, fünf deklarierte Skips und 17 Workflow-Ladefehler wegen des noch alten unveränderlichen Framework-Aktionspins im Parent.
 
 ## Sicherheitsauswirkung
 
@@ -69,7 +71,7 @@ Dieser Change Record hat eine gleichwertige englische Begleitdatei. Die NGINX-Fi
 
 ## Nicht ausgeführte Prüfungen
 
-Entfernte Framework-CI und Quality Gates wurden für diese lokale Änderung nicht ausgeführt. Der vollständige Parent-CI-Sicherheitsvertrag und Sechs-Routen-Kernlauf bestanden auf dem aktuellen Pin noch nicht. Die Parent-Auswertung besitzt ihre getrennten Build-/Runtime-Prüfungen.
+Die entfernte Framework-CI lief für Draft-PR #305 auf `24b1af6e`; ihr Python-Qualitätsjob schlug an den drei inzwischen reparierten Import-Einträgen fehl. Secret-Scanning, Scorecard, OSV und gemeinsame Tests bestanden auf dieser SHA. Die übrigen Jobs und der Nachlauf nach der Reparatur brauchen einen aktuellen Readback. Der vollständige Parent-CI-Sicherheitsvertrag und Sechs-Routen-Kernlauf bestanden auf dem aktuellen Pin noch nicht. Die Parent-Auswertung besitzt ihre getrennten Build-/Runtime-Prüfungen.
 
 ## Einschränkungen und Restrisiko
 
@@ -77,4 +79,4 @@ Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nic
 
 ## Finaler Diff- und Review-Status
 
-Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag wurden als `0c863037` committet. Weitere Harness- und CI-Fixture-Reparaturen sind in diesem Aufgabenbranch enthalten. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der vollständige lokale Lint und neun Apache-H2-Wire-Fälle bestanden; Integration und entfernte CI stehen noch aus. Kein Push oder Framework-Merge durchgeführt.
+Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag als `0c863037`; der Lifecycle-/CI-Fixture-Satz als `24b1af6e`. Draft-PR #305 ist veröffentlicht. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der vollständige lokale Lint und neun Apache-H2-Wire-Fälle bestanden auf den dokumentierten Revisionen. Die CI-Qualitätsreparatur und Parent-Integration brauchen eine Prüfung auf dem neuen Kopfstand. Kein Framework-Merge durchgeführt.

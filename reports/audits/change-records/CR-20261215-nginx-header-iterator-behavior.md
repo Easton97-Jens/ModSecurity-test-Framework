@@ -9,7 +9,7 @@
 | Change ID | CR-20261215-nginx-header-iterator-behavior |
 | UTC date | 2026-12-15 |
 | Framework base revision | `0bf377f873acc405d290f980dbb99421777a33d5` |
-| Issue or pull request | Local Framework change supporting Parent PR #564; no Framework PR created |
+| Issue or pull request | Framework Draft PR #305 supporting Parent PR #564 |
 
 ## Motivation and problem statement
 
@@ -34,7 +34,7 @@ Compile the extracted function with minimal list/header types under C17 and `-Wa
 ## Changed files and tests
 
 - `connector_suite/modsecurity_connector_tests/test_nginx_header_iteration_contract.py`: replaces two source checks with six compiled behavior cases.
-- `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: restore the existing safe JSON/text helper API as aliases of path-checked functions.
+- `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: restore the existing safe JSON/text helper API as aliases of path-checked functions; use explicit module-attribute assignments so the repository-wide unused-import gate recognizes the compatibility exports.
 - `connector_suite/modsecurity_connector_tests/{header_driver_test_support,test_apache_i12_control_review,test_apache_i12_package,test_optional_prerequisite_status,test_focused_analysis_utils,test_report_presentation_literals}.py`: repair wire-test stubs, renamed fixtures, isolated Git availability, current Framework target ownership, consumed helper assertions, and the canonical NGINX release fixture.
 - `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` and `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: separate read-only Framework source hashing from external artifact hashing and add four regression methods. The adapter previously rejected its own source hashes before host preflight.
 - `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` and `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: admit a compact successful core-readiness table without an unevidenced extended-catalog result cell. Both languages must name the scope boundary, each selected-core cell must be exactly PASS, and all eight core evidence cells remain PASS.
@@ -51,11 +51,13 @@ Focused `python3 -P -m unittest -v modsecurity_connector_tests.test_nginx_header
 
 Focused repair checks passed: 57/57 report-helper and presentation tests, 11/11 Apache header-wire methods (one separate native setup skip), 46/46 Apache control/package methods, and 20/20 optional-prerequisite methods (one declared skip). `update-inventory-bindings.py --apply` refreshed the reviewed digest of the changed helper. The broad pinned-Framework triage preceded these repairs and is not represented as a passing suite.
 
-Framework `make lint` passed before the additional Apache adapter repair, with 762 unittest methods across 19 groups. The repaired Apache adapter test module then passed 23/23 methods, including the four new source-boundary methods. Its source-only hash now accepts the exact Framework root while retaining descriptor-relative no-follow opens, regular single-link file checks, and before/after identity checks. Artifact writes still require external storage. The specialist archive was regenerated after adding the methods; full lint and a host rerun of this additional repair remain to be confirmed.
+Framework `make lint` passed before the additional Apache adapter repair, with 762 unittest methods across 19 groups. The repaired Apache adapter test module then passed 23/23 methods, including the four new source-boundary methods. Its source-only hash now accepts the exact Framework root while retaining descriptor-relative no-follow opens, regular single-link file checks, and before/after identity checks. Artifact writes still require external storage. The subsequent full lint and Apache H2 host rerun are described below.
 
 The focused readiness-contract module passed 13/13 methods. It rejects missing EN/DE scope statements, free-text PASS masking a failed selected core, an extra extended-results column, duplicate connector rows, an incomplete eight-PASS core row, mismatched run IDs, and missing or failed aggregate evidence. No-core legacy reports retain their existing contract. The specialist archive was regenerated and checked after this change.
 
 After the six-route Parent attempt exposed harness failures, focused checks passed: Apache supervisor launch 2/2, synchronized upstream security boundary 11/11, and Envoy Phase-2 lifecycle 12/12. The ten affected CI contract methods passed 10/10, and the repaired CI workflow module passed 48/48, when the Framework test sources were overlaid on the actual pinned Parent Framework context. The first Parent core attempt itself failed and is not accepted as readiness evidence. Both inventory-binding and specialist-archive generator checks passed after the fixture changes. Full Framework `make lint` then passed with 771 unittest methods in 19 groups, plus its checked-in workflow, security-data-flow, catalog and documentation checks. A corrected Apache H2 component build and nine native TLS wire cases passed 9/9 with `tls_alpn=h2` against the Parent product source and the clean `0c863037` Framework snapshot. This does not qualify the still-pinned `0bf377f8` Parent suite. A successful Parent core rerun remains pending.
+
+The first remote CI run for Draft PR #305 found three compatibility exports in `focused_analysis_utils.py` recorded as new unused imports. The exports now use explicit module-attribute assignments, retaining the same function identities. The exact repository-wide Ruff `F821,F823` check passed, the unused-import baseline check passed with zero new imports, and all three exported identities passed a direct check. Inventory bindings and the generated specialist archive were refreshed and both generator checks passed. Remote CI must be rerun on this repair. The complete local fourteen-module CI contract against the candidate Framework recorded 354 tests: 332 passed, five declared skips, and 17 workflow-load errors caused by the Parent's still-old immutable Framework action pin.
 
 ## Security impact
 
@@ -69,7 +71,7 @@ This Change Record has an equivalent German companion. The NGINX fixture establi
 
 ## Checks not run
 
-Remote Framework CI and Quality Gates have not been run for this local change. The complete Parent CI security contract and six-route core have not passed on the current pin. The Parent assessment owns its separate build/runtime checks.
+Remote Framework CI ran on Draft PR #305 at `24b1af6e`; its Python quality job failed on the three now-repaired unused-import records, while secret scanning, Scorecard, OSV and common tests passed at that SHA. The remaining jobs and the rerun after this repair require current-head readback. The complete Parent CI security contract and six-route core have not passed on the current pin. The Parent assessment owns its separate build/runtime checks.
 
 ## Limitations and residual risk
 
@@ -77,4 +79,4 @@ The fixture models NGINX list layout with minimal types and does not prove that 
 
 ## Final diff and review status
 
-The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract were committed as `0c863037`. Further harness and CI fixture repairs are included in this task branch. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed; integration and remote CI remain. No push or Framework merge performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`. Draft PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed at the recorded revisions. The CI quality repair and Parent integration require current-head validation. No Framework merge was performed.
