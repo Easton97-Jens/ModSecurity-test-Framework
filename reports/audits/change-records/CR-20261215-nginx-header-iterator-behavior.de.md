@@ -36,6 +36,8 @@ Die extrahierte Funktion wird mit minimalen Listen-/Headertypen unter C17 und `-
 - `connector_suite/modsecurity_connector_tests/test_nginx_header_iteration_contract.py`: ersetzt zwei Quelltextprüfungen durch sechs kompilierte Verhaltenstests.
 - `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: bestehende sichere JSON-/Text-Helfer als Aliase der pfadgeprüften Funktionen wiederherstellen.
 - `connector_suite/modsecurity_connector_tests/{header_driver_test_support,test_apache_i12_control_review,test_apache_i12_package,test_optional_prerequisite_status,test_focused_analysis_utils,test_report_presentation_literals}.py`: Wire-Fixture-Stubs, umbenannte Fixtures, isolierte Git-Verfügbarkeit, aktuelle Framework-Target-Zuständigkeit, Assertions zu tatsächlich verwendeten Helfern und kanonische NGINX-Release-Fixture korrigieren.
+- `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` und `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: reine Framework-Quellhashes von externen Artefakthashes trennen und vier Regressionsmethoden ergänzen. Zuvor lehnte der Adapter seine eigenen Quellhashes vor dem Host-Preflight ab.
+- `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` und `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: eine kompakte erfolgreiche Kern-Readiness ohne unbelegte Ergebniszelle für den erweiterten Katalog zulassen. Beide Sprachen müssen die Geltungsgrenze nennen, jede ausgewählte Kernzelle muss exakt PASS sein und alle acht Kern-Evidence-Zellen bleiben PASS.
 - `connector_suite/config/testing/active-cases.json` und `connector_suite/reports/testing/test-selection-archive.generated.json`: Quelldigests und Spezialistenarchiv mit den eingecheckten Generatoren erneuern.
 - Dieses EN/DE-Change-Record-Paar.
 
@@ -45,9 +47,13 @@ Der gezielte Aufruf `python3 -P -m unittest -v modsecurity_connector_tests.test_
 
 Gezielte Nachprüfungen bestanden: 57/57 Berichtshelfer- und Darstellungstests, 11/11 Apache-Header-Wire-Methoden (ein separater nativer Setup-Skip), 46/46 Apache-Kontroll-/Paketmethoden und 20/20 Methoden für optionale Voraussetzungen (ein deklarierter Skip). `update-inventory-bindings.py --apply` erneuerte den geprüften Digest des geänderten Helfers. Die breite Triage des gepinnten Frameworks ging diesen Reparaturen voraus und wird nicht als grüne Gesamtsuite dargestellt.
 
+Framework `make lint` bestand vor der zusätzlichen Apache-Adapter-Reparatur mit 762 unittest-Methoden in 19 Gruppen. Das reparierte Apache-Adapter-Testmodul bestand danach 23/23 Methoden, darunter vier neue Methoden für die Quellgrenze. Der reine Quellhash-Einstieg lässt nun die genaue Framework-Wurzel zu; deskriptorrelative No-Follow-Öffnungen, reguläre Dateien mit genau einem Link und Identitätsprüfungen vor/nach dem Hashing bleiben erhalten. Artefaktschreibzugriffe erfordern weiterhin die externe Speicherwurzel. Das Spezialistenarchiv wurde nach den neuen Methoden erneuert; vollständiger Lint und ein Host-Nachlauf dieser zusätzlichen Reparatur stehen noch aus.
+
+Das gezielte Readiness-Vertragsmodul bestand 13/13 Methoden. Es lehnt fehlende EN/DE-Geltungssätze, frei stehendes PASS bei fehlgeschlagenem ausgewähltem Kern, eine zusätzliche Ergebnisspalte für den erweiterten Katalog, doppelte Connector-Zeilen, unvollständige Acht-PASS-Kernzeilen, abweichende Run-IDs sowie fehlende oder fehlgeschlagene Aggregat-Evidence ab. Für Berichte ohne Kernlauf bleibt der bisherige Vertrag erhalten. Das Spezialistenarchiv wurde nach dieser Änderung erneuert und geprüft.
+
 ## Sicherheitsauswirkung
 
-Das WAF-Sicherheitsverhalten wurde nicht verändert. Die wiederhergestellten Helfernamen sind Aliase der vorhandenen pfadsicheren Lese- und Schreibfunktionen; die Tests verbessern die Beobachtung von Traversierungs- und Fixture-Grenzen ohne Aussagen zur Host-Sicherheit.
+Das WAF-Sicherheitsverhalten wurde nicht verändert. Die wiederhergestellten Helfernamen sind Aliase der vorhandenen pfadsicheren Lese- und Schreibfunktionen. Apache-Quellhashes bleiben reine Lesezugriffe innerhalb der genauen Framework-Wurzel; Artefaktschreibzugriffe bleiben extern. Der kompakte Readiness-Vertrag weist unbelegte Ergebnisse für den erweiterten Katalog zurück und erhält alle Akzeptanzprüfungen des ausgewählten Kerns.
 
 ## Dokumentation und Runtime-Evidenz
 
@@ -59,8 +65,8 @@ Vollständige Framework-CI und entfernte Quality Gates wurden für diese lokale 
 
 ## Einschränkungen und Restrisiko
 
-Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nicht, dass jeder Aufrufer den Helfer korrekt verwendet. Die früheren Prüfungen der Aufrufer-Schreibweise entfallen bewusst; bestehende Aufrufer-/Adoptionsprüfungen und echte Hosttests bleiben getrennte Evidenz.
+Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nicht, dass jeder Aufrufer den Helfer korrekt verwendet. Die früheren Prüfungen der Aufrufer-Schreibweise entfallen bewusst; bestehende Aufrufer-/Adoptionsprüfungen und echte Hosttests bleiben getrennte Evidenz. Der Parent kann die kompakte Readiness erst nach Integration dieser Framework-Revision und bestandenem Sechs-Routen-Kernlauf nutzen.
 
 ## Finaler Diff- und Review-Status
 
-Geänderter Test, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Abschließendes Diff-/Whitespace-Review und Integrationsentscheidung stehen noch aus. Kein Commit, Push oder Framework-Merge durchgeführt.
+Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag bilden einen Folgecommit auf demselben Aufgabenbranch. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Host-Validierung, abschließendes Diff-Review und Integrationsentscheidung stehen noch aus. Kein Push oder Framework-Merge durchgeführt.

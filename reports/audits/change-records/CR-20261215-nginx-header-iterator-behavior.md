@@ -36,6 +36,8 @@ Compile the extracted function with minimal list/header types under C17 and `-Wa
 - `connector_suite/modsecurity_connector_tests/test_nginx_header_iteration_contract.py`: replaces two source checks with six compiled behavior cases.
 - `connector_suite/modsecurity_connector_ci/lib/focused_analysis_utils.py`: restore the existing safe JSON/text helper API as aliases of path-checked functions.
 - `connector_suite/modsecurity_connector_tests/{header_driver_test_support,test_apache_i12_control_review,test_apache_i12_package,test_optional_prerequisite_status,test_focused_analysis_utils,test_report_presentation_literals}.py`: repair wire-test stubs, renamed fixtures, isolated Git availability, current Framework target ownership, consumed helper assertions, and the canonical NGINX release fixture.
+- `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` and `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: separate read-only Framework source hashing from external artifact hashing and add four regression methods. The adapter previously rejected its own source hashes before host preflight.
+- `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` and `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: admit a compact successful core-readiness table without an unevidenced extended-catalog result cell. Both languages must name the scope boundary, each selected-core cell must be exactly PASS, and all eight core evidence cells remain PASS.
 - `connector_suite/config/testing/active-cases.json` and `connector_suite/reports/testing/test-selection-archive.generated.json`: refresh source digests and the specialist archive through their checked-in generators.
 - This EN/DE Change Record pair.
 
@@ -45,9 +47,13 @@ Focused `python3 -P -m unittest -v modsecurity_connector_tests.test_nginx_header
 
 Focused repair checks passed: 57/57 report-helper and presentation tests, 11/11 Apache header-wire methods (one separate native setup skip), 46/46 Apache control/package methods, and 20/20 optional-prerequisite methods (one declared skip). `update-inventory-bindings.py --apply` refreshed the reviewed digest of the changed helper. The broad pinned-Framework triage preceded these repairs and is not represented as a passing suite.
 
+Framework `make lint` passed before the additional Apache adapter repair, with 762 unittest methods across 19 groups. The repaired Apache adapter test module then passed 23/23 methods, including the four new source-boundary methods. Its source-only hash now accepts the exact Framework root while retaining descriptor-relative no-follow opens, regular single-link file checks, and before/after identity checks. Artifact writes still require external storage. The specialist archive was regenerated after adding the methods; full lint and a host rerun of this additional repair remain to be confirmed.
+
+The focused readiness-contract module passed 13/13 methods. It rejects missing EN/DE scope statements, free-text PASS masking a failed selected core, an extra extended-results column, duplicate connector rows, an incomplete eight-PASS core row, mismatched run IDs, and missing or failed aggregate evidence. No-core legacy reports retain their existing contract. The specialist archive was regenerated and checked after this change.
+
 ## Security impact
 
-No WAF security behavior was changed. The restored helper names alias the existing path-safe reader and writer functions; the tests improve observation of traversal and fixture boundaries without making host-security claims.
+No WAF security behavior was changed. The restored helper names alias the existing path-safe reader and writer functions. Apache source hashing remains read-only within the exact Framework root; artifact writes remain external. The compact readiness contract refuses unproved extended-catalog results and retains all selected-core acceptance gates.
 
 ## Documentation and runtime evidence
 
@@ -59,8 +65,8 @@ Full Framework CI and remote Quality Gates have not been run for this local chan
 
 ## Limitations and residual risk
 
-The fixture models NGINX list layout with minimal types and does not prove that every caller uses the helper correctly. The former caller-spelling assertions are intentionally removed; existing caller/adoption and real host checks remain separate evidence.
+The fixture models NGINX list layout with minimal types and does not prove that every caller uses the helper correctly. The former caller-spelling assertions are intentionally removed; existing caller/adoption and real host checks remain separate evidence. Parent readiness can use the compact form only after this Framework revision is integrated and the six-route core passes.
 
 ## Final diff and review status
 
-The edited test, EN/DE Change Record, and generated archive passed explicit main-agent Secrets scans. Final diff/whitespace review and integration decision remain. No commit, push or Framework merge performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract form a follow-up commit on the same task branch. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. Host validation, final diff review and integration decision remain. No push or Framework merge performed.

@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9758,
+  "on_demand_definition_count": 9770,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3699,6 +3699,10 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_selected_framework_source_hashes_outside_artifact_storage",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_source_hash_rejects_foreign_sibling_and_traversal_paths",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_source_hash_rejects_symlink_components_and_hardlinks",
+        "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_source_hash_admission_does_not_expand_artifact_access",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_upstream_writer_preserves_consumed_post_entity",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_distinct_header_and_uri_rules_and_allowed_post",
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_allowed_controls_reject_disruptive_rules",
@@ -3720,7 +3724,7 @@
         "modsecurity_connector_tests.test_apache_h2_acceptance.ApacheH2AcceptanceTests.test_same_final_peer_data_frame_can_supply_first_byte_and_completion"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py",
-      "source_sha256": "37cc2374de54077d5c1e01c74c20b2afd9306afd04f7ce9c3d1650b82233269a"
+      "source_sha256": "f4f864ebcaaa6aac81c7dde6cf7e5fabcc004b694700576edf0f6f39dcb16008"
     },
     {
       "contains_selected_definitions": [],
@@ -11158,10 +11162,18 @@
         "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_one_core_completion_file_without_its_language_pair_is_rejected",
         "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_rows_without_core_evidence_must_be_not_executed",
         "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_pass_without_core_evidence_is_rejected_for_every_connector",
-        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_rows_with_core_evidence_keep_the_pass_contract"
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_compact_core_pair_accepts_only_observed_core_results",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_missing_scope_statement_in_either_language_is_rejected",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_scope_pass_text_cannot_mask_failed_or_blocked_selected_core",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_extended_result_column_is_rejected_even_with_core_pass",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_each_language_requires_eight_passing_core_checks",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_duplicate_connector_row_is_rejected",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_successful_core_pair_keeps_shared_run_and_aggregate_boundary",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_aggregate_failure_or_missing_shared_run_is_rejected",
+        "modsecurity_connector_tests.test_readiness_core_evidence.ReadinessCoreEvidenceTests.test_mismatched_run_identifiers_and_unbound_readiness_are_rejected"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py",
-      "source_sha256": "eeb61e29b86bd20634b29887f125a6014d944f3131f3cbd97e91a365252ee5e2"
+      "source_sha256": "a7b72cde87fda7f36d0f4a514be95998e2ec510f375888df1ca13301b0c78abf"
     },
     {
       "contains_selected_definitions": [],
