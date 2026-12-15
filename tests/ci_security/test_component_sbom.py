@@ -32,6 +32,7 @@ class ComponentSbomTests(unittest.TestCase):
             {
                 ("nginx", "1.31.11"),
                 ("haproxy", "3.2.28"),
+                ("haproxy", "3.2.26"),
                 ("envoy", "1.40.2"),
                 ("traefik", "3.7.22"),
                 ("lighttpd", "1.4.85"),
