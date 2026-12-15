@@ -46,6 +46,25 @@ A subsequent full `make lint` rerun exited 2 because a Git provenance fixture ex
 
 ## Verification on the committed repair head
 
-Framework source commit `35329de30dcdceaa51eb3a00e77b9d6855b83edc` completed **8/8 remote CI workflows successfully**, including lint, common tests, CodeQL, SonarQube, Python quality, OSV, secret scanning, and Scorecard. This current-source CI lint pass is separate from the local full-lint timeout above. The full local lint has not yet been repeated successfully after the additional fixes.
+Framework source commit `35329de30dcdceaa51eb3a00e77b9d6855b83edc` completed **8/8 remote CI workflows successfully**, including lint, common tests, CodeQL, SonarQube, Python quality, OSV, secret scanning, and Scorecard. This CI lint pass on that source revision is separate from the local full-lint timeout above. The full local lint has not yet been repeated successfully after the additional fixes.
 
 The pinned offline selection exposed four native-Sonar workflow contract failures and one stale NGINX exact-head version assertion. Using the candidate Framework test sources against the exact Parent `506f8e06` and pinned action source `0bf377f8`, a focused direct unittest run passed **6/6 methods**: four repaired native-Sonar contracts, one negative workflow-mutation contract, and the NGINX `release-1.31.11` pin contract. The scanned local log is `logs/fw-pinned-workflow-six-r3.log` under the external task root. An earlier candidate-context attempt with a mismatched immutable action revision produced workflow-load errors and is not counted as a passing test.
+
+## Completed full offline candidate run
+
+The complete offline candidate run on Framework `4177c1db76555d0f98c082bbb308a39a3a954948` and Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3` finished with **exit 2**. All **1,159 selected selectors and 2,657 expanded cases** have result records; no selected execution is unrecorded.
+
+| Selector result | Selectors | Assigned expanded cases |
+| --- | ---: | ---: |
+| PASS | 1,130 | 2,564 |
+| FAIL | 11 | 75 |
+| BLOCKED | 18 | 18 |
+| Total | 1,159 | 2,657 |
+
+The eleven FAIL selectors stopped before their contract assertions because candidate Framework `4177c1db` differed from the immutable Framework action pin `0bf377f8` in the Parent workflows. Their logs report `WorkflowSourceError: Framework action path or immutable pin does not match selected source`; this run demonstrates no failed security assertion. A separate follow-up copied the candidate CI-security test module byte-for-byte into external storage and ran the eleven affected unittest methods against the actual Parent and its pinned Framework/action sources: **11/11 methods passed, exit 0**. The module alias changed no repository source or immutable pin. This result does not change the full run's FAIL records.
+
+The eighteen BLOCKED selectors skipped before their test bodies ran: six inventory-maintenance methods required `ON_DEMAND_TESTS=1`, and twelve MRTS package methods required `MRTS_ROOT`. A separate full-strength follow-up supplied both prerequisites, selected the same eighteen execution IDs, and passed **18/18 selectors and 18/18 assigned cases, exit 0**, with no unrecorded ID. It used the real clean pinned MRTS checkout `488e75388d917615feecab91650c3278b9c78b1e` read-only. This result does not change the full run's BLOCKED records.
+
+Under `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215`, the full-run evidence is `candidate-offline-full-output-r2/active-tests-ft18x2gz/summary.json` and `logs/fw-candidate-offline-full-head4177-r2.log`; the separate follow-ups are `focused-sonar-pinned-action-overlay-r1/unittest.log` and `focused-migration-prereqs-r3/output/active-tests-vo50r225/summary.json`. Expanded cases assigned to blocked selectors were recorded without running their test bodies in the full run. Follow-ups overlap the original selection and are not added to its unique selector or case totals.
+
+The exact committed Framework source `4177c1db76555d0f98c082bbb308a39a3a954948` passed **8/8 remote CI workflows**: lint, common tests, CodeQL, SonarQube, Python quality, OSV, secret scanning, and Scorecard. These CI and offline results provide no six-connector runtime readiness claim. The Parent still pins `0bf377f8`; its aggregate core has no accepted PASS.

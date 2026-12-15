@@ -46,6 +46,25 @@ Ein danach gestarteter vollständiger `make lint`-Nachlauf endete mit Exit 2, we
 
 ## Verifikation auf dem committeten Reparatur-Head
 
-Framework-Quellcommit `35329de30dcdceaa51eb3a00e77b9d6855b83edc` schloss **8/8 entfernte CI-Workflows erfolgreich** ab, darunter Lint, Common-Tests, CodeQL, SonarQube, Python-Qualität, OSV, Secret-Scanning und Scorecard. Dieser CI-Lint-PASS auf dem aktuellen Quellstand ist vom lokalen Full-Lint-Timeout oben getrennt. Der vollständige lokale Lint wurde nach den zusätzlichen Fixes noch nicht erneut erfolgreich ausgeführt.
+Framework-Quellcommit `35329de30dcdceaa51eb3a00e77b9d6855b83edc` schloss **8/8 entfernte CI-Workflows erfolgreich** ab, darunter Lint, Common-Tests, CodeQL, SonarQube, Python-Qualität, OSV, Secret-Scanning und Scorecard. Dieser CI-Lint-PASS auf jener Quellrevision ist vom lokalen Full-Lint-Timeout oben getrennt. Der vollständige lokale Lint wurde nach den zusätzlichen Fixes noch nicht erneut erfolgreich ausgeführt.
 
 Die gepinnte Offline-Auswahl zeigte vier Fehler der Native-Sonar-Workflow-Verträge und eine veraltete NGINX-Exact-Head-Versionserwartung. Mit den Framework-Kandidatentestquellen gegen den exakten Parent `506f8e06` und die gepinnte Aktionsquelle `0bf377f8` bestand ein gezielter direkter Unittest-Lauf **6/6 Methoden**: vier reparierte Native-Sonar-Verträge, ein negativer Workflow-Mutationstest und der NGINX-Pin-Vertrag für `release-1.31.11`. Das gescannte lokale Log heißt `logs/fw-pinned-workflow-six-r3.log` und liegt unter der externen Aufgabenwurzel. Ein früherer Kandidatenversuch mit nicht passender unveränderlicher Aktionsrevision erzeugte Workflow-Ladefehler und wird nicht als bestandener Test gezählt.
+
+## Abgeschlossener Offline-Kandidatenlauf
+
+Der vollständige Offline-Kandidatenlauf auf Framework `4177c1db76555d0f98c082bbb308a39a3a954948` und Parent `506f8e06bd5cf3ac401d14ae4617a8fa68d168a3` endete mit **Exit 2**. Alle **1.159 ausgewählten Selektoren und 2.657 expandierten Fälle** haben Ergebnisdatensätze; kein ausgewählter Ausführungseintrag fehlt.
+
+| Selektorergebnis | Selektoren | Zugeordnete expandierte Fälle |
+| --- | ---: | ---: |
+| PASS | 1.130 | 2.564 |
+| FAIL | 11 | 75 |
+| BLOCKED | 18 | 18 |
+| Gesamt | 1.159 | 2.657 |
+
+Die elf FAIL-Selektoren stoppten vor ihren Vertragsassertions, weil Framework-Kandidat `4177c1db` vom unveränderlichen Framework-Aktionspin `0bf377f8` in den Parent-Workflows abwich. Ihre Logs melden `WorkflowSourceError: Framework action path or immutable pin does not match selected source`; dieser Lauf belegt keine fehlgeschlagene Sicherheitsassertion. Ein getrennter Nachlauf kopierte das CI-Sicherheits-Testmodul des Kandidaten bytegleich in den externen Speicher und führte die elf betroffenen Unittest-Methoden gegen den tatsächlichen Parent und dessen gepinnte Framework-/Aktionsquellen aus: **11/11 Methoden bestanden mit Exit 0**. Der Modulalias änderte weder Repositoryquellen noch unveränderliche Pins. Dieses Ergebnis ändert die FAIL-Datensätze des Gesamtlaufs nicht.
+
+Die achtzehn BLOCKED-Selektoren wurden vor Beginn ihrer Testkörper übersprungen: Sechs Inventarwartungsmethoden benötigten `ON_DEMAND_TESTS=1`, zwölf MRTS-Paketmethoden benötigten `MRTS_ROOT`. Ein getrennter Nachlauf mit beiden Voraussetzungen wählte dieselben achtzehn Ausführungs-IDs und bestand **18/18 Selektoren und 18/18 zugeordnete Fälle mit Exit 0**, ohne fehlenden Ergebnisdatensatz. Er las den echten sauberen MRTS-Pin `488e75388d917615feecab91650c3278b9c78b1e` ohne Änderung. Dieses Ergebnis ändert die BLOCKED-Datensätze des Gesamtlaufs nicht.
+
+Unter `/var/tmp/codex/ModSecurity-conector/runs/six-core-20261215` liegen die Gesamtlaufbelege `candidate-offline-full-output-r2/active-tests-ft18x2gz/summary.json` und `logs/fw-candidate-offline-full-head4177-r2.log`; die getrennten Nachläufe liegen in `focused-sonar-pinned-action-overlay-r1/unittest.log` und `focused-migration-prereqs-r3/output/active-tests-vo50r225/summary.json`. Den blockierten Selektoren zugeordnete expandierte Fälle wurden im Gesamtlauf erfasst, ohne ihre Testkörper auszuführen. Die Nachläufe überschneiden sich mit der ursprünglichen Auswahl und werden nicht auf deren eindeutige Selektor- oder Fallzahlen aufaddiert.
+
+Der exakte committete Framework-Quellstand `4177c1db76555d0f98c082bbb308a39a3a954948` bestand **8/8 entfernte CI-Workflows**: Lint, Common-Tests, CodeQL, SonarQube, Python-Qualität, OSV, Secret-Scanning und Scorecard. Diese CI- und Offline-Ergebnisse begründen keine Laufzeit-Readiness für alle sechs Connector. Der Parent pinnt weiterhin `0bf377f8`; sein aggregierter Kern besitzt keinen akzeptierten PASS.
