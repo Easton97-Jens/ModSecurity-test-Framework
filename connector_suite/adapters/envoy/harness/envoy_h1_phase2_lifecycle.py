@@ -12,6 +12,8 @@ import ssl
 import time
 from types import SimpleNamespace
 
+import yaml
+
 from connector_suite.adapters.envoy.harness import envoy_h1_strict_lifecycle as strict
 from connector_suite.adapters.envoy.harness import envoy_h2_acceptance as native
 
@@ -143,6 +145,28 @@ def validate_native(raws, transaction):
     return event, completion
 
 
+def host_request_body_mode(raw):
+    """Read the selected ext_proc mode from the sealed Envoy configuration."""
+    config = yaml.safe_load(raw.decode("utf-8"))
+    pending, visited, processors = [config], set(), []
+    while pending:
+        value = pending.pop()
+        if isinstance(value, (dict, list)):
+            native.require(id(value) not in visited, "P2 host configuration contains shared or cyclic nodes")
+            visited.add(id(value))
+        if isinstance(value, dict):
+            if value.get("@type") == "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor":
+                processors.append(value)
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    native.require(len(processors) == 1, "P2 host ext_proc configuration is missing or ambiguous")
+    processing = processors[0].get("processing_mode")
+    mode = processing.get("request_body_mode") if isinstance(processing, dict) else None
+    native.require(mode in ("BUFFERED", "STREAMED"), "P2 host request-body mode is unsupported or missing")
+    return mode
+
+
 def validate_observations(raws, run_id, runtime_root):
     validate_rules(raws[RULES_FILE])
     native.require(isinstance(runtime_root, str), "P2 original runtime directory missing")
@@ -157,15 +181,21 @@ def validate_observations(raws, run_id, runtime_root):
     native.require(config.count("request_body_mode=streaming") == 1
                    and config.count("transaction_id_header=" + strict.STRICT_TRANSACTION_HEADER) == 1,
                    "P2 runtime is not configured for the declared chunk fixture")
+    mode = host_request_body_mode(raws["host.yaml"])
     wire = native.load_json(raws[WIRE_FILE].decode("utf-8"))
     transaction = validate_client(wire, run_id)
     event, completion = validate_native(raws, transaction)
     native.require("request_body_nonempty_chunks" in completion,
                    "native completion is missing request_body_nonempty_chunks")
     positive, total = completion["request_body_nonempty_chunks"], completion.get("request_body_chunks")
-    native.require(type(positive) is int and type(total) is int
-                   and 2 <= positive <= total and positive <= len(REQUEST_BODY),
-                   "P2 native body did not span multiple nonempty callbacks")
+    if mode == "BUFFERED":
+        native.require(type(positive) is int and type(total) is int
+                       and positive == 1 and positive <= total,
+                       "P2 buffered native body did not use one complete nonempty callback")
+    else:
+        native.require(type(positive) is int and type(total) is int
+                       and 2 <= positive <= total and positive <= len(REQUEST_BODY),
+                       "P2 native body did not span multiple nonempty callbacks")
     return event, wire
 
 

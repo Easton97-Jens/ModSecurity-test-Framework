@@ -64,8 +64,8 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<prefix>uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?@)"
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
-SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "ca21fd86d12ba5bd7fc489073a3e26fdfdcab702e24ba4c4ea918c49a575e38f"
-SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "c78076780d0942b72c8b448992203a164a8d1594f771613a29c2daef1c1334c3"
+SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
+SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -83,7 +83,12 @@ AUTO_MERGE_DISABLED_QUERY = (
 )
 READONLY_SUBMODULE_SANDBOX_CALL = " ".join(
     (
-        "python3 ci/tools/prepare-readonly-submodule-validation-sandbox.py",
+        "python3 -I ci/run-trusted-framework.py --tool readonly-prepare",
+        '--connector-root "$GITHUB_WORKSPACE"',
+        '--connector-revision "$EXPECTED_PARENT_HEAD"',
+        '--source-reader-uid "$(id -u)"',
+        '--source-reader-gid "$(id -g)"',
+        "--trusted-framework-object --",
         '--source-root "$GITHUB_WORKSPACE"',
         '--framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"',
         '--write-root "$VALIDATION_WRITE_ROOT"',
@@ -124,7 +129,12 @@ READONLY_SUBMODULE_CLEANUP_GATE = (
 )
 READONLY_SUBMODULE_CLEANUP_CALL = " ".join(
     (
-        "python3 ci/tools/prepare-readonly-submodule-validation-sandbox.py",
+        "python3 -I ci/run-trusted-framework.py --tool readonly-prepare",
+        '--connector-root "$GITHUB_WORKSPACE"',
+        '--connector-revision "$EXPECTED_PARENT_HEAD"',
+        '--source-reader-uid "$(id -u)"',
+        '--source-reader-gid "$(id -g)"',
+        "--trusted-framework-object --",
         "--cleanup",
         '--source-root "$GITHUB_WORKSPACE"',
         '--framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"',
@@ -369,7 +379,7 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         'sudo -n chmod 0750 "$namespace_parent"',
         "trap cleanup_namespace_parent EXIT",
         'sudo -n rmdir -- "$namespace_parent"',
-        "sandbox_prepare_output=\"$(sudo -n python3 ci/tools/prepare-readonly-submodule-validation-sandbox.py",
+        "sandbox_prepare_output=\"$(sudo -n python3 -I ci/run-trusted-framework.py --tool readonly-prepare",
         READONLY_SUBMODULE_SANDBOX_READY,
         "id: prepare-readonly-candidate-sandbox",
         "id: run-readonly-candidate-namespace",
@@ -384,10 +394,11 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         "--verify",
         SUBMODULE_CANDIDATE_BASELINE_CALL,
         SUBMODULE_CANDIDATE_STATE_CALL,
-        'nested_verify_repo="$(mktemp -d "$RUNNER_TEMP/mrts-lineage.XXXXXX")"',
-        'fetch --no-tags "$ALLOWED_NESTED_SUBMODULE_URL" "$current_nested_sha"',
-        'fetch --no-tags "$ALLOWED_NESTED_SUBMODULE_URL" "$candidate_nested_sha"',
-        'merge-base --is-ancestor "$current_nested_sha" "$candidate_nested_sha"',
+        'read = runpy.run_path("ci/lib/framework_revision_pins.py")["read_framework_mrts_gitlink"]',
+        'print(read(Path(sys.argv[1]), sys.argv[2]))',
+        '\' "$SUBMODULE_PATH" "$CANDIDATE_SHA")"',
+        '--mrts-sha "$candidate_mrts_sha"',
+        '--expected-candidate-mrts-sha "$candidate_mrts_sha"',
         "VALIDATOR SOURCE MUTATION BLOCKED",
         "VALIDATOR WRITE-ROOT CONTRACT BLOCKED",
         "Enforce isolated candidate result after verification",
@@ -426,7 +437,8 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         "sudo -n python3 ci/tools/validate-submodule-candidate-state.py",
         "sudo -n git -c core.hooksPath=/dev/null diff --check",
         'sudo -n git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" diff --check',
-        "chown -R",
+        'fetch --no-tags "$ALLOWED_NESTED_SUBMODULE_URL"',
+        'merge-base --is-ancestor "$current_nested_sha" "$candidate_nested_sha"',
         "chmod -R",
         "$SUDO_USER",
         "$USER",
@@ -435,10 +447,41 @@ def readonly_submodule_validator_errors(validator: str) -> list[str]:
         if term in validator:
             errors.append(f"workflow must delegate {term!r} exclusively to the namespace helper")
 
+    # Only the sealed, fixed data projection may be handed back to the runner.
+    # The source tree and candidate-owned outputs never receive recursive chown.
+    projection_assignment = 'artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"'
+    projection_seal = " ".join((
+        "sudo -n python3 -I ci/tools/submodule-document-projection.py seal",
+        '--projection-root "$VALIDATION_WRITE_ROOT/external/submodule-docs"',
+        '--artifact-root "$artifact_root"',
+        '--parent-sha "$EXPECTED_PARENT_HEAD"',
+        '--candidate-sha "$CANDIDATE_SHA"',
+        '--run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
+    ))
+    projection_chown = 'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"'
+    seal_step = validator.partition("- name: Seal verified submodule document projection")[2].partition(
+        "- name: Upload verified submodule document data"
+    )[0]
+    seal_without_comments = re.sub(r"(?m)^[ \t]*#.*$", "", seal_step)
+    sealed_handoff = normalize_shell_script(seal_without_comments)
+    expected_handoff = " ".join((projection_assignment, projection_seal, projection_chown))
+    if (expected_handoff not in sealed_handoff
+            or normalized.count(projection_chown) != 1
+            or re.search(r"\bchown[ \t]+-R\b", normalized.replace(projection_chown, ""))
+            or len(re.findall(r"(?m)^[ \t]*artifact_root=", validator)) != 1):
+        errors.append("recursive ownership handoff must target only the freshly sealed fixed document projection")
+    result_gate_index = normalized.find('test "$CANDIDATE_RESULT" = success')
+    seal_index = normalized.find(projection_seal)
+    handoff_index = normalized.find(projection_chown)
+    upload_index = normalized.find("- name: Upload verified submodule document data")
+    if min(result_gate_index, seal_index, handoff_index, upload_index) < 0 or not (
+            result_gate_index < seal_index < handoff_index < upload_index):
+        errors.append("document ownership handoff must follow candidate success and sealing, before upload")
+
     namespace_count = normalized.count(READONLY_SUBMODULE_NAMESPACE_CALL)
     if namespace_count != 1:
         errors.append("workflow must invoke the namespace helper exactly once")
-    if normalized.count("prepare-readonly-submodule-validation-sandbox.py") != 3:
+    if normalized.count("python3 -I ci/run-trusted-framework.py --tool readonly-prepare") != 3:
         errors.append("sandbox helper must prepare, verify, and clean exactly once each")
     if normalized.count("umask 077") != 1:
         errors.append("only private guard creation may set the workflow umask")
@@ -1846,7 +1889,7 @@ jobs:
 
     def test_development_pyyaml_dependency_is_exact_safe_pin(self) -> None:
         text = (source_path('requirements-dev.txt', root=ROOT)).read_text(encoding="utf-8")
-        self.assertIn("PyYAML==6.0.3", text)
+        self.assertIn("PyYAML==6.0.4", text)
         self.assertNotIn("PyYAML>=", text)
 
     def test_makefile_preserves_the_framework_pcre2_default_boundary(self) -> None:
@@ -3138,6 +3181,7 @@ jobs:
                     "SUBMODULE_PATH": "modules/ModSecurity-test-Framework",
                     "VALIDATION_WRITE_ROOT": str(root / "guard space"),
                     "EXPECTED_PYTHON": "/selected runtime/bin/python",
+                    "EXPECTED_PARENT_HEAD": "a" * 40,
                 }
                 environment.pop("BASH_ENV", None)
                 result = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-ceu", candidate_step["run"]],
@@ -3258,6 +3302,40 @@ jobs:
         self.assertNotIn("GH_TOKEN", validator)
         self.assertNotIn("secrets.", validator)
         self.assertEqual(readonly_submodule_validator_errors(validator), [])
+        trusted_router = (ROOT / "ci/run-trusted-framework.py").read_text(encoding="utf-8")
+        for marker in (
+            '"readonly-prepare": PREFIX + "tools/prepare-readonly-submodule-validation-sandbox.py"',
+            '"readonly-namespace": PREFIX + "tools/run-readonly-submodule-validation-namespace.py"',
+            'framework_sha = verified_path(connector, revision, GITLINK, forwarded, gitlink=True)',
+            'blob = verified_path(framework, framework_sha, relative, forwarded)',
+            'expected = verified_object(framework, "blob", blob, forwarded)',
+            'if object_only:',
+            'return Path(f"git:{framework_sha}:{relative}"), expected',
+        ):
+            self.assertIn(marker, trusted_router)
+        projection = (ROOT / "ci/tools/submodule-document-projection.py").read_text(encoding="utf-8")
+        projection_tree = ast.parse(projection)
+        projection_paths = next(node.value for node in projection_tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(target, ast.Name) and target.id == "PATHS"
+                                        for target in node.targets))
+        self.assertEqual(ast.literal_eval(projection_paths), (
+            "examples/apache/configuration-reference.md",
+            "examples/apache/configuration-reference.de.md",
+            "reports/connector-configuration-inventory.json",
+        ))
+        for marker in (
+            'require(stat.S_ISREG(metadata.st_mode), "document must be a regular file")',
+            'require(metadata.st_nlink == 1, "document hardlinks are forbidden")',
+            'DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC',
+            'FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK',
+            'os.mkdir(artifact_root.name, mode=0o700, dir_fd=parent)',
+            'validate_tree(source, artifact=False)',
+            'validate_tree(output, artifact=True)',
+            'raise ValueError("unexpected projection path")',
+            'require(found == allowed_files, "incomplete document projection")',
+        ):
+            self.assertIn(marker, projection)
         sandbox_helper = (
             source_path('ci/tools/prepare-readonly-submodule-validation-sandbox.py', root=ROOT)
         ).read_text(encoding="utf-8")
@@ -3631,6 +3709,23 @@ namespace_status=0
                 "--cleanup",
                 "--cleanup-disabled",
             ),
+            "ownership handoff targets source instead of sealed data": (
+                'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"',
+                'sudo -n chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"',
+            ),
+            "ownership handoff runs before sealing": (
+                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
+                'sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"\n'
+                '          sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
+            ),
+            "document sealing is bypassed": (
+                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal',
+                'sudo -n python3 -I ci/tools/submodule-document-projection.py seal-bypassed',
+            ),
+            "ownership handoff accepts an uncontrolled artifact root": (
+                'artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"',
+                'artifact_root="$GITHUB_WORKSPACE"',
+            ),
             "workflow regains ACL mutation": (
                 "printf 'write_root=%s\\n' \"$write_root\" >> \"$GITHUB_OUTPUT\"",
                 "printf 'write_root=%s\\n' \"$write_root\" >> \"$GITHUB_OUTPUT\"\n"
@@ -3643,12 +3738,12 @@ namespace_status=0
                 mutated = validator.replace(original, replacement, 1)
                 self.assertNotEqual(readonly_submodule_validator_errors(mutated), [])
 
-        namespace_runner_removed = validator.replace(
-            "run-readonly-submodule-validation-namespace.py",
-            "run-readonly-submodule-validation-namespace.removed.py",
+        trusted_object_removed = validator.replace(
+            "--trusted-framework-object --",
+            "--trust-candidate-worktree --",
             1,
         )
-        self.assertNotEqual(readonly_submodule_validator_errors(namespace_runner_removed), [])
+        self.assertNotEqual(readonly_submodule_validator_errors(trusted_object_removed), [])
 
         validate_only_mutations = {
             "automatic schedule is reintroduced": (
@@ -4164,7 +4259,7 @@ namespace_status=0
         pip = next(entry for entry in configuration["updates"]
                    if entry["package-ecosystem"] == "pip")
         self.assertEqual(pip, {
-            "package-ecosystem": "pip", "directory": "/",
+            "package-ecosystem": "pip", "directory": "/ci",
             "schedule": {"interval": "weekly"},
             "cooldown": {"default-days": 7}, "open-pull-requests-limit": 5,
         })

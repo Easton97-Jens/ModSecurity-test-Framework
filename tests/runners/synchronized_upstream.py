@@ -801,11 +801,20 @@ def _wait_for_release_file(
     upstream: SynchronizedStreamingUpstream,
     paths: ControlFilePaths,
     deadline: float,
+    *,
+    release_timeout: float,
 ) -> bool:
     paused_published = False
     while not upstream.eos_sent:
         upstream._raise_if_failed()
+        if not paused_published and time.monotonic() >= deadline:
+            raise StreamingProbeError("timed out waiting for release-file")
+        was_paused = paused_published
         paused_published = _publish_pause_record(upstream, paths, paused_published)
+        if paused_published and not was_paused:
+            # Host startup consumes the initial budget. Once the first chunk
+            # is observable, the harness gets one bounded release budget.
+            deadline = time.monotonic() + release_timeout
         if paths.release_file.exists():
             upstream.release()
         if time.monotonic() >= deadline:
@@ -854,7 +863,9 @@ def serve_with_control_files(
             _ready_control_payload(upstream.address),
             control_root=paths.root,
         )
-        paused_published = _wait_for_release_file(upstream, paths, deadline)
+        paused_published = _wait_for_release_file(
+            upstream, paths, deadline, release_timeout=timeout
+        )
         upstream._raise_if_failed()
         if paths.server_evidence_file is not None:
             _write_control_json(

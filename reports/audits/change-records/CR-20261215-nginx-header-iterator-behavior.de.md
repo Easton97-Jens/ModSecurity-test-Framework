@@ -39,6 +39,10 @@ Die extrahierte Funktion wird mit minimalen Listen-/Headertypen unter C17 und `-
 - `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` und `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: reine Framework-Quellhashes von externen Artefakthashes trennen und vier Regressionsmethoden ergänzen. Zuvor lehnte der Adapter seine eigenen Quellhashes vor dem Host-Preflight ab.
 - `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` und `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: eine kompakte erfolgreiche Kern-Readiness ohne unbelegte Ergebniszelle für den erweiterten Katalog zulassen. Beide Sprachen müssen die Geltungsgrenze nennen, jede ausgewählte Kernzelle muss exakt PASS sein und alle acht Kern-Evidence-Zellen bleiben PASS.
 - `connector_suite/config/testing/active-cases.json` und `connector_suite/reports/testing/test-selection-archive.generated.json`: Quelldigests und Spezialistenarchiv mit den eingecheckten Generatoren erneuern.
+- `connector_suite/adapters/apache/harness/run_apache_smoke.sh` und `connector_suite/modsecurity_connector_tests/test_apache_process_guard.py`: auf die Supervisor-PID mit begrenzter monotoner Frist warten und einen Supervisor bereinigen, der vor Veröffentlichung der Kind-PID endet; zwei Prozesstests prüfen Verzögerung und Timeout.
+- `tests/runners/synchronized_upstream.py` und `tests/security_regression/test_synchronized_upstream_security_boundaries.py`: ein einziges begrenztes Freigabefenster beim tatsächlich pausierten ersten Byte starten; drei Verhaltenstests prüfen eine verzögerte Anfrage, fehlende Freigabe und wiederholtes Polling.
+- `connector_suite/adapters/envoy/harness/envoy_h1_phase2_lifecycle.py` und `connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py`: im gewählten BUFFERED-Modus einen vollständigen Request-Body-Callback akzeptieren und weiterhin die zweiteilige Wire-Übertragung, 26 Bytes und den Phase-2-Deny prüfen; STREAMED verlangt weiterhin mehrere Callbacks. Fünf Regressionstests decken beide Modi und Fehlerpfade ab.
+- `connector_suite/modsecurity_connector_tests/{test_ci_security_workflows,test_nginx_exact_head_gate_contract,framework_sha_fixture}.py` und `connector_suite/modsecurity_connector_tests/ci_security/test_update_workflow_tools.py`: CI-Vertrags-Fixtures an aktuelle Parent-Workflow-Pins und die eng begrenzte versiegelte Dokumentprojektion anpassen. Negativtests erhalten die Vertrauensgrenze.
 - Dieses EN/DE-Change-Record-Paar.
 
 ## Befehle und Ergebnisse
@@ -51,22 +55,26 @@ Framework `make lint` bestand vor der zusätzlichen Apache-Adapter-Reparatur mit
 
 Das gezielte Readiness-Vertragsmodul bestand 13/13 Methoden. Es lehnt fehlende EN/DE-Geltungssätze, frei stehendes PASS bei fehlgeschlagenem ausgewähltem Kern, eine zusätzliche Ergebnisspalte für den erweiterten Katalog, doppelte Connector-Zeilen, unvollständige Acht-PASS-Kernzeilen, abweichende Run-IDs sowie fehlende oder fehlgeschlagene Aggregat-Evidence ab. Für Berichte ohne Kernlauf bleibt der bisherige Vertrag erhalten. Das Spezialistenarchiv wurde nach dieser Änderung erneuert und geprüft.
 
+Nach den Harness-Fehlern des Parent-Sechs-Routen-Versuchs bestanden gezielte Nachprüfungen: Apache-Supervisor-Start 2/2, Sicherheitsgrenze des synchronisierten Upstreams 11/11 und Envoy-Phase-2-Lifecycle 12/12. Die zehn betroffenen CI-Vertragsmethoden bestanden 10/10 und das reparierte CI-Workflow-Modul 48/48, als die Framework-Testquellen über den tatsächlich gepinnten Parent-Framework-Kontext gelegt wurden. Der erste Parent-Kernversuch schlug selbst fehl und gilt nicht als Readiness-Nachweis. Beide Generatorprüfungen für Inventarbindungen und Spezialistenarchiv bestanden nach den Fixture-Änderungen. Der vollständige Framework-Lauf `make lint` bestand anschließend mit 771 unittest-Methoden in 19 Gruppen sowie seinen eingecheckten Workflow-, Sicherheitsdatenfluss-, Katalog- und Dokumentationsprüfungen. Ein korrigierter Apache-H2-Komponentenbau und neun native TLS-Wire-Fälle bestanden 9/9 mit `tls_alpn=h2` gegen die Parent-Produktquellen und den sauberen Framework-Snapshot `0c863037`. Das qualifiziert nicht die weiterhin im Parent gepinnte Revision `0bf377f8`. Ein erfolgreicher Parent-Kernnachlauf steht noch aus.
+
 ## Sicherheitsauswirkung
 
 Das WAF-Sicherheitsverhalten wurde nicht verändert. Die wiederhergestellten Helfernamen sind Aliase der vorhandenen pfadsicheren Lese- und Schreibfunktionen. Apache-Quellhashes bleiben reine Lesezugriffe innerhalb der genauen Framework-Wurzel; Artefaktschreibzugriffe bleiben extern. Der kompakte Readiness-Vertrag weist unbelegte Ergebnisse für den erweiterten Katalog zurück und erhält alle Akzeptanzprüfungen des ausgewählten Kerns.
 
+Die neuen Timeouts begrenzen Supervisor-Start und Freigabe des ersten Bytes, ohne einen Deny zu umgehen oder nach einem fehlgeschlagenen Gate eine Anfrage an das Backend zu liefern. Der Envoy-Validator prüft weiterhin modusspezifisch die versiegelte Hostkonfiguration, bevor er einen einzelnen BUFFERED-Callback akzeptiert. Die CI-Fixture-Reparaturen erhalten negative Fälle der Vertrauensgrenze.
+
 ## Dokumentation und Runtime-Evidenz
 
-Dieser Change Record hat eine gleichwertige englische Begleitdatei. Die Fixture belegt ausschließlich das Verhalten des produktiven Helfers. Sie liefert keine NGINX-Host-, HTTP/2- oder kanonische Lifecycle-Evidenz.
+Dieser Change Record hat eine gleichwertige englische Begleitdatei. Die NGINX-Fixture belegt ausschließlich das Verhalten des produktiven Helfers. Der getrennte Apache-H2-Kandidatenlauf liefert neun echte TLS-/ALPN- und Stream-Beobachtungen, jedoch kein H2-Ergebnis des aktuellen Parent-Pins, keinen Phase-2-Fall mit quellgebautem libcurl und keine kanonische Sechs-Routen-Lifecycle-Akzeptanz.
 
 ## Nicht ausgeführte Prüfungen
 
-Vollständige Framework-CI und entfernte Quality Gates wurden für diese lokale Änderung nicht ausgeführt. Die Parent-Auswertung besitzt ihre getrennten Build-/Runtime-Prüfungen.
+Entfernte Framework-CI und Quality Gates wurden für diese lokale Änderung nicht ausgeführt. Der vollständige Parent-CI-Sicherheitsvertrag und Sechs-Routen-Kernlauf bestanden auf dem aktuellen Pin noch nicht. Die Parent-Auswertung besitzt ihre getrennten Build-/Runtime-Prüfungen.
 
 ## Einschränkungen und Restrisiko
 
-Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nicht, dass jeder Aufrufer den Helfer korrekt verwendet. Die früheren Prüfungen der Aufrufer-Schreibweise entfallen bewusst; bestehende Aufrufer-/Adoptionsprüfungen und echte Hosttests bleiben getrennte Evidenz. Der Parent kann die kompakte Readiness erst nach Integration dieser Framework-Revision und bestandenem Sechs-Routen-Kernlauf nutzen.
+Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nicht, dass jeder Aufrufer den Helfer korrekt verwendet. Die früheren Prüfungen der Aufrufer-Schreibweise entfallen bewusst; bestehende Aufrufer-/Adoptionsprüfungen und echte Hosttests bleiben getrennte Evidenz. Der Parent kann die kompakte Readiness erst nach Integration dieser Framework-Revision und bestandenem Sechs-Routen-Kernlauf nutzen. Der Apache-H2-Kandidat deckt neun Wire-Fälle ab, aber nicht das libcurl-abhängige Request-Body-Phase-2-Szenario.
 
 ## Finaler Diff- und Review-Status
 
-Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag bilden einen Folgecommit auf demselben Aufgabenbranch. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Host-Validierung, abschließendes Diff-Review und Integrationsentscheidung stehen noch aus. Kein Push oder Framework-Merge durchgeführt.
+Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag wurden als `0c863037` committet. Weitere Harness- und CI-Fixture-Reparaturen sind in diesem Aufgabenbranch enthalten. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der vollständige lokale Lint und neun Apache-H2-Wire-Fälle bestanden; Integration und entfernte CI stehen noch aus. Kein Push oder Framework-Merge durchgeführt.

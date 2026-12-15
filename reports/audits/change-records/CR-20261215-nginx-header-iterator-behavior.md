@@ -39,6 +39,10 @@ Compile the extracted function with minimal list/header types under C17 and `-Wa
 - `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` and `connector_suite/modsecurity_connector_tests/test_apache_h2_acceptance.py`: separate read-only Framework source hashing from external artifact hashing and add four regression methods. The adapter previously rejected its own source hashes before host preflight.
 - `connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py` and `connector_suite/modsecurity_connector_tests/test_readiness_core_evidence.py`: admit a compact successful core-readiness table without an unevidenced extended-catalog result cell. Both languages must name the scope boundary, each selected-core cell must be exactly PASS, and all eight core evidence cells remain PASS.
 - `connector_suite/config/testing/active-cases.json` and `connector_suite/reports/testing/test-selection-archive.generated.json`: refresh source digests and the specialist archive through their checked-in generators.
+- `connector_suite/adapters/apache/harness/run_apache_smoke.sh` and `connector_suite/modsecurity_connector_tests/test_apache_process_guard.py`: wait for the supervisor PID with a bounded monotonic deadline and clean up a supervisor that exits before publishing its child PID; two process behavior tests cover delayed publication and timeout.
+- `tests/runners/synchronized_upstream.py` and `tests/security_regression/test_synchronized_upstream_security_boundaries.py`: start one bounded release window when the first byte is actually paused; three behavior tests cover a delayed request, a missing release, and repeated polling.
+- `connector_suite/adapters/envoy/harness/envoy_h1_phase2_lifecycle.py` and `connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py`: accept one complete request-body callback in the selected BUFFERED mode while retaining the two-part wire, 26-byte and Phase-2 deny checks; STREAMED mode still requires multiple callbacks. Five regression tests cover both modes and failure paths.
+- `connector_suite/modsecurity_connector_tests/{test_ci_security_workflows,test_nginx_exact_head_gate_contract,framework_sha_fixture}.py` and `connector_suite/modsecurity_connector_tests/ci_security/test_update_workflow_tools.py`: align CI contract fixtures with current Parent workflow pins and the narrowly scoped sealed document projection. Negative tests retain the trust boundary.
 - This EN/DE Change Record pair.
 
 ## Commands and results
@@ -51,22 +55,26 @@ Framework `make lint` passed before the additional Apache adapter repair, with 7
 
 The focused readiness-contract module passed 13/13 methods. It rejects missing EN/DE scope statements, free-text PASS masking a failed selected core, an extra extended-results column, duplicate connector rows, an incomplete eight-PASS core row, mismatched run IDs, and missing or failed aggregate evidence. No-core legacy reports retain their existing contract. The specialist archive was regenerated and checked after this change.
 
+After the six-route Parent attempt exposed harness failures, focused checks passed: Apache supervisor launch 2/2, synchronized upstream security boundary 11/11, and Envoy Phase-2 lifecycle 12/12. The ten affected CI contract methods passed 10/10, and the repaired CI workflow module passed 48/48, when the Framework test sources were overlaid on the actual pinned Parent Framework context. The first Parent core attempt itself failed and is not accepted as readiness evidence. Both inventory-binding and specialist-archive generator checks passed after the fixture changes. Full Framework `make lint` then passed with 771 unittest methods in 19 groups, plus its checked-in workflow, security-data-flow, catalog and documentation checks. A corrected Apache H2 component build and nine native TLS wire cases passed 9/9 with `tls_alpn=h2` against the Parent product source and the clean `0c863037` Framework snapshot. This does not qualify the still-pinned `0bf377f8` Parent suite. A successful Parent core rerun remains pending.
+
 ## Security impact
 
 No WAF security behavior was changed. The restored helper names alias the existing path-safe reader and writer functions. Apache source hashing remains read-only within the exact Framework root; artifact writes remain external. The compact readiness contract refuses unproved extended-catalog results and retains all selected-core acceptance gates.
 
+The new timeout bounds supervisor startup and first-byte release without bypassing a deny or delivering a request to the backend after a failed gate. The Envoy validator remains mode-aware and checks the sealed host configuration before accepting a single BUFFERED callback. CI fixture repairs preserve negative trust-boundary cases.
+
 ## Documentation and runtime evidence
 
-This Change Record has an equivalent German companion. The fixture establishes productive helper behavior only. It supplies no NGINX host, HTTP/2 or canonical lifecycle evidence.
+This Change Record has an equivalent German companion. The NGINX fixture establishes productive helper behavior only. The separate Apache candidate H2 host run supplies nine real TLS/ALPN and stream observations, but no current Parent-pin H2 result, no source-built-libcurl Phase-2 case, and no canonical six-route lifecycle acceptance.
 
 ## Checks not run
 
-Full Framework CI and remote Quality Gates have not been run for this local change. The Parent assessment owns its separate build/runtime checks.
+Remote Framework CI and Quality Gates have not been run for this local change. The complete Parent CI security contract and six-route core have not passed on the current pin. The Parent assessment owns its separate build/runtime checks.
 
 ## Limitations and residual risk
 
-The fixture models NGINX list layout with minimal types and does not prove that every caller uses the helper correctly. The former caller-spelling assertions are intentionally removed; existing caller/adoption and real host checks remain separate evidence. Parent readiness can use the compact form only after this Framework revision is integrated and the six-route core passes.
+The fixture models NGINX list layout with minimal types and does not prove that every caller uses the helper correctly. The former caller-spelling assertions are intentionally removed; existing caller/adoption and real host checks remain separate evidence. Parent readiness can use the compact form only after this Framework revision is integrated and the six-route core passes. The Apache H2 candidate covers nine wire cases but does not include the libcurl-dependent request-body Phase-2 scenario.
 
 ## Final diff and review status
 
-The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract form a follow-up commit on the same task branch. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. Host validation, final diff review and integration decision remain. No push or Framework merge performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract were committed as `0c863037`. Further harness and CI fixture repairs are included in this task branch. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed; integration and remote CI remain. No push or Framework merge performed.

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "8c19c39acad9664ee2bd9c7d664c11e39b5d664ddb4ab33c6d2725a46d34918f",
+  "inventory_sha256": "8fa5d65a580df6e6d130b36b0372b0a86d28b1d13874d2adbb64a8eda31ef26f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9770,
+  "on_demand_definition_count": 9780,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3405,7 +3405,7 @@
         "modsecurity_connector_tests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterIntegrationTests.test_proposed_tree_validation_runs_the_real_ci_security_contract"
       ],
       "source": "tests/ci_security/test_update_workflow_tools.py",
-      "source_sha256": "4dd373ec786ea35cb4f2412fbc82edab6c11b2995f7c4fd462ad0db6f65a5a59"
+      "source_sha256": "047e4d9322a417dc85dfd7567a10d70e232ba0c53eab1cb67d17f20590988be0"
     },
     {
       "contains_selected_definitions": [],
@@ -4695,10 +4695,12 @@
         "modsecurity_connector_tests.test_apache_process_guard.ApacheProcessGuardTest.test_shell_guard_has_no_broad_process_or_port_cleanup",
         "modsecurity_connector_tests.test_apache_process_guard.ApacheProcessGuardTest.test_supervisor_is_launch_bound_and_bounded",
         "modsecurity_connector_tests.test_apache_process_guard.ApacheProcessGuardTest.test_shell_exit_handler_propagates_cleanup_failure",
-        "modsecurity_connector_tests.test_apache_process_guard.ApacheProcessGuardTest.test_shell_signal_handlers_cleanup_once_and_exit_for_signal"
+        "modsecurity_connector_tests.test_apache_process_guard.ApacheProcessGuardTest.test_shell_signal_handlers_cleanup_once_and_exit_for_signal",
+        "modsecurity_connector_tests.test_apache_process_guard.ApacheSupervisorLaunchHarnessTest.test_pid_publication_after_one_second_is_accepted_and_cleaned",
+        "modsecurity_connector_tests.test_apache_process_guard.ApacheSupervisorLaunchHarnessTest.test_missing_pid_publication_times_out_and_reaps_supervisor"
       ],
       "source": "tests/test_apache_process_guard.py",
-      "source_sha256": "af214296e28583461b02ad46ba05aacb254caeec64ee62803aab15e66311b5a1"
+      "source_sha256": "1d1f48310bb26fe7faa71c651f296dd56bc6a980f4fcde29ebbba036ae5e9c53"
     },
     {
       "contains_selected_definitions": [],
@@ -5033,7 +5035,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "73b7e02bb8d6d216bbd28f6eef4a75ea342cb156d5544f6c4658a9041eca3b4e"
+      "source_sha256": "3b8dd7bb30bd09b8b54e06270ce9a70692958396260231b2e35b1138e07aea29"
     },
     {
       "contains_selected_definitions": [],
@@ -5490,6 +5492,11 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_valid_split_keeps_original_event",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_buffered_split_accepts_one_complete_native_callback",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_buffered_mode_rejects_multiple_or_invalid_native_callbacks",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_buffered_mode_still_requires_split_client_writes",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_buffered_mode_still_requires_exact_native_body_and_deny",
+        "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_request_body_mode_must_be_explicit_and_unambiguous",
         "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_absent_counter_is_an_evidence_failure",
         "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_present_invalid_counter_is_evidence_failure",
         "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_missing_counter_does_not_hide_wrong_native_body_size",
@@ -5498,7 +5505,7 @@
         "modsecurity_connector_tests.test_envoy_h1_phase2_lifecycle.EnvoyH1Phase2LifecycleTests.test_duplicate_completion_is_rejected"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py",
-      "source_sha256": "1fa687407a505c163d6b870a100178eb5a27ac908b85549d519520640cbdb0c4"
+      "source_sha256": "bd5603dd53078972e9b35f5f10ddd6924366f918c9c3d1d96627ed04845804af"
     },
     {
       "contains_selected_definitions": [],
@@ -9142,7 +9149,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_gate_contract.NginxExactHeadGateContractTest.test_existing_template_renders_directive"
       ],
       "source": "tests/test_nginx_exact_head_gate_contract.py",
-      "source_sha256": "bbf79fd40048b3aa9d91a86ca4b4c08ec957a3decf7866e48e326016913bdb63"
+      "source_sha256": "122bf1c51d112960ee4cb8de19096d8429b09374970c49954e50f74cce5d73e4"
     },
     {
       "contains_selected_definitions": [],
@@ -17000,10 +17007,13 @@
         "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_merge_cli_accepts_only_control_root_files_and_preserves_local_flow",
         "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_merge_cli_rejects_an_output_outside_its_control_root",
         "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_loopback_upstream_remains_a_supported_local_test_target",
+        "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_delayed_request_gets_a_complete_pause_release_budget",
+        "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_missing_release_still_times_out_and_closes_listener",
+        "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_repeated_paused_polls_do_not_extend_the_release_deadline",
         "modsecurity_test_framework.selftests.security_regression.test_synchronized_upstream_security_boundaries.SynchronizedUpstreamSecurityBoundaryTests.test_real_host_evidence_cannot_target_the_synthetic_upstream"
       ],
       "source": "framework/tests/security_regression/test_synchronized_upstream_security_boundaries.py",
-      "source_sha256": "cdad2d05dee750dc307a7d6956d24a759fd4f8db3666ce895567c91c76956472"
+      "source_sha256": "2ae7792d1d903484db790cb0cc45c5398b8681071d7c6542967b63735799a962"
     },
     {
       "contains_selected_definitions": [],

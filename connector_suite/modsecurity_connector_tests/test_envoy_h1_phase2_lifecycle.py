@@ -18,7 +18,7 @@ def encoded(value):
     return (json.dumps(value) + "\n").encode()
 
 
-def observations():
+def observations(mode="STREAMED"):
     parts = (b"no-crs-request-", b"body-marker")
     wire = {
         "run_id": RUN_ID, "transaction_id": TRANSACTION_ID,
@@ -44,11 +44,17 @@ def observations():
         "event": "ext_proc_stream_complete", "transaction_id": TRANSACTION_ID,
         "integration_mode": "ext_proc", "rule_evaluation": "libmodsecurity",
         "close_reason": "request_immediate_response", "late_action": "none",
-        "request_body_bytes": 26, "request_body_chunks": 3, POSITIVE_CHUNKS: 2,
+        "request_body_bytes": 26,
+        "request_body_chunks": 1 if mode == "BUFFERED" else 3,
+        POSITIVE_CHUNKS: 1 if mode == "BUFFERED" else 2,
     }
     return {
         phase2.WIRE_FILE: encoded(wire), phase2.COMMON_FILE: encoded(event),
         COMPLETION_FILE: encoded(completion),
+        "host.yaml": encoded({"typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor",
+            "processing_mode": {"request_body_mode": mode},
+        }}),
         phase2.RULES_FILE: ("SecRuleEngine On\nSecRequestBodyAccess On\n" + phase2.EXPECTED_RULE + "\n").encode(),
         "common.conf": (
             "request_body_mode=streaming\ntransaction_id_header=x-acceptance-id\n"
@@ -67,6 +73,58 @@ class EnvoyH1Phase2LifecycleTests(unittest.TestCase):
         self.assertEqual(event["body_bytes_inspected"], 0)
         self.assertEqual(wire["request_body_bytes"], 26)
         self.assertEqual(raws, original_raws)
+
+    def test_buffered_split_accepts_one_complete_native_callback(self):
+        raws, original, _ = observations("BUFFERED")
+        original_raws = dict(raws)
+        event, wire = phase2.validate_observations(raws, RUN_ID, RUNTIME_ROOT)
+        self.assertEqual(event, original)
+        self.assertEqual(wire["request_body_bytes"], 26)
+        self.assertEqual(wire["response"]["status"], 403)
+        self.assertEqual(raws, original_raws)
+
+    def test_buffered_mode_rejects_multiple_or_invalid_native_callbacks(self):
+        for positive, total in ((0, 1), (2, 2), (True, 1), (1, 0), (1, False)):
+            with self.subTest(positive=positive, total=total):
+                raws, _, completion = observations("BUFFERED")
+                completion[POSITIVE_CHUNKS] = positive
+                completion["request_body_chunks"] = total
+                raws[COMPLETION_FILE] = encoded(completion)
+                with self.assertRaisesRegex(ValueError, "one complete nonempty callback"):
+                    phase2.validate_observations(raws, RUN_ID, RUNTIME_ROOT)
+
+    def test_buffered_mode_still_requires_split_client_writes(self):
+        raws, _, _ = observations("BUFFERED")
+        wire = json.loads(raws[phase2.WIRE_FILE])
+        wire["sent_parts"] = wire["sent_parts"][:1]
+        raws[phase2.WIRE_FILE] = encoded(wire)
+        with self.assertRaisesRegex(ValueError, "chunk observations are incomplete"):
+            phase2.validate_observations(raws, RUN_ID, RUNTIME_ROOT)
+
+    def test_buffered_mode_still_requires_exact_native_body_and_deny(self):
+        for mutation in ("body", "verdict"):
+            with self.subTest(mutation=mutation):
+                raws, event, completion = observations("BUFFERED")
+                if mutation == "body":
+                    completion["request_body_bytes"] = 25
+                    raws[COMPLETION_FILE] = encoded(completion)
+                else:
+                    event["actual_action"] = "allow"
+                    raws[phase2.COMMON_FILE] = encoded(event)
+                with self.assertRaisesRegex(ValueError, "native completion|native rule or local response"):
+                    phase2.validate_observations(raws, RUN_ID, RUNTIME_ROOT)
+
+    def test_request_body_mode_must_be_explicit_and_unambiguous(self):
+        for config in ({}, {"typed_config": {"@type": "other"}},
+                       {"a": {"@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor",
+                              "processing_mode": {"request_body_mode": "BUFFERED_PARTIAL"}}},
+                       [{"@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor",
+                         "processing_mode": {"request_body_mode": mode}} for mode in ("BUFFERED", "STREAMED")]):
+            with self.subTest(config=config):
+                raws, _, _ = observations()
+                raws["host.yaml"] = encoded(config)
+                with self.assertRaisesRegex(ValueError, "P2 host"):
+                    phase2.validate_observations(raws, RUN_ID, RUNTIME_ROOT)
 
     def test_absent_counter_is_an_evidence_failure(self):
         raws, _, completion = observations()

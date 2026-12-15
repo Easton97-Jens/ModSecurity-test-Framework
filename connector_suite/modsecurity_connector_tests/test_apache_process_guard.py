@@ -1,7 +1,7 @@
 """Controlled /proc contract tests for Apache ownership cleanup."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root, load_source, test_root
 
 import json
 import os
@@ -19,7 +19,7 @@ import traceback
 import unittest
 from unittest import mock
 
-from connectors.apache.harness import apache_process_guard as guard
+guard = load_source(test_root() / "connector_suite/adapters/apache/harness/apache_process_guard.py")
 
 
 class ApacheRuntimeAncestorPermissionTest(unittest.TestCase):
@@ -256,7 +256,8 @@ class ApacheProcessGuardTest(unittest.TestCase):
         pid_output = run_dir / "supervisor.pid"
         code = (
             "from pathlib import Path\n"
-            "from connectors.apache.harness import apache_process_guard as g\n"
+            "from modsecurity_test_framework.connector_context import load_source, test_root\n"
+            "g = load_source(test_root() / 'connector_suite/adapters/apache/harness/apache_process_guard.py')\n"
             + ("import os, time; _pidfd_open = os.pidfd_open\n"
                "def _wait_then_fail(_pid):\n"
                f"    deadline = time.monotonic() + 5.0\n"
@@ -1337,6 +1338,77 @@ class ApacheProcessGuardTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, expected_status)
                 self.assertEqual(count_file.read_text(encoding="ascii"), "1\n")
+
+
+class ApacheSupervisorLaunchHarnessTest(unittest.TestCase):
+    @staticmethod
+    def _function(name: str) -> str:
+        source = Path(guard.__file__).with_name("run_apache_smoke.sh").read_text(encoding="utf-8")
+        body = source.split(name + "() {", 1)[1].split("\n}\n", 1)[0]
+        return name + "() {" + body + "\n}\n"
+
+    def _run_launch(self, delay: float, publish: bool, timeout: float) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory(prefix="apache-launch-deadline-") as temporary:
+            output = Path(temporary) / "supervisor.pid"
+            code = (
+                "import os, pathlib, sys, time; "
+                f"time.sleep({delay!r}); "
+                + ("pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); " if publish else "")
+                + "time.sleep(60)"
+            )
+            script = (
+                self._function("wait_supervisor_pid_output")
+                + self._function("stop_unpublished_supervisor")
+                + self._function("wait_supervisor_bounded")
+                + self._function("cleanup")
+                + "apache_profile_stop_tracked_process() { return 0; }\n"
+                + "apache_profile_enabled() { return 1; }\n"
+                + "HTTPD_RECORD_FAILURE_CLEANED=0\nHTTPD_PID=\n"
+                + "HTTPD_GUARD_EVIDENCE=\nHTTPD_SUPERVISOR_STATE=\n"
+                + "HTTPD_SUPERVISOR_PID_OUTPUT=\nRUNTIME_PID_FILE=\n"
+                + "SYNCHRONIZED_UPSTREAM_PID=\nRESPONSE_HEADER_BACKEND_PID=\n"
+                + "PHASE4_ROGUE_TLS_KEY=\nAPACHE_PROFILE_FINAL_CLEANUP=0\n"
+                + "\"$PYTHON_BIN\" -c \"$FAKE_SUPERVISOR\" \"$PID_OUTPUT\" &\n"
+                + "HTTPD_SUPERVISOR_PID=$!\n"
+                + "wait_supervisor_pid_output \"$HTTPD_SUPERVISOR_PID\" \"$PID_OUTPUT\" \"$PUBLISH_TIMEOUT\"\n"
+                + "launch_status=$?\n"
+                + "cleanup\ncleanup_status=$?\n"
+                + "if kill -0 \"$HTTPD_SUPERVISOR_PID\" 2>/dev/null; then exit 99; fi\n"
+                + "echo \"launch=$launch_status cleanup=$cleanup_status\"\n"
+                + "exit \"$cleanup_status\"\n"
+            )
+            process = subprocess.Popen(
+                ["sh", "-c", script],
+                env={**os.environ, "PYTHON_BIN": sys.executable,
+                     "FAKE_SUPERVISOR": code, "PID_OUTPUT": str(output),
+                     "PUBLISH_TIMEOUT": str(timeout)},
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                start_new_session=True,
+            )
+            try:
+                stdout, stderr = process.communicate(timeout=15)
+                return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+            finally:
+                # The fixture alone owns this process group, including any
+                # fake child left behind by a regression in the shell cleanup.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=5)
+
+    def test_pid_publication_after_one_second_is_accepted_and_cleaned(self) -> None:
+        result = self._run_launch(1.2, True, 5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("launch=0 cleanup=0", result.stdout)
+
+    def test_missing_pid_publication_times_out_and_reaps_supervisor(self) -> None:
+        started = time.monotonic()
+        result = self._run_launch(0, False, 0.2)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("launch=77 cleanup=0", result.stdout)
+        self.assertIn("publication timed out", result.stderr)
+        self.assertLess(time.monotonic() - started, 5)
 
 
 
