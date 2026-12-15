@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_connector_ci.runtime.lifecycle import traefik_hostruntime as TRAEFIK_HOSTRUNTIME
 
 import argparse
 import copy
@@ -28,7 +29,7 @@ COLLECTOR = load_collector()
 
 class CollectNoCrsSourceHelpersTest(unittest.TestCase):
     def hostruntime_source(self):
-        evidence = {name: True for name in COLLECTOR.HOSTRUNTIME_EVIDENCE_FIELDS}
+        evidence = {name: True for name in TRAEFIK_HOSTRUNTIME.HOSTRUNTIME_EVIDENCE_FIELDS}
         observations = {
             "schema_version": 1, "run_id": "hostruntime-run", "source_revision": "a" * 40,
             "framework_revision": "b" * 40, "integration_mode": "native-traefik-middleware",
@@ -108,7 +109,7 @@ class CollectNoCrsSourceHelpersTest(unittest.TestCase):
             }):
                 self.assertIn("hostruntime_evidence", COLLECTOR.project_hostruntime_source("traefik", [source]))
                 for dimension, detail in source["hostruntime_observations"].items():
-                    if dimension not in COLLECTOR.HOSTRUNTIME_DETAIL_FIELDS[profile]:
+                    if dimension not in TRAEFIK_HOSTRUNTIME.HOSTRUNTIME_DETAIL_FIELDS[profile]:
                         continue
                     for field in detail:
                         changed = copy.deepcopy(source)

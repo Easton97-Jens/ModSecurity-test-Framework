@@ -7200,11 +7200,23 @@ def native_upstream_expectations(terminal):
         raise ValueError("Native upstream expected inventory is missing")
     expected = {}
     for row in rows:
-        if (not isinstance(row, dict) or set(row) != {"transaction_id", "case_id", "upstream_allowed"}
+        if not isinstance(row, dict):
+            raise ValueError("Native upstream expected identity is invalid")
+        base_fields = {"transaction_id", "case_id", "upstream_allowed"}
+        streaming = (row.get("transaction_id") == "traefik-native-p2-deny"
+                     and row.get("case_id") == "deny_request_body_marker_403")
+        streaming_fields = base_fields | {"streaming_rejection_observation"}
+        allowed_fields = ((streaming_fields, streaming_fields | {"denial_verified"})
+                          if streaming else (base_fields,))
+        if (set(row) not in allowed_fields
                 or type(row["upstream_allowed"]) is not bool
                 or any(not isinstance(row[key], str) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", row[key]) is None
                        for key in ("transaction_id", "case_id")) or row["transaction_id"] in expected):
             raise ValueError("Native upstream expected identity is invalid")
+        if streaming and (row["upstream_allowed"] is not False
+                          or row["streaming_rejection_observation"] is not True
+                          or ("denial_verified" in row and type(row["denial_verified"]) is not bool)):
+            raise ValueError("Native upstream streaming identity is invalid")
         expected[row["transaction_id"]] = row
     return expected
 
@@ -7218,7 +7230,8 @@ def native_upstream_metadata_types(row):
         if key in row and (type(row[key]) is not int or not 0 <= row[key] <= 65536):
             raise ValueError("Native upstream count metadata differs")
     if "terminal_reason" in row and row["terminal_reason"] not in {
-            "handler_error", "short_write", "barrier_timeout", "writes_completed", "peer_disconnected"}:
+            "handler_error", "short_write", "barrier_timeout", "writes_completed", "peer_disconnected",
+            "peer_closed", "body_complete", "read_timeout", "read_error", "streaming_rejection_observed"}:
         raise ValueError("Native upstream response reason differs")
     if "socket_identity" in row and not native_upstream_socket_identity_valid(row["socket_identity"]):
         raise ValueError("Native upstream socket metadata differs")
@@ -7244,7 +7257,9 @@ def native_upstream_terminal_metadata(terminal):
     known_errors = {"receipt_bound_or_lifetime_exceeded", "receipt_write_failed", "untracked_connection",
                     "foreign_or_missing_request_identity", "blocked_request_reached_upstream", "duplicate_request_identity",
                     "invalid_request_receive", "incomplete_request_body", "duplicate_request_finish", "incomplete_response_write",
-                    "untracked_connection_close", "connection_required_forced_close", "fixture_setup_failed"}
+                    "untracked_connection_close", "connection_required_forced_close", "fixture_setup_failed",
+                    "invalid_streaming_rejection_observation", "invalid_streaming_rejection_body",
+                    "streaming_rejection_deny_mismatch", "streaming_rejection_response_observed"}
     if (not isinstance(errors, list) or len(errors) > len(known_errors)
             or any(not isinstance(value, str) or value not in known_errors for value in errors)):
         raise ValueError("Native upstream error inventory differs")
@@ -7272,6 +7287,13 @@ def native_upstream_event_rows(raw, identity, expected):
               "request_received": request | {"declared_body_bytes", "received_body_bytes", "body_complete"},
               "response_write": request | {"response_status", "response_bytes_written", "response_write_complete", "terminal_reason"},
               "request_finished": request | {"handler_returned", "response_complete"},
+              "streaming_rejection_received": request | {"declared_body_bytes", "received_body_bytes",
+                  "received_body_sha256", "body_complete", "terminal_reason", "fixture_prefix_verified",
+                  "deny_order_attested"},
+              "streaming_rejection_finished": request | {"handler_returned", "response_status",
+                  "response_bytes_written", "response_write_complete", "terminal_reason", "deny_order_attested"},
+              "streaming_rejection_denied": (request - {"connection_id"}) | {"client_status",
+                  "rule_id", "phase", "actual_action", "deny_order_attested"},
               "connection_closed": {"connection_id", "socket_closed", "forced_close"}}
     previous = 0
     for number, row in enumerate(rows, 1):
@@ -7283,8 +7305,20 @@ def native_upstream_event_rows(raw, identity, expected):
             raise ValueError("Native upstream event context or sequence differs")
         previous = row["observed_monotonic_ns"]
         native_upstream_metadata_types(row)
-        if re.fullmatch(r"upstream-connection-[1-9]\d{0,2}", str(row["connection_id"]), re.ASCII) is None:
+        if "connection_id" in row and re.fullmatch(
+                r"upstream-connection-[1-9]\d{0,2}", str(row["connection_id"]), re.ASCII) is None:
             raise ValueError("Native upstream connection identity differs")
+        if row["event"].startswith("streaming_rejection_"):
+            if row["deny_order_attested"] is not False:
+                raise ValueError("Native upstream streaming deny order was promoted")
+            if row["event"] == "streaming_rejection_received" and (
+                    type(row["fixture_prefix_verified"]) is not bool
+                    or not isinstance(row["received_body_sha256"], str)
+                    or re.fullmatch(r"[0-9a-f]{64}", row["received_body_sha256"]) is None
+                    or row["terminal_reason"] not in {"peer_closed", "body_complete", "read_timeout", "read_error"}):
+                raise ValueError("Native upstream streaming body metadata differs")
+            if row["event"] == "streaming_rejection_denied" and type(row["client_status"]) is not int:
+                raise ValueError("Native upstream streaming client status differs")
         native_upstream_event_request_binding(row, expected)
     return rows
 
@@ -7293,8 +7327,16 @@ def native_upstream_event_request_binding(row, expected):
     if "transaction_id" not in row:
         return
     bound = expected.get(row["transaction_id"])
-    if (bound is None or bound["upstream_allowed"] is not True
-            or row["request_id"] != row["transaction_id"] or row["case_id"] != bound["case_id"]):
+    streaming_event = row["event"].startswith("streaming_rejection_")
+    if (bound is None or row["request_id"] != row["transaction_id"]
+            or row["case_id"] != bound["case_id"]
+            or (streaming_event and bound.get("streaming_rejection_observation") is not True)
+            or (not streaming_event and bound["upstream_allowed"] is not True
+                and not (row["event"] == "request_started"
+                         and bound.get("streaming_rejection_observation") is True))
+            or (bound.get("streaming_rejection_observation") is True
+                and row["event"] not in {"request_started", "streaming_rejection_received",
+                                          "streaming_rejection_finished", "streaming_rejection_denied"})):
         raise ValueError("Native upstream event differs from registered case")
 
 
@@ -7313,6 +7355,39 @@ def native_upstream_request_complete(rows):
             and len({row["connection_id"] for row in rows}) == 1)
 
 
+def native_upstream_streaming_request_complete(rows, expected):
+    """Keep the one P2 backend-contact diagnostic separate from an allow receipt."""
+    if expected.get("denial_verified") is not True:
+        return False
+    denied = [row for row in rows if row["event"] == "streaming_rejection_denied"]
+    connected = [row for row in rows if row["event"] != "streaming_rejection_denied"]
+    if (len(denied) != 1 or [row["event"] for row in connected] != [
+            "request_started", "streaming_rejection_received", "streaming_rejection_finished"]):
+        return False
+    _, received, finished = connected
+    fixture = b"no-crs-request-body-marker"
+    count = received["received_body_bytes"]
+    confirmation = denied[0]
+    return (type(confirmation["client_status"]) is int and confirmation["client_status"] == 403
+            and confirmation["rule_id"] == "1100101"
+            and confirmation["phase"] == "request_body"
+            and confirmation["actual_action"] == "deny"
+            and type(received["declared_body_bytes"]) is int
+            and received["declared_body_bytes"] == len(fixture)
+            and type(count) is int and 0 <= count <= len(fixture)
+            and received["received_body_sha256"] == hashlib.sha256(fixture[:count]).hexdigest()
+            and received["fixture_prefix_verified"] is True
+            and received["body_complete"] is (count == len(fixture))
+            and received["terminal_reason"] in {"peer_closed", "body_complete"}
+            and (received["terminal_reason"] != "body_complete" or count == len(fixture))
+            and finished["handler_returned"] is True
+            and type(finished["response_status"]) is int and finished["response_status"] == 0
+            and type(finished["response_bytes_written"]) is int and finished["response_bytes_written"] == 0
+            and finished["response_write_complete"] is False
+            and finished["terminal_reason"] == "streaming_rejection_observed"
+            and len({row["connection_id"] for row in connected}) == 1)
+
+
 def native_upstream_connections_complete(terminal, rows):
     connections = terminal.get("connections")
     if not isinstance(connections, list) or not 1 <= len(connections) <= 256:
@@ -7324,11 +7399,11 @@ def native_upstream_connections_complete(terminal, rows):
                 or row["forced_close"] is not False or row["handler_thread_stopped"] is not True):
             return False
         by_id[row["connection_id"]] = row
-    event_ids = {row["connection_id"] for row in rows}
+    event_ids = {row["connection_id"] for row in rows if "connection_id" in row}
     if event_ids != set(by_id):
         return False
     for key, connection in by_id.items():
-        events = [row for row in rows if row["connection_id"] == key]
+        events = [row for row in rows if row.get("connection_id") == key]
         if not native_upstream_connection_events_complete(connection, events):
             return False
     return terminal.get("server_thread_stopped") is True and terminal.get("listener_socket_closed") is True
@@ -7370,10 +7445,13 @@ def validate_native_upstream_source(source, manifest):
                 or terminal.get("observed_request_ids") != sorted(requests)):
             raise ValueError("Native upstream terminal event inventory differs")
         if terminal["status"] == "PASS":
-            allowed = {key for key, row in expected.items() if row["upstream_allowed"]}
-            if (not allowed or set(requests) != allowed or terminal.get("errors") != []
+            observed = {key for key, row in expected.items()
+                        if row["upstream_allowed"] or row.get("streaming_rejection_observation") is True}
+            if (not observed or set(requests) != observed or terminal.get("errors") != []
                     or terminal.get("identity_inventory_verified") is not True or terminal.get("cleanup_verified") is not True
-                    or not all(native_upstream_request_complete(value) for value in requests.values())
+                    or not all(native_upstream_streaming_request_complete(requests[key], expected[key])
+                               if expected[key].get("streaming_rejection_observation") is True
+                               else native_upstream_request_complete(requests[key]) for key in requests)
                     or not native_upstream_connections_complete(terminal, rows)):
                 raise ValueError("Native upstream PASS differs from actual bounded events")
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:

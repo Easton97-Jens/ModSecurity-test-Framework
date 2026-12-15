@@ -282,6 +282,109 @@ class NativeUpstreamCanonicalFinalizationTest(unittest.TestCase):
         terminal["events_records"] = len(rows)
         self.source.write_text(json.dumps(terminal))
 
+    def streaming_source(self, confirm_deny=True):
+        """Produce the fixed P2 backend-contact diagnostic with real sockets."""
+        from connector_suite.modsecurity_connector_tests.test_traefik_native_upstream_receipts import NativeUpstreamReceiptsTest
+        fixture = NativeUpstreamReceiptsTest()
+        directory = self.root / "streaming/traefik-source"
+        directory.mkdir(parents=True)
+        receipts, _, server, thread = fixture.start_fixture(directory)
+        receipts.register("request-one", "allow_without_marker", True)
+        receipts.register_streaming_rejection("traefik-native-p2-deny", "deny_request_body_marker_403")
+        try:
+            self.assertEqual(fixture.request(server), 200)
+            connection = socket.create_connection(("127.0.0.1", server.server_port), timeout=3)
+            try:
+                connection.sendall(
+                    b"POST / HTTP/1.1\r\nHost: fixture\r\nX-Request-Id: traefik-native-p2-deny\r\n"
+                    b"Content-Length: 26\r\nConnection: close\r\n\r\nn"
+                )
+                connection.shutdown(socket.SHUT_WR)
+                while connection.recv(4096):
+                    pass
+            finally:
+                connection.close()
+        finally:
+            if confirm_deny:
+                event = {**receipts.context, "transaction_id": "traefik-native-p2-deny",
+                         "phase": "request_body", "status": "blocked", "requested_action": "deny",
+                         "actual_action": "deny", "visible_http_status": 403, "rule_id": "1100101"}
+                receipts.confirm_streaming_rejection("traefik-native-p2-deny", 403, event, "1100101")
+            complete = fixture.stop_fixture(receipts, server, thread)
+        self.assertIs(complete, confirm_deny)
+        return directory / "upstream-terminal.json", directory / "upstream-receipts.jsonl"
+
+    def test_real_streaming_producer_bytes_survive_with_false_promotion(self):
+        source, events = self.streaming_source()
+        original = (events.read_bytes(), source.read_bytes())
+        self.copy(source=source)
+        for (_, relative), raw in zip(no_crs.NATIVE_UPSTREAM_ARTIFACTS.items(), original, strict=True):
+            self.assertEqual((self.run / relative).read_bytes(), raw)
+        terminal = json.loads(original[1])
+        self.assertEqual(terminal["status"], "PASS")
+        self.assertFalse(terminal["canonical_evidence"])
+        self.assertEqual(terminal["capability_promotion"], "not_permitted")
+
+    def test_rehashed_streaming_event_mutations_are_rejected(self):
+        source, events = self.streaming_source()
+        original_events, original_terminal = events.read_bytes(), source.read_bytes()
+        changes = (
+            ("streaming_rejection_received", "received_body_sha256", "0" * 64),
+            ("streaming_rejection_received", "body_complete", True),
+            ("streaming_rejection_received", "terminal_reason", "body_complete"),
+            ("streaming_rejection_received", "fixture_prefix_verified", False),
+            ("streaming_rejection_finished", "response_bytes_written", 1),
+            ("streaming_rejection_denied", "client_status", 200),
+            ("streaming_rejection_denied", "rule_id", "1100201"),
+            ("streaming_rejection_denied", "phase", "response_body"),
+            ("streaming_rejection_denied", "actual_action", "allow"),
+            ("streaming_rejection_denied", "deny_order_attested", True),
+        )
+        for kind, field, value in changes:
+            with self.subTest(event=kind, field=field):
+                rows = [json.loads(line) for line in original_events.splitlines()]
+                next(row for row in rows if row["event"] == kind)[field] = value
+                events.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                terminal = json.loads(original_terminal)
+                terminal["events_sha256"] = no_crs.sha256_file(events)
+                source.write_text(json.dumps(terminal))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy(source=source)
+
+    def test_streaming_inventory_and_honest_failure_are_bounded(self):
+        source, events = self.streaming_source()
+        original_events, original_terminal = events.read_bytes(), source.read_bytes()
+        for field, value in (("upstream_allowed", True), ("denial_verified", False),
+                             ("streaming_rejection_observation", False), ("case_id", "foreign_case")):
+            with self.subTest(field=field):
+                terminal = json.loads(original_terminal)
+                next(row for row in terminal["expected_requests"]
+                     if row["transaction_id"] == "traefik-native-p2-deny")[field] = value
+                source.write_text(json.dumps(terminal))
+                with self.assertRaises(no_crs.ContractError):
+                    self.copy(source=source)
+        rows = [json.loads(line) for line in original_events.splitlines()]
+        rows = [row for row in rows if row["event"] != "streaming_rejection_denied"]
+        events.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        terminal = json.loads(original_terminal)
+        terminal["events_sha256"] = no_crs.sha256_file(events)
+        terminal["events_records"] = len(rows)
+        source.write_text(json.dumps(terminal))
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(source=source)
+
+    def test_honest_streaming_failure_cannot_be_promoted(self):
+        source, _ = self.streaming_source(confirm_deny=False)
+        self.copy(source=source)
+        retained = json.loads((self.run / "inventory/native-upstream-terminal.json").read_bytes())
+        self.assertEqual(retained["status"], "FAIL")
+        self.assertFalse(retained["canonical_evidence"])
+        terminal = json.loads(source.read_bytes())
+        terminal.update(status="PASS", identity_inventory_verified=True)
+        source.write_text(json.dumps(terminal))
+        with self.assertRaises(no_crs.ContractError):
+            self.copy(source=source)
+
     def test_real_producer_bytes_survive_with_false_promotion(self):
         expected = (self.events.read_bytes(), self.source.read_bytes())
         self.copy()

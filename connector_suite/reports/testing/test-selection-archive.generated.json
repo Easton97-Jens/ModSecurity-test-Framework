@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f40522f893c752f5cf92843eaa6016391b29c4efedacb35a5e40cf3aee3ed3e9",
+  "inventory_sha256": "f2281f4eee9a874ccc37547b34fa66a429db8da50a051fb1b2abe43d7efea619",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9780,
+  "on_demand_definition_count": 9784,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5163,7 +5163,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source_helpers.CollectNoCrsSourceHelpersTest.test_scrub_rejects_final_symlink_without_touching_target"
       ],
       "source": "tests/test_collect_no_crs_source_helpers.py",
-      "source_sha256": "6875a08b9614e828510f42a02a3560a4f6be493f3fcb3944fba7ea5b45256aa6"
+      "source_sha256": "58b45840ffb8731d6480968bf1b52eec0397a8ec9eecdc4b504e0190a5ff13f9"
     },
     {
       "contains_selected_definitions": [],
@@ -15617,6 +15617,10 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_missing_or_symlinked_result_and_duplicate_snapshot_args_are_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_malformed_producer_lifecycle_has_a_bounded_contract_failure",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeConfigSnapshotFinalizationTest.test_successful_native_finalizer_requires_snapshot_even_when_other_artifacts_exist",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_real_streaming_producer_bytes_survive_with_false_promotion",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_rehashed_streaming_event_mutations_are_rejected",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_streaming_inventory_and_honest_failure_are_bounded",
+        "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_honest_streaming_failure_cannot_be_promoted",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_real_producer_bytes_survive_with_false_promotion",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_foreign_context_and_rebound_registered_case_are_rejected",
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.NativeUpstreamCanonicalFinalizationTest.test_rehashed_incomplete_write_and_terminal_claim_are_rejected",
@@ -15734,7 +15738,7 @@
         "modsecurity_test_framework.selftests.no_crs.test_no_crs_baseline.SeparatedNginxFirstByteTest.test_standalone_original_pair_mutations_and_prior_eos_are_rejected"
       ],
       "source": "framework/tests/no_crs/test_no_crs_baseline.py",
-      "source_sha256": "6a5fff43ff6a9bea9833d911f3f8f860ce70a97367b43cfc373dfe164ac0c090"
+      "source_sha256": "f55d994248ba32bbd0379b1654e881ddeaef9f9906839763bf11c4893cd1efff"
     },
     {
       "contains_selected_definitions": [

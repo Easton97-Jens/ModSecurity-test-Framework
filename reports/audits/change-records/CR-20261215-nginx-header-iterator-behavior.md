@@ -43,23 +43,15 @@ Compile the extracted function with minimal list/header types under C17 and `-Wa
 - `tests/runners/synchronized_upstream.py` and `tests/security_regression/test_synchronized_upstream_security_boundaries.py`: start one bounded release window when the first byte is actually paused; three behavior tests cover a delayed request, a missing release, and repeated polling.
 - `connector_suite/adapters/envoy/harness/envoy_h1_phase2_lifecycle.py` and `connector_suite/modsecurity_connector_tests/test_envoy_h1_phase2_lifecycle.py`: accept one complete request-body callback in the selected BUFFERED mode while retaining the two-part wire, 26-byte and Phase-2 deny checks; STREAMED mode still requires multiple callbacks. Five regression tests cover both modes and failure paths.
 - `connector_suite/modsecurity_connector_tests/{test_ci_security_workflows,test_nginx_exact_head_gate_contract,framework_sha_fixture}.py` and `connector_suite/modsecurity_connector_tests/ci_security/test_update_workflow_tools.py`: align CI contract fixtures with current Parent workflow pins and the narrowly scoped sealed document projection. Negative tests retain the trust boundary.
-- This EN/DE Change Record pair.
+- `ci/checks/catalog/no_crs_baseline.py` and `tests/no_crs/test_no_crs_baseline.py`: admit and test only the fixed Traefik native Phase-2 streaming-rejection receipt shape; backend contact remains diagnostic and cannot promote a capability.
+- `connector_suite/modsecurity_connector_tests/test_collect_no_crs_source_helpers.py`: read the Traefik hostruntime field sets from their current owner module after a stale collector alias failed the broad module run.
+- `connector_suite/modsecurity_connector_ci/checks/analysis/sonar-native-security/build-target.py`: update the reviewed stock lighttpd producer hash after Parent #563 and link runtime objects in the product shell glob's lexical order; retain the hash gate and binary comparison.
+- `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-p2-limit-cases.py` and `tests/runners/nginx_native_limit_evidence.py`: accept the real bounded 16-byte engine prefix for a rejected 17-byte request at limit 16, while retaining HTTP 403, backend exclusion, native-event, and cleanup checks.
+- This EN/DE Change Record pair and the separate EN/DE test report under `reports/testing/`.
 
 ## Commands and results
 
-Focused `python3 -P -m unittest -v modsecurity_connector_tests.test_nginx_header_iteration_contract` ran with Python 3.15.3, explicit Parent/Framework roots, `ON_DEMAND_TESTS=1`, external `RUNNER_TEMP` and the Framework `PYTHONPATH`. GCC/cc passed 6/6 in 0.228 s; the same command with `CC=clang` passed 6/6 in 0.530 s. Both exited 0. The archive generator ran from this Framework worktree, and `update-test-archive.py --check` exited 0 with "Specialist archive matches current inventory and retained source definitions".
-
-Focused repair checks passed: 57/57 report-helper and presentation tests, 11/11 Apache header-wire methods (one separate native setup skip), 46/46 Apache control/package methods, and 20/20 optional-prerequisite methods (one declared skip). `update-inventory-bindings.py --apply` refreshed the reviewed digest of the changed helper. The broad pinned-Framework triage preceded these repairs and is not represented as a passing suite.
-
-Framework `make lint` passed before the additional Apache adapter repair, with 762 unittest methods across 19 groups. The repaired Apache adapter test module then passed 23/23 methods, including the four new source-boundary methods. Its source-only hash now accepts the exact Framework root while retaining descriptor-relative no-follow opens, regular single-link file checks, and before/after identity checks. Artifact writes still require external storage. The subsequent full lint and Apache H2 host rerun are described below.
-
-The focused readiness-contract module passed 13/13 methods. It rejects missing EN/DE scope statements, free-text PASS masking a failed selected core, an extra extended-results column, duplicate connector rows, an incomplete eight-PASS core row, mismatched run IDs, and missing or failed aggregate evidence. No-core legacy reports retain their existing contract. The specialist archive was regenerated and checked after this change.
-
-After the six-route Parent attempt exposed harness failures, focused checks passed: Apache supervisor launch 2/2, synchronized upstream security boundary 11/11, and Envoy Phase-2 lifecycle 12/12. The ten affected CI contract methods passed 10/10, and the repaired CI workflow module passed 48/48, when the Framework test sources were overlaid on the actual pinned Parent Framework context. The first Parent core attempt itself failed and is not accepted as readiness evidence. Both inventory-binding and specialist-archive generator checks passed after the fixture changes. Full Framework `make lint` then passed with 771 unittest methods in 19 groups, plus its checked-in workflow, security-data-flow, catalog and documentation checks. A corrected Apache H2 component build and nine native TLS wire cases passed 9/9 with `tls_alpn=h2` against the Parent product source and the clean `0c863037` Framework snapshot. This does not qualify the still-pinned `0bf377f8` Parent suite. A successful Parent core rerun remains pending.
-
-The first remote CI run for Draft PR #305 found three compatibility exports in `focused_analysis_utils.py` recorded as new unused imports. The exports now use explicit module-attribute assignments, retaining the same function identities. The exact repository-wide Ruff `F821,F823` check passed, the unused-import baseline check passed with zero new imports, and all three exported identities passed a direct check. Inventory bindings and the generated specialist archive were refreshed and both generator checks passed. On repaired head `71c0f5f9`, all eight current-head CI workflows completed successfully: Python quality, OSV, secret scanning, Scorecard, common tests, CodeQL, lint, and SonarQube. The complete local fourteen-module CI contract against the candidate Framework recorded 354 tests: 332 passed, five declared skips, and 17 workflow-load errors caused by the Parent's still-old immutable Framework action pin. This local contract is not a full pass.
-
-In the separate second six-route candidate run, clean Framework revision `24b1af6e` and Parent product revision `506f8e06` produced Apache selected-core PASS 21/21. Other routes were still running or blocked at this report revision. This result is a candidate result and does not qualify the still-pinned `0bf377f8` Parent suite. The route-by-route account, builds, and test inventory are in [Parent Draft PR #564](https://github.com/Easton97-Jens/ModSecurity-conector/pull/564).
+The executed checks, test counts, failed attempts, and evidence boundaries are in the [Framework test report](../../testing/2026-12-15-framework-test-results.md).
 
 ## Security impact
 
@@ -67,13 +59,17 @@ No WAF security behavior was changed. The restored helper names alias the existi
 
 The new timeout bounds supervisor startup and first-byte release without bypassing a deny or delivering a request to the backend after a failed gate. The Envoy validator remains mode-aware and checks the sealed host configuration before accepting a single BUFFERED callback. CI fixture repairs preserve negative trust-boundary cases.
 
+The Traefik receipt validator remains closed to any other streaming case. It checks the fixed Phase-2 identity, bounded body-prefix digest, 403 deny confirmation, absence of an upstream response, event and connection integrity, and cleanup. The producer's streaming observation records backend contact and an unattested deny order; it is not a zero-backend-receipt or Hold acceptance proof.
+
+The NGINX Phase-2 correction changes an expected retained-byte count only. A real host rerun returned 403, kept the denied target off the backend, and verified cleanup; the validator still rejects a missing deny or extra backend delivery.
+
 ## Documentation and runtime evidence
 
 This Change Record has an equivalent German companion. The NGINX fixture establishes productive helper behavior only. The separate Apache candidate H2 host run supplies nine real TLS/ALPN and stream observations, but no current Parent-pin H2 result, no source-built-libcurl Phase-2 case, and no canonical six-route lifecycle acceptance.
 
 ## Checks not run
 
-The remote Framework CI is complete and green on current head `71c0f5f9`. The complete local Parent CI security contract and six-route core have not passed on the current Parent pin. The Parent assessment owns its separate build/runtime checks.
+The previous remote Framework report head `669127e3` passed 8/8 workflows. CI for the new Traefik validator commit is pending. The complete local Parent CI security contract and six-route core have not passed on the current Parent pin. The Parent assessment owns its separate build/runtime checks.
 
 ## Limitations and residual risk
 
@@ -81,4 +77,4 @@ The fixture models NGINX list layout with minimal types and does not prove that 
 
 ## Final diff and review status
 
-The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed at the recorded revisions, and all eight remote current-head workflows passed on `71c0f5f9`. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The lint, host, and CI status with revisions and scope boundaries is documented in the linked Framework test report. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.
