@@ -343,6 +343,11 @@ def use_direct_collection(repository: Path) -> None:
     source = path.read_text(encoding="utf-8")
     if LOCATION_HELPER_SIGNATURE not in source:
         return
+    if "header->hash == 0 || header == r->headers_out.server" in source:
+        start = source.index("        if (header->hash == 0 || header == r->headers_out.server")
+        _, end = function_bounds(source, "        if (header->hash == 0 || header == r->headers_out.server")
+        path.write_text(source[:start] + source[end:], encoding="utf-8")
+        source = path.read_text(encoding="utf-8")
     declarations = (LOCATION_COLLECTION_DECLARATIONS
                     if LOCATION_COLLECTION_DECLARATIONS in source
                     else LOCATION_COLLECTION_DECLARATIONS_COMBINED)
@@ -397,6 +402,203 @@ def ensure_header_limit_classification(repository: Path) -> Path:
     return path
 
 
+# Reviewed v1.0.5 synthetic fixture additions. Keep the existing Parent
+# fixture as the base so pre-existing Common checks still exercise real source.
+V105_HEADER_HELPERS = r"""
+static ngx_int_t
+ngx_http_modsecurity_forward_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_int_t rc = ngx_http_next_header_filter(r);
+    if (r->header_sent && rc != NGX_ERROR && !ctx->response_headers_forwarded) {
+        ctx->response_headers_forwarded = 1;
+        ctx->no_response_body = r->header_only ||
+            r->headers_out.status == NGX_HTTP_SWITCHING_PROTOCOLS;
+    }
+    return rc;
+}
+
+static ngx_uint_t
+ngx_http_modsecurity_is_compression_coding(u_char *start, size_t len)
+{
+    static const ngx_str_t codings[] = {
+        ngx_string("gzip"), ngx_string("x-gzip"), ngx_string("deflate"),
+        ngx_string("br"), ngx_string("zstd"), ngx_string("dcb"),
+        ngx_string("dcz"), ngx_string("pack200-gzip"), ngx_string("compress"),
+        ngx_string("x-compress"), ngx_null_string
+    };
+    for (const ngx_str_t *c = codings; c->len; ++c) {
+        if (len == c->len && ngx_strncasecmp(start, c->data, c->len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static ngx_uint_t
+ngx_http_modsecurity_contains_compression_coding(ngx_str_t value)
+{
+    u_char *pos = value.data;
+    const u_char *last = pos + value.len;
+    while (pos < last) {
+        while (pos < last && (*pos == ' ' || *pos == '\t' || *pos == ',')) {
+            ++pos;
+        }
+        u_char *start = pos;
+        while (pos < last && *pos != ' ' && *pos != '\t' && *pos != ',') {
+            ++pos;
+        }
+        if (ngx_http_modsecurity_is_compression_coding(start,
+                (size_t)(pos - start))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static const ngx_table_elt_t *
+ngx_http_modsecurity_response_encoding(const ngx_http_request_t *r)
+{
+    static u_char header_name[] = "Content-Encoding";
+    const ngx_list_part_t *part = &r->headers_out.headers.part;
+    ngx_table_elt_t *data = part->elts;
+    ngx_uint_t i = 0;
+    const ngx_table_elt_t *h;
+
+    while ((h = ngx_http_modsecurity_next_header(&part, &data, &i)) != NULL) {
+        if (h->hash == 0 || h->key.data == NULL || h->value.data == NULL ||
+            h->key.len != sizeof(header_name) - 1U ||
+            ngx_strncasecmp(h->key.data, header_name,
+                sizeof(header_name) - 1U) != 0) {
+            continue;
+        }
+        if (ngx_http_modsecurity_contains_compression_coding(h->value)) {
+            return h;
+        }
+    }
+    return NULL;
+}
+
+static void
+ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    if (ngx_http_modsecurity_response_encoding(r) == NULL) {
+        r->filter_need_in_memory = 1;
+        return;
+    }
+    ctx->response_body_encoded = 1;
+    if (!r->header_only && r->method != NGX_HTTP_HEAD &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED) {
+        ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+            "ModSecurity: response body not inspected due to Content-Encoding");
+    }
+}
+
+static ngx_int_t
+ngx_http_modsecurity_forward_subrequest_headers(ngx_http_request_t *r)
+{
+    if (ngx_http_modsecurity_get_module_ctx(r->main) != NULL) {
+        r->filter_need_in_memory = 1;
+    }
+    return ngx_http_next_header_filter(r);
+}
+"""
+V105_ENCODED_BUFFER = r"""
+    if (ctx->response_body_encoded) {
+        uintmax_t bytes = 0;
+        if (ngx_buf_in_memory(buffer)) {
+            if (buffer->pos == NULL || buffer->last == NULL ||
+                (uintptr_t)buffer->last < (uintptr_t)buffer->pos) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)((uintptr_t)buffer->last - (uintptr_t)buffer->pos);
+        } else if (buffer->in_file) {
+            if (buffer->file_pos < 0 || buffer->file_last < buffer->file_pos ||
+                (buffer->file_last > buffer->file_pos && buffer->file == NULL)) {
+                return NGX_ERROR;
+            }
+            bytes = (uintmax_t)buffer->file_last - (uintmax_t)buffer->file_pos;
+        }
+        if (bytes > SIZE_MAX) {
+            return NGX_ERROR;
+        }
+        ctx->response_body_bytes_seen = msconnector_transaction_counter_add(
+            ctx->response_body_bytes_seen, (size_t)bytes);
+        if (bytes > 0) {
+            ctx->response_body_seen = 1;
+            ctx->response_body_truncated = 1;
+        }
+        return NGX_OK;
+    }
+"""
+V105_ENCODED_COMPLETION = r"""
+    if (ctx->response_body_encoded) {
+        /* Encoded bodies are deliberately not passed to the Engine. Do not
+         * emit a normal phase4_completion event claiming body inspection. */
+        if (retained != 0U || ctx->response_body_bytes_inspected != 0U ||
+            ctx->response_body_append_calls != 0U ||
+            native_result != 1 || ctx->contract.last_completed_phase !=
+                MSCONNECTOR_PHASE_RESPONSE_BODY) {
+            (void)msconnector_transaction_contract_fail(&ctx->contract,
+                MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE, 0U);
+            return NGX_ERROR;
+        }
+        return NGX_OK;
+    }
+
+"""
+V105_HEADER_SKIP = """        if (header->hash == 0 || header == r->headers_out.server ||
+            header == r->headers_out.date ||
+            (header == r->headers_out.last_modified &&
+             r->headers_out.last_modified_time != -1)) {
+            continue;
+        }
+"""
+V105_REQUEST_METADATA = """    if (r->method_name.len == 0U || r->unparsed_uri.len == 0U ||
+        r->method_name.data == NULL || r->unparsed_uri.data == NULL) {
+        return NGX_HTTP_BAD_REQUEST;
+    }
+"""
+
+
+def use_v105_paths(repository: Path) -> None:
+    access = ensure_header_limit_classification(repository)
+    if V105_REQUEST_METADATA not in access.read_text(encoding="utf-8"):
+        replace_in_function(access, INITIALIZER_SIGNATURE, MAPPER_PROPAGATION,
+                            V105_REQUEST_METADATA + MAPPER_PROPAGATION)
+    use_location_collection(repository)
+    header = repository / HEADER_FILTER_SOURCE
+    body = repository / "connectors/nginx/src/ngx_http_modsecurity_body_filter.c"
+    if "ngx_http_modsecurity_prepare_response_encoding" in header.read_text(encoding="utf-8"):
+        return
+    header_sig = "ngx_int_t\nngx_http_modsecurity_header_filter(ngx_http_request_t *r)"
+    allow_sig = "static ngx_int_t\nngx_http_modsecurity_allow_response_headers"
+    release_sig = "ngx_int_t\nngx_http_modsecurity_release_response_headers"
+    insert_before_signature(header, allow_sig, V105_HEADER_HELPERS)
+    replace_in_function(header, header_sig, "    ctx = ngx_http_modsecurity_get_module_ctx(r);",
+        "    if (r != r->main) {\n        return ngx_http_modsecurity_forward_subrequest_headers(r);\n    }\n"
+        "    ctx = ngx_http_modsecurity_get_module_ctx(r);")
+    replace_in_function(header, header_sig, "    r->filter_need_in_memory = 1;",
+        "    ngx_http_modsecurity_prepare_response_encoding(r, ctx);\n    ngx_http_clear_accept_ranges(r);")
+    replace_in_function(header, COLLECTION_SIGNATURE, "        key = header->key;",
+        V105_HEADER_SKIP + "        key = header->key;")
+    replace_in_function(header, allow_sig, "if (r == r->main", "if (!ctx->response_body_encoded && r == r->main")
+    for signature in (allow_sig, release_sig):
+        replace_in_function(header, signature, "return ngx_http_next_header_filter(r);",
+                            "return ngx_http_modsecurity_forward_headers(r, ctx);")
+    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_append_response_body_buffer",
+        "    if (ngx_buf_in_memory(buffer)) {", V105_ENCODED_BUFFER + "    if (ngx_buf_in_memory(buffer)) {")
+    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_phase4_log_native_completion",
+        "    if (!ngx_http_modsecurity_phase4_counters_valid", V105_ENCODED_COMPLETION +
+        "    if (!ngx_http_modsecurity_phase4_counters_valid")
+    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain",
+        "            chain->buf->last_in_chain;", "            (r != r->main && chain->buf->last_in_chain);")
+    replace_in_function(body, "static ngx_int_t\nngx_http_modsecurity_discard_replaced_response_body",
+        "if (ctx->replacement_body_terminal_sent ||", "if (ctx->replacement_page_pending || ctx->replacement_body_terminal_sent ||")
+
+
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     """Exercise semantic contracts against isolated inactive-branch decoys."""
 
@@ -444,6 +646,32 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
         result = self._run_checker(mutate)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(f"FAIL: {message}", result.stdout.splitlines())
+
+    def test_v105_adoption_preserves_legacy_and_new_routes(self) -> None:
+        result = self._run_checker(use_v105_paths)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_v105_adoption_rejects_unsafe_new_paths(self) -> None:
+        header = "header_filter"
+        body = "body_filter"
+        cases = (
+            ("access", INITIALIZER_SIGNATURE, "return NGX_HTTP_BAD_REQUEST;", "return NGX_OK;", REQUEST_MAPPER_MESSAGE),
+            (header, "static ngx_int_t\nngx_http_modsecurity_forward_subrequest_headers", "r->filter_need_in_memory = 1;", "r->filter_need_in_memory = 0;", "NGINX header mapper validation retains its existing eligibility and ordering without a once gate"),
+            (header, COLLECTION_SIGNATURE, "header->hash == 0", "header->hash != 0", COLLECTION_TRAVERSAL_MESSAGE),
+            (header, "static const ngx_table_elt_t *\nngx_http_modsecurity_response_encoding", '"Content-Encoding"', '"X-Other"', BODY_LIMIT_CONTRACT_MESSAGE),
+            (header, "static ngx_int_t\nngx_http_modsecurity_forward_headers", "r->header_sent && rc != NGX_ERROR", "r->header_sent || rc != NGX_ERROR", "NGINX response-body filter retains only the direct prepared chain path"),
+            (body, "static ngx_int_t\nngx_http_modsecurity_append_response_body_buffer", "buffer->file_pos < 0", "0", BODY_LIMIT_CONTRACT_MESSAGE),
+            (body, "static ngx_int_t\nngx_http_modsecurity_phase4_log_native_completion", "ctx->response_body_bytes_inspected != 0U", "0", BODY_LIMIT_CONTRACT_MESSAGE),
+            (body, "static ngx_int_t\nngx_http_modsecurity_process_response_body_chain", "(r != r->main && chain->buf->last_in_chain)", "chain->buf->last_in_chain", "NGINX response-body filter retains only the direct prepared chain path"),
+            (body, "static ngx_int_t\nngx_http_modsecurity_discard_replaced_response_body", "ctx->replacement_page_pending ||", "", "NGINX response-body filter retains only the direct prepared chain path"),
+        )
+        for leaf, signature, old, new, message in cases:
+            with self.subTest(leaf=leaf, mutation=old):
+                def mutate(repository, leaf=leaf, signature=signature, old=old, new=new):
+                    use_v105_paths(repository)
+                    replace_in_function(repository / f"connectors/nginx/src/ngx_http_modsecurity_{leaf}.c",
+                                        signature, old, new)
+                self._assert_rejected(mutate, message)
 
     def test_current_helper_aware_contract_is_accepted(self) -> None:
         result = self._run_checker()
@@ -518,12 +746,14 @@ class NginxCommonAdoptionCheckerTests(unittest.TestCase):
                 signature, current, replacement,
             )
 
-        for equivalent in (mode, gate + mode):
+        v105 = "!ctx->response_body_encoded" in source_text[start:end]
+        equivalents = (gate + mode,) if v105 else (mode, gate + mode)
+        for equivalent in equivalents:
             with self.subTest(equivalent=equivalent):
                 result = self._run_checker(lambda repo: mutate(repo, equivalent))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-        for invalid in (
+        for invalid in ((mode,) if v105 else ()) + (
             gate.removeprefix("!") + mode,
             gate.replace("&&", "||") + mode,
             gate + "1",
@@ -593,8 +823,16 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
         }
     }
 """, "", 1)
+            if "if (ctx->response_body_encoded)" in text:
+                for name in ("append_response_body_buffer", "phase4_log_native_completion"):
+                    start, end = function_bounds(text, "static ngx_int_t\nngx_http_modsecurity_" + name)
+                    function_text = text[start:end]
+                    guard_start, guard_end = function_bounds(function_text, "    if (ctx->response_body_encoded)")
+                    text = text[:start] + function_text[:guard_start] + function_text[guard_end:] + text[end:]
             body.write_text(text, encoding="utf-8")
             text = header.read_text(encoding="utf-8")
+            text = text.replace("    ngx_http_modsecurity_prepare_response_encoding(r, ctx);", "    r->filter_need_in_memory = 1;")
+            text = text.replace("    ngx_http_clear_accept_ranges(r);", "")
             for signature in ("static ngx_int_t\nngx_http_modsecurity_allow_response_headers", "ngx_int_t\nngx_http_modsecurity_release_response_headers"):
                 text = rewrite(text, signature)
             text = text.replace("return ngx_http_modsecurity_allow_response_headers(r, ctx);", "return ngx_http_next_header_filter(r);")
