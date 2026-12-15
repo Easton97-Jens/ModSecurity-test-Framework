@@ -4,16 +4,55 @@
 
 ## Identität
 
-Framework-Basis: `adafdf0c`. Lokales Datum: 2026-12-15.
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261215-reviewed-handoff-fixtures |
+| Framework base | `adafdf0c` |
 
-## Motivation und Akzeptanz
+## Motivation und Problemstellung
 
-Framework #299 änderte die geprüften Releases. Die migrierten Tests für Compiler-Anleitungen und Kandidatenprüfung erwarteten noch libModSecurity 3.0.17 und NGINX 1.31.8. Geprüft wird die zugehörige Parent-Übernahme von libModSecurity 3.0.18 und NGINX 1.31.11. Synthetische Git-Fixtures und bewusst alte Eingaben bleiben davon getrennt.
+Framework #299 aktualisierte die geprüften Releases; zwei migrierte Tests erwarteten noch die Vorgängerversionen.
 
-## Änderungen und Prüfungen
+## Betroffene Komponenten und Sicherheitsgrenzen
 
-Zwei framework-eigene Tests aktualisiert, Quellbindungen und Testarchiv neu erzeugt. Beide Generatorprüfungen waren erfolgreich. 62 Tests bestanden gegen die lokal vorbereitete passende Parent-Übernahme. Kein echter Host, keine veröffentlichte Parent-CI und keine Änderung am geschützten Broker.
+Framework-eigene Testdaten, generierte Quellbindungen und Testarchiv. Keine Änderung an Produkt oder Berechtigungen.
 
-## Abhängigkeit für die Übernahme
+## Akzeptanzkriterien
 
-Der Connector benötigt eine getrennt geprüfte, atomare NGINX-Übernahme mit dem gemergten Framework-Stand. Dieser PR ändert keinen Connector-Ref, keine Prüfungen, Runner-Berechtigungen, Laufzeitquellen oder Abhängigkeitsauswahl.
+Die Testdaten entsprechen NGINX 1.31.11 und libModSecurity 3.0.18. Bewusst alte und synthetische Eingaben bleiben erhalten.
+
+## Untersuchte Alternativen
+
+Prüfungen nicht überspringen, geschützten Broker nicht ändern.
+
+## Implementierungsentscheidung
+
+Geprüfte Positivbeispiele aktualisieren und ihre Quellbindungen und das Archiv neu erzeugen.
+
+## Geänderte Dateien und Tests
+
+Tests für Compiler-Anleitungen und Kandidatenprüfung sowie generiertes Inventar und Archiv.
+
+## Befehle und Ergebnisse
+
+Beide Generatorprüfungen und 62 gezielte Tests bestanden gegen die lokal vorbereitete passende Connector-Übernahme.
+
+## Sicherheitsauswirkung
+
+Keine Prüfung, Herkunftsvorgabe oder Berechtigung gelockert.
+
+## Dokumentation und Runtime-Evidenz
+
+Dieses Dokument belegt die Konsistenz der Tests, nicht die Einsatzreife.
+
+## Nicht ausgeführte Prüfungen
+
+Kein echter Hostlauf und keine veröffentlichte Connector-CI ausgeführt.
+
+## Einschränkungen und Restrisiko
+
+Der Connector benötigt eine getrennt geprüfte Übernahme mit dem gemergten Framework-Stand.
+
+## Finaler Diff- und Review-Status
+
+Entwurf; kein Merge und kein Neustart des Updaters.
