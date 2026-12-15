@@ -9,7 +9,7 @@
 | Change ID | CR-20261215-nginx-header-iterator-behavior |
 | UTC date | 2026-12-15 |
 | Framework base revision | `0bf377f873acc405d290f980dbb99421777a33d5` |
-| Issue or pull request | Framework Draft PR #305 supporting Parent PR #564 |
+| Issue or pull request | Framework PR #305 supporting Parent PR #564 |
 
 ## Motivation and problem statement
 
@@ -81,4 +81,4 @@ The fixture models NGINX list layout with minimal types and does not prove that 
 
 ## Final diff and review status
 
-The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. Draft PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed at the recorded revisions, and all eight remote current-head workflows passed on `71c0f5f9`. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The full local lint and nine Apache H2 wire cases passed at the recorded revisions, and all eight remote current-head workflows passed on `71c0f5f9`. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.

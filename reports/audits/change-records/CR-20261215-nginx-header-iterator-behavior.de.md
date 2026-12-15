@@ -9,7 +9,7 @@
 | Change-ID | CR-20261215-nginx-header-iterator-behavior |
 | UTC-Datum | 2026-12-15 |
 | Framework-Basisrevision | `0bf377f873acc405d290f980dbb99421777a33d5` |
-| Issue oder Pull Request | Framework-Draft-PR #305 für Parent-PR #564 |
+| Issue oder Pull Request | Framework-PR #305 für Parent-PR #564 |
 
 ## Motivation und Problemstellung
 
@@ -81,4 +81,4 @@ Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nic
 
 ## Finaler Diff- und Review-Status
 
-Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag als `0c863037`; der Lifecycle-/CI-Fixture-Satz als `24b1af6e`; die Kompatibilitätsexport-Reparatur als `71c0f5f9`. Draft-PR #305 ist veröffentlicht. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der vollständige lokale Lint und neun Apache-H2-Wire-Fälle bestanden auf den dokumentierten Revisionen; alle acht entfernten CI-Workflows bestanden auf `71c0f5f9`. Die Parent-Integration braucht weiterhin den vorgesehenen Submodule-Update-Workflow und einen erfolgreichen Sechs-Routen-Kern. Kein Framework-Merge durchgeführt.
+Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag als `0c863037`; der Lifecycle-/CI-Fixture-Satz als `24b1af6e`; die Kompatibilitätsexport-Reparatur als `71c0f5f9`. PR #305 ist veröffentlicht. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der vollständige lokale Lint und neun Apache-H2-Wire-Fälle bestanden auf den dokumentierten Revisionen; alle acht entfernten CI-Workflows bestanden auf `71c0f5f9`. Die Parent-Integration braucht weiterhin den vorgesehenen Submodule-Update-Workflow und einen erfolgreichen Sechs-Routen-Kern. Kein Framework-Merge durchgeführt.
