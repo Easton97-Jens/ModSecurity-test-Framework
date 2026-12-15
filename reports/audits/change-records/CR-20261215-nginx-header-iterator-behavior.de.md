@@ -47,6 +47,7 @@ Die extrahierte Funktion wird mit minimalen Listen-/Headertypen unter C17 und `-
 - `connector_suite/modsecurity_connector_tests/test_collect_no_crs_source_helpers.py`: Traefik-Hostruntime-Feldmengen aus ihrem aktuellen Eigentümermodul lesen, nachdem ein veralteter Collector-Alias den breiten Modullauf störte.
 - `connector_suite/modsecurity_connector_ci/checks/analysis/sonar-native-security/build-target.py`: den geprüften Stock-lighttpd-Producerhash nach Parent #563 aktualisieren und die Runtime-Objekte wie der Produkt-Shellglob alphabetisch linken; Hash-Gate und Binärvergleich bleiben erhalten.
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-p2-limit-cases.py` und `tests/runners/nginx_native_limit_evidence.py`: den tatsächlich begrenzten 16-Byte-Engine-Präfix für eine abgewiesene Anfrage mit 17 Bytes bei Limit 16 akzeptieren; HTTP 403, Backend-Ausschluss, Native-Events und Cleanup bleiben Pflicht.
+- `connector_suite/modsecurity_connector_ci/runtime/lifecycle/chat07_closure.py` und `tests/no_crs/test_chat07_closure.py`: beim Cleanup-Replay nur eigentümerprivate Unix-Sockets mit Modus `0600`/`0700` akzeptieren und den inzwischen gültigen NGINX-plus-Envoy-Katalogvertrag für `unsafe_event_path` ohne Traefik-Aufruf wiedergeben. Echte Socket- und 18-Zeilen-Admission-Tests decken beide Änderungen ab.
 - Dieses EN/DE-Change-Record-Paar und der getrennte EN/DE-Testbericht unter `reports/testing/`.
 
 ## Befehle und Ergebnisse
@@ -63,13 +64,15 @@ Der Traefik-Receipt-Validator bleibt für alle anderen Streaming-Fälle geschlos
 
 Die NGINX-Phase-2-Korrektur ändert nur die erwartete Anzahl gespeicherter Bytes. Ein echter Host-Nachlauf antwortete mit 403, hielt die gesperrte Zielanfrage vom Backend fern und bestätigte das Cleanup; der Validator weist einen fehlenden Deny oder zusätzliche Backendzustellung weiter zurück.
 
+Die Traefik-Cleanup-Reparatur weist Gruppen- und Fremdzugriff auf den Socket weiter zurück; der gespeicherte echte Quellbeleg und ein sauberer Hostlauf bestanden die finale Validierung. Die Katalogadmission prüft weiter den genauen eingecheckten Fall und Konfigurationsvertrag, verbietet einen Traefik-Aufruf und kann keine Host-Capability hochstufen. Das fokussierte H1-PASS des Framework-Kandidaten zertifiziert weder den Parent-Kern aller sechs Routen noch den fehlenden Chunked-Hold-Receipt.
+
 ## Dokumentation und Runtime-Evidenz
 
 Dieser Change Record hat eine gleichwertige englische Begleitdatei. Die NGINX-Fixture belegt ausschließlich das Verhalten des produktiven Helfers. Der getrennte Apache-H2-Kandidatenlauf liefert neun echte TLS-/ALPN- und Stream-Beobachtungen, jedoch kein H2-Ergebnis des aktuellen Parent-Pins, keinen Phase-2-Fall mit quellgebautem libcurl und keine kanonische Sechs-Routen-Lifecycle-Akzeptanz.
 
 ## Nicht ausgeführte Prüfungen
 
-Der vorherige entfernte Framework-Berichtshead `669127e3` bestand 8/8 Workflows. Die CI für den neuen Traefik-Validator-Commit steht noch aus. Der vollständige lokale Parent-CI-Sicherheitsvertrag und Sechs-Routen-Kernlauf bestanden auf dem aktuellen Parent-Pin noch nicht. Die Parent-Bestandsaufnahme besitzt ihre getrennten Build-/Runtime-Prüfungen.
+Der saubere Framework-Head `cfccc7f5` und der reparierte Head `ca8026c6` bestanden jeweils alle 8/8 entfernten CI-Workflows; Einzelheiten zum aktuellen Head stehen im verlinkten Framework-Testbericht. Der vollständige lokale Parent-CI-Sicherheitsvertrag und Sechs-Routen-Kernlauf bestanden auf dem aktuellen Parent-Pin noch nicht. Die Parent-Bestandsaufnahme besitzt ihre getrennten Build-/Runtime-Prüfungen.
 
 ## Einschränkungen und Restrisiko
 
@@ -77,4 +80,4 @@ Die Fixture bildet das NGINX-Listenlayout mit minimalen Typen ab und beweist nic
 
 ## Finaler Diff- und Review-Status
 
-Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag als `0c863037`; der Lifecycle-/CI-Fixture-Satz als `24b1af6e`; die Kompatibilitätsexport-Reparatur als `71c0f5f9`. PR #305 ist veröffentlicht. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der Lint-, Host- und CI-Stand ist im verlinkten Framework-Testbericht mit Revisionen und Geltungsgrenzen dokumentiert. Die Parent-Integration braucht weiterhin den vorgesehenen Submodule-Update-Workflow und einen erfolgreichen Sechs-Routen-Kern. Kein Framework-Merge durchgeführt.
+Der erste Framework-Reparatursatz wurde als `bc3ca294` committet; Apache-Adapter und kompakter Readiness-Vertrag als `0c863037`; der Lifecycle-/CI-Fixture-Satz als `24b1af6e`; die Kompatibilitätsexport-Reparatur als `71c0f5f9`. Spätere Reparaturen landeten als `cfccc7f5` und `ca8026c6`. PR #305 ist veröffentlicht. Geänderte Quellen, Tests, EN/DE-Change-Record und generiertes Archiv bestanden explizite Secrets-Scans des Hauptagenten. Der Lint-, Host- und CI-Stand ist im verlinkten Framework-Testbericht mit Revisionen und Geltungsgrenzen dokumentiert. Die Parent-Integration braucht weiterhin den vorgesehenen Submodule-Update-Workflow und einen erfolgreichen Sechs-Routen-Kern. Kein Framework-Merge durchgeführt.

@@ -47,6 +47,7 @@ Compile the extracted function with minimal list/header types under C17 and `-Wa
 - `connector_suite/modsecurity_connector_tests/test_collect_no_crs_source_helpers.py`: read the Traefik hostruntime field sets from their current owner module after a stale collector alias failed the broad module run.
 - `connector_suite/modsecurity_connector_ci/checks/analysis/sonar-native-security/build-target.py`: update the reviewed stock lighttpd producer hash after Parent #563 and link runtime objects in the product shell glob's lexical order; retain the hash gate and binary comparison.
 - `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-p2-limit-cases.py` and `tests/runners/nginx_native_limit_evidence.py`: accept the real bounded 16-byte engine prefix for a rejected 17-byte request at limit 16, while retaining HTTP 403, backend exclusion, native-event, and cleanup checks.
+- `connector_suite/modsecurity_connector_ci/runtime/lifecycle/chat07_closure.py` and `tests/no_crs/test_chat07_closure.py`: accept only owner-private `0600`/`0700` native Unix sockets during cleanup replay, and replay the now-valid NGINX plus Envoy catalog invocation for `unsafe_event_path` without a Traefik invocation. Real-socket and 18-row admission tests cover both changes.
 - This EN/DE Change Record pair and the separate EN/DE test report under `reports/testing/`.
 
 ## Commands and results
@@ -63,13 +64,15 @@ The Traefik receipt validator remains closed to any other streaming case. It che
 
 The NGINX Phase-2 correction changes an expected retained-byte count only. A real host rerun returned 403, kept the denied target off the backend, and verified cleanup; the validator still rejects a missing deny or extra backend delivery.
 
+The Traefik cleanup repair keeps group and other socket access rejected; the retained real source and a clean host run passed final validation. The catalog admission still validates the exact checked-in case and configuration contract, prohibits a Traefik invocation, and cannot promote host capability. The Framework candidate's focused H1 PASS does not certify the six-route Parent core or the missing chunked Hold receipt.
+
 ## Documentation and runtime evidence
 
 This Change Record has an equivalent German companion. The NGINX fixture establishes productive helper behavior only. The separate Apache candidate H2 host run supplies nine real TLS/ALPN and stream observations, but no current Parent-pin H2 result, no source-built-libcurl Phase-2 case, and no canonical six-route lifecycle acceptance.
 
 ## Checks not run
 
-The previous remote Framework report head `669127e3` passed 8/8 workflows. CI for the new Traefik validator commit is pending. The complete local Parent CI security contract and six-route core have not passed on the current Parent pin. The Parent assessment owns its separate build/runtime checks.
+The clean Framework head `cfccc7f5` and the repaired head `ca8026c6` each passed all 8/8 remote CI workflows; current-head details are recorded in the linked Framework test report. The complete local Parent CI security contract and six-route core have not passed on the current Parent pin. The Parent assessment owns its separate build/runtime checks.
 
 ## Limitations and residual risk
 
@@ -77,4 +80,4 @@ The fixture models NGINX list layout with minimal types and does not prove that 
 
 ## Final diff and review status
 
-The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The lint, host, and CI status with revisions and scope boundaries is documented in the linked Framework test report. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.
+The first Framework repair set was committed as `bc3ca294`; the Apache adapter and compact-readiness contract as `0c863037`; the lifecycle/CI fixture set as `24b1af6e`; the compatibility export repair as `71c0f5f9`. Later repairs landed as `cfccc7f5` and `ca8026c6`. PR #305 is published. Edited sources, tests, EN/DE Change Record, and generated archive received explicit main-agent Secrets scans. The lint, host, and CI status with revisions and scope boundaries is documented in the linked Framework test report. Parent integration still requires the dedicated submodule-update workflow and a successful six-route core. No Framework merge was performed.
