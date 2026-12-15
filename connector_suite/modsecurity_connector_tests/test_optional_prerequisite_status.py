@@ -21,7 +21,7 @@ from modsecurity_connector_tests.framework_test_trust import trusted_framework_r
 
 ROOT = connector_root()
 STATUS_RUNNER = source_path('ci/tools/run-check-status.py', root=ROOT)
-MAKEFILE = source_path('Makefile', root=ROOT)
+FRAMEWORK_MAKEFILE = Path(__file__).resolve().parents[1] / "connector.mk"
 MAKE = shutil.which("make")
 SYNTHETIC_CHECK = "synthetic_apache_dependent_check"
 
@@ -55,6 +55,9 @@ class OptionalPrerequisiteStatusTests(unittest.TestCase):
     def make_fixture(self, temporary: Path, apxs_present: bool) -> tuple[Path, dict[str, str]]:
         bin_dir = temporary / "bin"
         bin_dir.mkdir()
+        git_binary = shutil.which("git")
+        self.assertIsNotNone(git_binary, "Git is required for the source-bound status runner")
+        (bin_dir / "git").symlink_to(git_binary)
         if apxs_present:
             include_dir = temporary / "apache-include"
             include_dir.mkdir()
@@ -198,7 +201,12 @@ class OptionalPrerequisiteStatusTests(unittest.TestCase):
             _, environment = self.make_fixture(temporary, apxs_present=True)
             dependent = temporary / "dependent-pass"
             write_executable(dependent, "#!/bin/sh\nexit 0\n")
-            environment["PATH"] = ""
+            git_only = temporary / "git-only"
+            git_only.mkdir()
+            git_binary = shutil.which("git")
+            self.assertIsNotNone(git_binary)
+            (git_only / "git").symlink_to(git_binary)
+            environment["PATH"] = str(git_only)
             environment.pop("APXS_BIN", None)
             environment.pop("APXS", None)
             environment["CI_APXS_BIN_CANDIDATES"] = str(temporary / "bin" / "apxs")
@@ -411,7 +419,7 @@ class OptionalPrerequisiteStatusTests(unittest.TestCase):
         self.assertEqual(record["status_source"], "parent_preflight")
 
     @unittest.skipIf(MAKE is None, "GNU Make is required by the repository")
-    def test_lint_target_rejects_an_unclassified_framework_block(self) -> None:
+    def test_lint_target_rejects_missing_framework_before_status_writer(self) -> None:
         with temporary_directory() as temporary_name:
             temporary = Path(temporary_name)
             build_root = temporary / "build"
@@ -448,15 +456,11 @@ class OptionalPrerequisiteStatusTests(unittest.TestCase):
                 text=True,
                 env=isolated_make_environment(environment),
             )
-            record = json.loads(status_file.read_text(encoding="utf-8"))
+            status_written = status_file.exists()
 
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("missing framework common.sh", result.stderr)
-        self.assertEqual(record["status"], "blocked")
-        self.assertEqual(record["reason"], "unclassified direct blocked exit code 77")
-        self.assertEqual(record["workflow_exit_code"], 77)
-        self.assertFalse(record["allowed_by_contract"])
-        self.assertEqual(record["status_source"], "child_exit_code")
+        self.assertIn("pinned Framework connector suite is missing", result.stderr)
+        self.assertFalse(status_written)
 
     def test_unknown_exit_code_remains_a_failure(self) -> None:
         with temporary_directory() as temporary_name:
@@ -702,8 +706,8 @@ class OptionalPrerequisiteStatusTests(unittest.TestCase):
         self.assertEqual(anchored_record["status"], "passed")
 
     @unittest.skipIf(MAKE is None, "GNU Make is required by the repository")
-    def test_lint_target_uses_parent_apache_development_preflight(self) -> None:
-        makefile = MAKEFILE.read_text(encoding="utf-8")
+    def test_lint_target_uses_framework_apache_development_preflight(self) -> None:
+        makefile = FRAMEWORK_MAKEFILE.read_text(encoding="utf-8")
         target = makefile.split("check-apache-request-transaction-cleanup-lint:\n", 1)[1].split(
             "\n\n", 1
         )[0]

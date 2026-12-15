@@ -201,7 +201,7 @@ class ControlReviewTests(unittest.TestCase):
         with patch.object(tempfile, 'tempdir', str(self.root)):
             fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        fixture.bind()
+        fixture._bind()
         candidate = {'unsigned': True, 'run_scoped_case_id': fixture.case, 'leg_id': 'apache-native',
             'execution_kind': 'host_pre_native_rejection', 'control_scope': 'host_pre_native_rejection',
             'original_selected_requirement': fixture.row['selected_requirement'],

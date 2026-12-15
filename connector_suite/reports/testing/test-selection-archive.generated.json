@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "5178f7e2ff002afda3788fee57d21da8bf421e91bf5ff6cb5c131e6e4e14a58a",
+  "inventory_sha256": "8c19c39acad9664ee2bd9c7d664c11e39b5d664ddb4ab33c6d2725a46d34918f",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9754,
+  "on_demand_definition_count": 9758,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -4037,7 +4037,7 @@
         "modsecurity_connector_tests.test_apache_i12_control_review.ControlReviewTests.test_plain_source_confirmed_oracle_review_still_uses_shared_contract"
       ],
       "source": "tests/test_apache_i12_control_review.py",
-      "source_sha256": "7a12a28dcb2ad92fb52f1b5421734039900055afd686ffed184a01cd14438aa9"
+      "source_sha256": "f279ba3cf5ceda2c9cba581446992c6c0fbbe9f2e37ddb06a11ff9a20d3b3bc4"
     },
     {
       "contains_selected_definitions": [],
@@ -4349,7 +4349,7 @@
         "modsecurity_connector_tests.test_apache_i12_package.PackagingTest.test_lifecycle_role_set_remains_exact"
       ],
       "source": "tests/test_apache_i12_package.py",
-      "source_sha256": "34306b5bba278cc7efa581f33b80129a5588a5be58fefbdc26725eae17551eff"
+      "source_sha256": "0f32756876e279a83c03b3c5474c683c93c398dfdfd6e9ee2716a90372ae507e"
     },
     {
       "contains_selected_definitions": [],
@@ -5818,7 +5818,7 @@
         "modsecurity_connector_tests.test_focused_analysis_utils.FocusedAnalysisUtilsTest.test_dynamic_module_loading_rejects_external_source_and_leaves_no_alias"
       ],
       "source": "tests/test_focused_analysis_utils.py",
-      "source_sha256": "c906d3aa05447b5efc3ebaad4a826007738cd0d70b59322505bf3c8b8e7e09ce"
+      "source_sha256": "f80f833e37aa16f3431ee3ac44000d38f5e27a976b6a9d7c6a738d268ad2abdb"
     },
     {
       "contains_selected_definitions": [],
@@ -9387,11 +9387,15 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_nginx_header_iteration_contract.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_request_and_response_paths_share_chained_list_iterator",
-        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_iterator_advances_index_before_chained_parts"
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_empty_list_is_exhausted",
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_single_part_preserves_header_order",
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_chained_parts_preserve_header_order",
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_empty_leading_middle_and_trailing_parts_are_skipped",
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_duplicate_names_remain_distinct_headers",
+        "modsecurity_connector_tests.test_nginx_header_iteration_contract.NginxHeaderIterationContractTest.test_consumed_part_advances_and_exhaustion_stays_stable"
       ],
       "source": "tests/test_nginx_header_iteration_contract.py",
-      "source_sha256": "caf91e81fd4dbde51497e5a72a3c592d96f7631ef756c6505072851d2a4a67b2"
+      "source_sha256": "956805487ad8b3825d9b436b932cdda4a62c3439c2b761d433de945fc843770f"
     },
     {
       "contains_selected_definitions": [],
@@ -10582,7 +10586,7 @@
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_child_stderr_marker_cannot_authorize_an_allowed_block",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_child_stdout_marker_cannot_authorize_an_allowed_block",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_recursive_make_keeps_the_persisted_blocked_classification",
-        "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_lint_target_rejects_an_unclassified_framework_block",
+        "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_lint_target_rejects_missing_framework_before_status_writer",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_unknown_exit_code_remains_a_failure",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_other_common_check_is_not_skipped_after_optional_block",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_other_connector_check_is_not_skipped_after_optional_block",
@@ -10591,10 +10595,10 @@
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_status_writer_rejects_symlinked_root_and_status_file",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_status_writer_has_no_arbitrary_status_file_or_check_path_interface",
         "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_status_writer_keeps_its_open_directory_after_child_path_swap",
-        "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_lint_target_uses_parent_apache_development_preflight"
+        "modsecurity_connector_tests.test_optional_prerequisite_status.OptionalPrerequisiteStatusTests.test_lint_target_uses_framework_apache_development_preflight"
       ],
       "source": "tests/test_optional_prerequisite_status.py",
-      "source_sha256": "c0a76c56b77739ea695c49e3cbe51feee5bc68694593d93821f7ab9c208894a5"
+      "source_sha256": "a652a6e75f386ef54ebbe29db828a990fd5c6161a7253645a10368e91b7609a6"
     },
     {
       "contains_selected_definitions": [],
@@ -11246,7 +11250,7 @@
         "modsecurity_connector_tests.test_report_presentation_literals.ReportPresentationLiteralsTest.test_nginx_manifest_module_path_is_bound_without_resolving_raw_value"
       ],
       "source": "tests/test_report_presentation_literals.py",
-      "source_sha256": "c6492f4a3f3c6fb8596a8b8cf0020452b94b90dadfd232e500c9fae1a78a8569"
+      "source_sha256": "ed46be03fc49d1d4a9c4dd831b0f19e9fa20d2b77f5b334b104c1f3dcf1fbd33"
     },
     {
       "contains_selected_definitions": [],

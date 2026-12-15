@@ -74,7 +74,6 @@ REPORT_LIFECYCLE_UTILITIES = (
     "render_connector_work_queue_markdown",
     "regenerate_phase_work_queue",
     "run_report_generator",
-    "write_generated_report_pair",
 )
 GENERATED_AT = "2026-07-29T00:00:00Z"
 NOLOG_REPORT_NAME = "nolog_audit_evidence"
@@ -99,7 +98,7 @@ class FocusedAnalysisUtilsTest(unittest.TestCase):
             BODY_PROCESSOR: BODY_PROCESSOR_UTILITIES,
             RULE_CHAIN: (*REPORT_LOG_UTILITIES, "upsert_marked_section"),
             NO_MRTS_NOMATCH: (*LIST_UTILITIES, "upsert_marked_section"),
-            INTERVENTION_BLOCKING: REPORT_LOG_UTILITIES,
+            INTERVENTION_BLOCKING: tuple(name for name in REPORT_LOG_UTILITIES if name != "write_json"),
             PHASE4_HARD_ABORT: SECTION_UPSERT_UTILITIES,
             REMAINING_FAILURE: ("utc_now", "read_json", "read_text", "upsert_marked_section"),
             FINAL_CONSISTENCY: ("utc_now", "read_json", "write_json", "run_report_generator"),
@@ -792,7 +791,7 @@ class FocusedAnalysisUtilsTest(unittest.TestCase):
 
     def test_dynamic_module_loading_keeps_the_module_registration_contract(self) -> None:
         module_name = "focused_analysis_utils_dynamic_module"
-        script_path = source_path("ci/lib/case_metadata_utils.py", root=ROOT)
+        script_path = source_path("ci/lib/verified_run_id.py", root=ROOT)
         module = UTILS.import_script(script_path, module_name)
 
         self.assertEqual(Path(module.__file__).resolve(), script_path.resolve())
