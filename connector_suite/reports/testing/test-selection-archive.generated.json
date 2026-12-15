@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "151d06629b472b00016bdba6b4ca7022adc17d2883aad8cd8203dae489654f12",
+  "inventory_sha256": "63baef7cb8c5f84155f2baf09f9a2d16aef81f81a5f42fbb7efd510db59f5473",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -5246,7 +5246,7 @@
         "modsecurity_connector_tests.test_compiler_guides.CompilerGuideGenerationTest.test_guides_use_safe_defaults_and_state_required_boundaries"
       ],
       "source": "tests/test_compiler_guides.py",
-      "source_sha256": "708c4b69b7fabf22cd14178260b936982578fb186672cb56c3149e0a66413d7d"
+      "source_sha256": "03d3e465ef79c1bc5f98e352cb4b3a1b6d6ee5b399c6c35cdde1cc9bbd8b8276"
     },
     {
       "contains_selected_definitions": [],
@@ -13674,7 +13674,7 @@
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_missing_selected_action_blob_is_rejected"
       ],
       "source": "tests/test_verify_framework_candidate_contract.py",
-      "source_sha256": "07c61257d76da4da205a0fe4b9d5a0863da348d8cbcecc27a662802cac2bcf51"
+      "source_sha256": "4acb730e0e7ffd640b145ac3717d53342dacea31fc81eb698dcd1342db582465"
     },
     {
       "contains_selected_definitions": [],
@@ -14059,7 +14059,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_component_sbom.ComponentSbomTests.test_cli_determinism_revisions_duplicates_dirty_state_and_no_overwrite"
       ],
       "source": "framework/tests/ci_security/test_component_sbom.py",
-      "source_sha256": "f5ec575c190855233bdc98c3b947544a208ede0b30bc004d307dad835c8c318d"
+      "source_sha256": "5de069d3007449515faa8443b30f7185faeb815ef4241cf0c600c0300856fd71"
     },
     {
       "contains_selected_definitions": [],
@@ -16368,7 +16368,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_httpd_source_recovery.CurrentHttpdReleaseContractTests.test_current_production_cli_rejects_mutated_release_tuples_before_cache_io"
       ],
       "source": "framework/tests/security_regression/test_httpd_source_recovery.py",
-      "source_sha256": "3b43f5887a028db528835f3f47ca101c0668026767d1852cdb31499ce0e40911"
+      "source_sha256": "7a69a9e40820f9539cd5100c4734f803f00ca62ba41c53fde4b2ba282a364b71"
     },
     {
       "contains_selected_definitions": [],
@@ -16604,7 +16604,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_nginx_archive_digest.NginxArchiveDigestRegressionTests.test_explicit_nginx_build_owner_root_must_be_an_absolute_safe_path"
       ],
       "source": "framework/tests/security_regression/test_nginx_archive_digest.py",
-      "source_sha256": "d24565cf7f8a9c6a2daedf6b1f43df17a03491935aeaa9f260285ab7c04157ed"
+      "source_sha256": "a4dceba05c75baab737245629beb868db4b65892673a1ba6d1960a7088d62e8c"
     },
     {
       "contains_selected_definitions": [],
@@ -16818,7 +16818,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_runtime_component_sync.RuntimeComponentSyncTests.test_missing_manifest_component_reports_coverage_error"
       ],
       "source": "framework/tests/security_regression/test_runtime_component_sync.py",
-      "source_sha256": "c8e0870ea39cbd4ca055729f4b7bd85739e8f8d34061448330ee87aa22e9f1e0"
+      "source_sha256": "3d7db72862492bd8da01277f877f9d9a9f2b7d24ddaf30b84cc9f35e3e1f19f7"
     },
     {
       "contains_selected_definitions": [],

@@ -55,10 +55,10 @@ MODSECURITY_V3_RELEASE_TAG="v3.0.16"
 CANDIDATE_COMMON = GENERIC_SOURCE_COMMON + """\
 NGINX_SOURCE_MODE="github-release"
 NGINX_SOURCE_REPO_URL="https://github.com/nginx/nginx"
-NGINX_RELEASE_TAG="release-1.31.8"
+NGINX_RELEASE_TAG="release-1.31.11"
 NGINX_SOURCE_GIT_REF="$NGINX_RELEASE_TAG"
 NGINX_RELEASE_ASSET_NAME="nginx-${NGINX_RELEASE_TAG#release-}.tar.gz"
-NGINX_SHA256="0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1"
+NGINX_SHA256="70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e"
 OPENSSL_SHA256="736b467530f916737b7031310ccb21d8218c6229e61e8e160cd1d3458cd543a8"
 CI_SECURITY_TOOL_OSV_SCANNER_COMMIT="e840a6e8adb14b7777c78e26cfbf6e2abc1d1fc6"
 CI_SECURITY_TOOL_RUFF_COMMIT="62914c4b9b79a9e5004374a9c482ad2ed69290e1"
@@ -123,13 +123,13 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
         self.assertEqual(before, self.parent_bytes())
         self.assertEqual(
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["release_tag"],
-            "release-1.31.8",
+            "release-1.31.11",
         )
 
     def test_current_parent_contract_matches_the_candidate_without_writing(self) -> None:
         before = self.parent_bytes()
         values = VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)
-        self.assertEqual(values["release_tag"], "release-1.31.8")
+        self.assertEqual(values["release_tag"], "release-1.31.11")
         self.assertEqual(before, self.parent_bytes())
         protected_workflow = (
             self.root / "modules/ModSecurity-test-Framework/connector_suite/workflows/nginx-root-broker.historical.yml"
@@ -147,14 +147,14 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
         self.common.write_bytes(framework_common.read_bytes())
         before = self.parent_bytes()
         values = VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)
-        self.assertEqual(values["release_tag"], "release-1.31.8")
+        self.assertEqual(values["release_tag"], "release-1.31.11")
         self.assertEqual(before, self.parent_bytes())
 
     def test_new_shell_structure_is_not_blocked_by_a_fixed_digest(self) -> None:
         self.write_common(CANDIDATE_COMMON + "\nfuture_helper() { :; }\n")
         self.assertEqual(
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["release_tag"],
-            "release-1.31.8",
+            "release-1.31.11",
         )
 
     def test_current_parent_projection_can_be_checked_before_candidate_projection(
@@ -168,7 +168,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
             self.common,
             expected_parent_framework_sha=CURRENT_PARENT_FRAMEWORK_SHA,
         )
-        self.assertEqual(values["release_tag"], "release-1.31.8")
+        self.assertEqual(values["release_tag"], "release-1.31.11")
         self.assertEqual(before, self.parent_bytes())
         with self.assertRaisesRegex(VERIFIER.ContractError, "expected Parent Framework SHA"):
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)
@@ -183,7 +183,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
         )
         self.assertEqual(
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["release_tag"],
-            "release-1.31.8",
+            "release-1.31.11",
         )
 
     def test_registered_modsecurity_v3_tuple_can_change_without_structure_review(self) -> None:
@@ -201,7 +201,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
         )
         self.assertEqual(
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["release_tag"],
-            "release-1.31.8",
+            "release-1.31.11",
         )
 
     def test_unsafe_registered_source_rhs_fails_before_parent_projection(self) -> None:
@@ -229,7 +229,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
 
     def test_unreviewed_nginx_data_change_fails_the_parent_handoff(self) -> None:
         self.common.write_text(
-            CANDIDATE_COMMON.replace("release-1.31.8", "release-1.31.7"),
+            CANDIDATE_COMMON.replace("release-1.31.11", "release-1.31.7"),
             encoding="utf-8",
         )
         with self.assertRaisesRegex(VERIFIER.ContractError, "unprotected NGINX handoff mismatch"):
@@ -255,7 +255,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
                 self.write_common(CANDIDATE_COMMON.replace(expected, replacement))
                 self.assertEqual(
                     VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["release_tag"],
-                    "release-1.31.8",
+                    "release-1.31.11",
                 )
 
     def test_stale_framework_sha_fails_closed_without_parent_writes(self) -> None:
@@ -281,8 +281,8 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
                 self.assertEqual(before, self.parent_bytes())
 
     def test_valid_but_stale_nginx_candidate_fails_closed_without_parent_writes(self) -> None:
-        stale = CANDIDATE_COMMON.replace("release-1.31.8", "release-1.31.4").replace(
-            "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1",
+        stale = CANDIDATE_COMMON.replace("release-1.31.11", "release-1.31.4").replace(
+            "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e",
             "e6f20b644a17a643f059ae6467a1971fe2811587d025e071068753a1f1e3b3c3",
         )
         self.write_common(stale)
@@ -294,7 +294,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
     def test_malformed_candidate_checksum_fails_before_parent_projection(self) -> None:
         self.write_common(
             CANDIDATE_COMMON.replace(
-                "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1",
+                "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e",
                 "0" * 63,
             )
         )
@@ -410,36 +410,36 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
 
     def test_safe_framework_parameter_reads_and_bare_exports_are_accepted(self) -> None:
         safe_common = CANDIDATE_COMMON.replace(
-            'NGINX_SHA256="0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1"\n',
+            'NGINX_SHA256="70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e"\n',
             'if [ "${NGINX_SHA256+x}" = x ]; then\n'
             '    NGINX_SHA256_WAS_SET=1\n'
             "fi\n"
             'NGINX_SHA256_REQUESTED="${NGINX_SHA256-}"\n'
-            'NGINX_SHA256="0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1"\n',
+            'NGINX_SHA256="70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e"\n',
         ) + "export NGINX_SOURCE_MODE NGINX_SHA256\n"
         self.write_common(safe_common)
         self.assertEqual(
             VERIFIER.verify_contract(self.root, CANDIDATE_SHA, self.common)["archive_sha256"],
-            "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1",
+            "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e",
         )
 
     def test_each_unprotected_handoff_layer_rejects_a_representative_drift(self) -> None:
         cases = (
             (
                 ".github/workflows/test-nginx-exact-head.yml",
-                "NGINX_RELEASE_ASSET_NAME: nginx-1.31.8.tar.gz",
+                "NGINX_RELEASE_ASSET_NAME: nginx-1.31.11.tar.gz",
                 "NGINX_RELEASE_ASSET_NAME: nginx-1.31.4.tar.gz",
                 "NGINX_RELEASE_ASSET_NAME",
             ),
             (
                 ".github/workflows/test-full-smoke-sequential.yml",
-                "NGINX_SOURCE_GIT_REF: release-1.31.8",
+                "NGINX_SOURCE_GIT_REF: release-1.31.11",
                 "NGINX_SOURCE_GIT_REF: release-1.31.4",
                 "NGINX_SOURCE_GIT_REF",
             ),
             (
                 "ci/checks/evidence/check-runtime-producer-readiness.py",
-                'CANONICAL_NGINX_ARCHIVE_SHA256 = "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1"',
+                'CANONICAL_NGINX_ARCHIVE_SHA256 = "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e"',
                 'CANONICAL_NGINX_ARCHIVE_SHA256 = "e6f20b644a17a643f059ae6467a1971fe2811587d025e071068753a1f1e3b3c3"',
                 "CANONICAL_NGINX_ARCHIVE_SHA256",
             ),
@@ -740,8 +740,8 @@ class VerifyFrameworkCandidateGitContextTests(unittest.TestCase):
                    + 'NGINX_REQUIRE_PINNED_PROVENANCE: "1"\n')
 
     def _common(self, version, digest):
-        self.common.write_text(CANDIDATE_COMMON.replace("1.31.8", version).replace(
-            "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1", digest))
+        self.common.write_text(CANDIDATE_COMMON.replace("1.31.11", version).replace(
+            "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e", digest))
         return self.common
 
     def verify(self, selected, candidate):
