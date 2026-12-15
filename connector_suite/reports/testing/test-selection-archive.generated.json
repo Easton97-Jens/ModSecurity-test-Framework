@@ -14079,7 +14079,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "9e5b4d9ccc736d5dbe02fcb970ac70d1c731278532c4782a7ee8870296f98868"
+      "source_sha256": "71a1eadd074d4a1b1fb01b7a194e1ff0b23ea7187a10dd2ca72f7f72864b772c"
     },
     {
       "contains_selected_definitions": [],
