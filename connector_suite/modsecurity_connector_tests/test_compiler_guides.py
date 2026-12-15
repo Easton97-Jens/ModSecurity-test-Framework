@@ -13,8 +13,8 @@ ROOT = connector_root()
 GENERATOR_PATH = source_path('scripts/generate_compiler_guides.py', root=ROOT)
 GUIDE_DIRECTORY = source_path('docs/build/compilers', root=ROOT)
 SLUGS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
-MODSECURITY_REF_COMMAND = "MODSECURITY_REF=\"v3.0.17\""
-MODSECURITY_COMMIT_COMMAND = "MODSECURITY_COMMIT=\"1925753989ccce977cdaae417b55c9726c7cf02c\""
+MODSECURITY_REF_COMMAND = "MODSECURITY_REF=\"v3.0.18\""
+MODSECURITY_COMMIT_COMMAND = "MODSECURITY_COMMIT=\"98f35453fc7e555bf7e2a1ed663e4b908bbada55\""
 COMMON_BEGINNER_COMMANDS = (
     MODSECURITY_REF_COMMAND,
     MODSECURITY_COMMIT_COMMAND,
