@@ -1519,6 +1519,13 @@ jobs:
             )
             framework_pin = json.loads((ROOT / "ci/tooling/project-versions.lock.json").read_bytes())["framework_sha"]
             set_framework_sha_fixture(expected_root, framework_pin)
+            source_workflow = (ROOT / ".github/workflows/fuzz-common.yml").read_text(encoding="utf-8")
+            copied_workflow = (expected_root / ".github/workflows/fuzz-common.yml").read_text(encoding="utf-8")
+            dynamic_assignments = [line for line in source_workflow.splitlines()
+                                   if line.lstrip().startswith("expected_framework=$(")]
+            self.assertTrue(dynamic_assignments, "positive fixture must exercise the dynamic Framework revision")
+            self.assertEqual([line for line in copied_workflow.splitlines()
+                              if line.lstrip().startswith("expected_framework=")], dynamic_assignments)
             UPDATER.apply_candidate(expected_root, candidate)
             self.assertEqual(json.loads((expected_root / "ci/tooling/project-versions.lock.json").read_bytes())["framework_sha"],
                              framework_pin)

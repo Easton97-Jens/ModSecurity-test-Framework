@@ -670,10 +670,17 @@ class MaintenanceStagingGuardTests(unittest.TestCase):
         with self.subTest(inventory_case_id=
                           "offline.inventory.staging-awk-setup-status.unstarted-method-receipt"):
             with (patch.dict(os.environ, {"ACTIVE_TEST_OFFLINE_I12": "1"}),
+                  patch.object(active, "connector_root") as parent_identity,
+                  patch.object(active, "validate_framework_checkout") as framework_identity,
                   patch.object(active, "_trusted_maintenance_awk",
                                side_effect=active.InventoryError("missing trusted AWK")),
+                  patch.object(active, "_discover_python_case") as discover,
                   redirect_stdout(output), redirect_stderr(io.StringIO())):
                 self.assertEqual(active.python_child(active.PYTHON_STAGING_TARGET), 1)
+            if os.environ.get("CONNECTOR_ROOT"):
+                parent_identity.assert_called_once_with()
+                framework_identity.assert_called_once_with()
+            discover.assert_not_called()
             result = active._python_record(output.getvalue())
             self.assertFalse(result["method_started"])
             self.assertEqual(result["started_ids"], [])

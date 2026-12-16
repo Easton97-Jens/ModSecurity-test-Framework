@@ -68,7 +68,7 @@ TARGETS = {
     },
     "lighttpd-stock-sidecar": {
         "script": "connectors/lighttpd/build/build_stock_sidecar.sh",
-        "producer_sha256": "66a4df03990bea069bc53f907742786326dafaa8f6cc4a97a4897c385b2e6f97",
+        "producer_sha256": "6a298c54388fe81291e0dfd593bd05a0c1ca2c693f03c4dc6d37181c812d513d",
         "artifact": "lighttpd-stock-sidecar/lighttpd-stock-sidecar",
         "split": True,
     },
@@ -597,8 +597,9 @@ def build_lighttpd_split(checkout, root, sdk, environment, log):
     bytes with a real canonical native-script build. Neither resulting
     sidecar executable is executed by this compilation-only comparison.
     """
+    # Match the canonical shell glob's lexical translation-unit link order.
     sources = ["connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-               *runtime_source_names(checkout), PROFILE_REGISTRY_SOURCE]
+               *sorted(runtime_source_names(checkout)), PROFILE_REGISTRY_SOURCE]
     sources += sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
     flags = ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
              "-DMSCONNECTOR_STOCK_SIDECAR_MAIN"]

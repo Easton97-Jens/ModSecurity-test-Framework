@@ -61,6 +61,7 @@ class RealHeaderDriverCase(unittest.TestCase):
             script = (
                 "set -eu\n" + self.shell_helpers +
                 "quote_request_path() { printf '%s\\n' \"$1\"; }\n"
+                "record_case_request_window() { :; }\n"
                 "blocked() { exit 77; }\n"
                 f"{match.group(0)}\n"
                 "send_case_request\n"

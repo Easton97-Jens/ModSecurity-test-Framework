@@ -8,11 +8,9 @@ import argparse
 from collections import Counter
 from functools import partial
 import hashlib
-import importlib.util
 import io
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = connector_root()
@@ -22,11 +20,8 @@ WAIT_SUFFIX = '.wait.json'
 
 def file_http():
     """Load the producer's bounded physical HTTP parsers without starting a host."""
-    name = '_traefik_i12_packet_file'
     directory = source_path('connectors/traefik/harness/i12_file', root=ROOT)
-    if name not in sys.modules:
-        load_source(directory / '__init__.py')
-    return importlib.import_module(name + '.http_stream')
+    return load_source(directory / 'http_stream.py')
 
 
 def file_request(raw):

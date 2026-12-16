@@ -25,6 +25,14 @@ CAPABILITY_CATALOG_JSON = "reports/testing/generated/canonical/connector-capabil
 CAPABILITY_CATALOG_MARKDOWN = "reports/testing/generated/canonical/connector-capabilities.generated.md"
 CORE_CAPABILITIES = ("phase1", "phase2", "phase3", "phase4", "event_jsonl")
 NOT_EXECUTED_STATUS = "NOT EXECUTED"
+CORE_SCOPE_STATEMENTS = {
+    "reports/current/readiness.md": "The extended catalog is outside this core run; no result is asserted for it.",
+    "reports/current/readiness.de.md": "Der erweiterte Katalog liegt außerhalb dieses Kernlaufs; für ihn wird kein Ergebnis behauptet.",
+}
+CORE_READINESS_HEADERS = {
+    "reports/current/readiness.md": ("Connector", "Integration", "Selected core", "Scope"),
+    "reports/current/readiness.de.md": ("Connector", "Integration", "Ausgewählter Kernlauf", "Geltungsbereich"),
+}
 REPORT_STATUSES = {
     "PASS",
     "FAIL",
@@ -153,30 +161,76 @@ def check_row_without_core_run(errors: list[str], connector: str, row: str) -> N
              "without a core completion report")
 
 
-def check_row_with_core_run(errors: list[str], connector: str, display: str, core_english: str, row: str) -> None:
+def table_cells(line: str) -> tuple[str, ...]:
+    return tuple(cell.strip() for cell in line.strip().strip("|").split("|"))
+
+
+def compact_readiness_rows(errors: list[str], relative: str, text: str) -> dict[str, tuple[str, ...]]:
+    """Admit only the selected-core table; it cannot assert extended results."""
+    if CORE_SCOPE_STATEMENTS[relative] not in text:
+        fail(errors, f"{relative}: missing extended-catalog claim boundary")
+    headers = CORE_READINESS_HEADERS[relative]
+    selected_header = False
+    rows: dict[str, tuple[str, ...]] = {}
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            selected_header = False
+            continue
+        cells = table_cells(line)
+        if cells and cells[0] == "Connector":
+            selected_header = cells == headers
+            if not selected_header:
+                fail(errors, f"{relative}: selected-core table must use exactly {headers!r}")
+            continue
+        if not cells or all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+            continue
+        connector = next((name for name in CONNECTORS if cells[0].lower() == display_name(name).lower()), None)
+        if connector is None:
+            continue
+        if not selected_header or len(cells) != len(headers):
+            fail(errors, f"{relative}: invalid selected-core row for {connector}")
+            continue
+        if connector in rows:
+            fail(errors, f"{relative}: duplicate selected-core row for {connector}")
+        rows[connector] = cells
+    return rows
+
+
+def check_row_with_core_run(
+    errors: list[str], connector: str, display: str, core_text: str,
+    cells: tuple[str, ...], readiness_relative: str, core_relative: str,
+) -> None:
     if not re.search(
-        rf"^\|\s*{re.escape(display)}\s*\|(?:\s*PASS\s*\|){{8}}",
-        core_english,
+        rf"^\|\s*{re.escape(display)}\s*\|(?:\s*PASS\s*\|){{8}}\s*$",
+        core_text,
         flags=re.IGNORECASE | re.MULTILINE,
     ):
-        fail(errors, f"reports/current/core-completion.md: compact core row for {connector} is not eight PASS results")
-    if "PASS" not in row or NOT_EXECUTED_STATUS not in row:
-        fail(errors, f"reports/current/readiness.md: {connector} must keep selected core PASS separate from extended {NOT_EXECUTED_STATUS}")
+        fail(errors, f"{core_relative}: compact core row for {connector} is not eight PASS results")
+    if len(cells) != 4 or cells[2] != "PASS":
+        fail(errors, f"{readiness_relative}: {connector} selected core must be exactly PASS")
 
 
 def check_connector_rows(errors: list[str], readiness: dict[str, str], core_completion: dict[str, str]) -> None:
+    if core_completion:
+        for (relative, _), (core_relative, _) in zip(READINESS_REPORTS, CORE_COMPLETION_REPORTS):
+            text = readiness.get(relative, "")
+            rows = compact_readiness_rows(errors, relative, text)
+            for connector in CONNECTORS:
+                cells = rows.get(connector, ())
+                if not cells:
+                    fail(errors, f"{relative}: readiness table is missing {connector}")
+                check_row_with_core_run(
+                    errors, connector, display_name(connector),
+                    core_completion.get(core_relative, ""), cells, relative, core_relative,
+                )
+        return
     english = readiness.get("reports/current/readiness.md", "")
-    core_english = core_completion.get("reports/current/core-completion.md", "")
     for connector in CONNECTORS:
         display = display_name(connector)
         if not re.search(rf"\|\s*{re.escape(display)}\s*\|", english, re.IGNORECASE):
             fail(errors, f"reports/current/readiness.md: readiness table is missing {connector}")
         match = re.search(rf"^\|\s*{re.escape(display)}\s*\|.*$", english, flags=re.IGNORECASE | re.MULTILINE)
-        row = match.group(0) if match else ""
-        if core_completion:
-            check_row_with_core_run(errors, connector, display, core_english, row)
-        else:
-            check_row_without_core_run(errors, connector, row)
+        check_row_without_core_run(errors, connector, match.group(0) if match else "")
 
 
 def check_connector_boundaries(errors: list[str]) -> None:

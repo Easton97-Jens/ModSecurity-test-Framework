@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from pathlib import Path
 import tempfile
 import threading
@@ -16,6 +17,62 @@ RUNNER = load_source(test_root() / "connector_suite/adapters/apache/harness/apac
 
 
 class ApacheH2AcceptanceTests(unittest.TestCase):
+    def test_selected_framework_source_hashes_outside_artifact_storage(self):
+        source = test_root() / "connector_suite/adapters/apache/harness/apache_h2_acceptance.py"
+        expected = RUNNER.hashlib.sha256(source.read_bytes()).hexdigest()
+        self.assertEqual(RUNNER.source_digest(source), expected)
+
+    def test_source_hash_rejects_foreign_sibling_and_traversal_paths(self):
+        with tempfile.TemporaryDirectory(prefix="apache-h2-source-boundary-") as temporary:
+            root = Path(temporary)
+            framework = root / "framework"
+            framework.mkdir()
+            sibling = root / "framework-other"
+            sibling.mkdir()
+            foreign = sibling / "runner.py"
+            foreign.write_bytes(b"foreign source\n")
+            with mock.patch.object(RUNNER, "FRAMEWORK", framework):
+                for path in (foreign, framework / ".." / sibling.name / foreign.name):
+                    with self.subTest(path=path), self.assertRaises(ValueError):
+                        RUNNER.source_digest(path)
+
+    def test_source_hash_rejects_symlink_components_and_hardlinks(self):
+        with tempfile.TemporaryDirectory(prefix="apache-h2-source-links-") as temporary:
+            root = Path(temporary)
+            source = root / "real" / "runner.py"
+            source.parent.mkdir()
+            source.write_bytes(b"selected source\n")
+            leaf = root / "leaf.py"
+            leaf.symlink_to(source)
+            directory = root / "linked-directory"
+            directory.symlink_to(source.parent, target_is_directory=True)
+            hardlink = root / "hardlink.py"
+            os.link(source, hardlink)
+            with mock.patch.object(RUNNER, "FRAMEWORK", root):
+                for path in (leaf, directory / source.name, hardlink):
+                    with self.subTest(path=path), self.assertRaises((OSError, ValueError)):
+                        RUNNER.source_digest(path)
+
+    def test_source_hash_admission_does_not_expand_artifact_access(self):
+        with tempfile.TemporaryDirectory(prefix="apache-h2-source-write-") as temporary:
+            root = Path(temporary)
+            framework, storage = root / "framework", root / "storage"
+            framework.mkdir()
+            storage.mkdir()
+            source = framework / "runner.py"
+            source.write_bytes(b"selected source\n")
+            artifact = storage / "evidence.json"
+            with mock.patch.object(RUNNER, "FRAMEWORK", framework), \
+                    mock.patch.object(RUNNER.HOST.BASE, "AUTHORIZED_STORAGE_ROOT", storage):
+                self.assertEqual(RUNNER.source_digest(source), RUNNER.hashlib.sha256(source.read_bytes()).hexdigest())
+                with self.assertRaises(ValueError):
+                    RUNNER.digest(source)
+                with self.assertRaises(ValueError):
+                    RUNNER.write_json(framework / "evidence.json", {"status": "PASS"})
+                self.assertFalse((framework / "evidence.json").exists())
+                RUNNER.write_json(artifact, {"status": "PASS"})
+                self.assertEqual(RUNNER.digest(artifact), RUNNER.hashlib.sha256(artifact.read_bytes()).hexdigest())
+
     def test_upstream_writer_preserves_consumed_post_entity(self):
         handler = object.__new__(RUNNER.PostHandler)
         handler.server = SimpleNamespace(apache_scenario="allow")

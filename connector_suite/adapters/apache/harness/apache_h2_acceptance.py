@@ -57,9 +57,13 @@ def require(condition, reason):
 
 
 def open_parent(path):
+    return _open_parent_below(path, HOST.BASE.AUTHORIZED_STORAGE_ROOT, "artifact")
+
+
+def _open_parent_below(path, root, kind):
     path = Path(path)
-    require(path.is_absolute() and ".." not in path.parts, "artifact path must be absolute without traversal")
-    require(path.is_relative_to(HOST.BASE.AUTHORIZED_STORAGE_ROOT), "artifact outside external storage")
+    require(path.is_absolute() and ".." not in path.parts, f"{kind} path must be absolute without traversal")
+    require(path.is_relative_to(root), f"{kind} outside authorized root")
     directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for component in path.parts[1:-1]:
@@ -73,8 +77,17 @@ def open_parent(path):
 
 
 def digest(path):
+    return _digest_below(path, HOST.BASE.AUTHORIZED_STORAGE_ROOT, "artifact")
+
+
+def source_digest(path):
+    """Hash selected Framework sources without granting artifact-write access."""
+    return _digest_below(path, FRAMEWORK, "Framework source")
+
+
+def _digest_below(path, root, kind):
     path = Path(path)
-    parent = open_parent(path)
+    parent = _open_parent_below(path, root, kind)
     try:
         descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
     finally:
@@ -721,7 +734,7 @@ def execute(args):
         source_paths += (Path(__file__).with_name("apache_engine_limit_proof.py"),)
     if use_wire:
         source_paths += (Path(__file__).with_name(WIRE_READER), FRAMEWORK / "tests/runners/native_h2_probe.py")
-    source_hashes = {str(path.relative_to(FRAMEWORK)): digest(path) for path in source_paths}
+    source_hashes = {str(path.relative_to(FRAMEWORK)): source_digest(path) for path in source_paths}
     preflight(args.output)
     client = None if use_wire else build_client(args.curl_prefix, args.client_build_root)
     observer = compile_observer(args.httpd_prefix, args.output)
@@ -783,7 +796,7 @@ def execute(args):
         receipt["artifacts"]["client"] = digest(client)
     receipt["sha256"] = {path.name: digest(path) for path in args.output.iterdir() if path.is_file()}
     write_json(args.output / "receipt.json", receipt)
-    require(all(digest(FRAMEWORK / path) == expected for path, expected in source_hashes.items()), "executing runner/client sources changed during host run")
+    require(all(source_digest(FRAMEWORK / path) == expected for path, expected in source_hashes.items()), "executing runner/client sources changed during host run")
     if error:
         raise ValueError(error)
     return validate_bundle(args.output, args.case_id, paths)

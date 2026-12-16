@@ -42,7 +42,7 @@ def runtime_units(source):
     """The Common runtime translation units of one source tree, in build order."""
     reader = runpy.run_path(str(Path(__file__).resolve().parents[4] / 'lib'
         / 'common_runtime_source.py'))
-    return [str(source / 'common/runtime' / name)
+    return [str(source / name)
             for name in reader['runtime_source_names'](source)]
 
 

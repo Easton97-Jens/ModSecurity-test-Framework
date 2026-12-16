@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 HOST = load_source(HERE / "run-nginx-valid-rules.py")
 CASES = {
     "phase2_at_limit": ("Reject", 16, 200, 16, None),
-    "phase2_over_limit": ("Reject", 17, 403, 0, "reject"),
+    "phase2_over_limit": ("Reject", 17, 403, 16, "reject"),
     "phase2_truncated": ("ProcessPartial", 17, 200, 16, "process_partial"),
 }
 SPLIT_CASE = "phase2_marker_split_across_chunks"

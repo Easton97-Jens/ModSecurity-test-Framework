@@ -813,7 +813,7 @@ class Chat07ClosureTest(unittest.TestCase):
                 (self.root / "manifest.json").write_bytes(original_manifest)
                 receipt["artifacts"]["manifest"]["sha256"] = original_digest
 
-    def actual_native_filesystem_cleanup(self):
+    def actual_native_filesystem_cleanup(self, socket_mode=0o600):
         import socket
         from types import SimpleNamespace
         from connector_suite.adapters.traefik.scripts import runtime_native_smoke as producer
@@ -834,7 +834,7 @@ class Chat07ClosureTest(unittest.TestCase):
         listener = socket.socket(socket.AF_UNIX)
         try:
             listener.bind(str(socket_path))
-            socket_path.chmod(0o600)
+            socket_path.chmod(socket_mode)
             inputs = SimpleNamespace(runtime_root=runtime, engine_socket_parent=socket_parent,
                                      run_id=self.row["run_id"])
             setup = SimpleNamespace(engine_socket=socket_path, engine_socket_dir=directory)
@@ -863,14 +863,16 @@ class Chat07ClosureTest(unittest.TestCase):
             self.root, reference, self.row["run_id"], self.pins, runtime, socket)
 
     def test_native_filesystem_cleanup_replays_actual_owned_removals_without_promotion(self):
-        artifact, runtime, socket = self.actual_native_filesystem_cleanup()
-        checked = self.validate_filesystem_cleanup(artifact, runtime, socket)
-        self.assertFalse(checked["canonical_evidence"])
-        self.assertFalse(checked["complete_cleanup_attested"])
-        self.assertTrue(Path(runtime).is_dir())
-        self.assertFalse(Path(socket).parent.exists())
-        self.assertTrue(all(not (Path(runtime) / name).exists()
-                            for name in closure.NATIVE_CLEANUP_PATH_ROLES[4:]))
+        for socket_mode in (0o600, 0o700):
+            with self.subTest(socket_mode=oct(socket_mode)):
+                artifact, runtime, socket = self.actual_native_filesystem_cleanup(socket_mode)
+                checked = self.validate_filesystem_cleanup(artifact, runtime, socket)
+                self.assertFalse(checked["canonical_evidence"])
+                self.assertFalse(checked["complete_cleanup_attested"])
+                self.assertTrue(Path(runtime).is_dir())
+                self.assertFalse(Path(socket).parent.exists())
+                self.assertTrue(all(not (Path(runtime) / name).exists()
+                                    for name in closure.NATIVE_CLEANUP_PATH_ROLES[4:]))
         receipt = self.write_client_artifacts()
         receipt["kind"] = "cleanup"
         with self.assertRaisesRegex(closure.ClosureError, "manifest artifact"):
@@ -880,7 +882,7 @@ class Chat07ClosureTest(unittest.TestCase):
         original, runtime, socket = self.actual_native_filesystem_cleanup()
         for variant in ("stale_run", "stale_revision", "socket_retained", "socket_unknown",
                         "parent_replaced", "workspace_replaced", "workspace_retained",
-                        "not_private", "wrong_uid", "wrong_path", "out_of_order",
+                        "not_private", "socket_other_access", "wrong_uid", "wrong_path", "out_of_order",
                         "failed_removal", "missing_workspace", "self_promotion"):
             with self.subTest(variant=variant):
                 artifact = copy.deepcopy(original)
@@ -900,6 +902,8 @@ class Chat07ClosureTest(unittest.TestCase):
                     artifact["after_removal"]["engine-build"] = dict(artifact["before_removal"]["engine-build"])
                 elif variant == "not_private":
                     artifact["allocation"]["socket_directory"]["mode"] = 0o777
+                elif variant == "socket_other_access":
+                    artifact["allocation"]["socket"]["mode"] = 0o701
                 elif variant == "wrong_uid":
                     artifact["allocation"]["effective-config"]["uid"] += 1
                 elif variant == "wrong_path":
@@ -1890,6 +1894,13 @@ class Chat07ClosureTest(unittest.TestCase):
             closure.validate_row(row, obligation, self.root, self.pins)
             self.assertEqual(row["status"], "NOT_APPLICABLE")
             self.assertEqual(set(row["proofs"]), {"source", "admission"})
+            admission_ref = row["proofs"]["admission"]
+            receipt = closure.read_artifact(self.root, admission_ref["path"], admission_ref["sha256"])
+            source_ref = receipt["artifacts"]["admission"]
+            admission = closure.read_artifact(self.root, source_ref["path"], source_ref["sha256"])
+            expected_connectors = (["envoy", "nginx"] if obligation["source_catalog_case_id"] == "unsafe_event_path"
+                                   else ["nginx"])
+            self.assertEqual(admission["selection"]["config_contract_connectors"], expected_connectors)
         _, apache = self.checked_apache_rows()
         rows.extend(closure.produce_apache_catalog_structural(
             self.root, obligation, self.pins, "nginx-admission-review", "d" * 64)

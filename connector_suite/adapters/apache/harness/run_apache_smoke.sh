@@ -794,6 +794,18 @@ cleanup() {
         fi
         cleanup_rc=77
     fi
+    # Launch can fail before HTTPD_PID or ownership evidence is published.
+    # The state-backed control channel is preferred; otherwise only the
+    # still-owned direct supervisor child may be signalled through a pidfd.
+    if [ -z "${HTTPD_PID:-}" ] && [ -n "${HTTPD_SUPERVISOR_PID:-}" ]; then
+        if [ -n "${HTTPD_SUPERVISOR_STATE:-}" ] && [ -f "$HTTPD_SUPERVISOR_STATE" ]; then
+            "$PYTHON_BIN" "$APACHE_PROCESS_GUARD" stop-supervisor \
+                --state "$HTTPD_SUPERVISOR_STATE" >/dev/null 2>&1 || cleanup_rc=77
+        else
+            stop_unpublished_supervisor "$HTTPD_SUPERVISOR_PID" || cleanup_rc=77
+        fi
+        wait_supervisor_bounded "$HTTPD_SUPERVISOR_PID" || cleanup_rc=77
+    fi
     apache_profile_stop_tracked_process response-header-backend \
         "${RESPONSE_HEADER_BACKEND_PID:-}" || cleanup_rc=77
     if [ -n "${PHASE4_ROGUE_TLS_KEY:-}" ] && ! rm -f "$PHASE4_ROGUE_TLS_KEY"; then
@@ -816,6 +828,70 @@ cleanup() {
         apache_profile_publish_cleanup_receipt || return 1
     fi
     return "$cleanup_rc"
+}
+
+wait_supervisor_pid_output() {
+    "$PYTHON_BIN" - "$1" "$2" "${3:-10}" <<'PY'
+import os
+from pathlib import Path
+import select
+import sys
+import time
+
+pid = int(sys.argv[1])
+output = Path(sys.argv[2])
+deadline = time.monotonic() + float(sys.argv[3])
+try:
+    descriptor = os.pidfd_open(pid)
+except ProcessLookupError:
+    print("apache_smoke: supervisor exited before PID publication", file=sys.stderr)
+    raise SystemExit(77)
+try:
+    while True:
+        if select.select([descriptor], [], [], 0)[0]:
+            print("apache_smoke: supervisor exited before PID publication", file=sys.stderr)
+            raise SystemExit(77)
+        try:
+            if output.stat().st_size:
+                break
+        except FileNotFoundError:
+            pass
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            print("apache_smoke: supervisor PID publication timed out", file=sys.stderr)
+            raise SystemExit(77)
+        time.sleep(min(0.05, remaining))
+finally:
+    os.close(descriptor)
+PY
+}
+
+stop_unpublished_supervisor() {
+    "$PYTHON_BIN" - "$1" <<'PY'
+import os
+from pathlib import Path
+import select
+import signal
+import sys
+
+pid = int(sys.argv[1])
+try:
+    descriptor = os.pidfd_open(pid)
+except ProcessLookupError:
+    raise SystemExit(0)
+try:
+    if not select.select([descriptor], [], [], 0)[0]:
+        # The shell has not waited for its child, so its PID cannot be reused.
+        # Require that same parent before signalling the pinned process.
+        record = Path(f"/proc/{pid}/stat").read_text()
+        parent = int(record[record.rfind(")") + 2:].split()[1])
+        if parent != os.getppid():
+            print("apache_smoke: unpublished supervisor is not this runner's child", file=sys.stderr)
+            raise SystemExit(77)
+        signal.pidfd_send_signal(descriptor, signal.SIGTERM)
+finally:
+    os.close(descriptor)
+PY
 }
 
 wait_supervisor_bounded() {
@@ -1449,15 +1525,8 @@ start_server() {
             --pid-output "$HTTPD_SUPERVISOR_PID_OUTPUT" \
             > /dev/null 2> "$LOG_DIR/httpd.log" &
         HTTPD_SUPERVISOR_PID=$!
-        i=0
-        while [ "$i" -lt 20 ] && [ ! -s "$HTTPD_SUPERVISOR_PID_OUTPUT" ]; do
-            if ! kill -0 "$HTTPD_SUPERVISOR_PID" >/dev/null 2>&1; then
-                fail "Apache supervisor exited during launch; see $LOG_DIR/httpd.log"
-            fi
-            i=$((i + 1))
-            sleep 0.05
-        done
-        [ -s "$HTTPD_SUPERVISOR_PID_OUTPUT" ] || fail "Apache supervisor did not publish child PID"
+        wait_supervisor_pid_output "$HTTPD_SUPERVISOR_PID" "$HTTPD_SUPERVISOR_PID_OUTPUT" ||
+            fail "Apache supervisor failed to publish child PID; see $LOG_DIR/httpd.log"
         HTTPD_PID=$(sed -n '1p' "$HTTPD_SUPERVISOR_PID_OUTPUT")
         case "$HTTPD_PID" in
             ''|*[!0-9]*) fail "Apache supervisor published an invalid child PID" ;;

@@ -120,8 +120,27 @@ def instrument_native_begin(text):
     declaration = '\nextern const msconnector_request *i12_acceptance_native_request(const msconnector_request *, msconnector_request *);\nextern void i12_acceptance_native_begin_result(const msconnector_request *, int);\n'
     marker = 'static int traefik_engine_handle_begin(traefik_engine_session *session,'
     text = replace_once(text, marker, declaration + marker)
-    marker = '    success = msconnector_runtime_transaction_begin_request_stream(service->runtime,\n        &input.request, input.host_request_id, &session->transaction, decision,\n        &error);'
-    replacement = '    msconnector_request fault_request;\n    const msconnector_request *selected_request = i12_acceptance_native_request(&input.request, &fault_request);\n    success = msconnector_runtime_transaction_begin_request_stream(service->runtime,\n        selected_request, input.host_request_id, &session->transaction, decision,\n        &error);\n    i12_acceptance_native_begin_result(selected_request, success);'
+    marker = '''    if (service->run_id[0] != '\\0') {
+        success = msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+            service->runtime, &input.request, input.host_request_id, service->run_id,
+            &session->transaction, decision, &error);
+    } else {
+        success = msconnector_runtime_transaction_begin_request_stream(service->runtime,
+            &input.request, input.host_request_id, &session->transaction, decision,
+            &error);
+    }'''
+    replacement = '''    msconnector_request fault_request;
+    const msconnector_request *selected_request = i12_acceptance_native_request(&input.request, &fault_request);
+    if (service->run_id[0] != '\\0') {
+        success = msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+            service->runtime, selected_request, input.host_request_id, service->run_id,
+            &session->transaction, decision, &error);
+    } else {
+        success = msconnector_runtime_transaction_begin_request_stream(service->runtime,
+            selected_request, input.host_request_id, &session->transaction, decision,
+            &error);
+    }
+    i12_acceptance_native_begin_result(selected_request, success);'''
     return replace_once(text, marker, replacement)
 
 

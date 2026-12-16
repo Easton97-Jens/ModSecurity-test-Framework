@@ -9,9 +9,14 @@ from pathlib import Path
 from typing import Any
 
 from modsecurity_connector_ci.lib.generated_report_utils import GENERATED_ROOT, build_metadata, generated_json_text, generated_markdown_text, report_path_from_root, report_relpath, utc_now
+from modsecurity_connector_ci.lib import report_path_safety as _report_path_safety
 from modsecurity_connector_ci.lib.report_path_safety import add_report_roots, add_safe_roots, resolve_output_dir
 from modsecurity_connector_ci.lib.report_path_safety import safe_existing_file
 from modsecurity_connector_ci.lib.report_path_safety import write_text_file
+
+read_json = _report_path_safety.read_json_file
+read_text = _report_path_safety.read_text_file
+write_json = _report_path_safety.write_json_file
 
 
 CONNECTOR_WORK_QUEUE_REPORT = "connector_work_queue"
