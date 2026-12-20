@@ -1282,8 +1282,8 @@ def _haproxy_example_names(root: Path) -> list[str]:
 
 def _lighttpd_example_names(root: Path) -> list[str]:
     names: set[str] = set()
-    profile_dirs = {"off", "safe", "strict", "detection-only", "disabled"}
-    for path in sorted((root / "examples" / "lighttpd").glob("*/*.conf")):
+    profile_dirs = {"off", "safe", "strict"}
+    for path in sorted((root / "examples" / "lighttpd").glob("patched/*/lighttpd.conf")):
         if path.parent.name not in profile_dirs or not path.name.startswith("lighttpd"):
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -4387,7 +4387,7 @@ def profile_rows(connector: str, german: bool) -> list[str]:
         "haproxy": ("off/haproxy-htx.cfg", "safe/haproxy-htx.cfg", "strict/haproxy-htx.cfg", "detection-only/haproxy-htx.cfg", "disabled/haproxy-htx.cfg"),
         "envoy": ("ext-proc/off/envoy.yaml.in", "ext-proc/safe/envoy.yaml.in", "ext-proc/strict/envoy.yaml.in", "detection-only/msconnector-runtime.conf", "disabled/msconnector-runtime.conf"),
         "traefik": ("native-uds/off/traefik-static.yaml", "native-uds/safe/traefik-static.yaml", "native-uds/strict/traefik-static.yaml", "detection-only/traefik-engine-service.conf", "disabled/traefik-engine-service.conf"),
-        "lighttpd": ("patched/off/lighttpd.conf", "patched/safe/lighttpd.conf", "patched/strict/lighttpd.conf", "detection-only/msconnector-runtime.conf", "disabled/lighttpd.conf"),
+        "lighttpd": ("patched/off/lighttpd.conf", "patched/safe/lighttpd.conf", "patched/strict/lighttpd.conf"),
     }[connector]
     labels = ("Off / compatibility", "Safe full lifecycle", "Strict", "DetectionOnly", "Disabled")
     statuses = (

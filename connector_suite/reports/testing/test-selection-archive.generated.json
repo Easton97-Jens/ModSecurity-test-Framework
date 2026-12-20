@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "b4c06aa5e50f2b4110390143afa1dc85676e1ab8143fedd262829b8d7bc16832",
+  "inventory_sha256": "be652663264ba2aba18cd43280e58ff4cce3157739cf2ad25c3bfc2738ed61e0",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -4606,7 +4606,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_example_file_mapping_is_complete_and_stable",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_descriptions_follow_each_parent_without_shared_state",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected",
-        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_haproxy_spop_limits_match_runtime_contract",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_haproxy_native_htx_inventory_is_closed",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_generator_preserves_disabled_remote_and_secure_nginx_file_contracts",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_german_translation_literal_keys_are_unique",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_keys_are_accepted_together_or_not_at_all",
@@ -4620,7 +4620,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projected_bytes_keep_exact_structural_and_other_output_checks"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "a2a8238f35c517c46d1b891d320b7b57e0c075cefe64e8428c6e5ceea57b3ba5"
+      "source_sha256": "da7afdb5af5be0a4a5b5a48d270b29c5e7e4399fae3608a2467dc98c3b1e40d8"
     },
     {
       "contains_selected_definitions": [],
@@ -13413,12 +13413,12 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendments_retain_exact_immutable_migration_anchors",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_exports_staged_lighttpd_paths",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_keeps_other_connectors_unchanged",
-        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amended_source_cannot_return_to_baseline_without_diagnostics",
+        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_source_rejects_removed_apache_diagnostics",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amendment_cannot_broaden_paths_or_change_security_boundaries",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "71a1eadd074d4a1b1fb01b7a194e1ff0b23ea7187a10dd2ca72f7f72864b772c"
+      "source_sha256": "55aafa1e3bf5174352f4c2565304a9d69e28f96fd5ca08856a5a51c67c2bf6b1"
     },
     {
       "contains_selected_definitions": [],

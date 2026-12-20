@@ -90,6 +90,7 @@ runs:
       id: initialize-runtime-roots
       env:
         CONNECTOR: ${{ fromJSON(inputs.caller-matrix).connector }}
+        SETUP_PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       shell: bash -e {0}
       run: |
         set -euo pipefail

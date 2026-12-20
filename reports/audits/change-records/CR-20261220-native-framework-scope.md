@@ -2,18 +2,86 @@
 
 **Language:** English | [Deutsch](CR-20261220-native-framework-scope.de.md)
 
-The active No-CRS profile, inventory, configuration reference, extractable
-native tests, and CI action now select Apache, NGINX, HAProxy HTX, and patched
-lighttpd. The standard HAProxy component preparation no longer requires a
-SPOA binary. The capabilities and documentation checks use four hosts.
+## Identity
 
-The selected With-CRS/no-MRTS gate requires two real native receipts, Apache
-and patched lighttpd, and reports NGINX and HAProxy HTX as blocked until
-their native CRS evidence is qualified. Its summary gives a 16-row
-disposition: 2 passed, 4 blocked, 10 not run. Historical specialist fixtures
-remain outside the active gate and require explicit on-demand selection.
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261220-native-framework-scope |
+| Date (UTC) | 2026-12-20 |
+| Base revision | 42f34b33aeec5751ebc6829edf23996f11f3d23f |
 
-Local checks: Secrets scans on changed files and active inventory sources,
-full active inventory admission, Python workflow contract, four-host
-capabilities, No-CRS documentation, CRS matrix semantics, syntax, and
-git diff --check. No specialist host runtime was executed.
+## Motivation and problem statement
+
+The active Framework suite selected six host families while the product scope
+contains four directly integrated C/C++ hosts. Older action paths also used
+external HAProxy and lighttpd modes.
+
+## Affected components and security boundaries
+
+The active inventory, CI actions, profile resolvers, runtime dispatch, and
+lighttpd wiring checks now select Apache, NGINX, HAProxy HTX, and patched
+lighttpd. The immutable Connector action lock and its historical baseline
+digests remain unchanged. Current action-source amendments bind exact bytes.
+
+## Acceptance criteria
+
+Default No-CRS selection contains four native hosts. With-CRS/no-MRTS accepts
+only Apache and patched-lighttpd receipts and records NGINX and HAProxy HTX as
+blocked without native CRS evidence. Active inventory and archive must agree.
+
+## Alternatives considered
+
+Deleting the specialist archive would discard historical test definitions.
+The archive remains available for explicitly selected on-demand work while the
+default suite selects only the native hosts.
+
+## Implementation decision
+
+Prune active selectors and runners, use the native HAProxy and patched-lighttpd
+routes, and adjust CI action matrices and checks. Bind the seven modified
+integration actions through reviewed current-source digests against their
+immutable migration baselines. Pass the reviewed Python path explicitly to the
+CRS runtime-root initialization step.
+
+## Changed files and tests
+
+Framework connector.mk, active-cases.json, runtime runners, CI actions,
+capability and documentation checks, lighttpd wiring checks, the source
+authority validator, and its contract tests. The test archive was regenerated
+from the updated inventory. Paired English and German records describe scope.
+
+## Commands and results
+
+The active inventory and full specialist archive check passed. Six
+lighttpd wiring/claim checks, Common plus lighttpd C17 compilation,
+four-host capability and No-CRS documentation checks, CRS matrix semantics,
+Python/YAML/Shell syntax, git diff --check, and 12 source-authority mutation
+tests passed. The canonical common pin validator passed directly. The four-host configuration reference, Parent Sonar scope, native HAProxy contract, and targeted CFamily inventory/include checks passed locally.
+
+## Security impact
+
+No new host runtime or CRS qualification is claimed. Exact source digests
+preserve reviewed action pins and execution boundaries; the immutable
+migration lock is not changed.
+
+## Documentation and runtime evidence
+
+The selected CRS gate requires two independently verified native receipts.
+The local matrix check validates disposition logic only: two selected pass
+rows, four blocked rows, and ten not-run rows. It is not a host run.
+
+## Checks not run
+
+The full host campaign behind ON_DEMAND_TESTS=1 was not executed because the
+repository requires separate authorization for that mode.
+
+## Limitations and residual risk
+
+Historical specialist fixtures remain in the Framework archive. NGINX and
+HAProxy HTX need their own native CRS runtime evidence before qualification.
+GitHub Actions is still the authoritative cross-platform integration gate.
+
+## Final diff and review status
+
+The local diff, source bindings, and exact action digests were reviewed.
+This change is submitted as a draft pull request for CI and maintainer review.

@@ -125,9 +125,6 @@ def admitted_directory(path: Path, label: str) -> Path:
     return path.resolve()
 
 
-# Generated in the include projection: the SPOP runtime main file and modules.
-SPOP_RUNTIME_UNITY = "haproxy_spop_runtime_unity.h"
-
 # Generated in the include projection: the Common runtime main file and modules.
 COMMON_RUNTIME_UNITY = "msconnector_runtime_unity.h"
 
@@ -457,10 +454,15 @@ def snapshot_capture_inputs(capture: argparse.Namespace) -> None:
     capture.recipes = runpy.run_path(
         str(capture.root / _NATIVE_CFAMILY_RECIPES_PATH)
     )
-    capture.units = native_inventory(capture.root)
-    if capture.units != {
+    inventory = native_inventory(capture.root)
+    capture.units = {
         capture.root / name for name in capture.recipes["NATIVE_UNITS"]
-    }:
+    }
+    retired = {
+        capture.root / name for name in capture.recipes["RETIRED_NATIVE_UNITS"]
+    }
+    capture.retired_units = inventory & retired
+    if capture.units & retired or inventory != capture.units | capture.retired_units:
         raise ValueError(
             "native source inventory differs from the closed reviewed recipes"
         )
@@ -482,21 +484,9 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
         capture.root / "connector_suite/modsecurity_connector_tests",
         target_is_directory=True,
     )
-    for name, relative in (
-        ("PRODUCT_BINDING", "connectors/haproxy/src/haproxy_modsecurity_binding.c"),
-        ("PRODUCT_RUNTIME", "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"),
-    ):
-        file_hash(capture.product / relative)
-        if name == "PRODUCT_RUNTIME":
-            # The SPOP runtime main file and, in the module layout, its modules.
-            runtime_units = capture.recipes["spop_runtime_unity_includes"](capture.product)
-            (capture.projection / name).write_text(
-                runtime_units + capture.recipes["spop_fixture_helper"]() + "\n"
-            )
-            (capture.projection / SPOP_RUNTIME_UNITY).write_text(runtime_units)
-        else:
-            (capture.projection / name).symlink_to(capture.product / relative)
-    runtime_hash = file_hash(capture.projection / "PRODUCT_RUNTIME")
+    binding = capture.product / "connectors/haproxy/src/haproxy_modsecurity_binding.c"
+    file_hash(binding)
+    (capture.projection / "PRODUCT_BINDING").symlink_to(binding)
     # The Common runtime unity header: main file and modules, one unit.
     (capture.projection / COMMON_RUNTIME_UNITY).write_text(
         capture.recipes["common_runtime_unity_includes"](capture.product))
@@ -507,15 +497,10 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
         ).read_text(),
         capture.projection,
     )
-    generated["PRODUCT_RUNTIME"] = runtime_hash
-    generated[SPOP_RUNTIME_UNITY] = file_hash(capture.projection / SPOP_RUNTIME_UNITY)
     generated['msconnector_runtime_unity.h'] = file_hash(capture.projection / 'msconnector_runtime_unity.h')
     parts = capture.recipes["lighttpd_parts"](
         native=(
             capture.product / "connectors/lighttpd/module/mod_msconnector.c"
-        ).read_text(),
-        sidecar=(
-            capture.product / "connectors/lighttpd/stock_sidecar/stock_sidecar.c"
         ).read_text(),
     )
     generated.update(
@@ -550,23 +535,16 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     ]
     capture.includes += [
         capture.product / "connectors" / connector / "src"
-        for connector in ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
+        for connector in ("apache", "nginx", "haproxy", "lighttpd")
     ]
-    capture.includes += [capture.product / "connectors/lighttpd/stock_sidecar"]
     capture.environment = {"PATH": os.defpath, "LC_ALL": "C", "TMPDIR": str(run)}
     return generated
 
 
-# Parser fuzzers include one product source through a macro and may rename
-# its main(); a product source of None means the SPOP runtime unity header.
+# The remaining parser fuzzer includes its Common product source through a macro.
 PARSER_FUZZ_SOURCES = {
     "http_authorization_request_fuzz.c": (
         "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
-    "traefik_engine_protocol_fuzz.c": (
-        "ENGINE_SOURCE", "connectors/traefik/src/traefik_engine_service.c",
-        "traefik_engine_service_main_unused"),
-    "haproxy_spop_payload_fuzz.c": (
-        "SPOP_SOURCE", None, "haproxy_spoa_runtime_main_unused"),
 }
 
 
@@ -576,9 +554,7 @@ def parser_fuzz_defines(capture: argparse.Namespace, source: Path) -> list[str]:
     if parser_fuzz is None or source.parent != capture.suite / "fuzz":
         return []
     macro, product_source, renamed_main = parser_fuzz
-    # The SPOP fuzzer includes every runtime unit through the projection.
-    included = (capture.projection / SPOP_RUNTIME_UNITY if product_source is None
-                else capture.product / product_source)
+    included = capture.product / product_source
     defines = [f'-D{macro}="{included}"']
     if renamed_main is not None:
         defines.append(f"-Dmain={renamed_main}")
@@ -684,7 +660,7 @@ def compile_unit(
 def verify_capture(capture: argparse.Namespace, records: list[dict]) -> None:
     validated_records(capture.root, capture.units, records)
     if (
-        native_inventory(capture.root) != capture.units
+        native_inventory(capture.root) != capture.units | capture.retired_units
         or git(capture.root, "rev-parse", "HEAD") != capture.framework_revision
     ):
         raise ValueError(
