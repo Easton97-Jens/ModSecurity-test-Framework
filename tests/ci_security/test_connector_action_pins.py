@@ -30,16 +30,15 @@ AGGREGATE_AMENDED = (
     ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml"
 )
 
-RESOLVE_PROFILE_AMENDED = (
-    ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml"
-)
-CRS_AGGREGATE_AMENDED = (
-    ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml"
-)
+RESOLVE_PROFILE_AMENDED = ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml"
+CRS_AGGREGATE_AMENDED = ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml"
 
-HAPROXY_STRUCTURE_AMENDED = ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml"
-LIGHTTPD_CONTRACT_AMENDED = ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml"
-
+HAPROXY_STRUCTURE_AMENDED = (
+    ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml"
+)
+LIGHTTPD_CONTRACT_AMENDED = (
+    ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):
@@ -303,8 +302,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
         )
         path.write_text(mutated)
         self.assertTrue(
-            any("reviewed migration contract" in finding
-                for finding in PINS["validate_source"](root, AMENDED))
+            any(
+                "reviewed migration contract" in finding
+                for finding in PINS["validate_source"](root, AMENDED)
+            )
         )
 
     def test_amendment_cannot_broaden_paths_or_change_security_boundaries(self):
