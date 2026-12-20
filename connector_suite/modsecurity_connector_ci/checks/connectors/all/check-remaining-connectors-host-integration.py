@@ -15,35 +15,6 @@ def text(path: str) -> str:
 
 
 checks = {
-    "envoy": {
-        "connectors/envoy/src/envoy_ext_authz_service_main.c": (
-            "msconnector_http_authorization_service_main",
-            "envoy_modsecurity_map_request",
-            "ext_authz",
-        ),
-        "connectors/envoy/harness/run_envoy_connector_runtime.sh": (
-            "ENVOY_BIN",
-            "X-Modsec-Smoke",
-            "blocked_status",
-            "EVENT_LOG_PATH",
-        ),
-    },
-    "traefik": {
-        "connectors/traefik/src/traefik_forwardauth_service_main.c": (
-            "msconnector_http_authorization_service_main",
-            "traefik_modsecurity_map_request",
-            "forwardAuth",
-        ),
-        "connectors/traefik/scripts/runtime-smoke.sh": (
-            "runtime_smoke.py",
-        ),
-        "connectors/traefik/scripts/runtime_smoke.py": (
-            "TRAEFIK_BIN",
-            "X-Modsec-Smoke",
-            "blocked",
-            "events.jsonl",
-        ),
-    },
     "lighttpd": {
         "connectors/lighttpd/module/mod_msconnector.c": (
             "mod_msconnector_plugin_init",

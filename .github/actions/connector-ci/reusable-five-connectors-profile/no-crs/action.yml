@@ -1,4 +1,4 @@
-name: reusable-five-connectors-profile / no-crs
+name: reusable four-native-connectors profile / no-crs
 description: Framework-owned connector tests; Parent retains its job and check identity.
 inputs:
   framework-revision:
@@ -38,14 +38,6 @@ runs:
       uses: $/.github/actions/connector-context
       with:
         framework-revision: ${{ inputs.framework-revision }}
-    - name: Set up canonical Go for Envoy and Traefik builds
-      if: ${{ fromJSON(inputs.caller-matrix).connector == 'envoy' || fromJSON(inputs.caller-matrix).connector == 'traefik' }}
-      uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-      with:
-        go-version-file: .go-version
-        check-latest: false
-        cache: false
-
     - name: Verify declared fixed profile
       env:
         CONNECTOR: ${{ fromJSON(inputs.caller-matrix).connector }}
@@ -147,7 +139,7 @@ runs:
         set -euo pipefail
         case "$CONNECTOR" in
           apache|haproxy|nginx) component_target="$CONNECTOR" ;;
-          envoy|traefik|lighttpd) component_target=shared ;;
+          lighttpd) component_target=shared ;;
           *)
             echo "FAIL: connector is outside the fixed profile: $CONNECTOR" >&2
             exit 2
@@ -181,12 +173,6 @@ runs:
         } >> "$GITHUB_ENV"
 
         case "$CONNECTOR" in
-          envoy)
-            make prepare-envoy-runtime
-            ;;
-          traefik)
-            make prepare-traefik-runtime
-            ;;
           lighttpd)
             make prepare-lighttpd-runtime-build
             ;;
@@ -215,15 +201,6 @@ runs:
             make "build-$CONNECTOR"
             ;;
         esac
-
-    - name: Validate retained Envoy and Traefik configuration inputs
-      if: ${{ fromJSON(inputs.caller-matrix).connector == 'envoy' || fromJSON(inputs.caller-matrix).connector == 'traefik' }}
-      env:
-        CONNECTOR: ${{ fromJSON(inputs.caller-matrix).connector }}
-      shell: bash -e {0}
-      run: |
-        set -euo pipefail
-        make "check-config-$CONNECTOR"
 
     - name: Run canonical minimal No-CRS runtime smoke
       env:

@@ -37,22 +37,9 @@ export CONNECTOR_REVISION FRAMEWORK_REVISION
 EXPECTED_RULE_ID=1100001
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
-    *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
+    full_catalog|apache_h1_v1) ;;
+    *) echo "FAIL: unsupported native NoCRS selection profile" >&2; exit 2 ;;
 esac
-
-if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ] &&
-    [ "$connector:$evidence_stage:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE:${TRAEFIK_MRC1_PHASE4_MODE:-}" != traefik:no_crs_baseline:full_lifecycle:classic-mrc1-response-observer:off ]; then
-    echo "FAIL: MRC1 Off selection requires its exact Traefik H1 profile and Off mode" >&2
-    exit 2
-fi
-
-if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
-    [ "$connector:$evidence_stage" = haproxy:no_crs_baseline ] || {
-        echo "FAIL: named SPOP H1 observer requires haproxy:no_crs_baseline" >&2; exit 2;
-    }
-    exec "$PYTHON" "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-haproxy-spop-h1-observer.py" run
-fi
 
 # Native operation authority is a separate explicit source/build boundary.
 # This helper runs only after canonical init has preserved the required rows.
@@ -178,8 +165,8 @@ PY
 }
 
 case "$connector" in
-    apache|nginx|haproxy|envoy|traefik|lighttpd) ;;
-    *) echo "usage: $0 apache|nginx|haproxy|envoy|traefik|lighttpd" >&2; exit 2 ;;
+    apache|nginx|haproxy|lighttpd) ;;
+    *) echo "usage: $0 apache|nginx|haproxy|lighttpd" >&2; exit 2 ;;
 esac
 case "$evidence_stage" in
     minimal_runtime_smoke|no_crs_baseline) ;;
@@ -222,8 +209,6 @@ FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT='/./{p;q;}'
 TRANSPORT_ARTIFACT_WRITER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-transport-lifecycle-artifacts.py
 HOSTRUNTIME_RECORD_WRITER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/write-hostruntime-record.py
 LIGHTTPD_HOST_BINARY_RESOLVER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-lighttpd-host-binary.py
-TRAEFIK_HOST_BINARY_RESOLVER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/resolve-traefik-host-binary.py
-TRAEFIK_ARTIFACT_STAGER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py
 SYNCHRONIZED_UPSTREAM=$FRAMEWORK_ROOT/tests/runners/synchronized_upstream.py
 
 # Reject a future/unknown closed profile before consulting Framework tooling,
@@ -234,7 +219,7 @@ SYNCHRONIZED_UPSTREAM=$FRAMEWORK_ROOT/tests/runners/synchronized_upstream.py
     exit 1
 }
 [ -z "$FIVE_CONNECTOR_PROFILE" ] || [ -f "$FIVE_CONNECTOR_PROFILE_RESOLVER" ] || {
-    echo "FAIL: five-connector profile resolver is missing: $FIVE_CONNECTOR_PROFILE_RESOLVER" >&2
+    echo "FAIL: four-connector profile resolver is missing: $FIVE_CONNECTOR_PROFILE_RESOLVER" >&2
     exit 1
 }
 five_connector_profile_enabled=0
@@ -244,7 +229,7 @@ if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
         --verify-connector \
         --connector "$connector"
     if [ "$NO_CRS_ARTIFACT_PROFILE" != generic ]; then
-        echo "FAIL: the closed five-connector profile requires NO_CRS_ARTIFACT_PROFILE=generic" >&2
+        echo "FAIL: the closed four-connector profile requires NO_CRS_ARTIFACT_PROFILE=generic" >&2
         exit 1
     fi
     five_connector_profile_enabled=1
@@ -274,14 +259,6 @@ fi
     echo "FAIL: Lighttpd host-binary resolver is missing: $LIGHTTPD_HOST_BINARY_RESOLVER" >&2
     exit 1
 }
-[ -f "$TRAEFIK_HOST_BINARY_RESOLVER" ] || {
-    echo "FAIL: Traefik host-binary resolver is missing: $TRAEFIK_HOST_BINARY_RESOLVER" >&2
-    exit 1
-}
-[ -f "$TRAEFIK_ARTIFACT_STAGER" ] || {
-    echo "FAIL: Traefik runtime artifact stager is missing: $TRAEFIK_ARTIFACT_STAGER" >&2
-    exit 1
-}
 [ -f "$SYNCHRONIZED_UPSTREAM" ] || {
     echo "FAIL: synchronized upstream helper is missing: $SYNCHRONIZED_UPSTREAM" >&2
     exit 1
@@ -305,7 +282,7 @@ fi
 # whenever no closed profile is selected.
 if [ "$five_connector_profile_enabled" -eq 1 ]; then
     if [ -z "$FIVE_CONNECTOR_PARENT_COMMIT$FIVE_CONNECTOR_FRAMEWORK_COMMIT" ]; then
-        echo "FAIL: the closed five-connector profile requires parent and Framework commit identities" >&2
+        echo "FAIL: the closed four-connector profile requires parent and Framework commit identities" >&2
         exit 1
     fi
     actual_parent_commit=$(git -C "$CONNECTOR_ROOT" rev-parse HEAD) || {
@@ -318,7 +295,7 @@ if [ "$five_connector_profile_enabled" -eq 1 ]; then
     }
     if [ "$FIVE_CONNECTOR_PARENT_COMMIT" != "$actual_parent_commit" ] || \
        [ "$FIVE_CONNECTOR_FRAMEWORK_COMMIT" != "$actual_framework_commit" ]; then
-        echo "FAIL: closed five-connector profile commit identity does not match this checkout" >&2
+        echo "FAIL: closed four-connector profile commit identity does not match this checkout" >&2
         exit 1
     fi
 fi
@@ -329,8 +306,6 @@ expected_full_lifecycle_profile() {
         apache) printf '%s\n' native-httpd-module ;;
         nginx) printf '%s\n' native-nginx-http-module ;;
         haproxy) printf '%s\n' native-htx-filter ;;
-        envoy) printf '%s\n' ext_proc ;;
-        traefik) printf '%s\n' native-middleware ;;
         lighttpd) printf '%s\n' patched-native ;;
         *) return 1 ;;
     esac
@@ -342,8 +317,6 @@ expected_full_lifecycle_target() {
         apache) printf '%s\n' full-lifecycle-apache ;;
         nginx) printf '%s\n' full-lifecycle-nginx ;;
         haproxy) printf '%s\n' full-lifecycle-haproxy-htx ;;
-        envoy) printf '%s\n' full-lifecycle-envoy-ext-proc ;;
-        traefik) printf '%s\n' full-lifecycle-traefik-native ;;
         lighttpd) printf '%s\n' full-lifecycle-lighttpd-patched ;;
         *) return 1 ;;
     esac
@@ -352,13 +325,6 @@ expected_full_lifecycle_target() {
 if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     expected_profile=$(expected_full_lifecycle_profile "$connector")
     expected_target=$(expected_full_lifecycle_target "$connector")
-    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
-        expected_profile=classic-mrc1-response-observer
-        expected_target=full-lifecycle-traefik-mrc1
-        if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
-            expected_target=full-lifecycle-traefik-mrc1-off
-        fi
-    fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ]; then
         echo "FAIL: full-lifecycle $connector requires host profile $expected_profile; got ${FULL_LIFECYCLE_HOST_PROFILE:-unset}" >&2
         exit 1
@@ -388,18 +354,6 @@ if [ "$selection_profile" = apache_h1_v1 ]; then
     fi
     selection_downstream_protocol=http1
 fi
-case "$selection_profile" in
-    traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1)
-        if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$evidence_stage" != traefik:full_lifecycle:no_crs_baseline ]; then
-            echo "FAIL: Traefik H1 selection requires Traefik full lifecycle" >&2
-            exit 1
-        fi
-        selection_downstream_protocol=http1
-        TRAEFIK_CANONICAL_OBSERVATIONS=1
-        export TRAEFIK_CANONICAL_OBSERVATIONS
-        ;;
-    *) : ;; # Other catalog profiles keep their connector-specific selection.
-esac
 if [ "$connector" = nginx ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     NGINX_DOWNSTREAM_PROTOCOL=${NGINX_DOWNSTREAM_PROTOCOL:-http1}
     nginx_protocol_profile=${NGINX_PROTOCOL_PROFILE:-h1}
@@ -444,7 +398,7 @@ CONNECTOR_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE
 VERIFIED_COMPONENT_CACHE=$SHARED_COMPONENT_CACHE
 CACHE_ROOT=$(dirname "$SHARED_COMPONENT_CACHE")
 
-# The closed five-connector profile runs each connector's selected native
+# The closed four-connector profile runs each connector's selected native
 # host route.  For the four connectors whose checked-in manifest describes
 # their default compatibility path, this run therefore selects, initializes,
 # and finalizes against the selected route's own capability overlay instead
@@ -454,9 +408,9 @@ CACHE_ROOT=$(dirname "$SHARED_COMPONENT_CACHE")
 # identity records the route the lane actually executed.
 if [ "$five_connector_profile_enabled" -eq 1 ]; then
     case "$connector" in
-        haproxy|envoy|traefik|lighttpd)
+        haproxy|lighttpd)
             overlay_profile=$(expected_full_lifecycle_profile "$connector") || {
-                echo "FAIL: closed five-connector profile has no selected route for $connector" >&2
+                echo "FAIL: closed four-connector profile has no selected route for $connector" >&2
                 exit 1
             }
             overlay_root=$CANONICAL_VERIFIED_RUN_ROOT/effective-capabilities
@@ -467,14 +421,14 @@ if [ "$five_connector_profile_enabled" -eq 1 ]; then
                 --output "$effective_capabilities" \
                 --runtime-root "$overlay_root" \
                 --profile "$overlay_profile" || {
-                echo "FAIL: unable to materialize the selected five-connector host profile for $connector" >&2
+                echo "FAIL: unable to materialize the selected four-connector host profile for $connector" >&2
                 exit 1
             }
             CAPABILITIES_FILE=$effective_capabilities
             ;;
         apache|nginx) : ;;
         *)
-            echo "FAIL: connector is outside the closed five-connector profile: $connector" >&2
+            echo "FAIL: connector is outside the closed four-connector profile: $connector" >&2
             exit 2
             ;;
     esac
@@ -541,13 +495,13 @@ CANONICAL_HOST_LOG=$CONNECTOR_LOG_ROOT/host.canonical.log
 FIRST_BYTE_EVIDENCE=$CONNECTOR_RUN_ROOT/first-byte-evidence.json
 FIRST_BYTE_EVIDENCE_SOURCE=${FIRST_BYTE_EVIDENCE_SOURCE:-}
 STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$FIRST_BYTE_EVIDENCE
-if [ "$connector" = haproxy ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
+if [ "$connector" = haproxy ] && { [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ] || [ "$five_connector_profile_enabled" -eq 1 ]; }; then
     # The HTX host owns only its runtime subtree. Publish there first; the
     # canonical source checks below admit and copy the completed observation.
     STAGE_FIRST_BYTE_EVIDENCE_OUTPUT=$STAGE_RUNTIME_ROOT/first-byte-evidence.json
     FIRST_BYTE_EVIDENCE_SOURCE=$STAGE_FIRST_BYTE_EVIDENCE_OUTPUT
 fi
-if [ "$connector" = lighttpd ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
+if [ "$connector" = lighttpd ] && { [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ] || [ "$five_connector_profile_enabled" -eq 1 ]; }; then
     # The Lighttpd harness owns only its dedicated smoke root and correctly
     # rejects a parent-run output.  Keep its host-produced source inside that
     # root; the existing finalizer validates and copies it into the canonical
@@ -713,7 +667,7 @@ fi
 RUNTIME_REPORT_OUTPUT_ROOT=$CONNECTOR_BUILD_ROOT/runtime-component-reports
 case "$connector" in
     apache|nginx|haproxy) canonical_runtime_component_target=$connector ;;
-    envoy|traefik|lighttpd) canonical_runtime_component_target=shared ;;
+    lighttpd) canonical_runtime_component_target=shared ;;
     *)
         echo "FAIL: unsupported canonical runtime-component target: $connector" >&2
         exit 2
@@ -1001,33 +955,8 @@ case "$connector" in
         source_result=$STAGE_RESULTS_DIR/$connector-summary.json
         ;;
     haproxy)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            source_result=$STAGE_RUNTIME_ROOT/runtime-summary.txt
-            source_events=$STAGE_RUNTIME_ROOT/events.jsonl
-        else
-            source_results=$STAGE_RESULTS_DIR/$connector-results.jsonl
-            source_result=$STAGE_RESULTS_DIR/$connector-summary.json
-        fi
-        ;;
-    envoy)
-        source_result=$HOST_RUNTIME_ROOT/runtime-summary.txt
-        source_events=$HOST_RUNTIME_ROOT/events.jsonl
-        ;;
-    traefik)
-        source_result=$TRAEFIK_RUNTIME_ROOT/result.json
-        source_events=$TRAEFIK_RUNTIME_ROOT/logs/events.jsonl
-        # The host writer is intentionally confined to the private build root,
-        # while the collector is intentionally confined to the raw run. Move
-        # only the two fixed Traefik producer artifacts with descriptor-based
-        # no-follow validation; never widen the collector source boundary.
-        "$PYTHON" "$TRAEFIK_ARTIFACT_STAGER" \
-            --build-root "$STAGE_BUILD_ROOT" \
-            --raw-root "$RAW_DIR" || {
-                echo "FAIL: unable to stage Traefik runtime artifacts into the raw run" >&2
-                exit 1
-            }
-        source_result=$RAW_DIR/traefik-source/result.json
-        source_events=$RAW_DIR/traefik-source/events.jsonl
+        source_result=$STAGE_RUNTIME_ROOT/runtime-summary.txt
+        source_events=$STAGE_RUNTIME_ROOT/events.jsonl
         ;;
     lighttpd)
         source_results=$LIGHTTPD_RUNTIME_ROOT/results.jsonl
@@ -1267,11 +1196,7 @@ case "$connector" in
     apache) host_binary=${APACHE_HTTPD:-$BUILD_ROOT/apache-runtime/httpd/bin/httpd} ;;
     nginx) host_binary=${MRTS_NATIVE_NGINX_BIN:-$BUILD_ROOT/nginx-runtime/nginx/sbin/nginx} ;;
     haproxy)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            host_binary=$STAGE_RUNTIME_ROOT/overlay-build/worktree/haproxy
-        else
-            host_binary=${HAPROXY_BIN:-$BUILD_ROOT/haproxy-runtime/haproxy/sbin/haproxy}
-        fi
+        host_binary=$STAGE_RUNTIME_ROOT/overlay-build/worktree/haproxy
         ;;
     envoy) host_binary=$CONNECTOR_COMPONENT_CACHE/envoy/bin/envoy ;;
     traefik)
@@ -1285,19 +1210,7 @@ case "$connector" in
         }
         ;;
     lighttpd)
-        if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
-            host_binary=$HOST_RUNTIME_ROOT/lighttpd-patched/stage/bin/lighttpd
-        else
-            # Only record the version of the fixed connector-local staged
-            # binary. An absent or unsafe staged file deliberately leaves the
-            # host version at not_provisioned; inherited LIGHTTPD_BIN values,
-            # shared-cache paths, and system fallbacks are never consumed.
-            host_binary=$("$PYTHON" "$LIGHTTPD_HOST_BINARY_RESOLVER" \
-                --build-root "$CONNECTOR_BUILD_ROOT") || {
-                echo "INFO: staged Lighttpd host binary is unavailable or unsafe; host version remains not_provisioned" >&2
-                host_binary=
-            }
-        fi
+        host_binary=$HOST_RUNTIME_ROOT/lighttpd-patched/stage/bin/lighttpd
         ;;
     *)
         echo "FAIL: unsupported connector host-binary mapping: $connector" >&2

@@ -26,10 +26,8 @@ else
 fi
 
 base_files="common/src/config.c common/src/generic_mapper.c common/src/request_helpers.c common/src/response_helpers.c common/src/request_mapper_contract.c common/src/response_mapper_contract.c common/src/headers.c common/src/block_statuses.c common/src/http_status.c common/src/resource_limits.c common/src/error.c"
-headers="connectors/envoy/src/envoy_modsecurity_mapper.h connectors/traefik/src/traefik_modsecurity_mapper.h connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
+headers="connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 files="$base_files"
-# These standalone test sources were previously included by the product src globs.
-test_files="$TEST_ROOT/connector_suite/adapters/envoy/src/envoy_ext_authz_response_companion_test.c $TEST_ROOT/connector_suite/adapters/traefik/src/traefik_forwardauth_response_companion_test.c"
 add_existing_sources() {
   for pattern in "$@"; do
     for file in $pattern; do
@@ -40,17 +38,14 @@ add_existing_sources() {
   done
 }
 add_existing_sources \
-  connectors/envoy/metadata.c connectors/traefik/metadata.c connectors/lighttpd/metadata.c \
-  connectors/envoy/src/*.c connectors/traefik/src/*.c connectors/lighttpd/src/*.c \
-  connectors/envoy/build/*.c connectors/traefik/build/*.c connectors/lighttpd/build/*.c
+  connectors/lighttpd/metadata.c \
+  connectors/lighttpd/src/*.c \
+  connectors/lighttpd/build/*.c
 
 for f in $files $headers; do
   [ -f "$repo_root/$f" ] || { echo "BLOCKED: remaining_connectors_c_standards missing headers/source: $f"; exit 77; }
 done
 
-for f in $test_files; do
-  [ -f "$f" ] || { echo "BLOCKED: remaining_connectors_c_standards missing test source: $f"; exit 77; }
-done
 
 detect_std() {
   profile=$1
@@ -98,13 +93,11 @@ run_profile() {
     obj=$2
     extra_include=""
     case "$src" in
-      */connectors/envoy/*) extra_include="-I$repo_root/connectors/envoy" ;;
-      */connectors/traefik/*) extra_include="-I$repo_root/connectors/traefik" ;;
       */connectors/lighttpd/*) extra_include="-I$repo_root/connectors/lighttpd" ;;
       *) extra_include="" ;;
     esac
     set +e
-    "$cc" -std="$std" -Wall -Wextra -Werror -I"$repo_root/common/include" -I"$repo_root" $extra_include -I"$repo_root/connectors/envoy" -I"$repo_root/connectors/traefik" -I"$repo_root/connectors/lighttpd" -I"$repo_root/connectors/envoy/src" -I"$repo_root/connectors/traefik/src" -I"$repo_root/connectors/lighttpd/src" -c "$src" -o "$obj" >"$obj.out" 2>"$obj.err"
+    "$cc" -std="$std" -Wall -Wextra -Werror -I"$repo_root/common/include" -I"$repo_root" $extra_include -I"$repo_root/connectors/lighttpd" -I"$repo_root/connectors/lighttpd/src" -c "$src" -o "$obj" >"$obj.out" 2>"$obj.err"
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
@@ -116,9 +109,6 @@ run_profile() {
   }
   for f in $files; do
     compile_one "$repo_root/$f" "$tmp/$(echo "$f" | tr '/.' '__').o" || { rc=$?; rm -rf "$tmp"; return "$rc"; }
-  done
-  for f in $test_files; do
-    compile_one "$f" "$tmp/$(basename "$f").o" || { rc=$?; rm -rf "$tmp"; return "$rc"; }
   done
   for header in $headers; do
     smoke="$tmp/$(basename "$header").smoke.c"

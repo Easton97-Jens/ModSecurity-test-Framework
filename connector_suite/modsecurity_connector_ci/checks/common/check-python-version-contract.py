@@ -115,12 +115,9 @@ class JobIdentity:
 
 TRUSTED_BASE_MIGRATION_JOB = JobIdentity("ci-security-codeql.yml", "trusted-go-version")
 
-# These are the explicit Parent-native Python jobs, including the resolver and
-# publisher in update-python-version.yml and all three Go updater
-# jobs. The Go updater is Python-bearing because its bounded official-metadata
-# parser and workflow-contract tests use the canonical interpreter. The one
-# Python candidate job below is deliberately separate because it validates a
-# prospective patch before the canonical .python-version file is changed.
+# These are the explicit Parent-native Python jobs. The Python candidate job
+# below is separate because it validates a prospective patch before the
+# canonical .python-version file is changed.
 EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
     {
         JobIdentity(REUSABLE_FIVE_CONNECTORS_PROFILE_WORKFLOW, "aggregate"),
@@ -132,15 +129,11 @@ EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
         JobIdentity(CI_SECURITY_WORKFLOW_LINT_WORKFLOW, "apr-util-provenance"),
         JobIdentity(CI_SECURITY_WORKFLOW_LINT_WORKFLOW, "zizmor"),
         JobIdentity("ci-findings-regressions.yml", "nginx-b09-regression"),
-        JobIdentity(CI_SECURITY_CODEQL_WORKFLOW, "trusted-go-version"),
-        JobIdentity(CI_SECURITY_CODEQL_WORKFLOW, "traefik-go"),
         JobIdentity(CI_SECURITY_CODEQL_WORKFLOW, "bounded-c-cpp"),
-        JobIdentity("validate-go-candidate.yml", "go-candidate"),
         JobIdentity("test-connectors-with-crs-no-mrts.yml", "connector-mode"),
         JobIdentity("test-connectors-with-crs-no-mrts.yml", "aggregate-with-crs-no-mrts"),
         JobIdentity("test-nginx-exact-head.yml", "nginx-exact-head"),
         JobIdentity("lint.yml", "scaffold-lint"),
-        JobIdentity("open-connectors-smoke.yml", "open-connectors-smoke"),
         JobIdentity("protocol-contract.yml", "nginx-profile-and-client-preflight"),
         JobIdentity("protocol-contract.yml", "protocol-contract"),
         JobIdentity("quick-framework-check.yml", "quick-check"),
@@ -155,17 +148,12 @@ EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
         JobIdentity("test-common.yml", "common-structure"),
         JobIdentity("common-runtime-concurrency.yml", "runtime-concurrency"),
         JobIdentity("fuzz-common.yml", "connector-parser-fuzz"),
-        JobIdentity("test-envoy.yml", "envoy-contract"),
         JobIdentity("test-full-smoke-sequential.yml", "manual-heavy-runtime-validation"),
         JobIdentity("test-haproxy.yml", "haproxy-structure"),
         JobIdentity("test-lighttpd.yml", "lighttpd-contract"),
         JobIdentity("test-nginx.yml", "nginx-structure"),
-        JobIdentity("test-traefik.yml", "traefik-contract"),
         JobIdentity(UPDATE_PYTHON_VERSION_WORKFLOW, "publish-python-update"),
         JobIdentity(UPDATE_PYTHON_VERSION_WORKFLOW, "resolve-python-patch"),
-        JobIdentity(UPDATE_GO_VERSION_WORKFLOW, "create-go-update-pr"),
-        JobIdentity(UPDATE_GO_VERSION_WORKFLOW, "resolve-go-release"),
-        JobIdentity(UPDATE_GO_VERSION_WORKFLOW, "validate-go-release"),
         JobIdentity(UPDATE_SUBMODULES_WORKFLOW, "create-submodule-update-pr"),
         JobIdentity(UPDATE_SUBMODULES_WORKFLOW, "validate-submodule-update"),
         JobIdentity(UPDATE_WORKFLOW_TOOLS_WORKFLOW, "publisher"),

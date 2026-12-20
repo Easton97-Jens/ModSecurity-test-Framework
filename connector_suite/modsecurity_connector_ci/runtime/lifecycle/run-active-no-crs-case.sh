@@ -6,7 +6,7 @@ CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}
 PYTHON=${PYTHON:-python3}
 connector=${1:?an inventoried connector is required}
-case "$connector" in apache|nginx|haproxy|envoy|traefik|lighttpd) ;; *) echo "FAIL: connector is not inventoried" >&2; exit 2 ;; esac
+case "$connector" in apache|nginx|haproxy|lighttpd) ;; *) echo "FAIL: connector is not in the native inventory" >&2; exit 2 ;; esac
 # Request-body/transport lane: the canonical NGINX No-CRS case builds the
 # host with the validated h1-h2 protocol profile (--with-http_ssl_module
 # --with-http_v2_module), so the applicability record shows the HTTP/2 lane
@@ -17,6 +17,8 @@ if [ "$connector" = nginx ] && [ -z "${NGINX_PROTOCOL_PROFILE:-}" ]; then
 fi
 NO_CRS_RUN_ID=${NO_CRS_RUN_ID:-$(date -u +%Y-%m-%dT%H-%M-%SZ)-$(git -C "$CONNECTOR_ROOT" rev-parse --short=8 HEAD)}
 export NO_CRS_RUN_ID
+FIVE_CONNECTOR_PROFILE=no-crs
+export FIVE_CONNECTOR_PROFILE
 verified_root=${VERIFIED_RUN_ROOT:-${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/ModSecurity-conector-verified}
 evidence_root=${EVIDENCE_ROOT:-${VERIFIED_EVIDENCE_ROOT:-$verified_root/evidence}/no-crs-evidence}
 sh "$SCRIPT_DIR/run-no-crs-baseline.sh" "$connector" minimal_runtime_smoke
