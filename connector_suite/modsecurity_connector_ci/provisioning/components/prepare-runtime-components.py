@@ -106,10 +106,9 @@ DEFAULT_NGINX_QUIC_TLS_SOURCE_SHA256 = "2db3f3a0d6ea4b59e1f094ace2c8cd536dffb87c
 PATH_POLICY_ENV = dict(os.environ)
 FULL_GIT_COMMIT_ID = re.compile(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
 SAFE_RUNTIME_BUILD_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-HAPROXY_BINDING_BUILD_TARGETS = ("build-modsecurity-binding", "build-spoa-runtime")
+HAPROXY_BINDING_BUILD_TARGETS = ("build-modsecurity-binding",)
 HAPROXY_BINDING_FAILURE_OUTPUT_NAMES = {
     "build-modsecurity-binding": "haproxy-modsecurity-binding-self-test",
-    "build-spoa-runtime": "haproxy-modsecurity-spoa",
 }
 HAPROXY_FAILURE_DIAGNOSTIC_MAX_LINES = 8
 HAPROXY_FAILURE_DIAGNOSTIC_SCAN_MAX_LINES = 512
@@ -9652,8 +9651,6 @@ def haproxy_runtime_context(plan: dict[str, Any], build_root: Path) -> dict[str,
     haproxy_runtime_dir = root / "haproxy-runtime/haproxy"
     haproxy_bin = haproxy_runtime_dir / "sbin/haproxy"
     binding_dir = root / "haproxy-modsecurity-binding"
-    spoa_dir = root / "haproxy-spoa-runtime"
-    spoa_bin = spoa_dir / "haproxy-modsecurity-spoa"
     paths_env = binding_dir / "paths.env"
     framework_log_dir = root / "logs" / "haproxy-prepare"
     return {
@@ -9665,8 +9662,6 @@ def haproxy_runtime_context(plan: dict[str, Any], build_root: Path) -> dict[str,
         "haproxy_runtime_dir": haproxy_runtime_dir,
         "haproxy_bin": haproxy_bin,
         "binding_dir": binding_dir,
-        "spoa_dir": spoa_dir,
-        "spoa_bin": spoa_bin,
         "paths_env": paths_env,
         "log_path": root / "logs/haproxy-build.log",
         "framework_log_dir": framework_log_dir,
@@ -9693,14 +9688,12 @@ def haproxy_runtime_record(
         "haproxy_runtime_build_dir": str(context["haproxy_runtime_build_dir"]),
         "haproxy_runtime_dir": str(context["haproxy_runtime_dir"]),
         "haproxy_bin": str(context["haproxy_bin"]),
-        "spoa_runtime_bin": str(context["spoa_bin"]),
         "modsecurity_binding_dir": str(context["binding_dir"]),
         "paths_env": str(context["paths_env"]),
         "framework_prepare_log_dir": str(context["framework_log_dir"]),
         "framework_prepare_build_log": str(context["framework_build_log"]),
         "output_paths": {
             "binary": str(context["haproxy_bin"]),
-            "module": str(context["spoa_bin"]),
             "config": str(context["paths_env"]),
         },
         "status": "unknown",
@@ -9732,8 +9725,6 @@ def haproxy_preflight_blocked(
         context["haproxy_runtime_dir"],
         context["haproxy_bin"],
         context["binding_dir"],
-        context["spoa_dir"],
-        context["spoa_bin"],
         context["paths_env"],
         context["log_path"],
         context["framework_log_dir"],
@@ -9781,7 +9772,6 @@ def haproxy_cached_entry_reusable(plan: dict[str, Any], context: dict[str, Any])
         cache_root_marker_valid(Path(context["build_root"]))
         and cache_entry_marker_valid(Path(context["root"]), Path(context["build_root"]))
         and executable(context["haproxy_bin"])
-        and executable(context["spoa_bin"])
         and context["paths_env"].is_file()
         and connector_manifest_ready(plan)
     )
@@ -9906,7 +9896,6 @@ def haproxy_binding_environment(
     return build_env(
         prep_env,
         REPO_ROOT=str(connector_root),
-        HAPROXY_SPOA_RUNTIME_DIR=str(context["spoa_dir"]),
         HAPROXY_MODSECURITY_BINDING_DIR=str(context["binding_dir"]),
         MODSECURITY_INCLUDE_DIR=str(modsecurity.get("include_dir", "")),
         MODSECURITY_LIB_DIR=str(modsecurity.get("lib_dir", "")),
@@ -10215,12 +10204,10 @@ def prepare_haproxy_runtime(
             context["binding_dir"]
             / HAPROXY_BINDING_FAILURE_OUTPUT_NAMES["build-modsecurity-binding"]
         ),
-        "build-spoa-runtime": str(context["spoa_bin"]),
     }
     missing_artifacts = tuple(
         label
         for label, available in (
-            ("spoa_runtime_binary", executable(context["spoa_bin"])),
             ("modsecurity_binding_paths", context["paths_env"].is_file()),
         )
         if not available
@@ -10391,13 +10378,6 @@ def dependency_inventory(
             "haproxy",
             "HAPROXY_BIN",
             haproxy.get("haproxy_bin"),
-            haproxy,
-            LOCAL_BUILD_READ_ONLY_EXECUTABLE,
-        ),
-        dependency_inventory_entry(
-            "haproxy-modsecurity-spoa",
-            "SPOA_RUNTIME_BIN",
-            haproxy.get("spoa_runtime_bin"),
             haproxy,
             LOCAL_BUILD_READ_ONLY_EXECUTABLE,
         ),
@@ -10605,7 +10585,6 @@ def haproxy_markdown_lines(haproxy: dict[str, Any]) -> list[str]:
             (CONNECTOR_BUILD_ID_LABEL, "connector_build_id", True),
             (USES_MODSECURITY_BUILD_ID_LABEL, "modsecurity_build_id", True),
             ("HAPROXY_BIN", "haproxy_bin", True),
-            ("SPOA_RUNTIME_BIN", "spoa_runtime_bin", True),
             ("MODSECURITY_BINDING_DIR", "modsecurity_binding_dir", True),
         ),
     )
@@ -11356,7 +11335,6 @@ def add_haproxy_runtime_environment(runtime_env: dict[str, str], haproxy: dict[s
             "HAPROXY_BIN": str(haproxy.get("haproxy_bin", "")),
             "HAPROXY_RUNTIME_BUILD_DIR": str(haproxy.get("haproxy_runtime_build_dir", "")),
             "HAPROXY_RUNTIME_DIR": str(haproxy.get("haproxy_runtime_dir", "")),
-            "SPOA_RUNTIME_BIN": str(haproxy.get("spoa_runtime_bin", "")),
             "MODSECURITY_BINDING_DIR": str(haproxy.get("modsecurity_binding_dir", "")),
             "HAPROXY_CONNECTOR_BUILD_ID": str(haproxy.get("connector_build_id", "")),
         }

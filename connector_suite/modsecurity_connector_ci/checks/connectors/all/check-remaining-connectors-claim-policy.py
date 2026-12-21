@@ -7,7 +7,7 @@ import sys
 
 
 ROOT = connector_root()
-CONNECTORS = ("envoy", "traefik", "lighttpd")
+CONNECTORS = ("lighttpd",)
 READINESS_REPORT_EN = "reports/current/readiness.md"
 # Without this report no selected-core run is on record, and the readiness
 # reports cannot carry a selected-core PASS.
@@ -17,8 +17,6 @@ REPORTS = (
     "reports/current/readiness.de.md",
 )
 STATUS_DOCUMENTS = {
-    "envoy": "connectors/envoy/TODO.md",
-    "traefik": "connectors/traefik/TODO.md",
     "lighttpd": "connectors/lighttpd/TODO.md",
 }
 ALLOWED_METADATA_STATUSES = (
@@ -58,8 +56,6 @@ for relative in REPORTS:
         errors.append(f"claim-boundary section missing: {relative}")
 
 runtime_paths = {
-    "envoy": source_path('connectors/envoy/harness/run_envoy_connector_runtime.sh', root=ROOT),
-    "traefik": source_path('connectors/traefik/scripts/runtime-smoke.sh', root=ROOT),
     "lighttpd": source_path('connectors/lighttpd/harness/runtime_lighttpd_smoke.sh', root=ROOT),
 }
 readiness_en_path = ROOT / READINESS_REPORT_EN

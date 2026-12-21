@@ -55,13 +55,12 @@ GO_MODULES = frozenset({
     "connectors/envoy/ext_proc", TRAEFIK_NATIVE_MODULE,
     "connectors/traefik/response_observer", "connectors/traefik/composite_middleware",
 })
-RUNTIME_CONNECTORS = ("apache", "haproxy", "envoy", "traefik", "lighttpd")
+RUNTIME_CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 NATIVE_ARGUMENTS = {
-    "connectors/traefik/scripts/runtime-native-informational.sh": frozenset({()}),
     "ci/checks/common/run-active-authorization-timeout.sh": frozenset(
         (scenario,) for scenario in ("incomplete-headers", "incomplete-body")),
     "ci/runtime/lifecycle/run-active-no-crs-case.sh": frozenset(
-        (connector,) for connector in (*RUNTIME_CONNECTORS, "nginx")),
+        (connector,) for connector in RUNTIME_CONNECTORS),
     "ci/runtime/lifecycle/run-active-crs-case.sh": frozenset(
         (connector,) for connector in RUNTIME_CONNECTORS),
     "ci/runtime/lifecycle/run-connector-stage.sh": frozenset(

@@ -23,7 +23,7 @@ CODE_SUFFIXES = CFAMILY_SUFFIXES | {".py", ".go", ".sh", ".bash"}
 CONFIG_SUFFIXES = {".json", ".yaml", ".yml"}
 # Framework owns the migrated test/fuzz roots and analyzes them in its own project.
 # Every tracked Parent path still passes classification, including any future tests.
-COMPONENTS = ("common", "connectors", "ci", "scripts", ".github", "examples", "config")
+COMPONENTS = ("common", "connectors", "ci", "scripts", ".github", "config")
 # The user-selected root boundaries are independent of configurable patterns.
 EXCLUDED_ROOTS = ("modules", "reports")
 
@@ -187,8 +187,8 @@ def validate(config: dict[str, str], python_pin: str, tracked: list[str]) -> dic
         ):
             raise ValueError(f"component missing analyzable code/config: {component}")
     modules = sorted(path for path in source if Path(path).name == "go.mod")
-    if len(modules) != 4:
-        raise ValueError(f"review Go module inventory (expected four, found {len(modules)})")
+    if modules:
+        raise ValueError(f"review Go module inventory (expected none, found {len(modules)})")
     return {
         "evidence_layer": "tracked configuration scope; analyzer execution not verified",
         "source_files": len(source),
@@ -223,7 +223,8 @@ def main() -> int:
         print(json.dumps(result, indent=2))
     else:
         print(f"Sonar scope passed: {result['source_files']} sources, {result['test_files']} tests, "
-              f"{result['cfamily_translation_units']} CFamily translation units, four Go modules")
+              f"{result['cfamily_translation_units']} CFamily translation units, "
+              f"{len(result['go_modules'])} Go modules")
         print(result["evidence_layer"])
     return 0
 

@@ -53,7 +53,7 @@ FRAMEWORK_ROOT ?= $(CURDIR)/modules/ModSecurity-test-Framework
 CONNECTOR_ROOT := $(CURDIR)
 # Keep the six native profiles as the default, while allowing a bounded
 # connector subset for isolated diagnostics without editing the Makefile.
-NO_CRS_CONNECTORS ?= apache nginx haproxy envoy traefik lighttpd
+NO_CRS_CONNECTORS ?= apache nginx haproxy lighttpd
 EVIDENCE_ROOT ?= $(VERIFIED_EVIDENCE_ROOT)/no-crs-evidence
 RUNTIME_EVIDENCE_ROOT ?= $(VERIFIED_EVIDENCE_ROOT)/runtime-evidence
 CAPABILITY_PLAN_ROOT ?= $(BUILD_ROOT)/no-crs-capability-plans
@@ -283,7 +283,7 @@ export LIGHTTPD_DECISION_BACKEND
 .PHONY: check-no-crs-result-schema check-no-crs-evidence-completeness check-no-crs-capability-consistency check-no-crs-claim-policy check-no-crs-artifact-layout check-no-crs-body-payload-absence check-no-crs-status-consistency check-no-crs-protocol-client check-no-crs-doc-consistency check-no-crs-source-normalization
 .PHONY: full-lifecycle-apache full-lifecycle-nginx full-lifecycle-haproxy full-lifecycle-envoy full-lifecycle-traefik full-lifecycle-lighttpd full-lifecycle-all-connectors
 .PHONY: full-lifecycle-haproxy-htx full-lifecycle-envoy-ext-proc full-lifecycle-traefik-native full-lifecycle-lighttpd-patched
-.PHONY: check-first-byte-before-response-end check-no-full-response-buffering check-full-lifecycle-event-privacy check-full-lifecycle-transport check-full-lifecycle-lifecycle check-full-lifecycle-transport-hardening check-full-lifecycle-promotion check-six-connector-core-completion
+.PHONY: check-first-byte-before-response-end check-no-full-response-buffering check-full-lifecycle-event-privacy check-full-lifecycle-transport check-full-lifecycle-lifecycle check-full-lifecycle-transport-hardening check-full-lifecycle-promotion check-six-connector-core-completion check-four-native-core-completion
 .PHONY: protocol-client check-protocol-evidence test-protocol-client
 
 define RUN_WITH_REFRESH_ALL
@@ -758,10 +758,10 @@ test-smoke-sequential-no-crs test-smoke-sequential-with-crs:
 endif
 
 # The dedicated Parent runner owns fresh provisioning and evidence validation.
-# Keep only the three newly promoted connectors in this narrow entrypoint.
+# This entrypoint owns the patched native lighttpd CRS route.
 with-crs-no-mrts-runtime: check-framework
-	@test -n "$(CONNECTOR)" || { echo "CONNECTOR is required: envoy, traefik, or lighttpd" >&2; exit 2; }
-	@case "$(CONNECTOR)" in envoy|traefik|lighttpd) ;; *) echo "CONNECTOR is not allowlisted: $(CONNECTOR)" >&2; exit 2 ;; esac
+	@test -n "$(CONNECTOR)" || { echo "CONNECTOR is required: lighttpd" >&2; exit 2; }
+	@case "$(CONNECTOR)" in lighttpd) ;; *) echo "CONNECTOR is not allowlisted: $(CONNECTOR)" >&2; exit 2 ;; esac
 	@run_id="$${CRS_RUNTIME_RUN_ID:-$(FRESH_VERIFIED_RUN_ID)-$(CONNECTOR)}"; \
 	case "$$run_id" in [A-Za-z0-9]*) ;; *) echo "CRS_RUNTIME_RUN_ID must start with an ASCII alphanumeric character" >&2; exit 2 ;; esac; \
 	case "$$run_id" in *[!A-Za-z0-9._-]*) echo "CRS_RUNTIME_RUN_ID must be a bounded token" >&2; exit 2 ;; esac; \
@@ -1119,7 +1119,7 @@ no-crs-baseline-all-connectors: check-framework
 	[ "$$status" -eq 0 ] || exit 1; \
 	[ "$$blocked" -eq 0 ] || exit 77
 
-capabilities-all-connectors: capabilities-apache capabilities-nginx capabilities-haproxy capabilities-envoy capabilities-traefik capabilities-lighttpd
+capabilities-all-connectors: capabilities-apache capabilities-nginx capabilities-haproxy capabilities-lighttpd
 	"$(PYTHON)" $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py check
 	"$(PYTHON)" $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py generate \
 		--output-dir "$(CURDIR)/reports/testing/generated/canonical"
@@ -1249,11 +1249,13 @@ check-full-lifecycle-promotion: check-framework
 
 # Read-only compact acceptance gate.  It consumes one already finalized
 # canonical run and cannot change capability manifests or case outcomes.
-check-six-connector-core-completion:
+check-four-native-core-completion:
 	@test -n "$(NO_CRS_RUN_ID)" || { echo "NO_CRS_RUN_ID is required" >&2; exit 2; }
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/evidence/check-six-connector-core-completion.py \
 		--connector-root "$(CURDIR)" --evidence-root "$(EVIDENCE_ROOT)" \
 		--run-id "$(NO_CRS_RUN_ID)"
+
+check-six-connector-core-completion: check-four-native-core-completion
 
 check-no-crs-doc-consistency:
 	"$(PYTHON)" $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-no-crs-doc-consistency.py
@@ -1352,13 +1354,13 @@ else
 	$(ACTIVE_TEST_RUNNER) --group runtime-no-crs-lighttpd
 endif
 
-build-remaining-connectors: build-envoy-connector build-traefik-connector build-lighttpd-connector
+build-remaining-connectors: build-lighttpd-connector
 
-start-smoke-remaining-connectors: start-smoke-envoy start-smoke-traefik start-smoke-lighttpd
+start-smoke-remaining-connectors: start-smoke-lighttpd
 
-runtime-smoke-remaining-connectors: runtime-smoke-envoy runtime-smoke-traefik runtime-smoke-lighttpd
+runtime-smoke-remaining-connectors: runtime-smoke-lighttpd
 
-readiness-remaining-connectors: check-envoy-common-adoption check-traefik-common-adoption check-lighttpd-common-adoption check-remaining-connectors-host-integration check-remaining-connectors-build-wiring check-remaining-connectors-start-wiring check-remaining-connectors-claim-policy
+readiness-remaining-connectors: check-lighttpd-common-adoption check-remaining-connectors-host-integration check-remaining-connectors-build-wiring check-remaining-connectors-start-wiring check-remaining-connectors-claim-policy
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/documentation/check-bilingual-docs.py
 
 check-remaining-connectors-common-adoption:
@@ -1599,9 +1601,9 @@ check-haproxy-c20:
 check-haproxy-c26:
 	@echo "SKIPPED: c26 is not a C standard mode; use c2y/gnu2y for future C or c++26 for C++."
 
-.PHONY: check-i10-adapter-errors check-i10-common-callers check-i10-haproxy-callers check-i10-envoy-callers check-i10-traefik-callers check-i10-lighttpd-callers
+.PHONY: check-i10-adapter-errors check-i10-common-callers check-i10-haproxy-callers check-i10-lighttpd-callers
 
-check-i10-adapter-errors: check-i10-common-callers check-i10-haproxy-callers check-i10-envoy-callers check-i10-traefik-callers check-i10-lighttpd-callers
+check-i10-adapter-errors: check-i10-common-callers check-i10-haproxy-callers check-i10-lighttpd-callers
 
 check-i10-common-callers:
 ifeq ($(ON_DEMAND_TESTS),1)
@@ -1615,37 +1617,6 @@ ifeq ($(ON_DEMAND_TESTS),1)
 	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_haproxy_i10_host_callers modsecurity_connector_tests.test_haproxy_i10_binding_callers
 else
 	$(ACTIVE_TEST_RUNNER) --group haproxy
-endif
-
-check-i10-envoy-callers:
-ifeq ($(ON_DEMAND_TESTS),1)
-	cd connectors/envoy/ext_proc && GOTOOLCHAIN=local go test -mod=readonly -count=1 -race ./...
-else
-	$(ACTIVE_TEST_RUNNER) --group envoy
-endif
-ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_i10_envoy_mutations modsecurity_connector_tests.test_i10_envoy_finish
-else
-	$(ACTIVE_TEST_RUNNER) --group envoy
-endif
-
-check-i10-traefik-callers:
-ifeq ($(ON_DEMAND_TESTS),1)
-	cd connectors/traefik/native_middleware && GOTOOLCHAIN=local go test -mod=readonly -count=1 -race ./... && GOTOOLCHAIN=local go vet -mod=readonly ./...
-else
-	$(ACTIVE_TEST_RUNNER) --group traefik
-endif
-	cd connectors/traefik/native_middleware && GOTOOLCHAIN=local go vet -mod=readonly ./...
-ifeq ($(ON_DEMAND_TESTS),1)
-	cd connectors/traefik/response_observer && GOTOOLCHAIN=local go test -mod=readonly -count=1 -race ./... && GOTOOLCHAIN=local go vet -mod=readonly ./...
-else
-	$(ACTIVE_TEST_RUNNER) --group traefik
-endif
-	cd connectors/traefik/response_observer && GOTOOLCHAIN=local go vet -mod=readonly ./...
-ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_traefik_i10_dispatcher modsecurity_connector_tests.test_traefik_i10_mutations
-else
-	$(ACTIVE_TEST_RUNNER) --group traefik
 endif
 
 check-i10-lighttpd-callers:
@@ -1849,8 +1820,8 @@ lint: check-framework
 	$(MAKE) check-project-versions
 	$(MAKE) test-hostruntime-preflight
 	find ci "$(TEST_ROOT)/connector_suite/modsecurity_connector_ci" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 sh -n
-	find connectors/envoy connectors/traefik connectors/lighttpd "$(TEST_ROOT)/connector_suite/adapters/envoy" "$(TEST_ROOT)/connector_suite/adapters/traefik" "$(TEST_ROOT)/connector_suite/adapters/lighttpd" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 sh -n
-	if command -v bash >/dev/null 2>&1; then find ci "$(TEST_ROOT)/connector_suite/modsecurity_connector_ci" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 bash -n; find connectors/envoy connectors/traefik connectors/lighttpd "$(TEST_ROOT)/connector_suite/adapters/envoy" "$(TEST_ROOT)/connector_suite/adapters/traefik" "$(TEST_ROOT)/connector_suite/adapters/lighttpd" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 bash -n; else echo "bash unavailable"; fi
+	find connectors/apache connectors/nginx connectors/haproxy connectors/lighttpd "$(TEST_ROOT)/connector_suite/adapters/apache" "$(TEST_ROOT)/connector_suite/adapters/nginx" "$(TEST_ROOT)/connector_suite/adapters/haproxy" "$(TEST_ROOT)/connector_suite/adapters/lighttpd" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 sh -n
+	if command -v bash >/dev/null 2>&1; then find ci "$(TEST_ROOT)/connector_suite/modsecurity_connector_ci" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 bash -n; find connectors/apache connectors/nginx connectors/haproxy connectors/lighttpd "$(TEST_ROOT)/connector_suite/adapters/apache" "$(TEST_ROOT)/connector_suite/adapters/nginx" "$(TEST_ROOT)/connector_suite/adapters/haproxy" "$(TEST_ROOT)/connector_suite/adapters/lighttpd" -type f -name '*.sh' -print0 | xargs -0 -r -n 1 bash -n; else echo "bash unavailable"; fi
 	find ci "$(TEST_ROOT)/connector_suite/modsecurity_connector_ci" -type f -name '*.py' -print0 | xargs -0 -r env PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" $(PYTHON) -P -m py_compile
 	$(MAKE) check-no-crs-source-normalization
 	$(MAKE) check-apache-common-adoption

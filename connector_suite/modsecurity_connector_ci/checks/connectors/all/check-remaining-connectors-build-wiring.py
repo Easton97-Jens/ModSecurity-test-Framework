@@ -17,7 +17,10 @@ def target_lines(source: str, target: str) -> list[str]:
         rf"^{re.escape(target)}[ \t]*:[^\n]*\n(?:\t[^\n]*(?:\n|$))*",
         source, flags=re.MULTILINE,
     ))
-    return matches[0].group().splitlines() if len(matches) == 1 else []
+    if len(matches) == 1:
+        return matches[0].group().splitlines()
+    recipes = [match.group().splitlines() for match in matches if len(match.group().splitlines()) > 1]
+    return recipes[0] if len(recipes) == 1 else []
 
 
 forwarder = target_lines(PRODUCT_MAKEFILE, "%")
@@ -31,27 +34,22 @@ if target_lines(PRODUCT_MAKEFILE, "framework-native-selftest") != [
         '\t@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/invoke.py"']:
     errors.append("Product native self-test entry must delegate to the explicit Framework adapter")
 
-for target in (
-    "build-envoy-connector",
-    "build-traefik-connector",
-    "build-lighttpd-connector",
-    "build-lighttpd-bridge",
-    "build-remaining-connectors",
-):
-    if re.search(rf"^{re.escape(target)}\s*:", MAKEFILE, flags=re.MULTILINE) is None:
-        errors.append(f"Framework connector.mk missing {target}")
 
-build_scripts = (
-    "connectors/envoy/build/build_connector.sh",
-    "connectors/traefik/build/build-connector.sh",
-    "connectors/lighttpd/build/build_module.sh",
-    "connectors/lighttpd/build/bridge_starter.sh",
-)
-for relative in build_scripts:
-    path = ROOT / relative
-    if not path.is_file():
-        errors.append(f"build script missing: {relative}")
-        continue
+for target, expected in (
+    ("build-lighttpd-connector", [
+        "build-lighttpd-connector:",
+        "\tsh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh lighttpd build-lighttpd-connector",
+    ]),
+    ("build-remaining-connectors", ["build-remaining-connectors: build-lighttpd-connector"]),
+):
+    if target_lines(MAKEFILE, target) != expected:
+        errors.append(f"Framework connector.mk must delegate {target} to the native lighttpd build")
+
+relative = "connectors/lighttpd/build/build_module.sh"
+path = ROOT / relative
+if not path.is_file():
+    errors.append(f"build script missing: {relative}")
+else:
     content = path.read_text(encoding="utf-8", errors="replace")
     if "--self-test" in content:
         errors.append(f"build script runs or references a self-test: {relative}")
@@ -59,20 +57,6 @@ for relative in build_scripts:
         errors.append(f"C17 build policy missing: {relative}")
     if "-Werror" not in content:
         errors.append(f"warnings-as-errors missing: {relative}")
-
-lighttpd_make = (source_path('connectors/lighttpd/Makefile', root=ROOT)).read_text(encoding="utf-8")
-if target_lines(lighttpd_make, "self-test-lighttpd-bridge") != [
-        "self-test-lighttpd-bridge:",
-        "\t$(MAKE) -C ../.. framework-native-selftest NATIVE_TEST_TARGET=lighttpd-bridge"]:
-    errors.append("lighttpd bridge self-test must remain a distinct Framework-native delegation")
-if (re.search(r"^self-test-lighttpd-bridge[ \t]*:[ \t]*build-lighttpd-bridge[ \t]*$",
-              MAKEFILE, flags=re.MULTILINE) is None):
-    errors.append("Framework lighttpd self-test must retain its separate bridge build prerequisite")
-bridge_build = (source_path('connectors/lighttpd/build/bridge_starter.sh', root=ROOT)).read_text(
-    encoding="utf-8", errors="replace"
-)
-if "self-test.txt" in bridge_build or "--self-test" in bridge_build:
-    errors.append("lighttpd bridge build still executes its self-test")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)

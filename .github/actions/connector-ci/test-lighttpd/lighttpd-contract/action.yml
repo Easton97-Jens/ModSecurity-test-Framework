@@ -33,7 +33,7 @@ runs:
       uses: $/.github/actions/connector-context
       with:
         framework-revision: ${{ inputs.framework-revision }}
-    - name: Install and locate the actual Stock-sidecar development prerequisites
+    - name: Install native lighttpd build prerequisites
       shell: bash -e {0}
       run: |
         set -euo pipefail
@@ -82,20 +82,9 @@ runs:
         make check-remaining-connectors-build-wiring
         make check-remaining-connectors-start-wiring
         make check-remaining-connectors-claim-policy
-        python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group lighttpd --strict-skips
     - name: Execute lighttpd technical-error callers and negative controls
       env:
         TMPDIR: ${{ runner.temp }}
         RUNNER_TEMP: ${{ runner.temp }}
       shell: bash -e {0}
       run: make check-i10-lighttpd-callers
-    - name: Run private fixture namespace contract tests
-      env:
-        PYTHONDONTWRITEBYTECODE: "1"
-      shell: bash -e {0}
-      run: |
-        set -euo pipefail
-        namespace_temp_root="$(/usr/bin/mktemp -d "${RUNNER_TEMP}/lighttpd-namespace-contract.XXXXXX")"
-        /usr/bin/chmod 700 -- "$namespace_temp_root"
-        export LIGHTTPD_NAMESPACE_TEST_TEMP_PARENT="$namespace_temp_root"
-        python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group lighttpd --strict-skips

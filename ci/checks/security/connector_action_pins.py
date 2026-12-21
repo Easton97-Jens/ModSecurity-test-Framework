@@ -26,7 +26,7 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
         "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
         "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
-        "reason": "Reject all candidate symlinks before trusted checkout, exclude only the verified Framework subtree from the final scan, and prevent candidate-directory Python imports.",
+        "reason": "Reject candidate symlinks before trusted checkout and keep candidate Python imports outside the verified Framework subtree.",
         "change_record": "CR-20261212-offline-provenance-and-subcases",
     },
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
@@ -35,28 +35,47 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
         "reason": "Verify Connector matrix outputs in a private exact-revision checkout before source checks.",
         "change_record": "20261130-02-isolate-connector-matrix-checks",
     },
-    ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
-        "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
-        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot,"
-        " give the native lighttpd build its staged source and build trees, and admit the NGINX"
-        " native-module row of the extended closed No-CRS profile; retain CR/LF rejection"
-        " using shell syntax supported by the static Python contract parser.",
-        "change_record": "CR-20261215-maintenance-validator-repair",
-    },
     ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml": {
         "baseline_sha256": "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
-        "current_sha256": "bb7f4fb8d69b8456b08e73a2d51c0ab83c72fbc5a25dfa978dc4e82e38d924d4",
-        "reason": "Derive the expected five-profile artifact count from the emitted profile connector"
-        " list instead of the historical literal five, so the extended closed profile aggregates"
-        " every admitted row.",
-        "change_record": "CR-20261214-framework-ci-schedules",
+        "current_sha256": "ef666c21eae5bfcc29ed0dcd744c4aa55560fef177affcd0d5bd0854d6c0a267",
+        "reason": "Aggregate only the selected native connector profile while retaining exact action pins and invocation-local evidence paths.",
+        "change_record": "CR-20261220-native-framework-scope",
+    },
+    ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
+        "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
+        "current_sha256": "f37ed00e70f05bec2fdda0fe34dca61a623aafd7db2e7268adf2e5cb6d0b887b",
+        "reason": "Build and test the four native No-CRS host routes with the existing pinned provisioning and checkout controls.",
+        "change_record": "CR-20261220-native-framework-scope",
+    },
+    ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml": {
+        "baseline_sha256": "9f5fb5ac38a7de64b967ffbef083bab9dc7556d12c0ffce5c3596ba7b15b7e75",
+        "current_sha256": "ac2453e53f85fd7c73d097626bb92af8e5be6c7157ef0cc123b6b483628a6ab5",
+        "reason": "Resolve the selected four-native-connector profile without admitting retired external host routes.",
+        "change_record": "CR-20261220-native-framework-scope",
+    },
+    ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml": {
+        "baseline_sha256": "00d7026f0d1d807f45883d3bfca1e7ab6afad7d4fa9971f4bcff7850e13e812b",
+        "current_sha256": "0a5246728a92e0d1277d45d9ce1222aff8d225d1c09f5f710be6e7ea1b3666d0",
+        "reason": "Aggregate the scoped native CRS receipts and explicit blocked rows without accepting external-route evidence.",
+        "change_record": "CR-20261220-native-framework-scope",
     },
     ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml": {
         "baseline_sha256": "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",
-        "current_sha256": "44f207ba4d8d1b7e4e8a51a351c16613a566a21bb4a0c8ad00a0ebe24bb6654a",
-        "reason": "Retain bounded Apache build diagnostics in the existing failure-only upload.",
-        "change_record": "20261106-01-protocol-acceptance-preparation",
+        "current_sha256": "42059a37b06afa405d2ff5fc1331a50bb506bd07da92b10511935c0d30e77a2f",
+        "reason": "Run only native Apache and patched-lighttpd CRS modes while retaining bounded failure diagnostics and pinned actions.",
+        "change_record": "CR-20261220-native-framework-scope",
+    },
+    ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml": {
+        "baseline_sha256": "f02d66fca9774d7e5f05f015b1d16234c564724fe78fe365786bfe62917dd660",
+        "current_sha256": "8db4e858603d26f0a0ef294e7369ca634dfcec78530030c5de6ea799f7d5caf1",
+        "reason": "Run the native HAProxy HTX structure and preflight checks without retired SPOP routes.",
+        "change_record": "CR-20261220-native-framework-scope",
+    },
+    ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml": {
+        "baseline_sha256": "8b7895c9b732826d8a3401b968960e2e07fb688d0258694dd1d657fc181e3048",
+        "current_sha256": "5235c2906c0d05eff4e67e85b5f1022b96b1ef12227eb6fc98176e824a7ab18c",
+        "reason": "Retain patched native lighttpd structure checks without an undefined active test group.",
+        "change_record": "CR-20261220-native-framework-scope",
     },
 }
 WORKFLOWS = frozenset({"connector-nginx-root-broker-historical.yml",
