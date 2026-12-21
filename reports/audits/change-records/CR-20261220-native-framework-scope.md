@@ -45,6 +45,7 @@ CRS runtime-root initialization step.
 
 PR #306 follow-up (2026-12-21): The native self-test linker passes the
 runtime library path as separate arguments to preserve path boundaries.
+The active inventory binding was refreshed for the changed runner.
 
 ## Changed files and tests
 
@@ -61,7 +62,9 @@ four-host capability and No-CRS documentation checks, CRS matrix semantics,
 Python/YAML/Shell syntax, git diff --check, and 12 source-authority mutation
 tests passed. The canonical common pin validator passed directly. The four-host configuration reference, Parent Sonar scope, native HAProxy contract, and targeted CFamily inventory/include checks passed locally.
 The PR #306 follow-up passed syntax/import checks, exact linker-argument
-assertions for two valid path variants, and a compiler dry-run.
+assertions for two valid path variants, a compiler dry-run, and two
+local link invocations.
+The inventory maintenance check returned VERIFIED after the one-slot refresh.
 
 ## Security impact
 

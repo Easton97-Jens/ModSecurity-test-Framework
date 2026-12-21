@@ -45,7 +45,8 @@ wird dem CRS-Schritt für private Runtime-Roots explizit übergeben.
 
 Nachtrag zu PR #306 (2026-12-21): Der Linker des nativen Selbsttests erhält
 den Laufzeit-Bibliothekspfad als getrennte Argumente, damit die Pfadgrenze
-erhalten bleibt.
+erhalten bleibt. Die Bindung im aktiven Inventar wurde für den
+geänderten Runner aktualisiert.
 
 ## Geänderte Dateien und Tests
 
@@ -62,8 +63,9 @@ Vier-Host-Capabilities, No-CRS-Dokumentation, CRS-Matrix-Semantik,
 Python-/YAML-/Shell-Syntax, git diff --check und zwölf Mutationstests für
 die Source-Authority bestanden. Der kanonische Pin-Validator bestand direkt. Die Vier-Host-Konfigurationsreferenz, der Parent-Sonar-Umfang, der native HAProxy-Vertrag und gezielte CFamily-Inventar-/Include-Prüfungen bestanden lokal.
 Der Nachtrag zu PR #306 bestand Syntax-/Import-Prüfungen, die Prüfung der
-exakten Linker-Argumente für zwei gültige Pfadvarianten und einen
-Compiler-Dry-Run.
+exakten Linker-Argumente für zwei gültige Pfadvarianten, einen
+Compiler-Dry-Run und zwei lokale Linkvorgänge. Der Inventar-Wartungscheck meldete nach der
+Aktualisierung eines Digests VERIFIED.
 
 ## Sicherheitsauswirkung
 
