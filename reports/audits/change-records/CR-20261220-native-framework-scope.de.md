@@ -46,7 +46,8 @@ wird dem CRS-Schritt für private Runtime-Roots explizit übergeben.
 Nachtrag zu PR #306 (2026-12-21): Der Linker des nativen Selbsttests erhält
 den Laufzeit-Bibliothekspfad als getrennte Argumente, damit die Pfadgrenze
 erhalten bleibt. Die Bindung im aktiven Inventar wurde für den
-geänderten Runner aktualisiert.
+geänderten Runner aktualisiert. Das generierte Spezialistenarchiv
+wurde aus diesem Inventar aktualisiert.
 
 ## Geänderte Dateien und Tests
 
@@ -65,7 +66,8 @@ die Source-Authority bestanden. Der kanonische Pin-Validator bestand direkt. Die
 Der Nachtrag zu PR #306 bestand Syntax-/Import-Prüfungen, die Prüfung der
 exakten Linker-Argumente für zwei gültige Pfadvarianten, einen
 Compiler-Dry-Run und zwei lokale Linkvorgänge. Der Inventar-Wartungscheck meldete nach der
-Aktualisierung eines Digests VERIFIED.
+Aktualisierung eines Digests VERIFIED. Der Prüfmodus des
+Spezialistenarchiv-Generators bestätigte das neu erzeugte Archiv.
 
 ## Sicherheitsauswirkung
 

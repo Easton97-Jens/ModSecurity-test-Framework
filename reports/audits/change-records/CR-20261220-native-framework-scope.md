@@ -46,6 +46,7 @@ CRS runtime-root initialization step.
 PR #306 follow-up (2026-12-21): The native self-test linker passes the
 runtime library path as separate arguments to preserve path boundaries.
 The active inventory binding was refreshed for the changed runner.
+The generated specialist archive was refreshed from that inventory.
 
 ## Changed files and tests
 
@@ -65,6 +66,7 @@ The PR #306 follow-up passed syntax/import checks, exact linker-argument
 assertions for two valid path variants, a compiler dry-run, and two
 local link invocations.
 The inventory maintenance check returned VERIFIED after the one-slot refresh.
+The specialist archive generator's check matched the regenerated archive.
 
 ## Security impact
 
