@@ -43,6 +43,10 @@ geänderten Integrationsaktionen werden durch exakte aktuelle Digests gegen
 ihre unveränderlichen Migrationsbaselines gebunden. Der geprüfte Python-Pfad
 wird dem CRS-Schritt für private Runtime-Roots explizit übergeben.
 
+Nachtrag zu PR #306 (2026-12-21): Der Linker des nativen Selbsttests erhält
+den Laufzeit-Bibliothekspfad als getrennte Argumente, damit die Pfadgrenze
+erhalten bleibt.
+
 ## Geänderte Dateien und Tests
 
 Framework connector.mk, active-cases.json, Runtime-Runner, CI-Aktionen,
@@ -57,12 +61,16 @@ lighttpd-Wiring-/Claim-Checks, C17-Kompilierung für Common und lighttpd,
 Vier-Host-Capabilities, No-CRS-Dokumentation, CRS-Matrix-Semantik,
 Python-/YAML-/Shell-Syntax, git diff --check und zwölf Mutationstests für
 die Source-Authority bestanden. Der kanonische Pin-Validator bestand direkt. Die Vier-Host-Konfigurationsreferenz, der Parent-Sonar-Umfang, der native HAProxy-Vertrag und gezielte CFamily-Inventar-/Include-Prüfungen bestanden lokal.
+Der Nachtrag zu PR #306 bestand Syntax-/Import-Prüfungen, die Prüfung der
+exakten Linker-Argumente für zwei gültige Pfadvarianten und einen
+Compiler-Dry-Run.
 
 ## Sicherheitsauswirkung
 
 Es wird keine neue Host-Runtime- oder CRS-Qualifikation behauptet. Exakte
 Quelldigests erhalten geprüfte Action-Pins und Ausführungsgrenzen; der
-unveränderliche Migrations-Lock wird nicht geändert.
+unveränderliche Migrations-Lock wird nicht geändert. Der Nachtrag erhält den
+beabsichtigten Linker-Pfad als einen Wert und ändert keine Runtime-Evidenz.
 
 ## Dokumentation und Runtime-Evidenz
 
@@ -85,4 +93,4 @@ GitHub Actions bleibt das maßgebliche plattformübergreifende Gate.
 ## Finaler Diff- und Review-Status
 
 Lokaler Diff, Source-Bindings und exakte Action-Digests wurden geprüft.
-Die Änderung ist als Draft-PR für CI- und Maintainer-Review eingereicht.
+Der Nachtrag bleibt in PR #306 für CI- und Sonar-Review.

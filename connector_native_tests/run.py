@@ -122,7 +122,7 @@ def _native_link_command(args: argparse.Namespace, linker: str, objects: list[Pa
     command = [linker, *(str(item) for item in objects), "-pthread"]
     if args.modsecurity_lib:
         library_root = checked_directory(args.modsecurity_lib, "ModSecurity library")
-        command += ["-L", str(library_root), f"-Wl,-rpath,{library_root}"]
+        command += ["-L", str(library_root), "-Xlinker", "-rpath", "-Xlinker", str(library_root)]
     command.append("-lmodsecurity")
     command += ["-o", str(binary)]
     return command

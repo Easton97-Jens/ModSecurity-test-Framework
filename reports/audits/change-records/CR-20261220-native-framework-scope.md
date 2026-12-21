@@ -43,6 +43,9 @@ integration actions through reviewed current-source digests against their
 immutable migration baselines. Pass the reviewed Python path explicitly to the
 CRS runtime-root initialization step.
 
+PR #306 follow-up (2026-12-21): The native self-test linker passes the
+runtime library path as separate arguments to preserve path boundaries.
+
 ## Changed files and tests
 
 Framework connector.mk, active-cases.json, runtime runners, CI actions,
@@ -57,12 +60,15 @@ lighttpd wiring/claim checks, Common plus lighttpd C17 compilation,
 four-host capability and No-CRS documentation checks, CRS matrix semantics,
 Python/YAML/Shell syntax, git diff --check, and 12 source-authority mutation
 tests passed. The canonical common pin validator passed directly. The four-host configuration reference, Parent Sonar scope, native HAProxy contract, and targeted CFamily inventory/include checks passed locally.
+The PR #306 follow-up passed syntax/import checks, exact linker-argument
+assertions for two valid path variants, and a compiler dry-run.
 
 ## Security impact
 
 No new host runtime or CRS qualification is claimed. Exact source digests
 preserve reviewed action pins and execution boundaries; the immutable
-migration lock is not changed.
+migration lock is not changed. The follow-up preserves the intended linker
+path as one value and does not change connector runtime evidence.
 
 ## Documentation and runtime evidence
 
@@ -84,4 +90,4 @@ GitHub Actions is still the authoritative cross-platform integration gate.
 ## Final diff and review status
 
 The local diff, source bindings, and exact action digests were reviewed.
-This change is submitted as a draft pull request for CI and maintainer review.
+The follow-up remains in PR #306 for CI and Sonar review.
