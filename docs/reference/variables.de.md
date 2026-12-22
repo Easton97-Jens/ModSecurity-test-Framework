@@ -516,6 +516,9 @@ benötigen weiterhin eine Herkunftsprüfung.
 | `CONNECTOR_REVISION` | Exakter Git-HEAD des explizit ausgewählten Produktcheckouts; Aufrufer dürfen keine andere Revision übergeben. |
 | `TEST_ROOT` | Expliziter Framework-Checkout für den öffentlichen Connector-Testeinstieg; muss zum ausgeführten Framework-Paket gehören. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Vorhandenes vertrauenswürdiges Ausgabeverzeichnis außerhalb beider Quellcheckouts; Vorfahren mit Symlinks ablehnen. |
+| `CONNECTOR_TEST_PROFILE` | Explizite kleingeschriebene Testprofil-Identität; der Rust-Workspace-Lauf verwendet `rust-workspace`. Sie deklariert keine Host-Capability. |
+| `CARGO_NEXTEST` | Rust-Workspace-Testwerkzeug, standardmäßig `cargo-nextest` im PATH; ein expliziter Programmpfad ist zulässig. Der Receipt-Adapter verlangt Version `0.9.154`. Dieses QA-Werkzeug kann mit einer separaten Rust-Toolchain ab 1.91 installiert werden; die Projekt-MSRV bleibt 1.90. |
+| `NEXTEST_EXPERIMENTAL_LIBTEST_JSON` | Der Rust-Runner setzt intern `1` für das gepinnte Format `libtest-json-plus` `0.1`. Testinventar und eindeutige Endereignisse werden abgeglichen; Zähler der Kompatibilitäts-Suite werden nicht addiert. |
 | `EXTERNAL_OUTPUT` | Vom Aufrufer gewählter Alias dieses externen Ausgabeverzeichnisses in Dokumentationsbeispielen; kein impliziter Standard. |
 | `FRAMEWORK_PYTHON` | Expliziter kompatibler Python-Interpreter für den ausgewählten Framework-Quellcheckout. |
 | `ON_DEMAND_TESTS` | Nur für einen explizit ausgewählten Spezialistenaufruf auf `1` setzen; dies autorisiert nicht jeden archivierten Fall. |

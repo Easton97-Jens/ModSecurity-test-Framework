@@ -1,4 +1,4 @@
-# Rust-Workspace an der Connector-Wurzel erkennen
+# Root-Rust-Workspace, echte Receipts und aktuelles Engine-SDK
 
 **Sprache** | [English](CR-20261222-rust-workspace-support.md)
 
@@ -12,90 +12,122 @@
 
 ## Motivation und Problemstellung
 
-Der Rust-Connector-Checkout besitzt den Workspace an der Repository-Wurzel und
-nicht mehr die vom Framework als Produktmarker verlangten Common-C-Header. Der
-Rust-Runner setzt außerdem das bisherige Unterverzeichnis `rust/` voraus. Dieses
-Zwischenpaket erkennt beide Layouts und erhält exakte Git-Root-/Revisionsprüfungen.
+Root-Rust-Workspace des Connectors unterstützen und synthetische Cargo-Testereignisse
+des bisherigen Receipt-Parsers durch echte Testergebnisse ersetzen. Der Nutzer
+verlangt außerdem das aktuelle offizielle GitHub-Release von libModSecurity;
+Framework-Provisionierung muss dieselbe geprüfte Release-Identität wie das
+Rust-SDK verwenden.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
-Framework-eigene Checkout-Erkennung, Workspace-Auswahl und Rust-Aufrufadapter.
-Parent-Implementierungen, Gitlinks, Revisionspins und MRTS bleiben unverändert.
-Ausgabeisolation und Kindprozessüberwachung bleiben im bestehenden Runner.
+Framework-Checkout-Erkennung, Rust-Runner, reine Receipt-Auswertung und bestehende
+Kindprozessüberwachung. Statische Upstream-Pins und ihre Test-Fixtures werden
+gemeinsam aktualisiert. Parent-Connector-Implementierung, dessen Framework-Gitlink/
+Revisionspins und MRTS sind separate Grenzen und bleiben durch dieses Framework-Paket
+unverändert.
 
 ## Akzeptanzkriterien
 
-Explizite Root-/Legacy-Layouts erkennen, fehlerhafte oder verlinkte Marker abweisen
-und exakte Checkout-/Revisionsprüfung erhalten. Tatsächliche Verifikation und
-offene strukturierte Receipts dokumentieren, ohne Host-Unterstützung zu behaupten.
+Root-/Legacy-Layouts erkennen, ungültige Marker abweisen und exakte Git-Root-/
+Revisionsprüfung erhalten. Eindeutige Testergebnisse an ein vollständiges echtes
+Inventar binden, Doctests erhalten, fehlende/doppelte Ergebnisse abweisen,
+ignorierte/gefilterte Fälle als blocked erfassen, Ausgabeisolation und überwachten
+Timeout-Cleanup erhalten. Offiziellen SDK-Commit und rekursive Abhängigkeitstopologie
+pinnen, ohne Herkunftsprüfungen abzuschwächen. Standardauswahl unverändert halten.
 
 ## Untersuchte Alternativen
 
-Künstliche Common-Header würden das Checkout-Layout verschleiern. Automatischer
-Fallback von einem vorhandenen ungültigen Root-Manifest könnte einen anderen
-Workspace auswählen. Der gemeinsame Discovery-Helfer definiert stattdessen
-einen begrenzten Vertrag für Checkout-Erkennung und Aufruf.
+Künstliche Common-Header würden das Checkout verschleiern. Cargo-JSON beschreibt
+Builds, keine stabilen Testereignisse; Nightly-Flags würden den unterstützten
+Toolchain-Vertrag nicht erhalten. Nextest-Kompatibilitäts-Suite-Zähler können
+sich über Ausgabeabschnitte wiederholen. Separates vollständiges Testinventar
+und eindeutige Testausgänge verhindern falsche Fallzahlen. Rustdoc wird zur
+Identitätserhaltung pro Paket inventarisiert und ausgeführt.
 
 ## Implementierungsentscheidung
 
-Root-Paar bevorzugen; `rust/Cargo.toml` und `rust/Cargo.lock` nur verwenden, wenn
-beide Root-Marker fehlen. Physische Workspace-Verzeichnisse und reguläre Dateien
-verlangen. Eine `[workspace]`-Tabelle innerhalb der Manifest-Grenze von 1 MiB
-parsen. Produktmarker verlangen außerdem Core-, FFI- und Connector-Verzeichnisse.
-Exakte Git-Identitätsprüfungen erhalten.
+Root-Cargo-Dateien haben Vorrang; bisheriges Paar nur verwenden, wenn beide
+Root-Marker fehlen. Reguläre Quellen und begrenzte TOML-Eingabe verlangen. Der
+Runner pinnt cargo-nextest 0.9.154 und experimentelles Format libtest-json-plus 0.1,
+ohne Wiederholungen oder Fail-fast. Jedes Doctest-Paket wird separat inventarisiert
+und ausgeführt.
+
+Receipt-Schemaversion 2 erfasst Schritte, getrennte stdout-/stderr-Logs, Revisionen,
+Dirty-Worktree-Flags und Quelldigests. Quellbindungen werden vor und nach jedem
+Kindprozess geprüft. Framework-Prozessgruppenüberwachung mit optional getrenntem
+stderr und gemeinsamem Budget von 600 Sekunden wiederverwenden. Bestehende
+Aufrufer erhalten weiter gemischte Ausgabe. Test-Payloads bleiben aus Summary-JSON.
+
+libModSecurity v3.0.19 an offiziellen Commit
+`3e7c72a5da28805b9b39b1f08da86eebe4b48aa1` pinnen. Sein libinjection-Gitlink ist
+`40946c5c6a0800a6d6c77d829635e66a6353a934`; andere Root-Gitlinks bleiben unverändert.
+Statische Root-/Child-Identitätsprüfungen und passende Fixtures verwenden diesen
+Wert. Das Nextest-QA-Werkzeug benötigt zum Bauen mindestens Rust 1.91; das
+Projekt baut und läuft weiter mit MSRV 1.90.
 
 ## Geänderte Dateien und Tests
 
-`modsecurity_test_framework/rust_workspace.py`,
-`modsecurity_test_framework/connector_context.py`,
-`connector_native_tests/rust_invoke.py`,
-`tests/connector_adapter/test_rust_workspace.py`,
-`docs/connector-test-suite.md` und `docs/connector-test-suite.de.md` sowie dieses Paar.
-Acht neue Fälle prüfen Layout-Priorität, fehlerhafte Eingaben, Links, Eingabegrenzen,
-Produktmarker und unveränderte Git-Grenzen. Vier bestehende Adapterfälle bleiben.
+Workspace-/Checkout-Helfer; connector_native_tests/rust_invoke.py und neues
+rust_receipts.py; optionales stderr-Argument in active_test_inventory.py;
+Layout-, Parser-, Runner- und echte Kindprozess-Regressionen; ci/lib/common.sh
+und passende Git-Provenienz-Fixture. Zweisprachige Connector-Test-Suite und
+zentrale Variablenreferenz aktualisiert. Bestehende Generatoren aktualisieren
+Digest-Slots in active-cases.json und test-selection-archive.generated.json.
 
 ## Befehle und Ergebnisse
 
-`python -m unittest tests.connector_adapter.test_rust_workspace tests.connector_adapter.test_rust_invocation_adapter -v`
-bestand 12 Tests mit Exit 0 unter isoliertem Python 3.15.2 (Lauf 145). Alle
-Shell-Kommandos verwendeten RTK. Echte Cargo-Ausgabe unter Stable und Rust 1.90
-enthält Build-Ereignisse, aber keine `reason=test`-Datensätze (141/142). Nextest
-0.9.154 lieferte strukturierte Format-0.1-Ereignisse für einen Core-Test unter
-beiden Toolchains (146/147); es ist noch nicht integriert.
-Framework `make check-change-records` bestand (149). `make check-doc-links`
-scheiterte am Parent-Report-Verzeichnislink (151); `make check-bilingual-docs`
-scheiterte am fehlenden zentralen Variableneintrag für CONNECTOR_TEST_PROFILE
-(155). Beide sind Fehler, weder ausgesetzt noch als bestanden gemeldet.
-Begrenzte Diff-Prüfungen bestanden in beiden Repositories.
+Alle Befehle verwenden RTK und isoliertes Python 3.15.2. Fokussierte Layout-/
+Receipt-/Prozesstests bestanden 31 Fälle, Exit 0 (161). Echtes Framework make
+rust-test bestand 585 Tests, 0 failed/ignored/filtered, und inventarisierte/
+startete alle neun aktuell leeren Doctest-Pakete unter Rust 1.90 und Stable mit
+SDK 3.0.19 (165/168). Früherer Stable-Lauf 159 verwendete SDK 3.0.18.
+
+Die Herkunftsprüfungen 166/167 scheiterten jeweils an fünf Positivkontrollen,
+während SDK-Topologie/Fixtures erst teilweise aktualisiert waren; diese Fehler
+bleiben dokumentiert. Korrigierte positive Kontrolle bestand (171). Anschließend
+bestanden alle 21 Herkunftsregressionen und Canonical-Pin-Prüfung, Exit 0 (172).
+
+Inventarbindungen und Archiv wurden durch ihre bestehenden Generatoren
+aktualisiert (174/175, Exit 0). Ein Strukturvergleich belegt unveränderte
+Selektoren, Fallidentitäten, Quellmitgliedschaft und Standardauswahl mit 100
+Fällen; nur drei bestehende Quelldigest-Slots änderten sich. Diese
+Generatorergebnisse sind kein Test-PASS.
 
 ## Sicherheitsauswirkung
 
-Keine neue Kommandoausführung bei Discovery. Bestehende Checkout-/Revisions- und
-Ausgabegrenzen bleiben aktiv. Ungültige Root-Eingabe wählt nicht still ein
-Legacy-Paar. Dies sind Framework-Prüfungen, keine Prüfung nativer Engine-Threadsicherheit.
+Keine neue Kommandoausführung bei Discovery. Bestehende Checkout-/Revisions-,
+Ausgabe-, Upstream-Identitäts- und Prozess-Cleanup-Grenzen bleiben aktiv. Ungültige
+Root-Eingabe kann nicht still den bisherigen Workspace auswählen. Fehlende
+Testergebnisse und ignorierte/gefilterte Fälle werden nicht PASS. C-Befunde
+bleiben ausschließlich lokal.
 
 ## Dokumentation und Runtime-Evidenz
 
-Beide Sprachdateien der connector-test-suite beschreiben aktuelles Layout und
-Receipt-Grenzen. Dieses Paket erhebt oder beansprucht keine Host-Runtime-Evidenz.
+Test-Suite und Variablenreferenzen beschreiben in beiden Sprachen tatsächliche
+Formate, Werkzeugversionen, Grenzen und Fehlerzustände. Native SDK-Tests sind
+Parent-eigene Evidence; dieses Framework-Paket beansprucht weder Host-Runtime-
+Nachweis noch Connector-Hochstufung.
 
 ## Nicht ausgeführte Prüfungen
 
-Vollständige Framework-QA und ein bestandener echter Framework-Rust-Aufruf sind
-offen. Der aktuelle Receipt-Parser erwartet synthetische Testereignisse, die echte
-Cargo-Ausgabe nicht enthält. Nextest-Integration muss auch Doctests erfassen.
+Vollständige Framework-QA und CI für den aktuellen Commit sind noch nicht
+qualifiziert. Framework-Push-Lint am ersten Zwischenstand scheiterte vor dem
+Lint-Lauf an Inventarbindungen; test-common bestand für jenen älteren Commit.
+Inventar-Check-Modus bestand (178). Archivprüfung erkannte zunächst einen alten
+Inventardigest (179); serielle Regeneration und Prüfung bestanden (180/181).
+Framework-Change-Record-, zweisprachige Variablen- und Linkprüfungen bestanden
+(182). Aktuelle CI und vollständige Framework-QA bleiben eigene Qualifikationen.
 
 ## Einschränkungen und Restrisiko
 
-Layout-Unterstützung ist implementiert; vollständige Rust-Receipts sind offen.
-Bestehende synthetische Parsertests belegen keine unterstützten Stable-/MSRV-
-Receipts. Der Framework-Branch startet bei der vom Parent gepinnten Basis und
-muss noch mit dem aktuellen Ziel `rust` abgeglichen werden. Quell-/Evidence-
-Ergebnisse stufen keinen Connector hoch.
+Libtest-JSON-Protokoll ist experimentell und gepinnt. Doctests verwenden stabile
+Pretty-Harness-Ausgabe mit Inventarabgleich. SDK 3.0.19 kann Engine-Verhalten
+ändern; vollständige Host-/Profilabnahme bleibt Connector-Aufgabe und offen.
+Der Framework-Branch benötigt vor Integration weiter den Zielbranch-Abgleich.
 
 ## Finaler Diff- und Review-Status
 
-Als vom Nutzer verlangter Zwischenstand für einen Draft-PR mit Ziel `rust` im
-Framework-Repository vorbereitet. Parent-Lieferung bleibt getrennt und dessen
-Framework-Gitlink unverändert. Kein Merge oder Produktionsabnahme autorisiert.
-Nach Sicherung dieses Stands Receipt-Adapter und notwendige QA fortsetzen.
+Der erste Zwischenstand ist in Framework-Draft-PR #307 mit Ziel rust gesichert.
+Diese Fortsetzung ist auf demselben Taskbranch für normale Lieferung ohne
+Force-Push vorbereitet. Parent-Draft-PR #580 bleibt getrennt; dessen
+Framework-Gitlink ist unverändert. Kein Merge oder Produktionsabnahme autorisiert.

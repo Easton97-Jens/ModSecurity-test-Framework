@@ -490,6 +490,9 @@ inputs still require provenance review before use.
 | `CONNECTOR_REVISION` | Exact Git HEAD of the explicitly selected product checkout; callers must not supply a different revision. |
 | `TEST_ROOT` | Explicit Framework checkout used by the public Connector test entrypoint; must match the executing Framework package. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Existing trusted output directory outside both source checkouts; reject symlinked ancestry. |
+| `CONNECTOR_TEST_PROFILE` | Explicit lowercase test-profile identity; the Rust workspace lane uses `rust-workspace`. It does not declare host capability. |
+| `CARGO_NEXTEST` | Rust workspace test tool, default `cargo-nextest` on PATH; an explicit executable path is allowed. The receipt adapter requires version `0.9.154`. This QA tool can be installed with a separate Rust toolchain of at least 1.91; the project MSRV remains 1.90. |
+| `NEXTEST_EXPERIMENTAL_LIBTEST_JSON` | Set internally to `1` by the Rust runner for pinned `libtest-json-plus` format `0.1`. Test inventory and unique terminal events are reconciled; compatibility-suite counters are not added together. |
 | `EXTERNAL_OUTPUT` | Caller-selected alias for that external output directory in documentation examples; no implicit default. |
 | `FRAMEWORK_PYTHON` | Explicit compatible Python interpreter used for the selected Framework source checkout. |
 | `ON_DEMAND_TESTS` | Set to `1` only for an explicitly selected specialist invocation; this does not authorize every archived case. |

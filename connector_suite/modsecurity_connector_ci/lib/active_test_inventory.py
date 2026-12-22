@@ -1266,12 +1266,14 @@ def _termination_requested(selected_signal: int, _frame: Any) -> None:
 
 
 def _run_child(command: list[str], working_directory: Path, environment: dict[str, str],
-               stream: Any, timeout: float = 600) -> int:
-    """Own one process group and reap it on timeout or interruption."""
+               stream: Any, timeout: float = 600, *, stderr: Any = None) -> int:
+    """Own one process group; optionally keep machine stdout apart from stderr."""
     previous_termination = signal.signal(signal.SIGTERM, _termination_requested)
     try:
         process = subprocess.Popen(command, cwd=working_directory, env=environment,
-                                   stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+                                   stdout=stream,
+                                   stderr=subprocess.STDOUT if stderr is None else stderr,
+                                   start_new_session=True)
         try:
             returncode = process.wait(timeout=timeout)
         except BaseException as failure:

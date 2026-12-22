@@ -308,8 +308,8 @@ MODSECURITY_NGINX_SOURCE_DIR="${MODSECURITY_NGINX_SOURCE_DIR:-$DEFAULT_MODSECURI
 # V3 provisioning and build paths verify that they match this exact identity
 # before any Git operation or source consumption.
 MODSECURITY_V3_APPROVED_REPO_URL="https://github.com/owasp-modsecurity/ModSecurity.git"
-MODSECURITY_V3_APPROVED_COMMIT="1925753989ccce977cdaae417b55c9726c7cf02c"
-MODSECURITY_V3_RELEASE_TAG="v3.0.17"
+MODSECURITY_V3_APPROVED_COMMIT="3e7c72a5da28805b9b39b1f08da86eebe4b48aa1"
+MODSECURITY_V3_RELEASE_TAG="v3.0.19"
 MODSECURITY_REPO_URL="$MODSECURITY_V3_APPROVED_REPO_URL"
 MODSECURITY_GIT_REF="$MODSECURITY_V3_RELEASE_TAG"
 MODSECURITY_V3_GIT_URL="$MODSECURITY_V3_APPROVED_REPO_URL"
@@ -2904,7 +2904,7 @@ ci_require_approved_modsecurity_v3_provenance() {
 ci_modsecurity_v3_root_gitlinks() {
     printf '%s\n' \
         'bindings/python|bc625d5bb0bac6a64bcce8dc9902208612399348' \
-        'others/libinjection|211782219663f889f471650150df12b623c5766e' \
+        'others/libinjection|40946c5c6a0800a6d6c77d829635e66a6353a934' \
         'others/mbedtls|0fe989b6b514192783c469039edd325fd0989806' \
         'test/test-cases/secrules-language-tests|f73c73027ef49ccf99c7911744929a71d15ff419'
 }
@@ -3126,7 +3126,7 @@ ci_require_approved_modsecurity_v3_checkout() {
     ci_modsecurity_v3_require_checkout \
         "$ci_v3_root/others/libinjection" "$ci_v3_root/others/libinjection" \
         "https://github.com/libinjection/libinjection.git" \
-        "211782219663f889f471650150df12b623c5766e" \
+        "40946c5c6a0800a6d6c77d829635e66a6353a934" \
         "$ci_v3_root/.git/modules/others/libinjection" "" "others/libinjection" child "$ci_v3_root" || return 77
     ci_modsecurity_v3_require_checkout \
         "$ci_v3_root/others/mbedtls" "$ci_v3_root/others/mbedtls" \

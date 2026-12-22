@@ -1,4 +1,4 @@
-"""Run the Connector Rust workspace and retain structured Cargo test receipts."""
+"""Run the Connector Rust workspace with inventory-bound, real test receipts."""
 from __future__ import annotations
 
 import hashlib
@@ -9,79 +9,37 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
+from connector_native_tests import rust_receipts
+from modsecurity_test_framework import connector_context, rust_workspace
 from modsecurity_test_framework.connector_context import (
-    ConnectorContext,
-    ContextError,
-    framework_revision,
+    ConnectorContext, ContextError, framework_revision, validate_checkout,
 )
-from modsecurity_connector_ci.lib import active_test_inventory as active
 from modsecurity_test_framework.rust_workspace import Workspace, WorkspaceError, discover
+from modsecurity_connector_ci.lib import active_test_inventory as active
 
 
 EXECUTION_ID = "rust.workspace"
 CASE_ID = "rust.workspace.cargo-tests"
 TIMEOUT_SECONDS = 600
-
-
-class RustReceiptError(ValueError):
-    """Cargo output cannot support a trustworthy test receipt."""
+NEXTEST_VERSION = "0.9.154"
+MAX_STDOUT_BYTES = 64 * 1024 * 1024
+MAX_SOURCE_BYTES = 16 * 1024 * 1024
+RustReceiptError = rust_receipts.RustReceiptError
 
 
 class RustInvocationError(ValueError):
-    """The selected Rust workspace or its external output paths are invalid."""
+    """The selected workspace, tool or external output paths are invalid."""
 
 
-def _cargo_result(text: str) -> dict[str, Any]:
-    events = []
-    for line in text.splitlines():
-        if not line.startswith("{"):
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError as error:
-            raise RustReceiptError("Cargo emitted an invalid JSON record") from error
-        if not isinstance(event, dict):
-            raise RustReceiptError("Cargo JSON records must be objects")
-        events.append(event)
+class StageFailure(ValueError):
+    """A prerequisite process failed before its output could be admitted."""
 
-    builds = [event for event in events if event.get("reason") == "build-finished"]
-    if len(builds) != 1 or type(builds[0].get("success")) is not bool:
-        raise RustReceiptError("Cargo must emit exactly one build-finished status")
-
-    pending: dict[str, int] = {}
-    results = []
-    for event in events:
-        if event.get("reason") != "test":
-            continue
-        name, outcome = event.get("name"), event.get("event")
-        if (not isinstance(name, str) or not name or not isinstance(outcome, str)
-                or outcome not in {"started", "ok", "failed", "ignored"}):
-            raise RustReceiptError("Cargo test event has an invalid identity or outcome")
-        if outcome == "started":
-            pending[name] = pending.get(name, 0) + 1
-        elif outcome in {"ok", "failed"}:
-            if pending.get(name, 0) == 0:
-                raise RustReceiptError("Cargo test terminal event has no matching start")
-            pending[name] -= 1
-        elif pending.get(name, 0) > 0:
-            pending[name] -= 1
-        if outcome != "started":
-            results.append({"name": name, "status": outcome})
-
-    if any(pending.values()):
-        raise RustReceiptError("Cargo test start has no terminal event")
-    build_success = builds[0]["success"]
-    if not results and build_success:
-        raise RustReceiptError("Cargo reported a successful workspace with no test events")
-    counts = {
-        "started": sum(event.get("reason") == "test" and event.get("event") == "started" for event in events),
-        "passed": sum(result["status"] == "ok" for result in results),
-        "failed": sum(result["status"] == "failed" for result in results),
-        "ignored": sum(result["status"] == "ignored" for result in results),
-    }
-    return {"build_success": build_success, "counts": counts, "tests": results}
+    def __init__(self, stage: str, returncode: int):
+        super().__init__(f"Rust prerequisite stage {stage} exited with {returncode}")
+        self.returncode = returncode
 
 
 def _cargo_target_dir(context: ConnectorContext) -> Path:
@@ -103,113 +61,194 @@ def _cargo_target_dir(context: ConnectorContext) -> Path:
     return target
 
 
-def _write_json(path: Path, value: dict[str, Any]) -> None:
+def _open_log(path: Path):
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+    return os.fdopen(descriptor, "w", encoding="utf-8")
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    with _open_log(path) as output:
         json.dump(value, output, indent=2, sort_keys=True)
         output.write("\n")
         output.flush()
         os.fsync(output.fileno())
 
 
-def _connector_dirty(context: ConnectorContext) -> bool:
-    status = subprocess.run(
-        ["git", "-C", str(context.connector), "status", "--porcelain", "--untracked-files=normal"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return bool(status.stdout.strip())
+def _git(root: Path, *arguments: str) -> bytes:
+    return subprocess.check_output(["git", "-C", str(root), *arguments])
 
 
-def _receipt(context: ConnectorContext, run_directory: Path, target: Path,
-             workspace: Workspace, manifest_digest: str, lock_digest: str,
-             dirty: bool) -> dict[str, Any]:
+def _dirty(root: Path) -> bool:
+    return bool(_git(root, "status", "--porcelain", "--untracked-files=normal").strip())
+
+
+def _source_digest(path: Path) -> str:
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise RustInvocationError("Rust receipt input must be a regular source file")
+    with path.open("rb") as source:
+        data = source.read(MAX_SOURCE_BYTES + 1)
+    if len(data) > MAX_SOURCE_BYTES:
+        raise RustInvocationError("Rust receipt input exceeds the source size bound")
+    return hashlib.sha256(data).hexdigest()
+
+
+def _rust_sources(root: Path) -> str:
+    names = _git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
+                 "*.rs", "Cargo.toml", "Cargo.lock", "rust-toolchain*", ".cargo/*")
+    digest = hashlib.sha256()
+    for raw in sorted(set(names.split(b"\0")) - {b""}):
+        relative = Path(os.fsdecode(raw))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise RustInvocationError("Rust source path escapes the selected checkout")
+        try:
+            value = _source_digest(root / relative)
+        except FileNotFoundError:
+            value = "missing"
+        digest.update(raw + b"\0" + value.encode("ascii") + b"\0")
+    return digest.hexdigest()
+
+
+def _framework_sources(root: Path) -> dict[str, str]:
+    modules = (sys.modules[__name__], rust_receipts, connector_context, rust_workspace, active)
+    paths = [Path(module.__file__).resolve(strict=True) for module in modules]
+    return {path.relative_to(root).as_posix(): _source_digest(path) for path in paths}
+
+
+def _receipt(context: ConnectorContext, directory: Path, target: Path,
+             workspace: Workspace) -> dict[str, Any]:
     return {
-        "schema_version": 1,
-        "execution_id": EXECUTION_ID,
-        "case_ids": [CASE_ID],
-        "connector_root": str(context.connector),
-        "connector_revision": context.revision,
-        "connector_worktree_dirty": dirty,
-        "framework_revision": framework_revision(),
-        "profile": context.profile,
-        "output_directory": str(run_directory),
+        "schema_version": 2, "execution_id": EXECUTION_ID, "case_ids": [CASE_ID],
+        "connector_root": str(context.connector), "connector_revision": context.revision,
+        "connector_worktree_dirty": _dirty(context.connector),
+        "connector_rust_source_sha256": _rust_sources(context.connector),
+        "framework_revision": framework_revision(), "framework_worktree_dirty": _dirty(context.tests),
+        "framework_source_sha256": _framework_sources(context.tests),
+        "profile": context.profile, "output_directory": str(directory),
         "manifest": workspace.manifest.relative_to(context.connector).as_posix(),
-        "manifest_sha256": manifest_digest,
-        "lockfile_sha256": lock_digest,
-        "cargo_target_dir": str(target),
-        "log": "cargo.log",
-        "status": "failed",
-        "observed": {},
-        "exit_code": None,
+        "manifest_sha256": _source_digest(workspace.manifest),
+        "lockfile_sha256": _source_digest(workspace.lockfile), "cargo_target_dir": str(target),
+        "status": "failed", "observed": {}, "stages": [], "exit_code": None,
     }
 
 
+class Runner:
+    """Reuse Framework supervision and enforce one budget across all stages."""
+
+    def __init__(self, context: ConnectorContext, workspace: Workspace, target: Path,
+                 directory: Path, receipt: dict[str, Any]):
+        self.context, self.workspace, self.directory, self.receipt = context, workspace, directory, receipt
+        self.deadline = time.monotonic() + TIMEOUT_SECONDS
+        self.environment = dict(os.environ, CARGO_TARGET_DIR=str(target),
+                                NEXTEST_EXPERIMENTAL_LIBTEST_JSON="1", CARGO_TERM_COLOR="never",
+                                PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONSAFEPATH="1")
+
+    def _validate_binding(self):
+        if (validate_checkout() != self.context.connector
+                or discover(self.context.connector) != self.workspace
+                or framework_revision() != self.receipt["framework_revision"]
+                or _rust_sources(self.context.connector) != self.receipt["connector_rust_source_sha256"]
+                or _framework_sources(self.context.tests) != self.receipt["framework_source_sha256"]):
+            raise RustInvocationError("Rust or Framework sources changed during the invocation")
+
+    def run(self, name: str, command: list[str], *, required: bool = True) -> tuple[int, str]:
+        self._validate_binding()
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(command, TIMEOUT_SECONDS)
+        stdout, stderr = self.directory / f"{name}.stdout", self.directory / f"{name}.stderr"
+        stage = {"name": name, "argv": command, "stdout": stdout.name, "stderr": stderr.name,
+                 "exit_code": None, "status": "started"}
+        self.receipt["stages"].append(stage)
+        with _open_log(stdout) as out, _open_log(stderr) as err:
+            try:
+                code = active._run_child(command, self.context.connector, self.environment, out,
+                                         timeout=remaining, stderr=err)
+            except BaseException:
+                stage["status"] = "interrupted"
+                raise
+        stage.update(exit_code=code, status="passed" if code == 0 else "failed")
+        self._validate_binding()
+        if required and code:
+            raise StageFailure(name, code)
+        if stdout.stat().st_size > MAX_STDOUT_BYTES:
+            raise RustReceiptError("Rust stage stdout exceeds the receipt input bound")
+        return code, stdout.read_text(encoding="utf-8")
+
+
+def _execute(runner: Runner, workspace: Workspace) -> tuple[str, int, str | None]:
+    tool = os.environ.get("CARGO_NEXTEST", "cargo-nextest")
+    _, version = runner.run("nextest-version", [tool, "--version"])
+    first = version.splitlines()[0].split() if version.splitlines() else []
+    if len(first) < 2 or first[:2] != ["cargo-nextest", NEXTEST_VERSION]:
+        raise RustInvocationError(f"Rust receipts require cargo-nextest {NEXTEST_VERSION}")
+    runner.receipt["nextest_version"] = first[1]
+    selection = ["--workspace", "--locked", "--manifest-path", str(workspace.manifest)]
+    _, metadata = runner.run("cargo-metadata", ["cargo", "metadata", "--format-version", "1",
+                                                "--no-deps", "--locked", "--manifest-path",
+                                                str(workspace.manifest)])
+    packages = rust_receipts.doc_packages(metadata, workspace.manifest.parent)
+    _, listed = runner.run("nextest-list", [tool, "nextest", "list", *selection,
+                                            "--message-format", "json", "--user-config-file", "none"])
+    inventory = rust_receipts.nextest_inventory(listed)
+    code, events = runner.run("nextest-run", [tool, "nextest", "run", *selection,
+        "--cargo-message-format", "json", "--message-format", "libtest-json-plus",
+        "--message-format-version", "0.1", "--user-config-file", "none", "--no-fail-fast",
+        "--retries", "0", "--flaky-result", "fail", "--no-tests", "fail",
+        "--test-threads", str(os.cpu_count() or 1)], required=False)
+    observed = runner.receipt["observed"]
+    observed["nextest"] = result = rust_receipts.nextest_result(events, inventory)
+    if not result["build_success"]:
+        return "setup_failed", code or 2, "Cargo build failed before tests started"
+    final_code = code
+    observed["doctest_packages"], observed["doctests"] = packages, []
+    for index, package in enumerate(packages):
+        command = ["cargo", "test", "--doc", "--package", package, "--locked",
+                   "--manifest-path", str(workspace.manifest), "--message-format=json", "--"]
+        _, listed = runner.run(f"doctest-{index}-list", [*command, "--list", "--format=pretty"])
+        inventory = rust_receipts.doctest_inventory(listed)
+        code, events = runner.run(f"doctest-{index}-run", [*command, "--format=pretty", "--test-threads=1"],
+                                  required=False)
+        result = rust_receipts.doctest_result(events, inventory)
+        observed["doctests"].append({"package": package, **result})
+        final_code = final_code or code
+    parts = [observed["nextest"], *observed["doctests"]]
+    observed["counts"] = counts = {key: sum(part["counts"][key] for part in parts)
+                                   for key in ("listed", "passed", "failed", "ignored", "filtered_out")}
+    if final_code or counts["failed"]:
+        return "failed", final_code or 2, "Rust tests did not complete successfully"
+    if counts["ignored"] or counts["filtered_out"]:
+        return "blocked", 2, "Rust workspace contains ignored or filtered-out tests"
+    return "passed", 0, None
+
+
 def main() -> int:
+    receipt, directory = None, None
     try:
         context = ConnectorContext.from_environment()
         workspace = discover(context.connector)
-        manifest, lockfile = workspace.manifest, workspace.lockfile
-        output_root = active.validate_output_root(context.connector, context.output)
+        output = active.validate_output_root(context.connector, context.output)
         target = _cargo_target_dir(context)
-        run_directory = Path(tempfile.mkdtemp(prefix="rust-test-", dir=output_root))
-        log = run_directory / "cargo.log"
-        receipt = _receipt(
-            context,
-            run_directory,
-            target,
-            workspace,
-            hashlib.sha256(manifest.read_bytes()).hexdigest(),
-            hashlib.sha256(lockfile.read_bytes()).hexdigest(),
-            _connector_dirty(context),
-        )
-        command = ["cargo", "test", "--workspace", "--locked", "--message-format=json",
-                   "--manifest-path", str(manifest)]
-        environment = dict(os.environ, CARGO_TARGET_DIR=str(target),
-                           PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONSAFEPATH="1")
-        with log.open("x", encoding="utf-8") as stream:
-            try:
-                returncode = active._run_child(command, context.connector, environment, stream,
-                                                timeout=TIMEOUT_SECONDS)
-            except subprocess.TimeoutExpired as error:
-                if getattr(error, "__notes__", ()):
-                    raise
-                receipt.update(status="timed_out", reason=f"Cargo test exceeded {TIMEOUT_SECONDS} seconds")
-                _write_json(run_directory / "summary.json", receipt)
-                print(json.dumps(receipt, indent=2, sort_keys=True))
-                return 124
-            except OSError as error:
-                receipt.update(status="setup_failed", reason=f"Cargo could not start: {error}")
-                _write_json(run_directory / "summary.json", receipt)
-                print(json.dumps(receipt, indent=2, sort_keys=True))
-                return 2
-        text = log.read_text(encoding="utf-8", errors="replace")
-        try:
-            observed = _cargo_result(text)
-            if returncode == 0 and observed["build_success"] and observed["counts"]["failed"] == 0:
-                status = "passed"
-                reason = None
-            elif not observed["build_success"] and observed["counts"]["started"] == 0:
-                status = "setup_failed"
-                reason = "Cargo workspace build failed before tests started"
-            else:
-                status = "failed"
-                reason = "Cargo test did not complete successfully"
-        except RustReceiptError as error:
-            observed = {}
-            status = "setup_failed" if returncode else "failed"
-            reason = str(error)
-        receipt.update(status=status, observed=observed, exit_code=returncode)
-        if reason:
-            receipt["reason"] = reason
-        _write_json(run_directory / "summary.json", receipt)
-        print(json.dumps(receipt, indent=2, sort_keys=True))
-        return returncode if returncode else (0 if status == "passed" else 2)
-    except (ContextError, active.InventoryError, RustInvocationError, WorkspaceError, OSError,
-            subprocess.SubprocessError) as error:
-        print(f"RUST_TEST_REJECTED: {error}", file=sys.stderr)
-        return 2
+        directory = Path(tempfile.mkdtemp(prefix="rust-test-", dir=output))
+        receipt = _receipt(context, directory, target, workspace)
+        status, code, reason = _execute(Runner(context, workspace, target, directory, receipt), workspace)
+    except subprocess.TimeoutExpired as error:
+        status, code, reason = "timed_out", 124, f"Rust invocation exceeded {TIMEOUT_SECONDS} seconds"
+        if receipt is not None and getattr(error, "__notes__", ()):
+            receipt["cleanup_errors"] = list(error.__notes__)
+    except StageFailure as error:
+        status, code, reason = "setup_failed", error.returncode or 2, str(error)
+    except (ContextError, active.InventoryError, RustInvocationError, WorkspaceError, RustReceiptError,
+            OSError, UnicodeError, subprocess.SubprocessError) as error:
+        status, code, reason = "setup_failed", 2, str(error)
+    if receipt is None:
+        print(f"RUST_TEST_REJECTED: {reason}", file=sys.stderr)
+        return code
+    receipt.update(status=status, exit_code=code)
+    if reason:
+        receipt["reason"] = reason
+    _write_json(directory / "summary.json", receipt)
+    print(json.dumps(receipt, indent=2, sort_keys=True))
+    return code
 
 
 if __name__ == "__main__":

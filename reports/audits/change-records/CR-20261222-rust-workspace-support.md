@@ -1,4 +1,4 @@
-# Recognize the Connector root Rust workspace
+# Root Rust workspace, real receipts and current engine SDK
 
 **Language** | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
@@ -12,87 +12,115 @@
 
 ## Motivation and problem statement
 
-The Rust Connector checkout places its workspace at the repository root and no
-longer has the Common C headers required by Framework's product marker. The Rust
-runner also assumes the old `rust/` subdirectory. This interim package recognizes
-both layouts while retaining exact Git root and revision checks.
+Support the Connector root Rust workspace and replace the old receipt parser's
+synthetic Cargo test events with actual test results. The user also requested
+the current official GitHub libModSecurity release, so Framework provisioning
+must use the same verified release identity as the Rust SDK.
 
 ## Affected components and security boundaries
 
-Framework-owned checkout recognition, workspace discovery and the Rust invocation
-adapter. Parent implementations, gitlinks, revision pins and MRTS are unchanged.
-Output isolation and child-process supervision remain in the existing runner.
+Framework checkout discovery, the Rust runner, pure receipt parsing and the
+existing child-process supervisor. Static upstream pins and their test fixtures
+are updated together. Parent connector implementation, its Framework gitlink/
+revision pins and MRTS are separate boundaries and remain unchanged by this
+Framework package.
 
 ## Acceptance criteria
 
-Recognize explicit root/legacy layouts, reject malformed or linked markers and
-retain exact checkout/revision validation. Record actual verification and the
-unfinished structured-receipt work without claiming host support.
+Recognize root/legacy layouts, reject invalid markers and preserve exact Git
+root/revision checks. Bind unique test results to a complete actual inventory,
+retain doctests, reject missing/duplicated results, record ignored/filtered
+cases as blocked, preserve output isolation and supervised timeout cleanup.
+Pin the official SDK commit and recursive dependency topology without weakening
+provenance checks. Keep default inventory selection unchanged.
 
 ## Alternatives considered
 
-Creating fake Common headers would disguise the checkout layout. Automatically
-falling back from a present invalid root manifest could select a different
-workspace. The shared discovery helper instead defines one bounded contract for
-both checkout recognition and invocation.
+Fake Common headers would disguise the checkout. Cargo's JSON describes builds,
+not Stable test events; nightly flags would not preserve the supported toolchain
+contract. Nextest compatibility-suite counters can repeat across output chunks.
+A separate complete test inventory plus unique test terminals avoids false
+case totals. Rustdoc is inventoried and run per package to retain identities.
 
 ## Implementation decision
 
-Prefer the root pair; use `rust/Cargo.toml` and `rust/Cargo.lock` only when both
-root markers are absent. Require physical workspace directories and regular
-files. Parse a `[workspace]` table within a 1 MiB manifest bound. Product markers
-also require Core, FFI and connector directories. Keep exact Git identity checks.
+Root Cargo files take precedence; the legacy pair is used only when both root
+markers are absent. Require regular sources and bounded TOML input. The runner
+pins cargo-nextest 0.9.154 and experimental libtest-json-plus format 0.1, with no
+retries or fail-fast. It separately inventories and runs each doctest package.
+
+Receipt schema version 2 records stages, separate stdout/stderr logs, revisions,
+dirty-worktree flags and source digests. Source bindings are checked before and
+after each child. Reuse Framework's process-group supervisor with optional
+separate stderr and one shared 600-second budget. Existing callers retain merged
+output. Test payloads stay out of summary JSON.
+
+Pin libModSecurity v3.0.19 to official commit
+`3e7c72a5da28805b9b39b1f08da86eebe4b48aa1`. Its libinjection Gitlink is
+`40946c5c6a0800a6d6c77d829635e66a6353a934`; other root Gitlinks are unchanged.
+Both static root and child identity checks and matching fixtures use that value.
+The nextest QA tool needs a build toolchain of at least Rust 1.91; the project
+still builds and runs with MSRV 1.90.
 
 ## Changed files and tests
 
-`modsecurity_test_framework/rust_workspace.py`,
-`modsecurity_test_framework/connector_context.py`,
-`connector_native_tests/rust_invoke.py`,
-`tests/connector_adapter/test_rust_workspace.py`,
-`docs/connector-test-suite.md` and `docs/connector-test-suite.de.md`, plus this pair.
-Eight new cases cover layout precedence, malformed inputs, links, input bounds,
-product markers and unchanged Git guards. Four existing adapter cases remain.
+Workspace/checkout helpers; connector_native_tests/rust_invoke.py and new
+rust_receipts.py; the optional stderr argument in active_test_inventory.py;
+layout, parser, runner and real-child process regression tests; ci/lib/common.sh
+and the matching Git provenance fixture. Updated the paired connector test-suite
+and central variables reference. Existing generators refresh active-cases.json
+digest slots and test-selection-archive.generated.json.
 
 ## Commands and results
 
-`python -m unittest tests.connector_adapter.test_rust_workspace tests.connector_adapter.test_rust_invocation_adapter -v`
-passed 12 tests, exit 0, under isolated Python 3.15.2 (run 145). All shell commands
-used RTK. Real Cargo output on Stable and Rust 1.90 has build events but no
-`reason=test` records (141/142). Nextest 0.9.154 produced structured format 0.1
-events for one Core test under each toolchain (146/147); it is not integrated yet.
-Framework `make check-change-records` passed (149). `make check-doc-links` failed
-on the Parent report-directory link (151); `make check-bilingual-docs` failed
-on the missing central variable entry for CONNECTOR_TEST_PROFILE (155). Both
-are recorded as failures, not waived or reported as passes. Scoped diff checks
-passed in both repositories.
+All commands use RTK and isolated Python 3.15.2. Focused layout/receipt/process
+tests passed 31 cases, exit 0 (161). Real Framework make rust-test passed 585
+tests, 0 failed/ignored/filtered, and inventoried/executed all nine currently empty
+doctest packages on Rust 1.90 and Stable with SDK 3.0.19 (165/168). The earlier
+Stable run 159 used SDK 3.0.18.
+
+The 166/167 provenance attempts each failed five positive controls while SDK
+topology/fixtures were only partly updated; those failures are retained.
+The corrected positive guard passed (171). All 21 provenance regressions and
+canonical-pin validation then passed, exit 0 (172).
+
+Inventory bindings and archive were refreshed by their existing generators
+(174/175, exit 0). A structural comparison proves selectors, case identities,
+source membership and the default 100-case selection are unchanged; only three
+existing source digest slots changed. These generator results are not test PASS.
 
 ## Security impact
 
-No new command execution during discovery. Existing checkout/revision and output
-guards remain active. Invalid root input does not silently select a legacy pair.
-These are Framework checks, not a review of native engine thread safety.
+No new command execution during discovery. Existing checkout/revision, output,
+upstream identity and process cleanup controls remain active. Invalid root input
+cannot silently select the legacy workspace. Missing test results and ignored/
+filtered cases do not become PASS. C findings remain exclusively local.
 
 ## Documentation and runtime evidence
 
-Both connector-test-suite language files describe the current layout and receipt
-limitations. No host-runtime evidence was collected or claimed by this package.
+Both test-suite and variables references describe actual formats, tool versions,
+constraints and failure states. Native SDK tests are Parent-owned evidence;
+this Framework package makes no host-runtime or connector-promotion claim.
 
 ## Checks not run
 
-Full Framework QA and a passing real Framework Rust invocation remain open. The
-current receipt parser expects synthetic test events absent from actual Cargo
-output. Nextest integration must also preserve doctest accounting.
+Full Framework QA and current-head CI are not yet qualified. Framework push lint
+at the first checkpoint failed inventory binding validation before lint ran;
+test-common passed for that earlier commit. Inventory check mode passed (178). Archive check initially detected a stale
+inventory digest (179); serialized regeneration and check passed (180/181).
+Framework Change Record, bilingual variable references and link checks passed
+(182). Current-head CI and full Framework QA remain separate qualifications.
 
 ## Limitations and residual risk
 
-Layout support is implemented; end-to-end Rust receipts are incomplete. Existing
-synthetic parser tests do not establish supported Stable/MSRV receipts. The
-Framework branch starts at the Parent-pinned base and still needs reconciliation
-with the current `rust` target. No source or evidence result promotes a connector.
+The libtest JSON protocol is experimental and pinned. Doctests use stable pretty
+harness output reconciled with an inventory. SDK 3.0.19 can change engine behavior;
+full host/profile acceptance remains connector-owned and incomplete. The
+Framework branch still requires target-branch reconciliation before integration.
 
 ## Final diff and review status
 
-Prepared as a user-requested interim Draft PR targeting `rust` in the Framework
-repository. Parent delivery is separate, with its Framework gitlink unchanged.
-No merge or production acceptance is authorized. Continue the receipt adapter
-and required QA after securing this checkpoint.
+The first checkpoint is secured in Framework Draft PR #307 targeting rust.
+This follow-up is prepared on the same task branch for normal non-forcing
+delivery. Parent Draft PR #580 is separate; its Framework gitlink is unchanged.
+No merge or production acceptance is authorized.

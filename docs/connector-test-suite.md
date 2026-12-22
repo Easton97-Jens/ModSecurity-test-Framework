@@ -137,7 +137,13 @@ The Rust workspace has a dedicated `make rust-test` lane, separate from the 100-
 
 The runner selects root `Cargo.toml` and `Cargo.lock`, or the legacy pair under `rust/` when neither root marker exists. A present invalid root pair is rejected without fallback. Workspace files must be regular files, and the manifest must contain a `[workspace]` table within the 1 MiB input bound. Connector recognition also requires the Rust Core, FFI and connector directories. Exact Git root and revision checks remain mandatory.
 
-This is an interim implementation. The runner still invokes `cargo test --workspace --locked --message-format=json`, writing `cargo.log` and `summary.json` under a unique `rust-test-*` directory. Cargo JSON describes compilation; Stable and Rust 1.90 do not emit the test events expected by the existing receipt parser. Therefore a successful real test run currently fails receipt validation. A supported structured test adapter, including doctest results, remains required. The 12 focused layout/adapter tests passed under Python 3.15.2; synthetic parser fixtures do not establish end-to-end runner support. This lane does not change the standard inventory or prove host-runtime support.
+The runner requires cargo-nextest `0.9.154`, selected by `CARGO_NEXTEST` or PATH. Its pinned experimental `libtest-json-plus` format `0.1` provides actual test events; a separate complete nextest JSON inventory binds every test identity. Repeated compatibility-suite chunks do not inflate case counts. Tests run without retries or fail-fast. Ignored or filtered tests produce `blocked`, never `passed`.
+
+Cargo metadata identifies every workspace package with doctests enabled. For each package the runner lists and executes rustdoc tests separately, reconciling stable harness output with the inventory. Packages with zero doctests still require both successful steps. The receipt adapter uses no nightly flags. Its nextest tool can be built with a separate Rust toolchain of at least 1.91; tests still build and run with the project MSRV 1.90.
+
+Each unique `rust-test-*` directory contains `summary.json` (schema version `2`) and separate `.stdout`/`.stderr` files for each stage. The receipt records exact revisions, both dirty-worktree flags, manifest/lock digests, the Rust source digest, and selected Framework runner source digests. Source bindings are checked before and after each child. The existing Framework supervisor retains process-group cleanup, with one shared 600-second budget across stages. Raw logs remain local; test payloads are not copied into the summary.
+
+The first real Framework run passed 585 tests and checked all nine doctest packages (currently zero doctests). Thirty-one focused parser/runner/process/layout regressions passed under Python 3.15.2. These results do not change the standard inventory or prove host-runtime support. Full Framework QA and current-head CI remain separate requirements.
 
 ### On-demand triage
 

@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "9d49c8b06d872ae2aded245e2bf2109554865862955c4da12d8dcb6ed7129d84",
+  "inventory_sha256": "4b5bcc218147c3796b2254750b971c051fc11c8d0982a399ec4e2ff47be7f7f8",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9234,
+  "on_demand_definition_count": 9261,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14096,6 +14096,17 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_child_streams.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_child_streams.ChildStreamTests.test_machine_stdout_and_human_stderr_stay_separate_on_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_child_streams.ChildStreamTests.test_existing_callers_still_receive_merged_output",
+        "modsecurity_test_framework.selftests.connector_adapter.test_child_streams.ChildStreamTests.test_timeout_reaps_the_child_and_retains_both_partial_logs"
+      ],
+      "source": "framework/tests/connector_adapter/test_child_streams.py",
+      "source_sha256": "998fe6b987f540f2ab3d31744965469bd3d4318fc31e20a690b369b6aa8a3274"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_connector_cli.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_connector_cli.ConnectorAdapterCliTests.test_help_is_available_without_connector_or_test_environment",
@@ -14165,11 +14176,51 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_cargo_events_require_matching_terminals_and_report_ignored_tests",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_cargo_receipt_rejects_malformed_or_incomplete_events",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_compile_failure_is_recorded_as_setup_failure",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_runner_writes_revision_bound_receipt_outside_checkouts",
-        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_compile_failure_is_recorded_as_setup_failure"
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_runtime_build_failure_is_a_persisted_setup_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_timeout_keeps_partial_log_and_never_starts_another_stage",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_wrong_tool_version_is_rejected_before_metadata_or_tests",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_source_change_rejects_before_any_child"
       ],
       "source": "framework/tests/connector_adapter/test_rust_invocation_adapter.py",
-      "source_sha256": "a1e8b75b9512d8529820c0e6c2994533cc0f1a140846abf68e7c7f772a0118e1"
+      "source_sha256": "3c8763a5c34f9b1405b1f134a91b36dbe42c430019254945c30092416d48048c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_receipts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_fragmented_compatibility_suites_count_unique_test_terminals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_failure_is_a_test_outcome_and_never_its_captured_payload",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_missing_unknown_and_duplicate_test_outcomes_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_real_cargo_build_records_alone_cannot_be_a_successful_test_receipt",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_invalid_json_duplicate_keys_and_invalid_counts_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_ambiguous_binary_names_and_unlisted_binaries_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_filtered_cases_are_distinct_from_ignored_and_passed_cases",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_actual_stable_doctest_inventory_and_ignored_outcome",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_doctest_failure_is_not_converted_to_ignored_or_passed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_doctest_missing_duplicate_or_inconsistent_results_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_empty_doctest_package_still_requires_listing_and_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_receipts.RustReceiptTests.test_cargo_metadata_binds_doctest_selection_to_the_exact_workspace"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_receipts.py",
+      "source_sha256": "cee633666aee9fced3b732c6e7c3ce8ac803ddf0cc311d0053716700d386cc5d"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_workspace.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_root_and_legacy_product_layouts_are_explicit",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_invalid_present_root_never_falls_back_to_valid_legacy",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_manifest_and_lockfile_symlinks_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_dangling_root_marker_and_symlinked_legacy_directory_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_arbitrary_workspace_is_not_a_connector_product",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_symlinked_product_crate_is_not_a_marker",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_manifest_input_is_bounded",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_workspace.RustWorkspaceTests.test_rust_layout_keeps_exact_git_root_and_revision_validation"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_workspace.py",
+      "source_sha256": "4f950b02c42d1f23ffaf6eef023dd7295e092611d2699ac3ffbc012b0cd60fba"
     },
     {
       "contains_selected_definitions": [],
