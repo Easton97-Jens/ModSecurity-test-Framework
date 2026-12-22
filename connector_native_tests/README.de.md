@@ -110,3 +110,36 @@ qualifizieren nicht alle Direktiven, Fehler, Host-Versionen, Kompression, H2/H3,
 große Bodies, Fuzzing, Differential-, Sanitizer-, Last- oder Produktionsanforderungen.
 Connector-Promotion in Parent und der separate Submodul-Update-Workflow bleiben
 getrennt.
+
+## Native Rust-Apache-Lane mit Prefork
+
+`apache_native.py` verwendet Profil `apache-rust-native-prefork-h1`, ein explizites
+externes Apache-SDK und dieselbe Quellen-/Artefakt-/Worker-/Preflight-Grenze wie
+NGINX. Das SDK muss APXS, Header, httpd und die ausgewählten MPM-/Core-/Proxy-DSOs
+enthalten. `APACHE_SDK_PREFIX` bezeichnet dessen externes Installationspräfix,
+`WORKER_PARENT` einen genehmigten externen Fixture-/Worker-Parent. Mit denselben
+expliziten Connector-/Framework-/Cargo-/Engine-/Output-Umgebungswerten wie oben:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.apache_native \
+  --apache-prefix "$APACHE_SDK_PREFIX" \
+  --worker-parent "$WORKER_PARENT"
+```
+
+Die Lane prüft28 HTTP-Fälle und sechs Konfigurationsablehnungen. Sie beobachtet
+P1/P2/P3, statisches/progressives Safe-P4, Strict-/Off-Trunkierung mit tatsächlich
+übertragenem Body und fehlendem Chunked-Abschluss, unverändertes32.014-Byte-
+Spool/Replay, HEAD, VHost-Off, Redirect, Keepalive, Parallelität und Reload.
+Thread-MPMs und Directory-Policies werden bis zum jeweiligen Port abgewiesen.
+Die Loopback-Echo-Fixture enthält ausschließlich begrenzte Testdaten und wird
+mit dem Host beendet. SDK-Header bestimmen die getrennte Cargo-ABI-Identität.
+
+`native_common.py` teilt Source-/Artefaktbindung, HTTP-Lesen, Prozessaufsicht und
+Common-Ereignisvalidierung; die bisherigen NGINX-Defaults bleiben unverändert.
+Beide Host-Lanes prüfen reale Master-Mappings für Modul/Engine vor und nach
+Reload zusätzlich zu ldd und Dateidigests. Apache prüft konkrete Regelzahlen,
+P4-Bytes/EOS/Präfix und beobachtete Safe-/Abort-Ausgänge. Ein Transportereignis mit
+Status0 behauptet keine übertragene Statuszeile. PASS folgt erst nach erneuter
+Bindungs-/Artefakt-/Eingabeprüfung und vollständigem Abbau. Diese begrenzte
+Prefork-H1-Abnahme ersetzt keine Directory-/Worker-/Event-/TLS-/H2-/Fehler-/Last-
+oder vollständige Legacy-Parität. Standardauswahl und MRTS bleiben unverändert.

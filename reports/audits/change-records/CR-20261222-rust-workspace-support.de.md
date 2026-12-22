@@ -143,3 +143,38 @@ bestehender Quelldigest; Selektoren, Fallidentitäten, Quellenmitgliedschaft und
 Standard100-Auswahl blieben gleich. Das Archiv erfasst zusätzliche On-Demand-
 Guards. Parent-EN/DE-/Dokumentations-/Change-Record-Prüfungen bestanden (237/238),
 ebenso dessen vollständiges striktes MSRV-Clippy (228).
+
+**Apache- und gemeinsame Native-Fortsetzung**
+
+`native_common.py` übernimmt die bisherigen NGINX-Helfer für Quellen-/Artefakt-
+Bindung, begrenztes HTTP-Lesen, Lifecycle und Common-Ereignisse. NGINX-Defaults
+und seine Negativprüfungen bleiben erhalten. Die neue Apache-Lane bindet gewählte
+APXS-/APR-Header an ein eigenes Cargo-ABI-Target und nutzt denselben echten
+Root-Master-/nobody-Preflight. Reale Master-Mappings prüfen Modul und Engine vor
+und nach Reload zusätzlich zu Loader-/Dateinachweisen.
+
+Die erste erweiterte Apache-Abnahme bestand28 HTTP-Fälle und sechs explizite
+Konfigurationsablehnungen (258), mit131 Ereignissen/27Logging-/Cleanups und
+sauberem Host-/Echo-/Gruppen-/Projektionsabbau. Progressive Chunked-Fixtures
+unterscheiden akzeptiertes Safe von fehlendem Strict-/Off-EOS; Regel-ID-/Byte-/
+Präfix-/Host-Aktionsprüfungen sind Pflicht. Spool/Replay erhielt32.014 Bytes.
+Nachgezogene Guards prüfen den ersten ungültigen Run-ID-Wert, echten übertragenen
+Body, Prozess-Mappings und Unterbrechungsstatus. Apache-Guards laufen im bestehenden
+unabhängigen test-common-Schritt; abschließende aktuelle Läufe werden vor Lieferung
+separat ausgewertet.
+
+Parent-Standalone-Cluster einschließlich neuem Apache-Paket bestand594 Engine-
+Tests, zwei Doctests und18 Mock-Tests samt strengem Build/Fmt/Docs/Clippy (257).
+Alte native Checkpoints und aktuelle Quellen dürfen nicht verwechselt werden.
+Directory-/Location-Merge, Worker/Event, TLS/H2, vollständige Fehler-/Limit-/
+Differential-/Lastparität bleiben offen; entsprechende MPMs/Policies werden
+aktuell abgewiesen. Die kanonischen Host-Pins und Parent-Gitlinks werden nicht
+still mit dem explizit geprüften Apache-SDK umgestellt. Kein C-Befundbericht und
+kein zusätzlicher Report in diesem PR.
+
+Aktueller Abgleich: Stable-Gesamtprüfung269 und finale MSRV1.90-Abnahme270
+bestanden594 Engine-Tests und zwei Doctests; Stable außerdem18 Mock-Tests.
+Apache268 bestand28 HTTP-/sechs Ablehnungsfälle mit131Ereignissen/27Cleanup,
+historischer IfModule-Identität und echten Modul-/Engine-Mappings. NGINX263
+bestand27 Fälle nach Importkorrektur.265 bestand41 eindeutige Frameworkfälle.
+Neue Archivdefinitionen bleiben On-Demand; aktive Inventarbytes unverändert.

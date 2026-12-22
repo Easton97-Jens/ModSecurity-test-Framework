@@ -73,7 +73,7 @@ jobs:
       - name: Test Rust receipts and native NGINX evidence guards
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
-        run: python3 -P -m unittest tests.connector_adapter.test_rust_receipts tests.connector_adapter.test_nginx_native_lane
+        run: python3 -P -m unittest tests.connector_adapter.test_rust_receipts tests.connector_adapter.test_nginx_native_lane tests.connector_adapter.test_apache_native_lane
 
       - name: Check shared YAML materialization
         run: |

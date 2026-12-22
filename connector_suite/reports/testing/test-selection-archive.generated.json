@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9272,
+  "on_demand_definition_count": 9274,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14093,6 +14093,16 @@
       ],
       "source": "framework/tests/connector_adapter/test_active_execution_results.py",
       "source_sha256": "afe6d9f78e0c60882ff28c9830c237c2c68af95712bbfdfa08682e0be415236c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_apache_native_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_literal_paths_accept_spaces_but_reject_config_syntax",
+        "modsecurity_test_framework.selftests.connector_adapter.test_apache_native_lane.ApacheNativeGuardTests.test_apache_events_require_apache_identity_and_its_observed_worker"
+      ],
+      "source": "framework/tests/connector_adapter/test_apache_native_lane.py",
+      "source_sha256": "d4daf4fce28cfa865f7e1443c984a361fe239c01a5bf907c6ca242252828371a"
     },
     {
       "contains_selected_definitions": [],

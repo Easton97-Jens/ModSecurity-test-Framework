@@ -140,3 +140,36 @@ existing source digest; selectors, case identities, source membership and the
 default100 selection are unchanged. The archive additionally records the new
 on-demand guards. Parent's paired documentation/ChangeRecord checks passed
 (237/238), and its strict full-workspace MSRV Clippy passed (228).
+
+**Apache and shared native follow-up**
+
+`native_common.py` extracts existing NGINX source/artifact binding, bounded HTTP
+reads, lifecycle and Common event helpers. NGINX defaults and negative checks
+remain. The Apache lane binds selected APXS/APR headers to a separate Cargo ABI
+target and uses the same actual root-master/nobody preflight. Actual master
+mappings verify module/engine before and after reload in addition to loader/file
+evidence.
+
+The first extended Apache acceptance passed28 HTTP cases and six explicit
+configuration rejections (258), with131 events/27logging/cleanups and clean
+host/echo/group/projection teardown. Progressive chunked fixtures distinguish
+accepted Safe from missing Strict/Off EOS; rule-ID/byte/prefix/host-action guards
+are mandatory. Spool/replay preserved32,014 bytes. Follow-up guards cover the
+first invalid run-ID value, actual delivered body, process mappings and
+interruption status. Apache guards join the existing standalone test-common
+step; final current invocations are reconciled separately before delivery.
+
+Parent's complete gate including the new Apache package passed594 engine tests,
+two doctests and18 mock tests with strict build/fmt/docs/Clippy (257). Older native
+checkpoints do not qualify changed sources. Directory/Location merging,
+Worker/Event, TLS/H2 and full fault/limit/differential/load parity remain open;
+corresponding MPMs/policies are rejected today. Canonical host pins and Parent
+gitlinks are not silently replaced by the explicitly tested Apache SDK. No C
+finding report or additional report is introduced in this PR.
+
+Current reconciliation: complete Stable gate269 and final MSRV1.90 gate270
+passed594 engine tests and two doctests; Stable additionally18 mock tests.
+Apache268 passed28 HTTP/six rejection cases with131events/27cleanups, legacy
+IfModule identity and actual module/engine mappings. NGINX263 passed27 cases
+after the restored import.265 passed41 unique Framework cases. New archive
+definitions remain on demand; active inventory bytes remain unchanged.

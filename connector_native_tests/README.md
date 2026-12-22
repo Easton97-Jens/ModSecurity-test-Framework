@@ -103,3 +103,36 @@ an unobserved reset/abort event is not invented. This bounded H1 evidence does
 not qualify every directive, error, host version, compression, H2/H3, large-body,
 fuzz, differential, sanitizer, load or production-readiness requirement. Parent
 connector promotion and the dedicated submodule-update workflow remain separate.
+
+## Native Rust Apache Prefork lane
+
+`apache_native.py` selects profile `apache-rust-native-prefork-h1`, an explicit
+external Apache SDK and the same source/artifact/worker/preflight boundary as
+NGINX. The SDK supplies APXS, headers, httpd and the selected MPM/core/proxy DSOs.
+`APACHE_SDK_PREFIX` names its external install prefix; `WORKER_PARENT` is an
+approved external fixture/worker parent. Use the same explicit Connector,
+Framework, Cargo, engine and output environment described above:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.apache_native \
+  --apache-prefix "$APACHE_SDK_PREFIX" \
+  --worker-parent "$WORKER_PARENT"
+```
+
+The lane checks28 HTTP cases and six configuration rejections: P1/P2/P3,
+static/progressive Safe P4, Strict/Off truncation with actual body delivery and
+missing chunked termination, unchanged32,014-byte spool/replay, HEAD, vhost-off,
+redirect, keepalive, parallel requests and reload. Threaded MPMs and directory
+policies remain rejected pending their own ports. The bounded loopback echo
+fixture contains only test data and stops with the host. SDK headers determine
+the separate Cargo ABI identity.
+
+`native_common.py` shares source/artifact binding, HTTP reads, process supervision
+and Common event validation; existing NGINX defaults remain unchanged. Both lanes
+verify actual master mappings of the module/engine before and after reload in
+addition to ldd and file digests. Apache checks exact rule counts, P4 bytes/EOS/
+prefix and observed Safe/abort outcomes. A transport event with status0 does not
+claim a transmitted status line. PASS follows final source/artifact/input
+rebinding and complete teardown. This bounded Prefork H1 acceptance does not
+replace directory/Worker/Event/TLS/H2/fault/load or complete legacy parity.
+Default selection and MRTS remain unchanged.
