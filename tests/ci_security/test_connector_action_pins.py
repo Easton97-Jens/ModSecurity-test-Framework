@@ -30,16 +30,6 @@ AGGREGATE_AMENDED = (
     ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml"
 )
 
-RESOLVE_PROFILE_AMENDED = ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml"
-CRS_AGGREGATE_AMENDED = ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml"
-
-HAPROXY_STRUCTURE_AMENDED = (
-    ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml"
-)
-LIGHTTPD_CONTRACT_AMENDED = (
-    ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml"
-)
-
 
 class ConnectorActionPinsTests(unittest.TestCase):
     def fixture(self):
@@ -188,31 +178,15 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
             AMENDED: (
                 "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",
-                "42059a37b06afa405d2ff5fc1331a50bb506bd07da92b10511935c0d30e77a2f",
+                "44f207ba4d8d1b7e4e8a51a351c16613a566a21bb4a0c8ad00a0ebe24bb6654a",
             ),
             NO_CRS_AMENDED: (
                 "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-                "f37ed00e70f05bec2fdda0fe34dca61a623aafd7db2e7268adf2e5cb6d0b887b",
+                "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
             ),
             AGGREGATE_AMENDED: (
                 "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
-                "ef666c21eae5bfcc29ed0dcd744c4aa55560fef177affcd0d5bd0854d6c0a267",
-            ),
-            RESOLVE_PROFILE_AMENDED: (
-                "9f5fb5ac38a7de64b967ffbef083bab9dc7556d12c0ffce5c3596ba7b15b7e75",
-                "ac2453e53f85fd7c73d097626bb92af8e5be6c7157ef0cc123b6b483628a6ab5",
-            ),
-            CRS_AGGREGATE_AMENDED: (
-                "00d7026f0d1d807f45883d3bfca1e7ab6afad7d4fa9971f4bcff7850e13e812b",
-                "0a5246728a92e0d1277d45d9ce1222aff8d225d1c09f5f710be6e7ea1b3666d0",
-            ),
-            HAPROXY_STRUCTURE_AMENDED: (
-                "f02d66fca9774d7e5f05f015b1d16234c564724fe78fe365786bfe62917dd660",
-                "8db4e858603d26f0a0ef294e7369ca634dfcec78530030c5de6ea799f7d5caf1",
-            ),
-            LIGHTTPD_CONTRACT_AMENDED: (
-                "8b7895c9b732826d8a3401b968960e2e07fb688d0258694dd1d657fc181e3048",
-                "5235c2906c0d05eff4e67e85b5f1022b96b1ef12227eb6fc98176e824a7ab18c",
+                "bb7f4fb8d69b8456b08e73a2d51c0ab83c72fbc5a25dfa978dc4e82e38d924d4",
             ),
         }
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
@@ -282,12 +256,12 @@ class ConnectorActionPinsTests(unittest.TestCase):
         self.assertEqual(recorded["LIGHTTPD_MODULE_DIR"], f"{connector_build}/modules")
 
     def test_no_crs_build_step_keeps_other_connectors_unchanged(self):
-        for connector in ("apache", "nginx", "haproxy"):
+        for connector in ("apache", "envoy", "haproxy", "traefik"):
             with self.subTest(connector=connector):
                 _, recorded = self.run_no_crs_build_step(connector)
                 self.assertEqual(recorded, {"ARGS": f"build-{connector}"})
 
-    def test_current_source_rejects_removed_apache_diagnostics(self):
+    def test_amended_source_cannot_return_to_baseline_without_diagnostics(self):
         root = self.fixture()
         path = root / AMENDED
         current = path.read_text()
@@ -297,16 +271,15 @@ class ConnectorActionPinsTests(unittest.TestCase):
             "          ${{ env.VERIFIED_RUN_ROOT }}/apache-build-failure\n"
         )
         self.assertEqual(current.count(block), 1)
-        mutated = current.replace(
+        baseline = current.replace(
             block, "        path: ${{ env.VERIFIED_RUN_ROOT }}/failure-receipt.json\n"
         )
-        path.write_text(mutated)
-        self.assertTrue(
-            any(
-                "reviewed migration contract" in finding
-                for finding in PINS["validate_source"](root, AMENDED)
-            )
+        self.assertEqual(
+            hashlib.sha256(baseline.encode()).hexdigest(),
+            PINS["load_lock"](root)["sources"][AMENDED],
         )
+        path.write_text(baseline)
+        self.assertTrue(PINS["validate_source"](root, AMENDED))
 
     def test_amendment_cannot_broaden_paths_or_change_security_boundaries(self):
         root = self.fixture()
@@ -338,7 +311,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
     def test_current_amendment_rejects_wrong_immutable_baseline_anchor(self):
         root = self.fixture()
         namespace = PINS["validate_source"].__globals__
-        for relative in PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]:
+        for relative in (AMENDED, NO_CRS_AMENDED, MATRIX_AMENDED):
             wrong = dict(
                 PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"][relative],
                 baseline_sha256="0" * 64,

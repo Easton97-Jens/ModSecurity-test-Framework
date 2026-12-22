@@ -12,7 +12,7 @@ from modsecurity_connector_ci.lib.generated_report_utils import report_outputs_a
 
 
 ROOT = connector_root()
-CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 READINESS_REPORTS = (
     ("reports/current/readiness.md", "**Language:**"),
     ("reports/current/readiness.de.md", "**Sprache:**"),
@@ -70,6 +70,8 @@ def display_name(connector: str) -> str:
         "apache": "Apache",
         "nginx": "NGINX",
         "haproxy": "HAProxy",
+        "envoy": "Envoy",
+        "traefik": "Traefik",
     }.get(connector, connector)
 
 
@@ -136,7 +138,7 @@ def core_completion_documents(errors: list[str]) -> tuple[dict[str, str], str]:
             core_run_ids.add(run_match.group(1))
         if "full-lifecycle-all-connectors" not in text or not re.search(r"exit\s+`0`", text, flags=re.IGNORECASE):
             fail(errors, f"{relative}: PASS core table lacks aggregate exit-zero boundary")
-        if "make check-four-native-core-completion" not in text:
+        if "make check-six-connector-core-completion" not in text:
             fail(errors, f"{relative}: missing core checker boundary")
 
     if len(core_run_ids) != 1:
@@ -232,13 +234,20 @@ def check_connector_rows(errors: list[str], readiness: dict[str, str], core_comp
 
 
 def check_connector_boundaries(errors: list[str]) -> None:
+    envoy_todo = read(source_path('connectors/envoy/TODO.md', root=ROOT), errors)
+    if "Status: targeted `minimal_runtime_smoke`" not in envoy_todo:
+        fail(errors, "Envoy TODO must identify the existing targeted minimal runtime path")
+    traefik_todo = read(source_path('connectors/traefik/TODO.md', root=ROOT), errors)
+    for marker in ("forwardBody", "request_body_mode=none", "unsupported_by_host_model"):
+        if marker not in traefik_todo:
+            fail(errors, f"Traefik TODO is missing architecture boundary marker {marker}")
     lighttpd_todo = read(source_path('connectors/lighttpd/TODO.md', root=ROOT), errors)
-    if "implemented_not_asserted" not in lighttpd_todo:
-        fail(errors, "lighttpd TODO must keep unverified native capabilities explicit")
+    if "`implemented_not_asserted`, not verified" not in lighttpd_todo:
+        fail(errors, "lighttpd TODO must keep Phase 3 implemented but unverified")
 
     overview_en = read(source_path('docs/README.md', root=ROOT), errors)
     overview_de = read(source_path('docs/README.de.md', root=ROOT), errors)
-    for marker in ("Apache", "NGINX", "HAProxy", "lighttpd", "capabilities.json"):
+    for marker in ("Envoy", "Traefik", "lighttpd", "minimal_runtime_smoke", "capabilities.json"):
         if marker not in overview_en or marker not in overview_de:
             fail(errors, f"repository overview pair is missing {marker!r}")
 
@@ -316,7 +325,7 @@ def catalog_connector_errors(
 def check_capability_catalog(errors: list[str], manifests: dict[str, dict[str, object]], aggregate: dict[str, object]) -> None:
     generated_connectors = aggregate.get("connectors")
     if not isinstance(generated_connectors, dict) or set(generated_connectors) != set(CONNECTORS):
-        fail(errors, "generated capability aggregate does not contain exactly four connectors")
+        fail(errors, "generated capability aggregate does not contain exactly six connectors")
         return
     catalog_markdown = read(ROOT / CAPABILITY_CATALOG_MARKDOWN, errors)
     for connector, manifest in manifests.items():

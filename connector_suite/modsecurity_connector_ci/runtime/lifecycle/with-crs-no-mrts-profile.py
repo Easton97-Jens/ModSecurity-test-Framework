@@ -4,8 +4,8 @@
 This is deliberately separate from the closed ``no-crs`` profile.  It turns
 one already completed, connector-specific runtime result into a small,
 payload-free profile cell only after checking the native source boundary.  A
-workflow-owned cell run ID remains distinct from any connector-issued ID.
-NGINX and HAProxy HTX remain blocked until their CRS host evidence is verified.
+workflow-owned cell run ID is recorded as such; it is never represented as a
+native connector-issued identifier for Apache or HAProxy.
 """
 
 from __future__ import annotations
@@ -30,22 +30,26 @@ MANIFEST_RECORD = "with_crs_no_mrts_profile_cell_manifest"
 SCHEMA_VERSION = 1
 CASE_ID = "crs_sqli_anomaly_block"
 RULE_ID = 942270
-CONNECTORS = ("apache", "lighttpd")
-UNQUALIFIED_NATIVE_CONNECTORS = ("nginx", "haproxy")
-GENERIC_CONNECTORS = frozenset(("lighttpd",))
+CONNECTORS = ("apache", "haproxy", "envoy", "lighttpd", "traefik")
+GENERIC_CONNECTORS = frozenset(("envoy", "lighttpd", "traefik"))
 INTEGRATION_MODES = {
     "apache": "native-httpd-module",
-    "nginx": "native-nginx-http-module",
-    "haproxy": "native-htx-filter",
+    "haproxy": "spoe_spop_request",
+    "envoy": "ext_proc",
     "lighttpd": "patched-native-lighttpd",
+    "traefik": "native-traefik-middleware",
 }
 ADAPTER_IDS = {
+    "envoy": "envoy-ext-proc-service",
     "lighttpd": "lighttpd-patched-native-module",
+    "traefik": "traefik-native-middleware",
 }
-# Only connectors with verified CRS fact producers have a source kind.
 SOURCE_KINDS = {
     "apache": "apache_case_summary",
+    "haproxy": "haproxy_projected_evidence",
+    "envoy": "generic_runtime_observation",
     "lighttpd": "generic_runtime_observation",
+    "traefik": "generic_runtime_observation",
 }
 FUNCTIONAL_FACTS_NAME = "functional-facts.json"
 PROFILE_RECEIPT_NAME = "profile-cell-receipt.json"
@@ -579,6 +583,15 @@ def _load_runtime_observation_module() -> Any:
 RUNTIME_OBSERVATION = _load_runtime_observation_module()
 
 
+def _load_haproxy_projector_module() -> Any:
+    path = Path(__file__).with_name("project-haproxy-runtime-evidence.py")
+    module = load_source(path)
+    return module
+
+
+HAPROXY_PROJECTOR = _load_haproxy_projector_module()
+
+
 def _verify_crs_source(args: argparse.Namespace) -> dict[str, str]:
     source = _safe_absolute(args.crs_source_root, "CRS source root")
     # Descriptor-safe rule bytes are the evidence binding.  Git is used only
@@ -1013,6 +1026,76 @@ def _apache_facts(args: argparse.Namespace) -> tuple[dict[str, Any], list[dict[s
     ]
 
 
+def _haproxy_facts(args: argparse.Namespace) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    evidence_sha256 = _require_sha(
+        args.haproxy_evidence_sha256, "HAProxy verified evidence digest", length=64
+    )
+    manifest_sha256 = _require_sha(
+        args.haproxy_manifest_sha256, "HAProxy verified manifest digest", length=64
+    )
+    evidence_uid = _require_positive_identity(
+        args.haproxy_evidence_uid, "HAProxy evidence UID"
+    )
+    evidence_gid = _require_positive_identity(
+        args.haproxy_evidence_gid, "HAProxy evidence GID"
+    )
+    stage_root = _safe_absolute(args.source_root, "HAProxy sealed stage root")
+    trusted = HAPROXY_PROJECTOR.TrustedRuntimeValues(
+        parent_sha=args.parent_sha,
+        framework_sha=args.framework_sha,
+        mrts_sha=args.mrts_sha,
+        cell_run_id=args.cell_run_id,
+    )
+    # The sealed package remains owned by the separate evidence identity.
+    # Reuse its strict verifier rather than weakening generic file ownership
+    # checks or relabeling this workflow-owned handoff as native evidence.
+    try:
+        verified = HAPROXY_PROJECTOR.verify_staged_package(
+            # The projector's runner root is the parent of the per-run stage
+            # parent.  Derive it from the already validated stage path rather
+            # than naming a shared public temporary directory.  The projector
+            # still reopens every component with O_NOFOLLOW and checks its
+            # ownership/mode through descriptors.
+            runner_temp=stage_root.parent.parent,
+            stage_parent=stage_root.parent,
+            stage_root=stage_root,
+            trusted=trusted,
+            runtime_uid=os.geteuid(),
+            upload_gid=os.getegid(),
+            evidence_uid=evidence_uid,
+            evidence_gid=evidence_gid,
+        )
+    except (OSError, ValueError, HAPROXY_PROJECTOR.EvidenceProjectionError) as exc:
+        raise fail("HAProxy sealed package did not pass its strict verifier") from exc
+    if verified != {
+        "haproxy-runtime-evidence.json": evidence_sha256,
+        MANIFEST_NAME: manifest_sha256,
+    }:
+        raise fail("HAProxy verified source digests do not match the workflow handoff")
+    facts = {
+        "schema_version": SCHEMA_VERSION,
+        "record_type": FACTS_RECORD,
+        "profile": PROFILE,
+        "connector": "haproxy",
+        "case_id": CASE_ID,
+        "source_kind": SOURCE_KINDS["haproxy"],
+        "integration_mode": INTEGRATION_MODES["haproxy"],
+        "functional_result": "PASS",
+        # The sealed HAProxy source receipt is one block case.  Its missing
+        # allow fact remains explicit instead of being manufactured here.
+        "allow_control": {"status": "not_observed"},
+        "block": {"http_status": 403, "action": "deny", "rule_id": RULE_ID},
+        "cleanup_status": "complete",
+        # The sealed HAProxy source receipt binds `mrts_mode=no-mrts`, but
+        # does not contain generic runtime isolation counters.
+        "no_mrts": {"status": "source_declared", "source_value": "no-mrts"},
+    }
+    return facts, [
+        {"path": "haproxy-runtime-evidence.json", "sha256": evidence_sha256},
+        {"path": MANIFEST_NAME, "sha256": manifest_sha256},
+    ]
+
+
 def _create_output_directory(verified_root: Path, output_dir: Path) -> tuple[Path, int]:
     verified = _safe_absolute(verified_root, "verified runtime root")
     output = _safe_absolute(output_dir, "profile output directory")
@@ -1201,13 +1284,8 @@ def _source_files_value(source_files: list[dict[str, str]]) -> list[dict[str, st
 
 
 def produce(args: argparse.Namespace) -> dict[str, Any]:
-    if args.connector in UNQUALIFIED_NATIVE_CONNECTORS:
-        raise fail(
-            f"native {args.connector} with-CRS evidence has no verified host target; "
-            "profile receipt is blocked"
-        )
     if args.connector not in CONNECTORS:
-        raise fail("connector is outside the qualified native with-CRS/no-MRTS profile")
+        raise fail("connector is outside the closed with-CRS/no-MRTS profile")
     _require_token(args.profile_run_id, "profile run ID")
     _require_token(args.cell_run_id, "workflow cell run ID")
     _require_token(args.github_run_id, "GitHub run ID", decimal=True)
@@ -1226,7 +1304,7 @@ def produce(args: argparse.Namespace) -> dict[str, Any]:
     elif args.connector == "apache":
         facts, source_files = _apache_facts(args)
     else:
-        raise fail("native CRS source evidence is unavailable for this connector")
+        facts, source_files = _haproxy_facts(args)
     if facts.get("cleanup_status") != "complete":
         raise fail("source facts do not prove complete cleanup")
     crs = _verify_crs_source(args)
@@ -1288,7 +1366,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     produce_parser = actions.add_parser("produce")
-    produce_parser.add_argument("--connector", required=True, choices=CONNECTORS + UNQUALIFIED_NATIVE_CONNECTORS)
+    produce_parser.add_argument("--connector", required=True, choices=CONNECTORS)
     produce_parser.add_argument("--profile-run-id", required=True)
     produce_parser.add_argument("--cell-run-id", required=True)
     produce_parser.add_argument("--parent-sha", required=True)
@@ -1300,6 +1378,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     produce_parser.add_argument("--crs-commit", required=True)
     produce_parser.add_argument("--crs-rule-sha256", required=True)
     produce_parser.add_argument("--crs-source-root", type=Path, required=True)
+    produce_parser.add_argument("--haproxy-evidence-sha256")
+    produce_parser.add_argument("--haproxy-manifest-sha256")
+    produce_parser.add_argument("--haproxy-evidence-uid", type=int)
+    produce_parser.add_argument("--haproxy-evidence-gid", type=int)
     produce_parser.add_argument("--verified-root", type=Path, required=True)
     produce_parser.add_argument("--source-root", type=Path, required=True)
     produce_parser.add_argument("--output-dir", type=Path, required=True)

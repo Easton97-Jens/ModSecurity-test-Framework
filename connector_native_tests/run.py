@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import signal
 import stat
 import subprocess
@@ -17,7 +18,18 @@ import tempfile
 
 
 _COMMON_RUNTIME_PATH = 'common/runtime'
-TARGETS = ("haproxy-modsecurity-binding",)
+_SPOP_RUNTIME = 'connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c'
+_SPOP_RUNTIME_SOURCE_LIB = 'connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py'
+
+
+SIMPLE_TARGETS = {
+    "envoy-bridge": ("envoy", "envoy_bridge", "msconnector_envoy_bridge_self_test()"),
+    "lighttpd-bridge": ("lighttpd", "lighttpd_bridge", "msconnector_lighttpd_bridge_self_test() != MSCONNECTOR_STATUS_OK"),
+    "traefik-decision-service": ("traefik", "traefik_decision_service", "msconnector_traefik_decision_service_self_test()"),
+    "haproxy-spoa-starter": ("haproxy", "haproxy_spoa_agent_starter", "haproxy_spoa_agent_starter_self_test()"),
+}
+COMPLEX_TARGETS = {"traefik-engine", "haproxy-spop-runtime", "haproxy-modsecurity-binding"}
+TARGETS = tuple(sorted(set(SIMPLE_TARGETS) | COMPLEX_TARGETS))
 
 
 def checked_directory(value: str, label: str) -> Path:
@@ -73,43 +85,98 @@ def process(command: list[str], *, timeout: int, log: Path, cwd: Path) -> int:
             raise
 
 
+def spop_runtime_modules(connector: Path, tests: Path) -> tuple[Path, ...]:
+    """Return the separately compiled SPOP runtime modules; none in the part layout."""
+    helper = runpy.run_path(str(tests.parent / _SPOP_RUNTIME_SOURCE_LIB))
+    return helper["runtime_module_paths"](connector / _SPOP_RUNTIME)
+
+
 def translation_unit(target: str, connector: Path, tests: Path) -> str:
-    if target != TARGETS[0]:
-        raise ValueError("unsupported native test target")
-    source = "connectors/haproxy/src/haproxy_modsecurity_binding.c"
-    driver = tests.parent / "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c"
-    if not driver.is_file():
-        raise ValueError("Framework-owned HAProxy binding test driver is missing")
-    return (f'#include "{connector / source}"\n'
-            f'#include "{tests / source.replace(".c", ".inc")}"\n'
-            f'#include "{driver}"\n')
+    if target in SIMPLE_TARGETS:
+        family, stem, invocation = SIMPLE_TARGETS[target]
+        source = f"connectors/{family}/src/{stem}.c"
+        return (f'#include "{connector / source}"\n'
+                f'#include "{tests / source.replace(".c", ".inc")}"\n'
+                f"int main(void) {{ return {invocation}; }}\n")
+    if target == "traefik-engine":
+        source = "connectors/traefik/src/traefik_engine_service.c"
+        invocation = ("if (argc != 2) return 2; "
+                      "return traefik_engine_protocol_self_test() == 0 && "
+                      "traefik_engine_socket_ownership_self_test(argv[1]) == 0 ? 0 : 1;")
+    elif target == "haproxy-spop-runtime":
+        source = "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"
+        invocation = "return run_runtime_self_test_command(argc, argv);"
+    else:
+        source = "connectors/haproxy/src/haproxy_modsecurity_binding.c"
+        driver = tests.parent / "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c"
+        if not driver.is_file():
+            raise ValueError("Framework-owned HAProxy binding test driver is missing")
+        return (f'#include "{connector / source}"\n'
+                f'#include "{tests / source.replace(".c", ".inc")}"\n'
+                f'#include "{driver}"\n')
+    prelude = (f'#include "{tests / "connectors/traefik/src/traefik_engine_test_hooks.h"}"\n'
+               if target == "traefik-engine" else "")
+    modules = spop_runtime_modules(connector, tests) if target == "haproxy-spop-runtime" else ()
+    return (prelude + "#define main msconnector_product_main\n"
+            f'#include "{connector / source}"\n'
+            "#undef main\n"
+            + "".join(f'#include "{module}"\n' for module in modules)
+            + f'#include "{tests / source.replace(".c", ".inc")}"\n'
+            f"int main(int argc, char **argv) {{ {invocation} }}\n")
 
 
 def _native_compile_inputs(args: argparse.Namespace, connector: Path, source: Path) -> tuple[list[str], list[Path]]:
+    """Select unchanged strict compiler flags and target-specific input sources."""
     flags = ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread"]
     for include in (connector, connector / "common/include", connector / _COMMON_RUNTIME_PATH,
-                    connector / "connectors/haproxy/src"):
+                    connector / "connectors/traefik", connector / "connectors/traefik/src",
+                    connector / "connectors/haproxy/src", connector / "connectors/envoy/src"):
         flags.extend(("-I", str(include)))
     if args.modsecurity_include:
         flags.extend(("-I", str(checked_directory(args.modsecurity_include, "ModSecurity include"))))
     sources = [source]
-    sources += sorted((connector / "common/src").glob("*.c"))
-    sources += sorted((connector / _COMMON_RUNTIME_PATH).glob("*.c"))
-    sources.append(connector / "connectors/profile_registry.c")
-    sources.append(connector / "connectors/haproxy/src/haproxy_modsecurity_mapper.c")
+    if args.target in SIMPLE_TARGETS:
+        sources += [connector / f"common/src/{name}.c"
+                    for name in ("origin", "capabilities", "intervention", "block_statuses", "http_status", "status", "transaction")]
+    else:
+        sources += sorted((connector / "common/src").glob("*.c"))
+        sources += sorted((connector / _COMMON_RUNTIME_PATH).glob("*.c"))
+        sources.append(connector / "connectors/profile_registry.c")
+        if args.target.startswith("haproxy-"):
+            sources.append(connector / "connectors/haproxy/src/haproxy_modsecurity_mapper.c")
+        if args.target == "haproxy-spop-runtime":
+            sources += [connector / f"connectors/haproxy/src/{name}.c"
+                        for name in ("haproxy_modsecurity_binding", "haproxy_spop_response_companion_backend")]
     return flags, sources
 
 
 def _native_bound_inputs(args: argparse.Namespace, connector: Path, tests: Path, sources: list[Path]) -> set[Path]:
+    """Bind the selected Product/Framework source closure and explicit rules input."""
     bound = set(sources)
     bound.update((connector / "common/include").rglob("*.h"))
     bound.update((connector / _COMMON_RUNTIME_PATH).glob("*.h"))
-    product_source = connector / "connectors/haproxy/src/haproxy_modsecurity_binding.c"
+    if args.target in SIMPLE_TARGETS:
+        family, stem, _ = SIMPLE_TARGETS[args.target]
+        product_source = connector / f"connectors/{family}/src/{stem}.c"
+    elif args.target == "traefik-engine":
+        family = "traefik"
+        product_source = connector / "connectors/traefik/src/traefik_engine_service.c"
+    else:
+        family = "haproxy"
+        stem = "haproxy_spop_diagnostic_runtime" if args.target == "haproxy-spop-runtime" else "haproxy_modsecurity_binding"
+        product_source = connector / f"connectors/haproxy/src/{stem}.c"
     bound.add(product_source)
-    bound.update((connector / "connectors/haproxy/src").glob("*.h"))
-    bound.add(tests / "connectors/haproxy/src/haproxy_modsecurity_binding.inc")
-    bound.add(tests.parent / "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c")
-    if args.argument:
+    if args.target == "haproxy-spop-runtime":
+        bound.update(spop_runtime_modules(connector, tests))
+    bound.update((connector / f"connectors/{family}/src").glob("*.h"))
+    bound.add(tests / product_source.relative_to(connector).with_suffix(".inc"))
+    if args.target == "traefik-engine":
+        bound.add(tests / "connectors/traefik/src/traefik_engine_test_hooks.h")
+        bound.add(tests / "connectors/traefik/src/traefik_engine_protocol_helpers.inc")
+    if args.target == "haproxy-modsecurity-binding":
+        bound.add(tests.parent / "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c")
+        if not args.argument:
+            raise ValueError("binding test requires its explicit mode and rules file")
         rules = Path(args.argument[1])
         if not rules.is_absolute() or not rules.is_file() or rules.is_symlink():
             raise ValueError("binding test rules must be an explicit regular non-symlink file")
@@ -120,19 +187,52 @@ def _native_bound_inputs(args: argparse.Namespace, connector: Path, tests: Path,
 def _native_link_command(args: argparse.Namespace, linker: str, objects: list[Path], binary: Path) -> list[str]:
     """Retain the native library search, runtime path and output argument order."""
     command = [linker, *(str(item) for item in objects), "-pthread"]
-    if args.modsecurity_lib:
-        library_root = checked_directory(args.modsecurity_lib, "ModSecurity library")
-        command += ["-L", str(library_root), "-Xlinker", "-rpath", "-Xlinker", str(library_root)]
-    command.append("-lmodsecurity")
+    if args.target in COMPLEX_TARGETS:
+        if args.modsecurity_lib:
+            library_root = checked_directory(args.modsecurity_lib, "ModSecurity library")
+            command += ["-L", str(library_root), "-Xlinker", "-rpath", "-Xlinker", str(library_root)]
+        command.append("-lmodsecurity")
     command += ["-o", str(binary)]
     return command
 
 
+def _native_socket_directory(args: argparse.Namespace, connector: Path, tests: Path) -> Path:
+    """Admit and allocate the Traefik fixture-owned private socket directory."""
+    if not args.socket_parent:
+        raise ValueError("Traefik engine self-test requires an explicit short external --socket-parent")
+    socket_parent = checked_output(args.socket_parent, connector, tests)
+    private_sockets = Path(tempfile.mkdtemp(prefix="native-", dir=socket_parent))
+    os.chmod(private_sockets, 0o700)
+    return private_sockets
+
+
 def _execute_native_binary(args: argparse.Namespace, connector: Path, tests: Path, directory: Path, binary: Path) -> int:
+    """Execute one selected target while retaining its socket cleanup ownership."""
     if args.build_only:
-        return 0
-    return process([str(binary), *args.argument], timeout=300,
-                   log=directory / "execution.log", cwd=connector)
+        code = 0
+    else:
+        invocation = [str(binary)]
+        if args.target == "traefik-engine":
+            private_sockets = _native_socket_directory(args, connector, tests)
+            invocation.append(str(private_sockets))
+        elif args.target == "haproxy-spop-runtime":
+            temporary = directory / "tmp"
+            logs = directory / "logs"
+            temporary.mkdir(mode=0o700)
+            logs.mkdir(mode=0o700)
+            invocation += ["--runtime-self-test", "--tmp-root", str(temporary), "--log-root", str(logs)]
+        invocation += args.argument
+        try:
+            code = process(invocation, timeout=300, log=directory / "execution.log", cwd=connector)
+        finally:
+            if args.target == "traefik-engine":
+                # The fixture owns/removes its inner socket directory. Retain
+                # unexpected files rather than deleting outside that contract.
+                try:
+                    private_sockets.rmdir()
+                except OSError:
+                    pass
+    return code
 
 
 def run(args: argparse.Namespace) -> int:
@@ -216,6 +316,7 @@ def main() -> int:
     parser.add_argument("--output-root", required=True)
     parser.add_argument("--profile", choices=("native-selftest",), default="native-selftest")
     parser.add_argument("--argument", action="append", default=[])
+    parser.add_argument("--socket-parent")
     parser.add_argument("--modsecurity-include", default=os.environ.get("MODSECURITY_INCLUDE_DIR"))
     parser.add_argument("--modsecurity-lib", default=os.environ.get("MODSECURITY_LIB_DIR"))
     parser.add_argument("--build-only", action="store_true")

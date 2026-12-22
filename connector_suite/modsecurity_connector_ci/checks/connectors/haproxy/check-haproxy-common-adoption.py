@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import (
+    definition_index, expand_runtime_text, read_runtime_source, runtime_translation_units,
+)
 import re
 import sys
-
-from modsecurity_test_framework.connector_context import connector_root, source_path
-
 ROOT = connector_root()
-binding = source_path(
-    'connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT
-).read_text()
-mapper = source_path(
-    'connectors/haproxy/src/haproxy_modsecurity_mapper.c', root=ROOT
-).read_text()
-htx_filter = source_path(
-    'connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c', root=ROOT
-).read_text()
-makefile_patch = source_path(
-    'connectors/haproxy/htx-overlay/haproxy-makefile.patch', root=ROOT
-).read_text()
-text = '\n'.join((binding, mapper, htx_filter))
-runtime_text = '\n'.join((binding, htx_filter))
+paths = [p for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*') if p.is_file() and p.suffix in {'.c','.h','.md',''}]
+text = '\n'.join(p.read_text(errors='ignore') for p in paths)
+binding = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text()
+mapper = (source_path('connectors/haproxy/src/haproxy_modsecurity_mapper.c', root=ROOT)).read_text()
+spop_main = source_path('connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c', root=ROOT)
+spop_modules = {path.name for path in runtime_translation_units(spop_main)[1:]}
+runtime_text = '\n'.join(expand_runtime_text(p) if p.name == spop_main.name else p.read_text(errors='ignore')
+                         for p in (source_path('connectors/haproxy', root=ROOT)).rglob('*.c')
+                         if p.name != 'haproxy_modsecurity_mapper.c' and p.name not in spop_modules)
+spop_runtime = read_runtime_source(ROOT)
+haproxy_harness = (source_path('connectors/haproxy/harness/run_haproxy_smoke.sh', root=ROOT)).read_text()
+
 
 def mask_c_comments(source):
     """Preserve code offsets while preventing comments from satisfying checks."""
@@ -174,83 +173,107 @@ rule_id_decoder_is_bounded = (
     == re.sub(r'\s+', ' ', expected_rule_id_decoder).strip()
     and rule_id_capture_path_is_checked
 )
-htx_checked = mask_c_comments(htx_filter)
-native_request_event = c_function(
-    htx_checked, 'static int haproxy_modsecurity_htx_prepare_request_body_event('
-)
-native_event_writer = c_function(
-    htx_checked, 'static int haproxy_modsecurity_htx_write_event('
-)
-native_http_end = c_function(
-    htx_checked, 'static int haproxy_modsecurity_htx_filter_http_end('
-)
-native_finish_response = c_function(
-    htx_checked, 'static int haproxy_modsecurity_htx_finish_response('
-)
-native_filter_parse = c_function(
-    htx_checked, 'static int haproxy_modsecurity_htx_filter_parse('
-)
+spop_checked = mask_c_comments(spop_runtime)
 
+
+def spop_function(signature):
+    """Return one SPOP runtime function, private or shared between modules."""
+    return c_function(spop_checked[definition_index(spop_checked, signature):], signature)
+
+
+decision_log_entry = spop_function('int decision_log_write(')
+uses_native_p2_writer = 'int decision_log_write_observation(' in spop_checked
+decision_log_observation = (spop_function('int decision_log_write_observation(')
+                            if uses_native_p2_writer else '')
+native_p2_signature = 'int decision_log_write_request_complete('
+native_p2_entry = (spop_function(native_p2_signature)
+                   if uses_native_p2_writer and native_p2_signature in spop_checked else '')
+decision_log_producer = decision_log_observation or decision_log_entry
+decision_log_renderer = spop_function('void decision_log_render_metadata(')
+legacy_metadata_renderer_call = (
+    'decision_log_render_metadata(file, state, request, decision, '
+    'modsecurity_processed, decision_text, phase4_disruptive'
+    + (', request_body_event);' if uses_native_p2_writer else ');')
+)
+derived_metadata_renderer_call = (
+    'decision_log_render_metadata(file, state, request, decision, '
+    'modsecurity_processed, decision_text'
+    + (', request_body_event);' if uses_native_p2_writer else ');')
+)
+uses_derived_phase4_state = derived_metadata_renderer_call in normalized_c(decision_log_producer)
+metadata_renderer_call = (derived_metadata_renderer_call if uses_derived_phase4_state
+                          else legacy_metadata_renderer_call)
+expected_phase4_predicate = """int decision_log_phase4_disruptive(
+        const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed) {
+    return modsecurity_processed && request->http_metadata.is_response_body &&
+        decision->phase == 4 && decision->disruptive != 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+}"""
+phase4_predicate = ''
+if 'int decision_log_phase4_disruptive(' in spop_checked:
+    try:
+        phase4_predicate = spop_function('int decision_log_phase4_disruptive(')
+    except ValueError:
+        pass
+phase4_predicate_assignment = (
+    r'phase4_disruptive\s*=\s*decision_log_phase4_disruptive\(\s*'
+    r'request\s*,\s*decision\s*,\s*modsecurity_processed\s*\)\s*;'
+)
+derived_phase4_state_is_checked = (
+    normalized_c(phase4_predicate) == normalized_c(expected_phase4_predicate)
+    and re.search(r'(?m)^\s*' + phase4_predicate_assignment, decision_log_producer) is not None
+    and re.search(r'(?m)^\s*const\s+int\s+' + phase4_predicate_assignment,
+                  decision_log_renderer) is not None
+)
+common_event_call = (
+    'event_serialized = phase4_common_event_write(file, request, decision, '
+    'phase4_requested_action(decision, decision_text), "", '
+    'safe_decision_reason_code(decision, modsecurity_processed, decision_text), &error);'
+)
+decision_log_producer_flat = normalized_c(decision_log_producer)
+decision_log_metadata = (decision_log_entry + decision_log_observation
+                         + native_p2_entry + decision_log_renderer)
+phase4_event_writer = spop_function('int phase4_common_event_write(')
 ok = True
-
-
-def check(cond, msg):
+def check(cond,msg):
     global ok
-    print(('PASS' if cond else 'FAIL') + ': ' + msg)
+    print(('PASS' if cond else 'FAIL')+': '+msg)
     ok = ok and cond
-
-
-check(
-    all(symbol in makefile_patch for symbol in (
-        'src/haproxy_modsecurity_htx_filter.o',
-        'src/haproxy_modsecurity_binding.o',
-        'src/haproxy_modsecurity_mapper.o',
-        'src/msconnector_config.o',
-        'src/msconnector_event.o',
-    )),
-    'HAProxy overlay compiles the native HTX filter, binding, mapper and Common SDK',
-)
-check(
-    '"modsecurity-htx", haproxy_modsecurity_htx_filter_parse' in htx_checked
-    and 'INITCALL1(STG_REGISTER, flt_register_keywords,' in htx_checked
-    and 'fconf->ops = &haproxy_modsecurity_htx_filter_ops;' in native_filter_parse,
-    'HAProxy registers the native HTX filter and assigns its operations',
-)
-for hook in ('http_headers', 'http_payload', 'http_end', 'http_reset', 'http_reply'):
+check(metadata_renderer_call in decision_log_producer_flat,
+      'HAProxy mandatory decision writer invokes the metadata renderer with current operation state')
+check(not uses_derived_phase4_state or derived_phase4_state_is_checked,
+      'HAProxy derived Phase4 state uses the complete native predicate in writer and renderer')
+if uses_native_p2_writer:
+    expected_entry = """int decision_log_write(
+        agent_state *state, const notify_request *request,
+        const haproxy_modsecurity_decision *decision,
+        int modsecurity_processed, const char *decision_text) {
+    return decision_log_write_observation(state, request, decision,
+        modsecurity_processed, decision_text, NULL);
+}"""
+    p2_flat = normalized_c(native_p2_entry)
+    owner_guard = normalized_c("""if (!haproxy_modsecurity_transaction_request_body_event(transaction, &event, &error) ||
+            event.meta.transaction_id == NULL ||
+            strcmp(event.meta.transaction_id, request->request_id) != 0 ||
+            event.meta.integration_mode == NULL ||
+            strcmp(event.meta.integration_mode, "spoe-spop-agent") != 0) {""")
+    guard_at = p2_flat.find(owner_guard)
+    error_at = p2_flat.find('state->decision_log_error = error;', guard_at)
+    fail_at = p2_flat.find('return 0;', error_at)
+    write_at = p2_flat.find(normalized_c(
+        'return decision_log_write_observation(state, request, decision, 1, '
+        'decision_text, &event);'), fail_at)
     check(
-        f'.{hook} = haproxy_modsecurity_htx_filter_{hook}' in htx_checked,
-        f'HAProxy native HTX filter implements {hook}',
-    )
-check(
-    'CF_ISRESP' in native_http_end
-    and 'haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx)' in native_http_end
-    and 'haproxy_modsecurity_htx_finish_response(s, filter, msg, ctx)' in native_http_end
-    and 'haproxy_modsecurity_transaction_finish_request_body(' in htx_checked
-    and 'haproxy_modsecurity_transaction_finish_response_body(' in native_finish_response,
-    'HAProxy native HTX end hook completes request and response transactions',
-)
-check(
-    'case MSCONNECTOR_PROFILE_HAPROXY_HTX: integration_mode = "native-htx"; break;'
-    in binding_checked
-    and 'haproxy_modsecurity_transaction_request_body_event(ctx->transaction,'
-    in native_request_event
-    and 'event->meta.transaction_id == NULL' in native_request_event
-    and 'strcmp(event->meta.transaction_id, ctx->lifecycle.transaction_id) != 0'
-    in native_request_event,
-    'HAProxy native request-body event is tied to the active transaction',
-)
-check(
-    'haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)' in native_event_writer
-    and 'msconnector_event_write_jsonl_stream(&event, config->events_file,'
-    in native_event_writer,
-    'HAProxy native HTX event writer uses the Common event stream',
-)
-check(
-    'msconnector_config_init(&config->common_config);' in native_filter_parse
-    and 'msconnector_config_apply_defaults(&config->common_config);'
-    in native_filter_parse,
-    'HAProxy native HTX configuration initializes Common defaults',
-)
+        normalized_c(decision_log_entry) == normalized_c(expected_entry)
+        and 'const msconnector_event *request_body_event' in decision_log_observation
+        and guard_at >= 0 and error_at > guard_at
+        and fail_at > error_at and write_at > fail_at
+        and 'msconnector_error_set(&error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,' in native_p2_entry
+        and 'decision_log_finish_staging(file, event_serialized, &serialized_size, &error);' in decision_log_observation
+        and 'msconnector_event_file_write(state->decision_log, serialized, &error)' in decision_log_observation,
+        'HAProxy native P2 writer binds the original transaction before the atomic metadata row')
 check('msconnector_config common_config' in text, 'HAProxy config/runtime embeds msconnector_config common_config')
 check('msconnector_config_init' in text and 'msconnector_config_merge' in text and 'msconnector_config_validate' in text, 'HAProxy uses Common config init/merge/validate')
 for sym in ['msconnector_parse_bool','msconnector_parse_phase4_mode','msconnector_parse_size']:
@@ -338,6 +361,39 @@ check('msconnector_event_write_jsonl_line' in text or 'msconnector_rule_id_extra
 check('char common_rule_id[64] = {0};' in rule_id_decoder,
       'rule-id buffer is initialized before extraction')
 check(rule_id_decoder_is_bounded, 'rule-id extraction only uses positive results')
+for field in [
+    'rule_message', 'matched_variable', 'matched_value_snippet', 'redirect_url',
+    'client_ip', 'method', 'uri', 'host',
+]:
+    check(f'JSON_FIELD_STRING("{field}"' not in decision_log_metadata,
+          f'HAProxy decision JSONL omits payload-bearing field {field}')
+check(metadata_renderer_call in decision_log_producer_flat and
+      'safe_decision_reason_code' in decision_log_renderer and
+      'json_write_string(file, reason_code)' in decision_log_renderer,
+      'HAProxy decision JSONL emits a bounded safe reason code')
+check(metadata_renderer_call in decision_log_producer_flat and
+      common_event_call in decision_log_producer_flat and
+      'actual_action = "";' in decision_log_renderer and
+      'actual_action = phase4_actual_action' not in decision_log_metadata and
+      'JSON_FIELD_STRING("transport_result", "not_observable")' in decision_log_renderer and
+      'event.decision.actual_action = actual_action;' in phase4_event_writer and
+      'event.http.transport_result = "not_observable";' in phase4_event_writer,
+      'HAProxy pre-ACK response metadata leaves actual host action and transport unobserved')
+check('phase4_common_event_write' in spop_runtime and
+      'msconnector_event_write_jsonl_line' in spop_runtime and
+      'event.meta.event = "phase4_intervention"' in spop_runtime and
+      'event.meta.message_id' in spop_runtime,
+      'HAProxy Phase4 diagnostics also emit the Common metadata-only event model')
+check('http-response wait-for-body' not in haproxy_harness,
+      'HAProxy host harness does not delay output with a response-body wait-for-body sample')
+check('decision->log_message' not in decision_log_metadata and
+      'reason != 0 ? reason' not in decision_log_metadata,
+      'HAProxy decision JSONL does not serialize intervention log text')
+check('NOTIFY header[%u] name=%s value=%s' not in spop_runtime and
+      'method=%s path=%s uri=%s host=%s test_header=%s' not in spop_runtime,
+      'HAProxy agent log does not serialize raw request header or URI values')
+check('build_decision_ack_payload(&ack_payload, &decision,\n                        safe_decision_reason_code(' in spop_runtime,
+      'HAProxy ACK error variable uses a safe classification instead of intervention text')
 for bad in ['haproxy_parse_bool(', 'haproxy_parse_phase4(', 'haproxy_parse_size(', 'haproxy_json_escape(', 'haproxy_rule_id_extract(']:
     check(bad not in text, f'no duplicate helper {bad}')
 for forbidden in ['production verified claim', 'runtime verified claim', 'full-matrix verified claim', 'crs verified claim']:

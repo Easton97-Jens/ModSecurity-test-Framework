@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify live Common SDK adoption by the patched native lighttpd module."""
+"""Verify live Common SDK adoption by Envoy, Traefik and lighttpd."""
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 ROOT = connector_root()
-CONNECTORS = ("lighttpd",)
+CONNECTORS = ("envoy", "traefik", "lighttpd")
 ALLOWED_EVIDENCE_STATUS = {
     "not_verified",
     "connector-gap",
@@ -24,7 +24,6 @@ ALLOWED_EVIDENCE_STATUS = {
     "minimal_runtime_smoke",
     "partial_runtime_path",
     "requires_runtime_evidence",
-    "current_host_evidence_required",
 }
 
 
@@ -165,59 +164,80 @@ def lighttpd_strict_contract_checks(
         )
 
 
-def connector_specific_checks(base: Path, errors: list[str]) -> None:
+def connector_specific_checks(connector: str, base: Path, errors: list[str]) -> None:
 
-    module = read(base / "module" / "mod_msconnector.c")
-    for token in (
-        "mod_msconnector_plugin_init",
-        "handle_uri_clean",
-        "handle_response_start",
-        "handle_request_reset",
-        "config_plugin_values_init",
-        "msconnector_runtime_transaction_begin",
-        "msconnector_runtime_transaction_process_response_headers",
-        "msconnector_runtime_transaction_finish",
-    ):
-        require(errors, token in module, f"lighttpd: native module missing {token}")
-    # The Framework-version-synchronized patched core supplies borrowed HTTP/1.x entity ranges at
-    # http_chunk append time, before transfer framing or socket writes.
-    # It is an incremental-ingest path with a matched H1 abort export.
-    # Source wiring does not promote the candidate to canonical qualification.
-    core_patch = read(base / "patches" / "0001-lighttpd-msconnector-stream-hooks.patch")
-    require(
-        errors,
-        "mod_msconnector_handle_response_body" in module,
-        "lighttpd: patched response-body hook is not registered",
-    )
-    require(
-        errors,
-        "msconnector_runtime_transaction_append_response_body_chunk" in module and
-        "msconnector_runtime_transaction_finish_response_body" in module and
-        "msconnector_runtime_transaction_set_response_commit_state" in module,
-        "lighttpd: entity-body hook does not expose the explicit Common P4 lifecycle",
-    )
-    require(
-        errors,
-        "http_chunk_msconnector_entity_body" in core_patch and
-        "http_chunk_msconnector_entity_close" in core_patch and
-        "--- a/src/connections.c" not in core_patch and
-        "network_write" not in core_patch,
-        "lighttpd: response callback is not pinned to entity-before-wire rather than socket-write ranges",
-    )
-    require(
-        errors,
-        "resp_body_entity_hook_eos_sent" in core_patch and
-        "response_body_next_offset" in module and
-        "no synthetic Phase-4 finalization" in module,
-        "lighttpd: entity EOS or disconnect cleanup is not once-only",
-    )
-    try:
-        capabilities = json.loads(read(base / "capabilities.json"))
-    except (ValueError, TypeError):
-        capabilities = {}
-    if not isinstance(capabilities, dict):
-        capabilities = {}
-    lighttpd_strict_contract_checks(module, core_patch, capabilities, errors)
+    if connector == "envoy":
+        host = read(base / "src" / "envoy_ext_authz_service_main.c")
+        runtime = read(source_path('connectors/envoy/harness/run_envoy_connector_runtime.sh', root=ROOT))
+        require(errors, '"ext_authz"' in host, "envoy: ext_authz profile missing")
+        require(
+            errors,
+            "msconnector_http_authorization_service_main" in host,
+            "envoy: connector-owned authorization service missing",
+        )
+        require(errors, "ENVOY_BIN" in runtime and "403" in runtime, "envoy: real host runtime smoke missing")
+    elif connector == "traefik":
+        host = read(base / "src" / "traefik_forwardauth_service_main.c")
+        runtime = read(source_path('connectors/traefik/scripts/runtime-smoke.sh', root=ROOT)) + read(source_path('connectors/traefik/scripts/runtime_smoke.py', root=ROOT))
+        require(errors, '"forwardAuth"' in host, "traefik: forwardAuth profile missing")
+        require(
+            errors,
+            "msconnector_http_authorization_service_main" in host,
+            "traefik: connector-owned authorization service missing",
+        )
+        require(errors, "TRAEFIK_BIN" in runtime and "403" in runtime, "traefik: real host runtime smoke missing")
+    else:
+        module = read(base / "module" / "mod_msconnector.c")
+        for token in (
+            "mod_msconnector_plugin_init",
+            "handle_uri_clean",
+            "handle_response_start",
+            "handle_request_reset",
+            "config_plugin_values_init",
+            "msconnector_runtime_transaction_begin",
+            "msconnector_runtime_transaction_process_response_headers",
+            "msconnector_runtime_transaction_finish",
+        ):
+            require(errors, token in module, f"lighttpd: native module missing {token}")
+        # The Framework-version-synchronized patched core supplies borrowed HTTP/1.x entity ranges at
+        # http_chunk append time, before transfer framing or socket writes.
+        # It is an incremental-ingest path with a matched H1 abort export.
+        # Source wiring does not promote the candidate to canonical qualification.
+        core_patch = read(base / "patches" / "0001-lighttpd-msconnector-stream-hooks.patch")
+        require(
+            errors,
+            "mod_msconnector_handle_response_body" in module,
+            "lighttpd: patched response-body hook is not registered",
+        )
+        require(
+            errors,
+            "msconnector_runtime_transaction_append_response_body_chunk" in module and
+            "msconnector_runtime_transaction_finish_response_body" in module and
+            "msconnector_runtime_transaction_set_response_commit_state" in module,
+            "lighttpd: entity-body hook does not expose the explicit Common P4 lifecycle",
+        )
+        require(
+            errors,
+            "http_chunk_msconnector_entity_body" in core_patch and
+            "http_chunk_msconnector_entity_close" in core_patch and
+            "--- a/src/connections.c" not in core_patch and
+            "network_write" not in core_patch,
+            "lighttpd: response callback is not pinned to entity-before-wire rather than socket-write ranges",
+        )
+        require(
+            errors,
+            "resp_body_entity_hook_eos_sent" in core_patch and
+            "response_body_next_offset" in module and
+            "no synthetic Phase-4 finalization" in module,
+            "lighttpd: entity EOS or disconnect cleanup is not once-only",
+        )
+        try:
+            capabilities = json.loads(read(base / "capabilities.json"))
+        except (ValueError, TypeError):
+            capabilities = {}
+        if not isinstance(capabilities, dict):
+            capabilities = {}
+        lighttpd_strict_contract_checks(module, core_patch, capabilities, errors)
 
 
 
@@ -227,7 +247,7 @@ def connector_checks(connector: str, errors: list[str]) -> None:
     configuration_checks(connector, base, errors)
     evidence_metadata_checks(connector, base, errors)
     generic_source_contract_checks(connector, base, errors)
-    connector_specific_checks(base, errors)
+    connector_specific_checks(connector, base, errors)
 
 
 def shared_runtime_checks(errors: list[str]) -> None:

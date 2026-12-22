@@ -1,4 +1,4 @@
-name: reusable four-native-connectors profile / resolve-profile
+name: reusable-five-connectors-profile / resolve-profile
 description: Framework-owned connector tests; Parent retains its job and check identity.
 inputs:
   framework-revision:

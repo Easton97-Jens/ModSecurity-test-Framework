@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed, result-only aggregate for the four-native-connector no-CRS profile."""
+"""Fail-closed, result-only aggregate for the five-connector no-CRS profile."""
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source
 
@@ -131,8 +131,8 @@ def render(summary: dict[str, Any], german: bool = False) -> str:
 def write_outputs(root: Path, args: argparse.Namespace, summary: dict[str, Any]) -> None:
     for output, value in ((args.output_json, json.dumps(summary, sort_keys=True) + "\n"),
                           (args.output_md, render(summary)), (args.output_md_de, render(summary, german=True))):
-        destination = runtime_artifact_path(root, output, "four-native-connector aggregate output")
-        write_runtime_artifact_text_atomic(root, destination, value, "four-native-connector aggregate output")
+        destination = runtime_artifact_path(root, output, "five-connector aggregate output")
+        write_runtime_artifact_text_atomic(root, destination, value, "five-connector aggregate output")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

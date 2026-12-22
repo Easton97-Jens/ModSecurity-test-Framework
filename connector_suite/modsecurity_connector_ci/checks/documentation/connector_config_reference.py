@@ -10,6 +10,7 @@ kept separate and carry their checked-in example as the source anchor.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, RUNTIME, runtime_file_defining
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ from typing import Any, Iterable
 
 
 ROOT = connector_root()
-CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 COMMON_CONFIGURATION_PATH = "examples/common/common-connector-configuration"
 ENGINE_DIRECTIVES_PATH = "examples/common/modsecurity-directives"
 CONNECTOR_REFERENCE_PATH = "examples/{connector}/configuration-reference"
@@ -736,7 +737,78 @@ def extract_haproxy(root: Path) -> list[dict[str, Any]]:
                 phase_relevance="P4 only. off preserves native HTX intervention handling; safe uses the non-disruptive late path; strict requests the supported host abort path.",
                 security_relevance="strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.",
                 runtime_effect="Initialises common_config.phase4_mode for the filter.", example_file=common["example"], description="Native HTX late-P4 policy argument."),
+        _option("haproxy", "filter spoe", "compatibility", "examples/haproxy/compatibility-spoe/haproxy-request-only.cfg",
+                "compatibility-spoe example", syntax="filter spoe engine <name> config <file>", value_type="compatibility filter", allowed_values="HAProxy SPOE syntax only",
+                default="not part of the native HTX path", default_source=DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE, required=False,
+                contexts="Compatibility frontend only", inheritance="not documented as native inheritance", merge_behavior="not part of native HTX merge", validation="Separate compatibility smoke/configuration only.",
+                phase_relevance="Compatibility request path; it is not a native HTX P3/P4 configuration.", security_relevance="Do not promote this historical path as the selected native core.",
+                runtime_effect="Routes to the separate SPOE/SPOP compatibility service.", example_file="examples/haproxy/compatibility-spoe/haproxy-request-only.cfg", description="Compatibility-only SPOE filter.", compatibility_only=True),
     ]
+    # The SPOP runtime may keep its config parser in a private part or module.
+    # The parser body starts at the first config_set* helper definition.
+    compatibility_path = runtime_file_defining(root / RUNTIME, "int config_set(")
+    compatibility_source = compatibility_path.relative_to(root).as_posix()
+    compatibility_text = compatibility_path.read_text(encoding="utf-8")
+    parser_body = compatibility_text[definition_index(compatibility_text, "int config_set"):compatibility_text.index("static char *trim_in_place")]
+    retired_keys = {"request-body-limit", "response-body-limit", "body-limit-action"}
+    rejection = re.search(
+        r'if\s*\(strcmp\(key, "request-body-limit"\) == 0\s*\|\|\s*'
+        r'strcmp\(key, "response-body-limit"\) == 0\s*\|\|\s*'
+        r'strcmp\(key, "body-limit-action"\) == 0\)\s*\{(?P<body>[^{}]*)\}',
+        parser_body,
+    )
+    if (rejection is None or "fprintf(stderr," not in rejection["body"]
+            or "removed" not in rejection["body"] or "return -1;" not in rejection["body"]):
+        raise ValueError("HAProxy SPOP must explicitly reject retired connector body policy")
+    accepted_parser_body = parser_body[:rejection.start()] + parser_body[rejection.end():]
+    raw_compatibility_keys = list(dict.fromkeys(re.findall(r'"([a-z][a-z-]+)"', accepted_parser_body)))
+    if retired_keys.intersection(raw_compatibility_keys):
+        raise ValueError("HAProxy SPOP retains an accepting retired body-policy branch")
+    expected_compatibility_keys = {
+        "listen", "host", "port", "ready-file", "pid-file", "port-file", "log-file", "decision-log", "audit-log", "modsecurity-conf", "crs-root", "rules-file", "rules-dir", "mode", "fail-mode", "runtime-mode", "variant", "case", "response-companion", "response-companion-socket", "response-companion-uid", "response-companion-gid", "expected-status", "response-body-timeout", "spoe-timeout", "worker-count", "max-transactions", "debug", "enable-response-headers", "response-phases",
+    }
+    parser_literals = {"true", "yes", "on", "false", VALUE_OFF, "no"}
+    unexpected = set(raw_compatibility_keys) - expected_compatibility_keys - parser_literals
+    compatibility_keys = [key for key in raw_compatibility_keys if key in expected_compatibility_keys]
+    if set(compatibility_keys) != expected_compatibility_keys or unexpected:
+        raise ValueError(f"HAProxy SPOP parser/schema drift: missing={sorted(expected_compatibility_keys - set(compatibility_keys))}, unexpected={sorted(unexpected)}")
+    defaults = {
+        "host": "127.0.0.1", "mode": "block", "fail-mode": "closed", "runtime-mode": "production", "variant": "-", "log-file": "-",
+        "response-companion": "none", "response-body-timeout": "0", "spoe-timeout": "2000", "worker-count": "8", "max-transactions": "4096", "response-phases": "false",
+    }
+    for key in compatibility_keys:
+        companion_keys = {
+            "response-companion",
+            "response-companion-socket",
+            "response-companion-uid",
+            "response-companion-gid",
+        }
+        value_type, allowed, effect, phase_relevance, security_relevance = _haproxy_spop_option_details(key, companion_keys)
+        result.append(_option(
+            "haproxy", f"spoe-agent:{key}", "compatibility", compatibility_source, f"config_set(key={key})",
+            syntax=f"{key}=<value>", value_type=value_type, allowed_values=allowed,
+            default=defaults.get(key, "unset unless configured"), default_source="config_init() where stated; otherwise zero/empty initialization",
+            required=False, contexts="SPOE/SPOP compatibility agent key=value file", inheritance="No native HTX inheritance; one compatibility-agent config file.",
+            merge_behavior="No merge; config_set applies one parsed value.", validation=(
+                "spoe-timeout accepts only decimal milliseconds in 1..60000; worker-count accepts 2..64; "
+                "max-transactions accepts 1..4096; worker-count * max-transactions must not exceed 65536; "
+                "response-body-timeout accepts unsigned decimal milliseconds in 0..60000 and must be 0 with response-companion=none; "
+                "unknown keys and malformed values fail compatibility-agent configuration parsing."
+                if key in {"spoe-timeout", "worker-count", "max-transactions", "response-body-timeout"}
+                else "Unknown keys fail compatibility-agent configuration parsing."
+            ),
+            phase_relevance=phase_relevance,
+            security_relevance=security_relevance,
+            runtime_effect=effect, example_file="examples/haproxy/compatibility-spoe/modsecurity-agent.conf", description=effect,
+            compatibility_only=key not in companion_keys,
+        ))
+    result.append(_option(
+        "haproxy", "legacy-phase4-strict-abort", "compatibility", "examples/haproxy/compatibility-spoe/legacy-phase4-strict-abort.cfg", "disabled historical example",
+        syntax="legacy / disabled example", value_type="historical configuration", allowed_values="not an active selected option", default="not available", default_source="legacy example header", required=False,
+        contexts="Historical compatibility documentation only", inheritance=NOT_APPLICABLE, merge_behavior=NOT_APPLICABLE, validation="Do not use for native validation.",
+        phase_relevance="No selected response-body P4 path.", security_relevance="Never use as P4 or strict-abort evidence.", runtime_effect="Retained solely to explain retired compatibility material.",
+        example_file="examples/haproxy/compatibility-spoe/legacy-phase4-strict-abort.cfg", description="Disabled historical compatibility material.", implemented=False, compatibility_only=True, deprecated=True,
+    ))
     return result
 
 
@@ -775,7 +847,7 @@ def extract_lighttpd(root: Path) -> list[dict[str, Any]]:
             validation="When enabled, lighttpd validates the runtime file during set-defaults; validate host syntax with lighttpd -tt -f <config>.",
             phase_relevance="off disables the module P1/P3 callbacks and any patched P2/P4 callbacks.",
             security_relevance="Disabling the module bypasses connector processing even if a rule file exists.",
-            runtime_effect="Selects whether mod_msconnector initialises Common Runtime.", example_file="examples/lighttpd/patched/safe/lighttpd.conf",
+            runtime_effect="Selects whether mod_msconnector initialises Common Runtime.", example_file="examples/lighttpd/off/lighttpd.conf",
             description="Enables the native lighttpd plugin."),
         _option(
             "lighttpd", "msconnector.config-file", "host_connector_directive", source,
@@ -787,7 +859,7 @@ def extract_lighttpd(root: Path) -> list[dict[str, Any]]:
             validation="Required only when msconnector.enabled is true; missing, unreadable, or invalid runtime configuration returns HANDLER_ERROR during startup.",
             phase_relevance="The referenced Common Runtime file chooses body modes and P1–P4 policy.",
             security_relevance="The runtime file contains executable rule paths and limits; use trusted ownership and permissions.",
-            runtime_effect="Loads and creates the connector-neutral runtime before requests are served.", example_file="examples/lighttpd/patched/safe/lighttpd.conf",
+            runtime_effect="Loads and creates the connector-neutral runtime before requests are served.", example_file="examples/lighttpd/off/lighttpd.conf",
             description="Path to the Common Runtime configuration used by the native plugin."),
         _option(
             "lighttpd", "msconnector.expose-host-transaction-id", "host_connector_directive", source,
@@ -815,10 +887,32 @@ def extract_lighttpd(root: Path) -> list[dict[str, Any]]:
             phase_relevance="P2 only. The gate keeps the bounded request body from reaching an upstream before the Phase-2 decision completes.",
             security_relevance="pre-upstream is required for patched streaming P2 so body-bearing requests cannot bypass Common Runtime enforcement before the bounded EOS decision.",
             runtime_effect="Enables the patched-host pre-upstream request-body gate; stock lighttpd does not select it.",
-            example_file="examples/lighttpd/patched/safe/lighttpd.conf",
+            example_file="examples/lighttpd/safe/lighttpd-http1-identity.conf",
             example_value='msconnector.request-body-gate = "pre-upstream"',
             description="Patched-host P2 gate that retains a bounded request body before upstream release."),
+        _option(
+            "lighttpd", "sidecar proxy", "compatibility", LIGHTTPD_SIDECAR_CONFIGURATION,
+            "compatibility-sidecar example", syntax="proxy.server = (...)", value_type="compatibility host setup", allowed_values="ordinary lighttpd proxy fields",
+            default="not a native connector option", default_source=DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE, required=False,
+            contexts="Compatibility example", inheritance="not applicable to native plugin", merge_behavior="not part of mod_msconnector", validation=LIGHTTPD_SIDECAR_VALIDATION,
+            phase_relevance="No native mod_msconnector lifecycle claim.", security_relevance="Do not treat a proxy endpoint as a configured native ModSecurity integration.",
+            runtime_effect="Compatibility-only proxy routing.", example_file=LIGHTTPD_SIDECAR_CONFIGURATION, description="Compatibility-only sidecar proxy setup.", compatibility_only=True),
     ])
+    compatibility_example = LIGHTTPD_SIDECAR_CONFIGURATION
+    compatibility_fields = sorted(set(re.findall(r"^\s*([A-Za-z0-9_.-]+)\s*=", _read(root, compatibility_example), flags=re.M)))
+    for field in compatibility_fields:
+        values.append(_option(
+            "lighttpd", f"{COMPATIBILITY_PATH_PREFIX}{field}", "compatibility", compatibility_example, f"compatibility-sidecar field {field}",
+            syntax=f"{field} = <value>", value_type="lighttpd compatibility host field", allowed_values="explicit compatibility example value",
+            default="not part of native mod_msconnector", default_source=DEFAULT_SOURCE_COMPATIBILITY_EXAMPLE, required=False,
+            contexts="lighttpd sidecar compatibility configuration", inheritance="Host-defined compatibility behavior; not native plugin inheritance.",
+            merge_behavior="Host-defined compatibility behavior; not part of mod_msconnector.", validation=LIGHTTPD_SIDECAR_VALIDATION,
+            phase_relevance="No native connector lifecycle claim.", security_relevance="Compatibility-only host routing; do not represent it as native ModSecurity configuration.",
+            runtime_effect="Configures the retained sidecar compatibility example.", example_file=compatibility_example,
+            description="Compatibility-only lighttpd host field.", compatibility_only=True,
+        ))
+    values.append(extract_lighttpd_spool_directory(root))
+    values.extend(extract_lighttpd_spool_resources(root))
     return values
 
 
@@ -1062,7 +1156,7 @@ def common_runtime_parser_keys(text: str) -> list[str]:
 
 def common_runtime_profile_keys(root: Path) -> set[str]:
     profile_keys: set[str] = set()
-    for connector in ("lighttpd",):
+    for connector in ("envoy", "traefik", "lighttpd"):
         for config in (root / "examples" / connector).glob("**/*.conf"):
             if config.name not in {"msconnector-runtime.conf", "traefik-engine-service.conf"}:
                 continue
@@ -1084,7 +1178,7 @@ def common_runtime_option(name: str, source: str) -> dict[str, Any]:
         validation="Unknown keys, empty values, malformed assignments, and key-specific invalid values fail the runtime configuration check.",
         phase_relevance="See runtime effect; body modes affect P2 and P4, header limits affect P1 and P3.",
         security_relevance=("Limits bound resource use. " + effect), runtime_effect=effect,
-        example_file="examples/lighttpd/patched/safe/msconnector-runtime.conf", description=effect,
+        example_file="examples/lighttpd/safe/msconnector-runtime.conf", description=effect,
     )
     option.update(COMMON_OPTION_OVERRIDES.get(name, {}))
     return option
@@ -1282,8 +1376,8 @@ def _haproxy_example_names(root: Path) -> list[str]:
 
 def _lighttpd_example_names(root: Path) -> list[str]:
     names: set[str] = set()
-    profile_dirs = {"off", "safe", "strict"}
-    for path in sorted((root / "examples" / "lighttpd").glob("patched/*/lighttpd.conf")):
+    profile_dirs = {"off", "safe", "strict", "detection-only", "disabled"}
+    for path in sorted((root / "examples" / "lighttpd").glob("*/*.conf")):
         if path.parent.name not in profile_dirs or not path.name.startswith("lighttpd"):
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -1302,7 +1396,7 @@ def extract_host_example_fields(root: Path, existing: Iterable[dict[str, Any]]) 
         "apache": (_apache_example_names(root), "examples/apache/safe/httpd.conf", VALIDATE_APACHE),
         "nginx": (_nginx_example_names(root), "examples/nginx/safe/nginx.conf", VALIDATE_NGINX),
         "haproxy": (_haproxy_example_names(root), "examples/haproxy/safe/haproxy-htx.cfg", VALIDATE_HAPROXY),
-        "lighttpd": (_lighttpd_example_names(root), "examples/lighttpd/patched/safe/lighttpd.conf", VALIDATE_LIGHTTPD),
+        "lighttpd": (_lighttpd_example_names(root), "examples/lighttpd/safe/lighttpd-http1-identity.conf", VALIDATE_LIGHTTPD),
     }
     for connector, (names, example, validation) in groups.items():
         for name in names:
@@ -3119,6 +3213,7 @@ def _assert_source_default_contracts(root: Path, options: Iterable[dict[str, Any
     by_key = {(item["connector"], item["name"]): item["default"] for item in options}
     _assert_common_source_defaults(root)
     _assert_documented_defaults(by_key)
+    _assert_traefik_defaults(root, by_key)
 
 
 def build_inventory(root: Path = ROOT) -> list[dict[str, Any]]:
@@ -3127,6 +3222,8 @@ def build_inventory(root: Path = ROOT) -> list[dict[str, Any]]:
     options.extend(extract_apache(root))
     options.extend(extract_nginx(root))
     options.extend(extract_haproxy(root))
+    options.extend(extract_envoy(root))
+    options.extend(extract_traefik(root))
     options.extend(extract_lighttpd(root))
     options.extend(extract_common_runtime(root))
     options.extend(extract_engine_directives(root))
@@ -4387,7 +4484,7 @@ def profile_rows(connector: str, german: bool) -> list[str]:
         "haproxy": ("off/haproxy-htx.cfg", "safe/haproxy-htx.cfg", "strict/haproxy-htx.cfg", "detection-only/haproxy-htx.cfg", "disabled/haproxy-htx.cfg"),
         "envoy": ("ext-proc/off/envoy.yaml.in", "ext-proc/safe/envoy.yaml.in", "ext-proc/strict/envoy.yaml.in", "detection-only/msconnector-runtime.conf", "disabled/msconnector-runtime.conf"),
         "traefik": ("native-uds/off/traefik-static.yaml", "native-uds/safe/traefik-static.yaml", "native-uds/strict/traefik-static.yaml", "detection-only/traefik-engine-service.conf", "disabled/traefik-engine-service.conf"),
-        "lighttpd": ("patched/off/lighttpd.conf", "patched/safe/lighttpd.conf", "patched/strict/lighttpd.conf"),
+        "lighttpd": ("patched/off/lighttpd.conf", "patched/safe/lighttpd.conf", "patched/strict/lighttpd.conf", "detection-only/msconnector-runtime.conf", "disabled/lighttpd.conf"),
     }[connector]
     labels = ("Off / compatibility", "Safe full lifecycle", "Strict", "DetectionOnly", "Disabled")
     statuses = (
@@ -4547,7 +4644,7 @@ def render_common_readme(german: bool) -> str:
     lines = [f"# {title}", "", _language_switch("README", german), ""]
     if german:
         lines.extend([
-            "Diese zentrale Referenz trennt vier Ebenen: Host-/Connector-Konfiguration, Common Runtime, ModSecurity Engine und Beispielplatzhalter. Die vier nativen Connector-Referenzen verlinken hierher, ohne Common-Schlüssel als nicht registrierte Hostdirektiven auszugeben.",
+            "Diese zentrale Referenz trennt vier Ebenen: Host-/Connector-Konfiguration, Common Runtime, ModSecurity Engine und Beispielplatzhalter. Die sechs Connector-Referenzen verlinken hierher, ohne Common-Schlüssel als nicht registrierte Hostdirektiven auszugeben.",
             "",
             "| Material | Ebene | Zweck |",
             MARKDOWN_THREE_COLUMN_SEPARATOR,
@@ -4558,11 +4655,11 @@ def render_common_readme(german: bool) -> str:
             "",
             "## Umgebungs- und Laufzeitwerte",
             "",
-            "`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT` und connector-spezifische Materializerwerte gehören zur Laufzeit/CI, nicht in Hostdirektiven. Generierte Dateien müssen außerhalb des Checkouts liegen.",
+            "`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT` und connector-spezifische Materializerwerte gehören zur Laufzeit/CI, nicht in Hostdirektiven. Der Envoy-Template-Materializer verwendet die explizit dokumentierten `@...@`-Platzhalter; generierte Dateien müssen außerhalb des Checkouts liegen.",
         ])
     else:
         lines.extend([
-            "This central reference separates four layers: host/connector configuration, Common Runtime, ModSecurity Engine, and example placeholders. The four native connector references link here without presenting Common keys as unregistered host directives.",
+            "This central reference separates four layers: host/connector configuration, Common Runtime, ModSecurity Engine, and example placeholders. The six connector references link here without presenting Common keys as unregistered host directives.",
             "",
             "| Material | Layer | Purpose |",
             MARKDOWN_THREE_COLUMN_SEPARATOR,
@@ -4573,7 +4670,7 @@ def render_common_readme(german: bool) -> str:
             "",
             "## Environment and runtime values",
             "",
-            "`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT`, and connector-specific materializer inputs belong to runtime/CI, not host directives. Generated files must remain outside the checkout.",
+            "`BUILD_ROOT`, `NO_CRS_RUN_ID`, `EVIDENCE_ROOT`, `CACHE_ROOT`, and connector-specific materializer inputs belong to runtime/CI, not host directives. The Envoy template materializer uses the explicitly documented `@...@` placeholders; generated files must remain outside the checkout.",
         ])
     return "\n".join(lines).rstrip() + "\n"
 

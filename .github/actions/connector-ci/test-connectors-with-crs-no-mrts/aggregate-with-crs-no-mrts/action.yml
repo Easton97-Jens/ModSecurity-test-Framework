@@ -53,14 +53,14 @@ runs:
         python3 -I ci/tools/read-framework-revisions.py \
           --parent-sha "$EXPECTED_PARENT_SHA" --format github-output >> "$GITHUB_OUTPUT"
 
-    - name: Download exactly two qualified native profile cells
+    - name: Download exactly five canonical profile cells
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: with-crs-no-mrts-*-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/with-crs-no-mrts-cells
         merge-multiple: false
 
-    - name: Aggregate exact two qualified native profile cells
+    - name: Aggregate exact five canonical profile cells
       env:
         EXPECTED_PARENT_SHA: ${{ github.event.pull_request.head.sha || fromJSON(inputs.caller-inputs).parent_sha }}
         EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha || fromJSON(inputs.caller-inputs).base_sha }}
@@ -89,7 +89,7 @@ runs:
           --crs-commit "$crs_commit" --crs-rule-sha256 "$crs_rule_sha256" \
           --output-dir "$CELL_ROOT/aggregate"
 
-    - name: Upload canonical two-connector aggregate
+    - name: Upload canonical five-connector aggregate
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: with-crs-no-mrts-aggregate-${{ github.run_id }}-${{ github.run_attempt }}

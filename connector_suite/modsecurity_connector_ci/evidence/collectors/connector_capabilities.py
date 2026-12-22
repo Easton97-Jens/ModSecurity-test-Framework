@@ -32,7 +32,7 @@ from modsecurity_connector_ci.lib.generated_report_utils import build_metadata, 
 
 
 ROOT = connector_root()
-CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 REQUEST_METADATA_CAPABILITIES = (
     "connection_metadata",
     "transport_metadata",
@@ -256,11 +256,11 @@ _HOST_MODEL_REQUIRED_STATES = MappingProxyType(
         ),
         "lighttpd": MappingProxyType(
             {
-                "request_body_buffered": "implemented_not_asserted",
+                "request_body_buffered": "not_implemented",
                 "request_body_streaming": "not_implemented",
                 "response_body_buffered": "not_implemented",
                 "response_body_streaming": "implemented_not_asserted",
-                "phase2": "implemented_not_asserted",
+                "phase2": "not_implemented",
                 "phase4": "implemented_not_asserted",
                 "phase4_rule_evaluation": "implemented_not_asserted",
                 "phase4_pre_commit_deny": "implemented_not_asserted",

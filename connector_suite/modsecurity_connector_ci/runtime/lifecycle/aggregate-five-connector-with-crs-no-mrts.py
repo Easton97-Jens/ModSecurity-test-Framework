@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fail closed aggregate for exactly two qualified native With-CRS/no-MRTS Parent cells.
+"""Fail closed aggregate for exactly five With-CRS/no-MRTS Parent cells.
 
 The aggregate is a profile-specific evidence boundary.  It never accepts the
 similarly named No-CRS profile, never derives identity from artifact directory
-names, and reports remaining matrix conditions separately from the two real
+names, and reports remaining matrix conditions separately from the five real
 selected cell results.
 """
 
@@ -24,9 +24,9 @@ _THIS = Path(__file__).resolve()
 profile = load_source(_THIS.with_name('with-crs-no-mrts-profile.py'))
 
 
-AGGREGATE_RECORD = "two_native_connector_with_crs_no_mrts_aggregate"
-AGGREGATE_MANIFEST_RECORD = "two_native_connector_with_crs_no_mrts_aggregate_manifest"
-MATRIX_RECORD = "with_crs_no_mrts_current_16_row_disposition"
+AGGREGATE_RECORD = "five_connector_with_crs_no_mrts_aggregate"
+AGGREGATE_MANIFEST_RECORD = "five_connector_with_crs_no_mrts_aggregate_manifest"
+MATRIX_RECORD = "with_crs_no_mrts_current_24_row_disposition"
 FACTS_FILE = "functional-facts.json"
 RECEIPT_FILE = "profile-cell-receipt.json"
 MANIFEST_FILE = "manifest.json"
@@ -34,12 +34,12 @@ OUTPUT_NAMES = (
     "aggregate.json",
     "aggregate.md",
     "aggregate.de.md",
-    "matrix-16.json",
-    "matrix-16.md",
-    "matrix-16.de.md",
+    "matrix-24.json",
+    "matrix-24.md",
+    "matrix-24.de.md",
     MANIFEST_FILE,
 )
-MATRIX_CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
+MATRIX_CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 MATRIX_VARIANTS = (
     ("no_crs_no_mrts", "no-crs", "no-mrts"),
     ("with_crs_no_mrts", "with-crs", "no-mrts"),
@@ -332,23 +332,7 @@ def _matrix_rows(cells: Mapping[str, Mapping[str, Any]], identity: Mapping[str, 
                         "completion_condition": "No additional condition for this selected cell; aggregate remains scoped to this profile.",
                     }
                 )
-            elif connector in {"nginx", "haproxy"} and profile_name == "with_crs_no_mrts":
-                rows.append(
-                    {
-                        "connector": connector,
-                        "profile": profile_name,
-                        "status": "blocked",
-                        "execution": "not_executed",
-                        "execution_path": "not executed: native CRS receipt is unqualified",
-                        "candidate_head": identity["parent_sha"],
-                        "base_sha": identity["base_sha"],
-                        "observation": None,
-                        "reason": "The native host has no verified CRS runtime receipt; legacy external-agent evidence is excluded.",
-                        "owner": "Framework",
-                        "completion_condition": "Qualify a native host CRS run and its independent receipt before adding this cell.",
-                    }
-                )
-            elif connector == "lighttpd" and mrts == "with-mrts":
+            elif connector in {"envoy", "traefik", "lighttpd"} and mrts == "with-mrts":
                 rows.append(
                     {
                         "connector": connector,
@@ -371,11 +355,11 @@ def _matrix_rows(cells: Mapping[str, Mapping[str, Any]], identity: Mapping[str, 
                         "profile": profile_name,
                         "status": "not_run",
                         "execution": "not_executed",
-                        "execution_path": "not selected by the authorized two-cell run",
+                        "execution_path": "not selected by the authorized five-cell run",
                         "candidate_head": identity["parent_sha"],
                         "base_sha": identity["base_sha"],
                         "observation": None,
-                        "reason": "This exact-head route was not selected for the authorized two-cell run; no inference is made from another connector or profile.",
+                        "reason": "This exact-head route was not selected for the authorized five-cell run; no inference is made from another connector or profile.",
                         "owner": "Parent",
                         "completion_condition": "Run this exact connector/profile with its applicable accepted contract.",
                     }
@@ -390,13 +374,13 @@ def _counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
         if status not in values:
             raise fail("matrix row has an unsupported status")
         values[str(status)] += 1
-    if values != {"passed": 2, "failed": 0, "blocked": 4, "not_run": 10, "not_applicable": 0}:
-        raise fail("current 16-row disposition does not retain the required honest counts")
+    if values != {"passed": 5, "failed": 0, "blocked": 6, "not_run": 13, "not_applicable": 0}:
+        raise fail("current 24-row disposition does not retain the required honest counts")
     return values
 
 
 def _render_matrix(matrix: Mapping[str, Any], *, german: bool) -> str:
-    title = "Aktuelle 16-Zeilen-CRS/MRTS-Disposition" if german else "Current 16-row CRS/MRTS disposition"
+    title = "Aktuelle 24-Zeilen-CRS/MRTS-Disposition" if german else "Current 24-row CRS/MRTS disposition"
     rows = matrix["rows"]
     candidate_label = "Kandidaten-Head" if german else "Candidate head"
     base_label = "Base"
@@ -420,14 +404,10 @@ def _render_matrix(matrix: Mapping[str, Any], *, german: bool) -> str:
                 reason = "Die frische exakte With-CRS/No-MRTS-Zelle bestand die reale CRS-Block-Assertion."
                 completion = "Keine weitere Bedingung fuer diese begrenzte Zelle; das Aggregat bleibt profilbegrenzt."
             elif row["status"] == "blocked":
-                if row["connector"] in {"nginx", "haproxy"}:
-                    reason = "Fuer diesen nativen Host liegt noch kein verifizierter CRS-Laufzeitbeleg vor; der fruehere Agentenpfad zaehlt nicht."
-                    completion = "Nativen CRS-Lauf und unabhaengigen Beleg qualifizieren, bevor diese Zelle aktiviert wird."
-                else:
-                    reason = "Keine eingecheckte ausfuehrbare MRTS-Route fuer diesen Connector und dieses Profil."
-                    completion = "Framework-eigene ausfuehrbare Route und Evidenzvertrag unabhaengig validieren."
+                reason = "Keine eingecheckte ausfuehrbare MRTS-Route fuer diesen Connector/dieses Profil; dies ist nicht not_applicable."
+                completion = "Framework-eigene ausfuehrbare Route und Evidenzvertrag stehen bereit und sind unabhaengig validiert."
             else:
-                reason = "Diese exakte Head-Route wurde im autorisierten Zwei-Zellen-Lauf nicht ausgewaehlt; es erfolgt keine Inferenz."
+                reason = "Diese exakte Head-Route wurde im autorisierten Fuenf-Zellen-Lauf nicht ausgewaehlt; es erfolgt keine Inferenz."
                 completion = "Dieses exakte Connector/Profil mit seinem anwendbaren akzeptierten Vertrag ausfuehren."
         else:
             reason = row["reason"]
@@ -441,10 +421,10 @@ def _render_matrix(matrix: Mapping[str, Any], *, german: bool) -> str:
 
 
 def _render_aggregate(summary: Mapping[str, Any], *, german: bool) -> str:
-    title = "Zwei-qualifizierte-native-Connectoren-With-CRS/No-MRTS-Aggregat" if german else "Two qualified native connector With-CRS/no-MRTS aggregate"
+    title = "Fünf-Connector-With-CRS/No-MRTS-Aggregat" if german else "Five-connector With-CRS/no-MRTS aggregate"
     technical = summary["technical_validity"]
     functional = summary["functional_success"]
-    matrix = summary["matrix_16_completeness"]
+    matrix = summary["matrix_24_completeness"]
     lines = [
         f"# {title}",
         "",
@@ -453,8 +433,8 @@ def _render_aggregate(summary: Mapping[str, Any], *, german: bool) -> str:
         f"Profile run: `{summary['profile_run_id']}`",
         "",
         f"- {'Technische Gueltigkeit' if german else 'Technical validity'}: `{technical['status']}`",
-        f"- {'Ausgewaehltes funktionales Zwei-Zellen-Ergebnis' if german else 'Selected two-cell functional result'}: `{functional['status']}`",
-        f"- {'Aktuelle 16-Zeilen-Disposition' if german else 'Current 16-row disposition'}: `{matrix['status']}` ({matrix['counts']})",
+        f"- {'Ausgewaehltes funktionales Fuenf-Zellen-Ergebnis' if german else 'Selected five-cell functional result'}: `{functional['status']}`",
+        f"- {'Aktuelle 24-Zeilen-Disposition' if german else 'Current 24-row disposition'}: `{matrix['status']}` ({matrix['counts']})",
         "",
         "| Connector | Receipt SHA-256 | Allow-control scope |",
         "| --- | --- | --- |",
@@ -468,9 +448,9 @@ def _render_aggregate(summary: Mapping[str, Any], *, german: bool) -> str:
     lines.extend([
         "",
         (
-            "Dieses Artefakt validiert nur die zwei ausgewaehlten Parent-Zellen. Es behauptet weder einen Framework-weiten Allow-Vertrag noch MRTS-Routenverfuegbarkeit, unabhängige Protected-Host-Attestierung oder Merge-Berechtigung."
+            "Dieses Artefakt validiert nur die fuenf ausgewaehlten Parent-Zellen. Es behauptet weder einen Framework-weiten Allow-Vertrag noch MRTS-Routenverfuegbarkeit, unabhängige Protected-Host-Attestierung oder Merge-Berechtigung."
             if german
-            else "This artifact validates only the two selected Parent cells. It does not claim a Framework-wide allow contract, MRTS-route availability, independent protected-host attestation, or merge eligibility."
+            else "This artifact validates only the five selected Parent cells. It does not claim a Framework-wide allow contract, MRTS-route availability, independent protected-host attestation, or merge eligibility."
         ),
         "",
     ])
@@ -539,7 +519,7 @@ def aggregate(args: argparse.Namespace) -> dict[str, Any]:
     root = profile._safe_absolute(args.artifact_root, "downloaded profile artifact root")
     names = _safe_directories(root)
     if len(names) != len(profile.CONNECTORS):
-        raise fail("aggregate requires exactly two downloaded profile artifact directories")
+        raise fail("aggregate requires exactly five downloaded profile artifact directories")
     cells: dict[str, dict[str, Any]] = {}
     for name in names:
         connector, cell = _parse_cell(root / name, identity)
@@ -571,7 +551,7 @@ def aggregate(args: argparse.Namespace) -> dict[str, Any]:
         "record_type": AGGREGATE_RECORD,
         "profile": profile.PROFILE,
         **identity,
-        "technical_validity": {"status": "PASS", "exact_two": True},
+        "technical_validity": {"status": "PASS", "exact_five": True},
         "functional_success": {
             "status": "PASS",
             "scope": "selected_crs_block_case_only",
@@ -579,7 +559,7 @@ def aggregate(args: argparse.Namespace) -> dict[str, Any]:
             "allow_controls_observed": [cell["connector"] for cell in ordered_cells if cell["allow_observed"]],
             "allow_controls_not_observed": [cell["connector"] for cell in ordered_cells if not cell["allow_observed"]],
         },
-        "matrix_16_completeness": {
+        "matrix_24_completeness": {
             "status": "CURRENT_DISPOSITION_COMPLETE_COVERAGE_INCOMPLETE",
             "counts": counts,
             "disposition_complete": True,
@@ -601,7 +581,7 @@ def aggregate(args: argparse.Namespace) -> dict[str, Any]:
         ],
         "merge_eligible": False,
         "cells": ordered_cells,
-        "matrix_16_sha256": hashlib.sha256(profile.canonical_json(matrix)).hexdigest(),
+        "matrix_24_sha256": hashlib.sha256(profile.canonical_json(matrix)).hexdigest(),
     }
     return {"summary": summary, "matrix": matrix}
 
@@ -617,9 +597,9 @@ def write_outputs(args: argparse.Namespace, result: Mapping[str, Any]) -> None:
             "aggregate.json": profile.canonical_json(summary),
             "aggregate.md": _render_aggregate(summary, german=False).encode("utf-8"),
             "aggregate.de.md": _render_aggregate(summary, german=True).encode("utf-8"),
-            "matrix-16.json": profile.canonical_json(matrix),
-            "matrix-16.md": _render_matrix(matrix, german=False).encode("utf-8"),
-            "matrix-16.de.md": _render_matrix(matrix, german=True).encode("utf-8"),
+            "matrix-24.json": profile.canonical_json(matrix),
+            "matrix-24.md": _render_matrix(matrix, german=False).encode("utf-8"),
+            "matrix-24.de.md": _render_matrix(matrix, german=True).encode("utf-8"),
         }
         manifest = {
             "schema_version": profile.SCHEMA_VERSION,
@@ -661,7 +641,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps({"status": "PASS", "profile": profile.PROFILE, "connector_count": len(profile.CONNECTORS)}, sort_keys=True))
+    print(json.dumps({"status": "PASS", "profile": profile.PROFILE, "connector_count": 5}, sort_keys=True))
     return 0
 
 
