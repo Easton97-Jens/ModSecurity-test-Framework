@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "97e6e84e759d81b64cf6b6e5d99b47f29d44427e8f8480b920999d9a813cc6da",
+  "inventory_sha256": "0970e515c952fa80db69482633d2b8f480721ca037236451787d1087980f2116",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9786,
+  "on_demand_definition_count": 9791,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14685,6 +14685,19 @@
       ],
       "source": "framework/tests/contract_api/test_native_fixture_source_association.py",
       "source_sha256": "d77f7b5662b1655da5a9d5db2349538c77872c14490b6d25152bec21d43a11c9"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/contract_api/test_native_library_selection.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.contract_api.test_native_library_selection.NativeLibrarySelectionTest.test_incomplete_library_directories_are_rejected",
+        "modsecurity_test_framework.selftests.contract_api.test_native_library_selection.NativeLibrarySelectionTest.test_dangling_library_link_is_rejected",
+        "modsecurity_test_framework.selftests.contract_api.test_native_library_selection.NativeLibrarySelectionTest.test_complete_shared_library_directory_is_selected",
+        "modsecurity_test_framework.selftests.contract_api.test_native_library_selection.NativeLibrarySelectionTest.test_static_library_directory_is_selected",
+        "modsecurity_test_framework.selftests.contract_api.test_native_library_selection.NativeLibrarySelectionTest.test_targets_without_the_library_ignore_the_directory"
+      ],
+      "source": "framework/tests/contract_api/test_native_library_selection.py",
+      "source_sha256": "1e47f81db66d74d66e11b85d0ed88cfa7d9cdb65514b2cde079e229e82cb0ba5"
     },
     {
       "contains_selected_definitions": [],

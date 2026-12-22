@@ -184,12 +184,24 @@ def _native_bound_inputs(args: argparse.Namespace, connector: Path, tests: Path,
     return bound
 
 
+def _modsecurity_library_root(value: str) -> Path:
+    """Reject a directory that would let the linker or loader use another library."""
+    library_root = checked_directory(value, "ModSecurity library")
+    # The linker prefers the shared library; the loader then needs its soname.
+    required = ("libmodsecurity.so.3" if (library_root / "libmodsecurity.so").is_file()
+                else "libmodsecurity.a")
+    if not (library_root / required).is_file():
+        raise ValueError("ModSecurity library directory must contain libmodsecurity.so "
+                         "with libmodsecurity.so.3, or libmodsecurity.a")
+    return library_root
+
+
 def _native_link_command(args: argparse.Namespace, linker: str, objects: list[Path], binary: Path) -> list[str]:
     """Retain the native library search, runtime path and output argument order."""
     command = [linker, *(str(item) for item in objects), "-pthread"]
     if args.target in COMPLEX_TARGETS:
         if args.modsecurity_lib:
-            library_root = checked_directory(args.modsecurity_lib, "ModSecurity library")
+            library_root = _modsecurity_library_root(args.modsecurity_lib)
             command += ["-L", str(library_root), "-Xlinker", "-rpath", "-Xlinker", str(library_root)]
         command.append("-lmodsecurity")
     command += ["-o", str(binary)]

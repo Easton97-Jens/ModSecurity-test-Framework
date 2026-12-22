@@ -39,7 +39,9 @@ Unterverzeichnis. `haproxy-modsecurity-binding` verlangt entweder
 `--argument=--self-test-crs --argument=/absolute/crs-preamble.conf`.
 Komplexe Targets benötigen ein kompatibles natives ModSecurity-SDK samt
 Bibliothek. Explizite `--modsecurity-include` und `--modsecurity-lib` wählen
-vorhandene Installationen aus.
+vorhandene Installationen aus. Das Bibliotheksverzeichnis muss `libmodsecurity.so`
+mit `libmodsecurity.so.3` oder `libmodsecurity.a` enthalten, sonst wird der Lauf
+abgelehnt.
 
 Das Framework erzeugt eine private externe Übersetzungseinheit, welche den
 expliziten Produktquellcode und die Definitionen des Frameworks einbindet. So
