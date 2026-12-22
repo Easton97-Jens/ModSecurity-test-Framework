@@ -143,3 +143,50 @@ files retain independent Common hash/sequence checks: 203 events and 44 complete
 transactions in the scoped run. Two disabled cases and the pre-fixups .htaccess
 rejection intentionally start no transaction.
 Default selection and MRTS remain unchanged.
+
+## MTP1 Go/Rust component interoperability
+
+`traefik_mtp1.py` selects the explicit on-demand profile
+`traefik-rust-mtp1-peer`. It runs the unchanged Parent Go response observer
+against the Rust TrustedBinding, actual loopback authorization service, private
+MRC1 transport and original native Runtime. The Go outer response writer uses
+httptest's recorder. This scope proves component interoperability; actual
+Traefik host, physical-client late action, full controller/CLI, bounded workers,
+multicore and all-profile acceptance remain separate work.
+
+Select the exact Connector revision, Framework sources/Python, external Cargo
+home/target/output, existing SDK include/library directories and a short owned
+private socket parent. An existing compatible Go compiler is required;
+`GOTOOLCHAIN=local` prevents implicit toolchain downloads. Rust1.90 and Stable
+are independently executable selections. No privileges or packages are installed.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-mtp1-peer \
+  "$PYTHON" -P -m connector_native_tests.traefik_mtp1 \
+  --socket-parent "$PRIVATE_SOCKET_PARENT"
+```
+
+The lane builds a regular Cargo consumer from hash-identical product sources
+materialized outside both checkouts. Only the test projection's workspace
+membership/fixture are added. All resolved package versions, sources and checksums
+must match the original Parent Cargo.lock; an additional locked build verifies
+the selected graph. The unchanged product RPATH helper and independent loader
+check bind the executable to the explicit SDK. Source/projection/artifact digests
+are rechecked through teardown. Production sources, pins and gitlinks stay unchanged.
+
+A fresh same-launcher UID/GID/private-UDS preflight precedes execution. Four cases
+exercise Allow, native P1/P2 denials and committed Safe-P4 using the actual Go
+reservation/confirmation/writer code. The receipt requires four authorizations,
+two MRC1 sessions, sixteen Common event hashes and four normal P5 cleanups.
+Trusted private case IDs, ordered phases, original-handle routing, rules
+992001/992002/992004 and the Safe log_only outcome with thirteen inspected bytes
+must agree. No reuse assertion is inferred from the opaque Go correlation ID.
+Private headers/capabilities must not reach the upstream or public recorder.
+
+Compiler/peer work uses bounded process groups and separate logs. The Rust owner
+checks zero pending/private sessions, removed endpoints and no surviving peer;
+the Framework retains failed diagnostics before removing its private runtime
+projection. Eight focused guards reject malformed metadata, substituted rules,
+missing Safe evidence, transaction loss/duplication, changed resolved packages,
+modified build inputs and modified final artifacts. The default inventory and
+MRTS remain unchanged; this profile does not promote the full forwardAuth host.

@@ -202,3 +202,52 @@ Doku-/Katalogprüfungen und Exact-Head-CI werden bei Framework-Lieferung abgegli
 Kein zusätzliches Report-Paar.
 
 Finale Scope-Prüfung:41 fokussierte Guards bestanden (316), vollständige Framework-Dokumentation bestand (312), Inventar-/Archiv-Check-Modi bestanden unverändert (313/314). Externe Parent-Stable-Prüfung310 und echte MSRV1.90-Abnahme311 bestanden598 eindeutige Engine-Tests plus zwei Doctests; vollständiges striktes All-Target-MS‌RV-Clippy315 bestand. Das qualifiziert nicht die verbleibende All-Profil-Migration.
+
+
+**MTP1-Komponenten-Interoperabilität**
+
+Die On-Demand-Lane traefik-rust-mtp1-peer prüft den unveränderten tatsächlichen
+Parent-Go-Observer gegen privates Rust-Binding, HTTP-Autorisierung, MRC1 und
+ursprüngliche libModSecurity-Runtime. Ein regulärer Cargo-Verbraucher nutzt
+hashidentische externe Quellprojektionen; seine26 aufgelösten Paketidentitäten
+müssen dem ursprünglichen Parent-Lock entsprechen, anschließend folgt ein
+Locked-Build. Gemeinsamer unveränderter Produkt-RPATH-Helfer und unabhängige
+Loader-Prüfung wählen das explizite SDK. Originaleingaben, materialisierte
+Eingaben und Endartefakte werden bis zum Abbau geprüft. Private UDS-Preflight
+im selben Launcher und begrenzter Kind-/Prozessabbau bleiben Pflicht; Fehler-
+diagnostik bleibt vor Entfernung der privaten Projektion erhalten.
+
+Finales Stable373 und echtes MSRV1.90 im Lauf374 bestanden gegen Parent6014ebb4:
+vier Autorisierungen, zwei MRC1-Sitzungen,16 geprüfte Common-Ereignisse, vier
+geordnete native Transaktionen/normale P5-Cleanups, echte Regeln992001/992002/
+992004 und Safe-log_only mit13 inspizierten Byte. Keine ausstehenden/privaten
+Leases, Socket-Pfade oder Peer-Prozesse blieben; Runtime-Projektionen wurden
+entfernt. Go1.27.5 kompilierte den erhaltenen Client (Modul deklariert1.26.9).
+Acht Receipt-Ablehnungs-Guards372 bestanden, einschließlich veränderter
+Projektion/Endartefakte. Sechs frühere Guards367 bestanden;368/369 stoppten vor
+Build mit FileExistsError des exklusiven Writers, korrigiert durch getrennte
+Erhaltung des Originalmanifests.370/371 bestanden vor den finalen zusätzlichen
+Identitätsprüfungen. Alle Fehlerdiagnosen bleiben erhalten.
+
+Dies ist eine Peer-/Komponentenlane mit Go-httptest-Response-Recorder, realem
+Autorisierungs-TCP/privaten UDS und echter nativer Engine. Sie qualifiziert
+keinen Traefik-Host, späte Aktion am physischen Client, vollen E4-Controller/CLI,
+begrenzte Worker, Mehrkern- oder komplette Protokoll-/Fehler-/Lastparität. Keine
+Produktions-Go-Änderungen oder Parent-Abhängigkeits-/Pin-/Gitlink-Updates;
+Standardinventar und MRTS bleiben unverändert. Die kleine Go-Testbrücke ist eine
+ausdrückliche Kompatibilitätsfixture der erhaltenen Referenz und muss bei voller
+Rust-Abnahme ebenfalls entfernt werden; sie ist keine Ausnahme vom No-owned-Go-
+Ziel. Parent-Implementierung und Lieferung bleiben getrennt.
+
+
+Finaler Komponentenabschluss:49 gezielte Framework-Regressionen375 bestanden;
+vollständige EN/DE-/Link-/Pfad-/Change-Record-Dokumentation376 bestand. Aktives
+Inventar377 bleibt unverändert. Archivprüfung378 fand neun neue On-Demand-
+Definitionen (acht Guards und eine Go-Referenzbrücke); unveränderter Generator381
+erfasst9274 zu9283 ohne geänderte automatische Auswahl. Strenges All-Target-
+Fixture-Clippy379/380 bestand auf Stable/echtem MSRV. Der bestehende lesende
+test-common-CI-Schritt führt zusätzlich die acht MTP1-Guards aus; Action-Pins,
+Berechtigungen und Ereigniskontext bleiben gleich. Exact-Head-CI und frischer
+veröffentlichter Paar-Receipt folgen der getrennten Lieferung.
+
+Finale Prüfungen382 Dokumentation,383 generiertes Archiv,384 Rust-/Go-Formatierung und387 Python-/Workflow-Pin-/Berechtigungsverträge bestanden.385 war durch lokal fehlendes PyYAML blockiert; unveränderter geprüfter Installer386 verifizierte kanonische Quell-/Buildtool-Hashes und installierte reines Python6.0.3 ausschließlich in der vorhandenen Framework-venv. Keine Quellpins oder Systempakete geändert.

@@ -151,3 +151,54 @@ Beide privaten Event-Dateien erhalten unabhängige Common-Hash-/Sequenzprüfunge
 203 Ereignisse und 44 vollständige Transaktionen im Scope-Lauf. Zwei deaktivierte
 Fälle und die .htaccess-Ablehnung vor Fixups starten absichtlich keine Transaktion.
 Standardauswahl und MRTS bleiben unverändert.
+
+## MTP1-Go-/Rust-Komponenten-Interoperabilität
+
+`traefik_mtp1.py` wählt das ausdrückliche On-Demand-Profil
+`traefik-rust-mtp1-peer`. Der unveränderte Parent-Go-Response-Observer läuft gegen
+Rust-TrustedBinding, reale Loopback-Autorisierung, privaten MRC1-Transport und
+ursprüngliche native Runtime. Der äußere Go-Response-Writer verwendet den
+httptest-Recorder. Dieser Umfang belegt Komponenten-Interoperabilität; echter
+Traefik-Host, späte Aktion am physischen Client, vollständiger Controller/CLI,
+begrenzte Worker, Mehrkern- und All-Profil-Abnahme bleiben eigene Arbeit.
+
+Exakte Connector-Revision, Framework-Quellen/Python, externes Cargo-Home/Target/
+Output, bestehende SDK-Include-/Bibliotheksverzeichnisse und kurzes eigenes
+privates Socket-Elternverzeichnis auswählen. Ein bestehender kompatibler Go-
+Compiler ist erforderlich; `GOTOOLCHAIN=local` verhindert implizite Toolchain-
+Downloads. Rust1.90 und Stable sind unabhängige ausführbare Auswahlen. Keine
+Berechtigungen oder Pakete werden installiert.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-mtp1-peer \
+  "$PYTHON" -P -m connector_native_tests.traefik_mtp1 \
+  --socket-parent "$PRIVATE_SOCKET_PARENT"
+```
+
+Die Lane baut einen regulären Cargo-Verbraucher aus hashidentischen, außerhalb
+beider Checkouts materialisierten Produktquellen. Nur Workspace-Mitgliedschaft
+und Fixture der Testprojektion werden ergänzt. Alle aufgelösten Paketversionen,
+Quellen und Prüfsummen müssen dem ursprünglichen Parent-Cargo.lock entsprechen;
+ein zusätzlicher Locked-Build prüft den gewählten Graphen. Unveränderter Produkt-
+RPATH-Helfer und unabhängige Loader-Prüfung binden das Programm an das explizite
+SDK. Quellen-/Projektions-/Artefaktdigests werden bis zum Abbau erneut geprüft.
+Produktquellen, Pins und Gitlinks bleiben unverändert.
+
+Ein frischer UID-/GID-/Private-UDS-Preflight im selben Launcher geht dem Lauf
+voraus. Vier Fälle prüfen Allow, native P1-/P2-Ablehnungen und committed Safe-P4
+mit tatsächlicher Go-Reservierungs-/Bestätigungs-/Writer-Logik. Der Receipt fordert
+vier Autorisierungen, zwei MRC1-Sitzungen, sechzehn Common-Event-Hashes und vier
+normale P5-Cleanups. Private vertrauenswürdige Fallkennungen, Phasenfolge,
+Original-Handle-Routing, Regeln992001/992002/992004 und Safe-log_only mit dreizehn
+inspizierten Byte müssen übereinstimmen. Die opake Go-Korrelation begründet keine
+Reuse-Aussage. Private Header/Capabilities dürfen weder Upstream noch öffentlichen
+Recorder erreichen.
+
+Compiler/Peers verwenden begrenzte Prozessgruppen und getrennte Logs. Der Rust-
+Besitzer prüft null ausstehende/private Sitzungen, entfernte Endpunkte und beendete
+Peers; das Framework erhält Fehlerdiagnostik vor Entfernung seiner privaten
+Runtime-Projektion. Acht gezielte Guards weisen fehlerhafte Metadaten, ersetzte
+Regeln, fehlenden Safe-Nachweis, verlorene/doppelte Transaktionen, geänderte
+aufgelöste Pakete, veränderte Baueingaben und veränderte Endartefakte ab.
+Standardinventar und MRTS bleiben unverändert; das Profil hebt die volle
+ForwardAuth-Host-Abnahme nicht an.

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "mtp1-peer-fixture"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "../modsecurity-connectors/build-support/native-link.rs"
+
+[dependencies]
+modsecurity-core = { path = "../modsecurity-core" }
+modsecurity-connector-native-engine = { path = "../modsecurity-connectors/native-engine" }
+modsecurity-connector-traefik = { path = "../modsecurity-connectors/traefik" }
+
+[lints]
+workspace = true

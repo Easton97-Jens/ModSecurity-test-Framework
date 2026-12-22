@@ -1382,10 +1382,19 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9274,
+  "on_demand_definition_count": 9283,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
+      "on_demand_definitions": [
+        "TestRustMTP1Peer"
+      ],
+      "source": "framework/connector_native_tests/fixtures/traefik_mtp1/rust_peer_test.go",
+      "source_sha256": "ae31180b603b802ed4fb9bed047c91103ea6ea77d25b906dd799fe622bea4a7a"
+    },
     {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/adapters/composite_harness/test_companion_h2_acceptance.py",
@@ -14250,6 +14259,22 @@
       ],
       "source": "framework/tests/connector_adapter/test_rust_workspace.py",
       "source_sha256": "4f950b02c42d1f23ffaf6eef023dd7295e092611d2699ac3ffbc012b0cd60fba"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_traefik_mtp1_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_complete_component_contract",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_incomplete_or_downgraded_safe_outcome_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_private_metadata_and_phase_order_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_native_decision_and_owner_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_missing_and_extra_transactions_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_projection_cannot_upgrade_or_change_resolved_sources",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_materialized_build_input_change_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected"
+      ],
+      "source": "framework/tests/connector_adapter/test_traefik_mtp1_lane.py",
+      "source_sha256": "20c77bc6bb91619c9b43e9c34cd9155c09166c5b6e1ff4484133a45ccd24b3a2"
     },
     {
       "contains_selected_definitions": [],

@@ -196,3 +196,48 @@ Framework41 focused guards passed (306); complete final docs/catalog checks and
 exact-head CI are reconciled during this Framework delivery. No new report pair.
 
 Final scoped verification:41 focused guards passed (316), full Framework documentation passed (312), inventory and archive check modes passed unchanged (313/314). External Parent Stable gate310 and actual MSRV1.90 gate311 passed598 unique engine tests plus two doctests; full MSRV strict all-target Clippy315 passed. These checks do not qualify the remaining all-profile migration.
+
+
+**MTP1 component interoperability**
+
+The on-demand traefik-rust-mtp1-peer lane exercises the unchanged actual Parent
+Go observer against the Rust private binding, HTTP authorization, MRC1 and
+original libModSecurity Runtime. A regular Cargo consumer uses hash-identical
+external source projections; its26 resolved package identities must match the
+original Parent lock, followed by a locked build. The shared unchanged product
+RPATH helper and independent loader verification select the explicit SDK.
+Original inputs, materialized inputs and final artifacts are checked through
+teardown. Private same-launcher UDS preflight and bounded child/process cleanup
+remain mandatory; failure diagnostics survive private projection removal.
+
+Final Stable373 and actualMSRV1.90 run374 passed against Parent6014ebb4:
+four authorizations, two MRC1 sessions,16 verified Common events, four ordered
+native transactions/normal P5 cleanups, actual rules992001/992002/992004 and Safe
+log_only with13 inspected bytes. No pending/private leases, socket paths or
+peer process remained; runtime projections were removed. Go1.27.5 compiled the
+retained client (its module declares1.26.9). Eight receipt rejection guards372
+passed, including changed projection/final artifact checks. Six earlier guards
+367 passed;368/369 stopped before build on an exclusive-writer FileExistsError,
+fixed by preserving the original manifest separately.370/371 passed before the
+final identity guard additions. All failed diagnostics are retained.
+
+This is a peer/component lane with a Go httptest response recorder, real
+authorization TCP/private UDS and real native engine. It does not qualify a
+Traefik host, physical-client late action, full E4 controller/CLI, bounded workers,
+multicore or complete protocol/error/load parity. No production Go changes or
+Parent dependency/pin/gitlink updates; default inventory and MRTS stay unchanged.
+The small Go test bridge is an explicit retained-reference compatibility fixture,
+which must also retire at final full Rust acceptance; it is not an exception to
+the user's no-owned-Go target. Parent implementation/delivery remains separate.
+
+
+Final component closeout:49 focused Framework regressions375 passed; full EN/DE/
+link/path/Change Record documentation376 passed. Active inventory377 remains
+unchanged. Archive check378 identified nine new on-demand definitions (eight
+guards and one Go reference bridge); the unchanged generator381 records9274 to
+9283 without changing automatic selection. Fixture strict all-target Clippy379/
+380 passed under Stable/actualMSRV. The existing read-only test-common CI step now
+also runs the eight MTP1 guards; action pins, permissions and event context stay
+unchanged. Current-head CI and fresh published-pair receipt follow separate delivery.
+
+Final checks382 documentation,383 generated archive,384 Rust/Go formatting and387 Python/workflow pin/permission contracts passed.385 was blocked by absent local PyYAML; the unchanged reviewed installer386 verified canonical source/build-tool hashes and installed pure-Python6.0.3 solely in the existing Framework venv. No source pins or system packages changed.
