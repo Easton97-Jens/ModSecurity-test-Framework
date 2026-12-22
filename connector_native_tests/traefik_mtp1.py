@@ -1,6 +1,7 @@
-"""On-demand actual Go observer / Rust MTP1+HTTP+MRC1 component interoperability.
+"""On-demand actual Go observer / Rust MTP1+HTTP+MRC1 interoperability.
 
-This is not a real Traefik host lane or a production service controller.
+Default mode uses the bounded library fixture; --service runs the actual product
+forwardAuth executable. Neither mode is a real Traefik-host qualification.
 """
 from __future__ import annotations
 
@@ -17,12 +18,15 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import time
 
 from connector_native_tests import rust_invoke
-from connector_native_tests.native_common import NativeLane, NativeLaneError, _artifact, _private_file, _validate_events
+from connector_native_tests.native_common import NativeLane, NativeLaneError, _artifact, _loaded_artifacts, _private_file, _validate_events
 from modsecurity_connector_ci.lib import active_test_inventory as active
+from connector_native_tests.traefik_service_lifecycle import run_lifecycle, service_report
 
 PROFILE = "traefik-rust-mtp1-peer"
+SERVICE_PROFILE = "traefik-rust-forwardauth-service-peer"
 MEMBERS = ("modsecurity-rs", "modsecurity-core", "modsecurity-connectors/native-engine", "modsecurity-connectors/traefik")
 GO_FILES = ("go.mod", "observer.go", "provenance.go", "peercred_linux.go", "peercred_other.go")
 RULES = '''SecRuleEngine On
@@ -71,8 +75,9 @@ def verify_outcomes(groups: dict, owner: int) -> dict:
             if decisions:
                 raise NativeLaneError("legitimate request received a rule intervention")
         elif len(decisions) != 1 or any(decisions[0].get(key) != value for key, value in
-            {"rule_id": expected_rule, "action": "deny", "requested_action": "deny", "http_status": 403}.items()):
-            raise NativeLaneError("native rule/status differs")
+            {"rule_id": expected_rule, "action": "deny", "requested_action": "deny", "http_status": 403,
+             "reason": "ModSecurity rule requested an intervention"}.items()):
+            raise NativeLaneError("native rule/status/reason differs")
         if case == "p4":
             outcomes = [row for row in rows if row.get("event") == "phase4_intervention"]
             expected = {"rule_id": "992004", "requested_action": "deny", "actual_action": "log_only",
@@ -83,10 +88,22 @@ def verify_outcomes(groups: dict, owner: int) -> dict:
     return {"transactions": 4, "events": sum(map(len, groups.values())), "normal_cleanups": 4,
             "native_rules": ["992001", "992002", "992004"], "safe_continuation": True}
 
+def verify_service_report(output: str) -> dict:
+    """Require complete product CLI admission/frame/drain accounting."""
+    observed = service_report(output)
+    # Actual retained peer: allow has six operations, Safe-P4 adds OUTCOME.
+    expected = dict(accepted=4, completed=4, failed=0, observers=2,
+                    observer_frames=13, observer_errors=2, forced_shutdown=0)
+    if observed != expected:
+        raise NativeLaneError("product service admission/frame/drain counts differ")
+    return observed
+
 
 class Lane(NativeLane):
     def __init__(self, args):
-        super().__init__(args, profile=PROFILE, prefix="mtp1-peer-", stop_signal=signal.SIGTERM)
+        self.service_mode = bool(getattr(args, "service", False))
+        super().__init__(args, profile=SERVICE_PROFILE if self.service_mode else PROFILE,
+                         prefix="forwardauth-peer-" if self.service_mode else "mtp1-peer-", stop_signal=signal.SIGTERM)
         self.projections = {}
 
     def bindings(self):
@@ -113,7 +130,7 @@ class Lane(NativeLane):
     def execute(self):
         fixtures = self.context.tests / "connector_native_tests/fixtures/traefik_mtp1"
         projection = self.directory / "workspace"
-        members = [*MEMBERS, "mtp1-peer-fixture"]
+        members = list(MEMBERS) if self.service_mode else [*MEMBERS, "mtp1-peer-fixture"]
         for member in [*MEMBERS, "modsecurity-connectors/build-support"]:
             for path in (self.context.connector / member).rglob("*"):
                 if path.is_symlink():
@@ -130,8 +147,9 @@ class Lane(NativeLane):
             raise NativeLaneError("source workspace shape is unsupported")
         _private_file(projection / "Cargo.toml", manifest)
         self.projections[projection / "Cargo.toml"] = rust_invoke._source_digest(projection / "Cargo.toml")
-        self.copy_input(fixtures / "host.rs", projection / "mtp1-peer-fixture/src/main.rs")
-        self.copy_input(fixtures / "Cargo.toml", projection / "mtp1-peer-fixture/Cargo.toml")
+        if not self.service_mode:
+            self.copy_input(fixtures / "host.rs", projection / "mtp1-peer-fixture/src/main.rs")
+            self.copy_input(fixtures / "Cargo.toml", projection / "mtp1-peer-fixture/Cargo.toml")
         go = self.directory / "go"
         for name in GO_FILES:
             self.copy_input(self.context.connector / "connectors/traefik/response_observer" / name, go / name)
@@ -145,19 +163,21 @@ class Lane(NativeLane):
             self.environment[variable] = str(path)
         self.stage("go-version", ["go", "version"])
         self.stage("rust-version", ["rustc", "--version", "--verbose"])
+        target_name = "traefik_forwardauth_service" if self.service_mode else "mtp1-peer-fixture"
+        selection = ["-p", "modsecurity-connector-traefik", "--bin", target_name] if self.service_mode else ["-p", target_name]
         self.stage("build-peer", ["cargo", "build", "--manifest-path", str(projection / "Cargo.toml"),
-                   "-p", "mtp1-peer-fixture", "--offline", "--message-format=json"], 480)
+                   *selection, "--offline", "--message-format=json"], 480)
         original_lock = tomllib.loads((self.context.connector / "Cargo.lock").read_text())
         self.receipt["resolved_packages_match_parent"] = locked_packages(original_lock, tomllib.loads((projection / "Cargo.lock").read_text()))
         self.projections[projection / "Cargo.lock"] = rust_invoke._source_digest(projection / "Cargo.lock")
         self.stage("locked-peer", ["cargo", "build", "--manifest-path", str(projection / "Cargo.toml"),
-                   "-p", "mtp1-peer-fixture", "--locked", "--offline", "--message-format=json"], 480)
+                   *selection, "--locked", "--offline", "--message-format=json"], 480)
         messages = [json.loads(line) for line in (self.directory / "locked-peer.stdout").read_text().splitlines() if line.startswith("{")]
         executables = {item["executable"] for item in messages if item.get("reason") == "compiler-artifact"
-                       and item.get("target", {}).get("name") == "mtp1-peer-fixture" and item.get("executable")}
+                       and item.get("target", {}).get("name") == target_name and item.get("executable")}
         if len(executables) != 1:
             raise NativeLaneError("Cargo must identify one actual peer executable")
-        binary = self.directory / "rust-peer"
+        binary = self.directory / ("rust-service" if self.service_mode else "rust-peer")
         shutil.copyfile(executables.pop(), binary)
         binary.chmod(0o700)
         peer = self.directory / "go-peer"
@@ -175,7 +195,7 @@ class Lane(NativeLane):
         self.worker_root.chmod(0o700)
         private = self.worker_root
         self.stage("preflight", [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-                   "--execution-context-only", "--connector", "traefik", "--profile", PROFILE,
+                   "--execution-context-only", "--connector", "traefik", "--profile", self.context.profile,
                    "--runtime-root", str(private), "--output-dir", str(private / "preflight"),
                    "--uds-root", str(private), "--uds-path", str(private / "probe.sock")])
         _private_file(private / "rules.conf", RULES)
@@ -183,16 +203,21 @@ class Lane(NativeLane):
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
-        self.stage("interop", [str(binary), str(private / "runtime.conf"), str(private), str(peer), f"127.0.0.1:{port}"], 30)
-        observed = json.loads((self.directory / "interop.stdout").read_text())
+        if self.service_mode:
+            observed = self.run_service(binary, peer, private, port)
+        else:
+            self.stage("interop", [str(binary), str(private / "runtime.conf"), str(private), str(peer), f"127.0.0.1:{port}"], 30)
+            observed = json.loads((self.directory / "interop.stdout").read_text())
         required = {"status": "PASS", "authorizations": 4, "companion_sessions": 2, "pending": 0,
                     "private_sessions": 0, "socket_paths_removed": True}
         if any(type(observed.get(key)) is not type(value) or observed.get(key) != value for key, value in required.items()):
             raise NativeLaneError("peer lifecycle receipt differs")
         owner = observed.get("owner_pid")
         rows = [json.loads(line) for line in (private / "events.jsonl").read_text().splitlines()]
-        groups = _validate_events(rows, "go-rust-mtp1", {owner}, connector="traefik", integration_mode="http-forwardauth-service", id_prefix="mtp")
+        groups = _validate_events(rows, "go-rust-mtp1", {owner}, connector="traefik", integration_mode="forwardAuth" if self.service_mode else "http-forwardauth-service", id_prefix="mtp")
         self.receipt["event_evidence"] = verify_outcomes(groups, owner)
+        if self.service_mode:
+            run_lifecycle(self, binary)
         if Path(f"/proc/{owner}").exists() or any((private / name).exists() for name in ("mtp.sock", "mrc.sock", "probe.sock")):
             raise NativeLaneError("peer process or endpoint survived")
         for name in ("events.jsonl", "go-peer.log"):
@@ -201,8 +226,45 @@ class Lane(NativeLane):
         projection_record = self.directory / "projection-bindings.json"
         rust_invoke._write_json(projection_record, {str(path.relative_to(self.directory)): digest for path, digest in self.projections.items()})
         self.receipt["projection_bindings_sha256"] = rust_invoke._source_digest(projection_record)
-        self.receipt.update(status="PASS", component_only=True, peer=observed)
+        self.receipt.update(status="PASS", component_only=True, product_service=self.service_mode, peer=observed)
         return 0
+
+    def run_service(self, binary, peer, private, port):
+        configuration = private / "runtime.conf"
+        self.stage("service-config", [str(binary), "--check-config", "--config", str(configuration)], 15)
+        self.environment.update(MSCONNECTOR_TRAEFIK_FORWARDAUTH_COMPANION_SOCKET=str(private / "mrc.sock"),
+                                MSCONNECTOR_TRAEFIK_PROVENANCE_SOCKET=str(private / "mtp.sock"))
+        command = [str(binary), "--serve", "--config", str(configuration), "--listen", f"127.0.0.1:{port}",
+                   "--max-requests", "4", "--max-connections", "4", "--connection-timeout-ms", "1000"]
+        self.bindings()
+        with rust_invoke._open_log(self.directory / "service.stdout") as out:
+            with rust_invoke._open_log(self.directory / "service.stderr") as err:
+                self.process = subprocess.Popen(command, cwd=self.directory, env=self.environment,
+                                                stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        ready = time.monotonic() + 8
+        expected = f"connector=traefik integration_mode=forwardAuth listen=127.0.0.1:{port} status=ready"
+        while expected not in (self.directory / "service.stdout").read_text().splitlines():
+            if self.process.poll() is not None or time.monotonic() >= ready:
+                raise NativeLaneError("product service did not reach readiness")
+            time.sleep(0.01)
+        owner = self.process.pid
+        self.receipt["service_process"] = {"pid": owner, "argv": command}
+        self.receipt["loaded_artifacts"] = _loaded_artifacts(owner, {
+            "module": self.receipt["artifacts"]["rust_peer"],
+            "libmodsecurity": self.receipt["artifacts"]["libmodsecurity"],
+        })
+        self.environment.update(MSC_MTP_SOCKET=str(private / "mtp.sock"), MSC_MRC_SOCKET=str(private / "mrc.sock"),
+                                MSC_AUTH_ADDRESS=f"127.0.0.1:{port}", MSC_OWNER_PID=str(owner))
+        self.stage("interop", [str(peer), "-test.run=^TestRustMTP1Peer$", "-test.v"], 30)
+        self.process.wait(timeout=10)
+        if self.process.returncode != 0:
+            raise NativeLaneError("product service did not shut down successfully")
+        controller = verify_service_report((self.directory / "service.stdout").read_text())
+        self.receipt["controller"] = controller
+        self.copy_output(self.directory / "interop.stdout", private / "go-peer.log")
+        return {"status": "PASS", "owner_pid": owner, "authorizations": controller["accepted"],
+                "companion_sessions": controller["observers"], "pending": 0, "private_sessions": 0,
+                "socket_paths_removed": not any((private / name).exists() for name in ("mtp.sock", "mrc.sock"))}
 
     @staticmethod
     def copy_output(source, destination):
@@ -219,7 +281,16 @@ class Lane(NativeLane):
                     if source.is_file() and not destination.exists():
                         self.copy_output(source, destination)
         finally:
-            super().cleanup()
+            try:
+                if self.worker_root is not None and self.worker_root.is_dir():
+                    for case in ("admission", "signal"):
+                        for name in ("events.jsonl", "runtime.conf"):
+                            source = self.worker_root / case / name
+                            destination = self.directory / f"{case}.{name}"
+                            if source.is_file() and not destination.exists():
+                                self.copy_output(source, destination)
+            finally:
+                super().cleanup()
 
     def verify_final(self):
         self.bindings()
@@ -234,6 +305,7 @@ class Lane(NativeLane):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket-parent", required=True, type=Path)
+    parser.add_argument("--service", action="store_true", help="run the actual product forwardAuth executable")
     args = parser.parse_args(argv)
     previous = signal.signal(signal.SIGTERM, active._termination_requested)
     lane, code = None, 2

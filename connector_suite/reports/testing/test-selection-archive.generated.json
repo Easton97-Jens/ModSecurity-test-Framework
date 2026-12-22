@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9283,
+  "on_demand_definition_count": 9285,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14264,6 +14264,8 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_traefik_mtp1_lane.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.ServiceReceiptGuards.test_complete_product_admission_frame_and_drain_receipt",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.ServiceReceiptGuards.test_local_forced_cleanup_requires_original_owner_and_native_event_chain",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_complete_component_contract",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_incomplete_or_downgraded_safe_outcome_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_private_metadata_and_phase_order_required",
@@ -14274,7 +14276,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_mtp1_lane.PeerReceiptGuards.test_artifact_change_after_execution_is_rejected"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_mtp1_lane.py",
-      "source_sha256": "20c77bc6bb91619c9b43e9c34cd9155c09166c5b6e1ff4484133a45ccd24b3a2"
+      "source_sha256": "b7948e648d4436fe0026aa18f75db4a6e5f8599e97f50df74b9d86b6a59035d3"
     },
     {
       "contains_selected_definitions": [],

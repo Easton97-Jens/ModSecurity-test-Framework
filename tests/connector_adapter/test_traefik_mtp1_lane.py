@@ -1,5 +1,6 @@
 """Receipt rejection guards; these synthetic rows are not native run evidence."""
 from copy import deepcopy
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -20,13 +21,47 @@ def example_groups():
         if case != "allow":
             position = {"p1": 0, "p2": 1, "p4": 3}[case]
             rows[position].update(event="engine_decision", rule_id={"p1": "992001", "p2": "992002", "p4": "992004"}[case],
-                                  action="deny", requested_action="deny", http_status=403)
+                                  action="deny", requested_action="deny", http_status=403,
+                                  reason="ModSecurity rule requested an intervention")
         if case == "p4":
             rows[4].update(event="phase4_intervention", rule_id="992004", requested_action="deny", actual_action="log_only",
                            visible_http_status=200, response_committed=True, eos_seen=True, late_intervention_mode="safe",
                            body_bytes_seen=13, body_bytes_inspected=13)
         groups[f"mtp-123-{index}"] = rows
     return groups
+
+
+class ServiceReceiptGuards(unittest.TestCase):
+    def test_complete_product_admission_frame_and_drain_receipt(self):
+        from connector_native_tests.traefik_mtp1 import verify_service_report
+        line = "connector=traefik integration_mode=forwardAuth status=stopped accepted=4 completed=4 failed=0 observers=2 observer_frames=13 observer_errors=2 forced_shutdown=0"
+        self.assertEqual(verify_service_report(line)["observer_frames"], 13)
+        for changed in ("", line + "\n" + line, line.replace("completed=4", "completed=3"),
+                        line.replace("observer_frames=13", "observer_frames=12"),
+                        line.replace("forced_shutdown=0", "forced_shutdown=1")):
+            with self.assertRaises(NativeLaneError):
+                verify_service_report(changed)
+
+    def test_local_forced_cleanup_requires_original_owner_and_native_event_chain(self):
+        from connector_native_tests.traefik_service_lifecycle import verify_forced_cleanup
+        from modsecurity_test_framework.event_integrity import event_integrity_hash
+        fixture = Path(__file__).resolve().parents[2] / "connector_native_tests/fixtures/traefik_mtp1/forced-events.synthetic.json"
+        rows = json.loads(fixture.read_text())
+        self.assertTrue(verify_forced_cleanup(rows, 123)["native_cleanup"])
+        for owner in (124, True):
+            with self.assertRaises(NativeLaneError):
+                verify_forced_cleanup(rows, owner)
+        for field, value in (("cleanup_reason", "normal"), ("cancelled", True),
+                             ("client_disconnected", True), ("status", "ok")):
+            changed = deepcopy(rows)
+            changed[-1][field] = value
+            changed[-1]["event_hash"] = event_integrity_hash(changed[-1], changed[-1]["previous_event_hash"])
+            with self.assertRaises(NativeLaneError):
+                verify_forced_cleanup(changed, 123)
+        changed = deepcopy(rows)
+        changed[0]["event_hash"] ^= 1
+        with self.assertRaises(NativeLaneError):
+            verify_forced_cleanup(changed, 123)
 
 
 class PeerReceiptGuards(unittest.TestCase):
@@ -55,6 +90,12 @@ class PeerReceiptGuards(unittest.TestCase):
                     verify_outcomes(groups, 123)
 
     def test_native_decision_and_owner_cannot_be_substituted(self):
+        for identity, position in (("mtp-123-2", 0), ("mtp-123-3", 1), ("mtp-123-4", 3)):
+            for value in (None, "", "unreviewed native details"):
+                groups = example_groups()
+                groups[identity][position]["reason"] = value
+                with self.assertRaises(NativeLaneError):
+                    verify_outcomes(groups, 123)
         groups = example_groups()
         groups["mtp-123-2"][0]["rule_id"] = "992000"
         with self.assertRaises(NativeLaneError):

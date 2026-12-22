@@ -190,3 +190,59 @@ projection. Eight focused guards reject malformed metadata, substituted rules,
 missing Safe evidence, transaction loss/duplication, changed resolved packages,
 modified build inputs and modified final artifacts. The default inventory and
 MRTS remain unchanged; this profile does not promote the full forwardAuth host.
+
+
+## Actual forwardAuth product service
+
+The explicit profile `traefik-rust-forwardauth-service-peer` selects the actual
+Parent `traefik_forwardauth_service` executable instead of the default bounded
+library fixture. It reuses the unchanged Go compatibility bridge and all source,
+projection, lock, artifact, native-rule, private-provenance and Safe validators.
+It is a product-service component check, with an httptest outer writer; it does
+not qualify a real Traefik host, WASM replacement, multicore or physical late action.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-forwardauth-service-peer \
+  "$PYTHON" -P -m connector_native_tests.traefik_mtp1 --service \
+  --socket-parent "$PRIVATE_SOCKET_PARENT"
+```
+
+The byte-identical external product projection builds the actual Cargo binary,
+then performs a locked build against the Parent package identities. Its live
+process maps must match the selected executable and libModSecurity. The actual
+config CLI precedes startup; readiness is observed without consuming a request.
+Four unchanged Go cases require4 authorization replies,2 MRC1 sessions,13 whole
+frame/results,16 Common events and4 normal P5 cleanups. The service must drain
+its finite quota normally, remove endpoints and exit; opaque capabilities are
+never written into receipts or diagnostics.
+
+`traefik_service_lifecycle.py` adds two independent real product invocations,
+each with a fresh same-launcher preflight and live executable/SDK maps. A single
+HTTP slot plus a one-request quota must return408 for incomplete headers and
+never process a queued second peer; no native transaction starts. A second case
+uses actual MTP1 admission/query and MRC1v3 CLAIM, then sends SIGTERM while the
+original response lease waits for input. Signal grace overrides quota draining;
+the native owner records one local connector failure and P5 cleanup, with no
+invented client/upstream disconnect. Its four Common events retain exact owner,
+private identities, order and hash checks. All native/socket/process state must
+be gone before runtime projection removal. Failed nested diagnostics survive.
+
+Stable432 and actual Rust1.90 product run437 passed these cases. Complete MSRV
+workspace434 passed640 unique tests plus2 doctests. Ten focused guards433 passed;
+the additional forced-event JSON is explicitly synthetic, with normalized owner/
+timestamp, and is only validator test input. The original component mode also
+passed435. No Go production/reference changes, default selection, Parent gitlink/
+pins or MRTS changes. Full Parent migration and startup/config/host/protocol/
+fault/fuzz/mutation/load/CPU-worker qualification remain separately required.
+
+
+Native outcome validation also requires the retained fixed public intervention
+explanation in P1/P2/P4. Missing, empty or substituted values are rejected by
+existing guard methods; this requires the paired Parent NativeOps correction.
+462 passes51 focused guards;463 actualMSRV product/lifecycle and464 legacy mode
+pass.461 regenerates the source identity only:9285 definitions,100 defaults.
+446 complete local lint reached the report reader but rejected a task-selected
+external report-input root.458 corrected this read-only selector to existing
+Framework reports and passed all8 remaining unchanged recipe commands, including
+documentation. Build/cache/runtime data remain external. This is prefix plus
+corrected remainder; a fresh complete current-head CI is still required.

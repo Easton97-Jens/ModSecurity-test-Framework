@@ -251,3 +251,62 @@ Berechtigungen und Ereigniskontext bleiben gleich. Exact-Head-CI und frischer
 veröffentlichter Paar-Receipt folgen der getrennten Lieferung.
 
 Finale Prüfungen382 Dokumentation,383 generiertes Archiv,384 Rust-/Go-Formatierung und387 Python-/Workflow-Pin-/Berechtigungsverträge bestanden.385 war durch lokal fehlendes PyYAML blockiert; unveränderter geprüfter Installer386 verifizierte kanonische Quell-/Buildtool-Hashes und installierte reines Python6.0.3 ausschließlich in der vorhandenen Framework-venv. Keine Quellpins oder Systempakete geändert.
+
+
+**Echter ForwardAuth-Produktdienst**
+
+Das ausdrückliche Profil `traefik-rust-forwardauth-service-peer` wählt das echte
+Parent-Programm `traefik_forwardauth_service` anstelle der begrenzten Bibliotheks-
+Fixture. Unveränderte Go-Kompatibilitätsbrücke und alle Quellen-/Projektions-/
+Lock-/Artefakt-/Native-Regel-/privaten Provenienz-/Safe-Prüfer bleiben erhalten.
+Dies ist eine Produktdienst-Komponentenprüfung mit äußerem httptest-Writer; sie
+qualifiziert keinen echten Traefik-Host, WASM-Ersatz, Mehrkern oder physische späte Aktion.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-forwardauth-service-peer \
+  "$PYTHON" -P -m connector_native_tests.traefik_mtp1 --service \
+  --socket-parent "$PRIVATE_SOCKET_PARENT"
+```
+
+Die byteidentische externe Produktprojektion baut die echte Cargo-Binärdatei,
+danach per Locked-Build gegen Parent-Paketidentitäten. Live-Prozess-Mappings
+müssen ausgewähltem Programm und libModSecurity entsprechen. Echte Config-CLI
+geht dem Start voraus; Bereitschaft wird ohne verbrauchten Request beobachtet.
+Vier unveränderte Go-Fälle verlangen4 Autorisierungsantworten,2 MRC1-Sitzungen,
+13 vollständige Frame/Results,16 Common-Events und4 normale P5-Cleanups. Der
+Dienst muss endliches Kontingent normal drainieren, Endpunkte entfernen und
+enden; opake Capabilities erscheinen nie in Receipts oder Diagnostik.
+
+`traefik_service_lifecycle.py` ergänzt zwei unabhängige echte Produktaufrufe,
+jeweils mit frischem Preflight im selben Launcher und Live-Programm-/SDK-Mappings.
+Ein HTTP-Slot und Ein-Request-Kontingent müssen408 für unvollständige Header
+liefern und einen zweiten wartenden Peer nie bearbeiten; keine native Transaktion
+beginnt. Ein weiterer Fall nutzt echte MTP1-Annahme/-Abfrage und MRC1v3-CLAIM,
+danach SIGTERM während die Original-Response-Lease auf Eingabe wartet. Signal-
+Grace übersteuert Kontingentdrain; nativer Besitzer dokumentiert genau einen
+lokalen Connectorfehler und P5-Cleanup ohne erfundene Client-/Upstream-Trennung.
+Vier Common-Events behalten exakte Besitzer-/private Kennungen, Folge und Hash-
+Prüfungen. Nativer Zustand, Sockets und Prozesse müssen vor Projektionsabbau
+beendet sein. Auch verschachtelte Fehlerdiagnostik bleibt erhalten.
+
+Stable432 und echter Rust1.90-Produktlauf437 bestanden diese Fälle. Vollständiger
+MSRV-Workspace434 bestand640 eindeutige Tests plus2 Doctests. Zehn gezielte
+Guards433 bestanden; zusätzliche Forced-Event-JSON ist ausdrücklich synthetisch,
+mit normalisiertem Besitzer/Zeitstempel und nur Validator-Testeingabe. Alter
+Komponentenmodus bestand435. Keine Go-Produktions-/Referenzänderungen, Standard-
+auswahl-, Parent-Gitlink-/Pin- oder MRTS-Änderung. Volle Parent-Migration und
+Startup-/Config-/Host-/Protokoll-/Fehler-/Fuzz-/Mutations-/Last-/CPU-Worker-
+Qualifikation bleiben gesonderte Pflicht.
+
+
+Native Ergebnisvalidierung verlangt außerdem die feste öffentliche
+Interventionsbegründung der Referenz in P1/P2/P4. Fehlende, leere oder ersetzte
+Werte werden durch bestehende Guard-Methoden abgewiesen; gepaarte Parent-
+NativeOps-Korrektur ist erforderlich.462 besteht51 gezielte Guards;463 echtes
+MSRV-Produkt/Lifecycle und464 bisheriger Modus bestehen.461 erneuert nur die
+Quellidentität:9285 Definitionen,100 Standardfälle.446 volle lokale Lint-Rezeptur
+erreichte den Berichtsleser, der den externen Berichtseingabepfad des Tasks
+zurückwies.458 korrigierte diesen nur lesenden Selektor auf bestehende Framework-
+Berichte und bestand alle8 verbleibenden unveränderten Rezeptbefehle inklusive
+Dokumentation. Build-/Cache-/Laufdaten bleiben extern. Dies ist Präfix plus
+korrigierter Rest; frische vollständige CI des aktuellen Commits bleibt Pflicht.
