@@ -89,6 +89,10 @@ Inventory bindings and archive were refreshed by their existing generators
 source membership and the default 100-case selection are unchanged; only three
 existing source digest slots changed. These generator results are not test PASS.
 
+The full Framework make check-documentation passed after the portable-path
+repair, exit 0 (183); this includes links, bilingual documentation, path
+references, Change Records and coverage-summary freshness.
+
 ## Security impact
 
 No new command execution during discovery. Existing checkout/revision, output,
@@ -104,12 +108,20 @@ this Framework package makes no host-runtime or connector-promotion claim.
 
 ## Checks not run
 
-Full Framework QA and current-head CI are not yet qualified. Framework push lint
-at the first checkpoint failed inventory binding validation before lint ran;
-test-common passed for that earlier commit. Inventory check mode passed (178). Archive check initially detected a stale
+Full Framework QA is not yet qualified. At commit
+`dea620e7fa3963332a2ada62262b227f41af9a56`, push test-common and the
+five-connectors-with-crs-no-mrts contract passed. Push lint reached documentation
+validation after successful inventory/archive checks and failed because the
+inherited 20261203-02 change-record pair contained local developer paths.
+Those historical command paths now use portable variables in both languages;
+the recorded revisions and outcomes are preserved.
+
+Inventory check mode passed (178). Archive check initially detected a stale
 inventory digest (179); serialized regeneration and check passed (180/181).
 Framework Change Record, bilingual variable references and link checks passed
-(182). Current-head CI and full Framework QA remain separate qualifications.
+(182). The earlier first-checkpoint lint failure was inventory binding drift.
+A passing prior stage is not qualification of the complete lint job or a later
+commit. Current-head CI remains a separate qualification.
 
 ## Limitations and residual risk
 
@@ -121,6 +133,7 @@ Framework branch still requires target-branch reconciliation before integration.
 ## Final diff and review status
 
 The first checkpoint is secured in Framework Draft PR #307 targeting rust.
-This follow-up is prepared on the same task branch for normal non-forcing
-delivery. Parent Draft PR #580 is separate; its Framework gitlink is unchanged.
+The SDK/receipt follow-up is committed as
+`dea620e7fa3963332a2ada62262b227f41af9a56` on the same task branch.
+The documentation repair is a further normal, non-forcing checkpoint. Parent Draft PR #580 is separate; its Framework gitlink is unchanged.
 No merge or production acceptance is authorized.

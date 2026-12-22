@@ -93,6 +93,10 @@ Selektoren, Fallidentitäten, Quellmitgliedschaft und Standardauswahl mit 100
 Fällen; nur drei bestehende Quelldigest-Slots änderten sich. Diese
 Generatorergebnisse sind kein Test-PASS.
 
+Die vollständige Framework-Prüfung make check-documentation bestand nach
+der portablen Pfadkorrektur mit Exit 0 (183): Links, Zweisprachigkeit,
+Pfadreferenzen, Change Records und Coverage-Summary-Aktualität.
+
 ## Sicherheitsauswirkung
 
 Keine neue Kommandoausführung bei Discovery. Bestehende Checkout-/Revisions-,
@@ -110,13 +114,21 @@ Nachweis noch Connector-Hochstufung.
 
 ## Nicht ausgeführte Prüfungen
 
-Vollständige Framework-QA und CI für den aktuellen Commit sind noch nicht
-qualifiziert. Framework-Push-Lint am ersten Zwischenstand scheiterte vor dem
-Lint-Lauf an Inventarbindungen; test-common bestand für jenen älteren Commit.
-Inventar-Check-Modus bestand (178). Archivprüfung erkannte zunächst einen alten
-Inventardigest (179); serielle Regeneration und Prüfung bestanden (180/181).
-Framework-Change-Record-, zweisprachige Variablen- und Linkprüfungen bestanden
-(182). Aktuelle CI und vollständige Framework-QA bleiben eigene Qualifikationen.
+Die vollständige Framework-QA ist noch nicht qualifiziert. Auf Commit
+`dea620e7fa3963332a2ada62262b227f41af9a56` bestanden Push-test-common und
+der five-connectors-with-crs-no-mrts-Vertrag. Push-lint erreichte nach bestandenen
+Inventar-/Archivprüfungen die Dokumentationsprüfung. Diese scheiterte an lokalen
+Entwicklerpfaden im geerbten Change-Record-Paar 20261203-02. Die historischen
+Befehle verwenden jetzt in beiden Sprachen portable Pfadvariablen; dokumentierte
+Revisionen und Ergebnisse bleiben erhalten.
+
+Inventar-Checkmodus bestand (178). Der Archivcheck erkannte zunächst einen
+veralteten Inventardigest (179); serielle Regenerierung und Prüfung bestanden
+(180/181). Framework-Change-Record, zweisprachige Variablenreferenzen und Links
+bestanden (182). Der frühere erste Lint-Zwischenstand scheiterte an veralteten
+Inventarbindungen. Eine bestandene Vorstufe qualifiziert weder den vollständigen
+Lint-Job noch einen späteren Commit. CI für den aktuellen Head bleibt eine
+eigenständige Prüfung.
 
 ## Einschränkungen und Restrisiko
 
@@ -128,6 +140,8 @@ Der Framework-Branch benötigt vor Integration weiter den Zielbranch-Abgleich.
 ## Finaler Diff- und Review-Status
 
 Der erste Zwischenstand ist in Framework-Draft-PR #307 mit Ziel rust gesichert.
-Diese Fortsetzung ist auf demselben Taskbranch für normale Lieferung ohne
-Force-Push vorbereitet. Parent-Draft-PR #580 bleibt getrennt; dessen
-Framework-Gitlink ist unverändert. Kein Merge oder Produktionsabnahme autorisiert.
+Das SDK-/Receipt-Paket ist als
+`dea620e7fa3963332a2ada62262b227f41af9a56` auf demselben Task-Branch committed.
+Die Dokumentationskorrektur ist ein weiterer regulärer Zwischenstand ohne
+Force-Push. Parent-Draft-PR #580 bleibt getrennt; sein Framework-Gitlink ist
+unverändert. Kein Merge und keine Produktionsabnahme sind autorisiert.
