@@ -245,7 +245,12 @@ class ConnectorActionPinsTests(unittest.TestCase):
                 "5235c2906c0d05eff4e67e85b5f1022b96b1ef12227eb6fc98176e824a7ab18c",
             ),
         }
-        reviewed[".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml"] = ("e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e", "a56c86280cc5d8c51864356028cb28d5a34e57a63f4ff7941b0c158cf40bfed7")
+        reviewed[
+            ".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml"
+        ] = (
+            "e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e",
+            "a56c86280cc5d8c51864356028cb28d5a34e57a63f4ff7941b0c158cf40bfed7",
+        )
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))
         lock = PINS["load_lock"](ROOT)

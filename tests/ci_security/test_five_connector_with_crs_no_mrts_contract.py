@@ -831,20 +831,6 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
                 ("audit",),
             ),
             (
-                "envoy",
-                "envoy-ext-proc-service",
-                "ext_proc",
-                "ci/runtime/run-envoy-smoke.sh",
-                ("event",),
-            ),
-            (
-                "traefik",
-                "traefik-native-middleware",
-                "native-traefik-middleware",
-                "ci/runtime/run-traefik-smoke.sh",
-                ("event",),
-            ),
-            (
                 "lighttpd",
                 "lighttpd-patched-native-module",
                 "patched-native-lighttpd",
@@ -1150,6 +1136,13 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
             event = self._event(root, "haproxy", source_commit, source_sha256)
             with self._patch_contract(source_commit, source_sha256):
                 contract._validate_event_schema(event)
+                for retired in ("envoy", "traefik"):
+                    with self.subTest(retired=retired):
+                        self.assertNotIn(retired, contract.ADAPTERS)
+                        candidate = copy.deepcopy(event)
+                        candidate["connector"] = retired
+                        with self.assertRaises(contract.ContractError):
+                            contract._validate_event_schema(candidate)
                 for adapter_id, integration_mode in (
                     (contract.HAPROXY_NATIVE_HTX_ADAPTER_ID, "native-htx-filter"),
                     (contract.HAPROXY_SPOE_SPOP_ADAPTER_ID, "native-htx-filter"),
@@ -1168,8 +1161,6 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
 
                 self._write_event(root, "haproxy", source_commit, source_sha256)
                 self._write_event(root, "apache", source_commit, source_sha256)
-                self._write_event(root, "envoy", source_commit, source_sha256)
-                self._write_event(root, "traefik", source_commit, source_sha256)
                 self._write_event(root, "lighttpd", source_commit, source_sha256)
                 aggregate = self._validate_all(
                     root, fixture, source_root, source_commit, source_sha256
@@ -1250,8 +1241,6 @@ class FiveConnectorWithCrsNoMrtsContractTest(unittest.TestCase):
                 self._single_validation_error(mutate)
         for connector, incompatible_mode in {
             "haproxy": "native-htx-filter",
-            "envoy": "ext_authz",
-            "traefik": "forwardAuth",
             "lighttpd": "sidecar_proxy",
         }.items():
             with self.subTest(connector=connector, incompatible_mode=incompatible_mode):

@@ -36,7 +36,9 @@ Runtime-/Provisionierungsregister; No-CRS-Collector und Schemas; Paketkatalog; a
 
 ## Befehle und Ergebnisse
 
-151 gezielte Tests für Runtime-Komponenten, Provenienz, Action-Authority, H2-Registry, öffentliche API und Wartung bestanden. Zuvor bestanden 106 Tests für native Metadaten/Profile/Beobachtungen und 102 Tests für Synchronisierer/Kandidaten/Handoff. Alle 33 ausgewählten Python-Kernausführungen bestanden nach kanonischer Inventarzulassung. Drei Common-C-Tests bestanden jeweils normal und mit ASan+UBSan gegen libModSecurity 3.0.19; der Parser bestand jeweils 31 Fälle. Aktueller Vertragskatalog und exakte Quellbindungswartung bestanden. Die Importbereinigung erhält den vollständigen Nicht-Import-AST. Ruff F401/F821/F822/F823/F841 bestand; der breitere Lintvergleich fand 18 bestehende Stilhinweise und keinen neu eingeführten Hinweis.
+151 gezielte Tests für Runtime-Komponenten, Provenienz, Action-Authority, H2-Registry, öffentliche API und Wartung bestanden. Zuvor bestanden 106 Tests für native Metadaten/Profile/Beobachtungen und 102 Tests für Synchronisierer/Kandidaten/Handoff. Alle 33 ausgewählten Python-Kernausführungen bestanden nach kanonischer Inventarzulassung. Drei Common-C-Tests bestanden jeweils normal und mit ASan+UBSan gegen libModSecurity 3.0.19; der Parser bestand jeweils 31 Fälle. Aktueller Vertragskatalog und exakte Quellbindungswartung bestanden. Die Importbereinigung erhält den vollständigen Nicht-Import-AST. Ruff F401/F821/F822/F823/F841 bestand; der breitere Lintvergleich fand keinen neu eingeführten Hinweis.
+
+Die vollständige Framework-CI-Security-Testsammlung bestand mit 468 Tests. Weitere zehn TLS-/native Konfigurationsprüfungen und 51 Prüfungen für gemeinsame native Runtime-Sicherheit, Handoff und Beispiele bestanden. Die alten Beispielannahmen wurden auf die aktuelle Vier-Routen-Auswahl umgestellt. Der gemeinsame Smoke-Helfer enthält keine Envoy-/Traefik-Startfunktionen mehr. Die Abdeckungsübersicht erhält über ihre native Stempel-API sichtbar den Status veraltet; historische Zahlen werden nicht als neue Ergebnisse ausgegeben.
 
 ## Sicherheitsauswirkung
 

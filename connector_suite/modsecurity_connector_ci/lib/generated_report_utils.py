@@ -276,7 +276,7 @@ GENERATED_REPORTS: dict[str, GeneratedReport] = {
         severity="informational",
         data_origin="repository",
         data_kind="capability-catalog",
-        inputs=tuple(f"connectors/{name}/capabilities.json" for name in ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")),
+        inputs=tuple(f"connectors/{name}/capabilities.json" for name in ("apache", "nginx", "haproxy", "lighttpd")),
         requires_runtime=False,
         requires_full_matrix=False,
     ),

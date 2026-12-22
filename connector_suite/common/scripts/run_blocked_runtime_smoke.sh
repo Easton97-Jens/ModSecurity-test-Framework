@@ -103,7 +103,7 @@ if [ "$decision_backend" = "libmodsecurity" ]; then
 fi
 
 case "$CONNECTOR_NAME" in
-    envoy|traefik|lighttpd)
+    lighttpd)
         runner="$TEST_ROOT/connector_suite/common/scripts/run_local_runtime_smoke.py"
         [ -f "$runner" ] || connector_skip_missing_dependency \
             "$CONNECTOR_NAME" \
@@ -118,18 +118,6 @@ case "$CONNECTOR_NAME" in
         evidence_root=$(resolve_evidence_root "$CONNECTOR_NAME")
         log_dir=$(resolve_log_root "$CONNECTOR_NAME" "$evidence_root")
         case "$CONNECTOR_NAME" in
-            envoy)
-                config_root="${ENVOY_CONFIG_ROOT:-$evidence_root/config}"
-                smoke_port="${ENVOY_SMOKE_PORT:-0}"
-                upstream_port="${ENVOY_UPSTREAM_PORT:-0}"
-                authz_port="${ENVOY_AUTHZ_PORT:-0}"
-                ;;
-            traefik)
-                config_root="${TRAEFIK_CONFIG_ROOT:-$evidence_root/config}"
-                smoke_port="${TRAEFIK_SMOKE_PORT:-0}"
-                upstream_port="${TRAEFIK_UPSTREAM_PORT:-0}"
-                authz_port="${TRAEFIK_AUTHZ_PORT:-0}"
-                ;;
             lighttpd)
                 config_root="${LIGHTTPD_CONFIG_ROOT:-$evidence_root/config}"
                 smoke_port="${LIGHTTPD_SMOKE_PORT:-0}"

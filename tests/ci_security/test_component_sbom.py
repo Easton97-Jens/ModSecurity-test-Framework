@@ -32,12 +32,10 @@ class ComponentSbomTests(unittest.TestCase):
             {
                 ("nginx", "1.31.11"),
                 ("haproxy", "3.2.28"),
-                ("envoy", "1.40.2"),
-                ("traefik", "3.7.22"),
                 ("lighttpd", "1.4.85"),
             },
         )
-        self.assertEqual(len(actual), 9)
+        self.assertEqual(len(actual), 5)
         self.assertNotIn("hashes", actual[0])
         self.assertEqual(
             actual[0]["externalReferences"][0]["hashes"][0]["content"],

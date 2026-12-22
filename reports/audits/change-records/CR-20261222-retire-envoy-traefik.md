@@ -36,7 +36,9 @@ Runtime/provisioning registries; No-CRS collectors and schemas; package catalog;
 
 ## Commands and results
 
-151 focused runtime-component, provenance, action-authority, H2 registry, public API and maintenance tests passed. 106 native metadata/profile/observation tests and 102 synchronizer/candidate/handoff tests passed in earlier focused runs. All 33 selected core Python executions passed through canonical inventory admission. Three Common C tests each passed plain and ASan+UBSan modes against libModSecurity 3.0.19; parser: 31 cases passed in each mode. Current contract catalog generation/check and exact source-binding maintenance passed. Import cleanup preserves the complete non-import AST. Ruff F401/F821/F822/F823/F841 passed; the broader lint comparison found 18 existing style diagnostics and no newly introduced diagnostic.
+151 focused runtime-component, provenance, action-authority, H2 registry, public API and maintenance tests passed. 106 native metadata/profile/observation tests and 102 synchronizer/candidate/handoff tests passed in earlier focused runs. All 33 selected core Python executions passed through canonical inventory admission. Three Common C tests each passed plain and ASan+UBSan modes against libModSecurity 3.0.19; parser: 31 cases passed in each mode. Current contract catalog generation/check and exact source-binding maintenance passed. Import cleanup preserves the complete non-import AST. Ruff F401/F821/F822/F823/F841 passed; the broader lint comparison found no newly introduced diagnostic.
+
+The complete Framework CI-security discovery passed 468 tests. Ten additional TLS/native configuration tests and 51 shared native runtime-security, handoff and example tests passed. Obsolete example assumptions now follow the current four-route selection. The shared smoke helper has no Envoy/Traefik launch functions. The coverage summary is visibly marked stale through its native stamp API; historical counts are not presented as fresh results.
 
 ## Security impact
 

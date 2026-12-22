@@ -394,7 +394,9 @@ def validate_runtime_output_paths(args: argparse.Namespace) -> RuntimeOutputPath
 def require_runtime_binary(args: argparse.Namespace) -> Path:
     """Validate the fixed connector executable before it reaches a process call."""
 
-    expected_names = {"envoy": "envoy", "traefik": "traefik", "lighttpd": "lighttpd"}
+    expected_names = {"lighttpd": "lighttpd"}
+    if args.connector not in expected_names:
+        raise SmokeBlocked("unsupported connector for local runtime smoke", [RUNTIME_PATH_DEPENDENCY])
     candidate = Path(namespace_value(args, "resolved_runtime_binary"))
     if not candidate.is_absolute():
         raise SmokeBlocked("runtime binary must be an absolute path", [RUNTIME_PATH_DEPENDENCY])
@@ -1624,120 +1626,6 @@ def build_modsecurity_evaluator(
     return output, env
 
 
-def envoy_config(listen_port: int, admin_port: int, upstream_port: int, auth_port: int) -> str:
-    return f"""static_resources:
-  listeners:
-  - name: listener_0
-    address:
-      socket_address:
-        address: 127.0.0.1
-        port_value: {listen_port}
-    filter_chains:
-    - filters:
-      - name: envoy.filters.network.http_connection_manager
-        typed_config:
-          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
-          stat_prefix: ingress_http
-          route_config:
-            name: local_route
-            virtual_hosts:
-            - name: local_service
-              domains: ["*"]
-              routes:
-              - match:
-                  prefix: "/"
-                route:
-                  cluster: upstream_service
-          http_filters:
-          - name: envoy.filters.http.ext_authz
-            typed_config:
-              "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
-              http_service:
-                server_uri:
-                  uri: http://127.0.0.1:{auth_port}
-                  cluster: ext_authz
-                  timeout: 0.5s
-                path_prefix: /auth
-                authorization_request:
-                  allowed_headers:
-                    patterns:
-                    - exact: content-length
-                    - exact: content-type
-                    - exact: x-msconnector-block
-                    - exact: x-modsec-smoke
-              with_request_body:
-                max_request_bytes: 4096
-                allow_partial_message: false
-          - name: envoy.filters.http.router
-            typed_config:
-              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
-  clusters:
-  - name: upstream_service
-    connect_timeout: 0.25s
-    type: STRICT_DNS
-    lb_policy: ROUND_ROBIN
-    load_assignment:
-      cluster_name: upstream_service
-      endpoints:
-      - lb_endpoints:
-        - endpoint:
-            address:
-              socket_address:
-                address: 127.0.0.1
-                port_value: {upstream_port}
-  - name: ext_authz
-    connect_timeout: 0.25s
-    type: STRICT_DNS
-    lb_policy: ROUND_ROBIN
-    load_assignment:
-      cluster_name: ext_authz
-      endpoints:
-      - lb_endpoints:
-        - endpoint:
-            address:
-              socket_address:
-                address: 127.0.0.1
-                port_value: {auth_port}
-admin:
-  access_log_path: /dev/null
-  address:
-    socket_address:
-      address: 127.0.0.1
-      port_value: {admin_port}
-"""
-
-
-def traefik_dynamic_config(upstream_port: int, auth_port: int) -> str:
-    return f"""http:
-  routers:
-    msconnector:
-      entryPoints:
-      - web
-      rule: PathPrefix(`/`)
-      middlewares:
-      - msconnector-auth
-      service: upstream
-  middlewares:
-    msconnector-auth:
-      forwardAuth:
-        address: http://127.0.0.1:{auth_port}/auth
-        trustForwardHeader: true
-        authRequestHeaders:
-        - Content-Length
-        - Content-Type
-        - X-Msconnector-Block
-        - X-Modsec-Smoke
-        forwardBody: true
-        maxBodySize: 4096
-        preserveRequestMethod: true
-  services:
-    upstream:
-      loadBalancer:
-        servers:
-        - url: http://127.0.0.1:{upstream_port}
-"""
-
-
 def lighttpd_escape(value: Path | str) -> str:
     return str(value).replace("\\", "\\\\").replace('"', '\\"')
 
@@ -1758,38 +1646,6 @@ server.upload-dirs = ( "{lighttpd_escape(upload_root)}" )
 index-file.names = ( "index.txt" )
 mimetype.assign = ( ".txt" => "text/plain" )
 """
-
-
-def build_proxy_command(connector: str, binary: Path, work_dir: Path, listen_port: int, upstream_port: int, auth_port: int) -> list[str]:
-    if connector == "envoy":
-        admin_port = free_port()
-        config_path = work_dir / "envoy.yaml"
-        config_path.write_text(envoy_config(listen_port, admin_port, upstream_port, auth_port), encoding="utf-8")
-        return [
-            str(binary),
-            "-c",
-            str(config_path),
-            "--base-id",
-            str((listen_port + admin_port) % 100000),
-            "--disable-hot-restart",
-            "--log-level",
-            "error",
-        ]
-
-    if connector == "traefik":
-        dynamic_path = work_dir / "traefik-dynamic.yml"
-        dynamic_path.write_text(traefik_dynamic_config(upstream_port, auth_port), encoding="utf-8")
-        return [
-            str(binary),
-            "--entryPoints.web.address=127.0.0.1:%d" % listen_port,
-            "--providers.file.filename=%s" % dynamic_path,
-            "--providers.file.watch=false",
-            "--api=false",
-            "--log.level=ERROR",
-            "--global.sendAnonymousUsage=false",
-        ]
-
-    raise ValueError(f"unsupported connector for local runtime smoke: {connector}")
 
 
 def smoke_writer_values(args: argparse.Namespace, result: SmokeResult) -> SmokeWriterValues:
@@ -2404,8 +2260,6 @@ def prepare_decision_backend(
     if args.decision_backend != "libmodsecurity":
         return SimpleDecisionBackend()
     set_modsecurity_smoke_inputs(args, runtime_paths.log_dir)
-    if decision_log_path is not None and decision_log_path.exists() and args.connector != "lighttpd":
-        decision_log_path.unlink()
     helper, helper_env = build_modsecurity_evaluator(args, runtime_paths)
     return ModSecurityDecisionBackend(
         helper,
@@ -2436,68 +2290,6 @@ def proxy_probe_request(args: argparse.Namespace) -> tuple[dict[str, str], str, 
     if args.decision_backend == "libmodsecurity":
         return {"X-Modsec-Smoke": "block"}, DEFAULT_BLOCKED_PATH, "GET", None, False
     return {"X-Msconnector-Block": "1"}, DEFAULT_BLOCKED_PATH, "GET", None, False
-
-
-def run_proxy_probes(
-    args: argparse.Namespace,
-    artifacts: ProxyArtifacts,
-    binary: Path,
-    decision_backend: SimpleDecisionBackend | ModSecurityDecisionBackend,
-    upstream_port: int,
-    auth_port: int,
-    listen_port: int,
-) -> tuple[
-    subprocess.Popen[object],
-    http.server.ThreadingHTTPServer,
-    http.server.ThreadingHTTPServer,
-    ProxyProbe,
-]:
-    artifacts.work_dir.mkdir(parents=True, exist_ok=True)
-    artifacts.log_dir.mkdir(parents=True, exist_ok=True)
-    headers, blocked_path, blocked_method, blocked_body, request_body_enabled = proxy_probe_request(args)
-    if request_body_enabled and artifacts.request_transcript_path.exists():
-        artifacts.request_transcript_path.unlink()
-    process: subprocess.Popen[object] | None = None
-    upstream_server: http.server.ThreadingHTTPServer | None = None
-    auth_server: http.server.ThreadingHTTPServer | None = None
-    try:
-        upstream_server = start_http_server(UpstreamHandler, upstream_port)
-        auth_server = start_http_server(
-            make_decision_handler(
-                decision_backend, artifacts.request_transcript_path if request_body_enabled else None
-            ),
-            auth_port,
-        )
-        command = build_proxy_command(
-            args.connector, binary, artifacts.work_dir, listen_port, upstream_port, auth_port
-        )
-        (artifacts.work_dir / "proxy-command.txt").write_text(
-            " ".join(command) + "\n", encoding="utf-8"
-        )
-        with artifacts.stdout_path.open("wb") as stdout, artifacts.stderr_path.open("wb") as stderr:
-            process = subprocess.Popen(command, stdout=stdout, stderr=stderr)
-            allowed_url = local_smoke_url(listen_port, DEFAULT_ALLOWED_PATH)
-            wait_for_proxy(allowed_url, process, time.monotonic() + 12)
-            if request_body_enabled:
-                allowed_status = http_status(
-                    allowed_url, request_body_headers(), method="POST", data=REQUEST_BODY_ALLOW_BODY
-                )
-            else:
-                allowed_status = http_status(allowed_url)
-            blocked_status = http_status(
-                local_smoke_url(listen_port, blocked_path),
-                headers,
-                method=blocked_method,
-                data=blocked_body,
-            )
-        if process is None or upstream_server is None or auth_server is None:
-            raise RuntimeError("proxy smoke startup did not return all local resources")
-        return process, upstream_server, auth_server, ProxyProbe(allowed_status, blocked_status)
-    except Exception:
-        stop_process(process)
-        stop_server(upstream_server)
-        stop_server(auth_server)
-        raise
 
 
 def proxy_evidence(args: argparse.Namespace, decision_backend: object, probe: ProxyProbe) -> BackendEvidence:
@@ -2587,60 +2379,10 @@ def stop_server(server: http.server.ThreadingHTTPServer | None) -> None:
         server.server_close()
 
 
-def run_proxy_smoke(
-    args: argparse.Namespace,
-    runtime_paths: RuntimeOutputPaths,
-    binary: Path,
-    decision_backend: SimpleDecisionBackend | ModSecurityDecisionBackend,
-    decision_log_path: Path | None,
-) -> int:
-    artifacts = proxy_artifacts(args, runtime_paths)
-    process: subprocess.Popen[object] | None = None
-    upstream_server: http.server.ThreadingHTTPServer | None = None
-    auth_server: http.server.ThreadingHTTPServer | None = None
-    probe: ProxyProbe | None = None
-    try:
-        process, upstream_server, auth_server, probe = run_proxy_probes(
-            args,
-            artifacts,
-            binary,
-            decision_backend,
-            selected_loopback_port(args.upstream_port),
-            selected_loopback_port(args.authz_port),
-            selected_loopback_port(args.listen_port),
-        )
-        return proxy_outcome(
-            args,
-            decision_backend,
-            decision_log_path,
-            artifacts,
-            probe,
-            proxy_evidence(args, decision_backend, probe),
-        )
-    except Exception as exc:  # noqa: BLE001 - runtime startup failures become blocked evidence.
-        context = proxy_result_context(args, decision_log_path, artifacts.request_transcript_path)
-        write_result(
-            args,
-            smoke_result(
-                "BLOCKED",
-                77,
-                False,
-                probe.allowed_status if probe else None,
-                probe.blocked_status if probe else None,
-                collect_backend_evidence(decision_backend),
-                skipped_reason=f"{args.connector} local runtime smoke could not be completed: {exc}",
-                missing=(args.runtime_binary_name,),
-                context=context,
-            ),
-        )
-        return 77
-    finally:
-        stop_process(process)
-        stop_server(upstream_server)
-        stop_server(auth_server)
-
-
 def run_smoke(args: argparse.Namespace) -> int:
+    if args.connector != "lighttpd":
+        print("unsupported connector for local runtime smoke", file=sys.stderr)
+        return 2
     try:
         runtime_output_paths = validate_runtime_output_paths(args)
     except SmokeBlocked as exc:
@@ -2716,18 +2458,14 @@ def run_smoke(args: argparse.Namespace) -> int:
         )
         return 77
 
-    if args.connector == "lighttpd":
-        return run_lighttpd_sidecar_smoke(
-            args, runtime_output_paths, binary, decision_backend, decision_log_path
-        )
-    return run_proxy_smoke(
+    return run_lighttpd_sidecar_smoke(
         args, runtime_output_paths, binary, decision_backend, decision_log_path
     )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--connector", required=True, choices=["envoy", "traefik", "lighttpd"])
+    parser.add_argument("--connector", required=True, choices=["lighttpd"])
     parser.add_argument("--integration-mode", required=True)
     parser.add_argument("--resolved-runtime-binary", required=True)
     parser.add_argument("--runtime-binary-env-var", required=True)
