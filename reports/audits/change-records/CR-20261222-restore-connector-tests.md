@@ -60,6 +60,9 @@ One correction belongs to PR #308: `test_compiler_guides.py` expected ModSecurit
 3.0.18, although the canonical pin is 3.0.19. A Connector branch that pins this
 revision has guides with 3.0.19, so its version handoff check failed.
 
+SonarQube Cloud reported one repeated literal in the restored example matrix check.
+It is now a constant; the check itself is unchanged.
+
 ## Changed files and tests
 
 - Restored: `connector_native_tests/`, `connector_suite/connector.mk`, connector and
@@ -77,7 +80,7 @@ revision has guides with 3.0.19, so its version handoff check failed.
 | `make` for 14 documentation, pin, lock, and workflow checks | 0 | All passed |
 | `unittest discover` for `makefile_contract`, `contract_api`, `ci_security` | 0 | 492 tests passed |
 | `unittest discover` for `no_crs` | 1 | 710 tests, 19 failing cases; the base revision reports the same 19 |
-| `unittest discover` for `security_regression` | 1 | 592 tests, 32 failing cases; the base revision reports the same 32 and one more |
+| `unittest discover` for `security_regression` | 1 | 593 tests, 33 failing cases; the base revision reports the same 33 and one more |
 | `run-active-tests.py --check`; groups for Envoy, Traefik, and lighttpd; four Go modules | 0 | All passed with libModSecurity 3.0.19 |
 | Seven native self-tests | 0 | All passed with the changed linker arguments and libModSecurity 3.0.19 |
 | 44 Connector check scripts | mixed | 37 pass, 4 fail, 3 blocked, as with `42f34b33`; both failures introduced by PR #306 are gone |
@@ -96,10 +99,7 @@ runtime was started, and no runtime evidence is claimed.
 ## Checks not run
 
 The host campaign behind `ON_DEMAND_TESTS=1` was not run, because it needs a
-separate authorization. One nested test,
-`test_publisher_focused_suite_accepts_real_and_synthetic_applied_tuples`, exceeded the
-local time limit on both revisions; this change does not touch the files it covers.
-The active group `workflow-fixtures` needs a digest-bound `zizmor` that is missing
+separate authorization. The active group `workflow-fixtures` needs a digest-bound `zizmor` that is missing
 locally; the base revision stops at the same point. The local Sonar secrets scan did not reach its host; the
 diff was reviewed for credentials by hand.
 
@@ -113,6 +113,6 @@ diff was reviewed for credentials by hand.
 ## Final diff and review status
 
 The tree was compared with `42f34b33`: apart from PR #308, only the linker
-correction, the ModSecurity version in `test_compiler_guides.py`, the digests, the
-archive, and the Change Records differ. The change is
+correction, the ModSecurity version in `test_compiler_guides.py`, one constant in the
+example matrix check, the digests, the archive, and the Change Records differ. The change is
 delivered as a draft pull request.

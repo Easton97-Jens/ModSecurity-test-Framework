@@ -64,6 +64,9 @@ Eine Korrektur gehört zu PR #308: `test_compiler_guides.py` erwartete ModSecuri
 3.0.18, obwohl der kanonische Pin 3.0.19 ist. Ein Connector-Branch mit dieser Revision
 hat Anleitungen mit 3.0.19, deshalb schlug seine Prüfung der Versionsübergabe fehl.
 
+SonarQube Cloud meldete ein wiederholtes Literal in der wiederhergestellten Prüfung der
+Beispielmatrix. Es ist jetzt eine Konstante; die Prüfung selbst ist unverändert.
+
 ## Geänderte Dateien und Tests
 
 - Wiederhergestellt: `connector_native_tests/`, `connector_suite/connector.mk`,
@@ -83,7 +86,7 @@ hat Anleitungen mit 3.0.19, deshalb schlug seine Prüfung der Versionsübergabe 
 | `make` für 14 Prüfungen von Dokumentation, Pins, Locks und Workflows | 0 | Alle bestanden |
 | `unittest discover` für `makefile_contract`, `contract_api`, `ci_security` | 0 | 492 Tests bestanden |
 | `unittest discover` für `no_crs` | 1 | 710 Tests, 19 fehlgeschlagene Fälle; die Basis-Revision meldet dieselben 19 |
-| `unittest discover` für `security_regression` | 1 | 592 Tests, 32 fehlgeschlagene Fälle; die Basis-Revision meldet dieselben 32 und einen weiteren |
+| `unittest discover` für `security_regression` | 1 | 593 Tests, 33 fehlgeschlagene Fälle; die Basis-Revision meldet dieselben 33 und einen weiteren |
 | `run-active-tests.py --check`; Gruppen für Envoy, Traefik und lighttpd; vier Go-Module | 0 | Alle bestanden mit libModSecurity 3.0.19 |
 | Sieben native Selbsttests | 0 | Alle bestanden mit den geänderten Linker-Argumenten und libModSecurity 3.0.19 |
 | 44 Connector-Prüfskripte | gemischt | 37 bestanden, 4 fehlgeschlagen, 3 blockiert, wie mit `42f34b33`; beide durch PR #306 entstandenen Fehler sind weg |
@@ -104,10 +107,7 @@ beansprucht.
 ## Nicht ausgeführte Prüfungen
 
 Die Host-Kampagne hinter `ON_DEMAND_TESTS=1` lief nicht, weil sie eine eigene
-Freigabe braucht. Ein verschachtelter Test,
-`test_publisher_focused_suite_accepts_real_and_synthetic_applied_tuples`, überschritt
-auf beiden Revisionen das lokale Zeitlimit; diese Änderung berührt die davon
-abgedeckten Dateien nicht. Die aktive Gruppe `workflow-fixtures` braucht ein
+Freigabe braucht. Die aktive Gruppe `workflow-fixtures` braucht ein
 prüfsummengebundenes `zizmor`, das lokal fehlt; die Basis-Revision stoppt an derselben
 Stelle. Der lokale Sonar-Secrets-Scan erreichte seinen Host nicht; der
 Diff wurde von Hand auf Zugangsdaten geprüft.
@@ -123,6 +123,6 @@ Diff wurde von Hand auf Zugangsdaten geprüft.
 ## Finaler Diff- und Review-Status
 
 Der Stand wurde mit `42f34b33` verglichen: Abgesehen von PR #308 unterscheiden sich
-nur die Linker-Korrektur, die ModSecurity-Version in `test_compiler_guides.py`, die
-Digests, das Archiv und die Change Records. Die Änderung
+nur die Linker-Korrektur, die ModSecurity-Version in `test_compiler_guides.py`, eine
+Konstante in der Prüfung der Beispielmatrix, die Digests, das Archiv und die Change Records. Die Änderung
 wird als Draft-Pull-Request geliefert.

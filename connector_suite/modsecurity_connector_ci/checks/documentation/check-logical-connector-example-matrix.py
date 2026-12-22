@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = connector_root()
 VARIANTS = ("off", "safe", "strict")
 PHASE4_MODE_TEMPLATE = "phase4_mode={variant}"
+REQUEST_BODY_MODE_BUFFERED = "request_body_mode=buffered"
 REQUEST_BODY_MODE_STREAMING = "request_body_mode=streaming"
 RESPONSE_BODY_MODE_STREAMING = "response_body_mode=streaming"
 RUNTIME_CONFIG = "msconnector-runtime.conf"
@@ -53,7 +54,7 @@ MATRIX = {
                            "response-companion-socket", "response-companion-uid", "response-companion-gid",
                           "phase4-mode {variant}")),
     "envoy-ext-authz": (_files("examples/envoy/ext-authz", ("envoy.yaml.in", RUNTIME_CONFIG)),
-                        ("ext_authz", "response_observer", "request_body_mode=buffered",
+                        ("ext_authz", "response_observer", REQUEST_BODY_MODE_BUFFERED,
                          RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
     "envoy-ext-proc": (_files("examples/envoy/ext-proc", ("envoy.yaml.in", "service.json", RUNTIME_CONFIG)),
                        # Request-body hold transition: the per-variant
@@ -65,7 +66,7 @@ MATRIX = {
                         PHASE4_MODE_TEMPLATE)),
     "traefik-forwardauth": (_files("examples/traefik/forwardauth", ("traefik-static.yaml", "traefik-dynamic.yaml", "traefik-engine-service.conf")),
                             ("forwardBody: true", "maxBodySize", "modsecurityResponseObserver", "socketPath",
-                             "request_body_mode=buffered", RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
+                             REQUEST_BODY_MODE_BUFFERED, RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
     "traefik-native-uds": (_files("examples/traefik/native-uds", ("traefik-static.yaml", "traefik-dynamic.yaml", "traefik-engine-service.conf")),
                            ("modsecurityNative", "engineMode: uds", REQUEST_BODY_MODE_STREAMING,
                             RESPONSE_BODY_MODE_STREAMING, PHASE4_MODE_TEMPLATE)),
@@ -126,8 +127,8 @@ def _envoy_request_body_mode_errors(root: Path) -> list[str]:
         if not template.is_file() or not runtime.is_file():
             continue
         text = template.read_text(encoding="utf-8", errors="replace") + "\n" + runtime.read_text(encoding="utf-8", errors="replace")
-        buffered = "request_body_mode: BUFFERED" in text and "request_body_mode=buffered" in text
-        streamed = "request_body_mode: STREAMED" in text and "request_body_mode=streaming" in text
+        buffered = "request_body_mode: BUFFERED" in text and REQUEST_BODY_MODE_BUFFERED in text
+        streamed = "request_body_mode: STREAMED" in text and REQUEST_BODY_MODE_STREAMING in text
         if buffered == streamed:
             errors.append(
                 f"envoy-ext-proc/{variant}: Envoy template and Common runtime config must state exactly one consistent request_body_mode"
