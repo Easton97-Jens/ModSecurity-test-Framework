@@ -151,6 +151,29 @@ class RustReceiptTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(receipts.RustReceiptError):
                 receipts.doctest_result(value, receipts.doctest_inventory(self.doc_listing()))
 
+    def test_rustdoc_compile_fail_and_should_panic_preserve_inventory_identity(self):
+        listing = receipts.doctest_inventory(self.doc_listing())
+        text = self.doc_run("ok", failed=0, ignored=0).replace("1 passed;", "2 passed;")
+        text = text.replace("(line 1) ...", "(line 1) - compile fail ...")
+        text = text.replace("(line 4) ...", "(line 4) - should panic ...")
+        result = receipts.doctest_result(text, listing)
+        self.assertEqual(result["counts"]["passed"], 2)
+        self.assertEqual([row["kind"] for row in result["tests"]], ["compile_fail", "should_panic"])
+        self.assertEqual([row["name"] for row in result["tests"]], listing["tests"])
+
+    def test_rustdoc_annotations_cannot_admit_foreign_duplicate_or_unknown_tests(self):
+        listing = receipts.doctest_inventory(self.doc_listing())
+        text = self.doc_run()
+        variants = (
+            text.replace("src/lib.rs - (line 1)", "foreign.rs - (line 1) - compile fail"),
+            text.replace("(line 1) ...", "(line 1) - unknown annotation ..."),
+            text.replace("test src/lib.rs - (line 4) ... ignored",
+                         "test src/lib.rs - (line 1) - compile fail ... ok"),
+        )
+        for value in variants:
+            with self.subTest(value=value), self.assertRaises(receipts.RustReceiptError):
+                receipts.doctest_result(value, listing)
+
     def test_empty_doctest_package_still_requires_listing_and_execution(self):
         build = output({"reason": "build-finished", "success": True})
         listing = receipts.doctest_inventory(build + "0 tests, 0 benchmarks\n")

@@ -1,5 +1,7 @@
 # Native Connector-Regressionstests
 
+**Sprache:** [English](README.md) | Deutsch
+
 Dieses Paket besitzt die nativen Selbsttestdefinitionen, die aus den
 Produkt-Übersetzungseinheiten des Connectors ausgelagert wurden.
 `extraction-manifest.json` verzeichnet die ursprünglichen Funktionsdigests.
@@ -54,3 +56,57 @@ Diese Datei bindet die tatsächlich verwendeten Produkt-/Testeingaben; nach dem
 Lauf erfolgt eine erneute Prüfung. Geänderte Eingaben lassen den Aufruf scheitern.
 `--build-only` dokumentiert ausschließlich die Kompilierung. Fehlgeschlagene
 Spezialtests bleiben fehlgeschlagen und behalten ihre Diagnoseausgaben.
+
+
+## Native Rust-NGINX-Host-Lane
+
+`nginx_native.py` baut und lädt das Rust-Modul aus Parent gegen ausdrücklich
+ausgewählte NGINX-Quellen und Build-Verzeichnisse. Die Host-Lane läuft auf Abruf;
+das Standardinventar bleibt unverändert. Sie vergibt oder fordert keine Rechte;
+der Aufrufer stellt den genehmigten Root-Master-Ausführungskontext bereit. Die
+bestehende Framework-Preflight verlangt echte `nobody:nogroup`-Worker, chown,
+Zugriff auf die öffentliche Fixture, Worker-eigenen Zustand, verweigerten Zugriff
+auf private Regeln/Konfiguration und den tatsächlichen Loopback-Listener. Eine
+fehlgeschlagene Preflight ergibt `BLOCKED` / Exit 77.
+
+Exaktes Connector-Checkout/Revision, Framework-Pfade, externe Cargo-Caches/-Targets,
+vorhandene SDK-Include-/Bibliotheksverzeichnisse und private externe Ausgabe per
+Umgebung auswählen. `CONNECTOR_TEST_PROFILE` muss `nginx-rust-native-h1` sein.
+Framework-eigenes Python sowie Cargo und libclang verwenden:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_native \
+  --nginx-source "$NGINX_SOURCE_DIR" \
+  --nginx-build "$NGINX_BUILD_DIR" \
+  --worker-parent "$WORKER_PARENT"
+```
+
+Das Build-Verzeichnis muss das passende `nginx`-Programm, `Makefile` und generierte
+Header enthalten. Jede ABI-Konfiguration erhält ein eigenes Cargo-Target-
+Unterverzeichnis; Bindings werden nicht zwischen Host-Konfigurationen übernommen.
+Der Worker-Parent ist ein genehmigtes externes Verzeichnis für eine temporäre
+öffentliche Fixture und Worker-Zustand. Regeln, Konfiguration, Ereignisse und
+Receipts bleiben privat; private Vorfahren werden nicht durchsuchbar gemacht.
+
+Geprüft werden Allow, P1/P2/P3-Deny, aufgeteilte dateibasierte Request-Bodies,
+committed P4 Safe/Strict und Inspektion im Standard-Off-Modus, HEAD, ausdrücklich
+ausgeschaltete WAF, interne Redirects, unveränderter Redirect, Keepalive,
+parallele Requests und Reload. Tatsächliche Worker-Identitäten vor/nach Reload
+und die eigene Prozessgruppe bis Shutdown werden geprüft. Auf ein globales
+600-Sekunden-Limit folgt eine getrennte begrenzte Teardown-Frist.
+
+`summary.json` bindet beide Quellbäume, Revisionen/Dirty-Flags, NGINX-Build-
+Konfiguration, Programm-/Modul-/SDK-Digests, Regeln/Konfiguration und Ereignisdatei.
+Vor PASS werden nach Shutdown Quellenbindungen, sämtliche Artefakte und Eingaben
+erneut geprüft. Common-Ereignisprojektion/-Hashes, Vorgänger, Transaktionssequenz,
+geordnete erlaubte P1-P4, EOS sowie genau ein erfolgreicher Logging-/Cleanup-
+Abschluss werden mit vertrauenswürdiger Launcher-Run-ID und echten Worker-IDs
+validiert. Der Common-Hash-Prüfer wird mit dem vorhandenen lighttpd-Harness geteilt.
+Er prüft Konsistenz privater lokaler Nachweise und ist keine Authentifizierung.
+
+Stricts verkürzte HTTP-Antwort und Engine-Entscheidung bleiben getrennt erhalten;
+ein unbeobachtetes Reset-/Abort-Ereignis wird nicht erfunden. Begrenzte H1-Nachweise
+qualifizieren nicht alle Direktiven, Fehler, Host-Versionen, Kompression, H2/H3,
+große Bodies, Fuzzing, Differential-, Sanitizer-, Last- oder Produktionsanforderungen.
+Connector-Promotion in Parent und der separate Submodul-Update-Workflow bleiben
+getrennt.

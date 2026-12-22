@@ -1,5 +1,7 @@
 # Connector native regression tests
 
+**Language:** English | [Deutsch](README.de.md)
+
 This package owns native self-test definitions extracted from the Connector
 product translation units. `extraction-manifest.json` records the original
 function digests. Definitions and assertions were preserved during extraction.
@@ -49,3 +51,55 @@ whether the product checkout is dirty, and a digest of `input-bindings.json`.
 The latter binds the actual product/test inputs and is rechecked after execution;
 an input change fails the invocation. `--build-only` records compilation only.
 Failed specialist tests remain failed and retain their diagnostics.
+
+
+## Native Rust NGINX host lane
+
+`nginx_native.py` builds and loads the Parent Rust module against explicitly
+selected NGINX source/build directories. This is an on-demand host lane and
+keeps the standard inventory unchanged. It does not grant or request privileges;
+the caller supplies the approved root-master execution context. The existing
+Framework preflight requires real `nobody:nogroup` workers, chown, access to the
+public fixture, worker-owned state, denial of private rules/configuration, and
+the actual loopback listener. A failed preflight returns `BLOCKED` / exit 77.
+
+Select the exact Connector checkout/revision, Framework paths, external Cargo
+cache/target, existing SDK include/library directories and private external
+output root in the environment. `CONNECTOR_TEST_PROFILE` must be
+`nginx-rust-native-h1`. Use the Framework-owned Python, Cargo and libclang:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_native \
+  --nginx-source "$NGINX_SOURCE_DIR" \
+  --nginx-build "$NGINX_BUILD_DIR" \
+  --worker-parent "$WORKER_PARENT"
+```
+
+The selected build directory must contain the matching `nginx` executable,
+`Makefile` and generated headers. Each ABI configuration receives its own Cargo
+target child; one host's bindings are never reused for another configuration.
+The worker parent is an approved external directory for a temporary public
+fixture and worker state. Rules, configuration, event logs and receipts remain
+private; no private ancestor is made traversable.
+
+The lane checks Allow, P1/P2/P3 denial, a split file-backed request body,
+committed P4 Safe/Strict and default-Off inspection, HEAD, explicit WAF-off,
+internal redirects, a byte-preserved redirect, keepalive, parallel requests and
+reload. It verifies actual initial/reloaded worker identities and supervises
+its owned process group through shutdown. A 600-second invocation deadline is
+followed by a separate bounded teardown grace period.
+
+`summary.json` binds both source trees, revisions and dirty flags, NGINX build
+configuration, binary/module/SDK digests, runtime rules/configuration and event
+file. Before PASS, it rechecks the bindings, all artifacts and inputs after
+shutdown. Common event projection/hashes, predecessor links, transaction
+sequence, ordered allowed P1-P4, EOS and exactly one successful logging/cleanup
+are checked with the trusted launcher run ID and observed worker identities.
+The Common hash verifier is shared with the existing lighttpd evidence harness.
+It checks private same-host evidence consistency; it is not authentication.
+
+Strict's truncated HTTP response and engine decision are independently retained;
+an unobserved reset/abort event is not invented. This bounded H1 evidence does
+not qualify every directive, error, host version, compression, H2/H3, large-body,
+fuzz, differential, sanitizer, load or production-readiness requirement. Parent
+connector promotion and the dedicated submodule-update workflow remain separate.

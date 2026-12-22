@@ -232,6 +232,7 @@ def doctest_inventory(text: str) -> dict[str, Any]:
 def doctest_result(text: str, inventory: dict[str, Any]) -> dict[str, Any]:
     success, lines = _doc_output(text)
     expected, terminal, announced, summary = set(inventory["tests"]), {}, None, None
+    annotations = {}
     for line in lines:
         start = re.fullmatch(r"running (\d+) tests?", line)
         result = re.fullmatch(r"test (.+) \.\.\. (ok|FAILED|ignored(?:, .*)?)", line)
@@ -243,6 +244,16 @@ def doctest_result(text: str, inventory: dict[str, Any]) -> dict[str, Any]:
             announced = int(start.group(1))
         elif result and summary is None:
             name, outcome = result.groups()
+            # Rustdoc's --list omits the outcome-kind annotation printed by
+            # --format=pretty for compile_fail / should_panic examples. Resolve
+            # only these exact suffixes to an existing inventory identity.
+            if name not in expected:
+                for suffix, kind in ((" - compile fail", "compile_fail"),
+                                     (" - should panic", "should_panic")):
+                    if name.endswith(suffix) and name.removesuffix(suffix) in expected:
+                        name = name.removesuffix(suffix)
+                        annotations[name] = kind
+                        break
             if announced is None or name not in expected or name in terminal:
                 raise RustReceiptError("rustdoc terminal is absent or duplicated in its inventory")
             terminal[name] = "ignored" if outcome.startswith("ignored") else outcome
@@ -259,4 +270,6 @@ def doctest_result(text: str, inventory: dict[str, Any]) -> dict[str, Any]:
             or summary[0] != ("FAILED" if counts["failed"] else "ok")):
         raise RustReceiptError("rustdoc suite does not match its inventory and terminal results")
     return {"format": "rustdoc-pretty-inventory-bound", "build_success": success, "counts": counts,
-            "tests": [{"name": name, "status": terminal[name]} for name in sorted(terminal)]}
+            "tests": [{"name": name, "status": terminal[name],
+                       **({"kind": annotations[name]} if name in annotations else {})}
+                      for name in sorted(terminal)]}

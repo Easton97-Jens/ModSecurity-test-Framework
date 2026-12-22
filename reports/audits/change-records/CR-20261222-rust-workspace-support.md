@@ -1,6 +1,6 @@
-# Root Rust workspace, real receipts and current engine SDK
+# Root Rust workspace, native NGINX evidence and current SDK
 
-**Language** | [Deutsch](CR-20261222-rust-workspace-support.de.md)
+**Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
 ## Identity
 
@@ -12,128 +12,131 @@
 
 ## Motivation and problem statement
 
-Support the Connector root Rust workspace and replace the old receipt parser's
-synthetic Cargo test events with actual test results. The user also requested
-the current official GitHub libModSecurity release, so Framework provisioning
-must use the same verified release identity as the Rust SDK.
+Support the Parent root Rust workspace with real inventory-bound receipts,
+provision official GitHub libModSecurity v3.0.19, and exercise the actual native
+Rust NGINX module in a separately selected host lane. The complete migration
+remains unfinished; default inventory selection remains unchanged.
 
 ## Affected components and security boundaries
 
-Framework checkout discovery, the Rust runner, pure receipt parsing and the
-existing child-process supervisor. Static upstream pins and their test fixtures
-are updated together. Parent connector implementation, its Framework gitlink/
-revision pins and MRTS are separate boundaries and remain unchanged by this
-Framework package.
+Framework owns checkout discovery, receipt parsing, supervision, reusable host
+execution and Common evidence validation. Parent owns connector implementation
+and promotion. The Parent Framework gitlink and revision pins remain unchanged;
+MRTS remains uninitialized/read-only. Both repositories have separate Draft PRs
+with base rust; no merge authority is implied.
 
 ## Acceptance criteria
 
-Recognize root/legacy layouts, reject invalid markers and preserve exact Git
-root/revision checks. Bind unique test results to a complete actual inventory,
-retain doctests, reject missing/duplicated results, record ignored/filtered
-cases as blocked, preserve output isolation and supervised timeout cleanup.
-Pin the official SDK commit and recursive dependency topology without weakening
-provenance checks. Keep default inventory selection unchanged.
+Keep exact checkout/revision/source bindings, complete unique test inventories,
+per-package doctests and failed/ignored/filtered outcomes. Preserve private
+separate logs and supervised process cleanup. Native evidence requires actual
+DSO loading, privilege-separated initial/reloaded workers, real HTTP outcomes,
+source/artifact/input rebinding and ordered event/lifecycle checks.
 
 ## Alternatives considered
 
-Fake Common headers would disguise the checkout. Cargo's JSON describes builds,
-not Stable test events; nightly flags would not preserve the supported toolchain
-contract. Nextest compatibility-suite counters can repeat across output chunks.
-A separate complete test inventory plus unique test terminals avoids false
-case totals. Rustdoc is inventoried and run per package to retain identities.
+Synthetic Cargo events do not prove executed test identities. Rustdoc listing
+and Pretty output have different known compile-fail/should-panic annotations;
+map only those exact annotations onto existing inventory identities. A native
+host lane cannot substitute for or silently enlarge the default suite.
 
 ## Implementation decision
 
-Root Cargo files take precedence; the legacy pair is used only when both root
-markers are absent. Require regular sources and bounded TOML input. The runner
-pins cargo-nextest 0.9.154 and experimental libtest-json-plus format 0.1, with no
-retries or fail-fast. It separately inventories and runs each doctest package.
+Root Cargo files take precedence over a complete legacy pair. Receipt schema 2
+uses task-local nextest 0.9.154, complete inventory and unique terminals, plus
+separate rustdoc listing/execution for every doctest package. Missing, foreign,
+duplicate or ambiguous tests remain errors; ignored/filtered tests are blocked.
+Reuse the process-group supervisor, isolated streams and shared 600-second budget.
 
-Receipt schema version 2 records stages, separate stdout/stderr logs, revisions,
-dirty-worktree flags and source digests. Source bindings are checked before and
-after each child. Reuse Framework's process-group supervisor with optional
-separate stderr and one shared 600-second budget. Existing callers retain merged
-output. Test payloads stay out of summary JSON.
+`nginx_native.py` selects explicit external NGINX sources/build and SDK paths,
+isolates Cargo targets by ABI, and uses the existing same-context host preflight.
+It requires root master, actual nobody/nogroup workers, chown, public fixture
+access, worker state, denied private-file access and the loopback listener. It
+never escalates itself. Invocation timeout retains a separate bounded teardown.
 
-Pin libModSecurity v3.0.19 to official commit
-`3e7c72a5da28805b9b39b1f08da86eebe4b48aa1`. Its libinjection Gitlink is
-`40946c5c6a0800a6d6c77d829635e66a6353a934`; other root Gitlinks are unchanged.
-Both static root and child identity checks and matching fixtures use that value.
-The nextest QA tool needs a build toolchain of at least Rust 1.91; the project
-still builds and runs with MSRV 1.90.
+The native receipt rechecks both source bindings, all three artifacts, generated
+configuration/rules and event evidence after shutdown. The existing Common FNV
+projection is moved unchanged into `modsecurity_test_framework/event_integrity.py`
+and reused by lighttpd and NGINX. Validate trusted run ID, actual worker IDs,
+record hashes/predecessors, per-transaction sequence, allowed P1-P4/EOS and exactly
+one normal logging/cleanup. Strict client truncation remains separate from an
+unobserved transport reset/abort event.
 
 ## Changed files and tests
 
-Workspace/checkout helpers; connector_native_tests/rust_invoke.py and new
-rust_receipts.py; the optional stderr argument in active_test_inventory.py;
-layout, parser, runner and real-child process regression tests; ci/lib/common.sh
-and the matching Git provenance fixture. Updated the paired connector test-suite
-and central variables reference. Existing generators refresh active-cases.json
-digest slots and test-selection-archive.generated.json.
+Checkout/workspace helpers, rust_invoke/rust_receipts, shared supervision and
+associated regressions; the new native NGINX CLI/guards, shared event projection
+and narrow lighttpd import refactor; official SDK provenance pins/fixtures;
+paired test-suite/variables/native README documentation and this single Change
+Record pair. The existing test-common workflow adds pure receipt/native guards.
+Existing inventory/archive generators remain the source of generated bindings.
 
 ## Commands and results
 
-All commands use RTK and isolated Python 3.15.2. Focused layout/receipt/process
-tests passed 31 cases, exit 0 (161). Real Framework make rust-test passed 585
-tests, 0 failed/ignored/filtered, and inventoried/executed all nine currently empty
-doctest packages on Rust 1.90 and Stable with SDK 3.0.19 (165/168). The earlier
-Stable run 159 used SDK 3.0.18.
+RTK, Framework Python 3.15.2 and external task roots were used throughout.
+42 focused layout/receipt/process/native regressions passed (222), including
+two new positive/negative rustdoc annotation cases. Nine native guards passed
+without Parent selection (218). Six existing Common/lighttpd selection, reference
+hash and tampering regressions passed after extraction (221).
 
-The 166/167 provenance attempts each failed five positive controls while SDK
-topology/fixtures were only partly updated; those failures are retained.
-The corrected positive guard passed (171). All 21 provenance regressions and
-canonical-pin validation then passed, exit 0 (172).
+Actual make rust-test on MSRV 1.90 passed 592 tests and both compile-fail doctests,
+with all nine doctest packages inventoried/executed (223). The previous attempt
+220 passed all 592 tests and executed those doctests successfully, then its old
+parser rejected the known annotation; that failed receipt remains retained.
+Parent's current complete Stable make test-rust passed (225): 592 engine tests,
+two doctests, five service loader checks, strict Clippy/docs/fmt and 18 mock tests.
 
-Inventory bindings and archive were refreshed by their existing generators
-(174/175, exit 0). A structural comparison proves selectors, case identities,
-source membership and the default 100-case selection are unchanged; only three
-existing source digest slots changed. These generator results are not test PASS.
+Current native NGINX 1.28.3, 1.30.4 and 1.31.8 runs passed 27 HTTP cases each
+(226/224/227), with 123 verified events and 26 logging/cleanups per run. Each used
+SDK 3.0.19, two actual unprivileged workers, replacement/drain, successful master
+exit, removed process group and worker projection. Earlier 26-case runs predate
+the added default-Off inspection regression and do not replace these results.
 
-The full Framework make check-documentation passed after the portable-path
-repair, exit 0 (183); this includes links, bilingual documentation, path
-references, Change Records and coverage-summary freshness.
+Existing SDK provenance/canonical-pin checks passed (172). Previous serialized
+inventory/archive regeneration/check passed (180/181), and full documentation
+passed before this follow-up (183). Current generated bindings, documentation
+and CI require their own final checks after the new source changes.
 
 ## Security impact
 
-No new command execution during discovery. Existing checkout/revision, output,
-upstream identity and process cleanup controls remain active. Invalid root input
-cannot silently select the legacy workspace. Missing test results and ignored/
-filtered cases do not become PASS. C findings remain exclusively local.
+Preserve checkout/revision, private-output, upstream-identity, bounded-process and
+actual execution-context controls. A preflight blocker is not PASS. Common hash
+checking provides private same-host evidence consistency, not authentication.
+No raw runtime payload or C finding details are published.
 
 ## Documentation and runtime evidence
 
-Both test-suite and variables references describe actual formats, tool versions,
-constraints and failure states. Native SDK tests are Parent-owned evidence;
-this Framework package makes no host-runtime or connector-promotion claim.
+Paired native README documents required paths, privilege/context boundary,
+receipt format and unqualified dimensions. Native results qualify only the exact
+Parent source/artifact/host tuple; they do not promote all profiles or protocols.
+The SDK pin is official commit `3e7c72a5da28805b9b39b1f08da86eebe4b48aa1`,
+libinjection `40946c5c6a0800a6d6c77d829635e66a6353a934`; other root Gitlinks are unchanged.
 
 ## Checks not run
 
-Full Framework QA is not yet qualified. At commit
-`dea620e7fa3963332a2ada62262b227f41af9a56`, push test-common and the
-five-connectors-with-crs-no-mrts contract passed. Push lint reached documentation
-validation after successful inventory/archive checks and failed because the
-inherited 20261203-02 change-record pair contained local developer paths.
-Those historical command paths now use portable variables in both languages;
-the recorded revisions and outcomes are preserved.
-
-Inventory check mode passed (178). Archive check initially detected a stale
-inventory digest (179); serialized regeneration and check passed (180/181).
-Framework Change Record, bilingual variable references and link checks passed
-(182). The earlier first-checkpoint lint failure was inventory binding drift.
-A passing prior stage is not qualification of the complete lint job or a later
-commit. Current-head CI remains a separate qualification.
+Complete all-profile host/protocol/differential/fault/fuzz/load/sanitizer and
+release acceptance remains open. Current-head CI is verified after delivery;
+prior b518 lint and test-common success do not qualify this next commit.
 
 ## Limitations and residual risk
 
-The libtest JSON protocol is experimental and pinned. Doctests use stable pretty
-harness output reconciled with an inventory. SDK 3.0.19 can change engine behavior;
-full host/profile acceptance remains connector-owned and incomplete. The
-Framework branch still requires target-branch reconciliation before integration.
+Libtest JSON is experimental and pinned. Doctest annotation support is explicit
+and inventory-bound. Native Strict transport metadata, large bodies/limits,
+compression, H2/H3, all supported versions/configurations and broad stress parity
+remain incomplete. Full Framework C/Go migration and target-branch reconciliation
+remain required before integration.
 
 ## Final diff and review status
 
-The first checkpoint is secured in Framework Draft PR #307 targeting rust.
-The SDK/receipt follow-up is committed as
-`dea620e7fa3963332a2ada62262b227f41af9a56` on the same task branch.
-The documentation repair is a further normal, non-forcing checkpoint. Parent Draft PR #580 is separate; its Framework gitlink is unchanged.
-No merge or production acceptance is authorized.
+This continues Draft PR #307 targeting rust, separately from Parent Draft PR
+#580. Prior checkpoints dea620e and b518a9c retained real receipts/SDK provisioning
+and repaired inherited documentation paths. Current final validation and exact
+published head are recorded in the task delivery ledger and PR checks. No Parent
+gitlink update, merge or production acceptance is part of this package.
+
+Final native checkpoint checks passed: complete Framework documentation (239),
+source bindings (236) and archive (240). The active inventory changes only one
+existing source digest; selectors, case identities, source membership and the
+default100 selection are unchanged. The archive additionally records the new
+on-demand guards. Parent's paired documentation/ChangeRecord checks passed
+(237/238), and its strict full-workspace MSRV Clippy passed (228).

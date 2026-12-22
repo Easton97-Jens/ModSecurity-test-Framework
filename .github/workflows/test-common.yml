@@ -70,6 +70,11 @@ jobs:
           mapfile -t ci_python_files < <(find ci -type f -name '*.py' -print | sort)
           python3 -m py_compile tests/normalizers/*.py tests/runners/*.py "${ci_python_files[@]}"
 
+      - name: Test Rust receipts and native NGINX evidence guards
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+        run: python3 -P -m unittest tests.connector_adapter.test_rust_receipts tests.connector_adapter.test_nginx_native_lane
+
       - name: Check shared YAML materialization
         run: |
           set -euo pipefail
