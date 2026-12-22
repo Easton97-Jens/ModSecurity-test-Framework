@@ -49,10 +49,10 @@ with_crs_no_mrts:
     crs_mode: enabled
   provenance:
     repository: https://github.com/coreruleset/coreruleset.git
-    release_tag: v4.30.0
-    commit: e03a4f6dabc7a30ebd8c52c97d28a154f590a48f
+    release_tag: v4.31.0
+    commit: af4996c059bb1bdfc269f685b5c816d33027f242
     rule_file: rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf
-    rule_file_sha256: 8dadc742af2bb6b7e5b48570cb0201930cd9cfe9e3de94776e736605ea7be228
+    rule_file_sha256: 5c64cf3b30e24df416c2972f92b8b051f9c94e32e21e6730d4182f2614b47a97
     expected_rule_id: 942270
     git_ref_mode: release-tag-peeled-to-commit
   evidence:

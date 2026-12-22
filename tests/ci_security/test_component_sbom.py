@@ -31,9 +31,9 @@ class ComponentSbomTests(unittest.TestCase):
             {(row["name"], row["version"]) for row in actual},
             {
                 ("nginx", "1.31.11"),
-                ("haproxy", "3.2.28"),
+                ("haproxy", "3.2.29"),
                 ("envoy", "1.40.2"),
-                ("traefik", "3.7.22"),
+                ("traefik", "3.8.3"),
                 ("lighttpd", "1.4.85"),
             },
         )

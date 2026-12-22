@@ -53,14 +53,14 @@
     "evidence_type": {"enum": ["audit", "event"]},
     "evidence_origin": {"const": "connector-host"},
     "crs_repository": {"const": "https://github.com/coreruleset/coreruleset.git"},
-    "crs_release_tag": {"const": "v4.30.0"},
-    "crs_commit": {"const": "e03a4f6dabc7a30ebd8c52c97d28a154f590a48f"},
+    "crs_release_tag": {"const": "v4.31.0"},
+    "crs_commit": {"const": "af4996c059bb1bdfc269f685b5c816d33027f242"},
     "crs_rule_file": {"const": "rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"},
     "crs_rule_file_sha256": {
-      "const": "8dadc742af2bb6b7e5b48570cb0201930cd9cfe9e3de94776e736605ea7be228"
+      "const": "5c64cf3b30e24df416c2972f92b8b051f9c94e32e21e6730d4182f2614b47a97"
     },
     "crs_source_kind": {"const": "fresh"},
-    "crs_git_ref": {"const": "v4.30.0"},
+    "crs_git_ref": {"const": "v4.31.0"},
     "expected_rule_id": {"const": 942270},
     "observed_rule_id": {"const": 942270},
     "expected_status": {"const": 403},
