@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -46,6 +49,24 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
             encoding="utf-8",
         )
         return common
+
+    def test_direct_invocation_needs_neither_cwd_nor_pythonpath(self) -> None:
+        # The maintenance workflow runs the tool as a script. Without its own
+        # import root the check fails and every version update stays blocked.
+        environment = {
+            name: value for name, value in os.environ.items() if name != "PYTHONPATH"
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, str(TOOL), "--check", "--root", str(ROOT)],
+                cwd=directory,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_record_field_replacement_is_scoped_to_record(self) -> None:
         text = "actions:\n  a:\n    version: old\n  b:\n    version: keep\n"
