@@ -77,7 +77,27 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
         "reason": "Retain patched native lighttpd structure checks without an undefined active test group.",
         "change_record": "CR-20261220-native-framework-scope",
     },
+    ".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml": {
+        "baseline_sha256": "e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e",
+        "current_sha256": "a56c86280cc5d8c51864356028cb28d5a34e57a63f4ff7941b0c158cf40bfed7",
+        "reason": "Remove retired Envoy/Traefik provisioning, probes and result rows while preserving native lighttpd diagnostics and all CI trust checks.",
+        "change_record": "CR-20261222-retire-envoy-traefik"
+    },
 }
+
+REVIEWED_RETIRED_SOURCES = {
+    ".github/actions/connector-ci/test-envoy/envoy-contract/action.yml": {
+        "baseline_sha256": "eaf55bc2bcece05ccd2eab257a675c3e087feed14e58b2635d2ca29b3d4d7430",
+        "reason": "Retired Envoy/Traefik-only action; the exact historical authority remains immutable.",
+        "change_record": "CR-20261222-retire-envoy-traefik"
+    },
+    ".github/actions/connector-ci/test-traefik/traefik-contract/action.yml": {
+        "baseline_sha256": "9d98db46d3990fd4f8ed919825d8678a849f11add5ed848765b11de9f02d4efa",
+        "reason": "Retired Envoy/Traefik-only action; the exact historical authority remains immutable.",
+        "change_record": "CR-20261222-retire-envoy-traefik"
+    }
+}
+
 WORKFLOWS = frozenset({"connector-nginx-root-broker-historical.yml",
     "connector-protected-nginx-exact-head.yml", "connector-protected-nginx-root-broker-caller.yml",
     "connector-trusted-lighttpd-namespace.yml"})
@@ -136,12 +156,30 @@ def current_source_digest(lock, relative):
     return expected
 
 
+def _validate_retired_source(root: Path, relative: str, retirement, lock, text):
+    if text is not None:
+        raise ValueError("retired integration source has no current content")
+    if lock["sources"][relative] != retirement["baseline_sha256"]:
+        raise ValueError("retired integration baseline differs from immutable authority")
+    path = root
+    for part in Path(relative).parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError("retired integration source was reintroduced through a symlink")
+    if path.exists():
+        raise ValueError("retired integration source was reintroduced")
+
+
 def validate_source(root: Path, relative: str, text: str | None = None):
     """Fail closed for unknown paths, changed trust boundaries or action pins."""
     try:
         lock = load_lock(root)
         if relative not in lock["sources"]:
             raise ValueError("source is outside the closed integration registry")
+        retirement = REVIEWED_RETIRED_SOURCES.get(relative)
+        if retirement is not None:
+            _validate_retired_source(root, relative, retirement, lock, text)
+            return []
         body = _read(root, relative)
         if text is not None and body != text.encode():
             raise ValueError("integration source changed during inspection")

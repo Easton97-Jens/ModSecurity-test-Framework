@@ -18,8 +18,6 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-
-
 from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory, prepare_verified_runtime_artifact_root, runtime_artifact_path, runtime_or_source_artifact_path, write_runtime_artifact_text_atomic
 
 
@@ -27,18 +25,16 @@ CONNECTOR_INTEGRATION_MODES = {
     "apache": "native-httpd-module",
     "nginx": "native-nginx-http-module",
     "haproxy": "native-htx-filter",
-    "envoy": "ext_proc",
-    "traefik": "native-traefik-middleware",
+
+
     "lighttpd": "patched-native-lighttpd",
 }
 
 def effective_integration_mode(connector: str, host_profile: str = "default") -> str:
     """Resolve closed host identity even when no native event was produced."""
-    native_profile = {"traefik": "native-middleware", "lighttpd": "patched-native"}.get(
+    native_profile = { "lighttpd": "patched-native"}.get(
         connector, CONNECTOR_INTEGRATION_MODES[connector]
     )
-    if connector == "traefik" and host_profile == "classic-mrc1-response-observer":
-        return "forwardAuth"
     if host_profile not in {"default", native_profile}:
         raise ValueError("host profile does not match transport connector")
     return CONNECTOR_INTEGRATION_MODES[connector]

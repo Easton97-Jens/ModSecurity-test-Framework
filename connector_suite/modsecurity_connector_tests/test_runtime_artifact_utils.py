@@ -438,25 +438,14 @@ class RuntimeArtifactUtilsTest(unittest.TestCase):
             "haproxy_runtime_artifacts_contract",
             source_path('connectors/haproxy/harness/runtime_artifacts.py', root=ROOT),
         )
-        envoy = load_helper(
-            "envoy_smoke_helper_artifact_contract",
-            source_path('connectors/envoy/harness/envoy_smoke_helper.py', root=ROOT),
-        )
         with tempfile.TemporaryDirectory(prefix="runtime-artifact-facades-") as temporary:
             root = self.private_root(temporary)
             haproxy_path = root / "haproxy-events.jsonl"
-            envoy_path = root / "envoy-observation.json"
             haproxy.append_text(root, haproxy_path, "event\n", "HAProxy event")
             self.assertEqual(haproxy.read_text(root, haproxy_path, "HAProxy event"), "event\n")
             self.assertEqual(stat.S_IMODE(haproxy_path.stat().st_mode), 0o600)
 
-            envoy.write_json_atomic(root, envoy_path, {"answer": 42}, "Envoy observation")
-            self.assertEqual(
-                envoy_path.read_text(encoding="utf-8"),
-                "{\n  \"answer\": 42\n}\n",
-            )
-            envoy.append_jsonl(root, root / "envoy-events.jsonl", {"event": "ok"}, "Envoy event")
-            self.assertEqual(stat.S_IMODE(envoy_path.stat().st_mode), 0o600)
+
 
 
 

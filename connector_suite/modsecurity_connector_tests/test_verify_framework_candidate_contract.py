@@ -23,7 +23,6 @@ SYNC = load_source(source_path('ci/tools/sync-framework-component-versions.py', 
 CANDIDATE_SHA = "d4f7b69dc264852eac74e1439c0887fcb9fbe372"
 CURRENT_PARENT_FRAMEWORK_SHA = "0" * 40
 GENERIC_SOURCE_COMMON = """\
-ENVOY_VERSION="1.39.1"
 LIGHTTPD_SERIES="1.4"
 LIGHTTPD_RELEASE_ROOT_URL="https://download.lighttpd.net/lighttpd"
 LIGHTTPD_SERIES_BASE_URL="$LIGHTTPD_RELEASE_ROOT_URL/releases-$LIGHTTPD_SERIES.x"
@@ -178,7 +177,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
 
     def test_registered_source_data_rhs_can_change_without_structure_review(self) -> None:
         self.common.write_text(
-            CANDIDATE_COMMON.replace('ENVOY_VERSION="1.39.1"', 'ENVOY_VERSION="1.39.2"'),
+            CANDIDATE_COMMON.replace('LIGHTTPD_VERSION="1.4.85"', 'LIGHTTPD_VERSION="1.4.86"'),
             encoding="utf-8",
         )
         self.assertEqual(
@@ -206,7 +205,7 @@ class VerifyFrameworkCandidateContractTests(unittest.TestCase):
 
     def test_unsafe_registered_source_rhs_fails_before_parent_projection(self) -> None:
         self.common.write_text(
-            CANDIDATE_COMMON.replace('ENVOY_VERSION="1.39.1"', 'ENVOY_VERSION="$(id)"'),
+            CANDIDATE_COMMON.replace('LIGHTTPD_VERSION="1.4.85"', 'LIGHTTPD_VERSION="$(id)"'),
             encoding="utf-8",
         )
         with self.assertRaisesRegex(VERIFIER.ContractError, "source-data"):

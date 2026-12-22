@@ -45,9 +45,7 @@ TAR_GZ_EXTENSION = ".tar.gz"
 CANONICAL_CI_PINS_LABEL = "Canonical CI pins"
 VERSION_PAIR_RE = re.compile(r"\d+\.\d+", re.ASCII)
 GITHUB_WEB_ORIGIN = f"https://{GITHUB_WEB_HOST}"
-ENVOY_COMPONENT = "Envoy"
-TRAEFIK_COMPONENT = "Traefik"
-GITHUB_RELEASES_SOURCE_COMPONENTS = frozenset({ENVOY_COMPONENT, TRAEFIK_COMPONENT})
+GITHUB_RELEASES_SOURCE_COMPONENTS = frozenset()
 NGINX_COMPONENT = "NGINX"
 NGINX_GITHUB_REPOSITORY_VARIABLE = "NGINX_GITHUB_REPO"
 NGINX_SOURCE_GIT_REF_VARIABLE = "NGINX_SOURCE_GIT_REF"
@@ -203,40 +201,7 @@ OPTIONAL_EMPTY_VARIABLES = {
     "PCRE2_SHA256",
     "PCRE2_SHA256_URL",
 }
-APPROVED_LITERAL_VARIABLES = {
-    "CI_SONAR_DIAGNOSTIC_ACTION_PATH",
-    "APR_UTIL_PINNED_VERSION",
-    "APR_UTIL_PINNED_SOURCE_URL",
-    "APR_UTIL_PINNED_SHA256",
-    "APR_UTIL_PINNED_SHA256_URL",
-    "CRS_APPROVED_REPO_URL",
-    "CRS_APPROVED_COMMIT",
-    "CRS_RELEASE_TAG",
-    "CRS_RULE_FILE_SHA256",
-    "MODSECURITY_V3_APPROVED_REPO_URL",
-    "MODSECURITY_V3_APPROVED_COMMIT",
-    "MODSECURITY_V3_RELEASE_TAG",
-    # APR-util deliberately rejects environment overrides, so its authoritative
-    # version/digest are literals and its URLs are safe, parser-visible
-    # derivations.  Keeping the former PINNED names accepted preserves a clear
-    # error for legacy fixtures without reintroducing dual source-of-truth data.
-    "APR_UTIL_VERSION",
-    "APR_UTIL_SOURCE_URL",
-    "APR_UTIL_SHA256",
-    "APR_UTIL_SHA256_URL",
-    # Traefik likewise has one fail-closed reviewed archive tuple.  Its
-    # version/digest are literals; URLs and archive identity are parser-visible
-    # derivations so an automated candidate update cannot create a second
-    # handwritten pin source.
-    "TRAEFIK_VERSION",
-    "TRAEFIK_SOURCE_URL",
-    "TRAEFIK_INSTALL_DOCS_URL",
-    "TRAEFIK_ARTIFACT_PLATFORM",
-    "TRAEFIK_ARCHIVE_NAME",
-    "TRAEFIK_DOWNLOAD_URL",
-    "TRAEFIK_SHA256",
-    "TRAEFIK_SHA256_URL",
-}
+APPROVED_LITERAL_VARIABLES = {"CI_SONAR_DIAGNOSTIC_ACTION_PATH", "APR_UTIL_PINNED_VERSION", "APR_UTIL_PINNED_SOURCE_URL", "APR_UTIL_PINNED_SHA256", "APR_UTIL_PINNED_SHA256_URL", "CRS_APPROVED_REPO_URL", "CRS_APPROVED_COMMIT", "CRS_RELEASE_TAG", "CRS_RULE_FILE_SHA256", "MODSECURITY_V3_APPROVED_REPO_URL", "MODSECURITY_V3_APPROVED_COMMIT", "MODSECURITY_V3_RELEASE_TAG", "APR_UTIL_VERSION", "APR_UTIL_SOURCE_URL", "APR_UTIL_SHA256", "APR_UTIL_SHA256_URL"}
 
 STATUS_CURRENT = "current"
 STATUS_OUTDATED = "outdated"
@@ -516,78 +481,8 @@ COMPONENT_DEFINITIONS: tuple[ComponentDefinition, ...] = (
         compatibility_policy="complete frozen scanner role and generated diagnostic action lock",
         not_applicable_reason="source-role changes require separate review; ordinary release updates cannot advance it",
     ),
-    ComponentDefinition(
-        name=ENVOY_COMPONENT,
-        resolver=GITHUB_RELEASE_MANIFEST_RESOLVER,
-        variables=(
-            "ENVOY_VERSION",
-            "ENVOY_SOURCE_URL",
-            "ENVOY_ARTIFACT_PLATFORM",
-            "ENVOY_ASSET_NAME",
-            "ENVOY_DOWNLOAD_URL",
-            "ENVOY_SHA256",
-            "ENVOY_SHA256_URL",
-        ),
-        atomic_group=(
-            "ENVOY_VERSION",
-            "ENVOY_SOURCE_URL",
-            "ENVOY_DOWNLOAD_URL",
-            "ENVOY_SHA256",
-            "ENVOY_SHA256_URL",
-        ),
-        update_policy=AUTOMATIC_UPDATE_POLICY,
-        stable_policy=GITHUB_STABLE_RELEASE_POLICY,
-        compatibility_policy=NO_HIDDEN_SERIES_RESTRICTION,
-        authorized_hosts=GITHUB_RELEASE_HOSTS,
-        github_repository="envoyproxy/envoy",
-        version_variable="ENVOY_VERSION",
-        source_url_variable="ENVOY_SOURCE_URL",
-        download_url_variable="ENVOY_DOWNLOAD_URL",
-        sha256_variable="ENVOY_SHA256",
-        sha256_url_variable="ENVOY_SHA256_URL",
-        asset_template="envoy-{version}-{platform}",
-        asset_platform_variable="ENVOY_ARTIFACT_PLATFORM",
-        checksum_asset_template="checksums.txt.asc",
-        checksum_strategy="github_release_asset_digest_or_official_manifest",
-        tag_prefix="v",
-        tag_pattern=VERSION_TAG_PATTERN,
-    ),
-    ComponentDefinition(
-        name=TRAEFIK_COMPONENT,
-        resolver=GITHUB_RELEASE_MANIFEST_RESOLVER,
-        variables=(
-            "TRAEFIK_VERSION",
-            "TRAEFIK_SOURCE_URL",
-            "TRAEFIK_ARTIFACT_PLATFORM",
-            "TRAEFIK_ARCHIVE_NAME",
-            "TRAEFIK_DOWNLOAD_URL",
-            "TRAEFIK_SHA256",
-            "TRAEFIK_SHA256_URL",
-        ),
-        atomic_group=(
-            "TRAEFIK_VERSION",
-            "TRAEFIK_SOURCE_URL",
-            "TRAEFIK_DOWNLOAD_URL",
-            "TRAEFIK_SHA256",
-            "TRAEFIK_SHA256_URL",
-        ),
-        update_policy=AUTOMATIC_UPDATE_POLICY,
-        stable_policy=GITHUB_STABLE_RELEASE_POLICY,
-        compatibility_policy=NO_HIDDEN_SERIES_RESTRICTION,
-        authorized_hosts=GITHUB_RELEASE_HOSTS,
-        github_repository="traefik/traefik",
-        version_variable="TRAEFIK_VERSION",
-        source_url_variable="TRAEFIK_SOURCE_URL",
-        download_url_variable="TRAEFIK_DOWNLOAD_URL",
-        sha256_variable="TRAEFIK_SHA256",
-        sha256_url_variable="TRAEFIK_SHA256_URL",
-        asset_template=f"traefik_v{{version}}_{{platform}}{TAR_GZ_EXTENSION}",
-        asset_platform_variable="TRAEFIK_ARTIFACT_PLATFORM",
-        checksum_asset_template="traefik_v{version}_checksums.txt",
-        checksum_strategy="github_release_asset_digest_or_official_manifest",
-        tag_prefix="v",
-        tag_pattern=VERSION_TAG_PATTERN,
-    ),
+
+
     ComponentDefinition(
         name="lighttpd",
         resolver="lighttpd_latest",
@@ -1336,7 +1231,7 @@ def parse_common_lines(lines: list[str]) -> dict[str, VariableEntry]:
         value = resolve_value(default, resolved)
         resolved[name] = value
         # A runtime path may interpolate a version (for example
-        # ``ENVOY_SOURCE_ROOT``).  That does not make the path itself an
+        # ``NGINX_SOURCE_ROOT``).  That does not make the path itself an
         # upstream-provenance input, so classify only the assignment name.
         tracked = is_provenance_name(name) or name in CI_DIAGNOSTIC_SOURCE_VARIABLES
         entries[name] = VariableEntry(

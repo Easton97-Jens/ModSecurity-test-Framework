@@ -80,18 +80,6 @@ runs:
         set -eu
         TMPDIR=/tmp ALLOW_RUNTIME_DOWNLOADS=1 ALLOW_RUNTIME_BUILDS=1 make prepare-runtime-components
 
-    - name: Prepare Envoy runtime component
-      shell: bash -e {0}
-      run: |
-        set -eu
-        TMPDIR=/tmp ALLOW_RUNTIME_DOWNLOADS=1 make prepare-envoy-runtime
-
-    - name: Prepare Traefik runtime component
-      shell: bash -e {0}
-      run: |
-        set -eu
-        TMPDIR=/tmp ALLOW_RUNTIME_DOWNLOADS=1 make prepare-traefik-runtime
-
     - name: Build Lighttpd runtime component
       shell: bash -e {0}
       run: |
@@ -140,8 +128,6 @@ runs:
       shell: bash -e {0}
       run: |
         set -eu
-        TMPDIR=/tmp make smoke-envoy
-        TMPDIR=/tmp make smoke-traefik
         TMPDIR=/tmp make smoke-lighttpd
 
     - name: Workspace status after simple smokes
@@ -155,8 +141,6 @@ runs:
       shell: bash -e {0}
       run: |
         set -eu
-        TMPDIR=/tmp make smoke-envoy-modsecurity
-        TMPDIR=/tmp make smoke-traefik-modsecurity
         TMPDIR=/tmp make smoke-lighttpd-modsecurity
 
     - name: Legacy request-body compatibility probes
@@ -164,10 +148,6 @@ runs:
       run: |
         set -eu
         mkdir -p ci-artifacts/open-connectors/legacy-scope
-        printf '%s\n' \
-          'NOT EXECUTED: the Envoy compatibility alias does not select a body case in the current native runner.' \
-          > ci-artifacts/open-connectors/legacy-scope/envoy-request-body.txt
-        TMPDIR=/tmp make smoke-traefik-request-body
         TMPDIR=/tmp make smoke-lighttpd-request-body
 
     - name: Legacy minimal CRS compatibility probes
@@ -175,17 +155,12 @@ runs:
       run: |
         set -eu
         mkdir -p ci-artifacts/open-connectors/legacy-scope
-        printf '%s\n' \
-          'NOT EXECUTED: the Envoy compatibility alias does not select CRS in the current native runner.' \
-          > ci-artifacts/open-connectors/legacy-scope/envoy-crs.txt
-        TMPDIR=/tmp make smoke-traefik-crs
         TMPDIR=/tmp make smoke-lighttpd-crs
 
     - name: Legacy secondary CRS compatibility probes
       shell: bash -e {0}
       run: |
         set -eu
-        TMPDIR=/tmp make smoke-traefik-crs-secondary
         TMPDIR=/tmp make smoke-lighttpd-crs-secondary
 
     - name: Workspace status after CRS smokes
@@ -323,11 +298,7 @@ runs:
           cp -a "$source_path" "$destination"
           copied=$((copied + 1))
         }
-        copy_evidence_dir "$BUILD_ROOT/envoy-connector/runtime-smoke" "$artifact_root/native/envoy-runtime-smoke"
-        copy_evidence_dir "$BUILD_ROOT/traefik-connector/runtime-smoke" "$artifact_root/native/traefik-runtime-smoke"
         copy_evidence_dir "$BUILD_ROOT/lighttpd-connector/smoke" "$artifact_root/native/lighttpd-runtime-smoke"
-        copy_evidence_dir "$VERIFIED_RUN_ROOT/envoy-smoke" "$artifact_root/compatibility/envoy-smoke"
-        copy_evidence_dir "$VERIFIED_RUN_ROOT/traefik-smoke" "$artifact_root/compatibility/traefik-smoke"
         copy_evidence_dir "$VERIFIED_RUN_ROOT/lighttpd-smoke" "$artifact_root/compatibility/lighttpd-smoke"
         copy_evidence_dir "$LOG_ROOT" "$artifact_root/runtime-logs"
         copy_evidence_dir "$RUNTIME_EVIDENCE_ROOT" "$artifact_root/normalized-runtime-evidence"
@@ -399,24 +370,6 @@ runs:
             return "skipped"
 
         rows = [
-            (
-                "Envoy",
-                "n/a",
-                status("envoy", "runtime-result.json"),
-                status("envoy", "targeted-result.json"),
-                "NOT EXECUTED (alias selects no body case)",
-                "NOT EXECUTED (alias selects no CRS)",
-                "NOT EXECUTED (legacy probe excluded)",
-            ),
-            (
-                "Traefik",
-                "n/a",
-                status("traefik", "runtime-result.json"),
-                status("traefik", "targeted-result.json"),
-                status("traefik", "request-body-result.json"),
-                status("traefik", "crs-result.json"),
-                status("traefik", "crs-secondary-result.json"),
-            ),
             (
                 "Lighttpd",
                 lighttpd_build_status(),

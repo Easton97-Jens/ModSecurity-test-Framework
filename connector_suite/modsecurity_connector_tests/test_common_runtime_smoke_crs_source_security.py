@@ -37,11 +37,11 @@ class CommonRuntimeSmokeCrsSourceSecurityTest(unittest.TestCase):
         verified_root: Path, **overrides: object
     ) -> argparse.Namespace:
         values: dict[str, object] = {
-            "connector": "envoy",
+            "connector": "lighttpd",
             "integration_mode": "local",
             "resolved_runtime_binary": "/bin/true",
             "runtime_binary_env_var": "ENVOY_BIN",
-            "runtime_binary_name": "envoy",
+            "runtime_binary_name": "lighttpd",
             "runtime_lookup_root": [],
             "evidence_root": str(verified_root / "evidence"),
             "results_dir": str(verified_root / "results"),
@@ -50,7 +50,7 @@ class CommonRuntimeSmokeCrsSourceSecurityTest(unittest.TestCase):
             "build_root": str(verified_root / "build"),
             "tmp_root": str(verified_root / "tmp"),
             "log_root": str(verified_root / "logs"),
-            "log_dir": str(verified_root / "logs/envoy"),
+            "log_dir": str(verified_root / "logs/lighttpd"),
             "config_root": str(verified_root / "config"),
             "listen_port": 0,
             "upstream_port": 0,
@@ -591,7 +591,7 @@ class CommonRuntimeSmokeCrsSourceSecurityTest(unittest.TestCase):
                 paths = RUNNER.validate_runtime_output_paths(args)
 
             self.assertEqual(paths.config_root, (verified_root / "config").resolve())
-            self.assertEqual(paths.log_dir, (verified_root / "logs/envoy").resolve())
+            self.assertEqual(paths.log_dir, (verified_root / "logs/lighttpd").resolve())
             self.assertEqual(args.results_dir, str((verified_root / "results").resolve()))
 
     def test_result_object_preserves_writer_evidence_arguments(self) -> None:

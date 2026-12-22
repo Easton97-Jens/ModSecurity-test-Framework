@@ -74,7 +74,7 @@ This record does not claim an independent Framework vulnerability fix.
 
 ## Documentation and runtime evidence
 
-See the paired [testing guide](../../../docs/testing/traefik-native-informational.md).
+See the paired [testing guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/412e200b6950bdaa5b79e75a641415056f138f17/docs/testing/traefik-native-informational.md).
 Real host results, exact committed pair, race/vet and final scan evidence are
 owned by the coordinating task and its external delivery report. A Go package
 PASS alone does not establish host runtime support.

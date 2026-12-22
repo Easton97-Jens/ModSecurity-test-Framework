@@ -65,39 +65,7 @@
       ],
       "workflow": "test-haproxy.yml"
     },
-    {
-      "action": ".github/actions/connector-ci/test-envoy/envoy-contract/action.yml",
-      "contexts": {},
-      "job": "envoy-contract",
-      "original_job_contract": {
-        "permissions": {
-          "contents": "read"
-        },
-        "runs-on": "ubuntu-26.04",
-        "timeout-minutes": 45
-      },
-      "original_workflow_sha256": "fd96036b7b2301cef8aa60da7f2bff0b0b664786968c2e7051c0098af5005b64",
-      "step_ids": [
-        "setup-python"
-      ],
-      "workflow": "test-envoy.yml"
-    },
-    {
-      "action": ".github/actions/connector-ci/test-traefik/traefik-contract/action.yml",
-      "contexts": {},
-      "job": "traefik-contract",
-      "original_job_contract": {
-        "permissions": {
-          "contents": "read"
-        },
-        "runs-on": "ubuntu-26.04"
-      },
-      "original_workflow_sha256": "c93aa7e45543e8e846739ddaafdd31ccf1e462cd82d05ed58701db97bedaafdc",
-      "step_ids": [
-        "setup-python"
-      ],
-      "workflow": "test-traefik.yml"
-    },
+
     {
       "action": ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml",
       "contexts": {},
@@ -244,12 +212,7 @@
                 "mrts": "no-mrts",
                 "runtime_component_target": "apache"
               },
-              {
-                "connector": "envoy",
-                "crs": "with-crs",
-                "mrts": "no-mrts",
-                "runtime_component_target": "shared"
-              },
+
               {
                 "connector": "haproxy",
                 "crs": "with-crs",
@@ -258,12 +221,6 @@
               },
               {
                 "connector": "lighttpd",
-                "crs": "with-crs",
-                "mrts": "no-mrts",
-                "runtime_component_target": "shared"
-              },
-              {
-                "connector": "traefik",
                 "crs": "with-crs",
                 "mrts": "no-mrts",
                 "runtime_component_target": "shared"
@@ -330,7 +287,7 @@
           "ALLOW_RUNTIME_DOWNLOADS": "1",
           "TMPDIR": "/tmp"
         },
-        "name": "Legacy Envoy, Traefik, and lighttpd diagnostics",
+        "name": "Legacy lighttpd diagnostics",
         "permissions": {
           "contents": "read"
         },

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 
-CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 EVENTS_FILENAME = "events.jsonl"
 TRANSPORT_LIFECYCLE_ARTIFACTS = {
     "client_log": "logs/client.log",
@@ -82,16 +82,8 @@ FULL_LIFECYCLE_IDENTITIES = {
         "integration_mode": "native-htx-filter",
         "target": "full-lifecycle-haproxy-htx",
     },
-    "envoy": {
-        "host_profile": "ext_proc",
-        "integration_mode": "ext_proc",
-        "target": "full-lifecycle-envoy-ext-proc",
-    },
-    "traefik": {
-        "host_profile": "native-middleware",
-        "integration_mode": "native-traefik-middleware",
-        "target": "full-lifecycle-traefik-native",
-    },
+
+
     "lighttpd": {
         "host_profile": "patched-native",
         "integration_mode": "patched-native-lighttpd",

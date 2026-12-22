@@ -555,7 +555,7 @@ def _append_binary_checks(
         )
         return None, ""
     checks.append(_check("binary", "PASS", "binary_present", NO_ACTION_REQUIRED))
-    version_argument = "version" if _traefik_profile(args) else "--version"
+    version_argument = "--version"
     code, stdout, stderr = _run((str(binary), version_argument), args.timeout)
     output = stdout + " " + stderr
     _append_version_check(args.expected_version, code, output, checks)
@@ -563,10 +563,6 @@ def _append_binary_checks(
     return binary, match.group(0) if match else "unknown"
 
 
-def _traefik_profile(args: argparse.Namespace) -> bool:
-    return args.connector == "traefik" and args.profile in {
-        "traefik-native", "traefik-forwardauth",
-    }
 
 
 def _open_approved_elf(binary: Path, approved_roots: Sequence[Path]):
@@ -882,7 +878,7 @@ def main(argv: list[str] | None = None) -> int:
     binary_roots = [runtime_root, *SYSTEM_BINARY_ROOTS]
     if binary is not None and args.binary_root is not None:
         binary_roots.append(_validated_binary_root(args.binary_root))
-    _append_dynamic_library_check(binary, args.timeout, checks, allow_static_elf=_traefik_profile(args),
+    _append_dynamic_library_check(binary, args.timeout, checks, allow_static_elf=False,
                                   approved_roots=binary_roots)
     _append_prerequisite_checks(args, checks)
     checks = _bounded_checks(checks)

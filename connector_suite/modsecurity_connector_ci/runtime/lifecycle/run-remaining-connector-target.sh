@@ -6,13 +6,13 @@ connector=${1:?connector is required}
 target=${2:?target is required}
 
 case "$connector:$target" in
-    *:start-smoke|*:start-smoke-*|lighttpd:check-lighttpd-config)
+    lighttpd:start-smoke|lighttpd:start-smoke-*|lighttpd:check-lighttpd-config)
         [ "${ON_DEMAND_TESTS:-0}" = 1 ] || {
             echo "FAIL: standalone lifecycle diagnostic is archived; explicit ON_DEMAND_TESTS=1 is required" >&2
             exit 2
         }
         ;;
-    envoy:*|traefik:*|lighttpd:*)
+    lighttpd:*)
         # Component-native Makefiles validate other non-diagnostic targets.
         :
         ;;
@@ -191,35 +191,6 @@ esac
 require_modsecurity_build_environment
 
 case "$connector" in
-    envoy)
-        envoy_build_paths >/dev/null
-        if [ "$require_host" = "1" ]; then
-            ENVOY_BIN=$(require_or_provision_envoy)
-            export ENVOY_BIN
-        fi
-        ext_proc_runtime_root=${PARENT_HOST_RUNTIME_ROOT:-${ENVOY_EXT_PROC_RUNTIME_ROOT:-${ENVOY_RESULT_ROOT:-${RUNTIME_ROOT:-$BUILD_ROOT/envoy-ext-proc/runtime-smoke}}}}
-        ext_proc_event_log=${ENVOY_EXT_PROC_EVENT_LOG_PATH:-$ext_proc_runtime_root/events.jsonl}
-        run_make_target -C "$CONNECTOR_ROOT/connectors/envoy" "$target" \
-            BUILD_ROOT="$BUILD_ROOT" ENVOY_BIN="$ENVOY_BIN" \
-            EXT_PROC_RUNTIME_ROOT="$ext_proc_runtime_root" \
-            EXT_PROC_RUNTIME_EVENT_LOG_PATH="$ext_proc_event_log" \
-            MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" \
-            MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" \
-            MODSECURITY_PREFIX="${MODSECURITY_PREFIX:-}"
-        ;;
-    traefik)
-        traefik_build_paths >/dev/null
-        if [ "$require_host" = "1" ]; then
-            TRAEFIK_BIN=$(require_or_provision_traefik)
-            export TRAEFIK_BIN
-        fi
-        traefik_native_runtime_root=${PARENT_HOST_RUNTIME_ROOT:-${TRAEFIK_NATIVE_RUNTIME_ROOT:-${TRAEFIK_RESULT_ROOT:-${RUNTIME_ROOT:-$BUILD_ROOT/traefik-native-middleware/runtime-smoke}}}}
-        TRAEFIK_NATIVE_RUNTIME_ROOT=$traefik_native_runtime_root
-        MODSECURITY_PREFIX=${MODSECURITY_PREFIX:-}
-        export TRAEFIK_BIN TRAEFIK_NATIVE_RUNTIME_ROOT
-        export MODSECURITY_INCLUDE_DIR MODSECURITY_LIB_DIR MODSECURITY_PREFIX
-        run_make_target -C "$CONNECTOR_ROOT/connectors/traefik" "$target"
-        ;;
     lighttpd)
         lighttpd_build_paths >/dev/null
         LIGHTTPD_BIN=$(require_or_provision_lighttpd)
@@ -241,7 +212,7 @@ case "$connector" in
             MODSECURITY_PREFIX="${MODSECURITY_PREFIX:-}"
         ;;
     *)
-        echo "usage: $0 envoy|traefik|lighttpd target" >&2
+        echo "usage: $0 lighttpd target" >&2
         exit 2
         ;;
 esac

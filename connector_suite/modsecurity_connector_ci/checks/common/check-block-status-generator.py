@@ -26,8 +26,8 @@ RUNS = (
     ("nginx", DEFAULT_WEB_SERVER_STATUSES),
     ("apache", DEFAULT_WEB_SERVER_STATUSES),
     ("haproxy", "401,403,406,429,501,503"),
-    ("envoy", "403"),
-    ("traefik", "403"),
+    ("403",),
+    ("403",),
     ("lighttpd", "403"),
 )
 

@@ -1,5 +1,4 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-import argparse
 import json
 import struct
 import os
@@ -612,20 +611,6 @@ class TraefikStaticPreflightTests(unittest.TestCase):
             self.tool._append_dynamic_library_check(path, 5.0, checks, allow_static_elf=enabled, approved_roots=[path.parent])
         return checks
 
-    def test_only_named_traefik_profiles_use_version_subcommand(self):
-        for connector, profile, expected in (
-                ("traefik", "traefik-native", "version"),
-                ("traefik", "traefik-forwardauth", "version"),
-                ("traefik", "unit", "--version"),
-                ("test", "traefik-native", "--version")):
-            with self.subTest(connector=connector, profile=profile):
-                args = argparse.Namespace(connector=connector, profile=profile, timeout=5.0, expected_version="3.7.17")
-                checks = []
-                with mock.patch.object(self.tool, "_approved_binary", return_value=(Path("/bin/true"), None)), \
-                     mock.patch.object(self.tool, "_run", return_value=(0, "Version: 3.7.17", "")) as run:
-                    self.tool._append_binary_checks(args, Path("/var/tmp"), checks)
-                self.assertEqual(run.call_args.args[0], ("/bin/true", expected))
-                self.assertEqual(checks[-1]["reason_code"], "version_match")
 
     def test_static_elf_requires_explicit_profile_and_independent_header_proof(self):
         with tempfile.TemporaryDirectory() as temporary:

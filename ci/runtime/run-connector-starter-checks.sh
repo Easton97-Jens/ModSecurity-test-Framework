@@ -210,9 +210,6 @@ run_check() {
 starter_notes="build/self-test only; not runtime smoke validation"
 clean_notes="cleanup/prep only; not runtime smoke validation"
 
-run_check envoy clean "make -C connectors/envoy clean" make clean "$clean_notes"
-run_check envoy build-starter "make -C connectors/envoy build-starter" make build-starter "$starter_notes"
-run_check envoy self-test "make -C connectors/envoy self-test" make self-test "$starter_notes"
 
 run_check haproxy clean "make -C connectors/haproxy clean" make clean "$clean_notes"
 run_check haproxy build-metadata "make -C connectors/haproxy build-metadata" make build-metadata "$starter_notes"
@@ -224,9 +221,6 @@ run_check lighttpd build-starter "make -C connectors/lighttpd build-starter" mak
 run_check lighttpd build-bridge-starter "make -C connectors/lighttpd build-bridge-starter" make build-bridge-starter "$starter_notes"
 run_check lighttpd self-test-bridge "make -C connectors/lighttpd self-test-bridge" make self-test-bridge "$starter_notes"
 
-run_check traefik build-script "sh connectors/traefik/build/build-starter.sh build-starter" file connectors/traefik/build/build-starter.sh "$starter_notes"
-run_check traefik build-decision-service "make -C connectors/traefik build-decision-service" make build-decision-service "$starter_notes"
-run_check traefik self-test-decision-service "make -C connectors/traefik self-test-decision-service" make self-test-decision-service "$starter_notes"
 
 "$PYTHON_BIN" - "$RESULTS_JSONL" "$SUMMARY_JSON" "$CONNECTOR_ROOT" "$SOURCE_ROOT" "$BUILD_ROOT" "$STARTER_RESULTS_DIR" <<'PY'
 import json
@@ -247,7 +241,7 @@ counts_by_connector = defaultdict(Counter)
 for record in records:
     counts_by_connector[record["connector"]][record["status"]] += 1
 
-for connector in ("envoy", "haproxy", "lighttpd", "traefik"):
+for connector in ("haproxy", "lighttpd"):
     connector_records = [record for record in records if record["connector"] == connector]
     counts = counts_by_connector[connector]
     connectors[connector] = {

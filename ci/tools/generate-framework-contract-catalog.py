@@ -215,15 +215,8 @@ def _catalog_fallback_conditions(result: str, case: Mapping[str, Any]) -> list[d
 
 
 def _catalog_configuration_expectation(invocations: Any, case_id: Any) -> dict[str, Any]:
-    if not isinstance(invocations, Mapping) or set(invocations) not in ({"nginx"}, {"nginx", "envoy"}):
+    if not isinstance(invocations, Mapping) or set(invocations) != {"nginx"}:
         raise GenerationError("unsupported configuration invocation connectors")
-    if "envoy" in invocations:
-        envoy_contract = {"operation": "configtest", "directive": "--event-log",
-                          "value": "unsafe-event-directory", "expected_exit_code": 2,
-                          "expected_outcome": "config_rejected", "error_class": "unsafe_event_path",
-                          "diagnostic_fragments": ["envoy_ext_proc: event log: open event log: is a directory"]}
-        if case_id != "unsafe_event_path" or invocations["envoy"] != envoy_contract:
-            raise GenerationError("unsupported Envoy configuration invocation")
     # The package catalog exposes the established single-host default contract.
     invocation = invocations["nginx"]
     if not isinstance(invocation, Mapping):

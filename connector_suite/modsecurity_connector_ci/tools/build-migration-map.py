@@ -1302,7 +1302,6 @@ def current_caller_sources(product, framework, rows):
         _CONNECTOR_CLI_SOURCE,
         _ACTIVE_INVENTORY_SOURCE,
         "connector_native_tests/invoke.py",
-        "connector_native_tests/go_invoke.py",
         "connector_native_tests/run.py",
         "modsecurity_test_framework/connector_integration.py",
     )
@@ -1388,8 +1387,7 @@ def requirement_ownership(mapping, sources, framework):
             "modsecurity_test_framework/connector_context.py",
             "modsecurity_test_framework/workflow_sources.py",
             "connector_native_tests/invoke.py",
-            "connector_native_tests/go_invoke.py",
-            "connector_native_tests/run.py",
+                "connector_native_tests/run.py",
         )
         if (framework / path).is_file()
     )

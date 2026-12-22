@@ -1787,30 +1787,6 @@ jobs:
         self.assertIn("new-results.json", text)
         self.assertNotIn("fix", text.lower())
 
-    def test_envoy_ext_proc_dependency_floors(self) -> None:
-        requirements = go_module_requirements(
-            (source_path('connectors/envoy/ext_proc/go.mod', root=ROOT)).read_text(encoding="utf-8")
-        )
-        proto_module = "github.com/envoyproxy/go-control-plane/envoy"
-        version_lock = (source_path('connectors/envoy/config/envoy-ext-proc-versions.env', root=ROOT)).read_text(
-            encoding="utf-8"
-        )
-        self.assertEqual(re.findall(r"(?m)^ENVOY_GO_PROTO_MODULE=(.+)$", version_lock), [proto_module])
-        self.assertIn(proto_module, requirements)
-        self.assertEqual(
-            re.findall(r"(?m)^ENVOY_GO_PROTO_VERSION=(.+)$", version_lock),
-            ["v" + ".".join(str(part) for part in requirements[proto_module])],
-        )
-        security_floors = {
-            "google.golang.org/grpc": (1, 83, 2),
-            "golang.org/x/net": (0, 58, 0),
-            "golang.org/x/sys": (0, 47, 0),
-            "golang.org/x/text": (0, 41, 0),
-        }
-        for module, floor in security_floors.items():
-            with self.subTest(module=module):
-                self.assertIn(module, requirements)
-                self.assertGreaterEqual(requirements[module], floor)
 
     def test_codeql_uses_latest_trusted_base_go_version_and_bounded_cpp_scope(self) -> None:
         text = self.workflow("ci-security-codeql.yml")

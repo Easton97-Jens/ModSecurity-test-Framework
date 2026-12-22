@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed on drift in the Parent CodeQL Go toolchain selector."""
+"""Validate the tooling Go selector and the C/C++-only Parent CodeQL policy."""
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root
@@ -23,7 +23,7 @@ CANONICAL_VERSION_FILE = ".go-version"
 CODEQL_WORKFLOW = Path(".github/workflows/ci-security-codeql.yml")
 SETUP_GO_REFERENCE = read_action_reference(connector_root(), "actions/setup-go")
 SETUP_PYTHON_REFERENCE = read_action_reference(connector_root(), "actions/setup-python")
-EXPECTED_JOBS = frozenset({"envoy-go", "traefik-go"})
+EXPECTED_JOBS = frozenset()
 TRUSTED_VERSION_JOB = "trusted-go-version"
 VERSION_RE = re.compile(
     r"^[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$",
@@ -67,16 +67,7 @@ EXPECTED_SETUP_GO_BODY = "\n".join(
         "          check-latest: false",
     )
 )
-EXPECTED_CACHE_BODY = {
-    "envoy-go": "\n".join(
-        (
-            "          cache-dependency-path: |",
-            "            connectors/envoy/ext_proc/go.mod",
-            "            connectors/envoy/ext_proc/go.sum",
-        )
-    ),
-    "traefik-go": "          cache-dependency-path: connectors/traefik/native_middleware/go.mod",
-}
+EXPECTED_CACHE_BODY = {}
 
 
 class ContractError(ValueError):
@@ -243,7 +234,10 @@ def evaluate(root: Path) -> Result:
     blocks = job_blocks(text)
     violations: list[str] = []
     trusted_job = blocks.get(TRUSTED_VERSION_JOB, "")
-    violations.extend(trusted_version_violations(trusted_job))
+    if EXPECTED_JOBS:
+        violations.extend(trusted_version_violations(trusted_job))
+    elif TRUSTED_VERSION_JOB in blocks:
+        violations.append("C/C++ CodeQL must not retain an unused Go resolver job")
     for job_name in sorted(EXPECTED_JOBS):
         job = blocks.get(job_name)
         if job is None:

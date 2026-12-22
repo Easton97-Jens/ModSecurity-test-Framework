@@ -26,8 +26,7 @@ COMPANIONS = frozenset((INVENTORY, ARCHIVE))
 PROJECT_LOCK = "ci/tooling/project-versions.lock.json"
 LANGUAGE_PATHS = {
     "python": frozenset((".python-version", PROJECT_LOCK)),
-    "go": frozenset((".go-version", PROJECT_LOCK,
-                     "connectors/envoy/ext_proc/go.mod", "connectors/envoy/ext_proc/go.sum")),
+    "go": frozenset((".go-version", PROJECT_LOCK)),
 }
 MAX_BYTES = 16 * 1024 * 1024
 
@@ -312,7 +311,6 @@ def _write_companions(root: Path, before: dict[str, bytes], outputs: dict[str, b
     return [name for name, _, _ in written]
 
 
-
 def _refresh_fixture_archive(outputs, snapshot, replacements):
     archive = _json(outputs[ARCHIVE])
     for row in archive.get("sources", []):
@@ -391,14 +389,6 @@ def _go_triplet(value: object) -> tuple[int, int, int]:
         raise InventoryUpdateError(str(error)) from error
 
 
-def _go_component_policy(before: dict[str, bytes], after: dict[str, bytes]) -> None:
-    module = load_source(source_path("ci/lib/maintenance_changes.py"))
-    try:
-        module._go_component_policy(before, after)
-    except ValueError as error:
-        raise InventoryUpdateError(str(error)) from error
-
-
 def _language_policy(kind: str, before: dict[str, bytes], after: dict[str, bytes]) -> None:
     old, new = _json(before[PROJECT_LOCK]), _json(after[PROJECT_LOCK])
     field = kind + "_version"
@@ -414,8 +404,6 @@ def _language_policy(kind: str, before: dict[str, bytes], after: dict[str, bytes
             raise InventoryUpdateError("maintenance Python version is noncanonical or nonmonotonic")
     elif _go_triplet(new[field]) < _go_triplet(old[field]):
         raise InventoryUpdateError("maintenance Go version is nonmonotonic")
-    if kind == "go":
-        _go_component_policy(before, after)
 
 
 def language_companions(root: Path, base: str, kind: str, head: str | None = None,

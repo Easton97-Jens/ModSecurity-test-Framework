@@ -92,8 +92,8 @@ class RuntimeComponentLockTests(unittest.TestCase):
     def test_known_version_drifts_are_blocked(self):
         cases = (
             ("nginx-h1", "1.31.2"),
-            ("envoy-ext-proc", "1.38.2"),
-            ("traefik-native", "3.7.5"),
+            ("haproxy-htx", "1.38.2"),
+            ("lighttpd-sidecar", "3.7.5"),
         )
         for identifier, old_version in cases:
             with self.subTest(identifier=identifier):
@@ -154,14 +154,14 @@ class RuntimeComponentLockTests(unittest.TestCase):
 
     def test_wrong_architecture_and_asset_are_blocked(self):
         architecture = self.mutate_lock(
-            lambda value: self.profile(value, "envoy-ext-authz").update({"arch": "arm64"})
+            lambda value: self.profile(value, "lighttpd-sidecar").update({"arch": "arm64"})
         )
         self.assertEqual(architecture.returncode, 77)
         self.assertIn("unsupported platform", architecture.stderr)
 
         asset = self.mutate_lock(
-            lambda value: self.profile(value, "traefik-forwardauth").update(
-                {"asset_name": "traefik_v3.7.10_linux_arm64.tar.gz"}
+            lambda value: self.profile(value, "lighttpd-sidecar").update(
+                {"asset_name": "lighttpd-9.9.9.tar.xz"}
             )
         )
         self.assertEqual(asset.returncode, 77)
@@ -169,16 +169,16 @@ class RuntimeComponentLockTests(unittest.TestCase):
 
     def test_same_filename_from_a_different_download_host_is_blocked(self):
         result = self.mutate_lock(
-            lambda value: self.profile(value, "envoy-ext-authz").update(
+            lambda value: self.profile(value, "lighttpd-sidecar").update(
                 {
                     "download_url": (
-                        "https://mirror.invalid/envoy-1.39.0-linux-x86_64"
+                        "https://mirror.invalid/lighttpd-1.4.85.tar.xz"
                     )
                 }
             )
         )
         self.assertEqual(result.returncode, 77)
-        self.assertIn("envoy-ext-authz download URL drift", result.stderr)
+        self.assertIn("lighttpd-sidecar download URL drift", result.stderr)
 
     def test_missing_or_invalid_sha256_is_blocked(self):
         for digest in ("", "not-a-sha256"):
@@ -196,13 +196,13 @@ class RuntimeComponentLockTests(unittest.TestCase):
             fixture = Path(directory)
             common, checker, _synchronizer, lock, manifest = self.copy_checker_fixture(fixture)
             value = json.loads(MANIFEST.read_text(encoding="utf-8"))
-            next(item for item in value["components"] if item["name"] == "envoy")[
+            next(item for item in value["components"] if item["name"] == "lighttpd")[
                 "version"
             ] = "1.38.2"
             manifest.write_text(json.dumps(value), encoding="utf-8")
             result = self.run_checker(checker, lock, common, manifest)
         self.assertEqual(result.returncode, 77)
-        self.assertIn("manifest envoy version drift", result.stderr)
+        self.assertIn("manifest lighttpd version drift", result.stderr)
 
     def test_lock_and_manifest_must_stay_under_the_framework_source_root(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -235,18 +235,18 @@ class RuntimeComponentLockTests(unittest.TestCase):
         self.assertIn("below the Framework source root", result.stderr)
 
     def test_runtime_environment_overrides_must_match_the_locked_profile(self):
-        envoy = self.profile(
-            json.loads(LOCK.read_text(encoding="utf-8")), "envoy-ext-authz"
+        lighttpd = self.profile(
+            json.loads(LOCK.read_text(encoding="utf-8")), "lighttpd-sidecar"
         )
-        version = str(envoy["version"])
-        download_url = str(envoy["download_url"])
-        sha256 = str(envoy["sha256"])
+        version = str(lighttpd["version"])
+        download_url = str(lighttpd["download_url"])
+        sha256 = str(lighttpd["sha256"])
         accepted = self.run_checker(
             extra_args=(
-                "--environment-profile", "envoy-ext-authz",
-                "--environment-value", f"ENVOY_VERSION={version}",
-                "--environment-value", f"ENVOY_DOWNLOAD_URL={download_url}",
-                "--environment-value", f"ENVOY_SHA256={sha256}",
+                "--environment-profile", "lighttpd-sidecar",
+                "--environment-value", f"LIGHTTPD_VERSION={version}",
+                "--environment-value", f"LIGHTTPD_DOWNLOAD_URL={download_url}",
+                "--environment-value", f"LIGHTTPD_SHA256={sha256}",
             )
         )
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
@@ -255,14 +255,14 @@ class RuntimeComponentLockTests(unittest.TestCase):
         drifted_version = f"{version_prefix}.{int(version_patch) + 1}"
         rejected = self.run_checker(
             extra_args=(
-                "--environment-profile", "envoy-ext-authz",
-                "--environment-value", f"ENVOY_VERSION={drifted_version}",
-                "--environment-value", f"ENVOY_DOWNLOAD_URL={download_url}",
-                "--environment-value", f"ENVOY_SHA256={sha256}",
+                "--environment-profile", "lighttpd-sidecar",
+                "--environment-value", f"LIGHTTPD_VERSION={drifted_version}",
+                "--environment-value", f"LIGHTTPD_DOWNLOAD_URL={download_url}",
+                "--environment-value", f"LIGHTTPD_SHA256={sha256}",
             )
         )
         self.assertEqual(rejected.returncode, 77)
-        self.assertIn("ENVOY_VERSION drift", rejected.stderr)
+        self.assertIn("LIGHTTPD_VERSION drift", rejected.stderr)
 
     def test_nginx_runtime_environment_must_match_the_locked_profile(self):
         nginx = self.profile(json.loads(LOCK.read_text(encoding="utf-8")), "nginx-h1")

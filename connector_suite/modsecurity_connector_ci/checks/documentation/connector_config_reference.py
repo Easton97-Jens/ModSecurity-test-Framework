@@ -91,26 +91,13 @@ VALIDATE_NGINX = "nginx -t"
 VALIDATE_HAPROXY = "haproxy -c -f <config>"
 VALIDATE_LIGHTTPD = "lighttpd -tt -f <config>"
 COMPATIBILITY_PATH_PREFIX = "compatibility."
-DEFAULT_SOURCE_ENVOY_TEMPLATE = "selected Envoy v3 template; connector owns no bootstrap default"
 ALLOWED_VALUES_MATERIALIZED_PORT = "materializer-validated decimal port 1..65535"
-DEFAULT_SOURCE_ENVOY_MATERIALIZER = "selected template and prepare_envoy_ext_proc_config.sh materializer"
 ALLOWED_VALUES_SELECTED_DURATION = "non-negative duration; selected value is 0.2s"
 ALLOWED_VALUES_BODY_SEND_MODE = "NONE | STREAMED | BUFFERED | BUFFERED_PARTIAL | FULL_DUPLEX_STREAMED | GRPC"
 ALLOWED_VALUES_HEADER_SEND_MODE = "DEFAULT | SEND | SKIP"
-VALUE_TYPE_ENVOY_BOOLEAN = "Envoy ext_proc boolean"
 ALLOWED_VALUES_TRUE_FALSE = "true | false"
-DEFAULT_ENVOY_FALSE = "Envoy proto default false; the selected template explicitly sets false."
-DEFAULT_SOURCE_ENVOY_API = "Envoy ext_proc v3 ExternalProcessor API pinned by connectors/envoy/ext_proc/go.mod"
 DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE = "compatibility template"
 MANAGEMENT_PLANE_PHASE = "Management-plane only; independent of P1–P4 transaction processing."
-ENVOY_EXT_AUTHZ_CONFIGURATION = "examples/envoy/compatibility-ext-authz/envoy-ext-authz.yaml"
-ALLOWED_VALUES_TRAEFIK_UDS_CHUNK = "positive; uds maximum 32768"
-ALLOWED_VALUES_TRAEFIK_ENGINE_MODE = "uds"
-ALLOWED_VALUES_TRAEFIK_PHASE4_MODE = "safe | strict"
-DEFAULT_SOURCE_TRAEFIK_CREATE_CONFIG = "connectors/traefik/native_middleware/middleware.go:CreateConfig"
-TRAEFIK_PLUGIN_CONFIGURATION_PATH = "http.middlewares.<name>.plugin.modsecurityNative"
-TRAEFIK_FORWARDAUTH_VALIDATION = "Validate as a Traefik forwardAuth compatibility configuration."
-TRAEFIK_FORWARDAUTH_CONFIGURATION = "examples/traefik/compatibility-forwardauth/traefik-dynamic.yaml"
 NOT_PART_OF_NATIVE_MIDDLEWARE = "not part of native middleware"
 LAYER_HOST_CONNECTOR = "Host / Connector"
 MARKDOWN_THREE_COLUMN_SEPARATOR = "| --- | --- | --- |"
@@ -226,8 +213,6 @@ def integration_mode(connector: str) -> str:
         "apache": "native-httpd-module",
         "nginx": "native-nginx-http-module",
         "haproxy": "native-htx-filter",
-        "envoy": "ext-proc",
-        "traefik": "native-middleware-uds-engine",
         "lighttpd": "patched-native-lighttpd",
         "common": "connector-neutral-common-runtime",
         "engine": "libmodsecurity-engine",
@@ -899,9 +884,9 @@ COMMON_DETAILS: dict[str, dict[str, str]] = {
     "max_header_value_size": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "8192", DEFAULT_SOURCE_MAX_HEADER_VALUE_LENGTH, "Bounds each header-value size."),
     "max_total_header_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "65536", DEFAULT_SOURCE_MAX_TOTAL_HEADER_BYTES, "Bounds total header bytes."),
     "max_event_json_bytes": (VALUE_TYPE_POSITIVE_DECIMAL_BYTES, ALLOWED_VALUES_POSITIVE_INTEGER, "16384", DEFAULT_SOURCE_MAX_EVENT_JSON_BYTES, "Bounds serialized metadata event size."),
-    "response_companion_pending_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services."),
-    "response_companion_total_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services."),
-    "response_companion_ttl": (VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS, ALLOWED_VALUES_RESPONSE_COMPANION_TTL, "30000", DEFAULT_SOURCE_RESPONSE_COMPANION_TTL, "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable."),
+    "response_companion_pending_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "64", DEFAULT_SOURCE_RESPONSE_COMPANION_PENDING_LIMIT, "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services."),
+    "response_companion_total_limit": (VALUE_TYPE_POSITIVE_DECIMAL_COUNT, ALLOWED_VALUES_RESPONSE_COMPANION_LIMIT, "128", DEFAULT_SOURCE_RESPONSE_COMPANION_TOTAL_LIMIT, "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services."),
+    "response_companion_ttl": (VALUE_TYPE_POSITIVE_DECIMAL_MILLISECONDS, ALLOWED_VALUES_RESPONSE_COMPANION_TTL, "30000", DEFAULT_SOURCE_RESPONSE_COMPANION_TTL, "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable."),
 }
 
 
@@ -1064,7 +1049,7 @@ def common_runtime_profile_keys(root: Path) -> set[str]:
     profile_keys: set[str] = set()
     for connector in ("lighttpd",):
         for config in (root / "examples" / connector).glob("**/*.conf"):
-            if config.name not in {"msconnector-runtime.conf", "traefik-engine-service.conf"}:
+            if config.name not in {"msconnector-runtime.conf"}:
                 continue
             for line in config.read_text(encoding="utf-8").splitlines():
                 match = re.match(r"\s*([a-z0-9_]+)=", line)
@@ -1424,7 +1409,7 @@ def _yaml_detail(
     YAML is only a serialization layer here.  A bare ``YAML field`` type or an
     "explicit YAML value" pseudo-default would hide whether a setting is a
     listener, route, ext_proc visibility control, or local-plugin control.
-    Envoy and Traefik therefore use closed path metadata below.  A new path in
+    Host YAML options use closed path metadata below.  A new path in
     either selected example fails extraction until it has a real description.
     """
     return {
@@ -1455,49 +1440,6 @@ def _without_compatibility_prefix(path: str) -> str:
     return remaining
 
 
-@dataclass(frozen=True)
-class EnvoyListenerContext:
-    listener_phase: str
-    policy_filter: str
-    routing_phase: str
-    filter_pair: str
-    filter_lifecycle: str
-    selected_filters: str
-    first_filter: str
-    filter_name_lifecycle: str
-    selected_type: str
-    typed_config_lifecycle: str
-    typed_config_type_lifecycle: str
-
-
-def _envoy_listener_context(compatibility: bool) -> EnvoyListenerContext:
-    if compatibility:
-        return EnvoyListenerContext(
-            "Compatibility bootstrap only; this listener carries ext_authz request authorization before the router and does not establish selected native P2/P3/P4 visibility.",
-            "ext_authz compatibility",
-            "Compatibility route selection follows ext_authz P1 request authorization and forwards an allowed request; the compatibility filter has no selected P2/P3/P4 response lifecycle.",
-            "ext_authz then router",
-            "The selected order enables compatibility P1 request authorization before the router; it does not create P2/P3/P4 coverage.",
-            "envoy.filters.http.ext_authz and envoy.filters.http.router",
-            "ext_authz",
-            "ext_authz is compatibility request authorization; router forwards after it and no selected P2/P3/P4 path exists.",
-            "ExtAuthz",
-            "The ExtAuthz payload controls compatibility P1 request authorization; the Router payload forwards the allowed request.",
-            "ExtAuthz performs compatibility P1 request authorization; Router is terminal forwarding and does not expose selected P2/P3/P4 callbacks.",
-        )
-    return EnvoyListenerContext(
-        "Bootstrap only; this listener carries the selected ext_proc HTTP filter chain, whose processing_mode exposes P1 request headers, P2 request body chunks, P3 response headers, and P4 response body chunks.",
-        "ext_proc",
-        "Routes are consulted after P1 request-header filtering; they direct the upstream response that later reaches P3/P4.",
-        "ext_proc then router",
-        "The selected order enables P1/P2/P3/P4 ext_proc callbacks before traffic is handed to the router.",
-        "envoy.filters.http.ext_proc and envoy.filters.http.router",
-        "ext_proc",
-        "ext_proc exposes P1–P4; router terminates the filter chain and forwards to the upstream.",
-        "ExternalProcessor",
-        "The ExternalProcessor payload sets concrete P1–P4 visibility; the Router payload forwards the post-filter request.",
-        "ExternalProcessor chooses P1–P4 callbacks; Router supplies the terminal forwarding stage.",
-    )
 
 
 def _selected_direction(path: str, request: str, response: str) -> str:
@@ -1516,1200 +1458,16 @@ def _route_mapping_metadata(path: str) -> tuple[str, str]:
     return "RouteAction mapping", "Groups the cluster action selected after the route match."
 
 
-def _envoy_virtual_host_domain_detail(item: bool, base_default_source: str) -> dict[str, str]:
-    """Describe the VirtualHost domain collection or one selected item."""
-    return _yaml_detail(
-        "repeated Envoy VirtualHost domain matcher" if not item else "Envoy VirtualHost domain-pattern string",
-        "a list of Envoy domain patterns" if not item else "exact host, suffix/wildcard domain pattern, or *; selected item is *",
-        _selected_template_default("virtual-host domain matcher", "the catch-all `*` pattern"),
-        "Selects which Host/:authority values enter this virtual host's route list.",
-        "The selected `*` catches all hosts; replace it with intended domains before exposure.",
-        "Host matching precedes upstream routing after request-header P1 processing.",
-        default_source=base_default_source,
-    )
-
-
-def _envoy_listener_yaml_detail(path: str, example_value: str, compatibility: bool = False) -> dict[str, str] | None:
-    """Describe the selected Envoy listener/HCM/ext_proc path exactly.
-
-    The selected template is intentionally a static bootstrap.  The details
-    avoid claiming arbitrary Envoy defaults where this repository only pins an
-    explicit example, while relying on the pinned v1.37.0 ext_proc API for the
-    protocol defaults that matter to lifecycle visibility.
-    """
-    prefix = "static_resources.listeners[]"
-    tail = path.removeprefix(prefix).lstrip(".")
-    base_default_source = DEFAULT_SOURCE_ENVOY_TEMPLATE
-    context = _envoy_listener_context(compatibility)
-    listener_phase = context.listener_phase
-    policy_filter = context.policy_filter
-    routing_phase = context.routing_phase
-    match tail:
-      case "name":
-        return _yaml_detail(
-            "Envoy Listener.name string",
-            "unique non-empty listener name in this bootstrap",
-            _selected_template_default("listener-name", "`msconnector_ext_proc_listener`"),
-            "Names the downstream HTTP listener for Envoy configuration and observability.",
-            "A name is control-plane metadata, but it should not disclose tenant or secret identifiers.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "address":
-        return _yaml_detail(
-            "Envoy core.Address mapping",
-            "one supported Envoy address form; the example selects socket_address",
-            _selected_template_default("listener-address", "a loopback socket_address mapping"),
-            "Contains the downstream listener bind address used before the HTTP filter chain runs.",
-            "Changing the child socket address changes network exposure before any ModSecurity processing.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "address.socket_address":
-        return _yaml_detail(
-            "Envoy core.SocketAddress mapping",
-            "address plus port_value (or another Envoy-supported socket-address form)",
-            _selected_template_default("listener socket-address", "127.0.0.1 and @LISTEN_PORT@"),
-            "Pairs the listener host and TCP port that accept downstream traffic.",
-            "The selected loopback pair keeps the example private; a wildcard bind requires an explicit exposure decision.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "address.socket_address.address":
-        selected_visibility = _listener_address_visibility(example_value)
-        return _yaml_detail(
-            "Envoy SocketAddress host/IP string",
-            "a valid listener host or IP literal; selected value is 127.0.0.1",
-            _selected_template_default("listener host", "127.0.0.1"),
-            "Binds the downstream HTTP listener to the selected network interface.",
-            selected_visibility,
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "address.socket_address.port_value":
-        return _yaml_detail(
-            "Envoy SocketAddress uint32 TCP port",
-            ALLOWED_VALUES_MATERIALIZED_PORT,
-            _selected_template_default("listener port", "the @LISTEN_PORT@ materializer input"),
-            "Selects the TCP port on which downstream requests enter the ext_proc filter chain.",
-            "Use a private, non-conflicting port; port selection affects reachability before P1.",
-            listener_phase,
-            default_source=DEFAULT_SOURCE_ENVOY_MATERIALIZER,
-        )
-      case "filter_chains":
-        return _yaml_detail(
-            "repeated Envoy Listener.FilterChain mapping",
-            "one or more filter-chain mappings; the example has one HTTP chain",
-            _selected_template_default("filter-chain set", "one chain containing the HTTP connection manager"),
-            "Defines the network-filter sequence applied to accepted downstream connections.",
-            f"Filter ordering determines whether {policy_filter} sees traffic before routing; do not insert an unreviewed bypass.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "filter_chains[].filters":
-        return _yaml_detail(
-            "repeated Envoy NetworkFilter mapping",
-            "network filters with a name and typed_config; selected item is HTTP connection manager",
-            _selected_template_default("network-filter list", "the HCM filter"),
-            f"Installs the HTTP connection manager that owns routing and the nested {policy_filter} HTTP filter chain.",
-            f"Removing or replacing HCM removes the selected HTTP/{policy_filter} lifecycle path.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "filter_chains[].filters[].name":
-        return _yaml_detail(
-            "Envoy NetworkFilter factory name",
-            "registered network-filter name; selected value is envoy.filters.network.http_connection_manager",
-            _selected_template_default("network-filter factory", "the HTTP connection manager factory name"),
-            "Selects Envoy's HTTP connection manager implementation for the listener.",
-            f"A different network filter can remove HTTP routing and all {policy_filter} visibility.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "filter_chains[].filters[].typed_config":
-        return _yaml_detail(
-            "google.protobuf.Any mapping for HttpConnectionManager",
-            "an Any payload whose @type is the Envoy v3 HttpConnectionManager URL",
-            _selected_template_default("HCM typed configuration", "the explicit HttpConnectionManager payload"),
-            "Carries the HCM stat prefix, inline route configuration, and ordered HTTP filters.",
-            "The payload controls which filters receive downstream traffic; validate the concrete type URL with Envoy.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-      case "filter_chains[].filters[].typed_config.@type":
-        return _yaml_detail(
-            "protobuf Any type URL string",
-            "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
-            _selected_template_default("HCM Any type", "the explicit v3 HttpConnectionManager URL"),
-            "Lets Envoy decode the surrounding typed_config as an HTTP connection manager.",
-            "A mismatched type URL prevents a valid HTTP/ext_proc listener configuration.",
-            listener_phase,
-            default_source=base_default_source,
-        )
-    hcm_prefix = "filter_chains[].filters[].typed_config"
-    if not tail.startswith(hcm_prefix):
-        return None
-    hcm_tail = tail.removeprefix(hcm_prefix).lstrip(".")
-    match hcm_tail:
-      case "stat_prefix":
-        return _yaml_detail(
-            "HttpConnectionManager statistics-prefix string",
-            "non-empty metrics namespace token; selected value is msconnector_ext_proc_ingress",
-            _selected_template_default("HCM statistic prefix", "msconnector_ext_proc_ingress"),
-            "Prefixes HCM metrics for the selected ingress listener.",
-            "Metric names should not embed secrets, user identifiers, or unbounded request data.",
-            "Observability only; it does not change P1–P4 payload visibility.",
-            default_source=base_default_source,
-        )
-      case "route_config":
-        return _yaml_detail(
-            "Envoy RouteConfiguration mapping",
-            "inline route configuration with a name and virtual_hosts",
-            _selected_template_default("inline route configuration", "msconnector_ext_proc_route"),
-            "Defines the route lookup that selects the upstream after request-side filters run.",
-            "Routes control upstream reachability; constrain domains and prefixes in a real deployment.",
-            routing_phase,
-            default_source=base_default_source,
-        )
-      case "route_config.name":
-        return _yaml_detail(
-            "Envoy RouteConfiguration.name string",
-            "non-empty local route-config name; selected value is msconnector_ext_proc_route",
-            _selected_template_default("route-config name", "msconnector_ext_proc_route"),
-            "Names the inline route configuration for Envoy diagnostics and references.",
-            "The name is not an authorization boundary; do not encode secrets in it.",
-            "Routing metadata only; request filtering still occurs in the preceding HTTP filter order.",
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts":
-        return _yaml_detail(
-            "repeated Envoy VirtualHost mapping",
-            "one or more virtual-host mappings; the example has local_service",
-            _selected_template_default("virtual-host list", "one local_service entry"),
-            "Groups host/domain matches and routes for the HCM.",
-            "Over-broad virtual hosts can route unexpected Host values to the upstream.",
-            routing_phase,
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts[].name":
-        return _yaml_detail(
-            "Envoy VirtualHost.name string",
-            "non-empty virtual-host name; selected value is local_service",
-            _selected_template_default("virtual-host name", "local_service"),
-            "Labels the virtual-host route group.",
-            "Use opaque operational names rather than confidential data.",
-            "Routing metadata only; it does not independently change ext_proc visibility.",
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts[].domains" | "route_config.virtual_hosts[].domains[]":
-        return _envoy_virtual_host_domain_detail(hcm_tail.endswith("[]"), base_default_source)
-      case "route_config.virtual_hosts[].routes":
-        return _yaml_detail(
-            "repeated Envoy Route mapping",
-            "one or more match/action route mappings; the example has one prefix route",
-            _selected_template_default("route list", "one `/` prefix route to upstream_service"),
-            "Contains ordered route matching and upstream actions for the virtual host.",
-            "Route order and match breadth determine where request traffic can be sent.",
-            "The matched route is selected after P1; its upstream yields the response seen at P3/P4.",
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts[].routes[].match" | "route_config.virtual_hosts[].routes[].match.route" | "route_config.virtual_hosts[].routes[].route":
-        kind, purpose = _route_mapping_metadata(hcm_tail)
-        return _yaml_detail(
-            f"Envoy {kind}",
-            "the child fields shown in this template",
-            _selected_template_default(kind, "the explicit `/` prefix and upstream_service action"),
-            purpose,
-            "An over-broad match or unsafe route action can expose an unintended upstream.",
-            routing_phase,
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts[].routes[].match.prefix":
-        return _yaml_detail(
-            "Envoy RouteMatch prefix string",
-            "path-prefix matcher; selected value is /",
-            _selected_template_default("route prefix", "the catch-all `/` prefix"),
-            "Matches request paths for the selected route.",
-            "The catch-all `/` reaches every path in the virtual host; narrow it when policy requires.",
-            routing_phase,
-            default_source=base_default_source,
-        )
-      case "route_config.virtual_hosts[].routes[].match.route.cluster" | "route_config.virtual_hosts[].routes[].route.cluster":
-        return _yaml_detail(
-            "Envoy RouteAction cluster-name string",
-            "name of a declared static_resources.clusters entry; selected value is upstream_service",
-            _selected_template_default("route cluster target", "upstream_service"),
-            "Routes matching downstream requests to the named upstream cluster.",
-            "The target must be a reviewed local/upstream endpoint; an untrusted target creates an egress path.",
-            routing_phase,
-            default_source=base_default_source,
-        )
-      case "http_filters":
-        return _yaml_detail(
-            "ordered repeated Envoy HTTP filter mapping",
-            f"HTTP filters with factory name and typed_config; selected order is {context.filter_pair}",
-            _selected_template_default("HTTP-filter chain", f"{context.filter_pair} ordered pair"),
-            f"Orders HTTP processing: {context.first_filter} runs before the router forwards upstream.",
-            f"Moving router ahead of {context.first_filter} bypasses the selected inspection/authorization path.",
-            context.filter_lifecycle,
-            default_source=base_default_source,
-        )
-    http_prefix = "http_filters[]"
-    if not hcm_tail.startswith(http_prefix):
-        return None
-    http_tail = hcm_tail.removeprefix(http_prefix).lstrip(".")
-    match http_tail:
-      case "name":
-        return _yaml_detail(
-            "Envoy HTTP filter factory-name string",
-            f"registered HTTP filter name; selected values are {context.selected_filters}",
-            _selected_template_default("HTTP-filter factories", f"the {context.first_filter}/router ordered pair"),
-            f"Selects the {context.first_filter} policy filter and terminal router implementations in the HCM chain.",
-            f"Filter order is an enforcement boundary: {context.first_filter} must remain before router for the selected path.",
-            context.filter_name_lifecycle,
-            default_source=base_default_source,
-        )
-      case "typed_config":
-        return _yaml_detail(
-            "repeated google.protobuf.Any HTTP-filter configuration mapping",
-            f"Any payloads whose @type values select {context.selected_type} and Router",
-            _selected_template_default("HTTP typed configurations", f"the explicit {context.selected_type} and Router payloads"),
-            "Holds the per-filter configuration corresponding to each HTTP filter item.",
-            "A mismatched Any payload/name pair can invalidate or bypass the intended inspection chain.",
-            context.typed_config_lifecycle,
-            default_source=base_default_source,
-        )
-      case "typed_config.@type":
-        return _yaml_detail(
-            "protobuf Any type URL string",
-            f"{context.selected_type} and Router v3 type URLs in the same order as the HTTP filters",
-            _selected_template_default("HTTP Any type URLs", f"the explicit {context.selected_type} and Router v3 URLs"),
-            "Lets Envoy decode each HTTP filter's typed configuration.",
-            "The type URL must match the neighboring filter factory; otherwise Envoy cannot apply the selected lifecycle policy.",
-            context.typed_config_type_lifecycle,
-            default_source=base_default_source,
-        )
-      case "typed_config.grpc_service":
-        return _yaml_detail(
-            "Envoy GrpcService mapping",
-            "one gRPC service selector; selected form is envoy_grpc",
-            _selected_template_default("ext_proc gRPC service", "the msconnector_ext_proc envoy_grpc target"),
-            "Names the bidirectional gRPC side stream used by the ExternalProcessor filter.",
-            "The processor endpoint must be trusted and private; it receives selected request/response metadata and body chunks.",
-            "Transport for all selected ext_proc callbacks: P1, P2, P3, P4, and trailer/EOS notifications.",
-            default_source=base_default_source,
-        )
-      case "typed_config.grpc_service.envoy_grpc":
-        return _yaml_detail(
-            "EnvoyGrpc cluster-reference mapping",
-            "cluster_name child naming a declared HTTP/2 cluster",
-            _selected_template_default("Envoy gRPC target", "the msconnector_ext_proc cluster reference"),
-            "Uses Envoy-managed gRPC transport rather than an inline URI for the external processor.",
-            "The cluster reference must resolve to the reviewed ext_proc service, not an arbitrary remote endpoint.",
-            "Carries the full selected P1–P4 external-processing stream.",
-            default_source=base_default_source,
-        )
-      case "typed_config.grpc_service.envoy_grpc.cluster_name":
-        return _yaml_detail(
-            "Envoy cluster-name string",
-            "name of a declared HTTP/2-capable cluster; selected value is msconnector_ext_proc",
-            _selected_template_default("ext_proc service cluster", "msconnector_ext_proc"),
-            "Binds ExternalProcessor gRPC traffic to the local ext_proc cluster.",
-            "Changing it can send inspected headers/bodies to another processor; retain a private trusted target.",
-            "Transport target for P1 request headers, P2 request chunks, P3 response headers, P4 response chunks, and EOS trailers.",
-            default_source=base_default_source,
-        )
-      case "typed_config.grpc_service.timeout":
-        return _yaml_detail(
-            "Envoy protobuf Duration",
-            ALLOWED_VALUES_SELECTED_DURATION,
-            _selected_template_default("gRPC service timeout", "0.2s"),
-            "Bounds service establishment/operation as configured on the ext_proc gRPC service reference.",
-            "A value that is too small creates avoidable processor failures; too large retains request resources longer.",
-            "Applies to the ext_proc transport that serves selected P1–P4 callbacks.",
-            default_source=base_default_source,
-        )
-      case "typed_config.processing_mode":
-        return _yaml_detail(
-            "Envoy ext_proc ProcessingMode mapping",
-            "header, body, and trailer send-mode child enums",
-            "Envoy defaults send request/response headers, skip trailers, and send no bodies; this template overrides every selected lifecycle field.",
-            "Groups the ext_proc visibility controls for request/response headers, bodies, and trailers.",
-            "Omitting body modes loses body visibility; preserve explicit streaming modes for the selected full-lifecycle bridge.",
-            "Controls P1 request headers, P2 request body, P3 response headers, P4 response body, and trailer/EOS delivery.",
-            default_source="Envoy ext_proc v3 ProcessingMode API pinned by connectors/envoy/ext_proc/go.mod",
-        )
-      case "typed_config.processing_mode.request_body_mode" | "typed_config.processing_mode.response_body_mode":
-        direction = _selected_direction(http_tail, "request/P2", "response/P4")
-        return _yaml_detail(
-            "Envoy ext_proc BodySendMode enum",
-            ALLOWED_VALUES_BODY_SEND_MODE,
-            "Envoy proto default NONE; the selected template explicitly sets STREAMED.",
-            f"Selects {direction} body delivery to ext_proc; STREAMED sends incremental body chunks.",
-            "Body delivery exposes payload data and consumes stream resources; the selected Common bridge requires STREAMED with bounded service controls.",
-            f"{direction}: selected STREAMED makes the body available incrementally to the ext_proc bridge.",
-            default_source="Envoy ext_proc v3 ProcessingMode.BodySendMode API pinned by connectors/envoy/ext_proc/go.mod",
-        )
-      case "typed_config.processing_mode.request_header_mode" | "typed_config.processing_mode.response_header_mode":
-        direction = _selected_direction(http_tail, "request/P1", "response/P3")
-        return _yaml_detail(
-            "Envoy ext_proc HeaderSendMode enum",
-            ALLOWED_VALUES_HEADER_SEND_MODE,
-            "Envoy effective default SEND for request and response headers; the selected template explicitly sets SEND.",
-            f"Selects whether {direction} headers are sent to the external processor.",
-            "Headers can include security-sensitive metadata; use the private local ext_proc service and its configured bounds.",
-            f"{direction}: selected SEND exposes the header callback to the bridge.",
-            default_source="Envoy ext_proc v3 ProcessingMode.HeaderSendMode API pinned by connectors/envoy/ext_proc/go.mod",
-        )
-      case "typed_config.processing_mode.request_trailer_mode" | "typed_config.processing_mode.response_trailer_mode":
-        direction = _selected_direction(http_tail, "request", "response")
-        return _yaml_detail(
-            "Envoy ext_proc HeaderSendMode enum for trailers",
-            ALLOWED_VALUES_HEADER_SEND_MODE,
-            "Envoy effective default SKIP for trailers; the selected template explicitly sets SEND.",
-            f"Sends {direction} trailers/EOS metadata to the external processor when trailers are present.",
-            "Trailer metadata is part of the transaction; do not treat it as a body-size bypass.",
-            f"{direction} EOS/trailer visibility after the corresponding body stream; it complements P2/P4 streaming.",
-            default_source="Envoy ext_proc v3 ProcessingMode.HeaderSendMode API pinned by connectors/envoy/ext_proc/go.mod",
-        )
-      case "typed_config.request_attributes":
-        return _yaml_detail(
-            "repeated Envoy request-attribute name list",
-            "supported Envoy request attribute names; selected list requests protocol, source/destination address, and source/destination port",
-            "Absent list requests no additional attributes; this template explicitly requests five attributes used by processor.requestMetadataFromEnvoy.",
-            "Requests concrete peer/protocol metadata for the ext_proc ProcessingRequest attributes map.",
-            "Peer addresses and ports are operationally sensitive; the processor bounds and validates received metadata rather than deriving it from the gRPC peer.",
-            "P1 request metadata only; it seeds the transaction before P2 body callbacks and before later response callbacks.",
-            default_source="Envoy ext_proc v3 ExternalProcessor API and connectors/envoy/ext_proc/internal/processor/processor.go:requestMetadataFromEnvoy",
-        )
-      case "typed_config.request_attributes[]":
-        return _yaml_detail(
-            "Envoy request-attribute path string",
-            "request.protocol | source.address | source.port | destination.address | destination.port",
-            "No additional attribute is requested when omitted; this template explicitly requests all five metadata paths consumed by requestMetadataFromEnvoy.",
-            "Makes protocol and client/server endpoint metadata available to the ext_proc processor's request-metadata mapper.",
-            "Do not add unbounded or sensitive attributes without reviewing processor handling and event logging.",
-            "P1 request metadata visibility; the selected bridge uses it to construct transaction metadata before P2/P3/P4 callbacks.",
-            default_source="selected template and connectors/envoy/ext_proc/internal/processor/processor.go:requestMetadataFromEnvoy",
-        )
-      case "typed_config.send_body_without_waiting_for_header_response":
-        return _yaml_detail(
-            VALUE_TYPE_ENVOY_BOOLEAN,
-            ALLOWED_VALUES_TRUE_FALSE,
-            DEFAULT_ENVOY_FALSE,
-            "When true with STREAMED bodies, Envoy sends body chunks before the processor's header response; false retains header-response ordering.",
-            "Keeping false preserves the selected decision ordering and avoids uncontrolled early body delivery to the processor.",
-            "Controls P1-to-P2/P3-to-P4 sequencing for STREAMED bodies; it does not itself enable body visibility.",
-            default_source=DEFAULT_SOURCE_ENVOY_API,
-        )
-      case "typed_config.allow_mode_override":
-        return _yaml_detail(
-            VALUE_TYPE_ENVOY_BOOLEAN,
-            ALLOWED_VALUES_TRUE_FALSE,
-            DEFAULT_ENVOY_FALSE,
-            "Allows or ignores a processor-supplied mode_override that would change processing_mode after request headers.",
-            "false prevents the remote processor from widening/narrowing configured P1–P4 visibility at runtime.",
-            "Guards the configured P1–P4 processing_mode contract; false keeps the static selected lifecycle surface.",
-            default_source=DEFAULT_SOURCE_ENVOY_API,
-        )
-      case "typed_config.failure_mode_allow":
-        return _yaml_detail(
-            VALUE_TYPE_ENVOY_BOOLEAN,
-            ALLOWED_VALUES_TRUE_FALSE,
-            DEFAULT_ENVOY_FALSE,
-            "Chooses whether processor stream errors/timeouts fail open (true) or produce Envoy's error handling (false).",
-            "false avoids silently allowing traffic when the local processor cannot be reached; availability and denial behavior still need runtime evidence.",
-            "Failure behavior for the ext_proc stream serving all selected P1–P4 callbacks.",
-            default_source=DEFAULT_SOURCE_ENVOY_API,
-        )
-      case "typed_config.message_timeout":
-        return _yaml_detail(
-            "Envoy protobuf Duration per ext_proc message",
-            ALLOWED_VALUES_SELECTED_DURATION,
-            "Envoy ext_proc default 200 milliseconds when omitted; the selected template explicitly sets 0.2s.",
-            "Limits how long Envoy waits for each required external-processor response.",
-            "Too large a timeout retains stream resources; too small a timeout creates processor failures governed by failure_mode_allow.",
-            "Applies to per-message P1/P2/P3/P4 ext_proc exchanges except observability/full-duplex/gRPC cases documented by Envoy.",
-            default_source=DEFAULT_SOURCE_ENVOY_API,
-        )
-      case "typed_config.max_message_timeout":
-        return _yaml_detail(
-            "Envoy protobuf Duration maximum override timeout",
-            "non-negative duration; selected value is 0.25s",
-            "Envoy default is 0, which disables the processor override_message_timeout API; the selected template permits overrides up to 0.25s.",
-            "Caps a processor-requested extension of the per-message timeout.",
-            "A finite cap limits remote processor influence over stream retention; setting a positive cap deliberately enables this API.",
-            "Applies to timeout control for selected P1–P4 ext_proc exchanges; it does not change their visibility modes.",
-            default_source=DEFAULT_SOURCE_ENVOY_API,
-        )
-      case "typed_config.http_service":
-        return _yaml_detail(
-            "Envoy ext_authz HTTP service mapping (compatibility only)",
-            "one HTTP service; mutually exclusive with grpc_service",
-            "No selected native ext_proc default; the compatibility template explicitly chooses HTTP service.",
-            "Configures the compatibility ext_authz-style HTTP service instead of the selected gRPC ext_proc service.",
-            "HTTP service is compatibility-only and cannot provide the selected body/trailer full-lifecycle path.",
-            "Compatibility request authorization only; do not infer selected native P3/P4 coverage.",
-            default_source="Envoy ext_proc v3 API and compatibility template",
-        )
-      case "typed_config.http_service.server_uri":
-        return _yaml_detail(
-            "Envoy HttpService.server_uri mapping (compatibility only)",
-            "URI, cluster, and timeout child fields",
-            "No selected native default; compatibility template supplies a local authorization endpoint.",
-            "Groups the compatibility service URI, logical cluster, and deadline.",
-            "Keep the authorization service private and do not embed credentials in a URI.",
-            "Compatibility request authorization only; no selected full response lifecycle.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.server_uri.uri":
-        return _yaml_detail(
-            "Envoy HTTP service URI string (compatibility only)",
-            "absolute HTTP/HTTPS URI; selected value is http://127.0.0.1:9000",
-            "No selected native default; compatibility template explicitly supplies the local URI.",
-            "Identifies the HTTP authorization endpoint for compatibility ext_authz requests.",
-            "Loopback limits the example exposure; a remote URI needs TLS, identity, and egress review.",
-            "Compatibility request authorization only; no native response-body P4 visibility.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.server_uri.cluster":
-        return _yaml_detail(
-            "Envoy cluster-name string (compatibility only)",
-            "name of a declared compatibility cluster; selected value is modsecurity_authz",
-            "No selected native default; compatibility template explicitly supplies modsecurity_authz.",
-            "Associates the HTTP authorization URI with its configured Envoy cluster.",
-            "The name must resolve to a reviewed service cluster; do not treat it as the native ext_proc target.",
-            "Compatibility request authorization only; no selected P3/P4 coverage.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.server_uri.timeout":
-        return _yaml_detail(
-            "Envoy protobuf Duration (compatibility HTTP authorization timeout)",
-            ALLOWED_VALUES_SELECTED_DURATION,
-            "No repository default; compatibility template explicitly sets 0.2s.",
-            "Bounds one compatibility authorization HTTP request.",
-            "Deadline choice changes failure pressure; it is not an ext_proc full-lifecycle timeout guarantee.",
-            "Compatibility request authorization only; no P3/P4 response inspection.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.authorization_request":
-        return _yaml_detail(
-            "Envoy ext_authz AuthorizationRequest mapping (compatibility only)",
-            "allowed_headers child mapping shown in the compatibility template",
-            "No selected native default; the compatibility template supplies an explicit request-header policy.",
-            "Groups the header-forwarding policy for the compatibility authorization request.",
-            "Only forward the headers the compatibility service needs; extra headers may disclose credentials or user data.",
-            "Compatibility P1 request-header authorization only; no selected body or response visibility.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.authorization_request.allowed_headers" | "typed_config.http_service.authorization_request.allowed_headers.patterns":
-        return _yaml_detail(
-            "Envoy HeaderMatcher list mapping (compatibility only)",
-            "one or more header matcher patterns; selected policy has exact authorization and content-type",
-            "No selected native default; compatibility template explicitly enumerates forwarded headers.",
-            "Groups the allow-list of request headers forwarded to the compatibility authorization service.",
-            "Header forwarding can expose credentials; keep the matcher list minimal and audit changes.",
-            "Compatibility P1 request-header authorization only; no native P2/P3/P4 visibility.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-      case "typed_config.http_service.authorization_request.allowed_headers.patterns[].exact":
-        return _yaml_detail(
-            "Envoy HeaderMatcher exact header-name string (compatibility only)",
-            "lower-case/HTTP header name exact matcher; selected values are authorization and content-type",
-            "No selected native default; compatibility template explicitly allow-lists two headers.",
-            "Forwards only matching request headers to the compatibility authorization service.",
-            "The authorization value is sensitive; ensure the compatibility service and its logs are trusted.",
-            "Compatibility P1 request-header authorization only; no selected P2/P3/P4 visibility.",
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-    return None
-
-
-def _envoy_cluster_yaml_detail(path: str, compatibility: bool = False) -> dict[str, str] | None:
-    """Describe endpoint and transport fields under static_resources.clusters[]."""
-    prefix = "static_resources.clusters[]"
-    tail = path.removeprefix(prefix).lstrip(".")
-    source = DEFAULT_SOURCE_ENVOY_TEMPLATE
-    lifecycle = (
-        "The compatibility cluster list contains modsecurity_authz for request authorization and app_backend for the allowed upstream flow; "
-        "it does not establish selected native P2/P3/P4 coverage."
-        if compatibility else
-        "The selected cluster list contains upstream_service, which receives the post-request-filter flow and returns the response seen at P3/P4, "
-        "and msconnector_ext_proc, which transports selected P1/P2/P3/P4 callbacks."
-    )
-    if tail == "name":
-        return _yaml_detail(
-            "Envoy Cluster.name string",
-            "unique non-empty cluster name; selected values are upstream_service and msconnector_ext_proc",
-            _selected_template_default("cluster-name", "the two named static clusters"),
-            "Names a static endpoint group referenced by the route or ext_proc gRPC service.",
-            "Cluster names resolve traffic destinations; do not redirect an inspection target to an unreviewed service.",
-            "upstream_service supplies the normal request/response flow; msconnector_ext_proc carries P1–P4 processor traffic.",
-            default_source=source,
-        )
-    if tail == "connect_timeout":
-        return _yaml_detail(
-            "Envoy protobuf Duration for cluster connection attempts",
-            "non-negative duration; selected native value is 0.5s (compatibility example uses 0.25s)",
-            _selected_template_default("cluster connect timeout", "the explicit template duration"),
-            "Bounds TCP connection establishment to the upstream or local processor endpoint.",
-            "A long timeout retains connections; a short timeout can trigger processor failures or upstream unavailability.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "type":
-        return _yaml_detail(
-            "Envoy Cluster DiscoveryType enum",
-            "Envoy discovery type; selected native value STATIC, compatibility values STRICT_DNS",
-            _selected_template_default("cluster discovery type", "STATIC for the selected native local endpoints"),
-            "Determines how Envoy resolves the endpoint set for the named cluster.",
-            "STATIC keeps the selected endpoints explicit; DNS discovery changes endpoint resolution and should be reviewed for egress/identity impact.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "http2_protocol_options":
-        return _yaml_detail(
-            "Envoy Http2ProtocolOptions mapping",
-            "empty or configured HTTP/2 options; selected value is {} on the ext_proc cluster",
-            "Absent unless configured; the selected ext_proc cluster explicitly sets an empty HTTP/2 options mapping.",
-            "Enables the HTTP/2 protocol options needed by the Envoy gRPC ext_proc cluster.",
-            "Do not remove HTTP/2 support from the selected gRPC processor cluster.",
-            "Transport prerequisite for the ext_proc bidirectional stream carrying P1–P4 callbacks.",
-            default_source=source,
-        )
-    if tail == "load_assignment":
-        return _yaml_detail(
-            "Envoy ClusterLoadAssignment mapping",
-            "cluster_name plus endpoint/lb_endpoints children",
-            _selected_template_default("static load assignment", "the explicit loopback endpoint set"),
-            "Groups the endpoints assigned to a static cluster.",
-            "Endpoint assignments are egress/control-plane inputs; review every address and port.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "load_assignment.cluster_name":
-        return _yaml_detail(
-            "Envoy ClusterLoadAssignment.cluster_name string",
-            "must match the enclosing Cluster.name; selected values match upstream_service or msconnector_ext_proc",
-            _selected_template_default("load-assignment cluster name", "the enclosing static cluster name"),
-            "Associates the endpoint assignment with its enclosing cluster.",
-            "A mismatch invalidates or misroutes the endpoint configuration.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "load_assignment.endpoints":
-        return _yaml_detail(
-            "repeated Envoy LocalityLbEndpoints mapping",
-            "one or more locality endpoint groups; the example has one group",
-            _selected_template_default("endpoint-group list", "one loopback locality group"),
-            "Groups load-balanced endpoints for the static cluster.",
-            "Each endpoint is a traffic destination; preserve the intended private scope.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "load_assignment.endpoints[].lb_endpoints":
-        return _yaml_detail(
-            "repeated Envoy LbEndpoint mapping",
-            "one or more endpoint mappings; the example has one endpoint per cluster",
-            _selected_template_default("load-balancer endpoint list", "one explicit loopback endpoint"),
-            "Defines endpoint candidates selected by Envoy's cluster load balancer.",
-            "An added endpoint receives copied requests or ext_proc messages; require explicit trust review.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == "load_assignment.endpoints[].lb_endpoints[].endpoint":
-        return _yaml_detail(
-            "Envoy Endpoint mapping",
-            "endpoint address child mapping",
-            _selected_template_default("endpoint object", "the explicit loopback socket address"),
-            "Contains the network address of one cluster endpoint.",
-            "The endpoint is a concrete traffic target and must be constrained to the intended service.",
-            lifecycle,
-            default_source=source,
-        )
-    endpoint_prefix = "load_assignment.endpoints[].lb_endpoints[].endpoint.address"
-    if tail == endpoint_prefix:
-        return _yaml_detail(
-            "Envoy core.Address mapping",
-            "one supported Envoy address form; selected form is socket_address",
-            _selected_template_default("cluster endpoint address", "a loopback socket_address mapping"),
-            "Contains the TCP address for one upstream or ext_proc service endpoint.",
-            "Changing it changes egress or inspection-service reachability.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == f"{endpoint_prefix}.socket_address":
-        return _yaml_detail(
-            "Envoy core.SocketAddress mapping",
-            "address and port_value child fields",
-            _selected_template_default("cluster endpoint socket-address", "127.0.0.1 plus its materialized port"),
-            "Pairs the static cluster endpoint host and TCP port.",
-            "The selected loopback values keep both upstream and processor endpoint examples local.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == f"{endpoint_prefix}.socket_address.address":
-        return _yaml_detail(
-            "Envoy SocketAddress host/IP string",
-            "valid endpoint host or IP literal; selected value is 127.0.0.1",
-            _selected_template_default("cluster endpoint host", "127.0.0.1"),
-            "Targets the static upstream or ext_proc endpoint host.",
-            "Loopback avoids external egress in the example; a remote host needs transport and trust controls.",
-            lifecycle,
-            default_source=source,
-        )
-    if tail == f"{endpoint_prefix}.socket_address.port_value":
-        return _yaml_detail(
-            "Envoy SocketAddress uint32 TCP port",
-            ALLOWED_VALUES_MATERIALIZED_PORT,
-            _selected_template_default("cluster endpoint port", "the @UPSTREAM_PORT@ or @EXT_PROC_PORT@ materializer input"),
-            "Targets the TCP port of the selected upstream or ext_proc endpoint.",
-            "Port changes can send traffic to a different local service; retain explicit private service ownership.",
-            lifecycle,
-            default_source=DEFAULT_SOURCE_ENVOY_MATERIALIZER,
-        )
-    return None
-
-
-def _envoy_admin_yaml_detail(path: str) -> dict[str, str] | None:
-    """Describe management-plane fields separately from the HTTP data path."""
-    tail = path.removeprefix("admin").lstrip(".")
-    source = DEFAULT_SOURCE_ENVOY_TEMPLATE
-    if tail == "access_log_path":
-        return _yaml_detail(
-            "filesystem path string",
-            "writable path accepted by Envoy; selected value is /dev/null",
-            _selected_template_default("admin access-log path", "/dev/null"),
-            "Selects where Envoy writes administrative HTTP access records.",
-            "Administrative logs can contain operational metadata; /dev/null suppresses them in this example rather than providing an audit design.",
-            "Management-plane only; it does not alter P1–P4 ext_proc visibility.",
-            default_source=source,
-        )
-    if tail == "address":
-        return _yaml_detail(
-            "Envoy admin core.Address mapping",
-            "one supported address form; selected form is a loopback socket_address",
-            _selected_template_default("admin address", "127.0.0.1 and @ADMIN_PORT@"),
-            "Groups the Envoy administration listener address.",
-            "Admin endpoints are sensitive; keep the selected listener loopback/private.",
-            MANAGEMENT_PLANE_PHASE,
-            default_source=source,
-        )
-    if tail == "address.socket_address":
-        return _yaml_detail(
-            "Envoy admin SocketAddress mapping",
-            "address and port_value child fields",
-            _selected_template_default("admin socket-address", "127.0.0.1 plus @ADMIN_PORT@"),
-            "Pairs the Envoy administration host and TCP port.",
-            "Do not bind the administration socket publicly without a separate access-control design.",
-            MANAGEMENT_PLANE_PHASE,
-            default_source=source,
-        )
-    if tail == "address.socket_address.address":
-        return _yaml_detail(
-            "Envoy admin host/IP string",
-            "valid host or IP literal; selected value is 127.0.0.1",
-            _selected_template_default("admin host", "127.0.0.1"),
-            "Binds the Envoy administration listener to the selected interface.",
-            "Loopback prevents the example admin interface from being reachable remotely.",
-            MANAGEMENT_PLANE_PHASE,
-            default_source=source,
-        )
-    if tail == "address.socket_address.port_value":
-        return _yaml_detail(
-            "Envoy admin uint32 TCP port",
-            ALLOWED_VALUES_MATERIALIZED_PORT,
-            _selected_template_default("admin port", "the @ADMIN_PORT@ materializer input"),
-            "Selects the local TCP port for Envoy administration endpoints.",
-            "Use a private, non-conflicting port; exposing admin APIs is unrelated to ModSecurity enforcement.",
-            MANAGEMENT_PLANE_PHASE,
-            default_source=DEFAULT_SOURCE_ENVOY_MATERIALIZER,
-        )
-    return None
-
-
-def _envoy_yaml_detail(path: str, example_value: str) -> dict[str, str] | None:
-    """Return non-generic metadata for every Envoy example YAML path."""
-    compatibility = path.startswith(COMPATIBILITY_PATH_PREFIX)
-    selected_path = _without_compatibility_prefix(path)
-    source = DEFAULT_SOURCE_ENVOY_TEMPLATE
-    if selected_path == "static_resources":
-        return _yaml_detail(
-            "Envoy Bootstrap static_resources mapping",
-            "listener and cluster child mappings shown in the template",
-            _selected_template_default("static-resource set", "the explicit listener and static clusters"),
-            "Declares the complete static data-plane topology used by the checked-in example.",
-            "All listener and cluster children affect traffic exposure or destination; review as one topology.",
-            "Bootstrap establishes the selected ext_proc P1–P4 path but does not itself process a transaction.",
-            default_source=source,
-        )
-    if selected_path == "static_resources.listeners":
-        return _yaml_detail(
-            "repeated Envoy Listener mapping",
-            "one or more Listener objects; selected template declares one loopback HTTP listener",
-            _selected_template_default("listener list", "one msconnector_ext_proc_listener"),
-            "Declares the downstream listener objects present in the static bootstrap.",
-            "A listener changes the network attack surface before request policy is reached.",
-            "Bootstrap container for the filter chain that exposes selected P1–P4 ext_proc callbacks.",
-            default_source=source,
-        )
-    if selected_path == "static_resources.clusters":
-        return _yaml_detail(
-            "repeated Envoy Cluster mapping",
-            "one or more Cluster objects; selected template declares upstream_service and msconnector_ext_proc",
-            _selected_template_default("cluster list", "the explicit upstream and local processor clusters"),
-            "Declares the static service destinations used by routing and ext_proc gRPC.",
-            "Clusters define where application traffic and inspection data can leave the listener.",
-            "upstream_service provides the request/response path; msconnector_ext_proc transports selected P1–P4 callbacks.",
-            default_source=source,
-        )
-    if selected_path == "admin":
-        return _yaml_detail(
-            "Envoy Admin mapping",
-            "access_log_path and address child fields",
-            _selected_template_default("admin configuration", "a loopback listener with /dev/null access log"),
-            "Groups Envoy management-interface configuration.",
-            "Admin exposure is a separate privileged surface and must remain private in the example.",
-            "Management plane only; it does not create or alter P1–P4 callbacks.",
-            default_source=source,
-        )
-    if selected_path.startswith("static_resources.listeners[]"):
-        return _envoy_listener_yaml_detail(selected_path, example_value, compatibility)
-    if selected_path.startswith("static_resources.clusters[]"):
-        return _envoy_cluster_yaml_detail(selected_path, compatibility)
-    if selected_path.startswith("admin"):
-        return _envoy_admin_yaml_detail(selected_path)
-    return None
-
-
-def _traefik_router_entrypoint_detail(selected_path: str, host_source: str) -> dict[str, str]:
-    """Describe the selected router's static listener binding."""
-    item = selected_path.endswith("[]")
-    return _yaml_detail(
-        "Traefik router entry-point name list" if not item else "Traefik entry-point name string",
-        "defined static entry-point names" if not item else "name declared under static entryPoints; selected value is web",
-        _selected_template_default("router entry-point binding", "the web entry point"),
-        "Restricts the app router to the named static listener.",
-        "Binding a router to a public entry point exposes its middleware/service path to that listener's clients.",
-        "Selects which listener traffic can reach the attached native P1–P4 middleware or compatibility request path.",
-        default_source=host_source,
-    )
-
-
-def _traefik_router_middleware_detail(
-    selected_path: str,
-    compatibility: bool,
-    lifecycle: str,
-    host_source: str,
-) -> dict[str, str]:
-    """Describe the selected router's ordered security middleware binding."""
-    item = selected_path.endswith("[]")
-    mode = "compatibility forwardAuth" if compatibility else "native UDS"
-    return _yaml_detail(
-        "ordered Traefik middleware-name list" if not item else "Traefik middleware-name string",
-        "names declared under http.middlewares" if not item else f"selected {mode} middleware name",
-        _selected_template_default("router middleware list", f"the selected {mode} middleware"),
-        "Attaches middleware to the router in listed order before forwarding to the app service.",
-        "Removing/reordering this reference can bypass inspection or authorization; retain the reviewed middleware before the service.",
-        lifecycle,
-        default_source=host_source,
-    )
-
-
-def _traefik_middleware_yaml_detail(
-    selected_path: str,
-    native_lifecycle: str,
-    compatibility_lifecycle: str,
-    host_source: str,
-) -> dict[str, str] | None:
-    """Describe a concrete native-plugin or forwardAuth middleware path."""
-    tail = selected_path.rsplit(".", 1)[-1]
-    if tail == "plugin":
-        return _yaml_detail(
-            "Traefik plugin middleware mapping",
-            "named local-plugin child mapping; selected child is modsecurityNative",
-            _selected_template_default("plugin middleware mapping", "the modsecurityNative local plugin"),
-            "Selects the local-plugin configuration for the named native middleware.",
-            "The plugin reference chooses code that processes requests and responses; preserve the reviewed local plugin name.",
-            native_lifecycle,
-            default_source=host_source,
-        )
-    if tail == "modsecurityNative":
-        return _yaml_detail(
-            "Traefik local-plugin configuration mapping",
-            "the eight native middleware Config fields documented from CreateConfig/normalizedConfig",
-            "Plugin CreateConfig supplies bounded defaults; this template explicitly sets all eight selected fields.",
-            "Groups limits, transaction ID, and engine connection fields passed to the repository native middleware.",
-            "The UDS fields and bounds are enforcement-relevant; legacy passthrough is rejected.",
-            native_lifecycle,
-            default_source="connectors/traefik/native_middleware/middleware.go:CreateConfig/normalizedConfig",
-        )
-    if tail == "forwardAuth":
-        return _yaml_detail(
-            "Traefik ForwardAuth middleware mapping (compatibility only)",
-            "address and trustForwardHeader child fields",
-            "No selected native default; compatibility template explicitly configures a local forwardAuth service.",
-            "Groups the request-only external authorization service settings.",
-            "Do not present forwardAuth as the native UDS rule-evaluating path; its service receives request authorization data.",
-            compatibility_lifecycle,
-            default_source="compatibility template and docs/connectors/traefik.md",
-        )
-    if tail == "address" and ".forwardAuth." in selected_path:
-        return _yaml_detail(
-            "Traefik ForwardAuth HTTP URL string (compatibility only)",
-            "absolute HTTP/HTTPS authorization-service URL; selected value is http://127.0.0.1:9000/authorize",
-            "No selected native default; compatibility template explicitly supplies the loopback authorization URL.",
-            "Targets the external forwardAuth decision service before the app service is contacted.",
-            "Use a trusted, private service and do not embed credentials in the URL; it is distinct from the native UDS engine.",
-            compatibility_lifecycle,
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-    if tail == "trustForwardHeader":
-        return _yaml_detail(
-            "Traefik ForwardAuth boolean (compatibility only)",
-            ALLOWED_VALUES_TRUE_FALSE,
-            "No selected native default; compatibility template explicitly sets false.",
-            "Controls whether forwarded request headers are trusted when calling the compatibility authorization service.",
-            "false avoids trusting client-supplied forwarded identity/route headers by default; deploy explicit proxy trust boundaries if changing it.",
-            compatibility_lifecycle,
-            default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE,
-        )
-    return None
-
-
-def _traefik_yaml_detail(path: str, example_value: str) -> dict[str, str] | None:
-    """Return exact metadata for static, native dynamic, and forwardAuth YAML.
-
-    The local plugin's own seven configuration leaves are documented from
-    ``CreateConfig``/``normalizedConfig`` by ``_traefik_plugin_option``.  This
-    function covers the surrounding Traefik host topology so those fields do
-    not accidentally inherit generic YAML wording.
-    """
-    compatibility = path.startswith(COMPATIBILITY_PATH_PREFIX)
-    selected_path = _without_compatibility_prefix(path)
-    host_source = "selected Traefik example; no connector-owned Traefik host default"
-    native_lifecycle = (
-        "The native middleware is attached to the router; its source-defined streaming callbacks cover P1/P2/P3/P4 when the UDS engine path is running. "
-        "Configuration alone is not runtime evidence."
-    )
-    compatibility_lifecycle = (
-        "Compatibility forwardAuth runs before upstream handling for request authorization; it has no selected P3/P4 response-header/body visibility."
-    )
-    lifecycle = compatibility_lifecycle if compatibility else native_lifecycle
-    match selected_path:
-      case "experimental":
-        return _yaml_detail(
-            "Traefik static experimental configuration mapping",
-            "localPlugins child mapping shown in the selected native static file",
-            _selected_template_default("experimental configuration", "the modsecurityNative local-plugin declaration"),
-            "Groups static experimental features needed to make the repository-owned local plugin discoverable.",
-            "Local plugin loading executes selected repository code; pin and review the module source before use.",
-            "Static bootstrap prerequisite for the native P1–P4 middleware path; it does not process traffic itself.",
-            default_source=host_source,
-        )
-      case "experimental.localPlugins":
-        return _yaml_detail(
-            "Traefik static local-plugin registry mapping",
-            "named local plugin declarations; selected key is modsecurityNative",
-            _selected_template_default("local-plugin registry", "one modsecurityNative declaration"),
-            "Registers the local plugin name that dynamic middleware configuration later references.",
-            "A registry entry selects executable plugin source; do not add unreviewed local modules.",
-            "Static bootstrap prerequisite for the native router middleware and its P1–P4 callback surface.",
-            default_source=host_source,
-        )
-      case "experimental.localPlugins.modsecurityNative":
-        return _yaml_detail(
-            "Traefik local-plugin declaration mapping",
-            "moduleName and settings child fields",
-            _selected_template_default("modsecurityNative declaration", "the repository module and empty environment settings"),
-            "Binds the dynamic plugin name modsecurityNative to its local module configuration.",
-            "The declaration controls which local code Traefik loads; protect its configuration and source tree.",
-            "Static prerequisite for attaching the native middleware; no transaction lifecycle event occurs at declaration time.",
-            default_source=host_source,
-        )
-      case "experimental.localPlugins.modsecurityNative.moduleName":
-        return _yaml_detail(
-            "Traefik local-plugin Go module path string",
-            "module path resolving to the repository native_middleware package",
-            _selected_template_default("local-plugin module path", "github.com/Easton97-Jens/ModSecurity-conector/connectors/traefik/native_middleware"),
-            "Selects the Go module/package Traefik loads for the modsecurityNative local plugin.",
-            "This is code-selection input; use a reviewed, pinned source path and do not substitute an arbitrary module.",
-            "Static prerequisite for the native middleware's P1–P4 callback implementation.",
-            default_source=host_source,
-        )
-      case "experimental.localPlugins.modsecurityNative.settings":
-        return _yaml_detail(
-            "Traefik local-plugin settings mapping",
-            "settings.envs child list; selected mapping contains an empty list",
-            _selected_template_default("local-plugin settings", "an empty envs list"),
-            "Groups host-level settings for the selected local-plugin declaration.",
-            "Avoid placing credentials or production-specific secrets in plugin settings.",
-            "Static bootstrap only; the selected native request lifecycle starts when a router invokes the plugin.",
-            default_source=host_source,
-        )
-      case "experimental.localPlugins.modsecurityNative.settings.envs":
-        return _yaml_detail(
-            "Traefik local-plugin environment-settings list",
-            "list of Traefik local-plugin environment setting strings; selected list is empty",
-            "Selected value is []; no example-provided plugin environment setting is added.",
-            "Leaves the local-plugin declaration without example-provided environment inputs.",
-            "An environment setting can carry secrets or change behavior; keep the selected empty list unless an explicit documented input is required.",
-            "Static bootstrap only; it does not change P1–P4 visibility by itself.",
-            default_source=host_source,
-        )
-      case "entryPoints":
-        return _yaml_detail(
-            "Traefik static entry-point mapping",
-            "named entry-point mappings; selected key is web",
-            _selected_template_default("entry-point registry", "the web listener"),
-            "Groups named listener definitions used by dynamic routers.",
-            "Entry-point addresses define the pre-policy network exposure of Traefik.",
-            "Static listener bootstrap; its named entry point selects which requests can reach the router/middleware lifecycle.",
-            default_source=host_source,
-        )
-      case "entryPoints.web":
-        return _yaml_detail(
-            "Traefik EntryPoint mapping",
-            "address child field; selected entry point is web",
-            _selected_template_default("web entry point", "the :8080 listener"),
-            "Defines the named web listener that dynamic routers attach to.",
-            "Changing this listener changes client reachability before middleware enforcement.",
-            "Static entry point for the router; the native middleware begins after request routing selects it.",
-            default_source=host_source,
-        )
-      case "entryPoints.web.address":
-        return _yaml_detail(
-            "Traefik listener address string",
-            "Traefik entry-point address such as host:port or :port; selected value is :8080",
-            _selected_template_default("web listener address", ":8080"),
-            "Binds the named web entry point used by the example router.",
-            "The selected :8080 form changes listener exposure according to host networking; use a private bind or explicit edge control as appropriate.",
-            "Listener bootstrap before router selection and the attached native P1–P4 middleware path.",
-            default_source=host_source,
-        )
-      case "providers":
-        return _yaml_detail(
-            "Traefik static provider registry mapping",
-            "file provider child mapping",
-            _selected_template_default("provider registry", "the adjacent dynamic File Provider"),
-            "Groups configuration providers that supply dynamic routers, middlewares, and services.",
-            "A provider controls live routing configuration; protect its source file and directory.",
-            "Static-to-dynamic handoff; it makes the router/middleware lifecycle available but does not process a transaction itself.",
-            default_source=host_source,
-        )
-      case "providers.file":
-        return _yaml_detail(
-            "Traefik File Provider mapping",
-            "filename and watch child fields",
-            _selected_template_default("file provider", "the adjacent traefik-dynamic.yaml file"),
-            "Configures the on-disk dynamic configuration provider.",
-            "The dynamic file can alter routes and middleware; grant write access only to trusted operators.",
-            "Loads the router/middleware configuration that exposes the native lifecycle path or compatibility request path.",
-            default_source=host_source,
-        )
-      case "providers.file.filename":
-        return _yaml_detail(
-            "Traefik File Provider path string",
-            "readable dynamic-configuration path; selected relative path is ./traefik-dynamic.yaml",
-            _selected_template_default("dynamic file path", "./traefik-dynamic.yaml"),
-            "Selects the companion dynamic file containing routers, middleware, and upstream service definitions.",
-            "A relative path resolves from the host configuration context; deploy the matching file together and protect it from untrusted writes.",
-            "Supplies the routing configuration that attaches native P1–P4 middleware or compatibility P1 authorization.",
-            default_source=host_source,
-        )
-      case "providers.file.watch":
-        selected = "true" if example_value == "true" else "false"
-        return _yaml_detail(
-            "Traefik File Provider boolean",
-            ALLOWED_VALUES_TRUE_FALSE,
-            _selected_template_default("File Provider watch behavior", selected),
-            "Controls whether Traefik watches the dynamic file for reloads after initial load.",
-            "watch=true makes future file writes live configuration changes; selected native file uses false, compatibility example uses true.",
-            "Dynamic lifecycle configuration reload control; it does not itself change per-request P1–P4 visibility.",
-            default_source=host_source,
-        )
-      case "log":
-        return _yaml_detail(
-            "Traefik log configuration mapping",
-            "level child field",
-            _selected_template_default("log configuration", "level INFO"),
-            "Groups Traefik process-log settings.",
-            "Logs can contain request and operational metadata; choose retention and access controls separately.",
-            "Host observability only; no direct P1–P4 payload visibility change.",
-            default_source=host_source,
-        )
-      case "log.level":
-        return _yaml_detail(
-            "Traefik log-level token",
-            "Traefik-supported level token; selected value is INFO",
-            _selected_template_default("log level", "INFO"),
-            "Controls Traefik process-log verbosity.",
-            "Debug logging can expose more operational metadata; do not equate host logs with ModSecurity audit output.",
-            "Host observability only; it does not change native or compatibility lifecycle callbacks.",
-            default_source=host_source,
-        )
-      case "accessLog":
-        return _yaml_detail(
-            "Traefik access-log configuration mapping",
-            "empty mapping or documented access-log fields; selected value is {}",
-            _selected_template_default("access-log configuration", "an empty configuration mapping"),
-            "Enables/configures the Traefik access-log surface in the selected static example.",
-            "Access logs can contain request metadata; configure safe storage, rotation, and privacy controls for deployment.",
-            "Host observability only; it does not substitute for transaction P1–P4 processing or engine audit logging.",
-            default_source=host_source,
-        )
-      case "http":
-        return _yaml_detail(
-            "Traefik dynamic HTTP configuration mapping",
-            "routers, middlewares, and services child mappings",
-            _selected_template_default("dynamic HTTP topology", "one app router, one middleware, and one app service"),
-            "Groups the request router, middleware attachment, and upstream service used by the example.",
-            "This topology controls which requests reach the engine and which upstream receives them; protect dynamic configuration writes.",
-            lifecycle,
-            default_source=host_source,
-        )
-      case "http.routers":
-        return _yaml_detail(
-            "Traefik dynamic router registry mapping",
-            "named router mappings; selected key is app",
-            _selected_template_default("router registry", "one app router"),
-            "Groups dynamic request-routing definitions.",
-            "Router rules and middleware order are enforcement-relevant; avoid unaudited route additions.",
-            lifecycle,
-            default_source=host_source,
-        )
-      case "http.routers.app":
-        return _yaml_detail(
-            "Traefik dynamic Router mapping",
-            "rule, entryPoints, middlewares, and service child fields",
-            _selected_template_default("app router", "the explicit catch-all app route"),
-            "Binds a request rule and entry point to the listed middleware and app service.",
-            "The router is the attachment point for the native UDS middleware or compatibility forwardAuth; removing it bypasses that path.",
-            lifecycle,
-            default_source=host_source,
-        )
-      case "http.routers.app.rule":
-        return _yaml_detail(
-            "Traefik router-rule expression string",
-            "Traefik rule DSL; selected value is PathPrefix(`/`)",
-            _selected_template_default("app router rule", "the catch-all PathPrefix(`/`) expression"),
-            "Matches incoming requests to the app router.",
-            "The selected catch-all rule routes every path on the entry point; narrow it in a real deployment if required.",
-            "Selects requests that enter the attached native middleware P1/P2 path or compatibility P1 authorization path.",
-            default_source=host_source,
-        )
-      case "http.routers.app.entryPoints" | "http.routers.app.entryPoints[]":
-        return _traefik_router_entrypoint_detail(selected_path, host_source)
-      case "http.routers.app.middlewares" | "http.routers.app.middlewares[]":
-        return _traefik_router_middleware_detail(selected_path, compatibility, lifecycle, host_source)
-      case "http.routers.app.service":
-        return _yaml_detail(
-            "Traefik service-name string",
-            "name declared under http.services; selected value is app",
-            _selected_template_default("router service target", "the app service"),
-            "Selects the upstream service after router middleware completes.",
-            "The target service URL is an egress destination; review it separately from middleware selection.",
-            "Forwarding occurs after request-side middleware; the native path can observe the returned response at P3/P4.",
-            default_source=host_source,
-        )
-      case "http.middlewares":
-        middleware_key = "modsecurity-auth" if compatibility else "modsecurity-native-streaming"
-        return _yaml_detail(
-            "Traefik dynamic middleware registry mapping",
-            f"named middleware mappings; selected key is {middleware_key}",
-            _selected_template_default("middleware registry", "the selected native or compatibility middleware"),
-            "Groups middleware definitions referenced by routers.",
-            "Middleware definitions are policy attachment points; unreviewed changes can remove or replace inspection.",
-            lifecycle,
-            default_source=host_source,
-        )
-      case path if re.fullmatch(r"http\.middlewares\.[^.]+", path):
-        mode = "forwardAuth compatibility" if compatibility else "native modsecurity"
-        return _yaml_detail(
-            "Traefik named middleware mapping",
-            f"one {mode} middleware configuration mapping",
-            _selected_template_default("named middleware", f"the selected {mode} mapping"),
-            "Binds the router-visible middleware name to its plugin or forwardAuth configuration.",
-            "The router reference must continue to point to this reviewed middleware name to avoid bypass.",
-            lifecycle,
-            default_source=host_source,
-        )
-      case path if path.startswith("http.middlewares."):
-        return _traefik_middleware_yaml_detail(
-            selected_path, native_lifecycle, compatibility_lifecycle, host_source,
-        )
-      case "http.services":
-        return _yaml_detail(
-            "Traefik dynamic service registry mapping",
-            "named service mappings; selected key is app",
-            _selected_template_default("service registry", "the app load-balancer service"),
-            "Groups upstream service definitions referenced by routers.",
-            "Services define request destinations after middleware; review their endpoint URLs and credentials.",
-            "The native middleware can receive the app response at P3/P4 after this service returns it; compatibility forwardAuth cannot.",
-            default_source=host_source,
-        )
-      case "http.services.app":
-        return _yaml_detail(
-            "Traefik named service mapping",
-            "loadBalancer child mapping",
-            _selected_template_default("app service", "one load-balancer with a loopback server"),
-            "Binds the router's app service name to its load balancer.",
-            "This mapping is an upstream routing target; do not confuse it with the ModSecurity engine service.",
-            "Upstream service stage after request middleware; native response callbacks can observe returned headers/body at P3/P4.",
-            default_source=host_source,
-        )
-      case "http.services.app.loadBalancer":
-        return _yaml_detail(
-            "Traefik LoadBalancer service mapping",
-            "servers child list",
-            _selected_template_default("app load balancer", "one loopback app server"),
-            "Groups the upstream server endpoints for the app service.",
-            "Each server URL is a traffic destination; limit it to the intended upstream.",
-            "After request middleware, the selected server response is available to native P3/P4 callbacks; not to compatibility forwardAuth.",
-            default_source=host_source,
-        )
-      case "http.services.app.loadBalancer.servers":
-        return _yaml_detail(
-            "repeated Traefik load-balancer server mapping",
-            "one or more server URL mappings; selected example has one server",
-            _selected_template_default("app server list", "one http://127.0.0.1:8081 endpoint"),
-            "Defines the endpoint candidates for the app load balancer.",
-            "Adding a server adds an upstream destination; review network scope and transport security.",
-            "Native response lifecycle P3/P4 begins only after the selected server responds; compatibility forwardAuth remains request-only.",
-            default_source=host_source,
-        )
-      case "http.services.app.loadBalancer.servers[].url":
-        return _yaml_detail(
-            "Traefik upstream server URL string",
-            "absolute backend URL; selected value is http://127.0.0.1:8081",
-            _selected_template_default("app server URL", "http://127.0.0.1:8081"),
-            "Targets the application server that receives requests after router middleware.",
-            "Loopback keeps the example local; remote URLs require explicit TLS, identity, and egress controls.",
-            "The returned upstream response is the native middleware's P3/P4 source; forwardAuth compatibility has no later response visibility.",
-            default_source=host_source,
-        )
-      case _:
-        return None
-
-
 def _yaml_option(connector: str, path: str, source_file: str, example_file: str, validation: str, example_value: str = "") -> dict[str, Any]:
-    detail: dict[str, str] | None = None
-    if connector == "envoy":
-        detail = _envoy_yaml_detail(path, example_value)
-    elif connector == "traefik":
-        detail = _traefik_yaml_detail(path, example_value)
-    if connector in {"envoy", "traefik"} and detail is None:
-        raise ValueError(f"{connector} YAML path lacks source-backed metadata: {path}")
-    if detail is None:
-        detail = _yaml_detail(
-            "YAML field",
-            "explicit YAML value in the selected example",
-            "No connector default; the host API validates the explicit example value.",
-            "Selects host listener, routing, filter, service, or logging setup from the checked-in example.",
-            "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.",
-            "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.",
-            default_source="selected template and connector validation code where stated",
-        )
+    detail = _yaml_detail(
+        "YAML field",
+        "explicit YAML value in the selected example",
+        "No connector default; the host API validates the explicit example value.",
+        "Selects host listener, routing, filter, service, or logging setup from the checked-in example.",
+        "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.",
+        "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.",
+        default_source="selected template and connector validation code where stated",
+    )
     source_symbol = f"YAML path {path}"
     return _option(
         connector, path, "host_connector_yaml", source_file, source_symbol,
@@ -2744,7 +1502,7 @@ def _compatibility_yaml_options(
         option["configuration_layer"] = "compatibility"
         option["compatibility_only"] = True
         option["deprecated"] = bool(deprecated_fragment and deprecated_fragment in path)
-        selected_mode = "ext_proc" if connector == "envoy" else "UDS middleware"
+        selected_mode = "UDS middleware"
         selected_value = option["example_value"] or "the compatibility mapping shown in this file"
         option["default"] = (
             f"Absent from the selected native {selected_mode} configuration. The repository declares no connector-owned "
@@ -2754,10 +1512,7 @@ def _compatibility_yaml_options(
         option["contexts"] = f"Compatibility YAML path only ({compatibility_name})"
         option["inheritance"] = "Compatibility-host API behavior; not native connector inheritance."
         option["merge_behavior"] = "Compatibility-host API behavior; not selected native configuration merge."
-        if connector == "envoy":
-            compatibility_phase = "Compatibility ext_authz path: request authorization/P1 only; no selected ext_proc P2 body, P3 response-header, or P4 response-body coverage."
-        else:
-            compatibility_phase = "Compatibility classification: do not infer selected native P3 response-header or P4 response-body coverage."
+        compatibility_phase = "Compatibility classification: do not infer selected native P3 response-header or P4 response-body coverage."
         option["phase_relevance"] = f"{option['phase_relevance']} {compatibility_phase}"
         option["security_relevance"] = (
             f"{option['security_relevance']} Compatibility-only: do not promote this setting as selected native full-lifecycle configuration."
@@ -2768,277 +1523,6 @@ def _compatibility_yaml_options(
         option["description"] = option["runtime_effect"]
         result.append(option)
     return result
-
-
-def envoy_yaml_options(root: Path, yaml_source: str) -> list[dict[str, Any]]:
-    options: list[dict[str, Any]] = []
-    yaml_paths = extract_yaml_paths(root / yaml_source)
-    if "static_resources.listeners[].filter_chains[].filters[].typed_config.http_filters[].typed_config.processing_mode.request_body_mode" not in yaml_paths:
-        raise ValueError("Envoy YAML extractor did not find ext_proc request body mode")
-    yaml_values = extract_yaml_example_values(root / yaml_source)
-    for path in yaml_paths:
-        options.append(_yaml_option("envoy", path, yaml_source, yaml_source, "Materialize outside the checkout, then run envoy --mode validate -c <generated-config>.", yaml_values.get(path, "")))
-    off_yaml_source = "examples/envoy/off/envoy-ext-proc-streaming.yaml.in"
-    if set(extract_yaml_paths(root / off_yaml_source)) != set(yaml_paths):
-        raise ValueError("Envoy off ext_proc YAML fields drift from the documented selected template surface")
-    return options
-
-
-def envoy_processor_options(root: Path) -> list[dict[str, Any]]:
-    options: list[dict[str, Any]] = []
-
-    config_source = "connectors/envoy/ext_proc/internal/processor/config.go"
-    struct = _read(root, config_source)
-    fields = re.findall(r'^\s*([A-Za-z][A-Za-z0-9]+)\s+((?>[^`\s]+(?:[ \t]+[^`\s]+)*))\s+`json:"([a-z0-9_]+)"`', struct, flags=re.M)
-    expected_json_fields = frozenset({
-        "listen_address",
-        "transaction_id_header",
-        "max_header_count",
-        "max_header_name_bytes",
-        "max_header_value_bytes",
-        "max_total_header_bytes",
-        "max_body_chunk_bytes",
-        "max_grpc_message_bytes",
-        "engine_timeout_ms",
-        "stream_idle_timeout_ms",
-        "stream_max_lifetime_ms",
-        "max_concurrent_streams",
-        "cleanup_timeout_ms",
-        "shutdown_timeout_ms",
-        "late_action_policy",
-    })
-    actual_json_fields = frozenset(json_name for _, _, json_name in fields)
-    if actual_json_fields != expected_json_fields:
-        missing = sorted(expected_json_fields - actual_json_fields)
-        unexpected = sorted(actual_json_fields - expected_json_fields)
-        raise ValueError(
-            "Envoy Config struct extractor found unexpected JSON fields; "
-            f"missing={missing}, unexpected={unexpected}"
-        )
-    service_values = json.loads(_read(root, "examples/envoy/safe/envoy-ext-proc-service.json"))
-    off_service_values = json.loads(_read(root, "examples/envoy/off/envoy-ext-proc-service.json"))
-    if set(off_service_values) != set(service_values):
-        raise ValueError("Envoy off service JSON fields drift from the documented service contract")
-    for field, go_type, json_name in fields:
-        allowed = "positive value"
-        if json_name == "listen_address":
-            allowed = "non-empty host:port"
-        elif json_name == "transaction_id_header":
-            allowed = ALLOWED_VALUES_HEADER_NAME
-        elif json_name == "late_action_policy":
-            allowed = ALLOWED_VALUES_PHASE4_MODE
-        effect = "Sets one bounded ext_proc service control."
-        if json_name == "late_action_policy":
-            effect = "Selects late decision handling; off preserves native handling, safe records log_only, and strict sends a late ImmediateResponse through the selected ext_proc host. A successful send is recorded separately from the independently observed downstream reset."
-        options.append(_option(
-            "envoy", json_name, "service_json_field", config_source, f"processor.Config.{field} / Config.Validate",
-            syntax=f'"{json_name}": <{go_type.strip()}>', value_type=go_type.strip(), allowed_values=allowed,
-            default="none; JSON decoder/Config.Validate requires every selected field", default_source="processor.Config has no implicit field defaults",
-            required=True, contexts="ext_proc service JSON object", inheritance="No inheritance; one JSON object is decoded with unknown fields rejected.",
-            merge_behavior="No merge; a second JSON value is rejected after the one configuration object.",
-            validation="Config.Validate rejects empty, non-positive, invalid enum, invalid host:port, and inconsistent gRPC/body limits.",
-            phase_relevance="Limits and late policy affect P1–P4 processor behavior.", security_relevance="Bound all header, body, gRPC, and timeout values; keep service listen address private.",
-            runtime_effect=effect, example_file="examples/envoy/safe/envoy-ext-proc-service.json", description=effect,
-            example_value=json.dumps(service_values[json_name]),
-        ))
-    main_source = "connectors/envoy/ext_proc/cmd/msconnector-envoy-ext-proc/main.go"
-    flags = re.findall(r'flag\.(StringVar|BoolVar)\(&[^,]+, "([^"]+)"', _read(root, main_source))
-    if {name for _, name in flags} != {"config", "listen", "event-log", "runtime-config", "check-config"}:
-        raise ValueError("Envoy CLI flag extractor/schema drift")
-    for kind, flag in flags:
-        required = flag == "config"
-        options.append(_option(
-            "envoy", f"--{flag}", "runtime_cli_flag", main_source, f"main / flag.{kind}",
-            syntax=f"--{flag}" + (" PATH" if kind == "StringVar" else ""), value_type="CLI flag", allowed_values="see CLI usage; path/host:port where applicable",
-            default="required" if required else "optional", default_source="main.go flag registration", required=required,
-            contexts="msconnector_envoy_ext_proc command line", inheritance=NOT_APPLICABLE, merge_behavior="--listen overrides listen_address after JSON decoding; other flags are direct process inputs.",
-            validation="main validates JSON and, where selected, Common Runtime before serving.", phase_relevance="Runtime service setup; --runtime-config selects the actual engine path.",
-            security_relevance="Use absolute controlled paths for runtime/event files and a private service listener.", runtime_effect="Controls ext_proc service startup/check behavior.",
-            example_file="connectors/envoy/config/prepare_envoy_ext_proc_config.sh", description="ext_proc service CLI flag."))
-    return options
-
-
-def envoy_placeholder_options(root: Path, yaml_source: str) -> list[dict[str, Any]]:
-    options: list[dict[str, Any]] = []
-    placeholders = sorted(set(re.findall(r"@([A-Z_]+)@", _read(root, yaml_source))))
-    expected_placeholders = {"ENVOY_RELEASE", "LISTEN_PORT", "UPSTREAM_PORT", "EXT_PROC_PORT", "ADMIN_PORT"}
-    if set(placeholders) != expected_placeholders:
-        raise ValueError(f"Envoy template placeholder drift: {placeholders}")
-    for placeholder in placeholders:
-        options.append(_option(
-            "envoy", f"@{placeholder}@", "example_placeholder", yaml_source, "prepare_envoy_ext_proc_config.sh materializer",
-            syntax=f"@{placeholder}@", value_type="template placeholder", allowed_values="materializer-provided, validated value", default="none; must be materialized", default_source="template contains a required placeholder", required=True,
-            contexts="Envoy YAML template before materialization", inheritance=NOT_APPLICABLE, merge_behavior="substituted once by the repository materializer.",
-            validation="The materializer rejects unresolved placeholders and invalid ports; output must be outside the checkout.", phase_relevance="Host bootstrap only.",
-            security_relevance="Use private, non-conflicting ports; never place generated runtime output in the checkout.", runtime_effect="Supplies a release marker or local endpoint value to the generated Envoy configuration.",
-            example_file=yaml_source, description="Template placeholder, not an Envoy configuration field."))
-    return options
-
-
-def envoy_compatibility_options(root: Path) -> list[dict[str, Any]]:
-    options = _compatibility_yaml_options(
-        root, "envoy", ENVOY_EXT_AUTHZ_CONFIGURATION, "ext_authz",
-        "Validate as an Envoy ext_authz compatibility configuration.", deprecated_fragment="authorization_request.allowed_headers",
-    )
-    options.append(_option(
-        "envoy", "envoy.filters.http.ext_authz", "compatibility", ENVOY_EXT_AUTHZ_CONFIGURATION, "ext_authz compatibility filter",
-        syntax="name: envoy.filters.http.ext_authz", value_type="Envoy compatibility filter", allowed_values="ext_authz v3 configuration", default="not part of selected ext_proc path", default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE, required=False,
-        contexts="Compatibility Envoy HTTP filter chain", inheritance="not part of ext_proc configuration", merge_behavior="not part of selected full-lifecycle configuration", validation="Separate ext_authz configuration validation.",
-        phase_relevance="Request authorization compatibility path; no selected P3/P4 coverage.", security_relevance="Do not represent it as the native ext_proc full-lifecycle configuration.", runtime_effect="Routes to separate authorization compatibility service.",
-        example_file=ENVOY_EXT_AUTHZ_CONFIGURATION, description="Compatibility-only ext_authz filter.", compatibility_only=True, deprecated=True))
-    return options
-
-
-def extract_envoy(root: Path) -> list[dict[str, Any]]:
-    yaml_source = "examples/envoy/safe/envoy-ext-proc-streaming.yaml.in"
-    options = envoy_yaml_options(root, yaml_source)
-    options.extend(envoy_processor_options(root))
-    options.extend(envoy_placeholder_options(root, yaml_source))
-    options.extend(envoy_compatibility_options(root))
-    return options
-
-
-def _traefik_plugin_option(path: str, source_file: str, example_file: str) -> dict[str, Any]:
-    leaf = path.rsplit(".", 1)[-1]
-    data = {
-        "maxHeaderCount": {
-            "type": "integer header-count bound",
-            "values": "positive; uds maximum 128",
-            "default": "128",
-            "effect": "Caps the number of request and response headers passed to native middleware engine callbacks.",
-            "phase": "P1 request-header and P3 response-header callback bound; it does not buffer body bytes.",
-            "security": "A finite count limits header-flood work before data reaches the UDS engine.",
-        },
-        "maxHeaderBytes": {
-            "type": "integer aggregate header-byte bound",
-            "values": "positive; uds maximum 65536",
-            "default": "65536",
-            "effect": "Caps aggregate request and response header bytes passed to native middleware engine callbacks.",
-            "phase": "P1 request-header and P3 response-header callback byte bound.",
-            "security": "The UDS wire contract rejects values above 65536; retain a bounded header budget.",
-        },
-        "maxRequestChunkBytes": {
-            "type": "integer request-body chunk-byte bound",
-            "values": ALLOWED_VALUES_TRAEFIK_UDS_CHUNK,
-            "default": "32768",
-            "effect": "Caps each streamed request-body chunk offered to the native middleware engine.",
-            "phase": "P2 request-body callback bound; it is a per-chunk limit, not a total request-body limit.",
-            "security": "The UDS wire contract rejects values above 32768 and prevents one callback from accepting an unbounded chunk.",
-        },
-        "requestBodyIdleTimeoutMillis": {
-            "type": "integer request-body idle-timeout bound",
-            "values": "positive; maximum 60000 milliseconds",
-            "default": "1000",
-            "effect": "Bounds inactivity between request-body reads; it is independent of the engine timeout and closes the owned source on expiry.",
-            "phase": "P2 request-body activity bound before response commitment; regular reads reset the per-read idle window.",
-            "security": "A finite per-read idle budget prevents a slow or stalled client from retaining a transaction indefinitely.",
-            "validation": "normalizedConfig rejects non-positive values and values above 60000 milliseconds, including integer-overflow inputs.",
-        },
-        "maxResponseChunkBytes": {
-            "type": "integer response-body chunk-byte bound",
-            "values": ALLOWED_VALUES_TRAEFIK_UDS_CHUNK,
-            "default": "32768",
-            "effect": "Caps each streamed response-body chunk offered to the native middleware engine.",
-            "phase": "P4 response-body callback bound; late intervention follows the selected native middleware phase4Mode.",
-            "security": "The UDS wire contract rejects values above 32768; retain the bound for response-stream resource control.",
-        },
-        "transactionIDHeader": {
-            "type": "HTTP header-name string",
-            "values": "non-empty non-whitespace header name",
-            "default": "X-Request-Id",
-            "effect": "Selects the incoming request header used to correlate middleware and engine transaction metadata.",
-            "phase": "P1 request-header metadata selection; the value is carried through later lifecycle summaries, not used as a policy rule by itself.",
-            "security": "Do not put credentials or arbitrary sensitive payload into a correlation header; event/log consumers must protect it.",
-        },
-        "phase4Mode": {
-            "type": "native middleware late-response policy enum",
-            "values": ALLOWED_VALUES_TRAEFIK_PHASE4_MODE,
-            "default": "safe",
-            "effect": "Selects Safe log-only acknowledgement or Strict native handler abort after a committed disruptive Phase 4 decision.",
-            "phase": "P4 committed-response intervention; pre-commit decisions retain their normal HTTP status mapping.",
-            "security": "Strict requests the host abort path; independent native protocol and cleanup evidence must establish its effect.",
-        },
-        "engineMode": {
-            "type": "native middleware engine-mode enum",
-            "values": ALLOWED_VALUES_TRAEFIK_ENGINE_MODE,
-            "default": "uds",
-            "effect": "Selects the persistent UDS engine. Legacy source-only passthrough is rejected so a rule-evaluating deployment cannot silently select a non-enforcing path.",
-            "phase": "uds is the engine transport for native P1/P2/P3/P4 callbacks. Legacy passthrough is rejected rather than creating an always-allow path.",
-            "security": "Use the private uds path for the selected rule-evaluating deployment. Do not rely on a passthrough fallback; it is rejected.",
-        },
-        "engineSocketPath": {
-            "type": "absolute Unix-domain socket path",
-            "values": "required for uds; absolute with no NUL or '..' segment",
-            "default": "none (required and validated in uds mode)",
-            "effect": "Names the private UDS path used by native middleware when engineMode is uds.",
-            "phase": "Transport endpoint for native P1/P2/P3/P4 engine callbacks when uds mode is selected.",
-            "security": "The socket directory and socket must be private to trusted processes; path traversal and NUL are rejected.",
-        },
-    }[leaf]
-    return _option(
-        "traefik", path, "host_connector_yaml", source_file, f"native_middleware.Config.{leaf} / normalizedConfig",
-        syntax=f"{path}: <{leaf}>", value_type=data["type"], allowed_values=data["values"], default=data["default"],
-        default_source=DEFAULT_SOURCE_TRAEFIK_CREATE_CONFIG, required=False,
-        contexts=TRAEFIK_PLUGIN_CONFIGURATION_PATH, inheritance="Traefik dynamic configuration object; no Common Runtime merge.",
-        merge_behavior="Traefik/plugin configuration is normalized once by the plugin.", validation=data.get("validation", "normalizedConfig rejects invalid values; Traefik parses the containing dynamic configuration."),
-        phase_relevance=data["phase"], security_relevance=data["security"],
-        runtime_effect=data["effect"], example_file=example_file, description=data["effect"],
-    )
-
-
-def traefik_profile_path(path: str) -> str:
-    return re.sub(r"\.modsecurity-native-[^.]+", ".<native-middleware>", path)
-
-
-def traefik_yaml_options(root: Path, static_source: str, dynamic_source: str) -> list[dict[str, Any]]:
-    options: list[dict[str, Any]] = []
-    paths = [(static_source, path) for path in extract_yaml_paths(root / static_source)] + [(dynamic_source, path) for path in extract_yaml_paths(root / dynamic_source)]
-    seen: set[str] = set()
-    plugin_leaves = {"maxHeaderCount", "maxHeaderBytes", "maxRequestChunkBytes", "requestBodyIdleTimeoutMillis", "maxResponseChunkBytes", "transactionIDHeader", "phase4Mode", "engineMode", "engineSocketPath"}
-    values_by_source = {static_source: extract_yaml_example_values(root / static_source), dynamic_source: extract_yaml_example_values(root / dynamic_source)}
-    for source, path in paths:
-        if path in seen:
-            continue
-        seen.add(path)
-        if path.rsplit(".", 1)[-1] in plugin_leaves:
-            option = _traefik_plugin_option(path, "connectors/traefik/native_middleware/middleware.go", dynamic_source)
-            option["example_value"] = values_by_source[source].get(path, "")
-            options.append(option)
-        else:
-            options.append(_yaml_option("traefik", path, source, source, "traefik check --configFile=<static-config>; load the selected File Provider configuration.", values_by_source[source].get(path, "")))
-    if not any(option["name"].endswith("engineMode") for option in options):
-        raise ValueError("Traefik YAML extractor did not find native plugin config")
-    off_dynamic_paths = {traefik_profile_path(path) for path in extract_yaml_paths(root / "examples/traefik/off/traefik-dynamic.yaml")}
-    safe_dynamic_paths = {traefik_profile_path(path) for path in extract_yaml_paths(root / dynamic_source)}
-    if off_dynamic_paths != safe_dynamic_paths:
-        raise ValueError("Traefik off dynamic YAML fields drift from the documented selected middleware surface")
-    return options
-
-
-def traefik_compatibility_options(root: Path) -> list[dict[str, Any]]:
-    options = _compatibility_yaml_options(
-        root, "traefik", "examples/traefik/compatibility-forwardauth/traefik-static.yaml", "forwardauth-static",
-        TRAEFIK_FORWARDAUTH_VALIDATION,
-    )
-    options.extend(_compatibility_yaml_options(
-        root, "traefik", TRAEFIK_FORWARDAUTH_CONFIGURATION, "forwardauth-dynamic",
-        TRAEFIK_FORWARDAUTH_VALIDATION,
-    ))
-    options.append(_option(
-        "traefik", "forwardAuth", "compatibility", TRAEFIK_FORWARDAUTH_CONFIGURATION, "forwardAuth compatibility middleware",
-        syntax="forwardAuth: { address: <url>, trustForwardHeader: <bool> }", value_type="Traefik compatibility middleware", allowed_values="forwardAuth fields in the compatibility example",
-        default="not part of selected native middleware path", default_source=DEFAULT_SOURCE_COMPATIBILITY_TEMPLATE, required=False, contexts="Compatibility dynamic middleware", inheritance=NOT_PART_OF_NATIVE_MIDDLEWARE, merge_behavior=NOT_PART_OF_NATIVE_MIDDLEWARE, validation="Separate Traefik compatibility configuration validation.",
-        phase_relevance="Request-authorization compatibility path; no selected P3/P4 configuration.", security_relevance="Do not present forwardAuth as the native UDS rule-evaluating path.", runtime_effect="Routes to separate authorization service.",
-        example_file=TRAEFIK_FORWARDAUTH_CONFIGURATION, description="Compatibility-only forwardAuth middleware.", compatibility_only=True))
-    return options
-
-
-def extract_traefik(root: Path) -> list[dict[str, Any]]:
-    static_source = "examples/traefik/off/traefik-static.yaml"
-    dynamic_source = "examples/traefik/safe/traefik-dynamic.yaml"
-    options = traefik_yaml_options(root, static_source, dynamic_source)
-    options.extend(traefik_compatibility_options(root))
-    return options
 
 
 def _assert_common_source_defaults(root: Path) -> None:
@@ -3092,21 +1576,6 @@ def _assert_documented_defaults(by_key: dict[tuple[str, str], str]) -> None:
             continue
         if actual != expected:
             raise ValueError(f"documented default drift for {key[0]}:{key[1]}: {actual!r} != {expected!r}")
-
-
-def _assert_traefik_defaults(root: Path, by_key: dict[tuple[str, str], str]) -> None:
-    """Reject drift in native Traefik defaults and their rendered inventory rows."""
-    traefik_source = _read(root, "connectors/traefik/native_middleware/middleware.go")
-    for token in ("defaultMaxHeaderCount         = 128", "defaultMaxHeaderBytes         = 64 << 10", "defaultMaxRequestChunkBytes   = 32 << 10", "defaultMaxResponseChunkBytes  = 32 << 10", "defaultRequestBodyIdleTimeout = 1 * time.Second"):
-        if token not in traefik_source:
-            raise ValueError(f"Traefik plugin default source changed: expected {token!r}")
-    for suffix, expected in {
-        "maxHeaderCount": "128", "maxHeaderBytes": "65536", "maxRequestChunkBytes": "32768",
-        "requestBodyIdleTimeoutMillis": "1000", "maxResponseChunkBytes": "32768", "transactionIDHeader": "X-Request-Id", "phase4Mode": "safe", "engineMode": "uds",
-    }.items():
-        matches = [value for (connector, name), value in by_key.items() if connector == "traefik" and name.endswith(suffix)]
-        if not matches or any(value != expected for value in matches):
-            raise ValueError(f"Traefik documented default drift for {suffix}: {matches!r}")
 
 
 def _assert_source_default_contracts(root: Path, options: Iterable[dict[str, Any]]) -> None:
@@ -3227,8 +1696,6 @@ GERMAN_TEXT: dict[str, str] = {
     "lighttpd compatibility host field": "lighttpd-Kompatibilitäts-Hostfeld",
     "host-owned configuration field": "hosteigenes Konfigurationsfeld",
     "YAML field": "YAML-Feld",
-    "Envoy ext_proc BodySendMode": "Envoy-ext_proc-BodySendMode",
-    "Envoy ext_proc HeaderSendMode": "Envoy-ext_proc-HeaderSendMode",
     "uint32 port": "uint32-Port",
     "int": "Ganzzahl",
     "int64": "64-Bit-Ganzzahl",
@@ -3243,8 +1710,6 @@ GERMAN_TEXT: dict[str, str] = {
     "ModSecurity engine directive": "ModSecurity-Engine-Direktive",
     "HTTP status": "HTTP-Status",
     "HTTP error status": "HTTP-Fehlerstatus",
-    "Traefik compatibility middleware": "Traefik-Kompatibilitäts-Middleware",
-    "Envoy compatibility filter": "Envoy-Kompatibilitätsfilter",
 
     # Allowed values and defaults.
     "0 or positive integer": "0 oder positive Ganzzahl",
@@ -3297,7 +1762,7 @@ GERMAN_TEXT: dict[str, str] = {
     ALLOWED_VALUES_POSITIVE_INTEGER: "positive Ganzzahl",
     "positive value": "positiver Wert",
     "positive; uds maximum 128": "positiv; UDS-Maximum 128",
-    ALLOWED_VALUES_TRAEFIK_UDS_CHUNK: "positiv; UDS-Maximum 32768",
+
     "positive; uds maximum 65536": "positiv; UDS-Maximum 65536",
     "positive; maximum 1048576 bytes": "positiv; maximal 1048576 Bytes",
     "positive decimal milliseconds, 1..60000": "positive dezimale Millisekunden, 1..60000",
@@ -3315,10 +1780,6 @@ GERMAN_TEXT: dict[str, str] = {
     "the explicit value in the selected checked-in example": "der explizite Wert im ausgewählten eingecheckten Beispiel",
     "valid HTTP error status": "gültiger HTTP-Fehlerstatus",
 
-    "Envoy proto default NONE; selected full-lifecycle template explicitly sets STREAMED.": "Envoy-Proto-Standard NONE; das ausgewählte Full-Lifecycle-Template setzt ausdrücklich STREAMED.",
-    "Envoy proto default SKIP; selected template explicitly sets SEND for EOS handling.": "Envoy-Proto-Standard SKIP; das ausgewählte Template setzt für die EOS-Behandlung ausdrücklich SEND.",
-    "Envoy proto default false; selected template explicitly sets false.": "Envoy-Proto-Standard false; das ausgewählte Template setzt ausdrücklich false.",
-    "Envoy proto effective default SEND; selected template explicitly sets SEND.": "Effektiver Envoy-Proto-Standard SEND; das ausgewählte Template setzt ausdrücklich SEND.",
     "No connector default; the host API validates the explicit example value.": "Kein Connector-Standardwert; die Host-API validiert den expliziten Beispielwert.",
     "No connector default; this host field is explicit in the example.": "Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt.",
     DEFAULT_NO_EXAMPLE: "Aus den Beispielen wird kein Standardwert abgeleitet.",
@@ -3344,12 +1805,11 @@ GERMAN_TEXT: dict[str, str] = {
     # Context, inheritance, and merge semantics.
     "Apache RSRC_CONF | ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules)": "Apache RSRC_CONF | ACCESS_CONF (Server-/VHost- und Verzeichnis-Kontexte gemäß den Apache-Kontextregeln)",
     "Common Runtime key=value file": "Common-Runtime-key=value-Datei",
-    "Compatibility Envoy HTTP filter chain": "Kompatibilitäts-Envoy-HTTP-Filterkette",
+
     "Compatibility YAML path only": "nur YAML-Pfad der Kompatibilität",
     "Compatibility dynamic middleware": "dynamische Kompatibilitäts-Middleware",
     "Compatibility example": "Kompatibilitätsbeispiel",
     "Compatibility frontend only": "nur Kompatibilitäts-Frontend",
-    "Envoy YAML template before materialization": "Envoy-YAML-Template vor der Materialisierung",
     "Historical compatibility documentation only": "nur historische Kompatibilitätsdokumentation",
     "Loaded ModSecurity configuration/rule file": "geladene ModSecurity-Konfigurations-/Regeldatei",
     "SPOE/SPOP compatibility agent key=value file": "SPOE/SPOP-Kompatibilitätsagent-key=value-Datei",
@@ -3358,7 +1818,7 @@ GERMAN_TEXT: dict[str, str] = {
     "The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes.": "Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest.",
     "ext_proc service JSON object": "ext_proc-Service-JSON-Objekt",
     "lighttpd sidecar compatibility configuration": "lighttpd-Sidecar-Kompatibilitätskonfiguration",
-    "msconnector_envoy_ext_proc command line": "msconnector_envoy_ext_proc-Kommandozeile",
+
 
     "Compatibility-host API behavior; not native connector inheritance.": "Verhalten der Kompatibilitäts-Host-API; keine native Connector-Vererbung.",
     "Engine-specific; not a host connector merge setting.": "Engine-spezifisch; keine Merge-Einstellung des Hostconnectors.",
@@ -3374,7 +1834,6 @@ GERMAN_TEXT: dict[str, str] = {
     REMOTE_RULE_INHERITANCE: "Kein Remote-Wert kann geerbt oder zusammengeführt werden, weil jede Verwendung abgewiesen wird.",
     "http → server → location; a child inherits the parent sink when unset.": "http → server → location; ein Kind erbt den Eltern-Sink, wenn es nicht gesetzt ist.",
     "The effective context owns one connector descriptor; inherited configuration is not reopened by the generic NGINX file registry.": "Der wirksame Kontext besitzt einen Connector-Deskriptor; geerbte Konfiguration wird nicht durch die generische NGINX-Dateiregistrierung erneut geöffnet.",
-    "Traefik dynamic configuration object; no Common Runtime merge.": "Dynamisches Traefik-Konfigurationsobjekt; kein Common-Runtime-Merge.",
     "http → server → location; a child inherits if it does not set a value.": "http → server → location; ein Kind erbt, wenn es keinen Wert setzt.",
     NOT_APPLICABLE: "nicht anwendbar",
     "not applicable to native plugin": "nicht auf das native Plugin anwendbar",
@@ -3394,7 +1853,6 @@ GERMAN_TEXT: dict[str, str] = {
     "No merge; a second JSON value is rejected after the one configuration object.": "Kein Merge; ein zweiter JSON-Wert wird nach dem einen Konfigurationsobjekt abgewiesen.",
     "No merge; config_set applies one parsed value.": "Kein Merge; config_set übernimmt einen geparsten Wert.",
     "Plugin defaults retain the configured string.": "Plugin-Standardwerte behalten die konfigurierte Zeichenkette.",
-    "Traefik/plugin configuration is normalized once by the plugin.": "Die Traefik-/Plugin-Konfiguration wird einmalig durch das Plugin normalisiert.",
     "When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.": "Wenn ein Host msconnector_config verwendet, überschreiben Skalarkindwerte Elternwerte; Runtime-Dateien werden als eine konkrete Konfiguration geparst.",
     LIGHTTPD_DEFAULTS_MERGE: "config_plugin_values_init belegt Standardwerte; kein dokumentierter Merge pro Request.",
     "ngx_conf_merge_* combines scalar/pointer configuration, while msc_rules_merge combines parent and child rules.": "ngx_conf_merge_* führt Skalar-/Zeigerkonfiguration zusammen, während msc_rules_merge Eltern- und Kindregeln zusammenführt.",
@@ -3422,7 +1880,7 @@ GERMAN_TEXT: dict[str, str] = {
     "on | off (the shared parser additionally accepts true/false/1/0/yes/no where the host passes it through)": "on | off (der gemeinsame Parser akzeptiert zusätzlich true/false/1/0/yes/no, sofern der Host diese Werte durchreicht)",
     ALLOWED_VALUES_COMMON_BOOLEAN: ALLOWED_VALUES_COMMON_BOOLEAN,
     "one readable libmodsecurity configuration/rules path; absolute paths are recommended, while relative-path resolution is delegated to libmodsecurity": "ein lesbarer libmodsecurity-Konfigurations-/Regelpfad; absolute Pfade werden empfohlen, während die Auflösung relativer Pfade libmodsecurity überlassen wird",
-    ALLOWED_VALUES_TRAEFIK_ENGINE_MODE: ALLOWED_VALUES_TRAEFIK_ENGINE_MODE,
+
     ALLOWED_VALUES_TRUE_FALSE: ALLOWED_VALUES_TRUE_FALSE,
     "-": "-",
     "0": "0",
@@ -3495,7 +1953,7 @@ GERMAN_TEXT: dict[str, str] = {
     DEFAULT_SOURCE_USE_ERROR_LOG: DEFAULT_SOURCE_USE_ERROR_LOG,
     DEFAULT_SOURCE_RUNTIME_DEFAULTS: DEFAULT_SOURCE_RUNTIME_DEFAULTS,
     DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS: DEFAULT_SOURCE_COMMON_APPLY_DEFAULTS,
-    DEFAULT_SOURCE_TRAEFIK_CREATE_CONFIG: DEFAULT_SOURCE_TRAEFIK_CREATE_CONFIG,
+
 
     # Validation descriptions.  The command itself stays unchanged.
     "msc_config_load_rules_remote rejects every key/URL pair during apachectl -t before a rule loader or network operation.": "msc_config_load_rules_remote weist jedes Schlüssel/URL-Paar während apachectl -t vor einem Regellader- oder Netzwerkvorgang ab.",
@@ -3518,15 +1976,15 @@ GERMAN_TEXT: dict[str, str] = {
     RESPONSE_COMPANION_PHASE_RELEVANCE: "Gilt zwischen der P1/P2-Autorisierungsentscheidung und dem P3/P4-Response-Companion, der die Transaktion abholt.",
     RESPONSE_COMPANION_LIMIT_SECURITY: "Die harte Obergrenze von 1024 begrenzt den Registry-Speicher; eine Übergabe jenseits eines Limits wird abgewiesen, gezählt und ohne Transaktionskennung protokolliert.",
     "Expiry releases an unclaimed handoff and the transaction it holds; a longer lifetime keeps that memory and its registry entry longer.": "Der Ablauf gibt eine nicht abgeholte Übergabe und die gehaltene Transaktion frei; eine längere Lebensdauer hält diesen Speicher und den Registry-Eintrag länger.",
-    "Bounds unclaimed response-companion handoffs of the Envoy ext_authz and Traefik ForwardAuth services.": "Begrenzt nicht abgeholte Response-Companion-Übergaben der Dienste Envoy ext_authz und Traefik ForwardAuth.",
-    "Bounds live response-companion entries, claimed or not, of the Envoy ext_authz and Traefik ForwardAuth services.": "Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der Dienste Envoy ext_authz und Traefik ForwardAuth.",
-    "Sets how long an unclaimed response-companion handoff of the Envoy ext_authz and Traefik ForwardAuth services stays claimable.": "Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der Dienste Envoy ext_authz und Traefik ForwardAuth abholbar bleibt.",
+    "Bounds unclaimed response-companion handoffs of the shared C HTTP authorization services.": "Begrenzt nicht abgeholte Response-Companion-Übergaben der gemeinsamen C-HTTP-Autorisierungsdienste.",
+    "Bounds live response-companion entries, claimed or not, of the shared C HTTP authorization services.": "Begrenzt aktive Response-Companion-Einträge, abgeholt oder nicht, der gemeinsamen C-HTTP-Autorisierungsdienste.",
+    "Sets how long an unclaimed response-companion handoff of the shared C HTTP authorization services stays claimable.": "Legt fest, wie lange eine nicht abgeholte Response-Companion-Übergabe der gemeinsamen C-HTTP-Autorisierungsdienste abholbar bleibt.",
     "Config.Validate rejects empty, non-positive, invalid enum, invalid host:port, and inconsistent gRPC/body limits.": "Config.Validate weist leere, nichtpositive, ungültige Enum- und host:port-Werte sowie widersprüchliche gRPC-/Body-Limits ab.",
     "Do not use for native validation.": "Nicht für die native Validierung verwenden.",
-    "Materialize outside the checkout, then run envoy --mode validate -c <generated-config>.": "Außerhalb des Checkouts materialisieren und anschließend envoy --mode validate -c <generated-config> ausführen.",
+
     "Missing argument or rule-load failure fails native filter initialisation.": "Ein fehlendes Argument oder ein Fehler beim Laden der Regeln lässt die native Filterinitialisierung fehlschlagen.",
     "Required only when msconnector.enabled is true; missing, unreadable, or invalid runtime configuration returns HANDLER_ERROR during startup.": "Nur bei msconnector.enabled=true erforderlich; eine fehlende, unlesbare oder ungültige Runtime-Konfiguration liefert beim Start HANDLER_ERROR.",
-    "Separate Traefik compatibility configuration validation.": "Separate Validierung der Traefik-Kompatibilitätskonfiguration.",
+
     "Separate compatibility smoke/configuration only.": "Nur separater Kompatibilitäts-Smoke-/Konfigurationscheck.",
     "Separate ext_authz configuration validation.": "Separate Validierung der ext_authz-Konfiguration.",
     "The host/libmodsecurity rejects invalid engine syntax when loading the rule file.": "Der Host/libmodsecurity weist ungültige Engine-Syntax beim Laden der Regeldatei ab.",
@@ -3536,8 +1994,8 @@ GERMAN_TEXT: dict[str, str] = {
     "spoe-timeout accepts only decimal milliseconds in 1..60000; worker-count accepts 2..64; max-transactions accepts 1..4096; worker-count * max-transactions must not exceed 65536; response-body-timeout accepts unsigned decimal milliseconds in 0..60000 and must be 0 with response-companion=none; unknown keys and malformed values fail compatibility-agent configuration parsing.": "spoe-timeout akzeptiert nur dezimale Millisekunden in 1..60000; worker-count akzeptiert 2..64; max-transactions akzeptiert 1..4096; worker-count * max-transactions darf 65536 nicht überschreiten; response-body-timeout akzeptiert vorzeichenlose dezimale Millisekunden in 0..60000 und muss bei response-companion=none 0 sein; unbekannte Schlüssel und fehlerhafte Werte lassen das Parsen der Konfiguration des Kompatibilitätsagenten fehlschlagen.",
     "Unknown keys, empty values, malformed assignments, and key-specific invalid values fail the runtime configuration check.": "Unbekannte Schlüssel, leere Werte, fehlerhafte Zuweisungen und schlüsselspezifisch ungültige Werte lassen die Runtime-Konfigurationsprüfung fehlschlagen.",
     "Unknown mode fails parsing. The selected host uses haproxy -c -f <config>.": "Ein unbekannter Modus lässt das Parsen fehlschlagen. Der ausgewählte Host verwendet haproxy -c -f <config>.",
-    TRAEFIK_FORWARDAUTH_VALIDATION: "Als Traefik-forwardAuth-Kompatibilitätskonfiguration validieren.",
-    "Validate as an Envoy ext_authz compatibility configuration.": "Als Envoy-ext_authz-Kompatibilitätskonfiguration validieren.",
+
+
     LIGHTTPD_SIDECAR_VALIDATION: "Als normale lighttpd-Proxy-Konfiguration validieren.",
     "When enabled, lighttpd validates the runtime file during set-defaults; validate host syntax with lighttpd -tt -f <config>.": "Bei Aktivierung validiert lighttpd die Runtime-Datei während set-defaults; Hostsyntax mit lighttpd -tt -f <config> validieren.",
     "lighttpd parses this server-scoped setting as a boolean during set-defaults; validate host syntax with lighttpd -tt -f <config>.": "lighttpd parst diese serverspezifische Einstellung während set-defaults als Boolean; Hostsyntax mit lighttpd -tt -f <config> validieren.",
@@ -3545,9 +2003,8 @@ GERMAN_TEXT: dict[str, str] = {
     VALIDATE_HAPROXY: VALIDATE_HAPROXY,
     VALIDATE_LIGHTTPD: VALIDATE_LIGHTTPD,
     "main validates JSON and, where selected, Common Runtime before serving.": "main validiert JSON und, sofern ausgewählt, die Common Runtime vor dem Bereitstellen.",
-    "normalizedConfig rejects invalid values; Traefik parses the containing dynamic configuration.": "normalizedConfig weist ungültige Werte ab; Traefik parst die enthaltende dynamische Konfiguration.",
+
     "normalizedConfig rejects non-positive values, values above 1048576, and chunks larger than the aggregate body bound.": "normalizedConfig weist nichtpositive Werte, Werte über 1048576 und Chunks oberhalb des aggregierten Body-Limits ab.",
-    "traefik check --configFile=<static-config>; load the selected File Provider configuration.": "traefik check --configFile=<static-config>; die ausgewählte File-Provider-Konfiguration laden.",
 
     # P1–P4 explanations.
     "P2 request-body aggregate bound; it is distinct from the per-chunk maxRequestChunkBytes limit.": "P2-Gesamtlimit für den Request-Body; es ist vom Limit maxRequestChunkBytes pro Chunk getrennt.",
@@ -3631,7 +2088,7 @@ GERMAN_TEXT: dict[str, str] = {
     "Loads rules from a local file.": "Lädt Regeln aus einer lokalen Datei.",
     "Loads rules with msc_rules_add_file during filter initialisation.": "Lädt bei der Filterinitialisierung Regeln mit msc_rules_add_file.",
     "native middleware late-response policy enum": "Enum für die späte Antwortrichtlinie der nativen Middleware",
-    ALLOWED_VALUES_TRAEFIK_PHASE4_MODE: ALLOWED_VALUES_TRAEFIK_PHASE4_MODE,
+
     "Selects Safe log-only acknowledgement or Strict native handler abort after a committed disruptive Phase 4 decision.": "Wählt Safe mit Log-only-Bestätigung oder Strict mit nativem Handler-Abbruch bei einer disruptiven Phase-4-Entscheidung nach dem Antwort-Commit.",
     "P4 committed-response intervention; pre-commit decisions retain their normal HTTP status mapping.": "P4-Intervention nach dem Antwort-Commit; Entscheidungen vor dem Commit behalten ihre normale HTTP-Statuszuordnung.",
     "Strict requests the host abort path; independent native protocol and cleanup evidence must establish its effect.": "Strict fordert den Host-Abbruchpfad an; unabhängige native Protokoll- und Freigabenachweise müssen dessen Wirkung belegen.",
@@ -3677,7 +2134,7 @@ GERMAN_TEXT: dict[str, str] = {
     "Stores an optional late-intervention budget; Common owns no timer/cancellation primitive.": "Speichert ein optionales Budget für späte Interventionen; Common besitzt keine Timer-/Abbruchprimitive.",
     "Stores the Common logging preference. A connector must consume it before a host logging effect can be claimed.": "Speichert die Common-Logging-Präferenz. Ein Connector muss sie verwenden, bevor eine Logging-Wirkung beim Host behauptet werden kann.",
     "Stores the late P4 policy. Common alone owns no host abort primitive.": "Speichert die späte P4-Policy. Common allein besitzt keine Host-Abbruchprimitive.",
-    "Supplies a release marker or local endpoint value to the generated Envoy configuration.": "Liefert der erzeugten Envoy-Konfiguration einen Release-Marker oder lokalen Endpunktwert.",
+
     "Supplies one half of a remote-rule pair.": "Liefert eine Hälfte eines Remote-Regelpaares.",
     "Supplies the engine and event correlation identifier for a transaction.": "Liefert die Engine- und Ereigniskorrelationskennung für eine Transaktion.",
     "Supplies the remote-rule endpoint; the selected examples do not exercise it.": "Liefert den Remote-Regelendpunkt; die ausgewählten Beispiele verwenden ihn nicht.",
@@ -3777,7 +2234,7 @@ GERMAN_TEXT: dict[str, str] = {
     # their German companion with an English explanation.
     NGINX_CONFIGURATION_CONTEXTS: NGINX_CONFIGURATION_CONTEXTS,
     LIGHTTPD_SERVER_SCOPE: LIGHTTPD_SERVER_SCOPE,
-    TRAEFIK_PLUGIN_CONFIGURATION_PATH: TRAEFIK_PLUGIN_CONFIGURATION_PATH,
+
     VALIDATE_NGINX: VALIDATE_NGINX,
     "ngx_conf_set_phase4_mode accepts only off|safe|strict during nginx -t; minimal and unknown values are rejected.": "ngx_conf_set_phase4_mode akzeptiert während nginx -t nur off|safe|strict; minimal und unbekannte Werte werden abgewiesen.",
     "ngx_conf_set_rules_file calls msc_rules_add_file while nginx -t/configuration loading runs. A missing, unreadable, or syntactically invalid top-level rule file (including an engine Include failure) returns the loader error and rejects the NGINX configuration.": "ngx_conf_set_rules_file ruft msc_rules_add_file während nginx -t/des Konfigurationsladens auf. Eine fehlende, unlesbare oder syntaktisch ungültige Regeldatei der obersten Ebene (einschließlich eines fehlgeschlagenen Engine-Include) liefert den Loader-Fehler und weist die NGINX-Konfiguration ab.",
@@ -3802,7 +2259,7 @@ GERMAN_TEXT: dict[str, str] = {
     "Native HTX late-P4 policy argument.": "Native HTX-Argument für die späte P4-Policy.",
     "Path to the Common Runtime configuration used by the native plugin.": "Pfad zur Common-Runtime-Konfiguration, die das native Plugin verwendet.",
     "Required native HTX rule-file argument.": "Erforderliches rules-file-Argument des nativen HTX.",
-    "Template placeholder, not an Envoy configuration field.": "Template-Platzhalter, kein Envoy-Konfigurationsfeld.",
+
     "ext_proc service CLI flag.": "Kommandozeilenoption des ext_proc-Service.",
     "deprecated path": "veralteter Pfad",
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
@@ -3889,7 +2346,7 @@ def _has_german_rendering(value: str) -> bool:
 
 
 def _is_yaml_backed_option(option: dict[str, Any]) -> bool:
-    """Whether an option is emitted from an Envoy or Traefik YAML contract."""
+    """Whether an option is emitted from a host YAML contract."""
     return (
         option["configuration_layer"] == "host_connector_yaml"
         or "YAML path" in option["source_symbol"]
@@ -3917,7 +2374,7 @@ def _yaml_category(option: dict[str, Any]) -> tuple[str, str, str]:
         )
     if "admin" in path:
         return (
-            "die administrative Envoy-Schnittstelle",
+            "die administrative Host-Schnittstelle",
             "Sie konfiguriert die administrative Listener- oder Protokollierungsseite außerhalb des Datenpfads.",
             "Administrative Endpunkte und Logs müssen privat bleiben und dürfen nicht ohne ausdrückliches Deployment-Konzept freigegeben werden.",
         )
@@ -4021,8 +2478,6 @@ def _yaml_german_fallback(option: dict[str, Any], field: str) -> str:
     if field == "allowed_values":
         return f"Die zulässige Ausprägung von `{path}` ergibt sich aus dem ausgewählten {connector}-Template und der Hostvalidierung."
     if field == "default":
-        if option.get("connector") == "traefik" and path.endswith("requestBodyIdleTimeoutMillis"):
-            return option["default"]
         return f"Der Connector definiert für `{path}` keinen unabhängigen Standardwert; das ausgewählte Template legt den gezeigten Wert ausdrücklich fest."
     if field == "default_source":
         return f"Ausgewähltes {connector}-Template und der im Quellanker referenzierte Validierungscode."
@@ -4034,8 +2489,6 @@ def _yaml_german_fallback(option: dict[str, Any], field: str) -> str:
         return "Die Zusammenführung folgt der Host-YAML- beziehungsweise API-Semantik der ausgewählten Konfigurationsschicht."
     if field == "validation":
         command = {
-            "envoy": "envoy --mode validate -c <generated-config>",
-            "traefik": "traefik check --configFile=<static-config>",
         }.get(option["connector"], "der dokumentierten Hostprüfung")
         return f"Den materialisierten oder ausgewählten YAML-Pfad mit {command} und der zugehörigen Connector-Prüfung validieren."
     if field == "phase_relevance":
@@ -4302,8 +2755,6 @@ def connector_reference_title(connector: str, german: bool) -> str:
         "apache": ("Apache configuration reference", "Apache-Konfigurationsreferenz"),
         "nginx": ("NGINX configuration reference", "NGINX-Konfigurationsreferenz"),
         "haproxy": ("HAProxy configuration reference", "HAProxy-Konfigurationsreferenz"),
-        "envoy": ("Envoy configuration reference", "Envoy-Konfigurationsreferenz"),
-        "traefik": ("Traefik configuration reference", "Traefik-Konfigurationsreferenz"),
         "lighttpd": ("lighttpd configuration reference", "lighttpd-Konfigurationsreferenz"),
     }
     return titles[connector][1 if german else 0]
@@ -4352,18 +2803,12 @@ def layer_separation_section(german: bool) -> list[str]:
 
 
 def connector_runtime_keys(connector: str) -> tuple[str, ...]:
-    standard = (
-        "enabled", "rules_file", "transaction_id_header", "request_body_mode", "response_body_mode",
-        "phase4_mode",
-        "default_block_status", "default_error_status", "use_error_log", "max_header_count",
-        "max_header_name_size", "max_header_value_size", "max_total_header_bytes", "max_event_json_bytes",
-    )
     # lighttpd parses the whole Common key=value surface; the response-companion
-    # registry belongs to the Envoy ext_authz and Traefik ForwardAuth services.
+    # registry describes the shared C HTTP authorization services.
     lighttpd = tuple(key for key in COMMON_DETAILS if key not in COMMON_RESPONSE_COMPANION_KEYS)
     return {
-        "apache": (), "nginx": (), "haproxy": (), "envoy": standard,
-        "traefik": standard, "lighttpd": lighttpd,
+        "apache": (), "nginx": (), "haproxy": (),
+         "lighttpd": lighttpd,
     }[connector]
 
 
@@ -4385,8 +2830,6 @@ def profile_rows(connector: str, german: bool) -> list[str]:
         "apache": ("off/httpd.conf", "safe/httpd.conf", "strict/httpd.conf", "detection-only/httpd.conf", "disabled/httpd.conf"),
         "nginx": ("off/nginx.conf", "safe/nginx.conf", "strict/nginx.conf", "detection-only/nginx.conf", "disabled/nginx.conf"),
         "haproxy": ("off/haproxy-htx.cfg", "safe/haproxy-htx.cfg", "strict/haproxy-htx.cfg", "detection-only/haproxy-htx.cfg", "disabled/haproxy-htx.cfg"),
-        "envoy": ("ext-proc/off/envoy.yaml.in", "ext-proc/safe/envoy.yaml.in", "ext-proc/strict/envoy.yaml.in", "detection-only/msconnector-runtime.conf", "disabled/msconnector-runtime.conf"),
-        "traefik": ("native-uds/off/traefik-static.yaml", "native-uds/safe/traefik-static.yaml", "native-uds/strict/traefik-static.yaml", "detection-only/traefik-engine-service.conf", "disabled/traefik-engine-service.conf"),
         "lighttpd": ("patched/off/lighttpd.conf", "patched/safe/lighttpd.conf", "patched/strict/lighttpd.conf"),
     }[connector]
     labels = ("Off / compatibility", "Safe full lifecycle", "Strict", "DetectionOnly", "Disabled")
@@ -4468,7 +2911,7 @@ def _engine_reference_section(german: bool) -> list[str]:
 def _validation_section(connector: str, german: bool) -> list[str]:
     validation = {
         "apache": VALIDATE_APACHE, "nginx": VALIDATE_NGINX, "haproxy": VALIDATE_HAPROXY,
-        "envoy": "envoy --mode validate -c <generated-config>", "traefik": "traefik check --configFile=<static-config>", "lighttpd": VALIDATE_LIGHTTPD,
+          "lighttpd": VALIDATE_LIGHTTPD,
     }[connector]
     target_text = localized(
         german,
@@ -4518,7 +2961,7 @@ def render_engine_directives(options: list[dict[str, Any]], german: bool) -> str
     title = "ModSecurity engine directives used by examples" if not german else "Von Beispielen verwendete ModSecurity-Engine-Direktiven"
     lines = [f"# {title}", "", _language_switch("modsecurity-directives", german), "", "## Scope" if not german else "## Geltungsbereich", ""]
     lines.extend([
-        "Only directives actually used in checked-in example rule files are listed. They belong to libmodsecurity, not to an Apache, NGINX, HAProxy, Envoy, Traefik, or lighttpd host parser." if not german else "Aufgeführt werden nur Direktiven, die tatsächlich in eingecheckten Beispielregeldateien verwendet werden. Sie gehören zu libmodsecurity und nicht zu einem Apache-, NGINX-, HAProxy-, Envoy-, Traefik- oder lighttpd-Hostparser.",
+        "Only directives actually used in checked-in example rule files are listed. They belong to libmodsecurity, not to an Apache, NGINX, HAProxy, or lighttpd host parser." if not german else "Aufgeführt werden nur Direktiven, die tatsächlich in eingecheckten Beispielregeldateien verwendet werden. Sie gehören zu libmodsecurity und nicht zu einem Apache-, NGINX-, HAProxy- oder lighttpd-Hostparser.",
         "",
         MARKDOWN_OPTION_HEADER, MARKDOWN_OPTION_SEPARATOR,
     ])

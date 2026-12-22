@@ -124,10 +124,6 @@ class RuntimeComponentSyncTests(unittest.TestCase):
                 "nginx-h1-h2",
                 "haproxy-htx",
                 "haproxy-spoe-spop",
-                "envoy-ext-authz",
-                "envoy-ext-proc",
-                "traefik-forwardauth",
-                "traefik-native",
                 "lighttpd-sidecar",
             },
         )
@@ -316,16 +312,16 @@ class RuntimeComponentSyncTests(unittest.TestCase):
 
     def test_common_pin_mutations_are_rejected(self):
         source = COMMON.read_text(encoding="utf-8")
-        envoy_version = read_single_common_assignment(source, "ENVOY_VERSION")
-        envoy_source_url = read_single_common_assignment(source, "ENVOY_SOURCE_URL")
-        envoy_sha256 = read_single_common_assignment(source, "ENVOY_SHA256")
-        version_prefix, version_patch = envoy_version.rsplit(".", 1)
+        lighttpd_version = read_single_common_assignment(source, "LIGHTTPD_VERSION")
+        lighttpd_source_url = read_single_common_assignment(source, "LIGHTTPD_SOURCE_URL")
+        lighttpd_sha256 = read_single_common_assignment(source, "LIGHTTPD_SHA256")
+        version_prefix, version_patch = lighttpd_version.rsplit(".", 1)
         drifted_version = f"{version_prefix}.{int(version_patch) + 1}"
-        drifted_sha256 = f"{'1' if envoy_sha256[0] == '0' else '0'}{envoy_sha256[1:]}"
+        drifted_sha256 = f"{'1' if lighttpd_sha256[0] == '0' else '0'}{lighttpd_sha256[1:]}"
         mutations = {
-            f'ENVOY_VERSION="{envoy_version}"': f'ENVOY_VERSION="{drifted_version}"',
-            f'ENVOY_SOURCE_URL="{envoy_source_url}"': 'ENVOY_SOURCE_URL="https://example.invalid/envoy/releases"',
-            f'ENVOY_SHA256="{envoy_sha256}"': f'ENVOY_SHA256="{drifted_sha256}"',
+            f'LIGHTTPD_VERSION="{lighttpd_version}"': f'LIGHTTPD_VERSION="{drifted_version}"',
+            f'LIGHTTPD_SOURCE_URL="{lighttpd_source_url}"': 'LIGHTTPD_SOURCE_URL="https://example.invalid/lighttpd/releases"',
+            f'LIGHTTPD_SHA256="{lighttpd_sha256}"': f'LIGHTTPD_SHA256="{drifted_sha256}"',
         }
         self.assert_mutations_rejected(mutations)
 
@@ -384,42 +380,16 @@ class RuntimeComponentSyncTests(unittest.TestCase):
         self.assertEqual(result.returncode, 77, result.stdout + result.stderr)
         self.assertIn("does not match declared series", result.stdout)
 
-    def test_platforms_are_rendered_from_canonical_artifact_platform_variables(self):
-        temporary, common, manifest, lock = self.fixture()
-        with temporary:
-            source = common.read_text(encoding="utf-8")
-            source = source.replace(
-                'ENVOY_ARTIFACT_PLATFORM="linux-x86_64"',
-                'ENVOY_ARTIFACT_PLATFORM="linux_arm64"',
-                1,
-            ).replace(
-                'TRAEFIK_ARTIFACT_PLATFORM="linux_amd64"',
-                'TRAEFIK_ARTIFACT_PLATFORM="linux_arm64"',
-                1,
-            )
-            common.write_text(source, encoding="utf-8")
-            result = self.run_tool(
-                "--write", common=common, manifest=manifest, lock=lock
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
+    def test_source_archives_keep_the_explicit_native_ci_platform(self):
+        result = self.run_tool("--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lock = self.load(LOCK)
+        self.assertEqual(lock["platform"], "linux-amd64")
+        self.assertTrue(all(p["os"] == "linux" and p["arch"] == "amd64"
+                            for p in lock["profiles"]))
+        self.assertTrue(all("artifact_platform" not in p
+                            for p in self.load(MANIFEST)["components"]))
 
-            rendered_lock = self.load(lock)
-            self.assertEqual(rendered_lock["platform"], "linux-arm64")
-            self.assertTrue(
-                all(item["os"] == "linux" for item in rendered_lock["profiles"])
-            )
-            self.assertTrue(
-                all(item["arch"] == "arm64" for item in rendered_lock["profiles"])
-            )
-            rendered_manifest = self.load(manifest)
-            platforms = {
-                item["name"]: item["artifact_platform"]
-                for item in rendered_manifest["components"]
-                if "artifact_platform" in item
-            }
-            self.assertEqual(
-                platforms, {"envoy": "linux/arm64", "traefik": "linux/arm64"}
-            )
 
     def test_malicious_top_level_common_line_is_not_executed(self):
         temporary, common, manifest, lock = self.fixture()
@@ -439,7 +409,7 @@ class RuntimeComponentSyncTests(unittest.TestCase):
             marker = common.parents[2] / "disallowed-assignment-expression"
             source = common.read_text(encoding="utf-8")
             common.write_text(
-                source + f'\nENVOY_VERSION="$(touch {marker}; printf 1.39.0)"\n',
+                source + f'\nLIGHTTPD_VERSION="$(touch {marker}; printf 1.39.0)"\n',
                 encoding="utf-8",
             )
             result = self.run_tool(
@@ -543,7 +513,7 @@ class RuntimeComponentSyncTests(unittest.TestCase):
         with temporary:
             document = self.load(manifest)
             document["components"] = [
-                item for item in document["components"] if item["name"] != "envoy"
+                item for item in document["components"] if item["name"] != "lighttpd"
             ]
             self.dump(manifest, document)
             result = self.run_tool(

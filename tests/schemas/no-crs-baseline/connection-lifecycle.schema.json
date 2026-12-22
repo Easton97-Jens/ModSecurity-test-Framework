@@ -8,7 +8,7 @@
   "required": ["schema_version", "connector", "integration_mode", "run_id", "records"],
   "properties": {
     "schema_version": {"const": 1},
-    "connector": {"enum": ["apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"]},
+    "connector": {"enum": ["apache", "nginx", "haproxy",  "lighttpd"]},
     "integration_mode": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "[A-Za-z0-9:._-]{1,64}"},
     "run_id": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "[A-Za-z0-9:._-]{1,256}"},
     "records": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/record"}}

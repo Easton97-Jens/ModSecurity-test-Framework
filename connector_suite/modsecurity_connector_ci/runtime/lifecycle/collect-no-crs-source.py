@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import hashlib
 import json
 import os
 import re
@@ -29,10 +28,6 @@ from modsecurity_connector_ci.runtime.lifecycle import nginx_native_collection a
 
 
 # Both producer collection and direct canonical finalization use this contract.
-from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import (
-    HOSTRUNTIME_PROFILES,
-    _hostruntime_token, validate_hostruntime_source,
-)
 
 
 TRANSACTION_ID_PATTERN = r"[A-Za-z0-9._-]{1,127}"
@@ -2040,14 +2035,6 @@ def case_row_observations(
     runtime_records = row_runtime_records(
         row, decision_path, allowed_source_root, consumed_event_paths, connector
     )
-    if case_id == "traefik_phase4_allow_sentinel":
-        from modsecurity_test_framework.traefik_sentinel_proof import verify
-        if connector != "traefik" or allowed_source_root is None:
-            raise ValueError("native sentinel requires explicit Traefik source authority")
-        witness = verify(row, allowed_source_root, runtime_records)
-        if consumed_event_paths is not None:
-            consumed_event_paths.append(Path(row["native_sentinel_proof"]["files"]["audit"]))
-        runtime_records = [*runtime_records, witness]
     observed_rule_ids = row_rule_ids(row, runtime_records)
     canonical_records = [sanitized_event(record) for record in runtime_records]
     fallback_events = audit_fallback_events(
@@ -2278,66 +2265,6 @@ def haproxy_safe_p4_summary_alias(
             "reason": "reused one native HTX Safe EOS decision for generic P4 log-only contract"}
 
 
-def _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases):
-    validate_result_binding(row)
-    if (type(row.get("actual_status")) is not int
-            or not 100 <= row["actual_status"] <= 599
-            or row.get("status") not in {"PASS", "FAIL"}
-            or row.get("live_executed") is not True
-            or row.get("integration_mode") != summary.get("integration_mode")
-            or row.get("integration_mode") not in {"native-traefik-middleware", "forwardAuth"}):
-        raise ValueError("invalid Traefik client observation")
-    if row.get("integration_mode") == "forwardAuth" and (
-            row.get("phase4_mode", "safe") not in {"safe", "off"}
-            or row.get("phase4_mode", "safe") != summary.get("phase4_mode", "safe")
-            or (row.get("case_id") == "traefik_phase4_off_log_only"
-                and row.get("phase4_mode") != "off")):
-        raise ValueError("MRC1 client observation mode differs from its summary or case")
-    if row["request_id"] in seen_requests or row["case_id"] in seen_cases:
-        raise ValueError("duplicate Traefik request or case observation")
-    seen_requests.add(row["request_id"])
-    seen_cases.add(row["case_id"])
-
-
-def _append_native_probe_observations(path, summary, rows):
-    seen_requests = {row.get("request_id") for row in rows}
-    seen_cases = {row.get("case_id") for row in rows if row.get("case_id")}
-    for row in load_jsonl(path):
-        kind = row.get("evidence_type")
-        if kind not in {"envoy_http_client_probe", "traefik_http_client_probe"}:
-            continue
-        for field in ("run_id", "source_revision"):
-            if not summary.get(field) or row.get(field) != summary[field]:
-                raise ValueError(f"native probe/summary identity mismatch: {field}")
-        if kind == "traefik_http_client_probe":
-            _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases)
-        rows.append(row)
-
-
-def native_probe_observations(objects: list[dict[str, Any]], source_root: Path) -> list[dict[str, Any]]:
-    """Load durable per-request observations independently of final run status."""
-    rows: list[dict[str, Any]] = []
-    seen: set[Path] = set()
-    for summary in objects:
-        reference = summary.get("probe_observations_path")
-        if not reference:
-            continue
-        path = contained_source_event_path(Path(str(reference)), source_root)
-        if path in seen:
-            continue
-        seen.add(path)
-        _append_native_probe_observations(path, summary, rows)
-    return rows
-
-
-def native_probe_rows(objects: list[dict[str, Any]], source_root: Path) -> list[dict[str, Any]]:
-    """Select catalog rows while retaining auxiliary traffic in the source view."""
-    return [row for row in native_probe_observations(objects, source_root)
-            if row.get("case_id") and not (
-                row.get("evidence_type") == "traefik_http_client_probe"
-                and row.get("promotion_allowed") is False)]
-
-
 def nonpromoted_host_success(objects: list[dict[str, Any]]) -> bool:
     """Return whether a real host ran without an allowed capability promotion.
 
@@ -2470,131 +2397,6 @@ def source_objects_from_arguments(args: argparse.Namespace) -> list[dict[str, An
     return objects
 
 
-def _verified_envoy_ext_proc_summary(
-    objects: list[dict[str, Any]], evidence: dict[str, Any],
-) -> dict[str, Any] | None:
-    if evidence["event_metadata_verified"] is not True:
-        return None
-    summaries = [
-        row for row in objects
-        if row.get("connector") == "envoy" and row.get("integration_mode") == "ext_proc"
-        and row.get("status") == row.get("cleanup_status") == "PASS"
-        and row.get("processes_stopped") == "yes"
-        and row.get("run_id") and row.get("source_revision")
-        and row.get("probe_observations_path")
-    ]
-    return summaries[0] if len(summaries) == 1 else None
-
-
-def _envoy_ext_proc_client_matches(
-    prefix: str,
-    cases: list[dict[str, Any]],
-    matching: list[dict[str, Any]],
-    summary: dict[str, Any],
-    transaction: str,
-    expected: dict[str, Any],
-) -> list[dict[str, Any]]:
-    run_id = summary["run_id"]
-    status = expected["visible_http_status"]
-    if prefix == "phase3_deny":
-        return [
-            row for row in cases
-            if row.get("case_id") == "deny_response_header_marker_403"
-            and row.get("request_id") == transaction and row.get("transaction_ids") == [transaction]
-            and row.get("run_id") == run_id and row.get("source_revision") == summary["source_revision"]
-            and row.get("status") == "PASS" and row.get("promotion_allowed") is True
-            and row.get("event_metadata_verified") is True
-            and row.get("live_executed") is True and row.get("actual_status") == status
-        ]
-    return [
-        event for event in matching
-        if event.get("event") == "phase4_first_byte_barrier"
-        and event.get("run_id") == run_id and event.get("rule_id") == expected["rule_id"]
-        and event.get("first_byte_before_response_end") is True
-        and event.get("eos_seen") is True and event.get("visible_http_status") == status
-    ]
-
-
-def envoy_ext_proc_outcome_cases(
-    objects: list[dict[str, Any]],
-    cases: list[dict[str, Any]],
-    evidence: dict[str, Any],
-) -> list[dict[str, Any]]:
-    """Bind the existing Envoy client probes to their exact host interventions."""
-    summary = _verified_envoy_ext_proc_summary(objects, evidence)
-    if summary is None:
-        return []
-    run_id = summary["run_id"]
-    mode = summary["integration_mode"]
-    existing_ids = {row["case_id"] for row in cases}
-    records = evidence["records"]
-    phase3 = {
-        "event": "phase3_intervention", "phase": 3, "rule_id": 1100201,
-        "http_status": 403, "original_http_status": 200, "visible_http_status": 403,
-        "requested_action": "deny", "actual_action": "deny", "headers_sent": False,
-        "response_committed": False, "connection_aborted": False,
-        "transport_result": "http_status",
-    }
-    phase4 = {
-        "event": "phase4_intervention", "phase": 4, "rule_id": 1100301,
-        "http_status": 403, "original_http_status": 200, "visible_http_status": 200,
-        "requested_action": "deny", "actual_action": "log_only", "headers_sent": True,
-        "response_committed": True, "connection_aborted": False,
-        "late_intervention": True, "late_intervention_mode": "safe",
-        "transport_result": "log_only",
-    }
-    outcomes = (
-        ("phase3_deny_before_commit", "phase3_deny", 403, phase3),
-        ("phase4_deny_after_commit_log_only", "phase4_safe", 200, phase4),
-    )
-    observations = []
-    for case_id, prefix, status, expected in outcomes:
-        transaction = summary.get(prefix + "_transaction_id")
-        if (
-            case_id in existing_ids
-            or not isinstance(transaction, str)
-            or not re.fullmatch(TRANSACTION_ID_PATTERN, transaction)
-            or scalar_int(summary.get(prefix + "_status")) != status
-        ):
-            continue
-        matching = [
-            event for event in records
-            if event.get("connector") == "envoy" and event.get("integration_mode") == mode
-            and event.get("run_id") in (None, run_id)
-            and event.get("transaction_id") == transaction
-        ]
-        interventions = [event for event in matching if event.get("event") == expected["event"]]
-        if len(interventions) != 1 or any(interventions[0].get(key) != value
-                                         for key, value in expected.items()):
-            continue
-        client_matches = _envoy_ext_proc_client_matches(
-            prefix, cases, matching, summary, transaction, expected,
-        )
-        if len(client_matches) != 1:
-            continue
-        observations.append({
-            "case_id": case_id, "status": "PASS", "actual_status": status,
-            "live_executed": True, "run_id": run_id, "integration_mode": mode,
-            "source_revision": summary["source_revision"],
-            "observed_rule_ids": [expected["rule_id"]], "transaction_ids": [transaction],
-            "event_metadata_verified": True, "promotion_allowed": False,
-            "reason": "reused Envoy client observation and matching native intervention",
-        })
-        if (
-            prefix == "phase4_safe"
-            and "phase4_marker_split_across_chunks" not in existing_ids
-            and scalar_int(summary.get("phase4_marker_split_across_chunks_status")) == status
-            and client_matches[0].get("marker_split_across_chunks") is True
-            and client_matches[0].get("end_of_stream_evaluation") is True
-        ):
-            observations.append({
-                **observations[-1],
-                "case_id": "phase4_marker_split_across_chunks",
-                "reason": "observed split marker, paused client barrier and matched native P4 decision",
-            })
-    return observations
-
-
 def collector_cases_and_events(
     args: argparse.Namespace, source_root: Path, objects: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[Path], list[Path]]:
@@ -2614,13 +2416,6 @@ def collector_cases_and_events(
         runner_case_index,
         getattr(args, 'allowed_native_operation_root', None),
     )
-    for row in native_probe_rows(objects, source_root):
-        observed, events = case_row_observations(
-            row, args.connector, expectations, source_root, consumed_event_paths,
-            runner_case_index, getattr(args, 'allowed_native_operation_root', None),
-        )
-        cases.extend(observed)
-        derived_events.extend(events)
     observed_case_ids = {
         str(case.get("case_id") or "") for case in cases if isinstance(case, dict)
     }
@@ -2640,8 +2435,6 @@ def collector_cases_and_events(
         if any(path == native_root or native_root in path.parents
                for path in [*source_events, *consumed_event_paths]):
             raise ValueError('native bundle raw events cannot enter generic collection or scrubbing')
-    if args.connector == "envoy":
-        cases.extend(envoy_ext_proc_outcome_cases(objects, cases, events))
     return (
         unique_case_observations(cases),
         events,
@@ -2874,45 +2667,6 @@ def collector_payload(
     }
 
 
-def _hostruntime_expected_identity() -> dict[str, Any]:
-    profile = os.environ.get("FULL_LIFECYCLE_HOST_PROFILE", "")
-    if profile not in HOSTRUNTIME_PROFILES:
-        raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
-    integration_mode, selection_profile = HOSTRUNTIME_PROFILES[profile]
-    mode = "safe"
-    if profile == "classic-mrc1-response-observer" and os.environ.get("NO_CRS_SELECTION_PROFILE") == "traefik_mrc1_h1_off_v1":
-        if os.environ.get("TRAEFIK_MRC1_PHASE4_MODE") != "off":
-            raise ValueError("MRC1 Off selector requires explicit Off mode")
-        selection_profile, mode = "traefik_mrc1_h1_off_v1", "off"
-    elif os.environ.get("TRAEFIK_MRC1_PHASE4_MODE", "safe") != "safe" and profile == "classic-mrc1-response-observer":
-        raise ValueError("MRC1 Safe selector requires explicit Safe mode")
-    expected = {
-        "schema_version": 1, "run_id": os.environ.get("NO_CRS_RUN_ID", ""),
-        "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
-        "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
-        "integration_mode": integration_mode, "host_profile": profile,
-        "selection_profile": selection_profile, "artifact_profile": "full_lifecycle",
-        "phase4_mode": mode, "transport_protocol": "http1",
-    }
-    if (os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle"
-            or not _hostruntime_token(expected["run_id"])
-            or any(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", expected[name]) is None
-                   for name in ("source_revision", "framework_revision"))):
-        raise ValueError("hostruntime canonical execution identity is incomplete")
-    return expected
-
-
-def project_hostruntime_source(connector: str, objects: list[dict[str, Any]]) -> dict[str, Any]:
-    """Retain one closed, run-bound Traefik lifecycle observation after collection."""
-    candidates = [value for value in objects if
-                  "hostruntime_evidence" in value or "hostruntime_observations" in value]
-    if not candidates:
-        return {}
-    if connector != "traefik" or len(candidates) != 1:
-        raise ValueError("hostruntime requires exactly one Traefik producer source")
-    return validate_hostruntime_source(candidates[0], _hostruntime_expected_identity())
-
-
 def write_collector_artifacts(
     args: argparse.Namespace,
     payload: dict[str, Any],
@@ -3040,15 +2794,16 @@ def main(argv=None) -> int:
     source_root = prepare_collector_arguments(parser, args)
 
     objects = source_objects_from_arguments(args)
-    request_observations = native_probe_observations(objects, source_root)
+    if any("hostruntime_evidence" in source or "hostruntime_observations" in source
+           or source.get("probe_observations_path") for source in objects):
+        raise ValueError("unsupported auxiliary hostruntime source projection")
     cases, events, source_events, consumed_event_paths = collector_cases_and_events(
         args, source_root, objects
     )
     allowed, blocked = core_response_statuses(objects, cases)
     observed_rule_ids = collector_observed_rule_ids(objects, events)
     nonpromoted_host = nonpromoted_host_success(objects)
-    explicit_runtime = request_runtime_observed(allowed, blocked, cases, nonpromoted_host) or any(
-        row.get("live_executed") is True for row in request_observations)
+    explicit_runtime = request_runtime_observed(allowed, blocked, cases, nonpromoted_host)
     core_status_ok = allowed == 200 and blocked == 403
     status = collector_status(
         args.stage_rc,
@@ -3072,15 +2827,10 @@ def main(argv=None) -> int:
         cases,
         events,
     )
-    payload.update(project_hostruntime_source(args.connector, objects))
     observer_reference = collected_spop_h1_observer(args, source_root, payload)
     if observer_reference is not None:
         payload["spop_h1_observer_receipt"] = observer_reference
     payload["hostruntime_receipts"] = collected_hostruntime_receipts(args, source_root, objects)
-    payload["executed_request_observations"] = request_observations
-    payload["executed_request_observations_sha256"] = hashlib.sha256(
-        json.dumps(request_observations, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    payload["executed_request_count"] = sum(row.get("live_executed") is True for row in request_observations)
     write_collector_artifacts(
         args,
         payload,

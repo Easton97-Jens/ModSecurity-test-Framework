@@ -35,7 +35,6 @@ NEW_FRAMEWORK_SHA = "a" * 40
 # Framework candidate's assignment structure only; it is never an input or
 # allowlisted version value.
 CURRENT_CANDIDATE_COMMON = """\
-ENVOY_VERSION="1.39.1"
 LIGHTTPD_SERIES="1.4"
 LIGHTTPD_RELEASE_ROOT_URL="https://download.lighttpd.net/lighttpd"
 LIGHTTPD_SERIES_BASE_URL="$LIGHTTPD_RELEASE_ROOT_URL/releases-$LIGHTTPD_SERIES.x"
@@ -506,7 +505,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
             ('{"schema_version":1,"framework_sha":"' + TEST_PARENT_FRAMEWORK_SHA
              + '","framework_sha":"' + NEW_FRAMEWORK_SHA + '","mrts_sha":"' + payload["mrts_sha"] + '"}').encode(),
         )
-        self.write_common(CURRENT_CANDIDATE_COMMON.replace('ENVOY_VERSION="1.39.1"', 'ENVOY_VERSION="1.40.1"'))
+        self.write_common(CURRENT_CANDIDATE_COMMON.replace('LIGHTTPD_VERSION="1.4.85"', 'LIGHTTPD_VERSION="1.5.0"'))
         for contents in cases:
             with self.subTest(contents=contents):
                 lock.write_bytes(contents)
@@ -751,7 +750,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
             "missing required": re.sub(
                 r"(?m)^HAPROXY_HTX_SHA256=.*\n", "", CURRENT_CANDIDATE_COMMON
             ),
-            "duplicate": CURRENT_CANDIDATE_COMMON + 'ENVOY_VERSION="1.40.0"\n',
+            "duplicate": CURRENT_CANDIDATE_COMMON + 'LIGHTTPD_VERSION="1.5.0"\n',
             "cycle": cycle,
             "command substitution": replace_rhs(
                 CURRENT_CANDIDATE_COMMON, "LIGHTTPD_SOURCE_URL", '"$(id)"'
@@ -790,7 +789,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
                 CURRENT_CANDIDATE_COMMON, "LIGHTTPD_SOURCE_URL", '"eval value"'
             ),
             "indented known assignment": CURRENT_CANDIDATE_COMMON.replace(
-                'ENVOY_VERSION="1.39.1"', '  ENVOY_VERSION="1.39.1"'
+                'LIGHTTPD_VERSION="1.4.85"', '  LIGHTTPD_VERSION="1.4.85"'
             ),
         }
         for label, malformed in cases.items():
@@ -905,16 +904,16 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
         self.assertEqual(before, self.target_bytes())
 
     def test_missing_target_is_rejected_atomically(self) -> None:
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         original = target.read_text()
-        self.assertEqual(original.count("ENVOY_RELEASE="), 1)
+        self.assertEqual(original.count("LIGHTTPD_VERSION="), 1)
         target.write_text(
-            original.replace("ENVOY_RELEASE=", "ENVOY_RELEASE_REMOVED=", 1),
+            original.replace("LIGHTTPD_VERSION=", "LIGHTTPD_VERSION_REMOVED=", 1),
             encoding="utf-8",
         )
-        self.assertNotIn("ENVOY_RELEASE=", target.read_text())
+        self.assertNotIn("LIGHTTPD_VERSION=", target.read_text())
         before = self.target_bytes()
-        with self.assertRaisesRegex(SYNC.SyncError, "ENVOY_RELEASE"):
+        with self.assertRaisesRegex(SYNC.SyncError, "invalid Lighttpd contract"):
             SYNC.synchronize(self.root, self.common, True)
         self.assertEqual(before, self.target_bytes())
 
@@ -928,14 +927,14 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
             ),
             2,
         )
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         outside = Path(self.temp.name) / "outside.env"
-        outside.write_bytes(b"ENVOY_RELEASE=outside\n")
+        outside.write_bytes(b"LIGHTTPD_VERSION=outside\n")
         target.unlink()
         target.symlink_to(outside)
         with self.assertRaises(SYNC.SyncError):
             SYNC.synchronize(self.root, self.common, True)
-        self.assertEqual(outside.read_bytes(), b"ENVOY_RELEASE=outside\n")
+        self.assertEqual(outside.read_bytes(), b"LIGHTTPD_VERSION=outside\n")
         for path, contents in before.items():
             if path != target:
                 self.assertEqual(path.read_bytes(), contents)
@@ -956,7 +955,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
                 SYNC.parse_common(self.common)
 
     def test_special_target_and_symlinked_parent_are_rejected(self) -> None:
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         target.unlink()
         os.mkfifo(target)
         with self.assertRaises(SYNC.SyncError):
@@ -972,7 +971,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
 
     def test_replacement_failure_rolls_back_and_preserves_modes(self) -> None:
         self.write_common(future_series_common())
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         target.chmod(0o755)
         before = self.target_bytes()
         original_replace = SYNC._replace_file
@@ -1013,7 +1012,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
 
     def test_rollback_preserves_concurrent_in_place_edits(self) -> None:
         self.write_common(future_series_common())
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         original = target.read_bytes()
         prepared = SYNC.RenderedTarget(target, original, original + b"# replacement\n", stat.S_IMODE(target.stat().st_mode))
         concurrent = b"# concurrent edit after replacement\n"
@@ -1030,7 +1029,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
 
     def test_rollback_preserves_concurrent_metadata_changes(self) -> None:
         self.write_common(future_series_common())
-        target = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
+        target = self.root / "connectors/lighttpd/lighttpd-version.contract"
         original = target.read_bytes()
         prepared = SYNC.RenderedTarget(target, original, original + b"# replacement\n", stat.S_IMODE(target.stat().st_mode))
 

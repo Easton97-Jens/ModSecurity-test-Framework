@@ -17,7 +17,7 @@ import stat
 from pathlib import Path
 
 
-GENERIC_CONNECTORS = frozenset(("envoy", "lighttpd", "traefik"))
+GENERIC_CONNECTORS = frozenset(("lighttpd",))
 FAILURE_RECEIPT_CONNECTORS = GENERIC_CONNECTORS | frozenset(("apache",))
 OUTCOMES = frozenset(("success", "failure", "cancelled", "skipped"))
 MAX_RECORD_BYTES = 65536
@@ -40,14 +40,14 @@ _CONTRACT_PATH = _THIS.parents[1] / "contracts" / "runtime_observation.py"
 RUNTIME_OBSERVATION = load_source(_CONTRACT_PATH)
 
 ADAPTER_IDS = {
-    "envoy": "envoy-ext-proc-service",
+
     "lighttpd": "lighttpd-patched-native-module",
-    "traefik": "traefik-native-middleware",
+
 }
 INTEGRATION_MODES = {
-    "envoy": "ext_proc",
+
     "lighttpd": "patched-native-lighttpd",
-    "traefik": "native-traefik-middleware",
+
 }
 
 

@@ -91,43 +91,6 @@ class ConnectorSmokeCommonHardeningTests(unittest.TestCase):
             self.assertFalse(flag_marker.exists())
             self.assertFalse(lookup_marker.exists())
 
-    def test_path_shadowed_sha256sum_cannot_approve_an_arbitrary_envoy_binary(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            pins = reviewed_runtime_pins()
-            component_root = tmp_path / "component"
-            reviewed_binary = component_root / "bin" / "envoy"
-            reviewed_binary.parent.mkdir(parents=True)
-            reviewed_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            reviewed_binary.chmod(0o755)
-            fake_bin = tmp_path / "bin"
-            fake_bin.mkdir()
-            fake_sha = fake_bin / "sha256sum"
-            marker = tmp_path / "path-sha256sum-was-used"
-            fake_sha.write_text(
-                "#!/bin/sh\n"
-                f"printf used > {shlex.quote(str(marker))}\n"
-                "printf '%s  %s\\n' "
-                f"{shlex.quote(pins['envoy_sha'])} "
-                "\"$1\"\n",
-                encoding="utf-8",
-            )
-            fake_sha.chmod(0o755)
-            result = self.run_shell(
-                f"""
-                {source_smoke_common()}
-                if find_runtime_binary ENVOY_BIN envoy; then exit 1; fi
-                """,
-                environment={
-                    "FRAMEWORK_ROOT": str(ROOT),
-                    "ENVOY_COMPONENT_ROOT": str(component_root),
-                    "ENVOY_BIN": str(reviewed_binary),
-                    "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
-                },
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertFalse(marker.exists(), result.stdout + result.stderr)
-            self.assertIn("reviewed artifact digest", result.stderr)
 
     def test_runtime_provenance_writer_rejects_symlinks_and_replaces_regular_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -177,25 +140,6 @@ class ConnectorSmokeCommonHardeningTests(unittest.TestCase):
             self.assertFalse(regular.is_symlink())
             self.assertEqual(regular.read_text(encoding="utf-8"), "replacement\n")
 
-    def test_explicit_envoy_override_outside_reviewed_stage_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            binary = tmp_path / "foreign" / "envoy"
-            binary.parent.mkdir()
-            binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            binary.chmod(0o755)
-            result = self.run_shell(
-                f"""
-                {source_smoke_common()}
-                if find_runtime_binary ENVOY_BIN envoy; then exit 1; fi
-                """,
-                environment={
-                    "FRAMEWORK_ROOT": str(ROOT),
-                    "ENVOY_BIN": str(binary),
-                },
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("reviewed staged path", result.stderr)
 
     def test_explicit_lighttpd_binary_accepts_matching_provenance_and_digest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

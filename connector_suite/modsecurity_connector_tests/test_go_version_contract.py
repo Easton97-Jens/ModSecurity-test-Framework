@@ -6,11 +6,7 @@ from modsecurity_test_framework.connector_context import connector_root, source_
 import contextlib
 import io
 import json
-import os
-import subprocess
-import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -26,6 +22,19 @@ def load_checker():
 
 
 checker = load_checker()
+
+# Historical job names are inert fixture labels, never a product policy.
+FIXTURE_JOBS = frozenset({"envoy-go", "traefik-go"})
+FIXTURE_CACHE_BODY = {
+    "envoy-go": "\n".join(
+        (
+            "          cache-dependency-path: |",
+            "            connectors/envoy/ext_proc/go.mod",
+            "            connectors/envoy/ext_proc/go.sum",
+        )
+    ),
+    "traefik-go": "          cache-dependency-path: connectors/traefik/native_middleware/go.mod",
+}
 
 
 def go_job(
@@ -64,7 +73,12 @@ class GoVersionContractTests(unittest.TestCase):
 
     def check_json(self, root: Path) -> tuple[int, dict[str, object]]:
         output = io.StringIO()
-        with mock.patch.object(checker, "repository_root", return_value=root), contextlib.redirect_stdout(output):
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(checker, "repository_root", return_value=root))
+            stack.enter_context(contextlib.redirect_stdout(output))
+            if root != ROOT:
+                stack.enter_context(mock.patch.object(checker, "EXPECTED_JOBS", FIXTURE_JOBS))
+                stack.enter_context(mock.patch.object(checker, "EXPECTED_CACHE_BODY", FIXTURE_CACHE_BODY))
             status = checker.main(["--json"])
         return status, json.loads(output.getvalue())
 
@@ -105,24 +119,7 @@ class GoVersionContractTests(unittest.TestCase):
 '''
         return "name: CodeQL\n\non:\n  workflow_dispatch:\n\njobs:\n" + trusted + go_job("envoy-go") + go_job("traefik-go")
 
-    def checked_in_resolver_program(self) -> str:
-        workflow = (source_path('.github/workflows/ci-security-codeql.yml', root=ROOT)).read_text(encoding="utf-8")
-        prefix = 'GO_REPORT="$go_report" python3 - <<\'PY\' >> "$GITHUB_OUTPUT"\n'
-        _, found, remainder = workflow.partition(prefix)
-        self.assertTrue(found, "checked-in CodeQL workflow lacks the trusted resolver program")
-        source, found, _ = remainder.partition("          PY\n")
-        self.assertTrue(found, "checked-in CodeQL workflow lacks the trusted resolver terminator")
-        return textwrap.dedent(source)
 
-    def run_checked_in_resolver(self, report: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, "-c", self.checked_in_resolver_program()],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=False,
-            env={**os.environ, "GO_REPORT": report, "PYTHONDONTWRITEBYTECODE": "1"},
-        )
 
     def test_valid_contract_accepts_strict_cross_series_selectors(self) -> None:
         for version in ("1.27.0", "2.0.0"):
@@ -197,59 +194,6 @@ class GoVersionContractTests(unittest.TestCase):
                     for entry in result["violations"]
                 ))
 
-    def test_checked_in_resolver_accepts_only_coherent_freshness_reports(self) -> None:
-        valid = json.dumps(
-            {
-                "current_version": "1.27.0",
-                "latest_version": "1.27.1",
-                "status": "update_available",
-                "update_available": True,
-            }
-        )
-        result = self.run_checked_in_resolver(valid)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "version=1.27.1\n")
-
-        invalid_reports = {
-            "invalid_json": "not-json",
-            "non_string_version": json.dumps(
-                {
-                    "current_version": "1.27.0",
-                    "latest_version": 12701,
-                    "status": "update_available",
-                    "update_available": True,
-                }
-            ),
-            "downgrade": json.dumps(
-                {
-                    "current_version": "1.27.1",
-                    "latest_version": "1.27.0",
-                    "status": "update_available",
-                    "update_available": True,
-                }
-            ),
-            "inconsistent_update_flag": json.dumps(
-                {
-                    "current_version": "1.27.0",
-                    "latest_version": "1.27.1",
-                    "status": "current",
-                    "update_available": False,
-                }
-            ),
-            "inconsistent_status": json.dumps(
-                {
-                    "current_version": "1.27.0",
-                    "latest_version": "1.27.1",
-                    "status": "current",
-                    "update_available": True,
-                }
-            ),
-        }
-        for label, report in invalid_reports.items():
-            with self.subTest(label=label):
-                result = self.run_checked_in_resolver(report)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
 
     def test_literal_selector_and_unlisted_go_job_are_rejected(self) -> None:
         workflow = (

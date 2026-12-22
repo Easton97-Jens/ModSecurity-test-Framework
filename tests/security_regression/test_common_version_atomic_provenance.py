@@ -172,7 +172,7 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
         }
 
     def test_github_components_produce_complete_atomic_updates(self):
-        for component in ("PCRE2", "OpenSSL", "Envoy", "Traefik"):
+        for component in ("PCRE2", "OpenSSL"):
             with self.subTest(component=component):
                 definition, entries = self.github_entries(component)
                 tag, release = self.latest_release(definition)
@@ -375,17 +375,6 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
         ):
             CHECKER.resolve_component_definition(unsupported, entries, client)
 
-    def test_traefik_prefers_github_asset_digest_before_manifest_download(self):
-        definition, entries = self.github_entries("Traefik")
-        _, release = self.latest_release(definition)
-        latest_endpoint = f"https://api.github.com/repos/{definition.github_repository}/releases/latest"
-        client = FixtureClient(json_responses={latest_endpoint: release})
-
-        result = CHECKER.resolve_component_definition(definition, entries, client)
-
-        self.assertEqual(result.status, CHECKER.STATUS_OUTDATED)
-        self.assertEqual(result.sha256_source, "github_release_asset_digest")
-        self.assertEqual(client.urls, [latest_endpoint])
 
     def test_draft_prerelease_and_ambiguous_assets_reject_before_any_update(self):
         definition, entries = self.github_entries("PCRE2")
@@ -567,6 +556,9 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
                     "draft": False,
                     "prerelease": False,
                 },
+                f"{base}/releases?per_page=100": [{
+                    "tag_name": latest_tag, "draft": False, "prerelease": False,
+                }],
                 f"{base}/git/ref/tags/{latest_tag}": {
                     "object": {"type": "commit", "sha": latest_commit},
                 },
@@ -575,10 +567,22 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
 
         result = CHECKER.check_all(entries, client, ("ModSecurity v3",))[0]
 
-        self.assertEqual(CHECKER.STATUS_REVIEW_REQUIRED, result.status)
+        self.assertEqual(CHECKER.STATUS_OUTDATED, result.status)
         self.assertEqual(result.details["current_peeled_commit"], current_commit)
         self.assertEqual(result.details["latest_peeled_commit"], latest_commit)
-        self.assertEqual(result.updates, [])
+        updates = {item.variable: item.new for item in result.updates}
+        self.assertEqual(updates["MODSECURITY_V3_RELEASE_TAG"], latest_tag)
+        self.assertEqual(updates["MODSECURITY_V3_APPROVED_COMMIT"], latest_commit)
+
+
+        client.json_responses[f"{base}/git/tags/{annotated_tag_object}"] = {
+            "object": {"type": "commit", "sha": "e" * 40},
+        }
+        mismatch = CHECKER.check_all(entries, client, ("ModSecurity v3",))[0]
+        self.assertEqual(mismatch.status, CHECKER.STATUS_UNKNOWN)
+        self.assertEqual(mismatch.updates, [])
+
+
 
     def test_checksum_parser_rejects_html_malformed_and_ambiguous_entries(self):
         expected_name = "component-1.0.1.tar.gz"
@@ -772,7 +776,7 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
             )
 
     def test_cli_rejects_arbitrary_common_source_before_read(self):
-        with tempfile.TemporaryDirectory(prefix="common-source-outside-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="common-source-outside-") as temporary, patch.dict(os.environ, {"BUILD_ROOT": str(Path(temporary) / "allowed")}):
             source = Path(temporary) / "common.sh"
             source.write_text('HTTPD_VERSION="2.4.68"\n', encoding="utf-8")
             with patch.object(
@@ -787,10 +791,11 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
                     2,
                 )
 
+
     def test_validate_canonical_rejects_environment_default_pin_even_with_attacker_env(
         self,
     ):
-        with tempfile.TemporaryDirectory(prefix="canonical-env-default-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="canonical-env-default-") as temporary, patch.dict(os.environ, {"BUILD_ROOT": str(Path(temporary) / "allowed")}):
             common = Path(temporary) / "common.sh"
             common.write_text(
                 'HTTPD_VERSION="${HTTPD_VERSION:-9.9.9}"\n', encoding="utf-8"
@@ -800,6 +805,7 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
                     CHECKER.main(["--validate-canonical", "--common-sh", str(common)]),
                     2,
                 )
+
 
     def test_active_consumer_scan_rejects_a_copied_current_pin(self):
         with tempfile.TemporaryDirectory(
@@ -959,11 +965,6 @@ class CommonVersionAtomicProvenanceTests(unittest.TestCase):
             "application/json",
         )
 
-    def test_neutral_repository_and_platform_descriptors_bind_from_common_values(self):
-        definition, entries = self.github_entries("Traefik")
-        bound = CHECKER.canonicalize_github_repository(definition, entries)
-        self.assertEqual(bound.github_repository, "traefik/traefik")
-        self.assertIn("{platform}", bound.asset_template)
 
     def test_fatal_result_never_writes_and_second_application_is_idempotent(self):
         with tempfile.TemporaryDirectory(prefix="atomic-provenance-") as temporary:

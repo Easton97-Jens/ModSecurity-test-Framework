@@ -95,7 +95,7 @@
   "properties": {
     "schema_version": {"const": 1},
     "profile": {"const": "five-connectors-with-crs-no-mrts"},
-    "connector": {"enum": ["apache", "haproxy", "envoy", "traefik", "lighttpd"]},
+    "connector": {"enum": ["apache", "haproxy",  "lighttpd"]},
     "adapter_id": {"$ref": "#/$defs/token"},
     "integration_mode": {"$ref": "#/$defs/token"},
     "framework_entrypoint": {
@@ -145,22 +145,7 @@
         "integration_mode": {"const": "spoe-spop-agent"}
       }
     },
-    {
-      "required": ["connector", "adapter_id", "integration_mode"],
-      "properties": {
-        "connector": {"const": "envoy"},
-        "adapter_id": {"const": "envoy-ext-proc-service"},
-        "integration_mode": {"const": "ext_proc"}
-      }
-    },
-    {
-      "required": ["connector", "adapter_id", "integration_mode"],
-      "properties": {
-        "connector": {"const": "traefik"},
-        "adapter_id": {"const": "traefik-native-middleware"},
-        "integration_mode": {"const": "native-traefik-middleware"}
-      }
-    },
+
     {
       "required": ["connector", "adapter_id", "integration_mode"],
       "properties": {

@@ -478,10 +478,6 @@ if [ "$connector" = nginx ]; then
     # canonical lifecycle route.
     NGINX_DOCROOT_PROJECTION=1
 fi
-# Traefik's runtime writer rejects result paths outside its trusted build
-# root.  Keep this connector-local output below the resolver-selected mutable
-# build tree rather than weakening that containment guard.
-TRAEFIK_RUNTIME_ROOT=$STAGE_BUILD_ROOT/traefik-runtime
 LIGHTTPD_RUNTIME_ROOT=$CONNECTOR_RUN_ROOT/lighttpd-runtime
 PLAN=$CONNECTOR_RUN_ROOT/plan.json
 SOURCE_RESULT=$CONNECTOR_RUN_ROOT/source-result.json
@@ -550,12 +546,6 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
     case "$connector" in
         haproxy)
             FULL_LIFECYCLE_STAGE_REASON="native HTX host runs real libmodsecurity P1--P4 with a host-buffered P2 classification, end-of-stream Phase-4 evaluation, and a safe HTTP/1.1 first-byte barrier"
-            ;;
-        envoy)
-            FULL_LIFECYCLE_STAGE_REASON="native ext_proc baseline covers P1 through P4; additional transport and lifecycle cases require their own reopened host observations"
-            ;;
-        traefik)
-            FULL_LIFECYCLE_STAGE_REASON="native Traefik middleware reaches a persistent local Common/libmodsecurity UDS service with P1/P2/P3 and safe P4 host outcomes; strict post-commit reset remains not executed"
             ;;
         lighttpd)
             FULL_LIFECYCLE_STAGE_REASON="patched lighttpd host runs real request/response entity-body ingestion before HTTP/1 transfer framing, end-of-stream Phase-4 evaluation, and a safe HTTP/1.1 first-byte barrier"
@@ -647,14 +637,6 @@ if [ "$connector:$NO_CRS_ARTIFACT_PROFILE" = nginx:full_lifecycle ]; then
     # The authority helper otherwise creates this ancestor as 0700.
     # The worker needs traversal here for its own private state and logs.
     mkdir -m 0711 "$STAGE_BUILD_ROOT"
-    mkdir -p "$LOG_DIR" "$RESULTS_DIR"
-elif [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_native_h1_v1 ] ||
-     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_v1 ] ||
-     [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$selection_profile" = traefik:full_lifecycle:traefik_mrc1_h1_off_v1 ]; then
-    # Both named H1 harnesses require a private, current-user-owned parent.
-    # Create the fresh leaf exclusively; never reuse or chmod an existing run.
-    mkdir -p "$(dirname "$RAW_DIR")"
-    mkdir -m 0700 "$RAW_DIR"
     mkdir -p "$LOG_DIR" "$RESULTS_DIR"
 else
     mkdir -p "$RAW_DIR" "$LOG_DIR" "$RESULTS_DIR"
@@ -828,23 +810,6 @@ NGINX_DOCROOT_PROJECTION_ROOT="${NGINX_DOCROOT_PROJECTION_ROOT:-}" \
 RUNTIME_EVENT_LOG_PATH="$STAGE_RUNTIME_ROOT/events.jsonl" \
 HAPROXY_HTX_RUNTIME_ROOT="$STAGE_RUNTIME_ROOT" \
 HAPROXY_HTX_EVENT_LOG_PATH="$STAGE_RUNTIME_ROOT/events.jsonl" \
-ENVOY_RUNTIME_ROOT="$HOST_RUNTIME_ROOT" \
-ENVOY_CONFIG_ROOT="$HOST_RUNTIME_ROOT/config" \
-ENVOY_LOG_ROOT="$HOST_LOG_ROOT" \
-ENVOY_RESULT_ROOT="$HOST_RUNTIME_ROOT" \
-ENVOY_EXT_PROC_RUNTIME_ROOT="$HOST_RUNTIME_ROOT" \
-ENVOY_EXT_PROC_EVENT_LOG_PATH="$HOST_RUNTIME_ROOT/events.jsonl" \
-TRAEFIK_CONFIG_ROOT="$TRAEFIK_RUNTIME_ROOT/config" \
-TRAEFIK_LOG_ROOT="$HOST_LOG_ROOT/traefik" \
-TRAEFIK_RESULT_ROOT="$TRAEFIK_RUNTIME_ROOT" \
-TRAEFIK_NATIVE_RUNTIME_ROOT="$TRAEFIK_RUNTIME_ROOT" \
-TRAEFIK_FIRST_BYTE_EVIDENCE_ROOT="$CONNECTOR_RUN_ROOT" \
-TRAEFIK_BUILD_ROOT="$CONNECTOR_BUILD_ROOT/traefik-connector" \
-TRAEFIK_CONNECTOR_BUILD_DIR="$CONNECTOR_BUILD_ROOT/traefik-connector" \
-TRAEFIK_CONNECTOR_BIN="$CONNECTOR_BUILD_ROOT/traefik-connector/traefik-forwardauth" \
-TRAEFIK_CONNECTOR_START_ROOT="$CONNECTOR_RUN_ROOT/traefik-start-smoke" \
-TRAEFIK_NATIVE_MIDDLEWARE_BUILD_DIR="$CONNECTOR_BUILD_ROOT/traefik-native-middleware" \
-TRAEFIK_CONNECTOR_RESULT_ROOT="$TRAEFIK_RUNTIME_ROOT" \
 LIGHTTPD_CONFIG_ROOT="$LIGHTTPD_RUNTIME_ROOT/config" \
 LIGHTTPD_LOG_ROOT="$HOST_LOG_ROOT/lighttpd" \
 LIGHTTPD_RESULT_ROOT="$LIGHTTPD_RUNTIME_ROOT" \
@@ -878,7 +843,7 @@ PROCESS_CLEANUP_LOG=$LOG_DIR/process-cleanup.log
 cleanup_status=passed
 if ps -eo pid=,comm=,args= | MSCONNECTOR_PROCESS_ROOT="$CONNECTOR_RUN_ROOT" awk '
     BEGIN { root=ENVIRON["MSCONNECTOR_PROCESS_ROOT"] }
-    index($0, root) > 0 && ($2 ~ /^(httpd|apache2|nginx|haproxy|envoy|traefik|lighttpd|spoa|msconnector)/ || ($2 ~ /^python/ && $0 ~ /serve-upstream/)) { print $1, $2; found=1 }
+    index($0, root) > 0 && ($2 ~ /^(httpd|apache2|nginx|haproxy|lighttpd|spoa|msconnector)/ || ($2 ~ /^python/ && $0 ~ /serve-upstream/)) { print $1, $2; found=1 }
     END { exit(found ? 1 : 0) }
 ' > "$PROCESS_CLEANUP_LOG"; then
     printf 'none\n' > "$PROCESS_CLEANUP_LOG"
@@ -1198,17 +1163,6 @@ case "$connector" in
     haproxy)
         host_binary=$STAGE_RUNTIME_ROOT/overlay-build/worktree/haproxy
         ;;
-    envoy) host_binary=$CONNECTOR_COMPONENT_CACHE/envoy/bin/envoy ;;
-    traefik)
-        # Every Traefik stage provisions the pinned archive into this exact
-        # connector build root. Child exports cannot propagate to this parent;
-        # inherited/cache paths may describe a different host or no binary.
-        host_binary=$("$PYTHON" "$TRAEFIK_HOST_BINARY_RESOLVER" \
-            --build-root "$CONNECTOR_BUILD_ROOT") || {
-            echo "INFO: staged Traefik host binary is unavailable or unsafe; host version remains not_provisioned" >&2
-            host_binary=
-        }
-        ;;
     lighttpd)
         host_binary=$HOST_RUNTIME_ROOT/lighttpd-patched/stage/bin/lighttpd
         ;;
@@ -1242,8 +1196,6 @@ print(versions[0])
             ;;
         nginx) host_version=$($host_binary -v 2>&1 | sed -n "$FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT") ;;
         haproxy) host_version=$($host_binary -v 2>&1 | sed -n "$FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT") ;;
-        envoy) host_version=$($host_binary --version 2>&1 | sed -n "$FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT") ;;
-        traefik) host_version=$("$host_binary" version 2>&1 | sed -n "$FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT") ;;
         lighttpd) host_version=$($host_binary -v 2>&1 | sed -n "$FIRST_NONEMPTY_OUTPUT_LINE_SED_SCRIPT") ;;
         *)
             echo "FAIL: unsupported connector host-version mapping: $connector" >&2
@@ -1328,27 +1280,6 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ] && [ "$stage_rc" -eq 0 ]; the
     done
 fi
 
-envoy_protocol_results=
-envoy_configtest_stage_identity=
-if [ "$connector:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE" = envoy:full_lifecycle:ext_proc ] &&
-    [ "$cleanup_status" = passed ] &&
-    [ -x "$host_binary" ] && [ -x "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" ]; then
-    envoy_protocol_root=$RAW_DIR/envoy-protocol
-    envoy_configtest_stage_identity=$RAW_DIR/envoy-configtest-stage.log
-    sha256sum -- "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" "$host_binary" \
-        "$CONNECTOR_ROOT/connectors/envoy/config/envoy-ext-proc-service.json" "$NO_CRS_RULES_FILE" \
-        | cut -d " " -f 1 > "$envoy_configtest_stage_identity"
-    parent_revision=$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)
-    framework_revision=$(git -C "$FRAMEWORK_ROOT" rev-parse HEAD)
-    "$PYTHON" -P "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-envoy-protocol-cases.py" \
-        --connector-root "$CONNECTOR_ROOT" --framework-root "$FRAMEWORK_ROOT" \
-        --runtime-root "$envoy_protocol_root" --envoy "$host_binary" \
-        --service "$STAGE_BUILD_ROOT/envoy-ext-proc/msconnector_envoy_ext_proc" \
-        --rules "$NO_CRS_RULES_FILE" --plan "$PLAN" --run-id "$NO_CRS_RUN_ID" \
-        --parent-revision "$parent_revision" --framework-revision "$framework_revision"
-    envoy_protocol_results=$envoy_protocol_root/results.jsonl
-    ended_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-fi
 
 set -- \
     finalize \
@@ -1365,10 +1296,6 @@ set -- \
     --libmodsecurity-version "$libmodsecurity_version" \
     --started-at "$started_at" \
     --ended-at "$ended_at"
-if [ -n "$envoy_protocol_results" ]; then
-    set -- "$@" --source-results-jsonl "$envoy_protocol_results" \
-        --source-log "envoy-configtest-stage=$envoy_configtest_stage_identity"
-fi
 if [ "$five_connector_profile_enabled" -eq 1 ]; then
     set -- "$@" --source-log "five_connector_profile_receipt=$FIVE_CONNECTOR_PROFILE_RECEIPT"
 fi
@@ -1392,11 +1319,6 @@ if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then
         --source-artifact "connection_lifecycle=$CONNECTION_LIFECYCLE_ARTIFACT" \
         --source-artifact "barrier_events=$BARRIER_EVENTS_ARTIFACT" \
         --source-artifact "effective_config=$EFFECTIVE_CONFIG_ARTIFACT_DIR"
-    if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE:$stage_rc" = traefik:native-middleware:0 ]; then
-        set -- "$@" --source-artifact "native_config_snapshot=$RAW_DIR/traefik-source/native-config-snapshot.json" \
-            --source-artifact "native_upstream_bundle=$RAW_DIR/traefik-source/upstream-terminal.json" \
-            --source-artifact "native_cleanup_bundle=$RAW_DIR/traefik-source/native-filesystem-cleanup.json"
-    fi
     if [ "$stage_rc" -eq 0 ]; then
         set -- "$@" \
             --source-artifact "engine_version=$ENGINE_VERSION_ARTIFACT" \
@@ -1480,11 +1402,5 @@ if [ "$stage_rc" -eq 77 ]; then
 fi
 if [ "$stage_rc" -ne 0 ]; then
     exit "$stage_rc"
-fi
-if [ "$connector" = envoy ] && [ "${FULL_LIFECYCLE_EXECUTED_TARGET:-}" = full-lifecycle-envoy-ext-proc ]; then
-    "$PYTHON" "$FRAMEWORK_ROOT/ci/checks/catalog/no_crs_baseline.py" validate \
-        --evidence-root "$EVIDENCE_ROOT/$connector/$NO_CRS_RUN_ID" --connector "$connector" \
-        --run-id "$NO_CRS_RUN_ID" --connector-root "$CONNECTOR_ROOT" --check all \
-        --require-envoy-full-lifecycle-pass
 fi
 exit 0

@@ -7,7 +7,7 @@ SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 COMMON_SH="$CI_ROOT/lib/common.sh"
 LIGHTTPD_PREPARE_SH="$CI_ROOT/provisioning/prepare-lighttpd-runtime.sh"
 RUNTIME_COMPONENT_SYNC_TOOL="$CI_ROOT/tools/sync-runtime-components.py"
-TRAEFIK_RUNTIME_MANIFEST="$CI_ROOT/provisioning/runtime-components.manifest.json"
+RUNTIME_MANIFEST="$CI_ROOT/provisioning/runtime-components.manifest.json"
 PYTHON_BIN=${PYTHON:-python3}
 CHECK_ROOT="${TMPDIR:-/tmp}/modsecurity-open-runtime-contract-$$"
 
@@ -37,14 +37,6 @@ assert_function() {
 assert_pin() {
     component=$1
     case "$component" in
-        ENVOY)
-            version=$ENVOY_VERSION
-            sha256=$ENVOY_SHA256
-            ;;
-        TRAEFIK)
-            version=$TRAEFIK_VERSION
-            sha256=$TRAEFIK_SHA256
-            ;;
         LIGHTTPD)
             version=$LIGHTTPD_VERSION
             sha256=$LIGHTTPD_SHA256
@@ -73,11 +65,6 @@ assert_exported() {
     variable_name=$1
     expected_value=$2
     case "$variable_name" in
-        ENVOY_SOURCE_ROOT) actual_value=${ENVOY_SOURCE_ROOT-} ;;
-        ENVOY_BUILD_ROOT) actual_value=${ENVOY_BUILD_ROOT-} ;;
-        TRAEFIK_SOURCE_ROOT) actual_value=${TRAEFIK_SOURCE_ROOT-} ;;
-        TRAEFIK_BUILD_ROOT) actual_value=${TRAEFIK_BUILD_ROOT-} ;;
-        TRAEFIK_ARCHIVE) actual_value=${TRAEFIK_ARCHIVE-} ;;
         LIGHTTPD_SOURCE_DIR) actual_value=${LIGHTTPD_SOURCE_DIR-} ;;
         LIGHTTPD_INCLUDE_DIR) actual_value=${LIGHTTPD_INCLUDE_DIR-} ;;
         *)
@@ -137,10 +124,6 @@ assert_function_not_contains() {
 }
 
 # Ignore caller overrides so this check verifies the repository defaults.
-unset ENVOY_VERSION ENVOY_SHA256 ENVOY_COMPONENT_ROOT ENVOY_SOURCE_ROOT ENVOY_BUILD_ROOT ENVOY_BIN
-unset TRAEFIK_VERSION TRAEFIK_SOURCE_URL TRAEFIK_DOWNLOAD_URL TRAEFIK_SHA256 TRAEFIK_SHA256_URL
-unset TRAEFIK_ARTIFACT_PLATFORM TRAEFIK_ARCHIVE_NAME TRAEFIK_ARCHIVE TRAEFIK_COMPONENT_ROOT
-unset TRAEFIK_SOURCE_ROOT TRAEFIK_BUILD_ROOT TRAEFIK_BIN
 unset LIGHTTPD_VERSION LIGHTTPD_SHA256 LIGHTTPD_COMPONENT_ROOT LIGHTTPD_SOURCE_DIR LIGHTTPD_BUILD_ROOT
 unset LIGHTTPD_INCLUDE_DIR LIGHTTPD_CONNECTOR_BUILD_ROOT LIGHTTPD_MODULE_DIR LIGHTTPD_BIN
 unset CACHE_ROOT VERIFIED_COMPONENT_CACHE CONNECTOR_COMPONENT_CACHE VERIFIED_RUN_ROOT BUILD_ROOT
@@ -156,24 +139,19 @@ export FRAMEWORK_ROOT CONNECTOR_ROOT VERIFIED_RUN_ROOT BUILD_ROOT
 . "$COMMON_SH"
 
 for function_name in \
-    envoy_build_paths traefik_build_paths lighttpd_build_paths \
-    require_or_provision_envoy require_or_provision_traefik require_or_provision_lighttpd \
-    ci_require_traefik_pinned_provenance
+    lighttpd_build_paths require_or_provision_lighttpd
 do
     assert_function "$function_name"
 done
 
-for component in ENVOY TRAEFIK LIGHTTPD; do
+for component in LIGHTTPD; do
     assert_pin "$component"
 done
 
-if ! ci_require_traefik_pinned_provenance; then
-    fail 'canonical Traefik provenance guard rejected repository defaults'
-fi
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
-    fail "missing Python interpreter for Traefik manifest guard: $PYTHON_BIN"
+    fail "missing Python interpreter for runtime manifest guard: $PYTHON_BIN"
 elif ! PYTHONDONTWRITEBYTECODE=1 "$PYTHON_BIN" "$RUNTIME_COMPONENT_SYNC_TOOL" --check \
-    --common-sh "$COMMON_SH" --manifest "$TRAEFIK_RUNTIME_MANIFEST" \
+    --common-sh "$COMMON_SH" --manifest "$RUNTIME_MANIFEST" \
     --lock "$CI_ROOT/provisioning/runtime-component-lock.json"
 then
     fail 'runtime manifest/lock do not match the canonical common.sh tuples'
@@ -194,42 +172,9 @@ if [ -x /bin/echo ]; then
     fi
 fi
 
-assert_function_contains require_or_provision_envoy \
-    'ci_runtime_binary_matches_version "$ENVOY_BIN" "$ENVOY_VERSION" --version' \
-    'require_or_provision_envoy does not verify the cached binary version'
-assert_function_contains require_or_provision_traefik \
-    'ci_runtime_binary_matches_version "$TRAEFIK_BIN" "$TRAEFIK_VERSION" version' \
-    'require_or_provision_traefik does not verify the cached binary version'
-assert_function_contains require_or_provision_traefik \
-    'ci_require_traefik_pinned_provenance || return 77' \
-    'require_or_provision_traefik does not require canonical archive provenance'
-assert_function_not_contains require_or_provision_traefik \
-    'ci_stage_matching_runtime_binary traefik' \
-    'require_or_provision_traefik still accepts a PATH-discovered same-version binary'
 assert_function_contains require_or_provision_lighttpd \
     'ci_runtime_binary_matches_version "$LIGHTTPD_BIN" "$LIGHTTPD_VERSION" -v' \
     'require_or_provision_lighttpd does not verify the cached binary version'
-
-envoy_paths=$(envoy_build_paths)
-envoy_build_paths >/dev/null
-assert_equal "$ENVOY_SOURCE_ROOT" "$ENVOY_COMPONENT_ROOT/src/envoy-$ENVOY_VERSION" ENVOY_SOURCE_ROOT
-assert_equal "$ENVOY_BUILD_ROOT" "$BUILD_ROOT/envoy-connector" ENVOY_BUILD_ROOT
-assert_exported ENVOY_SOURCE_ROOT "$ENVOY_SOURCE_ROOT"
-assert_exported ENVOY_BUILD_ROOT "$ENVOY_BUILD_ROOT"
-assert_output_line "$envoy_paths" "ENVOY_SOURCE_ROOT=$ENVOY_SOURCE_ROOT"
-assert_output_line "$envoy_paths" "ENVOY_BUILD_ROOT=$ENVOY_BUILD_ROOT"
-
-traefik_paths=$(traefik_build_paths)
-traefik_build_paths >/dev/null
-assert_equal "$TRAEFIK_SOURCE_ROOT" "$TRAEFIK_COMPONENT_ROOT/src/traefik-$TRAEFIK_VERSION" TRAEFIK_SOURCE_ROOT
-assert_equal "$TRAEFIK_BUILD_ROOT" "$BUILD_ROOT/traefik-connector" TRAEFIK_BUILD_ROOT
-assert_equal "$TRAEFIK_ARCHIVE" "$TRAEFIK_COMPONENT_ROOT/downloads/$TRAEFIK_ARCHIVE_NAME" TRAEFIK_ARCHIVE
-assert_exported TRAEFIK_SOURCE_ROOT "$TRAEFIK_SOURCE_ROOT"
-assert_exported TRAEFIK_BUILD_ROOT "$TRAEFIK_BUILD_ROOT"
-assert_exported TRAEFIK_ARCHIVE "$TRAEFIK_ARCHIVE"
-assert_output_line "$traefik_paths" "TRAEFIK_SOURCE_ROOT=$TRAEFIK_SOURCE_ROOT"
-assert_output_line "$traefik_paths" "TRAEFIK_BUILD_ROOT=$TRAEFIK_BUILD_ROOT"
-assert_output_line "$traefik_paths" "TRAEFIK_ARCHIVE=$TRAEFIK_ARCHIVE"
 
 lighttpd_paths=$(lighttpd_build_paths)
 lighttpd_build_paths >/dev/null

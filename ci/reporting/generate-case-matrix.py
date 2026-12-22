@@ -133,7 +133,7 @@ ROOT_COMMANDS = [
     "make check-test-matrix",
 ]
 
-NEW_CONNECTOR_SMOKE_CONNECTORS = ["envoy", "haproxy", "lighttpd", "traefik"]
+NEW_CONNECTOR_SMOKE_CONNECTORS = ["haproxy", "lighttpd"]
 
 MATRIX_STATUS_ORDER = [
     "PASS",

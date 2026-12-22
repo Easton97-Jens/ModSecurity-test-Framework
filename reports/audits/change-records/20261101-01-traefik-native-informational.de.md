@@ -80,7 +80,7 @@ Schwachstellenfix.
 
 ## Dokumentation und Runtime-Evidenz
 
-Siehe die zweisprachige [Testanleitung](../../../docs/testing/traefik-native-informational.de.md).
+Siehe die zweisprachige [Testanleitung](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/412e200b6950bdaa5b79e75a641415056f138f17/docs/testing/traefik-native-informational.de.md).
 Reale Hostergebnisse, exaktes Commitpaar, Race/Vet und finale Scanevidence gehören
 der koordinierenden Aufgabe und ihrem externen Lieferbericht. Ein Go-Paket-PASS
 allein belegt keine Hostlaufzeitunterstützung.

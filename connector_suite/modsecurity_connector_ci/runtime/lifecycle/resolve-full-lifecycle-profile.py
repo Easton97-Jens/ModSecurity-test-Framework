@@ -64,8 +64,6 @@ PROFILE_BY_CONNECTOR = {
     "apache": "native-httpd-module",
     "nginx": "native-nginx-http-module",
     "haproxy": "native-htx-filter",
-    "envoy": "ext_proc",
-    "traefik": "native-middleware",
     "lighttpd": "patched-native",
 }
 
@@ -90,25 +88,6 @@ PROFILE_METADATA: dict[str, dict[str, str]] = {
             "libmodsecurity transaction and evaluates Phase 4 at HTX EOS; "
             "the response-body availability capability never authorizes a "
             "connector-owned full-response buffer."
-        ),
-    },
-    "envoy": {
-        "host_name": "Envoy ext_proc listener",
-        "integration_mode": "ext_proc",
-        "reason": (
-            "The selected route is the streamed Envoy ext_proc listener with "
-            "a Common/libmodsecurity bridge. The opt-in H2 adapter observes "
-            "the native late ImmediateResponse reset independently from the "
-            "service send; no capability is promoted without its matching run."
-        ),
-    },
-    "traefik": {
-        "host_name": "Traefik native middleware",
-        "integration_mode": "native-traefik-middleware",
-        "reason": (
-            "The selected route is the native Traefik middleware in the pinned "
-            "host with a persistent local Common/libmodsecurity UDS service; "
-            "strict post-commit reset remains unexecuted until proven."
         ),
     },
     "lighttpd": {
@@ -157,60 +136,6 @@ IMPLEMENTED_NOT_ASSERTED: dict[str, tuple[str, ...]] = {
         "http2_tls_alpn",
         "http2_multiplexing",
         "http2_stream_reset",
-        "no_full_response_buffering",
-        "first_byte_before_response_end",
-        "transaction_id",
-        "event_jsonl",
-    ),
-    "envoy": (
-        "transport_metadata",
-        "request_headers",
-        "request_body_buffered",
-        "request_body_incremental_ingest",
-        "response_headers",
-        "response_body_buffered",
-        "response_body_incremental_ingest",
-        "phase1",
-        "phase2",
-        "phase3",
-        "phase4",
-        "phase4_rule_evaluation",
-        "phase4_end_of_stream_evaluation",
-        "deny",
-        "redirect",
-        "log_only",
-        "late_intervention",
-        "late_intervention_log_only",
-        "late_intervention_status_metadata",
-        "late_intervention_abort",
-        "http2_downstream",
-        "http2_tls_alpn",
-        "http2_multiplexing",
-        "http2_stream_reset",
-        "no_full_response_buffering",
-        "first_byte_before_response_end",
-        "transaction_id",
-        "event_jsonl",
-    ),
-    "traefik": (
-        "transport_metadata",
-        "request_headers",
-        "request_body_buffered",
-        "request_body_incremental_ingest",
-        "response_headers",
-        "response_body_buffered",
-        "response_body_incremental_ingest",
-        "phase1",
-        "phase2",
-        "phase3",
-        "phase4",
-        "phase4_rule_evaluation",
-        "phase4_end_of_stream_evaluation",
-        "deny",
-        "log_only",
-        "late_intervention",
-        "late_intervention_log_only",
-        "late_intervention_status_metadata",
         "no_full_response_buffering",
         "first_byte_before_response_end",
         "transaction_id",
@@ -303,8 +228,7 @@ def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, An
     expected_profile = PROFILE_BY_CONNECTOR.get(connector)
     if expected_profile is None:
         raise ValueError(f"unsupported connector: {connector!r}")
-    mrc1 = connector == "traefik" and profile == "classic-mrc1-response-observer"
-    if profile != expected_profile and not mrc1:
+    if profile != expected_profile:
         raise ValueError(
             f"invalid full-lifecycle profile {profile!r} for {connector}; "
             f"expected {expected_profile!r}"
@@ -312,12 +236,6 @@ def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, An
 
     output = deepcopy(dict(payload))
     metadata = PROFILE_METADATA[connector]
-    if mrc1:
-        metadata = {
-            "host_name": "Traefik classic forwardAuth with MRC1 response observer",
-            "integration_mode": "forwardAuth",
-            "reason": "The selected classic MRC1 observer enforces P3 before commit and records late P4 log-only; Strict is rejected before listeners.",
-        }
     output["host_name"] = metadata["host_name"]
     output["integration_mode"] = metadata["integration_mode"]
     output["full_lifecycle_profile"] = profile

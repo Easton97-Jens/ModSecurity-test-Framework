@@ -50,7 +50,7 @@ def assertion(
 
 
 def observation(
-    connector: str = "envoy",
+    connector: str = "lighttpd",
     profile: str = "with-crs-no-mrts",
     adapter_id: str | None = None,
     integration_mode: str | None = None,
@@ -247,14 +247,10 @@ class RuntimeObservationContractTest(unittest.TestCase):
         self.assertEqual(result.status, "VALIDATION_FAILED")
         self.assertTrue(result.errors)
 
-    def test_valid_envoy_fixture(self) -> None:
-        self.assert_valid(observation("envoy"))
 
     def test_valid_lighttpd_fixture(self) -> None:
         self.assert_valid(observation("lighttpd"))
 
-    def test_valid_traefik_fixture(self) -> None:
-        self.assert_valid(observation("traefik"))
 
     def test_adapter_id_is_mandatory_identity(self) -> None:
         value = observation()
@@ -399,7 +395,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
     def test_wrong_connector_is_rejected(self) -> None:
         value = observation()
         expected = expected_identity(value)
-        expected["connector"] = "traefik"
+        expected["connector"] = "apache"
         self.assert_invalid(value, expected)
 
     def test_unhashable_closed_literals_return_validation_failed(self) -> None:
@@ -645,7 +641,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
         self.assert_invalid(value, expected)
 
     def test_wrong_mrts_commit_is_rejected(self) -> None:
-        value = observation("envoy", "with-crs-with-mrts")
+        value = observation("lighttpd", "with-crs-with-mrts")
         expected = expected_identity(value)
         expected["mrts_commit"] = "6" * 40
         self.assert_invalid(value, expected)
@@ -697,8 +693,8 @@ class RuntimeObservationContractTest(unittest.TestCase):
         self.assert_invalid(value)
 
     def test_mrts_attestation_is_profile_dependent(self) -> None:
-        self.assert_valid(observation("envoy", "with-crs-with-mrts"))
-        value = observation("envoy", "with-crs-with-mrts")
+        self.assert_valid(observation("lighttpd", "with-crs-with-mrts"))
+        value = observation("lighttpd", "with-crs-with-mrts")
         isolation = value["isolation"]
         assert isinstance(isolation, dict)
         isolation["mrts_artifact_used"] = False
@@ -960,9 +956,9 @@ class RuntimeObservationContractTest(unittest.TestCase):
                 os.chmod(path, 0o600)
                 records.append({"name": name, "path": path.name})
             request = adapters.StructuredObservationInput(
-                connector="envoy",
-                adapter_id="envoy-ext-proc-service",
-                integration_mode="ext_proc",
+                connector="lighttpd",
+                adapter_id="lighttpd-patched-native-module",
+                integration_mode="patched-native-lighttpd",
                 run_id="adapter-run",
                 parent_commit=PARENT_COMMIT,
                 framework_commit=FRAMEWORK_COMMIT,
@@ -1035,7 +1031,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
             fixture_evidence = root / "fixture-evidence.json"
             fixture_evidence.write_bytes(b"fixture")
             os.chmod(fixture_evidence, 0o600)
-            completed = self._run_private_observation_cli(path, root, "envoy")
+            completed = self._run_private_observation_cli(path, root, "lighttpd")
             self.assertEqual(completed.returncode, 0, completed.stderr)
             result = json.loads(completed.stdout)
             self.assertEqual(result["status"], "PASS")
@@ -1049,7 +1045,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
             fixture_evidence = root / "fixture-evidence.json"
             fixture_evidence.write_bytes(b"fixture")
             os.chmod(fixture_evidence, 0o600)
-            completed = self._run_private_observation_cli(path, root, "traefik")
+            completed = self._run_private_observation_cli(path, root, "apache")
             self.assertEqual(completed.returncode, 2, completed.stderr)
             self.assertEqual(json.loads(completed.stdout)["status"], "VALIDATION_FAILED")
 
@@ -1062,7 +1058,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
             fixture_evidence = root / "fixture-evidence.json"
             fixture_evidence.write_bytes(b"fixture")
             os.chmod(fixture_evidence, 0o600)
-            completed = self._run_private_observation_cli(path, root, "envoy")
+            completed = self._run_private_observation_cli(path, root, "lighttpd")
             self.assertEqual(completed.returncode, 2, completed.stderr)
             self.assertEqual(json.loads(completed.stdout)["status"], "VALIDATION_FAILED")
 
@@ -1074,7 +1070,7 @@ class RuntimeObservationContractTest(unittest.TestCase):
                 "--observation",
                 "unused.json",
                 "--connector",
-                "envoy",
+                "lighttpd",
                 "--profile",
                 "with-crs-no-mrts",
                 "--run-id",

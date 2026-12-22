@@ -3,8 +3,7 @@
 **Language:** English | [Deutsch](protocol-acceptance-preparation.de.md)
 
 These opt-in preparation adapters cover native NGINX H2/H3/h2c and separate
-Apache, HAProxy HTX/SPOP-companion, Envoy ext_proc, Envoy ext_authz-companion,
-Traefik ForwardAuth-companion and native Traefik H2 paths without changing
+Apache and HAProxy HTX/SPOP H2 paths without changing
 the 100-case standard selection. Comprehensive
 acceptance remains **NOT_RUN**. This document does not declare
 `READY_FOR_FULL_ACCEPTANCE` or promote a connector capability.
@@ -107,17 +106,10 @@ remain required. Preparation evidence and later full acceptance are separate.
 
 ## Separate non-NGINX H2 registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **67** additional
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registers **31** additional
 opt-in IDs, separately from the 25 NGINX IDs and the 100 standard cases.
 Each prefix below has eight suffixes: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
-
-The two Envoy prefixes additionally expose `phase2_allow` and `phase4_off`.
-The legitimate POST must arrive byte-for-byte at the approved upstream. The
-Off case selects its own `envoy-h2-off.conf` ruleset and verifies passive P4
-body rule `1100399` on the retained target. Use `--late-action-policy off`
-for direct ext_proc. Successful Envoy entities have independent SHA-256
-client digests, including the 33-byte Strict body before the stream reset.
 
 
 Apache also registers `phase4_off`, `phase1_header`, `phase2_allow`,
@@ -148,26 +140,8 @@ limit rejection and a rule deny retain distinct causes.
 | `apache_h2_` | Apache native module | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Local native HTX filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
 | `haproxy_spop_htx_h2_` | SPOP request phases plus native HTX response companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
-| `envoy_h2_` | Native streamed ext_proc | `connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py` |
-| `envoy_ext_authz_h2_` | ext_authz plus response companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter envoy_ext_authz_h2` |
-| `traefik_forwardauth_h2_` | ForwardAuth plus response companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter traefik_forwardauth_h2` |
-| `traefik_native_h2_` | Native UDS middleware | `connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py` |
 
-The original 32 IDs remain selected. The three separate profile paths add
-24 IDs; registration does not imply a successful host run. Together with the
-25 NGINX IDs and eight existing H2/H3 neighbour checks, the preparation scope
-contains 93 requested host executions and 89 distinct bare case IDs, plus three
-separately counted Apache H1 regressions. Four NGINX names occur in both driver
-catalogs; their driver contracts and traffic variants must be stated explicitly.
-Repeated executions are not additional unique cases.
-
-Inspect each adapter's `--help` through RTK in the explicit source context
-above. Apache accepts one full `--case-id`. The Native Traefik adapter requires
-`--mode off|safe|strict` and runs that mode's fixed selection; the remaining
-adapters accept a scenario through `--case`. Envoy Strict requires
-`--late-action-policy strict --case phase4_strict`; its default selection runs
-the seven Safe-policy scenarios. Each adapter requires explicit external
-runtime and admitted binary/build inputs. The HAProxy build helpers
+The HAProxy build helpers
 `ci/provisioning/prepare-haproxy-h2-test-build.py` and
 `ci/provisioning/prepare-haproxy-spop-h2-test-build.py` build logging-only native
 observers from verified source copies. Production source bytes remain unchanged.
@@ -200,29 +174,6 @@ late cleanup and writer failures. The registry's completeness checker rejects
 zero results, missing/duplicate/foreign IDs and every non-PASS terminal result;
 it supplements the independent host readers.
 
-### Opt-in Native Traefik response-policy and CRS controls
-
-`traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` selects
-one response-policy control. `POLICY` is `mime-selected`, `mime-excluded`,
-`access-off`, `limit-under`, `limit-at`, `limit-partial`, or `limit-reject`;
-`baseline` retains the ordinary mode selection. The effective rules record
-`SecResponseBodyAccess`, MIME selection, limit and limit action. Exclusion or
-partial inspection requires absence of the sentinel and does not prove P4 rule
-execution. Reject additionally requires the real engine body-limit cause and
-affected-stream reset; it cannot pass from Safe log-only evidence.
-
-CRS controls require all three absolute prepared inputs: `--crs-entry`,
-`--crs-source-root`, and `--crs-runtime-root`, together with `--mode safe` and
-`--response-policy baseline`. The repository provenance verifier and expanded
-Include hashes bind the actual prepared CRS version/configuration before and
-after the run. The separate Allow/SQLi controls cover request rules; `crs_bypass`
-is a lowercase SQL-syntax variant that must still be denied. Its scope is that
-specific request variant. The receipt explicitly leaves full P4 CRS coverage
-unverified. These flags
-prepare additional host executions; local contract tests or configuration
-identity do not establish host acceptance. Each run still requires the normal
-explicit Parent/Framework, runtime and binary/build inputs from `--help`.
-
 ## Proven H2 reset cause and versioned correction
 
 The retained baseline reproduced all four failures at Parent
@@ -247,22 +198,9 @@ Final committed-pair counts and current hosted CI belong in the run-scoped repor
 and paired Change Record; candidate runs alone do not establish global readiness.
 The sealed earlier 21-PASS/4-FAIL observations remain retained as before evidence.
 
-Envoy Strict now sends a late ImmediateResponse through the pinned native host.
-Its filter-manager resets an already-committed downstream stream; the service
-records the successful send separately from the client-observed reset. Eight
-candidate ext_proc H2 cases passed with timely cleanup. This does not promote
-ext_authz or a different Envoy version/profile.
-
 ## Remaining profile boundaries and readiness
 
-All ten logical profiles keep separate claims. The selected stock and patched
-lighttpd contracts remain H1-only. Envoy ext_authz and Traefik ForwardAuth require
-their own response companions and cannot inherit direct ext_proc/native results.
-The registry now provides separate complete companion and native Traefik H2
-paths. Their own final committed-pair execution, source/build admission and
-current checks decide qualification; an adapter or diagnostic PASS alone does
-not close those obligations. No new unsupported marker or removed case resolves
-a missing required path.
+The current non-NGINX registry contains Apache and the two HAProxy H2 profiles. The selected lighttpd contracts remain H1. Registration and local contract tests do not establish host acceptance.
 
 The preparation client permits only owned IPv4 loopback origins, verifies CA,
 peer and host, sets a checked TLS 1.3 minimum before networking, and intentionally

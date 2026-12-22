@@ -13,15 +13,12 @@ on:
       - "ci/tools/install-hash-locked-ci-dependencies.sh"
       - "requirements-ci.lock"
       - ".github/workflows/ci-findings-regressions.yml"
-      - "connector_suite/adapters/traefik/harness/i12_auth/backend.py"
       - "connector_suite/modsecurity_connector_tests/test_trusted_lighttpd_runtime_supervisor.py"
       - "connector_suite/modsecurity_connector_tests/test_nginx_port_cleanup_probe.py"
       - "connector_suite/adapters/lighttpd/tests/test_backend_close_harness_contract.py"
       - "modsecurity_test_framework/private_network_test.py"
-      - "tests/security_regression/test_traefik_auth_backend.py"
       - "connector_suite/adapters/haproxy/harness/i12_companion_host.py"
       - "connector_suite/adapters/haproxy/harness/i12_native_sequences.py"
-      - "connector_suite/modsecurity_connector_tests/test_envoy_transport_hardening_contract.py"
       - "connector_suite/modsecurity_connector_tests/test_haproxy_htx_transaction_id.py"
       - "connector_suite/modsecurity_connector_tests/test_haproxy_i12_companion_host.py"
       - "tests/security_regression/test_tls_protocol_floor.py"
@@ -159,12 +156,6 @@ jobs:
           test "$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)" = "$CONNECTOR_REVISION"
           test -z "$(git -C "$CONNECTOR_ROOT" status --porcelain --untracked-files=all)"
 
-      - name: Run backend artifact and HTTP regressions
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s tests/security_regression \
-            -p test_traefik_auth_backend.py -v
-
       - name: Run actual TLS protocol and verified loopback regressions without skips
         env:
           ON_DEMAND_TESTS: "1"
@@ -180,7 +171,6 @@ jobs:
           loader = unittest.defaultTestLoader
           suite = loader.discover("tests/security_regression", pattern="test_tls_protocol_floor.py")
           suite.addTests(loader.loadTestsFromNames([
-              "modsecurity_connector_tests.test_envoy_transport_hardening_contract.EnvoyTransportHardeningContractTest.test_probe_requires_verified_loopback_tls_and_root_confined_evidence",
               "modsecurity_connector_tests.test_haproxy_htx_transaction_id.HAProxyHTXTransactionIdTest.test_probe_requires_verified_loopback_tls_certificate",
               "modsecurity_connector_tests.test_haproxy_i12_companion_host.CompanionCaptureTests.test_actual_harmless_tls_client_process_records_window_endpoints_and_wait",
           ]))

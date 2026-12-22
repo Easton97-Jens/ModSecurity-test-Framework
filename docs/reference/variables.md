@@ -91,15 +91,15 @@ required host defaults.
 
 `ci/checks/catalog/five_connectors_with_crs_no_mrts.py` uses explicit,
 validated command arguments. Its closed profile is
-`five-connectors-with-crs-no-mrts` for `apache`, `haproxy`, `envoy`,
-`traefik`, and `lighttpd`; `nginx` is deliberately rejected for this profile
+`five-connectors-with-crs-no-mrts` for `apache`, `haproxy`,
+and `lighttpd`; `nginx` is deliberately rejected for this profile
 only.
 
 | Placeholder | Required by | Meaning and constraint |
 |---|---|---|
 | `<fresh-source-root>` | `verify-fixture`, `validate`, `aggregate` | Absolute source root with a fresh `coreruleset/` checkout. The validator checks the pinned CRS rule file; it does not fetch or reuse an uncontrolled source. |
 | `<private-root>` | `validate`, `aggregate` | Absolute, non-symlink, group/world-inaccessible directory outside the Framework checkout. It contains host-provided input and receives new result artifacts; existing result paths are refused. |
-| `<fixed-connector>` | `validate` | Exactly one of `apache`, `haproxy`, `envoy`, `traefik`, or `lighttpd`. |
+| `<fixed-connector>` | `validate` | Exactly one of `apache`, `haproxy`, or `lighttpd`. |
 | `<id>` | `validate`, `aggregate` | Safe correlation token shared only by the five evidence bundles being validated. Do not use secrets, personal data, or customer identifiers. |
 
 The validator derives the Framework commit from its clean checkout and rejects
@@ -149,22 +149,7 @@ connector-runtime PASS.
 | `CAPABILITIES_FILE` | Manifest used by selection and validation. | No | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Existing stage to record. | No | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Existing artifact layout profile. | No | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Fixed selection: `full_catalog`, `apache_h1_v1`, `traefik_native_h1_v1`, or `traefik_mrc1_h1_v1`; named host profiles bind HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
-
-The Traefik named selections require `CONNECTOR=traefik`,
-`EVIDENCE_STAGE=no_crs_baseline`, `NO_CRS_ARTIFACT_PROFILE=full_lifecycle`,
-and downstream `http1`; Native binds `native-middleware`, MRC1 binds
-`classic-mrc1-response-observer`. They contain seven and five core obligations.
-
-`TRAEFIK_CANONICAL_OBSERVATIONS=1` enables durable typed per-request observations
-in the selected Traefik host runner. The lifecycle launcher sets it for either
-named H1 selection; `full-lifecycle-traefik-mrc1` also sets Safe mode. The value
-controls evidence production and does not change product enforcement or grant
-canonical acceptance. Each row still requires current run/source identity and
-collector validation. Native also passes `--run-id` to the paired Parent engine
-and requires native P4 completion/cleanup plus fixed audit/rule proof for its
-positive P4 allow sentinel. An older Parent lacking this option fails closed.
-MRC1's positive sentinel remains diagnostic.
+| `NO_CRS_SELECTION_PROFILE` | Fixed selection: `full_catalog`, `apache_h1_v1`, `haproxy_spop_h1_observer_v1`; named host profiles bind HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
 
 The caller or Makefile sets these values for one plan/init/finalize sequence.
 They change selection and validation paths, never connector runtime semantics.
@@ -332,8 +317,6 @@ variable are rendered from the updated group rather than chosen independently.
 
 | Component | Policy | Official latest and provenance strategy |
 |---|---|---|
-| Envoy | automatic | Latest non-draft, non-prerelease `v<version>` GitHub release; Linux asset and release digest or official checksum manifest. |
-| Traefik | automatic | Latest non-draft, non-prerelease `v<version>` GitHub release; Linux archive and GitHub release digest or official checksum manifest. |
 | lighttpd | automatic | Latest stable numeric release from official `releases-1.4.x/latest.txt`; explicit `LIGHTTPD_SERIES`, release-root, and series-base URL are checked with the archive and SHA-256 manifest. |
 | Apache httpd | automatic | Latest numeric official Apache listing release, constrained to the documented current major/minor series; official per-asset SHA-256 file. |
 | APR | automatic | Latest numeric official Apache listing release, constrained to the documented current major/minor series; official per-asset SHA-256 file. |
@@ -372,7 +355,7 @@ records; an unknown name is rejected.
 ```sh
 python3 ci/tools/check-common-versions.py --list-components
 python3 ci/tools/resolve-canonical-maintenance.py --check \
-  --component 'Envoy' --plan "$RUNNER_TEMP/common-version-maintenance.json"
+  --component 'PCRE2' --plan "$RUNNER_TEMP/common-version-maintenance.json"
 ```
 
 Without `--component`, the orchestrator processes every runtime/source record
@@ -406,7 +389,7 @@ Cloud review, and any separately authorized integration decision.
 `SMOKE_CASES`, `CASE_SCOPE`, `FORCE_ALL_CASES`, `EXTRA_CASE_ROOTS`,
 `RESULTS_DIR`, and the `VERIFIED_*` roots constrain existing runs; they do not
 add capabilities or cases. Connector-family variables (`APXS_*`, `NGINX_*`,
-`HAPROXY_*`, `ENVOY_*`, `TRAEFIK_*`, and `LIGHTTPD_*`) are target inputs and
+`HAPROXY_*`, `LIGHTTPD_*`) are target inputs and
 compatibility aliases. Reviewed upstream version/URL/asset/digest tuples are
 canonical literals in `ci/lib/common.sh`; attempts to replace those tuple
 fields are rejected. Runtime paths and host-discovered executables remain
@@ -550,7 +533,7 @@ These caller-supplied example variables do not change runtime profile defaults.
 
 | Placeholder | What to replace | Allowed values and example |
 |---|---|---|
-| `<connector>` | Connector catalog key | `apache`, `nginx`, `haproxy`, `envoy`, `traefik`, or `lighttpd`; for example `nginx`. |
+| `<connector>` | Connector catalog key | `apache`, `nginx`, `haproxy`, or `lighttpd`; for example `nginx`. |
 | `<run-id>` | Filesystem-safe evidence-run token | no `/` or `..`; for example `six-connectors-core-20260712T164725Z`. |
 | `<workspace>` | Portable checkout parent or CI workspace | an absolute workspace path, for example `/work/modsecurity`. |
 | `<temporary-work-root>` | Portable alias for a generator's temporary work directory | an absolute, writable directory outside the Git worktree, for example a caller-provided `TMP_ROOT`; it is a presentation alias, not a literal path to copy into a command. |

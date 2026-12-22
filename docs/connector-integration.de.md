@@ -112,15 +112,13 @@ rekursiver Git-Verarbeitung. Die Grenze löscht außerdem Dynamic-Loader-
 Variablen, bevor sie eigene Prozesse startet; ein Caller muss die aufrufende
 Shell weiterhin aus einer vertrauenswürdigen Umgebung starten.
 
-## Sechs-Connector-Grenze
+## Vier-Connector-Grenze
 
 | Connector | Framework-Rolle | Erforderliche Evidence-Quelle |
 |---|---|---|
 | Apache | Anwendbare Fälle auswählen und materialisieren | Framework-Apache-Testadapter und beobachtete Hostartefakte |
 | NGINX | Anwendbare Fälle auswählen und materialisieren | Framework-NGINX-Testadapter und beobachtete Hostartefakte |
 | HAProxy | Anwendbare Fälle auswählen und normalisieren | Framework-Testadapter des gewählten Integrationsmodus und beobachtete Hostartefakte |
-| Envoy | Anwendbare Fälle auswählen und normalisieren | Framework-Testadapter des gewählten Integrationsmodus und beobachtete Hostartefakte |
-| Traefik | Anwendbare Fälle auswählen und normalisieren | Framework-Testadapter des gewählten Integrationsmodus und beobachtete Hostartefakte |
 | lighttpd | Anwendbare Fälle auswählen und normalisieren | Framework-Testadapter des gewählten Integrationsmodus und beobachtete Hostartefakte |
 
 Der gewählte Integrationsmodus, das Capability-Manifest, die
@@ -132,8 +130,7 @@ Prototyp-Material nicht als native Runtime-Implementierung behandelt.
 
 Das Framework definiert außerdem ein enges Evidenzvalidierungsprofil mit dem
 Namen `five-connectors-with-crs-no-mrts`. Es ersetzt die obige
-Sechs-Connector-Grenze nicht: Es wählt nur Apache, HAProxy, Envoy, Traefik und
-lighttpd und schließt NGINX nur von diesem Profil aus.
+Vier-Connector-Grenze nicht: Es wählt nur Apache, HAProxy und lighttpd und schließt NGINX nur von diesem Profil aus.
 
 Für jeden ausgewählten Connector muss der Connector-Owner begrenzte Raw- und
 normalisierte Evidenz für die kanonischen CRS-Allow- und Block-Kontrollen

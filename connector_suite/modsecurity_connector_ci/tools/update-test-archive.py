@@ -13,8 +13,7 @@ import subprocess
 from modsecurity_test_framework.connector_context import test_root
 
 
-GO_MODULES = ("connectors/envoy/ext_proc", "connectors/traefik/native_middleware",
-              "connectors/traefik/response_observer", "connectors/traefik/composite_middleware")
+GO_MODULES = ()
 
 
 def module_name(physical: str) -> str:
