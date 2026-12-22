@@ -238,24 +238,35 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "output-filter source contract"):
                     REFERENCE.apache_phase4_runtime_effect(ROOT)
 
-    def test_haproxy_native_htx_inventory_is_closed(self) -> None:
+    def test_haproxy_spop_limits_match_runtime_contract(self) -> None:
         options = {
-            option["name"]: option
+            option["name"].split(":", 1)[1]: option
             for option in REFERENCE.extract_haproxy(ROOT)
+            if option["name"].startswith("spoe-agent:")
         }
-        self.assertSetEqual(
-            set(options),
-            {"filter modsecurity-htx", "rules-file", "phase4-mode"},
+        self.assertEqual(options["worker-count"]["default"], "8")
+        self.assertEqual(
+            options["worker-count"]["allowed_values"],
+            "decimal integer, 2..64; worker-count * max-transactions <= 65536",
         )
-        for option in options.values():
-            self.assertEqual(
-                option["source_file"],
-                "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
-            )
-            self.assertEqual(option["selected_integration_mode"], "native-htx-filter")
-        self.assertIn("rules-file <path>", options["filter modsecurity-htx"]["syntax"])
-        self.assertEqual(options["phase4-mode"]["allowed_values"], "off | safe | strict")
-        self.assertIn("not an abort guarantee", options["phase4-mode"]["security_relevance"])
+        self.assertEqual(
+            options["max-transactions"]["allowed_values"],
+            "decimal integer, 1..4096; worker-count * max-transactions <= 65536",
+        )
+        self.assertEqual(options["spoe-timeout"]["allowed_values"], "positive decimal milliseconds, 1..60000")
+        self.assertEqual(
+            options["response-body-timeout"]["allowed_values"],
+            "unsigned decimal milliseconds, 0..60000; must be 0 with response-companion=none",
+        )
+        self.assertIn(
+            "in 0..60000 and must be 0 with response-companion=none",
+            options["response-body-timeout"]["validation"],
+        )
+        self.assertIn("unknown keys and malformed values", options["max-transactions"]["validation"])
+
+        german = REFERENCE._german_option(options["worker-count"])
+        self.assertIn("dezimale Ganzzahl", german["allowed_values"])
+        self.assertIn("worker-count akzeptiert 2..64", REFERENCE._german_option(options["worker-count"])["validation"])
 
     def test_generator_preserves_disabled_remote_and_secure_nginx_file_contracts(self) -> None:
         # Header and event bounds remain source-backed independently of body

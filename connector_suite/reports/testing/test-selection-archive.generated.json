@@ -206,8 +206,48 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "43313d70fcc537c873e8dc321fc79ca704096cae4e5f004f336b62076acf20f1",
+  "inventory_sha256": "5715dad809feee7798124e3648be8f8ecaeb226b6f32bbf59b75bd00da5676e6",
   "native_extracted_definitions": [
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/envoy/src/envoy_bridge.inc",
+      "lines": 64,
+      "sha256": "0153e962d9306159e94f28d7c6fa2175903fa72adf6c2570034ceb58d4a5233d",
+      "source": "connectors/envoy/src/envoy_bridge.c",
+      "symbol": "msconnector_envoy_bridge_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
+      "lines": 23,
+      "sha256": "b149512ae89d354bc0f5ef72e6c3f7b6ce3f98b23e20da99a559bb5b92dd60f1",
+      "source": "connectors/lighttpd/src/lighttpd_bridge.c",
+      "symbol": "msconnector_lighttpd_bridge_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_decision_service.inc",
+      "lines": 64,
+      "sha256": "6e4d42f16b8deb6e513c0acb08cdf763fc338c4bb11527f7ba368a79d8ae3317",
+      "source": "connectors/traefik/src/traefik_decision_service.c",
+      "symbol": "msconnector_traefik_decision_service_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spoa_agent_starter.inc",
+      "lines": 37,
+      "sha256": "1fc6fa91e48404b4cf06423dd7a3d626e596f5a58bf4bebf30698dbbf8c455b4",
+      "source": "connectors/haproxy/src/haproxy_spoa_agent_starter.c",
+      "symbol": "haproxy_spoa_agent_starter_self_test"
+    },
     {
       "automatic_case": false,
       "availability_only": true,
@@ -257,16 +297,654 @@
       "sha256": "1d5bb5c16b1e756845bc804d6ad39e4ce4d5221206f0a69ef88d799d41e043f6",
       "source": "connectors/haproxy/src/haproxy_modsecurity_binding.c",
       "symbol": "haproxy_modsecurity_crs_sqli_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "framework_source": "connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
+      "lines": 11,
+      "sha256": "11cfc2defe653c12e87d399003a1ae697169d7227c295cfbb3ccb14e0a7538a4",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_self_test_append_u16"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "framework_source": "connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
+      "lines": 15,
+      "sha256": "214141dd613feb30f205653f7ae611cc9ae9f01cdc065b38b03affc8c3cb00b7",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_self_test_append_text"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "framework_source": "connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
+      "lines": 17,
+      "sha256": "9dc517573ac1d5c88622030417aaf079760526fea76e101104ac16c216c44fde",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_protocol_self_test_begin_with_header"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "lines": 135,
+      "sha256": "8dcecf2b8f325b84528b50cf947859e09030131ece621c4432ccec571ad4b68d",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_protocol_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "lines": 27,
+      "sha256": "c93826098dd8a534c95d5caf86b8d9f5a4ea316e3ae127e5f39441b596279f67",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_self_test_bind_foreign_socket"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "lines": 4,
+      "sha256": "a5557c417a26bb9f603488468c9f686a28675d43a3f99c3411d639e7a7668946",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_self_test_pre_bind_foreign_socket"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "lines": 7,
+      "sha256": "3bfdd5f9417e065e85f75ccfa9942384613e1b5858fdb6fc06bf81fa96a2bd69",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_self_test_post_bind_foreign_socket"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "lines": 80,
+      "sha256": "501183ce40138bdc7c26c8c75a92c33401178dadff4ee8065fe3ff9cd192a41e",
+      "source": "connectors/traefik/src/traefik_engine_service.c",
+      "symbol": "traefik_engine_socket_ownership_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 20,
+      "sha256": "11d88a3e9fd70ce052b134a8132b8489915d2f9baf6dfec764977fec56b4ad67",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "write_fd_contents"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 8,
+      "sha256": "529e9b03860cae70dd9a2ebcc38fb8cbdd32bd9afb089e49afd5f05f6377d200",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "write_unsigned_fd"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 8,
+      "sha256": "6d4a9e1f7a6a1177cf69e9f218e9cb02437d6e234ba6caa9a6a3013855747726",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "write_process_id_fd"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 6,
+      "sha256": "41f30d96a45916039f41a0728f665e9f97d4c988ce0b6802daf3edeb0b326724",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "claim_self_test_metadata_file"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 10,
+      "sha256": "760836ceb689fa72b407dbdc389c319d6b3b4a2d29c830b8b706573952271f35",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "close_self_test_fd"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 26,
+      "sha256": "d7f82cae9bae92f905b2b366e5d8c9dc8b3b05424def7e8ae2c2a809e20b3171",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "cleanup_self_test_metadata"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 20,
+      "sha256": "8fc324540d4212fea26484f9e6563ba4fb53bbaed2367e7504b85172437970a3",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "reap_self_test_child_after_kill"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 31,
+      "sha256": "a86e9e201b04c27bee1e067db6cddcbc639d6882443d6d5031de68bef2e2f4d8",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "wait_self_test_child_bounded"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 46,
+      "sha256": "dd22accab2fe9c62d59fb59a389eca074eb22ae31554aa87a09dd3b48ceff3c2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "finish_self_test_resources"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 10,
+      "sha256": "515fe5511b629eada88a4134659ad9022b8575f0b0f9b7840d17961867295c0a",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "append_typed_ipv4"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 3,
+      "sha256": "276548ed27d3727c3e946acaa5d35c0fb74c1e5006ad2a604b69f8bf90a68e2e",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "append_kv_bool"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 32,
+      "sha256": "05c0c48cdf375e4be66d550a63d64215e6d6f147f8d9bcbb91f701a3760073b7",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "build_notify_request_payload"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 17,
+      "sha256": "1c407cf1168c709bbc92baaf6a5db56c90a45194bd7c5e021d84b4b13680b8c7",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "self_test_rejects_oversized_endpoint_port"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 28,
+      "sha256": "4e5309ad70fe718ff5ff6f63f8897dd155f32f2dfa1f4d613d1eba51d7d451fc",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "payload_has_set_var_blocked_true"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 19,
+      "sha256": "ae2f864580534ad59a8ca1eefea18bdfead13690a8841d45e37d03ffc5028209",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "self_test_rejects_fin_unset_frame"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 12,
+      "sha256": "da7373489a459a67d58d7a5901323435d357fae07fff62c9b1ca4b752d7743c2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "send_haproxy_hello"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 8,
+      "sha256": "1026e698787f6a631bb0454f335113c964c13e82601a10ad8a6db1f3c5076cee",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_owner_queue_self_test_task"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 13,
+      "sha256": "034d8b11f276c0b52ef03c3ae1190ecbb6c5cad2776012fe9f6eae194e749f85",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_owner_queue_gate_task"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 12,
+      "sha256": "d1a598030b2c3f07ee74e996d92168f65394d5b02e1da165357353834b548e00",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "destroy_spop_owner_queue_gate_task"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 17,
+      "sha256": "9fa7d1b73986eca5e2f861b949d797e21d7f73d073ba79e04994df39facb069d",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "spop_owner_queue_submit_gate_thread"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 21,
+      "sha256": "bed18cf74d6f68b35876a63e3dc30ab426900285e67d6be80962725452b4c20f",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_owner_queue_fresh_state_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 111,
+      "sha256": "e7f9a3a53d8fcb02fce584f76aa98270b1aed0cccff53885578818edf6d2bc31",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_owner_queue_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 46,
+      "sha256": "300c06fee19d576a6fbf995306a8e060779c1acac70bedb30d95ccb90f0c53da",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_request_id_validation_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 20,
+      "sha256": "f5a44eeb801a3189ebfc842a9f6c15cb7c62bee0d5fd2d51656d3d908a992369",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "self_test_rejects_sample_at_admission"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 33,
+      "sha256": "72e6198d63ebf30574aef04e787f02d9a2494dbc337ca860db9a0e31943b4685",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_sample_framing_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 24,
+      "sha256": "0d77095a1c286373c4797277ac6e6e4c9914780ea8296b1cc52a95cc094324e1",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_sample_typed_arguments_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 42,
+      "sha256": "35fde065e492b3f9aee31a320cdae29eff5778b548962d1ccafa24b689e38e7e",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_incomplete_request_sample_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 28,
+      "sha256": "61fc9fb42fec71e78457d90d875f5d6ed7956c0be569dc485cf89904beb2ac94",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_notify_failure_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 10,
+      "sha256": "f2f1e72141005dbf172f28bb9ae1523cd84c1af19d47a84dff994054f5dacd4d",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "recv_without_interrupt"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 26,
+      "sha256": "93081a54cb38c37947a19f408cdede12e45853b6b043cc3cafde4b58dc843431",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "open_write_deadline_sockets"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 18,
+      "sha256": "9332ccc5262df122faaa1f5bb40001f9ad486f56b764575261a7dd8b33ffc373",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "fill_write_deadline_socket"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 18,
+      "sha256": "c366dcec4915379551b5fd62b4be9132a83bf5aba34739f4234d082bc8fc38b2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "wait_write_deadline_socket_writable"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 41,
+      "sha256": "ec125c5ab875879b9f0262245f79b58db21c4570eac4142784d88092fbd262b2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "prepare_spop_write_deadline_child"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 37,
+      "sha256": "32a9e9cfaae3fdf7b699d703b1facaeccec16d9901c9ff9cf4f120c4cc9b4e9d",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "verify_spop_write_deadline"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 20,
+      "sha256": "5ed5b32b708df98413164f179521b4785e867020335a680afb620ba02b09184f",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "cleanup_spop_write_deadline_context"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 17,
+      "sha256": "de097b52ab4de4d227f0434ffe843814d57a04a86a2f96a495359062840f5bf1",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_write_deadline_child"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 17,
+      "sha256": "389a5dde077cdaf2b0788a33ece1453cc217552c2a09a7fe3eed136105128bae",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_write_deadline_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 32,
+      "sha256": "f9fe13b289fe7b49c56611d579d0cb8cdc2e4dd5f8d4daf476a417482b8a7a60",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_peer_close_write_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 23,
+      "sha256": "a4cdb332b6aef7f609938bcfc5780d44a98062cbd58a1dda837831207dcf5852",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "connect_localhost"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 8,
+      "sha256": "a3a8a5dc339751e3a9e2d4c3eda56f8be305494a1e265f46b092cc491c8badc2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "client_expect_frame"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 13,
+      "sha256": "b982eaf697ff33ac98aae0d526cfa42cfe7de24ffc06aa4c04b11694849a7322",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "client_expect_ack_set_var"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 19,
+      "sha256": "0f4908def9145db6bd36e83046c957d1df607e8505f97f64d36a7bf7cf1eb41a",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "client_expect_malformed_ack"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 97,
+      "sha256": "7839ba014e548aa68db6019a8e2eaf36266cac076e4b4c33aa9af7d162e3a71a",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_malformed_notify_socket_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 69,
+      "sha256": "0e5462e50a5afb230052f6d9b2c4edc8b43a60c7f0d7d27a50abbe24e1065f06",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_client_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 15,
+      "sha256": "e0aaade3a5be857ec911cbe6b3d89ebf83929b736d92f93e8b8a0087d9b2564b",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_protocol_self_tests"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 12,
+      "sha256": "7239fac9e81c7348887f4bbd0b5936ff0d8d4d6e27aab970b4ace859b2e514d3",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "close_spop_self_test_child_metadata"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 11,
+      "sha256": "20a068159083b359d13d44172464545c31f821f6273f40aa0aeba0744a9a042d",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_spop_self_test_child"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 44,
+      "sha256": "4eb471a7f1380fee9349a43aa0a3bfc806f959f1e1715f79a648c5e1baeb38e9",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "prepare_spop_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 39,
+      "sha256": "9d947869717a33e1f7f758f7117a5afb885688183fca020af7bcd04d9f1467e9",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "start_spop_self_test_server"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 27,
+      "sha256": "c208b6c0bbd0b60a42acf824b0a568ebdbe067a94734e75c7a53f01684b7462c",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "verify_spop_self_test_server"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 43,
+      "sha256": "63ecee811dfb0d27ba2efc9a910c85d088eba7c4959178950b52eb950cfb9bc2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_self_test"
+    },
+    {
+      "automatic_case": false,
+      "availability_only": true,
+      "category": "function",
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "lines": 28,
+      "sha256": "b0fe4a881442b18b775f85146a5f65eb22112283de4b5dca3781f28fd14dd2c2",
+      "source": "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+      "symbol": "run_runtime_self_test_command"
     }
   ],
   "native_extraction_manifest_revision": "c5993ed9a7b59fc0bd58f105595ec79f596c88d6",
-  "native_preserved_function_count": 5,
-  "native_preserved_function_lines": 172,
+  "native_preserved_function_count": 69,
+  "native_preserved_function_lines": 2011,
   "native_sources": [
+    {
+      "framework_path": "connector_native_tests/connectors/envoy/src/envoy_bridge.inc",
+      "source": "framework/connector_native_tests/connectors/envoy/src/envoy_bridge.inc",
+      "source_sha256": "6235d5bfdedce841e90bde0ba40cd4358a8cbebbb60327561317f213861c2a80"
+    },
     {
       "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
       "source": "framework/connector_native_tests/connectors/haproxy/src/haproxy_modsecurity_binding.inc",
       "source_sha256": "5ab049d4f94494a5077b46c884c013fab144daad9023079ebea84524fa3318b6"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spoa_agent_starter.inc",
+      "source": "framework/connector_native_tests/connectors/haproxy/src/haproxy_spoa_agent_starter.inc",
+      "source_sha256": "c98ec1765f4c4c116dc3a8ede11525333213575a22d6ec876e2c9a51869e4a0c"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "source": "framework/connector_native_tests/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.inc",
+      "source_sha256": "3d30953caff4ab8444aa4983823d5b27f241dd37116ffcb6fef8829c385bd1a3"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
+      "source": "framework/connector_native_tests/connectors/lighttpd/src/lighttpd_bridge.inc",
+      "source_sha256": "5716d37d3acec7b41a2d626949f202ba908a8f26c70f7510864bf33c9c4edcb7"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_decision_service.inc",
+      "source": "framework/connector_native_tests/connectors/traefik/src/traefik_decision_service.inc",
+      "source_sha256": "d5225e9dbbf0dbcf63815f94b89128963d42dabcbe3a81841b5d26e5c5c13703"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
+      "source": "framework/connector_native_tests/connectors/traefik/src/traefik_engine_protocol_helpers.inc",
+      "source_sha256": "74df5bb164ffea57d6350388e9f000cdd77b4a98ecfa19377646d50469440617"
+    },
+    {
+      "framework_path": "connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "source": "framework/connector_native_tests/connectors/traefik/src/traefik_engine_service.inc",
+      "source_sha256": "16c9d92348507f764bd4fb8f5822202732faf4921bf9f1c8c413c09cbd0e226f"
     },
     {
       "framework_path": "connector_suite/adapters/apache/harness/apache_h2_observer.c",
@@ -704,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9800,
+  "on_demand_definition_count": 9786,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1224,10 +1902,11 @@
       "source_sha256": "ae4ba6fc46abaf70501227075b9b5cf55511c0b72b71f667dfc2b0979b30172b"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestI10IncompleteResponseEOFIsTerminal"
+      ],
       "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/processor/technical_error_test.go",
       "on_demand_definitions": [
-        "TestI10IncompleteResponseEOFIsTerminal",
         "TestI10FinishFailurePropagatesAfterResponseEOS"
       ],
       "source": "connectors/envoy/ext_proc/internal/processor/technical_error_test.go",
@@ -1244,7 +1923,9 @@
       "source_sha256": "de350e573b0d62f5ea31a76a318226217092f69ac653505d87d6376a14621e7f"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestReplayResultIsNotAccepted"
+      ],
       "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/responseobserver/protocol_test.go",
       "on_demand_definitions": [
         "TestValidHandleRejectsCallerIdentifiers",
@@ -1268,7 +1949,6 @@
         "TestClientRejectsOversizedBody",
         "TestServiceSplitsStreamedResponseBodyBeforeMRC1Limit",
         "TestServiceRejectsAccountingOverflowBeforeForwardingAPrefix",
-        "TestReplayResultIsNotAccepted",
         "TestParseResultRejectsInvalidCanonicalCombinations",
         "TestParseResultRejectsRedirectHeaderControlCharacters",
         "TestParseResultAcceptsCanonicalStatuslessSuccess",
@@ -1678,7 +2358,9 @@
       "source_sha256": "9c4d7dde9a8ceb8277d74715dc840d45f23be81e625ffdf69b7ff8f11ff7ee07"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_allow_exercises_p1_to_p4_before_client_commit"
+      ],
       "framework_path": "connector_suite/adapters/lighttpd/tests/test_stock_sidecar_contract.py",
       "on_demand_definitions": [
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLauncherContractTest.test_launcher_has_closed_profile_and_executable_contract",
@@ -1729,7 +2411,6 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_non_allow_receipt_is_bounded_and_separate_from_host_action",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_safe_p4_receipt_keeps_engine_and_host_outcomes_separate",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_runtime_identity_smoke_accepts_the_canonical_profile",
-        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_allow_exercises_p1_to_p4_before_client_commit",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_loopback_endpoint_metadata_reaches_common_runtime",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_p1_p2_p3_blocks_are_precommit_and_p4_uses_late_policy",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_request_marker_after_former_cap_reaches_native_p2_without_upstream",
@@ -1807,7 +2488,9 @@
       "source_sha256": "1edd0f0fa8ff617346bd04a638f79ad20edb1e4cc4ff9e63325b357981e2b6b5"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestResponseWriterSuppressesRejectedResponseChunk"
+      ],
       "framework_path": "connector_suite/adapters/traefik/composite_middleware/middleware_test.go",
       "on_demand_definitions": [
         "TestMiddlewareReplacesClientLeaseAndCompletesPrivateLifecycle",
@@ -1818,7 +2501,6 @@
         "TestReservationPayloadRejectsMissingOrInvalidLocalAddress",
         "TestReservationPayloadAllowsEmptyOrdinaryHeaderValue",
         "TestResponseWriterRecordsDownstreamWriteFailures",
-        "TestResponseWriterSuppressesRejectedResponseChunk",
         "TestResponseWriterForwardsAllowedResponseChunkAtSameBoundary",
         "TestResponseWriterForwardsPostCommitLogOnlyResponseChunk",
         "TestResponseWriterFailsClosedForHijackAndUnwrap",
@@ -1932,7 +2614,11 @@
       "source_sha256": "bcae6174d699dfac90247487cb9c4946be6c4c1156af12fc47f7ef644f681c68"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestUDSEngineCancellationClosesBlockedConnection",
+        "TestUDSEngineInvalidOrIncompleteResultDiscardsConnection",
+        "TestUDSEngineCancellationAllowsFollowUpTransaction"
+      ],
       "framework_path": "connector_suite/adapters/traefik/native_middleware/engine_uds_test.go",
       "on_demand_definitions": [
         "TestWriteUDSConnectionFrameUsesDuplexConnection",
@@ -1941,11 +2627,8 @@
         "TestUDSBuildersRejectInvalidHeaderSerialization",
         "TestUDSEngineUsesOneSessionForFullLifecycle",
         "TestUDSIncompleteResponseClosesWithoutFinish",
-        "TestUDSEngineCancellationClosesBlockedConnection",
         "TestUDSEngineTimeoutClosesBlockedConnection",
         "TestUDSEngineCancellationClosesBlockedWriteConnection",
-        "TestUDSEngineInvalidOrIncompleteResultDiscardsConnection",
-        "TestUDSEngineCancellationAllowsFollowUpTransaction",
         "TestUDSEngineCloseWithCanceledContextDiscardsConnectionWithoutPanic",
         "TestUDSEngineAcknowledgesP1AndP2HostDenies",
         "TestUDSEngineDoesNotAcknowledgeAnUnconfirmedHostWrite",
@@ -2075,7 +2758,10 @@
       "source_sha256": "3757179bf4bda715d977bec0923c528cc2d2f2f2c73f459eda969a99728d57e6"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestMiddlewareCancellationAfterClaimSendsBoundedCancel",
+        "TestSessionExchangeJoinsCanceledDeadlineWriter"
+      ],
       "framework_path": "connector_suite/adapters/traefik/response_observer/observer_test.go",
       "on_demand_definitions": [
         "TestReadResultRejectsInvalidCanonicalFields",
@@ -2097,8 +2783,6 @@
         "TestMiddlewareConsumesImplicitWriteAfterPrecommitBlock",
         "TestMiddlewareDefersP3UntilTheFinalResponse",
         "TestMiddlewareRejectsProtocolSwitchBeforeCommit",
-        "TestMiddlewareCancellationAfterClaimSendsBoundedCancel",
-        "TestSessionExchangeJoinsCanceledDeadlineWriter",
         "TestMiddlewareUsesClientCancelForDownstreamWriteFailure",
         "TestMiddlewareSendsBoundedResponseBodyChunks",
         "TestMiddlewareStopsBodyOnCanonicalResultFailure",
@@ -2116,11 +2800,12 @@
       "source_sha256": "93b7a5f691d2f2cadc3b17fb9c734a23e7fba9e95190348b1479d00b6986a351"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "TestProvenanceOuterAllowUsesPrivateHandleForCanonicalLifecycle"
+      ],
       "framework_path": "connector_suite/adapters/traefik/response_observer/provenance_test.go",
       "on_demand_definitions": [
         "TestProvenanceTerminalReplyRequiresPrivateStatusAndStripsForgedCapability",
-        "TestProvenanceOuterAllowUsesPrivateHandleForCanonicalLifecycle",
         "TestProvenanceFakeTransportConfirmationPrecedesSlowBackend",
         "TestProvenanceBeforeHeaderExitClaimsOnlyForTypedCleanup",
         "TestProvenanceCleanupClaimFailureIsPhysicallyLoggedAndFailsClosed",
@@ -4606,7 +5291,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_example_file_mapping_is_complete_and_stable",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_descriptions_follow_each_parent_without_shared_state",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected",
-        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_haproxy_native_htx_inventory_is_closed",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_haproxy_spop_limits_match_runtime_contract",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_generator_preserves_disabled_remote_and_secure_nginx_file_contracts",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_german_translation_literal_keys_are_unique",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_response_companion_keys_are_accepted_together_or_not_at_all",
@@ -4620,7 +5305,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projected_bytes_keep_exact_structural_and_other_output_checks"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "da7afdb5af5be0a4a5b5a48d270b29c5e7e4399fae3608a2467dc98c3b1e40d8"
+      "source_sha256": "a2a8238f35c517c46d1b891d320b7b57e0c075cefe64e8428c6e5ceea57b3ba5"
     },
     {
       "contains_selected_definitions": [],
@@ -6060,7 +6745,9 @@
       "source_sha256": "5488f2cefd2c13d8517d0f323819ab9c3c97cfc20d3f417cca0a65109220832b"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_and_forwarded_capture_do_not_double_join_or_double_free"
+      ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_haproxy_i12_route_observe.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.BackendDecodingTests.test_physical_count_requires_complete_log_and_positive_zero_control",
@@ -6069,7 +6756,6 @@
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.BackendDecodingTests.test_request_boundary_length_and_header_corruption_are_rejected",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.BackendDecodingTests.test_complete_body_and_original_companion_rows_remain_supported",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_stored_schema_partial_facts_preserve_all_35_fields_and_pending_outcomes",
-        "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_original_and_forwarded_capture_do_not_double_join_or_double_free",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_missing_native_file_cannot_borrow_other_clients",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_corrupt_frames_and_native_rows_stay_unknown",
         "modsecurity_connector_tests.test_haproxy_i12_route_observe.RouteObservationTests.test_cross_client_uuid_and_ambiguous_scope_are_not_associated",
@@ -12678,18 +13364,19 @@
       "source_sha256": "11a47c89682b83135594c28645d1a2a5b5d9b9c8022f6060dca03c83dd3ec4da"
     },
     {
-      "contains_selected_definitions": [],
+      "contains_selected_definitions": [
+        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_partial_query_wait_does_not_block_an_independent_claim",
+        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_expiry_reaps_slots_without_a_spare_descriptor",
+        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_foreign_uid_and_gid_are_rejected_even_if_test_path_is_opened"
+      ],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_traefik_trusted_provenance.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_atomic_claim_copy_terminal_attestation_and_single_use",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_allow_handle_is_privately_attested_after_one_time_claim",
-        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_partial_query_wait_does_not_block_an_independent_claim",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_forged_missing_duplicate_and_closed_bindings_fail",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_confirmation_callback_failure_closes_without_releasing_handle",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_expired_binding_fails",
-        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_expiry_reaps_slots_without_a_spare_descriptor",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_fixed_capacity_rejects_overflow_without_evicting_neighbor",
-        "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_foreign_uid_and_gid_are_rejected_even_if_test_path_is_opened",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_malformed_version_length_reuse_and_duplicate_frames_fail_closed",
         "modsecurity_connector_tests.test_traefik_trusted_provenance.TraefikTrustedProvenanceTests.test_stop_removes_only_task_owned_socket"
       ],
@@ -13413,12 +14100,12 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendments_retain_exact_immutable_migration_anchors",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_exports_staged_lighttpd_paths",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_no_crs_build_step_keeps_other_connectors_unchanged",
-        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_source_rejects_removed_apache_diagnostics",
+        "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amended_source_cannot_return_to_baseline_without_diagnostics",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_amendment_cannot_broaden_paths_or_change_security_boundaries",
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "b138307eb0514954d28278ba9ffcf51dcace57fa054ebc25da1752ccaa44c6a4"
+      "source_sha256": "71a1eadd074d4a1b1fb01b7a194e1ff0b23ea7187a10dd2ca72f7f72864b772c"
     },
     {
       "contains_selected_definitions": [],

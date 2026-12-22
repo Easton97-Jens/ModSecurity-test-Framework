@@ -14,11 +14,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
+CONNECTORS = ("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd")
 IDENTITIES = {
     "apache": ("native-httpd-module", "native-httpd-module", "full-lifecycle-apache"),
     "nginx": ("native-nginx-http-module", "native-nginx-http-module", "full-lifecycle-nginx"),
     "haproxy": ("native-htx-filter", "native-htx-filter", "full-lifecycle-haproxy-htx"),
+    "envoy": ("ext_proc", "ext_proc", "full-lifecycle-envoy-ext-proc"),
+    "traefik": ("native-middleware", "native-traefik-middleware", "full-lifecycle-traefik-native"),
     "lighttpd": ("patched-native", "patched-native-lighttpd", "full-lifecycle-lighttpd-patched"),
 }
 CORE_CASES = {
@@ -468,9 +470,9 @@ def main() -> int:
         errors.extend(check_connector(run_dir, connector))
     if errors:
         for error in errors:
-            print(f"four-native-core-completion: FAIL: {error}")
+            print(f"six-connector-core-completion: FAIL: {error}")
         return 1
-    print("four-native-core-completion: PASS (four native HTTP/1.1 P1-P4 core paths)")
+    print("six-connector-core-completion: PASS (six real HTTP/1.1 P1-P4 core paths)")
     return 0
 
 

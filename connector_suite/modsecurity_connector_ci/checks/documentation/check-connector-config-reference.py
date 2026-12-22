@@ -145,7 +145,9 @@ PROFILE_REQUIREMENTS = {
     "apache": ("off/httpd.conf", "safe/httpd.conf", PROFILE_README, "detection-only/httpd.conf", "disabled/httpd.conf", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
     "nginx": ("off/nginx.conf", "safe/nginx.conf", "strict/nginx.conf", "detection-only/nginx.conf", "disabled/nginx.conf", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
     "haproxy": ("off/haproxy-htx.cfg", "safe/haproxy-htx.cfg", PROFILE_README, "detection-only/haproxy-htx.cfg", "disabled/haproxy-htx.cfg", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
-    "lighttpd": ("patched/all/lighttpd.conf", "patched/all/msconnector-runtime.conf", "patched/off/lighttpd.conf", "patched/off/msconnector-runtime.conf", "patched/safe/lighttpd.conf", "patched/safe/msconnector-runtime.conf", "patched/strict/lighttpd.conf", "patched/strict/msconnector-runtime.conf", PROFILE_README, DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
+    "envoy": ("off/envoy-ext-proc-streaming.yaml.in", "off/envoy-ext-proc-service.json", "off/msconnector-runtime.conf", "safe/envoy-ext-proc-streaming.yaml.in", "safe/envoy-ext-proc-service.json", PROFILE_README, "detection-only/msconnector-runtime.conf", "disabled/msconnector-runtime.conf", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
+    "traefik": ("off/traefik-static.yaml", "off/traefik-dynamic.yaml", "off/traefik-engine-service.conf", "safe/traefik-dynamic.yaml", "safe/traefik-engine-service.conf", PROFILE_README, "detection-only/traefik-engine-service.conf", "disabled/traefik-engine-service.conf", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
+    "lighttpd": ("off/lighttpd.conf", "off/msconnector-runtime.conf", "safe/lighttpd-http1-identity.conf", "safe/msconnector-runtime.conf", PROFILE_README, "detection-only/msconnector-runtime.conf", "disabled/lighttpd.conf", DETECTION_ONLY_RULES, ENGINE_OFF_RULES),
 }
 
 
@@ -186,7 +188,7 @@ def profile_rule_errors(root: Path) -> list[str]:
 
 def profile_readme_errors(root: Path) -> list[str]:
     errors: list[str] = []
-    for connector in ("apache", "nginx"):
+    for connector in PROFILE_REQUIREMENTS:
         strict_reference = root / "examples" / connector / PROFILE_README
         if strict_reference.is_file() and 'id="strict-profile-boundary"' not in strict_reference.read_text(encoding="utf-8"):
             errors.append(f"{strict_reference.relative_to(root)}: missing consolidated strict-profile-boundary")
