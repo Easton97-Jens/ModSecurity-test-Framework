@@ -46,6 +46,8 @@ Three additional active-pin regressions for mismatched values, embedded duplicat
 
 Native validation, provenance, payload redaction, worker/path authority, mandatory receipts, test limits, compiler warnings and CI gates remain enforced. The immutable action lock is preserved byte for byte. Retirement accepts absence only for the two exact registered retired sources and rejects files or symlinks reintroduced at those paths.
 
+The two existing historical record links to the removed Traefik guide now point to their unchanged originals at commit 412e200b. Historical claims and test counts are unchanged; no additional report is created.
+
 ## Documentation and runtime evidence
 
 Paired current guides describe the native routes and remove retired invocation instructions. External run c-only-latest-lib.gKIPdB contains the source/SDK/build/runtime evidence. Product compatibility used official libModSecurity 3e7c72a5da28805b9b39b1f08da86eebe4b48aa1 (3.0.19) and pinned Framework 412e200b harnesses: Apache 2.4.66 and NGINX 1.31.11 Allow/P1/P2; HAProxy 3.2.28 HTX compact P1-P4/Safe; patched lighttpd 1.4.85 standalone P1 Allow/Block. Dynamic library resolution was verified for each.

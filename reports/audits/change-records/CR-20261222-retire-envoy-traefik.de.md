@@ -46,6 +46,8 @@ Drei zusätzliche Active-Pin-Regressionen für abweichende Werte, eingebettete D
 
 Native Validierung, Provenienz, Payload-Redaktion, Worker-/Pfad-Authority, Pflichtbelege, Testgrenzen, Compilerwarnungen und CI-Gates bleiben wirksam. Der unveränderliche Action-Lock bleibt bytegleich erhalten. Nur die beiden exakt registrierten entfernten Quellen dürfen fehlen; wiedereingeführte Dateien oder Symlinks werden zurückgewiesen.
 
+Die zwei bestehenden historischen Record-Links auf die entfernte Traefik-Anleitung zeigen jetzt auf deren unveränderte Originale im Commit 412e200b. Historische Aussagen und Testzahlen bleiben unverändert; es wird kein zusätzlicher Bericht angelegt.
+
 ## Dokumentation und Runtime-Evidenz
 
 Aktuelle gepaarte Anleitungen beschreiben native Pfade und entfernen alte Aufrufe. Der externe Lauf c-only-latest-lib.gKIPdB enthält Quell-/SDK-/Build-/Runtime-Nachweise. Die Produktprüfung verwendete die offizielle libModSecurity-Revision 3e7c72a5da28805b9b39b1f08da86eebe4b48aa1 (3.0.19) und gepinnte Framework 412e200b-Harnesse: Apache 2.4.66 und NGINX 1.31.11 Allow/P1/P2; HAProxy 3.2.28 HTX kompakt P1-P4/Safe; gepatchtes lighttpd 1.4.85 eigenständig P1 Allow/Block. Die tatsächliche dynamische Bibliotheksauflösung wurde jeweils geprüft.
