@@ -17,10 +17,9 @@ from modsecurity_test_framework.connector_context import (
     framework_revision,
 )
 from modsecurity_connector_ci.lib import active_test_inventory as active
+from modsecurity_test_framework.rust_workspace import Workspace, WorkspaceError, discover
 
 
-MANIFEST = Path("rust/Cargo.toml")
-LOCKFILE = Path("rust/Cargo.lock")
 EXECUTION_ID = "rust.workspace"
 CASE_ID = "rust.workspace.cargo-tests"
 TIMEOUT_SECONDS = 600
@@ -124,7 +123,8 @@ def _connector_dirty(context: ConnectorContext) -> bool:
 
 
 def _receipt(context: ConnectorContext, run_directory: Path, target: Path,
-             manifest_digest: str, lock_digest: str, dirty: bool) -> dict[str, Any]:
+             workspace: Workspace, manifest_digest: str, lock_digest: str,
+             dirty: bool) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "execution_id": EXECUTION_ID,
@@ -135,7 +135,7 @@ def _receipt(context: ConnectorContext, run_directory: Path, target: Path,
         "framework_revision": framework_revision(),
         "profile": context.profile,
         "output_directory": str(run_directory),
-        "manifest": MANIFEST.as_posix(),
+        "manifest": workspace.manifest.relative_to(context.connector).as_posix(),
         "manifest_sha256": manifest_digest,
         "lockfile_sha256": lock_digest,
         "cargo_target_dir": str(target),
@@ -149,11 +149,8 @@ def _receipt(context: ConnectorContext, run_directory: Path, target: Path,
 def main() -> int:
     try:
         context = ConnectorContext.from_environment()
-        manifest = context.connector / MANIFEST
-        lockfile = context.connector / LOCKFILE
-        for label, path in (("manifest", manifest), ("lockfile", lockfile)):
-            if path.is_symlink() or not path.is_file():
-                raise RustInvocationError(f"Connector Rust workspace {label} is missing or not a regular file")
+        workspace = discover(context.connector)
+        manifest, lockfile = workspace.manifest, workspace.lockfile
         output_root = active.validate_output_root(context.connector, context.output)
         target = _cargo_target_dir(context)
         run_directory = Path(tempfile.mkdtemp(prefix="rust-test-", dir=output_root))
@@ -162,6 +159,7 @@ def main() -> int:
             context,
             run_directory,
             target,
+            workspace,
             hashlib.sha256(manifest.read_bytes()).hexdigest(),
             hashlib.sha256(lockfile.read_bytes()).hexdigest(),
             _connector_dirty(context),
@@ -208,7 +206,7 @@ def main() -> int:
         _write_json(run_directory / "summary.json", receipt)
         print(json.dumps(receipt, indent=2, sort_keys=True))
         return returncode if returncode else (0 if status == "passed" else 2)
-    except (ContextError, active.InventoryError, RustInvocationError, OSError,
+    except (ContextError, active.InventoryError, RustInvocationError, WorkspaceError, OSError,
             subprocess.SubprocessError) as error:
         print(f"RUST_TEST_REJECTED: {error}", file=sys.stderr)
         return 2

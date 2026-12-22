@@ -143,7 +143,9 @@ und ihre Voraussetzungen.
 
 Der Rust-Workspace besitzt mit `make rust-test` einen eigenen Testlauf außerhalb der 100-Fälle-Auswahl. Er verlangt das exakte `CONNECTOR_ROOT` und `CONNECTOR_REVISION`, `CONNECTOR_TEST_PROFILE=rust-workspace`, ein vorhandenes externes `CONNECTOR_TEST_OUTPUT_ROOT`, den Framework-eigenen `PYTHON`-Interpreter und einen externen `BUILD_ROOT`.
 
-Der Runner führt `cargo test --workspace --locked --message-format=json` mit `rust/Cargo.toml` und `rust/Cargo.lock` aus. `cargo.log` und `summary.json` liegen in einem eindeutigen `rust-test-*`-Ausgabeverzeichnis. Der Beleg bindet die exakten Parent- und Framework-HEADs, Manifest-/Lock-Prüfsummen, den Dirty-Status des Worktrees und jedes beobachtete Cargo-Testergebnis. Er erweitert nicht das Standardinventar und ist kein Nachweis für Host-Runtime-Verhalten.
+Der Runner wählt `Cargo.toml` und `Cargo.lock` an der Wurzel oder das bisherige Paar unter `rust/`, sofern beide Root-Marker fehlen. Ein vorhandenes ungültiges Root-Paar wird ohne Fallback abgewiesen. Workspace-Dateien müssen reguläre Dateien sein; das Manifest muss innerhalb der Eingabegrenze von 1 MiB eine `[workspace]`-Tabelle enthalten. Die Connector-Erkennung verlangt zusätzlich die Rust-Verzeichnisse für Core, FFI und Connectoren. Exakte Git-Root- und Revisionsprüfungen bleiben verpflichtend.
+
+Dies ist eine Zwischenimplementierung. Der Runner ruft weiterhin `cargo test --workspace --locked --message-format=json` auf und schreibt `cargo.log` und `summary.json` in ein eindeutiges Verzeichnis `rust-test-*`. Cargo-JSON beschreibt die Kompilierung; Stable und Rust 1.90 liefern die vom bisherigen Receipt-Parser erwarteten Testereignisse nicht. Ein erfolgreicher echter Testlauf scheitert deshalb derzeit an der Receipt-Prüfung. Ein unterstützter strukturierter Testadapter einschließlich Doctest-Ergebnissen bleibt erforderlich. Die 12 fokussierten Layout-/Adaptertests bestanden unter Python 3.15.2; synthetische Parser-Fixtures belegen keine vollständige Runner-Unterstützung. Dieser Testlauf verändert nicht das Standardinventar und belegt keine Host-Runtime-Unterstützung.
 
 ### Triage der Abruf-Tests
 

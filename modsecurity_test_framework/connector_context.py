@@ -16,6 +16,8 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
+from modsecurity_test_framework.rust_workspace import is_connector_workspace
+
 
 class ContextError(ValueError):
     """An explicit test invocation has invalid source provenance or locations."""
@@ -57,7 +59,8 @@ def _checkout(value: str, expected_revision: str) -> Path:
         raise ContextError(
             "CONNECTOR_ROOT or CONNECTOR_REVISION does not match the checkout"
         )
-    if not (root / "connectors").is_dir() or not (root / "common" / "include").is_dir():
+    legacy_c = (root / "connectors").is_dir() and (root / "common" / "include").is_dir()
+    if not legacy_c and not is_connector_workspace(root):
         raise ContextError("CONNECTOR_ROOT is not a connector product checkout")
     return root
 

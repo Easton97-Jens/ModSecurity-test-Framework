@@ -135,7 +135,9 @@ require their own current scope and prerequisites.
 
 The Rust workspace has a dedicated `make rust-test` lane, separate from the 100-case catalog. Provide the exact `CONNECTOR_ROOT` and `CONNECTOR_REVISION`, `CONNECTOR_TEST_PROFILE=rust-workspace`, an existing external `CONNECTOR_TEST_OUTPUT_ROOT`, the Framework-owned `PYTHON`, and an external `BUILD_ROOT`.
 
-The runner executes `cargo test --workspace --locked --message-format=json` against `rust/Cargo.toml` and `rust/Cargo.lock`. It writes `cargo.log` and `summary.json` in a unique `rust-test-*` output directory. The receipt binds the exact Connector and Framework HEADs, manifest/lock digests, dirty-worktree state, and each observed Cargo test outcome. It does not add cases to the standard inventory or imply host-runtime evidence.
+The runner selects root `Cargo.toml` and `Cargo.lock`, or the legacy pair under `rust/` when neither root marker exists. A present invalid root pair is rejected without fallback. Workspace files must be regular files, and the manifest must contain a `[workspace]` table within the 1 MiB input bound. Connector recognition also requires the Rust Core, FFI and connector directories. Exact Git root and revision checks remain mandatory.
+
+This is an interim implementation. The runner still invokes `cargo test --workspace --locked --message-format=json`, writing `cargo.log` and `summary.json` under a unique `rust-test-*` directory. Cargo JSON describes compilation; Stable and Rust 1.90 do not emit the test events expected by the existing receipt parser. Therefore a successful real test run currently fails receipt validation. A supported structured test adapter, including doctest results, remains required. The 12 focused layout/adapter tests passed under Python 3.15.2; synthetic parser fixtures do not establish end-to-end runner support. This lane does not change the standard inventory or prove host-runtime support.
 
 ### On-demand triage
 
