@@ -37,6 +37,8 @@ external parent. The runner allocates its own private child there.
 `--argument=--self-test-crs --argument=/absolute/crs-preamble.conf`.
 Complex targets require a compatible native ModSecurity SDK/library; explicit
 `--modsecurity-include` and `--modsecurity-lib` select existing installations.
+The library directory must contain `libmodsecurity.so` with `libmodsecurity.so.3`,
+or `libmodsecurity.a`; otherwise the run is rejected.
 
 The Framework creates a private external translation unit that includes the
 explicit product source and Framework-owned definitions. This preserves access
