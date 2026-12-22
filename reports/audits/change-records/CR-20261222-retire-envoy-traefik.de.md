@@ -42,6 +42,8 @@ Die vollständige Framework-CI-Security-Testsammlung bestand mit 468 Tests. Weit
 
 Drei zusätzliche Active-Pin-Regressionen für abweichende Werte, eingebettete Duplikate und Snapshot-Reentry bestanden mit dem beibehaltenen lighttpd-Pin; sämtliche Ablehnungsassertionen bleiben erhalten.
 
+Die Sonar-Prüfung des aktuellen Heads fand eine leere Bedingung für entfernte Connectoren und zu starke Verschachtelung in der Action-Quellvalidierung. Der generische YAML-Metadatenpfad ist jetzt direkt; ein eigener Helfer erhält sämtliche Ablehnungen für entfernte Quellinhalte, unveränderliche Hashes, Dateien und Symlink-Vorfahren. Drei überflüssige pass-Anweisungen wurden entfernt. Die nativen Runner-Tests erhalten Log-Eingrenzung, Aufzeichnung des tatsächlichen Targets und Protokollprofil-Ablehnung, ohne entfernte Startpfade zu verlangen. Der gemeinsame Regressionslauf schloss 110 Tests erfolgreich ab, davon drei bestehende Trust-Boundary-Skips. Das aktuelle Vertragsarchiv wurde über seine native API regeneriert; der Lintvergleich enthält keinen neuen Hinweis.
+
 ## Sicherheitsauswirkung
 
 Native Validierung, Provenienz, Payload-Redaktion, Worker-/Pfad-Authority, Pflichtbelege, Testgrenzen, Compilerwarnungen und CI-Gates bleiben wirksam. Der unveränderliche Action-Lock bleibt bytegleich erhalten. Nur die beiden exakt registrierten entfernten Quellen dürfen fehlen; wiedereingeführte Dateien oder Symlinks werden zurückgewiesen.

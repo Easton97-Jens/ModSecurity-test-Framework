@@ -42,6 +42,8 @@ The complete Framework CI-security discovery passed 468 tests. Ten additional TL
 
 Three additional active-pin regressions for mismatched values, embedded duplicates and snapshot re-entry passed using the retained lighttpd pin; every rejection assertion remains enforced.
 
+The current-head Sonar review found an empty retired-connector condition and excessive nesting in action-source validation. The generic YAML metadata path is now direct; a dedicated helper retains all retired-source content, immutable-hash, file and ancestor-symlink rejections. Three redundant pass statements were removed. The native runner tests retain log confinement, actual-target recording and protocol-profile rejection without requiring retired launch paths. The combined regression run completed 110 tests successfully with three existing trust-boundary skips. The current contract archive was regenerated through its native API; the lint delta introduces no diagnostic.
+
 ## Security impact
 
 Native validation, provenance, payload redaction, worker/path authority, mandatory receipts, test limits, compiler warnings and CI gates remain enforced. The immutable action lock is preserved byte for byte. Retirement accepts absence only for the two exact registered retired sources and rejects files or symlinks reintroduced at those paths.

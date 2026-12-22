@@ -2035,7 +2035,6 @@ def case_row_observations(
     runtime_records = row_runtime_records(
         row, decision_path, allowed_source_root, consumed_event_paths, connector
     )
-    pass
     observed_rule_ids = row_rule_ids(row, runtime_records)
     canonical_records = [sanitized_event(record) for record in runtime_records]
     fallback_events = audit_fallback_events(
@@ -2436,7 +2435,6 @@ def collector_cases_and_events(
         if any(path == native_root or native_root in path.parents
                for path in [*source_events, *consumed_event_paths]):
             raise ValueError('native bundle raw events cannot enter generic collection or scrubbing')
-    pass
     return (
         unique_case_observations(cases),
         events,

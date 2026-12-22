@@ -236,7 +236,6 @@ def effective_manifest(payload: Mapping[str, Any], profile: str) -> dict[str, An
 
     output = deepcopy(dict(payload))
     metadata = PROFILE_METADATA[connector]
-    pass
     output["host_name"] = metadata["host_name"]
     output["integration_mode"] = metadata["integration_mode"]
     output["full_lifecycle_profile"] = profile

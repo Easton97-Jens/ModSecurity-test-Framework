@@ -1490,15 +1490,6 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             'APACHE_RUNTIME_LOG_DIR="$HOST_RUNTIME_ROOT/apache-runtime"',
             'NGINX_HARNESS_WORK_ROOT="$NGINX_RUN_ROOT"',
             'HAPROXY_HTX_RUNTIME_ROOT="$STAGE_RUNTIME_ROOT"',
-            'ENVOY_EXT_PROC_RUNTIME_ROOT="$HOST_RUNTIME_ROOT"',
-            "TRAEFIK_RUNTIME_ROOT=$STAGE_BUILD_ROOT/traefik-runtime",
-            'TRAEFIK_NATIVE_RUNTIME_ROOT="$TRAEFIK_RUNTIME_ROOT"',
-            'TRAEFIK_FIRST_BYTE_EVIDENCE_ROOT="$CONNECTOR_RUN_ROOT"',
-            "TRAEFIK_ARTIFACT_STAGER=$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/stage-traefik-runtime-artifacts.py",
-            '--build-root "$STAGE_BUILD_ROOT"',
-            '--raw-root "$RAW_DIR"',
-            "source_result=$RAW_DIR/traefik-source/result.json",
-            "source_events=$RAW_DIR/traefik-source/events.jsonl",
             'LIGHTTPD_PATCHED_ROOT="$HOST_RUNTIME_ROOT/lighttpd-patched"',
             'LIGHTTPD_PATCHED_SMOKE_DIR="$LIGHTTPD_RUNTIME_ROOT"',
             'LIGHTTPD_STAGE_FIRST_BYTE_EVIDENCE=$LIGHTTPD_RUNTIME_ROOT/first-byte-evidence.json',
@@ -1514,6 +1505,8 @@ class CollectNoCrsSourceTest(unittest.TestCase):
         ):
             self.assertIn(assignment, source)
         self.assertNotIn("SOURCE_EVENT_SCRUB_LOG=$CONNECTOR_RUN_ROOT/", source)
+        for retired_runtime in ("ENVOY_EXT_PROC_RUNTIME_ROOT", "TRAEFIK_NATIVE_RUNTIME_ROOT"):
+            self.assertNotIn(retired_runtime, source)
 
     def test_canonical_runner_records_the_actual_selected_stage_target(self) -> None:
         source = (source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)).read_text(encoding="utf-8")
@@ -1521,7 +1514,8 @@ class CollectNoCrsSourceTest(unittest.TestCase):
         self.assertIn('no_crs_baseline) executed_target=no-crs-baseline-$connector ;;', source)
 
         self.assertIn(
-            'if [ "$connector" = lighttpd ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then',
+            'if [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then\n'
+            '    executed_target=$FULL_LIFECYCLE_EXECUTED_TARGET',
             source,
         )
 
@@ -1798,7 +1792,7 @@ class CollectNoCrsSourceTest(unittest.TestCase):
         self.assertIn('PYTHON="$(FRAMEWORK_PYTHON)"', transport_checker)
 
         completed = subprocess.run(
-            ["sh", str(source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)), "envoy", "no_crs_baseline"],
+            ["sh", str(source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)), "nginx", "no_crs_baseline"],
             cwd=ROOT,
             env={
                 **os.environ,

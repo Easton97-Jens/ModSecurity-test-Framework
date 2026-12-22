@@ -1459,19 +1459,15 @@ def _route_mapping_metadata(path: str) -> tuple[str, str]:
 
 
 def _yaml_option(connector: str, path: str, source_file: str, example_file: str, validation: str, example_value: str = "") -> dict[str, Any]:
-    detail: dict[str, str] | None = None
-    if connector in set() and detail is None:
-        raise ValueError(f"{connector} YAML path lacks source-backed metadata: {path}")
-    if detail is None:
-        detail = _yaml_detail(
-            "YAML field",
-            "explicit YAML value in the selected example",
-            "No connector default; the host API validates the explicit example value.",
-            "Selects host listener, routing, filter, service, or logging setup from the checked-in example.",
-            "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.",
-            "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.",
-            default_source="selected template and connector validation code where stated",
-        )
+    detail = _yaml_detail(
+        "YAML field",
+        "explicit YAML value in the selected example",
+        "No connector default; the host API validates the explicit example value.",
+        "Selects host listener, routing, filter, service, or logging setup from the checked-in example.",
+        "Keep listener, upstream, and administrative endpoints private unless an explicit deployment design authorizes exposure.",
+        "See runtime effect; ext_proc processing_mode and native middleware fields determine lifecycle visibility.",
+        default_source="selected template and connector validation code where stated",
+    )
     source_symbol = f"YAML path {path}"
     return _option(
         connector, path, "host_connector_yaml", source_file, source_symbol,

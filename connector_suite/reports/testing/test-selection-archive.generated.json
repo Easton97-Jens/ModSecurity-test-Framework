@@ -3017,7 +3017,7 @@
         "modsecurity_connector_tests.test_collect_no_crs_source.CollectNoCrsSourceTest.test_native_first_byte_log_stays_under_connector_run_root"
       ],
       "source": "tests/test_collect_no_crs_source.py",
-      "source_sha256": "11c35d453134242b09247cb3796ec1380bd29fe3f9c6e00487196012d49bc5ee"
+      "source_sha256": "299fd2b51eff346770b61f0faeee12d21e6e25f1a50788b6f55caf36e20e2817"
     },
     {
       "contains_selected_definitions": [],
@@ -12722,7 +12722,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_modsecurity_v3_git_ref_provenance.ModSecurityV3ProvenanceTests.test_approved_fake_checkout_is_a_legitimate_direct_guard_control"
       ],
       "source": "framework/tests/security_regression/test_modsecurity_v3_git_ref_provenance.py",
-      "source_sha256": "5cc3ada7a3a0f36a69af4d9a71e52d42b6b66492d001d4450d710c6f29d216de"
+      "source_sha256": "20d8db67081ea6a05116e737aad10deaeab7e66756f7840a96ac7ed9ce0acc58"
     },
     {
       "contains_selected_definitions": [],

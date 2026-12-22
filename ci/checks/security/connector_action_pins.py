@@ -156,6 +156,20 @@ def current_source_digest(lock, relative):
     return expected
 
 
+def _validate_retired_source(root: Path, relative: str, retirement, lock, text):
+    if text is not None:
+        raise ValueError("retired integration source has no current content")
+    if lock["sources"][relative] != retirement["baseline_sha256"]:
+        raise ValueError("retired integration baseline differs from immutable authority")
+    path = root
+    for part in Path(relative).parts:
+        path = path / part
+        if path.is_symlink():
+            raise ValueError("retired integration source was reintroduced through a symlink")
+    if path.exists():
+        raise ValueError("retired integration source was reintroduced")
+
+
 def validate_source(root: Path, relative: str, text: str | None = None):
     """Fail closed for unknown paths, changed trust boundaries or action pins."""
     try:
@@ -164,17 +178,7 @@ def validate_source(root: Path, relative: str, text: str | None = None):
             raise ValueError("source is outside the closed integration registry")
         retirement = REVIEWED_RETIRED_SOURCES.get(relative)
         if retirement is not None:
-            if text is not None:
-                raise ValueError("retired integration source has no current content")
-            if lock["sources"][relative] != retirement["baseline_sha256"]:
-                raise ValueError("retired integration baseline differs from immutable authority")
-            path = root
-            for part in Path(relative).parts:
-                path = path / part
-                if path.is_symlink():
-                    raise ValueError("retired integration source was reintroduced through a symlink")
-            if path.exists():
-                raise ValueError("retired integration source was reintroduced")
+            _validate_retired_source(root, relative, retirement, lock, text)
             return []
         body = _read(root, relative)
         if text is not None and body != text.encode():
