@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "d145fead45bbdf38d5b183e4c31694885c52b7488a8990964694a3ca7c420dcf",
+  "inventory_sha256": "43313d70fcc537c873e8dc321fc79ca704096cae4e5f004f336b62076acf20f1",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -704,7 +704,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 9799,
+  "on_demand_definition_count": 9800,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13398,7 +13398,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_component_sbom.ComponentSbomTests.test_cli_determinism_revisions_duplicates_dirty_state_and_no_overwrite"
       ],
       "source": "framework/tests/ci_security/test_component_sbom.py",
-      "source_sha256": "5de069d3007449515faa8443b30f7185faeb815ef4241cf0c600c0300856fd71"
+      "source_sha256": "7f46b9f93f888d7b584b68dccb0158e9d2d267a085903933a603f8fe278796c2"
     },
     {
       "contains_selected_definitions": [],
@@ -13675,6 +13675,7 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/ci_security/test_sync_canonical_workflow_pins.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_direct_invocation_needs_neither_cwd_nor_pythonpath",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_record_field_replacement_is_scoped_to_record",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_diagnostic_role_is_exact_and_separate_from_release_actions",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_native_lock_producer_emits_and_checks_diagnostic_role",
@@ -13691,7 +13692,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_write_rejects_symlinked_generated_output"
       ],
       "source": "framework/tests/ci_security/test_sync_canonical_workflow_pins.py",
-      "source_sha256": "2186d87d7d04025b6916e8a10069bb550cc9b9681059886730c07c861a7750c8"
+      "source_sha256": "10ac68ff0f84cd35befbda577d8530946b3e05069a13f57ceed1cb4157915e19"
     },
     {
       "contains_selected_definitions": [],

@@ -19,6 +19,10 @@ from typing import Any
 
 import yaml
 
+# Direct script invocation must import this checkout, independent of cwd,
+# PYTHONPATH, and the caller-selected pin data root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 
 ACTION_SUFFIXES = (
     "CHECKOUT",

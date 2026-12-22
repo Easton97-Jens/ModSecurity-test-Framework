@@ -49,14 +49,14 @@ releases, and commit identities are:
 | --- | --- | --- | --- | --- | --- |
 | `actions/checkout` | [actions/checkout](https://github.com/actions/checkout) | v7.0.1 | 3d3c42e5aac5ba805825da76410c181273ba90b1 | MIT | Checks out the Framework source for validation or maintenance. |
 | `actions/setup-python` | [actions/setup-python](https://github.com/actions/setup-python) | v7.1.0 | 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | MIT | Selects the exact `.python-version` interpreter for Framework CI and controlled maintenance validation. |
-| `actions/setup-node` | [actions/setup-node](https://github.com/actions/setup-node) | v7.1.0 | 949feb2413d6458794dcd2491c4babbbce0c15c1 | MIT | Selects the reviewed Node.js runtime for checksum-verified Pyright. |
+| `actions/setup-node` | [actions/setup-node](https://github.com/actions/setup-node) | v7.2.0 | 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce | MIT | Selects the reviewed Node.js runtime for checksum-verified Pyright. |
 | `actions/upload-artifact` | [actions/upload-artifact](https://github.com/actions/upload-artifact) | v7.0.2 | cf430e030ddbb5b0abf93d22962f4752f3646cd9 | MIT | Retains only bounded CI-security evidence. |
 | `actions/download-artifact` | [actions/download-artifact](https://github.com/actions/download-artifact) | v8.0.2 | 9000827ccba6bdab643e8b6fd33ac0654aef8333 | MIT | Retrieves one caller-bound canonical maintenance-plan artifact for same-run validation. |
 | `actions/github-script` | [actions/github-script](https://github.com/actions/github-script) | v9.0.0 | 3a2844b7e9c422d3c10d287c895573f7108da1b3 | MIT | Inspects constrained Draft PRs or performs artifact-retention cleanup. |
-| `actions/create-github-app-token` | [actions/create-github-app-token](https://github.com/actions/create-github-app-token) | v3.3.0 | 64ab729a6294000f5aa4a4bc0b73d1f32bc45510 | MIT | Mints the Common-version, CPython-version, or workflow-tool publisher's short-lived, repository-limited App token. |
-| `peter-evans/create-pull-request` | [peter-evans/create-pull-request](https://github.com/peter-evans/create-pull-request) | v8.1.2 | 15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 | MIT | Creates constrained Common-version or CPython-version Draft pull requests. |
-| `github/codeql-action` | [github/codeql-action](https://github.com/github/codeql-action) | v4.39.3 | 33d7b85da1a04171e211befe2c739303b9a4c066 | MIT | Performs the bounded CodeQL analysis and trusted SARIF upload. |
-| `actions/dependency-review-action` | [actions/dependency-review-action](https://github.com/actions/dependency-review-action) | v5.0.0 | a1d282b36b6f3519aa1f3fc636f609c47dddb294 | MIT | Reviews dependency-changing pull requests without remediation. |
+| `actions/create-github-app-token` | [actions/create-github-app-token](https://github.com/actions/create-github-app-token) | v3.5.0 | acaece7d8da19e4b5d04e168913c70a76932682e | MIT | Mints the Common-version, CPython-version, or workflow-tool publisher's short-lived, repository-limited App token. |
+| `peter-evans/create-pull-request` | [peter-evans/create-pull-request](https://github.com/peter-evans/create-pull-request) | v8.1.4 | 197560e40247a4a511e4a792e6dbcfbcabd37b03 | MIT | Creates constrained Common-version or CPython-version Draft pull requests. |
+| `github/codeql-action` | [github/codeql-action](https://github.com/github/codeql-action) | v4.39.7 | 536ab0cf61cdc964bbc218ac93b5274e7c297b2c | MIT | Performs the bounded CodeQL analysis and trusted SARIF upload. |
+| `actions/dependency-review-action` | [actions/dependency-review-action](https://github.com/actions/dependency-review-action) | v5.0.1 | bbc44d14a204704ccc493733616cd1e93a0321ec | MIT | Reviews dependency-changing pull requests without remediation. |
 
 The contract rejects tags, branches, shortened or uppercase SHAs, dynamic
 references, Docker references, malformed or block-scalar `uses:` values,

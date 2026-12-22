@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_test_framework.connector_context import connector_root as script_connector_root
 
 import argparse
 import hashlib
@@ -2757,7 +2757,7 @@ def refresh_bounded_smoke(connector_root: Path, framework_root: Path, build_root
 def main() -> int:
     args = refresh_arguments()
     if args.profile == "bounded-smoke":
-        fixed_root = connector_root()
+        fixed_root = script_connector_root()
         fixed_framework = fixed_root / FRAMEWORK_SUBMODULE_PATH
         provided_framework = Path(args.framework_root).absolute() if args.framework_root else fixed_framework
         if (Path(args.connector_root).absolute() != fixed_root or provided_framework != fixed_framework
@@ -2768,7 +2768,7 @@ def main() -> int:
         args.framework_root = str(fixed_framework)
     connector_root, framework_root, build_root, native_root, report_dir = refresh_roots(args)
     if args.profile == "bounded-smoke":
-        connector_root = connector_root()
+        connector_root = script_connector_root()
         framework_root = connector_root / FRAMEWORK_SUBMODULE_PATH
     if args.render_index_only:
         return render_index_only(connector_root)

@@ -19,9 +19,9 @@
       "fixture_id": "crs_sqli_anomaly_block",
       "profile": "five-connectors-with-crs-no-mrts",
       "provenance": {
-        "commit": "e03a4f6dabc7a30ebd8c52c97d28a154f590a48f",
+        "commit": "af4996c059bb1bdfc269f685b5c816d33027f242",
         "expected_rule_id": 942270,
-        "release_tag": "v4.30.0"
+        "release_tag": "v4.31.0"
       },
       "required_capabilities": [
         "intervention",
