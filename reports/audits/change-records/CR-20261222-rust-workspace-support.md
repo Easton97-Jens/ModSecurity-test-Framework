@@ -161,9 +161,10 @@ step; final current invocations are reconciled separately before delivery.
 
 Parent's complete gate including the new Apache package passed594 engine tests,
 two doctests and18 mock tests with strict build/fmt/docs/Clippy (257). Older native
-checkpoints do not qualify changed sources. Directory/Location merging,
-Worker/Event, TLS/H2 and full fault/limit/differential/load parity remain open;
-corresponding MPMs/policies are rejected today. Canonical host pins and Parent
+checkpoints do not qualify changed sources. At that initial checkpoint,
+Directory/Location merging and threaded MPMs were rejected. The scoped follow-up
+below adds Directory/Location evidence; Worker/Event, TLS/H2 and full
+fault/limit/differential/load parity remain open. Canonical host pins and Parent
 gitlinks are not silently replaced by the explicitly tested Apache SDK. No C
 finding report or additional report is introduced in this PR.
 
@@ -173,3 +174,25 @@ Apache268 passed28 HTTP/six rejection cases with131events/27cleanups, legacy
 IfModule identity and actual module/engine mappings. NGINX263 passed27 cases
 after the restored import.265 passed41 unique Framework cases. New archive
 definitions remain on demand; active inventory bytes remain unchanged.
+
+**Scoped Prefork follow-up**
+
+Framework's existing Apache lane now exercises Directory/Location inheritance,
+explicit Off/On, Off-vhost/On-directory, server-before-directory-before-location
+rule order, scoped P2/P4, sibling isolation, parallel scopes and reload. Private
+preflight also denies the scoped rule file; two separate private event outputs
+must match their scope and retain Common hashes and complete cleanup. A readable
+.htaccess fixture reaches the explicit native guard despite AllowOverrideList.
+Unsafe scoped event paths, remote rules, ID conflicts and threaded MPMs retain
+negative checks. Existing default selection and MRTS stay unchanged.
+
+Against the external Parent scoped candidate, actual run309 passed47 HTTP cases,
+eight configuration rejections,203 events and44 normal cleanups with real initial/
+reloaded workers, module/engine mappings and full teardown. Parent owns native
+implementation and separate delivery. Initial305 passed all46 HTTP cases but its
+new verifier assumed cleanup rows contained URI metadata;307 corrected that
+assumption and passed, preserving phase/decision scope and all integrity gates.
+Framework41 focused guards passed (306); complete final docs/catalog checks and
+exact-head CI are reconciled during this Framework delivery. No new report pair.
+
+Final scoped verification:41 focused guards passed (316), full Framework documentation passed (312), inventory and archive check modes passed unchanged (313/314). External Parent Stable gate310 and actual MSRV1.90 gate311 passed598 unique engine tests plus two doctests; full MSRV strict all-target Clippy315 passed. These checks do not qualify the remaining all-profile migration.

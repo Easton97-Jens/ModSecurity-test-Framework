@@ -151,6 +151,19 @@ class Lane(NativeLane):
             path.chmod(0o444)
         rules, events = self.directory / "rules.conf", self.directory / "events.jsonl"
         _private_file(rules, RULES)
+        directory_rules = self.directory / "directory-rules.conf"
+        _private_file(directory_rules, """SecRule REQUEST_HEADERS:X-Directory "@streq block" "id:992101,phase:1,deny,status:406"
+SecRule ARGS:marker "@streq directory-block" "id:992102,phase:2,deny,status:406"
+SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,status:406"
+""")
+        for name in ("allow", "p4", "location/allow", "disabled/allow", "disabled/re-enabled/allow", "htaccess/allow"):
+            path = docroot / "scoped" / name
+            path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            path.write_bytes(b"directory-phase-4\n" if name == "p4" else b"ordinary-response\n")
+            path.chmod(0o444)
+        htaccess = docroot / "scoped/htaccess/.htaccess"
+        htaccess.write_text("modsecurity off\n")
+        htaccess.chmod(0o444)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
@@ -194,8 +207,31 @@ TypesConfig {quote(prefix / 'conf/mime.types')}
 <Files p3>
     ForceType application/x-rust-p3
 </Files>
+ProxyPass /stream-location-strict http://127.0.0.1:{self.backend.server_port}/
 ProxyPass /stream http://127.0.0.1:{self.backend.server_port}/
 ProxyPass /echo http://127.0.0.1:{self.backend.server_port}/
+<Directory {quote(docroot / 'scoped')}>
+    modsecurity on
+    modsecurity_rules_file {quote(directory_rules)}
+    modsecurity_phase4_log {quote(self.directory / 'scoped-events.jsonl')}
+    modsecurity_engine_call_budget_ms 600000
+</Directory>
+<Directory {quote(docroot / 'scoped/disabled')}>
+    modsecurity off
+</Directory>
+<Location /scoped/disabled/re-enabled>
+    modsecurity on
+</Location>
+<Directory {quote(docroot / 'scoped/htaccess')}>
+    AllowOverride None
+    AllowOverrideList modsecurity
+</Directory>
+<Location /scoped/location>
+    modsecurity_rules 'SecRule REQUEST_HEADERS:X-Location "@streq block" "id:992201,phase:1,deny,status:409"'
+</Location>
+<Location /stream-location-strict>
+    modsecurity_phase4_mode strict
+</Location>
 <IfModule mod_security3.c>
 modsecurity on
 </IfModule>
@@ -220,8 +256,8 @@ modsecurity_event_run_id {self.directory.name}
 </VirtualHost>
 """
         _private_file(configuration, config)
-        self.inputs.update({p: rust_invoke._source_digest(p) for p in (configuration, rules, prefix / "conf/mime.types")})
-        preflight = [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight", "--execution-context-only", "--connector", "apache", "--profile", PROFILE, "--runtime-root", str(self.directory), "--output-dir", str(self.directory / "preflight"), "--worker-user", "nobody", "--worker-group", "nogroup", "--require-root-master", "--require-chown", "--worker-read", str(docroot / "allow"), "--worker-write", str(state), "--worker-deny", str(rules), "--worker-deny", str(configuration), "--port", str(port)]
+        self.inputs.update({p: rust_invoke._source_digest(p) for p in (configuration, rules, directory_rules, prefix / "conf/mime.types")})
+        preflight = [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight", "--execution-context-only", "--connector", "apache", "--profile", PROFILE, "--runtime-root", str(self.directory), "--output-dir", str(self.directory / "preflight"), "--worker-user", "nobody", "--worker-group", "nogroup", "--require-root-master", "--require-chown", "--worker-read", str(docroot / "allow"), "--worker-read", str(htaccess), "--worker-write", str(state), "--worker-deny", str(rules), "--worker-deny", str(directory_rules), "--worker-deny", str(configuration), "--port", str(port)]
         try:
             self.stage("preflight", preflight)
         except NativeLaneError:
@@ -239,10 +275,15 @@ modsecurity_event_run_id {self.directory.name}
             _private_file(rejected, baseline + "\n" + directive + "\n")
             self.inputs[rejected] = rust_invoke._source_digest(rejected)
             self.reject_configuration("reject-" + name, rejected, hint)
-        scoped = self.directory / "directory-policy.conf"
-        _private_file(scoped, config + f"\n<Directory {quote(docroot)}>\nmodsecurity on\n</Directory>\n")
-        self.inputs[scoped] = rust_invoke._source_digest(scoped)
-        self.reject_configuration("reject-directory-policy", scoped, "modsecurity")
+        for name, directive, hint, startup in (
+            ("directory-remote", f'<Directory {quote(docroot / "scoped")}>\nmodsecurity_rules_remote fixture-key https://rules.invalid/example\n</Directory>', "remote rule loading is disabled", False),
+            ("directory-conflicting-ids", '<Location /conflict>\nmodsecurity_transaction_id fixed\nmodsecurity_transaction_id_expr "%{REQUEST_URI}"\n</Location>', "duplicate or conflicting ModSecurity directive", False),
+            ("directory-unsafe-log", f'<Location /unsafe-log>\nmodsecurity_phase4_log {quote(state / "unsafe-events.jsonl")}\n</Location>', "Rust ModSecurity configuration or selected MPM rejected", True),
+        ):
+            rejected = self.directory / (name + ".conf")
+            _private_file(rejected, config + "\n" + directive + "\n")
+            self.inputs[rejected] = rust_invoke._source_digest(rejected)
+            self.reject_configuration("reject-" + name, rejected, hint, startup=startup)
         for mpm in ("worker", "event"):
             mpm_module = prefix / ("modules/mod_mpm_" + mpm + ".so")
             self.receipt["artifacts"]["apache_mpm_" + mpm] = _artifact(mpm_module)
@@ -293,6 +334,26 @@ modsecurity_event_run_id {self.directory.name}
         self.check("head", _request(port, method="HEAD"), body=b"")
         self.check("disabled-vhost", _request(port, headers={"Host": "disabled.example.test", "X-Rust-Phase": "1"}), body=b"ordinary-response\n")
         self.check("redirect", _request(port, headers={"X-Rust-Redirect": "yes"}), status=307, location="https://redirect.invalid/keep%2Fbytes")
+        self.check("directory-allow", _request(port, "/scoped/allow"), body=b"ordinary-response\n")
+        self.check("directory-p1-block", _request(port, "/scoped/allow", headers={"X-Directory": "block"}), status=406)
+        self.check("directory-global-first", _request(port, "/scoped/allow", headers={"X-Rust-Phase": "1", "X-Directory": "block"}), status=403)
+        self.check("directory-disabled", _request(port, "/scoped/disabled/allow", headers={"X-Rust-Phase": "1", "X-Directory": "block"}), body=b"ordinary-response\n")
+        self.check("htaccess-policy-rejected", _request(port, "/scoped/htaccess/allow"), status=500)
+        if "Rust Apache .htaccess policies are unsupported" not in (self.directory / "httpd-errors.log").read_text():
+            raise NativeLaneError("Apache .htaccess rejection did not reach the explicit native guard")
+        self.check("directory-reenabled", _request(port, "/scoped/disabled/re-enabled/allow", headers={"X-Directory": "block"}), status=406)
+        self.check("location-p1-block", _request(port, "/scoped/location/allow", headers={"X-Location": "block"}), status=409)
+        self.check("directory-before-location", _request(port, "/scoped/location/allow", headers={"X-Directory": "block", "X-Location": "block"}), status=406)
+        self.check("directory-p2-block", _request(port, "/scoped/allow", method="POST", body=b"marker=directory-block", headers={"Content-Type": "application/x-www-form-urlencoded"}), status=406)
+        self.check("directory-p4-safe", _request(port, "/scoped/p4"), body=b"directory-phase-4\n")
+        self.check("location-p4-strict", _request(port, "/stream-location-strict"), body=b"rust-phase-4\n", truncated=True)
+        self.check("disabled-vhost-directory-on", _request(port, "/scoped/allow", headers={"Host": "disabled.example.test", "X-Directory": "block"}), status=406)
+        self.check("directory-sibling", _request(port, headers={"X-Directory": "block"}), body=b"ordinary-response\n")
+        self.check("location-sibling", _request(port, "/scoped/allow", headers={"X-Location": "block"}), body=b"ordinary-response\n")
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            scoped_results = list(executor.map(lambda _: _request(port, "/scoped/location/allow"), range(4)))
+        for number, result in enumerate(scoped_results):
+            self.check(f"parallel-directory-{number}", result, body=b"ordinary-response\n")
         with ThreadPoolExecutor(max_workers=4) as executor:
             results = list(executor.map(lambda _: _request(port), range(12)))
         for number, result in enumerate(results):
@@ -313,6 +374,7 @@ modsecurity_event_run_id {self.directory.name}
         self.receipt["loaded_artifacts"].append(_loaded_artifacts(self.process.pid, self.receipt["artifacts"]))
         self.check("reload-allow", _request(port), body=b"ordinary-response\n")
         self.check("reload-p1-block", _request(port, headers={"X-Rust-Phase": "1"}), status=403)
+        self.check("reload-directory-p1", _request(port, "/scoped/location/allow", headers={"X-Directory": "block"}), status=406)
         return 0
 
     def cleanup(self):
@@ -335,19 +397,35 @@ modsecurity_event_run_id {self.directory.name}
         for path, digest in self.inputs.items():
             if rust_invoke._source_digest(path) != digest:
                 raise NativeLaneError("Apache rules/config/SDK changed during invocation")
-        events = self.directory / "events.jsonl"
-        observed = events.lstat()
-        if not stat.S_ISREG(observed.st_mode) or observed.st_uid != os.getuid() or stat.S_IMODE(observed.st_mode) & 0o077 or observed.st_size > 1024 * 1024:
-            raise NativeLaneError("Apache event log is not a bounded private regular file")
-        rows = [json.loads(line) for line in events.read_text().splitlines()]
-        if len(rows) > 4096:
-            raise NativeLaneError("Apache event count exceeds fixture bound")
         workers = self.receipt["workers"] + self.receipt["reload_workers"]
-        groups = _validate_events(rows, self.directory.name, {row["pid"] for row in workers}, connector="apache", integration_mode="native-httpd-module", id_prefix="httpd")
-        if len(groups) != len(self.receipt["checks"]) - 1:
+        rows, groups, event_artifacts = [], {}, []
+        for name in ("events.jsonl", "scoped-events.jsonl"):
+            events = self.directory / name
+            observed = events.lstat()
+            if not stat.S_ISREG(observed.st_mode) or observed.st_uid != os.getuid() or stat.S_IMODE(observed.st_mode) & 0o077 or observed.st_size > 1024 * 1024:
+                raise NativeLaneError("Apache event log is not a bounded private regular file")
+            part = [json.loads(line) for line in events.read_text().splitlines()]
+            if len(part) > 4096:
+                raise NativeLaneError("Apache event count exceeds fixture bound")
+            scoped = name == "scoped-events.jsonl"
+            # Canonical cleanup events intentionally omit request metadata.
+            # Every phase/decision record must still match its prepared scope.
+            if any(row.get("uri", "").startswith("/scoped/") != scoped
+                   for row in part if row.get("event") != "transaction_cleanup"):
+                raise NativeLaneError("Apache scope wrote to a different event destination")
+            selected = _validate_events(part, self.directory.name, {row["pid"] for row in workers}, connector="apache", integration_mode="native-httpd-module", id_prefix="httpd")
+            if groups.keys() & selected.keys():
+                raise NativeLaneError("Apache transaction escaped its prepared event destination")
+            rows.extend(part)
+            groups.update(selected)
+            event_artifacts.append(_artifact(events))
+        if any(row.get("uri") in {"/scoped/disabled/allow", "/scoped/htaccess/allow"} for row in rows):
+            raise NativeLaneError("disabled Apache directory started a transaction")
+        if len(groups) != len(self.receipt["checks"]) - 3:
             raise NativeLaneError("Apache event transaction count differs from selected cases")
         decisions = [row for row in rows if row.get("event") == "engine_decision"]
-        expected = {"992001": 2, "992002": 2, "992003": 1, "992004": 4, "992005": 1}
+        expected = {"992001": 3, "992002": 2, "992003": 1, "992004": 5, "992005": 1,
+                    "992101": 5, "992102": 1, "992103": 1, "992201": 1}
         observed_rules = {rule: sum(row.get("rule_id") == rule for row in decisions) for rule in expected}
         if observed_rules != expected or len(decisions) != sum(expected.values()):
             raise NativeLaneError("Apache engine rule outcomes differ from actual selected cases")
@@ -358,13 +436,17 @@ modsecurity_event_run_id {self.directory.name}
         actions = [row for row in rows if row.get("event") == "phase4_intervention"]
         safe = [row for row in actions if row.get("actual_action") == "log_only"]
         aborted = [row for row in actions if row.get("actual_action") == "abort_connection"]
-        if len(actions) != 4 or len(safe) != 2 or len(aborted) != 2:
+        directory_p4 = [row for row in decisions if row.get("rule_id") == "992103"]
+        directory_required = dict(required, body_bytes_seen=18, body_bytes_inspected=18)
+        if len(directory_p4) != 1 or any(directory_p4[0].get(key) != value for key, value in directory_required.items()):
+            raise NativeLaneError("Apache scoped P4 lacks inherited inspection or EOS/commit evidence")
+        if len(actions) != 6 or len(safe) != 3 or len(aborted) != 3:
             raise NativeLaneError("Apache late outcomes differ from Safe/Strict/Off HTTP cases")
         if any(row.get("visible_http_status") != 200 or row.get("transport_result") != "log_only" for row in safe):
             raise NativeLaneError("Apache Safe evidence lacks accepted continuation")
         if any(row.get("visible_http_status") != 0 or row.get("connection_aborted") is not True or row.get("transport_result") != "connection_aborted" for row in aborted):
             raise NativeLaneError("Apache abort evidence invents an HTTP status or lacks a transport flag")
-        self.receipt["event_evidence"] = {"artifact": _artifact(events), "events": len(rows), "transactions": len(groups), "cleanups": len(groups), "integrity": "verified_common_projection_and_links"}
+        self.receipt["event_evidence"] = {"artifacts": event_artifacts, "events": len(rows), "transactions": len(groups), "cleanups": len(groups), "integrity": "verified_common_projection_and_links", "prepared_destinations": 2}
         self.receipt["runtime_inputs"] = {str(path): digest for path, digest in self.inputs.items()}
         self.receipt["status"] = "PASS"
 

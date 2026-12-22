@@ -166,9 +166,10 @@ separat ausgewertet.
 Parent-Standalone-Cluster einschließlich neuem Apache-Paket bestand594 Engine-
 Tests, zwei Doctests und18 Mock-Tests samt strengem Build/Fmt/Docs/Clippy (257).
 Alte native Checkpoints und aktuelle Quellen dürfen nicht verwechselt werden.
-Directory-/Location-Merge, Worker/Event, TLS/H2, vollständige Fehler-/Limit-/
-Differential-/Lastparität bleiben offen; entsprechende MPMs/Policies werden
-aktuell abgewiesen. Die kanonischen Host-Pins und Parent-Gitlinks werden nicht
+Zum damaligen ersten Stand wurden Directory-/Location-Merge und Thread-MPMs
+abgewiesen. Die folgende Scope-Fortsetzung ergänzt Directory-/Location-Nachweise;
+Worker/Event, TLS/H2 sowie vollständige Fehler-/Limit-/Differential-/Lastparität
+bleiben offen. Die kanonischen Host-Pins und Parent-Gitlinks werden nicht
 still mit dem explizit geprüften Apache-SDK umgestellt. Kein C-Befundbericht und
 kein zusätzlicher Report in diesem PR.
 
@@ -178,3 +179,26 @@ Apache268 bestand28 HTTP-/sechs Ablehnungsfälle mit131Ereignissen/27Cleanup,
 historischer IfModule-Identität und echten Modul-/Engine-Mappings. NGINX263
 bestand27 Fälle nach Importkorrektur.265 bestand41 eindeutige Frameworkfälle.
 Neue Archivdefinitionen bleiben On-Demand; aktive Inventarbytes unverändert.
+
+**Scoped-Prefork-Fortsetzung**
+
+Die bestehende Framework-Apache-Lane prüft nun Directory-/Location-Vererbung,
+explizites Off/On, Off-VHost/On-Directory, Server-vor-Directory-vor-Location-
+Regelreihenfolge, scoped P2/P4, Sibling-Isolation, parallele Scopes und Reload.
+Privater Preflight verweigert auch die Scope-Regeldatei; zwei private Event-
+Ausgaben müssen zum Scope passen und Common-Hashes/vollständiges Cleanup erhalten.
+Eine lesbare .htaccess-Fixture erreicht trotz AllowOverrideList den ausdrücklichen
+nativen Guard. Unsichere Scope-Eventpfade, Remote-Regeln, ID-Konflikte und Thread-
+MPMs bleiben negativ geprüft. Standardauswahl und MRTS bleiben unverändert.
+
+Gegen den externen Parent-Scope-Kandidaten bestand Lauf30947 HTTP-Fälle, acht
+Konfigurationsablehnungen,203 Ereignisse/44 normale Cleanups mit echten initialen/
+erneuerten Workern, Modul-/Engine-Mappings und vollständigem Abbau. Parent besitzt
+native Implementierung und getrennte Lieferung.305 bestand alle46 HTTP-Fälle,
+aber der neue Verifier erwartete URI-Metadaten auf Cleanup-Zeilen;307 korrigierte
+die Annahme und bestand. Scope aller Phase-/Entscheidungsereignisse und sämtliche
+Integritätsgates bleiben geprüft.41 Framework-Guards bestanden (306); finale
+Doku-/Katalogprüfungen und Exact-Head-CI werden bei Framework-Lieferung abgeglichen.
+Kein zusätzliches Report-Paar.
+
+Finale Scope-Prüfung:41 fokussierte Guards bestanden (316), vollständige Framework-Dokumentation bestand (312), Inventar-/Archiv-Check-Modi bestanden unverändert (313/314). Externe Parent-Stable-Prüfung310 und echte MSRV1.90-Abnahme311 bestanden598 eindeutige Engine-Tests plus zwei Doctests; vollständiges striktes All-Target-MS‌RV-Clippy315 bestand. Das qualifiziert nicht die verbleibende All-Profil-Migration.

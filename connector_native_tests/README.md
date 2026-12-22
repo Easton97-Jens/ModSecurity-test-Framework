@@ -119,11 +119,13 @@ rtk bypass "$PYTHON" -P -m connector_native_tests.apache_native \
   --worker-parent "$WORKER_PARENT"
 ```
 
-The lane checks28 HTTP cases and six configuration rejections: P1/P2/P3,
+The lane checks 47 HTTP cases and eight configuration rejections: P1/P2/P3,
 static/progressive Safe P4, Strict/Off truncation with actual body delivery and
 missing chunked termination, unchanged32,014-byte spool/replay, HEAD, vhost-off,
-redirect, keepalive, parallel requests and reload. Threaded MPMs and directory
-policies remain rejected pending their own ports. The bounded loopback echo
+redirect, keepalive, parallel requests and reload. Directory/Location cases verify
+parent-first rules, nested Off/On, an On directory in an Off vhost, scoped P2/P4,
+sibling isolation and reload. A worker-readable .htaccess file is rejected even
+with host AllowOverrideList. Threaded MPMs remain rejected. The bounded loopback echo
 fixture contains only test data and stops with the host. SDK headers determine
 the separate Cargo ABI identity.
 
@@ -134,5 +136,10 @@ addition to ldd and file digests. Apache checks exact rule counts, P4 bytes/EOS/
 prefix and observed Safe/abort outcomes. A transport event with status0 does not
 claim a transmitted status line. PASS follows final source/artifact/input
 rebinding and complete teardown. This bounded Prefork H1 acceptance does not
-replace directory/Worker/Event/TLS/H2/fault/load or complete legacy parity.
+replace complete directory/regex/vhost, .htaccess, Worker/Event, TLS/H2/fault/load
+or complete legacy parity. Phase/decision URI records must match their prepared
+destination; canonical cleanup records omit URI metadata. Both private event
+files retain independent Common hash/sequence checks: 203 events and 44 complete
+transactions in the scoped run. Two disabled cases and the pre-fixups .htaccess
+rejection intentionally start no transaction.
 Default selection and MRTS remain unchanged.

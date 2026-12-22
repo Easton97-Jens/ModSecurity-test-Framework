@@ -126,11 +126,14 @@ rtk bypass "$PYTHON" -P -m connector_native_tests.apache_native \
   --worker-parent "$WORKER_PARENT"
 ```
 
-Die Lane prüft28 HTTP-Fälle und sechs Konfigurationsablehnungen. Sie beobachtet
+Die Lane prüft 47 HTTP-Fälle und acht Konfigurationsablehnungen. Sie beobachtet
 P1/P2/P3, statisches/progressives Safe-P4, Strict-/Off-Trunkierung mit tatsächlich
 übertragenem Body und fehlendem Chunked-Abschluss, unverändertes32.014-Byte-
 Spool/Replay, HEAD, VHost-Off, Redirect, Keepalive, Parallelität und Reload.
-Thread-MPMs und Directory-Policies werden bis zum jeweiligen Port abgewiesen.
+Directory-/Location-Fälle prüfen Parent-zuerst-Regeln, verschachteltes Off/On,
+On-Verzeichnis im Off-VHost, scoped P2/P4, Sibling-Isolation und Reload. Eine
+workerlesbare .htaccess-Datei wird trotz Host-AllowOverrideList abgewiesen.
+Thread-MPMs bleiben abgewiesen.
 Die Loopback-Echo-Fixture enthält ausschließlich begrenzte Testdaten und wird
 mit dem Host beendet. SDK-Header bestimmen die getrennte Cargo-ABI-Identität.
 
@@ -141,5 +144,10 @@ Reload zusätzlich zu ldd und Dateidigests. Apache prüft konkrete Regelzahlen,
 P4-Bytes/EOS/Präfix und beobachtete Safe-/Abort-Ausgänge. Ein Transportereignis mit
 Status0 behauptet keine übertragene Statuszeile. PASS folgt erst nach erneuter
 Bindungs-/Artefakt-/Eingabeprüfung und vollständigem Abbau. Diese begrenzte
-Prefork-H1-Abnahme ersetzt keine Directory-/Worker-/Event-/TLS-/H2-/Fehler-/Last-
-oder vollständige Legacy-Parität. Standardauswahl und MRTS bleiben unverändert.
+Prefork-H1-Abnahme ersetzt keine vollständige Directory-/Regex-/VHost-, .htaccess-,
+Worker-/Event-/TLS-/H2-/Fehler-/Last- oder Legacy-Parität. Phase-/Entscheidungs-URI
+muss zum vorbereiteten Ziel passen; kanonische Cleanup-Zeilen enthalten keine URI.
+Beide privaten Event-Dateien erhalten unabhängige Common-Hash-/Sequenzprüfungen:
+203 Ereignisse und 44 vollständige Transaktionen im Scope-Lauf. Zwei deaktivierte
+Fälle und die .htaccess-Ablehnung vor Fixups starten absichtlich keine Transaktion.
+Standardauswahl und MRTS bleiben unverändert.
