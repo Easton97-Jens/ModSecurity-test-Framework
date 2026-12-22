@@ -67,6 +67,14 @@ synchronization tools produced this change instead.
 The pin synchronization now adds its own checkout to `sys.path`, as
 `sync-crs-contract-views.py` already does.
 
+Ruff 0.17.8 reports a local variable in `refresh-connector-reports.py` that hid
+the imported function `connector_root`. The `bounded-smoke` profile would have
+stopped there with an `UnboundLocalError`; the import now has its own name.
+
+`.gitleaks.toml` excepts one more public value: the commit of
+`create-github-app-token` 3.5.0, only as this exact value and only in
+`ci/lib/common.sh`. It matches the upstream tag.
+
 These versions stay unchanged on purpose:
 
 - `sonarqube-scan-action` stays at 8.4.1. The Framework's Sonar contract and the
