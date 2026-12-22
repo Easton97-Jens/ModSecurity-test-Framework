@@ -40,6 +40,8 @@ Runtime/provisioning registries; No-CRS collectors and schemas; package catalog;
 
 The complete Framework CI-security discovery passed 468 tests. Ten additional TLS/native configuration tests and 51 shared native runtime-security, handoff and example tests passed. Obsolete example assumptions now follow the current four-route selection. The shared smoke helper has no Envoy/Traefik launch functions. The coverage summary is visibly marked stale through its native stamp API; historical counts are not presented as fresh results.
 
+Three additional active-pin regressions for mismatched values, embedded duplicates and snapshot re-entry passed using the retained lighttpd pin; every rejection assertion remains enforced.
+
 ## Security impact
 
 Native validation, provenance, payload redaction, worker/path authority, mandatory receipts, test limits, compiler warnings and CI gates remain enforced. The immutable action lock is preserved byte for byte. Retirement accepts absence only for the two exact registered retired sources and rejects files or symlinks reintroduced at those paths.

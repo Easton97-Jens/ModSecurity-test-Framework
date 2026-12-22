@@ -273,22 +273,22 @@ class ModSecurityV3ProvenanceTests(unittest.TestCase):
                 self.assert_blocked_before_git({variable: rejected_value})
 
     def test_rejects_inherited_active_pin_mismatch_before_git(self):
-        self.assert_blocked_before_git({"ENVOY_VERSION": "0.0.0"})
+        self.assert_blocked_before_git({"LIGHTTPD_VERSION": "0.0.0"})
 
     def test_rejects_duplicate_active_pin_embedded_in_an_unrelated_value_before_git(self):
-        envoy_version = read_single_common_assignment(
+        lighttpd_version = read_single_common_assignment(
             (ROOT / "ci/lib/common.sh").read_text(encoding="utf-8"),
-            "ENVOY_VERSION",
+            "LIGHTTPD_VERSION",
         )
         result, commands, _ = self.invoke_fetch(
             overrides={
-                "ENVOY_VERSION": envoy_version,
-                "UNRELATED_TEST_CONTEXT": f"opaque\nENVOY_VERSION={envoy_version}",
+                "LIGHTTPD_VERSION": lighttpd_version,
+                "UNRELATED_TEST_CONTEXT": f"opaque\nLIGHTTPD_VERSION={lighttpd_version}",
             }
         )
         self.assertEqual(result.returncode, 77, result.stdout + result.stderr)
         self.assertIn(
-            "ENVOY_VERSION is duplicated in the inherited environment",
+            "LIGHTTPD_VERSION is duplicated in the inherited environment",
             result.stdout + result.stderr,
         )
         self.assertEqual(commands, [], result.stdout + result.stderr)
@@ -303,8 +303,8 @@ class ModSecurityV3ProvenanceTests(unittest.TestCase):
             environment.pop("CI_INHERITED_UPSTREAM_ENV", None)
             environment.pop("CI_INHERITED_UPSTREAM_ENV_STATUS", None)
             common = Path(environment["FRAMEWORK_ROOT"]) / "ci/lib/common.sh"
-            expected_envoy_version = read_single_common_assignment(
-                common.read_text(encoding="utf-8"), "ENVOY_VERSION"
+            expected_lighttpd_version = read_single_common_assignment(
+                common.read_text(encoding="utf-8"), "LIGHTTPD_VERSION"
             )
 
             def decoded_environment(output):
@@ -335,7 +335,7 @@ class ModSecurityV3ProvenanceTests(unittest.TestCase):
             parent_environment = decoded_environment(parent.stdout)
             self.assertNotIn("CI_INHERITED_UPSTREAM_ENV", parent_environment)
             self.assertEqual(
-                parent_environment["ENVOY_VERSION"], expected_envoy_version
+                parent_environment["LIGHTTPD_VERSION"], expected_lighttpd_version
             )
 
             bridge = subprocess.run(
@@ -357,7 +357,7 @@ class ModSecurityV3ProvenanceTests(unittest.TestCase):
             bridge_environment = decoded_environment(bridge.stdout)
             self.assertIn("CI_INHERITED_UPSTREAM_ENV", bridge_environment)
             self.assertEqual(
-                bridge_environment["ENVOY_VERSION"], expected_envoy_version
+                bridge_environment["LIGHTTPD_VERSION"], expected_lighttpd_version
             )
 
             reentry = self.run_common_function(

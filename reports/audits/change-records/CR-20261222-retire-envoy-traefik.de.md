@@ -40,6 +40,8 @@ Runtime-/Provisionierungsregister; No-CRS-Collector und Schemas; Paketkatalog; a
 
 Die vollständige Framework-CI-Security-Testsammlung bestand mit 468 Tests. Weitere zehn TLS-/native Konfigurationsprüfungen und 51 Prüfungen für gemeinsame native Runtime-Sicherheit, Handoff und Beispiele bestanden. Die alten Beispielannahmen wurden auf die aktuelle Vier-Routen-Auswahl umgestellt. Der gemeinsame Smoke-Helfer enthält keine Envoy-/Traefik-Startfunktionen mehr. Die Abdeckungsübersicht erhält über ihre native Stempel-API sichtbar den Status veraltet; historische Zahlen werden nicht als neue Ergebnisse ausgegeben.
 
+Drei zusätzliche Active-Pin-Regressionen für abweichende Werte, eingebettete Duplikate und Snapshot-Reentry bestanden mit dem beibehaltenen lighttpd-Pin; sämtliche Ablehnungsassertionen bleiben erhalten.
+
 ## Sicherheitsauswirkung
 
 Native Validierung, Provenienz, Payload-Redaktion, Worker-/Pfad-Authority, Pflichtbelege, Testgrenzen, Compilerwarnungen und CI-Gates bleiben wirksam. Der unveränderliche Action-Lock bleibt bytegleich erhalten. Nur die beiden exakt registrierten entfernten Quellen dürfen fehlen; wiedereingeführte Dateien oder Symlinks werden zurückgewiesen.
