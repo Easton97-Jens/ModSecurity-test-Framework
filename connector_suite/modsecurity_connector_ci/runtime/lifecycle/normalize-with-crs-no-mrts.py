@@ -30,8 +30,6 @@ from modsecurity_connector_ci.runtime.contracts.runtime_observation import CONTR
 from modsecurity_connector_ci.runtime.contracts.runtime_observation_adapters import StructuredObservationInput, build_structured_observation
 
 CONNECTORS = {
-    "envoy": ("envoy-ext-proc-service", "ext_proc", "event"),
-    "traefik": ("traefik-native-middleware", "native-traefik-middleware", "event"),
     "lighttpd": ("lighttpd-patched-native-module", "patched-native-lighttpd", "audit"),
 }
 PROFILE = "five-connectors-with-crs-no-mrts"
@@ -715,108 +713,6 @@ def structured_action(record: dict[str, Any], field: str, label: str) -> str:
     return "deny"
 
 
-def observed_traefik(runtime_root: Path, run_id: str) -> dict[str, Any]:
-    """Use Traefik's final structured result, not its raw engine log."""
-    result = read_json_object(
-        read_bounded(runtime_root / RESULT_FILE, runtime_root).decode("utf-8", "strict"),
-        "Traefik completion",
-    )
-    if result.get("status") != "PASS" or result.get("connector") != "traefik" or result.get("integration_mode") != "native-traefik-middleware" or result.get("run_id") != run_id:
-        fail("Traefik completion identity is not a PASS native run")
-    block = result.get("block")
-    bypass = result.get("bypass")
-    allow = result.get("allow")
-    if not isinstance(block, dict) or not isinstance(bypass, dict) or not isinstance(allow, dict):
-        fail("Traefik result lacks observed allow/block/bypass records")
-    if (int(allow.get("status", 0)), int(block.get("status", 0)), int(bypass.get("status", 0))) != (200, 403, 403):
-        fail("Traefik result statuses are not 200/403/403")
-    allow_id = str(allow.get("request_id", ""))
-    block_id = str(block.get("request_id", ""))
-    bypass_id = str(bypass.get("request_id", ""))
-    if not allow_id or not block_id or not bypass_id or len({allow_id, block_id, bypass_id}) != 3:
-        fail("Traefik result lacks distinct allow/block/bypass identities")
-    controls = structured_host_controls(result, "Traefik completion")
-    block_trigger = structured_integer(block.get("trigger_rule_id"), "Traefik block trigger rule", RULE_ID)
-    bypass_trigger = structured_integer(
-        bypass.get("trigger_rule_id"), "Traefik bypass trigger rule", RULE_ID
-    )
-    actual_intervention = structured_integer(
-        block.get("intervention_rule_id"), "Traefik block intervention rule", 949110
-    )
-    bypass_intervention = structured_integer(
-        bypass.get("intervention_rule_id"), "Traefik bypass intervention rule", 949110
-    )
-    return {
-        "allow": allow,
-        "block": block,
-        "bypass": bypass,
-        "actual_intervention": actual_intervention,
-        "canonical_trigger": block_trigger,
-        "bypass_trigger": bypass_trigger,
-        "bypass_intervention": bypass_intervention,
-        "block_action": structured_action(block, "observed_action", "Traefik block"),
-        "bypass_action": structured_action(bypass, "observed_action", "Traefik bypass"),
-        "request_id": block_id,
-        "transaction_id": block_id,
-        **controls,
-    }
-
-
-def observed_envoy(runtime_root: Path, run_id: str) -> dict[str, Any]:
-    """Use Envoy's host-validated summary instead of parsing raw service logs."""
-    summary = summary_values(runtime_root / SUMMARY_FILE, runtime_root)
-    if (
-        summary.get("status") != "PASS"
-        or summary.get("connector") != "envoy"
-        or summary.get("integration_mode") != "ext_proc"
-        or summary.get("run_id") != run_id
-    ):
-        fail("Envoy completion identity is not a PASS ext_proc run")
-    block_id = summary.get("block_request_id", "")
-    bypass_id = summary.get("bypass_request_id", "")
-    allow_id = summary.get("allow_request_id", "")
-    if not block_id or not bypass_id or not allow_id or len({allow_id, block_id, bypass_id}) != 3:
-        fail("Envoy allow, block, and bypass reused a transaction id")
-    controls = structured_host_controls(summary, "Envoy completion")
-    allow_value = {
-        "request_id": allow_id,
-        "transaction_id": allow_id,
-        "status": structured_integer(summary.get("allow_observed_status"), "Envoy allow status", 200),
-    }
-    block_value = {
-        "request_id": block_id,
-        "transaction_id": block_id,
-        "status": structured_integer(summary.get("block_observed_status"), "Envoy block status", 403),
-    }
-    bypass_value = {
-        "request_id": bypass_id,
-        "transaction_id": bypass_id,
-        "status": structured_integer(summary.get("bypass_observed_status"), "Envoy bypass status", 403),
-    }
-    return {
-        "allow": allow_value,
-        "block": block_value,
-        "bypass": bypass_value,
-        "actual_intervention": structured_integer(
-            summary.get("block_intervention_rule_id"), "Envoy block intervention rule", 949110
-        ),
-        "canonical_trigger": structured_integer(
-            summary.get("block_trigger_rule_id"), "Envoy block trigger rule", RULE_ID
-        ),
-        "bypass_trigger": structured_integer(
-            summary.get("bypass_trigger_rule_id"), "Envoy bypass trigger rule", RULE_ID
-        ),
-        "bypass_intervention": structured_integer(
-            summary.get("bypass_intervention_rule_id"), "Envoy bypass intervention rule", 949110
-        ),
-        "block_action": structured_action(summary, "block_observed_action", "Envoy block"),
-        "bypass_action": structured_action(summary, "bypass_observed_action", "Envoy bypass"),
-        "request_id": block_id,
-        "transaction_id": block_id,
-        **controls,
-    }
-
-
 def lighttpd_summary_correlation(summary: dict[str, str], run_id: str) -> tuple[dict[str, str], dict[str, str]]:
     if (
         summary.get("status") != "PASS"
@@ -980,10 +876,6 @@ def observed_lighttpd(runtime_root: Path, run_id: str) -> dict[str, Any]:
 
 def observed_runtime(runtime_root: Path, connector: str, run_id: str) -> dict[str, Any]:
     """Return only facts bound to this connector's fixed attack transaction."""
-    if connector == "envoy":
-        return observed_envoy(runtime_root, run_id)
-    if connector == "traefik":
-        return observed_traefik(runtime_root, run_id)
     if connector == "lighttpd":
         return observed_lighttpd(runtime_root, run_id)
     fail(f"unsupported connector runtime evidence: {connector}")
@@ -1133,8 +1025,6 @@ def clean_runtime_observation(
     }
     if observation.get("dispatch") != expected_dispatch:
         fail("runner dispatch identity is not the exact Parent with-crs/no-mrts dispatch")
-    if connector == "traefik" and observation.get("external_socket_parent_cleanup") != "verified":
-        fail("Traefik external socket parent cleanup was not verified")
     no_mrts = observation.get("no_mrts")
     if (
         observation.get("status") != "PASS"
@@ -1167,8 +1057,6 @@ def clean_runtime_observation(
 
 def host_raw_inputs(runtime_root: Path, connector: str, observed: dict[str, Any]) -> dict[str, str]:
     raw_names = {
-        "envoy": (SUMMARY_FILE, "crs-allow-probe.json", "crs-block-probe.json", "crs-bypass-probe.json", EVENTS_FILE, COMPLETION_EVENTS_FILE, "ext-proc.stderr.log"),
-        "traefik": (RESULT_FILE, "logs/events.jsonl", "logs/engine.stderr.log"),
         "lighttpd": (SUMMARY_FILE, EVENTS_FILE, "runtime-smoke.stderr"),
     }[connector]
     raw_inputs: dict[str, str] = {}
@@ -1232,7 +1120,7 @@ def normalize(args: argparse.Namespace) -> Path:
         fail("canonical CRS rule digest mismatch")
     if b"id:942270" not in rule_data:
         fail("canonical CRS rule fingerprint is absent")
-    completion = runtime_root / (SUMMARY_FILE if connector != "traefik" else RESULT_FILE)
+    completion = runtime_root / SUMMARY_FILE
     if not completion.is_file():
         fail("host harness completion record is missing")
     observation_path = runtime_root / "runtime-observation.json"

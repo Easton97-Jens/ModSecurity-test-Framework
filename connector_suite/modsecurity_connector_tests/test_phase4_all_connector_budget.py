@@ -39,10 +39,8 @@ class Phase4BudgetWiringTests(unittest.TestCase):
                      "append_companion_response_body_chunk"):
             self.assertIn("append_response_body_chunk_internal(", function(RUNTIME, name))
 
-    def test_envoy_traefik_lighttpd_route_body_to_common_runtime(self) -> None:
+    def test_lighttpd_routes_body_to_common_runtime(self) -> None:
         paths = (
-            "connectors/envoy/ext_proc/internal/processor/common_runtime_bridge.c",
-            "connectors/traefik/src/traefik_engine_service.c",
             "connectors/lighttpd/module/mod_msconnector.c",
             "connectors/lighttpd/stock_sidecar/stock_sidecar.c",
         )
@@ -77,17 +75,7 @@ class Phase4BudgetWiringTests(unittest.TestCase):
         self.assertIn("runtime->event_file == NULL", text)
         self.assertIn("SIZE_MAX - 2U", text)
 
-    def test_traefik_checks_service_before_policy(self) -> None:
-        path = source_path('connectors/traefik/src/traefik_engine_service.c', root=ROOT)
-        text = function(path, "traefik_engine_handle_response_chunk")
-        self.assertLess(text.index("session->service == NULL"),
-                        text.index("session->service->response_body_mode"))
 
-    def test_existing_envoy_body_bridge_null_checks_remain(self) -> None:
-        path = source_path('connectors/envoy/ext_proc/internal/processor/common_runtime_bridge.c', root=ROOT)
-        text = function(path, "msc_envoy_ext_proc_transaction_process_body")
-        self.assertLess(text.index("msc_envoy_ext_proc_check_transaction("), text.index("transaction->"))
-        self.assertLess(text.index("body == NULL"), text.index("body->"))
 
 
 

@@ -23,7 +23,6 @@ FRAMEWORK_ROOT = Path(
 )
 collector = load_source(source_path('ci/runtime/lifecycle/collect-no-crs-source.py', root=ROOT))
 
-traefik_smoke = load_source(source_path('connectors/traefik/scripts/runtime_smoke.py', root=ROOT))
 
 
 def load_trusted_framework_baseline(test_case: unittest.TestCase) -> object:
@@ -91,26 +90,6 @@ class CollectNoCrsSourceTest(unittest.TestCase):
                     "case_insensitive_header_name_transaction_id": invalid}])
 
 
-    def test_typed_traefik_probe_rejects_rebinding_and_duplicates(self):
-        summary = {"run_id": "traefik-run", "source_revision": "a" * 40,
-                   "integration_mode": "native-traefik-middleware"}
-        row = {**summary, "evidence_type": "traefik_http_client_probe",
-               "case_id": "deny_header_marker_403", "request_id": "request-one",
-               "transaction_id": "transaction-one", "actual_status": 403,
-               "status": "PASS", "live_executed": True}
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "probes.jsonl"
-            path.write_text(json.dumps(row) + "\n")
-            rows = []
-            collector._append_native_probe_observations(path, summary, rows)
-            self.assertEqual(rows, [row])
-            with self.assertRaisesRegex(ValueError, "duplicate"):
-                collector._append_native_probe_observations(path, summary, rows)
-            for change in ({"source_revision": "b" * 40}, {"actual_status": True},
-                           {"transaction_id": ""}, {"integration_mode": "other"}):
-                path.write_text(json.dumps({**row, **change}) + "\n")
-                with self.assertRaises(ValueError):
-                    collector._append_native_probe_observations(path, summary, [])
 
     def _apache_host_version(self, stdout: str, stderr: str, exit_code: int) -> subprocess.CompletedProcess[str]:
         source = (source_path('ci/runtime/lifecycle/run-no-crs-baseline.sh', root=ROOT)).read_text(encoding="utf-8")
@@ -320,91 +299,7 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             with self.subTest(case_id=case_id):
                 self.assertEqual(records[case_id]["observed_rule_ids"], [1100301])
 
-    def test_envoy_outcomes_require_client_run_and_native_intervention(self) -> None:
-        summary = {
-            "status": "PASS", "cleanup_status": "PASS", "processes_stopped": "yes",
-            "connector": "envoy", "integration_mode": "ext_proc", "run_id": "envoy-test",
-            "source_revision": "a" * 40, "probe_observations_path": "/private/probes.jsonl",
-            "phase3_deny_status": 403, "phase3_deny_transaction_id": "p3",
-            "phase4_safe_status": 200, "phase4_safe_transaction_id": "p4",
-        }
-        client = {
-            "case_id": "deny_response_header_marker_403", "request_id": "p3",
-            "transaction_ids": ["p3"], "run_id": "envoy-test", "source_revision": "a" * 40,
-            "status": "PASS", "promotion_allowed": True, "event_metadata_verified": True,
-            "live_executed": True, "actual_status": 403,
-        }
-        identity = {"connector": "envoy", "integration_mode": "ext_proc"}
-        p3 = {
-            **identity, "transaction_id": "p3", "event": "phase3_intervention", "phase": 3,
-            "rule_id": 1100201, "http_status": 403, "original_http_status": 200,
-            "visible_http_status": 403, "requested_action": "deny", "actual_action": "deny",
-            "headers_sent": False, "response_committed": False, "connection_aborted": False,
-            "transport_result": "http_status",
-        }
-        p4 = {
-            **identity, "transaction_id": "p4", "event": "phase4_intervention", "phase": 4,
-            "rule_id": 1100301, "http_status": 403, "original_http_status": 200,
-            "visible_http_status": 200, "requested_action": "deny", "actual_action": "log_only",
-            "headers_sent": True, "response_committed": True, "connection_aborted": False,
-            "late_intervention": True, "late_intervention_mode": "safe", "transport_result": "log_only",
-        }
-        barrier = {
-            **identity, "transaction_id": "p4", "event": "phase4_first_byte_barrier",
-            "run_id": "envoy-test", "rule_id": 1100301, "visible_http_status": 200,
-            "first_byte_before_response_end": True, "eos_seen": True,
-        }
 
-        def collect(summary, client, events):
-            evidence = {"event_metadata_verified": True, "records": events}
-            return {
-                row["case_id"]: row["transaction_ids"]
-                for row in collector.envoy_ext_proc_outcome_cases([summary], [client], evidence)
-            }
-
-        before_commit = {"phase3_deny_before_commit": ["p3"]}
-        log_only = {"phase4_deny_after_commit_log_only": ["p4"]}
-        self.assertEqual(collect(summary, client, [p3, p4, barrier]), before_commit | log_only)
-        self.assertEqual(collect(summary, {**client, "request_id": "other"}, [p3, p4, barrier]), log_only)
-        self.assertEqual(collect(summary, client, [{**p3, "headers_sent": True}, p4, barrier]), log_only)
-        self.assertEqual(collect(summary, client, [p3, p4, {**barrier, "run_id": "other"}]), before_commit)
-        self.assertEqual(collect(summary, client, [p3, p4, {**p4, "actual_action": "deny"}, barrier]),
-                         before_commit)
-        self.assertEqual(collect({**summary, "cleanup_status": "FAIL"}, client, [p3, p4, barrier]), {})
-        split_summary = {**summary, "phase4_marker_split_across_chunks_status": 200}
-        split_barrier = {**barrier, "marker_split_across_chunks": True, "end_of_stream_evaluation": True}
-        self.assertIsNone(collector.event_record_violation(split_barrier, "native barrier"))
-        self.assertIs(collector.sanitized_event(split_barrier)["marker_split_across_chunks"], True)
-        self.assertEqual(collect(split_summary, client, [p3, p4, split_barrier]),
-                         before_commit | log_only | {"phase4_marker_split_across_chunks": ["p4"]})
-        self.assertEqual(collect(split_summary, client, [p3, p4, barrier]), before_commit | log_only)
-
-    def test_envoy_phase3_status_reuse_requires_the_host_intervention(self) -> None:
-        baseline = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
-        target = next(
-            case for case in baseline.catalog_cases(baseline.load_catalog())
-            if case["case_id"] == "phase3_original_and_visible_status"
-        )
-        base = {"transaction_ids": ["phase3"], "integration_mode": "ext_proc"}
-        event = {
-            "connector": "envoy", "integration_mode": "ext_proc", "event": "phase3_intervention",
-            "message_id": "P3", "transaction_id": "phase3", "rule_id": 1100201, "phase": 3,
-            "status": "blocked", "http_status": 403, "requested_action": "deny",
-            "actual_action": "deny", "original_http_status": 200, "visible_http_status": 403,
-            "headers_sent": False, "response_committed": False, "connection_aborted": False,
-            "transport_result": "http_status",
-        }
-        decision = {**event, "event": "engine_decision"}
-        self.assertEqual(
-            baseline.exact_reuse_event(base, target, [decision, event], "envoy", "run", "ext_proc"),
-            event,
-        )
-        self.assertIsNone(
-            baseline.exact_reuse_event(base, target, [decision], "envoy", "run", "ext_proc")
-        )
-        self.assertIsNone(
-            baseline.exact_reuse_event(base, target, [event, event], "envoy", "run", "ext_proc")
-        )
 
     def test_selected_native_htx_phase3_summary_requires_its_own_identity(self) -> None:
         summary = {
@@ -1333,18 +1228,6 @@ class CollectNoCrsSourceTest(unittest.TestCase):
             self.assertEqual(len(derived), 1)
             self.assertEqual(derived[0]["integration_mode"], "native-httpd-module")
 
-    def test_traefik_runtime_output_rejects_symlink_before_cleanup(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="traefik-output-") as temporary:
-            root = Path(temporary)
-            victim = root / "victim"
-            victim.mkdir()
-            marker = victim / "keep.txt"
-            marker.write_text("keep\n", encoding="utf-8")
-            output = root / "runtime-output"
-            output.symlink_to(victim, target_is_directory=True)
-            with self.assertRaises(traefik_smoke.MissingDependency):
-                traefik_smoke.assert_no_symlink_components(output)
-            self.assertEqual(marker.read_text(encoding="utf-8"), "keep\n")
 
     def test_decision_log_is_audited_before_metadata_sanitization(self) -> None:
         with tempfile.TemporaryDirectory(prefix="no-crs-collector-") as temporary:

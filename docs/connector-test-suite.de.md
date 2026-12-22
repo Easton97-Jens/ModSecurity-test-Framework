@@ -10,8 +10,7 @@ Connector-Makefiles, Workflows und Repository-Verträge.
 Der Connector besitzt produktiven Common- und Connector-Code, Module, Services,
 Response-Companions, Konfiguration, Build-Abhängigkeiten, Installation,
 Paketierung und Deployment. Root-/Komponenten-Make-Targets und CI-Einstiege
-rufen das gepinnte Framework auf. Produktive Envoy-Launcher liegen unter
-`connectors/envoy/scripts/`; produktive Regelauswahl verlangt eine explizite Regeldatei.
+rufen das gepinnte Framework auf. Die Produktpfade sind Apache, NGINX, HAProxy HTX und gepatchtes lighttpd. Produktive Regelauswahl verlangt eine explizite Regeldatei.
 
 Die Abhängigkeit verläuft Connector → Framework. Das Framework besitzt kein
 Connector-Submodule. `tools/MRTS` hat eine eigene gepinnte Quell- und Integrationsgrenze.
@@ -39,27 +38,17 @@ eine erlaubte und eine blockierte Anfrage. NGINX nutzt das native H1-Modul
 über den normalen isolierten Host-Runner. Das ist getrennt von der
 geschützten NGINX-Exact-Head-Suite für den Log-Callback. Im Parent-Checkout
 wählt `make test-no-crs` den No-CRS-Lauf aus,
-`make test-host-smoke` nur die sechs Smoke-Ausführungen mit Anfragen und
+`make test-host-smoke` nur die vier Smoke-Ausführungen mit Anfragen und
 `make runtime-smoke-nginx` nur die beiden NGINX-Fälle. Der reine Host-Lauf
 prüft nach einem Einzelfehler die verbleibenden Hosts weiter; die Regeln
 für Fehler und übersprungene Tests bleiben unverändert. Beides ist kein
 Nachweis für P2–P4 oder Produktionsreife.
 
-Die No-CRS-Auswahl enthält weiterhin reine Konfigurationsprüfungen. Diese
-schicken keine Anfragen und gelten nicht als Host-Beobachtung. Die kurzen
-Smoke-Läufe für HAProxy, Envoy, Traefik und lighttpd gelten weiterhin für
-ihre bisherigen Kompatibilitätsprofile, nicht für natives HTX, ext_proc,
-native UDS oder gepatchtes lighttpd. Den getrennten nativen Lifecycle-Lauf
-startet der Parent explizit mit
-`make ON_DEMAND_TESTS=1 full-lifecycle-all-connectors` und den dort
-benötigten laufspezifischen Eingaben. Ein blockierter Host oder fehlender
-Beleg ist kein PASS und darf nicht durch ein anderes Profil ersetzt werden.
-
 Der native Gesamtlauf ist eine Abnahme, kein Smoke-Bericht. Er verlangt eine
-frische Lauf-ID und alle sechs unterschiedlichen Connectoren. Ein fehlender,
+frische Lauf-ID und alle vier unterschiedlichen nativen Connectoren. Ein fehlender,
 nicht ausgeführter, übersprungener, blockierter, abgebrochener oder veralteter
 **Pflichtfall** verhindert die Abnahme. Nach den Host-Läufen werden die
-kanonischen Nachweise und der gemeinsame Sechs-Connector-Kern geprüft.
+kanonischen Nachweise und der gemeinsame Vier-Connector-Kern geprüft.
 Nicht gewählte Katalogeinträge und historische Berichte bleiben getrennt
 und zählen nicht als Abdeckung dieses Laufs.
 
@@ -220,9 +209,7 @@ Ein abgeschlossener Request mit gültigem abgeschlossenem Beleg kann eine reine
 Clientbeobachtung `request_bound` mit `transaction_id: null` und
 `promotion_allowed: false` liefern. Beobachteter Clientstatus und
 Interventionsstatus bleiben getrennt. Schreibfehler, fehlende Pflichtzeilen und
-leere vorgeschriebene Ergebnismengen lassen den Lauf scheitern. Ausgeführter
-Envoy-Traffic bleibt nach Assertion-Fehlern sichtbar, einschließlich Probes vor
-dem ersten Katalogfall.
+leere vorgeschriebene Ergebnismengen lassen den Lauf scheitern.
 
 Apache führt doppelte Header vor der Beobachtung durch den Adapter zusammen.
 Der explizite Regelmaterialisierer `apache-native` erhält den ursprünglichen

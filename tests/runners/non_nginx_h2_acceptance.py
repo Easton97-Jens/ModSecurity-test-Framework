@@ -18,26 +18,17 @@ ADAPTERS = {
     "apache_h2": ("apache", "connector_suite/adapters/apache/harness/apache_h2_acceptance.py"),
     "haproxy_htx_h2": ("haproxy-htx", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py"),
     "haproxy_spop_htx_h2": ("haproxy-spoe-spop", "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py"),
-    "envoy_h2": ("envoy-ext-proc", "connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py"),
-    "envoy_ext_authz_h2": ("envoy-ext-authz", "connector_suite/adapters/composite_harness/companion_h2_acceptance.py"),
-    "traefik_forwardauth_h2": ("traefik-forwardauth", "connector_suite/adapters/composite_harness/companion_h2_acceptance.py"),
-    "traefik_native_h2": ("traefik-native-uds", "connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py"),
 }
 ADAPTER_SCENARIOS = {
     "apache_h2": SCENARIOS + ("phase4_off", "phase1_header", "phase2_allow", "limit_reject", "limit_partial", "limit_at", "limit_under"),
-    "envoy_h2": SCENARIOS + ("phase2_allow", "phase4_off"),
-    "envoy_ext_authz_h2": SCENARIOS + ("phase2_allow", "phase4_off"),
 }
 ADAPTER_ARGUMENTS = {
-    "envoy_ext_authz_h2": ("--adapter", "envoy_ext_authz_h2"),
-    "traefik_forwardauth_h2": ("--adapter", "traefik_forwardauth_h2"),
 }
 CASES = {
     prefix + "_" + scenario: {
         "profile": profile, "adapter": adapter, "scenario": scenario, "protocol": "h2",
         "selection": "opt_in",
-        "adapter_arguments": list(ADAPTER_ARGUMENTS.get(prefix, ()))
-        + (["--late-action-policy", "off"] if prefix == "envoy_h2" and scenario == "phase4_off" else []),
+        "adapter_arguments": list(ADAPTER_ARGUMENTS.get(prefix, ())),
     }
     for prefix, (profile, adapter) in ADAPTERS.items()
     for scenario in ADAPTER_SCENARIOS.get(prefix, SCENARIOS)

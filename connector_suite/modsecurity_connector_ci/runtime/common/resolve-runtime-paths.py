@@ -25,7 +25,7 @@ from typing import Mapping, Sequence
 from modsecurity_connector_ci.lib.runtime_path_utils import is_safe_runtime_root
 
 
-CONNECTORS = frozenset(("apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"))
+CONNECTORS = frozenset(("apache", "nginx", "haproxy", "lighttpd"))
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 class RuntimePathError(ValueError):
     """The requested connector/runtime path layout is unsafe or ambiguous."""

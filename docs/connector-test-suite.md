@@ -10,8 +10,7 @@ Makefiles, workflows and repository contracts.
 The Connector owns productive Common and connector code, modules, services,
 response companions, configuration, build dependencies, installation, packaging
 and deployment. Root/component Make targets and CI entrypoints call the pinned
-Framework. Productive Envoy launchers live in `connectors/envoy/scripts/`;
-productive rule selection requires an explicit rules file.
+Framework. The product routes are Apache, NGINX, HAProxy HTX and patched lighttpd. Productive rule selection requires an explicit rules file.
 
 The dependency is Connector → Framework. The Framework has no Connector
 submodule. `tools/MRTS` has its own pinned source and integration boundary.
@@ -35,24 +34,14 @@ case. Archived entries require explicit on-demand selection.
 ### Prefer observed host behavior
 
 The default No-CRS inventory contains a two-case allow/deny smoke on each
-of the six hosts. NGINX uses the native H1 module and the normal isolated
+of the four native hosts. NGINX uses the native H1 module and the normal isolated
 host runner; it is separate from the protected NGINX exact-head callback
 suite. From the Parent checkout, use `make test-no-crs` for the No-CRS
-selection, `make test-host-smoke` for only the six request-bearing smoke
+selection, `make test-host-smoke` for only the four request-bearing smoke
 executions, or `make runtime-smoke-nginx` for just those two NGINX cases.
 The host-only target records remaining hosts even after an individual failure;
 it keeps the existing failure and skip policy.
 Neither command implies P2–P4 or production readiness.
-
-The No-CRS selection also contains existing config-only checks. They do
-not start request traffic and are not host observations. HAProxy, Envoy,
-Traefik and lighttpd quick smoke results remain scoped to their existing
-compatibility profiles; they do not prove native HTX, ext_proc, native UDS
-or patched lighttpd. Use the existing explicit Parent
-`make ON_DEMAND_TESTS=1 full-lifecycle-all-connectors` for the separate
-native lifecycle lane, with the run-bound inputs required by that target.
-A blocked host or a missing receipt is not a pass and must not be replaced
-by another profile.
 
 The native aggregate is an acceptance gate, not a smoke report. It requires a
 fresh run ID and all six distinct connectors. A missing, unexecuted, skipped,
@@ -207,8 +196,7 @@ A completed request with a valid closed receipt may produce a client-only
 `request_bound` observation with `transaction_id: null` and
 `promotion_allowed: false`. Observed client status stays separate from
 intervention status. Write failures, missing mandatory rows and empty required
-result sets fail the run. Executed Envoy traffic remains visible after assertion
-failure, including probes before the first catalog case.
+result sets fail the run.
 
 Apache merges duplicate headers before the adapter observes them. The explicit
 `apache-native` rule materializer preserves the original wire case, HTTP 200,

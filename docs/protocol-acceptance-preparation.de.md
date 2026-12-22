@@ -3,8 +3,7 @@
 **Sprache:** [English](protocol-acceptance-preparation.md) | Deutsch
 
 Diese separat auswählbaren Adapter ergänzen native NGINX-Pfade für H2/H3/h2c
-sowie separate H2-Pfade für Apache, HAProxy-HTX/SPOP-Companion, Envoy ext_proc,
-Envoy-ext_authz-Companion, Traefik-ForwardAuth-Companion und natives Traefik.
+sowie separate H2-Pfade für Apache und die HAProxy-HTX/SPOP-Profile.
 Die 100 Standardfälle bleiben unverändert.
 Die Gesamtabnahme bleibt **NOT_RUN**. Dieses Dokument erklärt weder
 `READY_FOR_FULL_ACCEPTANCE` noch eine Connector-Capability als erreicht.
@@ -114,18 +113,10 @@ bleiben getrennte Nachweise.
 
 ## Separate Nicht-NGINX-H2-Registry
 
-`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **67** zusätzliche
-Opt-in-IDs, getrennt von den 25 NGINX-IDs und den 100 Standardfällen.
+`tests/runners/non_nginx_h2_acceptance.py:CASES` registriert **31** zusätzliche
+Opt-in-IDs, getrennt von den 25 NGINX-IDs und den Standardfällen innerhalb des 100-Fall-Limits.
 Jedes folgende Präfix hat acht Suffixe: `allow`, `phase1`, `phase2`, `phase3`,
 `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`.
-
-Die beiden Envoy-Präfixe stellen zusätzlich `phase2_allow` und `phase4_off` bereit.
-Der legitime POST muss bytegenau am zugelassenen Upstream ankommen. Der
-Off-Fall wählt den eigenen Regelsatz `envoy-h2-off.conf` und prüft die passive
-P4-Bodyregel `1100399` an der gehaltenen Zieltransaktion. Direktes ext_proc
-benötigt `--late-action-policy off`. Erfolgreiche Envoy-Entities besitzen
-unabhängige clientseitige SHA-256-Digests, einschließlich des 33-Byte-Strict-Bodys
-vor dem Streamreset.
 
 
 Apache registriert außerdem `phase4_off`, `phase1_header`, `phase2_allow`,
@@ -156,26 +147,8 @@ behalten getrennte Ursachen.
 | `apache_h2_` | Natives Apache-Modul | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Lokaler nativer HTX-Filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
 | `haproxy_spop_htx_h2_` | SPOP-Requestphasen plus nativer HTX-Response-Companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
-| `envoy_h2_` | Natives gestreamtes ext_proc | `connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py` |
-| `envoy_ext_authz_h2_` | ext_authz plus Response-Companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter envoy_ext_authz_h2` |
-| `traefik_forwardauth_h2_` | ForwardAuth plus Response-Companion | `connector_suite/adapters/composite_harness/companion_h2_acceptance.py --adapter traefik_forwardauth_h2` |
-| `traefik_native_h2_` | Native UDS-Middleware | `connector_suite/adapters/traefik/harness/traefik_native_h2_acceptance.py` |
 
-Die ursprünglichen 32 IDs bleiben ausgewählt. Die drei getrennten Profilpfade
-ergänzen 24 IDs; ihre Registrierung belegt keinen erfolgreichen Hostlauf.
-Mit den 25 NGINX-IDs und acht bestehenden H2-/H3-Nachbarprüfungen umfasst die
-Vorbereitung 93 verlangte Hostausführungen und 89 unterschiedliche bloße Fall-IDs
-sowie drei getrennt gezählte Apache-H1-Regressionen. Vier NGINX-Namen stehen in
-beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen explizit
-benannt werden. Wiederholte Ausführungen sind keine zusätzlichen eindeutigen Fälle.
-
-`--help` jedes Adapters über RTK im oben beschriebenen expliziten Quellkontext
-prüfen. Apache akzeptiert eine vollständige `--case-id`. Der Native-Traefik-Adapter
-verlangt `--mode off|safe|strict` und führt die feste Auswahl dieses Modus aus;
-die übrigen Adapter akzeptieren ein Szenario über `--case`. Envoy Strict benötigt
-`--late-action-policy strict --case phase4_strict`; seine Vorgabe führt die
-sieben Safe-Szenarien aus. Jeder Adapter verlangt explizite externe Laufzeit-
-und zugelassene Binär-/Buildeingaben. Die HAProxy-Buildhelfer
+Die HAProxy-Buildhelfer
 `ci/provisioning/prepare-haproxy-h2-test-build.py` und
 `ci/provisioning/prepare-haproxy-spop-h2-test-build.py` bauen rein protokollierende
 native Observer aus verifizierten Quellkopien. Produktquellbytes bleiben
@@ -210,31 +183,6 @@ Nachweisdateien, spätes Cleanup und Writerfehler zurück. Die Registry-Prüfung
 weist null Ergebnisse, fehlende/doppelte/fremde IDs und jedes Ergebnis ohne
 PASS zurück; sie ergänzt die unabhängigen Hostleser.
 
-### Optionale Native-Traefik-Response-Policy- und CRS-Kontrollen
-
-`traefik_native_h2_acceptance.py --mode safe --response-policy POLICY` wählt
-eine Response-Policy-Kontrolle. `POLICY` ist `mime-selected`, `mime-excluded`,
-`access-off`, `limit-under`, `limit-at`, `limit-partial` oder `limit-reject`;
-`baseline` behält die normale Modusauswahl. Die effektiven Regeln dokumentieren
-`SecResponseBodyAccess`, MIME-Auswahl, Limit und Limitaktion. Ausschluss oder
-partielle Inspektion verlangt das Ausbleiben des Sentinels und beweist keine
-P4-Regelausführung. Reject benötigt zusätzlich die tatsächliche Bodylimit-Ursache
-der Engine und den Reset des betroffenen Streams; Safe-Log-only-Evidenz reicht
-nicht für PASS.
-
-CRS-Kontrollen verlangen alle drei absoluten vorbereiteten Eingaben:
-`--crs-entry`, `--crs-source-root` und `--crs-runtime-root`, zusammen mit
-`--mode safe` und `--response-policy baseline`. Der Repository-Provenanceprüfer
-und expandierte Includehashes binden tatsächliche vorbereitete CRS-Version und
-Konfiguration vor und nach dem Lauf. Die getrennten Allow-/SQLi-Kontrollen
-decken Requestregeln ab; `crs_bypass` ist eine SQL-Syntaxvariante in
-Kleinschreibung, die weiterhin blockiert werden muss. Sein Umfang ist diese
-konkrete Requestvariante. Das Receipt lässt volle P4-CRS-Abdeckung explizit
-unverifiziert. Diese Flags bereiten zusätzliche Hostausführungen vor; lokale
-Vertragstests oder Konfigurationsidentität begründen keine Hostabnahme. Jeder Lauf
-verlangt weiterhin die normalen expliziten Parent-/Framework-, Laufzeit- und
-Binär-/Buildeingaben aus `--help`.
-
 ## Bewiesene H2-Resetursache und versionierte Korrektur
 
 Die erhaltene Baseline reproduzierte alle vier Fehler bei Parent
@@ -261,23 +209,9 @@ laufbezogenen Bericht und gepaarten Change Record; Kandidatenläufe allein
 belegen keine globale Bereitschaft. Die versiegelten früheren 21-PASS/4-FAIL-
 Beobachtungen bleiben als Vorher-Nachweis erhalten.
 
-Envoy Strict sendet nun eine späte ImmediateResponse über den angehefteten
-nativen Host. Sein Filter-Manager setzt einen bereits committeten Downstream-
-Stream zurück; der Dienst erfasst den erfolgreichen Send getrennt vom
-clientseitig beobachteten Reset. Acht ext_proc-H2-Kandidatenfälle bestanden mit
-rechtzeitigem Cleanup. Dies stuft weder ext_authz noch andere Versionen/Profile hoch.
-
 ## Übrige Profilgrenzen und Bereitschaft
 
-Alle zehn logischen Profile behalten getrennte Aussagen. Die ausgewählten
-Stock-/Patched-lighttpd-Verträge bleiben H1-only. Envoy ext_authz und Traefik
-ForwardAuth benötigen eigene Response-Companions und erben keine direkten
-ext_proc-/nativen Ergebnisse. Die Registry stellt nun getrennte vollständige
-Companion- und Traefik-native-H2-Pfade bereit. Die eigene Ausführung am finalen
-Commitpaar, die Quell-/Buildzulassung und die aktuellen Prüfungen entscheiden die
-Qualifikation; ein Adapter oder diagnostisches PASS schließt diese Pflichten
-allein nicht. Neue Unsupported-Markierungen oder entfernte Fälle schließen
-keinen fehlenden Pflichtpfad.
+Die aktuelle Nicht-NGINX-Registry enthält nur Apache und die beiden HAProxy-H2-Profile. Die ausgewählten lighttpd-Verträge bleiben H1. Registrierung und lokale Vertragstests ersetzen keine Hostabnahme.
 
 Der Vorbereitungsclient erlaubt nur eigene IPv4-Loopback-Origins, verifiziert CA,
 Peer und Host, setzt die geprüfte TLS-1.3-Mindestversion vor Netzwerkzugriff und

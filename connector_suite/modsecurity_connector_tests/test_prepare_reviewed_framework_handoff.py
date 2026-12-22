@@ -74,7 +74,7 @@ class PrepareReviewedFrameworkHandoffTests(unittest.TestCase):
             REPAIR.reviewed_candidate_digest(self.previous, self.candidate + "echo changed\n")
 
     def test_extra_mutable_data_change_is_rejected_for_this_exact_repair(self) -> None:
-        changed = self.candidate.replace('ENVOY_VERSION="fixture"', 'ENVOY_VERSION="other"')
+        changed = self.candidate.replace('LIGHTTPD_VERSION="fixture"', 'LIGHTTPD_VERSION="other"')
         with self.assertRaisesRegex(REPAIR.RepairError, "beyond the 12"):
             REPAIR.reviewed_candidate_digest(self.previous, changed)
 
@@ -96,10 +96,10 @@ class PrepareReviewedFrameworkHandoffTests(unittest.TestCase):
 
     def test_duplicate_generic_field_is_rejected(self) -> None:
         with self.assertRaisesRegex(REPAIR.RepairError, "Duplicate"):
-            REPAIR.structure_digest(self.previous + 'ENVOY_VERSION="fixture"\n')
+            REPAIR.structure_digest(self.previous + 'LIGHTTPD_VERSION="fixture"\n')
 
     def test_missing_generic_field_is_rejected(self) -> None:
-        previous = self.previous.replace('ENVOY_VERSION="fixture"\n', "")
+        previous = self.previous.replace('LIGHTTPD_VERSION="fixture"\n', "")
         with self.assertRaisesRegex(REPAIR.RepairError, "Incomplete"):
             REPAIR.structure_digest(previous)
 

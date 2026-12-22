@@ -7,7 +7,7 @@
   "required": ["schema_version", "connector", "host_name", "integration_mode", "capabilities", "host_model_constraints", "evidence_stages"],
   "properties": {
     "schema_version": {"const": 1},
-    "connector": {"enum": ["apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"]},
+    "connector": {"enum": ["apache", "nginx", "haproxy",  "lighttpd"]},
     "host_name": {"type": "string", "minLength": 1},
     "integration_mode": {"type": "string", "minLength": 1},
     "host_model_constraints": {"type": "array", "items": {"type": "string"}},

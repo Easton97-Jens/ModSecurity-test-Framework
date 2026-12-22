@@ -141,8 +141,6 @@ local_status_for_binary() {
 connector_result_root() {
     result_connector=$1
     case "$result_connector" in
-        envoy) printf '%s\n' "$ENVOY_RESULT_ROOT" ;;
-        traefik) printf '%s\n' "$TRAEFIK_RESULT_ROOT" ;;
         lighttpd) printf '%s\n' "$LIGHTTPD_RESULT_ROOT" ;;
         *) printf '%s\n' "" ;;
     esac
@@ -572,26 +570,5 @@ case "$MODE" in
         ;;
 esac
 
-print_binary_component \
-    envoy \
-    "$ENVOY_VERSION" \
-    "$ENVOY_SOURCE_URL" \
-    "$ENVOY_INSTALL_DOCS_URL" \
-    "$ENVOY_DOWNLOAD_URL" \
-    "$ENVOY_SHA256" \
-    "$ENVOY_SHA256_URL" \
-    "$ENVOY_BIN" \
-    "$ENVOY_INTEGRATION_MODE"
-
-print_binary_component \
-    traefik \
-    "$TRAEFIK_VERSION" \
-    "$TRAEFIK_SOURCE_URL" \
-    "$TRAEFIK_INSTALL_DOCS_URL" \
-    "$TRAEFIK_DOWNLOAD_URL" \
-    "$TRAEFIK_SHA256" \
-    "$TRAEFIK_SHA256_URL" \
-    "$TRAEFIK_BIN" \
-    "$TRAEFIK_INTEGRATION_MODE"
 
 print_lighttpd_component

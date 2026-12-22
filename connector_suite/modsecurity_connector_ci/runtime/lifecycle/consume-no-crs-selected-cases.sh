@@ -9,7 +9,7 @@ connector=${1:?connector is required}
 selected_cases=${NO_CRS_SELECTED_CASES:-}
 
 case "$connector" in
-    envoy|traefik|lighttpd) ;;
+    lighttpd) ;;
     *) echo "FAIL: unsupported No-CRS selected-case consumer: $connector" >&2; exit 2 ;;
 esac
 

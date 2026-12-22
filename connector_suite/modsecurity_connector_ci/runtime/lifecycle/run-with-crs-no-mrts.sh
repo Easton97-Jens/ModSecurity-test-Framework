@@ -5,7 +5,7 @@ set -eu
 
 CONNECTOR=${1:?connector is required}
 RUN_ID=${2:-${CRS_RUNTIME_RUN_ID:-}}
-case "$CONNECTOR" in envoy|traefik|lighttpd) ;; *) echo "FAIL: connector must be envoy, traefik, or lighttpd" >&2; exit 2 ;; esac
+case "$CONNECTOR" in lighttpd) ;; *) echo "FAIL: connector must be lighttpd" >&2; exit 2 ;; esac
 [ -n "$RUN_ID" ] || RUN_ID="crs-runtime-$(date -u +%Y%m%dT%H%M%SZ)"
 case "$RUN_ID" in [A-Za-z0-9]*) ;; *) echo "FAIL: run id must start with ASCII alphanumeric" >&2; exit 2 ;; esac
 case "$RUN_ID" in
@@ -19,9 +19,6 @@ esac
 # request-body mode and the Phase 2 deny receipt probe instead of streamed
 # chunk forwarding. Callers may still override to STREAMED for a dedicated
 # streamed-mode diagnostic run.
-if [ "$CONNECTOR" = envoy ] && [ -z "${ENVOY_EXT_PROC_REQUEST_BODY_MODE:-}" ]; then
-    export ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED
-fi
 
 SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
@@ -42,10 +39,6 @@ SOURCE_ROOT=$RUNTIME_ROOT/crs-source
 CRS_RUNTIME_DIR=$BUILD_ROOT/crs
 RULE_PREAMBLE=$CRS_RUNTIME_DIR/modsecurity-crs-preamble.conf
 ENGINE_RULES=$RUNTIME_ROOT/engine-rules.conf
-if [ "$CONNECTOR" = traefik ]; then
-    # Traefik hashes the complete Include closure inside the prepared CRS roots.
-    ENGINE_RULES=$CRS_RUNTIME_DIR/engine-rules.conf
-fi
 LISTENER_BASELINE=$RUNTIME_ROOT/listener-baseline.txt
 PROCESS_BASELINE=$RUNTIME_ROOT/process-baseline.json
 NORMALIZER=$SCRIPT_DIR/normalize-with-crs-no-mrts.py
@@ -209,48 +202,12 @@ with os.fdopen(fd, 'w', encoding='utf-8') as stream:
 PY
 
 case "$CONNECTOR" in
-    envoy) TARGET=runtime-smoke-envoy-ext-proc ;;
-    traefik) TARGET=runtime-smoke-traefik-native ;;
     lighttpd) TARGET=runtime-smoke-lighttpd-patched ;;
     *) echo "FAIL: unsupported connector target" >&2; exit 2 ;;
 esac
 export VERIFIED_RUN_ROOT="$TASK_ROOT" PARENT_HOST_RUNTIME_ROOT="$HOST_RUNTIME_ROOT" \
     BUILD_ROOT CONNECTOR_COMPONENT_CACHE
-TRAEFIK_SOCKET_PARENT=
-TRAEFIK_SOCKET_PARENT_CLEANUP=not-applicable
-cleanup_traefik_socket_parent() {
-    [ "$CONNECTOR" = traefik ] || return 0
-    [ -n "${TRAEFIK_SOCKET_PARENT:-}" ] || return 0
-    [ -d "$TRAEFIK_SOCKET_PARENT" ] && [ ! -L "$TRAEFIK_SOCKET_PARENT" ] || return 1
-    [ "$(stat -c '%u' "$TRAEFIK_SOCKET_PARENT")" = "$(id -u)" ] || return 1
-    [ "$(stat -c '%a' "$TRAEFIK_SOCKET_PARENT")" = 700 ] || return 1
-    rmdir -- "$TRAEFIK_SOCKET_PARENT" || return 1
-    TRAEFIK_SOCKET_PARENT=
-    TRAEFIK_SOCKET_PARENT_CLEANUP=verified
-    export TRAEFIK_SOCKET_PARENT_CLEANUP
-}
-if [ "$CONNECTOR" = traefik ]; then
-    TRAEFIK_SOCKET_PARENT=
-    for socket_parent_base in /dev/shm /tmp; do
-        if candidate=$(mktemp -d "$socket_parent_base/msconnector-traefik-uds.XXXXXX" 2>/dev/null); then
-            TRAEFIK_SOCKET_PARENT=$candidate
-            break
-        fi
-    done
-    [ -n "$TRAEFIK_SOCKET_PARENT" ] || { echo 'BLOCKED: no safe Traefik socket-parent filesystem available' >&2; exit 77; }
-    status=0
-    trap 'status=$?; cleanup_traefik_socket_parent || status=1; exit "$status"' EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    [ -d "$TRAEFIK_SOCKET_PARENT" ] && [ ! -L "$TRAEFIK_SOCKET_PARENT" ] || { echo 'FAIL: unsafe Traefik socket parent' >&2; exit 1; }
-    [ "$(stat -c '%u' "$TRAEFIK_SOCKET_PARENT")" = "$(id -u)" ] || { echo 'FAIL: foreign Traefik socket parent' >&2; exit 1; }
-    [ "$(stat -c '%a' "$TRAEFIK_SOCKET_PARENT")" = 700 ] || { echo 'FAIL: Traefik socket parent mode is not 0700' >&2; exit 1; }
-    export TRAEFIK_ENGINE_SOCKET_PARENT="$TRAEFIK_SOCKET_PARENT"
-fi
 case "$CONNECTOR" in
-    envoy) export ENVOY_EXT_PROC_RUNTIME_ROOT="$HOST_RUNTIME_ROOT" ;;
-    traefik) export TRAEFIK_NATIVE_RUNTIME_ROOT="$HOST_RUNTIME_ROOT" ;;
     lighttpd)
         export NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=patched-native \
             FULL_LIFECYCLE_EXECUTED_TARGET="$TARGET" FULL_LIFECYCLE_EVIDENCE_OUTPUT="$HOST_RUNTIME_ROOT/first-byte-evidence.json" \
@@ -388,9 +345,6 @@ raise SystemExit(status)
 PY
 dispatch_status=$?
 set -e
-if [ "$CONNECTOR" = traefik ]; then
-    cleanup_traefik_socket_parent || dispatch_status=1
-fi
 [ "$dispatch_status" -eq 0 ] || exit "$dispatch_status"
 
 # The host harness owns shutdown, but the dispatcher independently checks the
@@ -409,7 +363,7 @@ out, root = map(pathlib.Path, sys.argv[1:3])
 connector = sys.argv[3]
 baseline_path = pathlib.Path(sys.argv[4])
 process_baseline_path = pathlib.Path(sys.argv[5])
-mode = {'envoy': 'ext_proc', 'traefik': 'native-traefik-middleware', 'lighttpd': 'patched-native-lighttpd'}[connector]
+mode = {'lighttpd': 'patched-native-lighttpd'}[connector]
 artifacts = [p for p in root.rglob('*') if 'mrts' in p.name.lower()]
 try:
     baseline = json.loads(process_baseline_path.read_text(encoding='utf-8'))
@@ -482,7 +436,7 @@ new_tcp = [line for line in tcp_output.splitlines() if line not in baseline]
 listeners = [line for line in unix_output.splitlines() if str(root) in line] + new_tcp
 no_mrts = {'runner_invoked': bool(mrts_processes), 'case_inventory_loaded': bool(artifacts), 'process_started': bool(mrts_processes), 'socket_or_listener_created': bool(artifacts) or bool(listeners), 'artifact_used': bool(artifacts)}
 cleanup_ok = not processes and not artifacts and not listeners and not sockets and not pid_files and not fixtures and not temporary
-payload = {'schema_version': 1, 'record_type': 'runtime_observation', 'runtime_root': str(root), 'external_socket_parent_cleanup': os.environ.get('TRAEFIK_SOCKET_PARENT_CLEANUP', 'not-applicable'), 'cleanup': {'processes_remaining': len(processes), 'host_processes_remaining': len(host_processes), 'helper_processes_remaining': len(helper_processes), 'listeners_remaining': len(listeners), 'sockets_remaining': len(sockets), 'pid_files_remaining': len(pid_files), 'runtime_fixtures_remaining': len(fixtures), 'temporary_paths_remaining': len(temporary), 'paths': [str(p) for p in sockets + pid_files + fixtures + temporary], 'listener_records': listeners}, 'cleanup_status': 'PASS' if cleanup_ok else 'FAIL', 'no_mrts': {**no_mrts, 'unexpected_artifacts': [str(p) for p in artifacts], 'unexpected_processes': mrts_processes}, 'dispatch': {'source': 'parent-runner', 'connector': connector, 'integration_mode': mode, 'test_variant': 'with-crs', 'mrts_variant': 'no-mrts'}, 'status': 'PASS' if cleanup_ok and not any(no_mrts.values()) else 'FAIL'}
+payload = {'schema_version': 1, 'record_type': 'runtime_observation', 'runtime_root': str(root), 'external_socket_parent_cleanup': 'not-applicable', 'cleanup': {'processes_remaining': len(processes), 'host_processes_remaining': len(host_processes), 'helper_processes_remaining': len(helper_processes), 'listeners_remaining': len(listeners), 'sockets_remaining': len(sockets), 'pid_files_remaining': len(pid_files), 'runtime_fixtures_remaining': len(fixtures), 'temporary_paths_remaining': len(temporary), 'paths': [str(p) for p in sockets + pid_files + fixtures + temporary], 'listener_records': listeners}, 'cleanup_status': 'PASS' if cleanup_ok else 'FAIL', 'no_mrts': {**no_mrts, 'unexpected_artifacts': [str(p) for p in artifacts], 'unexpected_processes': mrts_processes}, 'dispatch': {'source': 'parent-runner', 'connector': connector, 'integration_mode': mode, 'test_variant': 'with-crs', 'mrts_variant': 'no-mrts'}, 'status': 'PASS' if cleanup_ok and not any(no_mrts.values()) else 'FAIL'}
 if out.exists() or out.is_symlink(): raise SystemExit('refusing to overwrite runtime observation')
 fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 with os.fdopen(fd, 'w', encoding='utf-8') as stream: json.dump(payload, stream, sort_keys=True); stream.write('\n')

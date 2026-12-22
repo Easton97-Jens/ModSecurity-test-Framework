@@ -376,14 +376,6 @@ class RuntimeComponentDownloadTests(unittest.TestCase):
         self.assertIn("download_runtime_artifact_without_redirects_under_root", source)
         self.assertIn("verify_runtime_artifact_sha256", source)
 
-    def test_traefik_extracts_only_from_private_rehashed_archive(self):
-        source = TRAEFIK_PREPARER.read_text(encoding="utf-8")
-        self.assertIn("runtime_component_stage_verified_archive", source)
-        self.assertIn('verified_archive="$TRAEFIK_BUILD_ROOT/verified-archives/', source)
-        self.assertIn('"$TRAEFIK_BUILD_ROOT")', source)
-        self.assertNotIn('verified_archive="$TRAEFIK_COMPONENT_ROOT/', source)
-        self.assertIn('extract_single_binary_from_tar traefik "$verified_archive"', source)
-        self.assertNotIn('extract_single_binary_from_tar traefik "$archive"', source)
 
     def test_lighttpd_extracts_only_from_private_rehashed_archive(self):
         source = LIGHTTPD_PREPARER.read_text(encoding="utf-8")

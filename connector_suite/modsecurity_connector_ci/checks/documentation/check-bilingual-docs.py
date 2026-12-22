@@ -129,8 +129,8 @@ COMMON_DESIGN_SELECTED_ROUTES = {
     "Apache": "native-httpd-module",
     "NGINX": "native-nginx-http-module",
     "HAProxy": "native-htx-filter",
-    "Envoy": "ext_proc",
-    "Traefik": "native-traefik-middleware",
+
+
     "lighttpd": "patched-native-lighttpd",
 }
 COMMON_DESIGN_ROUTE_ROW_RE = re.compile(

@@ -107,10 +107,6 @@ CONNECTOR_ROOT="$REPO_ROOT" "$PYTHON" -I \
     "$TEST_ROOT/connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py" > "$SPOP_UNITY"
 build_target http-authorization-request http_authorization_request_fuzz.c \
     "-DAUTH_SOURCE=\"$REPO_ROOT/common/runtime/http_authorization_service.c\""
-build_target traefik-engine-protocol traefik_engine_protocol_fuzz.c \
-    -I"$REPO_ROOT/connectors/traefik/src" -Dmain=traefik_engine_service_main_unused \
-    "-DENGINE_SOURCE=\"$REPO_ROOT/connectors/traefik/src/traefik_engine_service.c\"" \
-    "$REPO_ROOT/connectors/profile_registry.c"
 build_target haproxy-spop-payload haproxy_spop_payload_fuzz.c \
     -I"$REPO_ROOT/connectors/haproxy/src" -Dmain=haproxy_spoa_runtime_main_unused \
     "-DSPOP_SOURCE=\"$SPOP_UNITY\"" \
@@ -121,7 +117,7 @@ build_target haproxy-spop-payload haproxy_spop_payload_fuzz.c \
     "$REPO_ROOT/common/runtime/response_companion_client.c" \
     "$REPO_ROOT/connectors/profile_registry.c"
 
-for target in http-authorization-request traefik-engine-protocol haproxy-spop-payload; do
+for target in http-authorization-request haproxy-spop-payload; do
     run_target "$target"
 done
 echo "connector_parser_fuzz: PASS"

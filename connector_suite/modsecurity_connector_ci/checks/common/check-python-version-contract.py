@@ -22,7 +22,6 @@ import textwrap
 from typing import Iterable, Mapping, Sequence
 
 
-
 from modsecurity_test_framework.product_sources.ci.lib.workflow_action_pins import read_action_reference
 from modsecurity_test_framework.workflow_sources import read_connector_workflow, read_protected_workflow_source, WorkflowSourceError
 
@@ -208,30 +207,7 @@ CANDIDATE_VALIDATION_JOB = JobIdentity(
 # decision.  Each target here invokes Parent/Framework Python in the current
 # workflow contract.
 KNOWN_PYTHON_MAKE_TARGETS = frozenset(
-    {
-        "capabilities-all-connectors-evidence",
-        "check-envoy-common-adoption",
-        "check-ci-security-contract",
-        "check-lighttpd-common-adoption",
-        "check-remaining-connectors-build-wiring",
-        "check-remaining-connectors-claim-policy",
-        "check-remaining-connectors-common-adoption",
-        "check-remaining-connectors-host-integration",
-        "check-remaining-connectors-start-wiring",
-        "check-test-matrix",
-        "check-traefik-common-adoption",
-        "codex-check",
-        "generate-test-matrix",
-        "install-dev-deps",
-        "lint",
-        "quick-check",
-        "readiness-remaining-connectors",
-        "report-governance",
-        "setup-dev",
-        "test-no-crs",
-        "test-protocol-client",
-        "test-with-crs",
-    }
+    {"capabilities-all-connectors-evidence", "check-ci-security-contract", "check-lighttpd-common-adoption", "check-remaining-connectors-build-wiring", "check-remaining-connectors-claim-policy", "check-remaining-connectors-common-adoption", "check-remaining-connectors-host-integration", "check-remaining-connectors-start-wiring", "check-test-matrix", "codex-check", "generate-test-matrix", "install-dev-deps", "lint", "quick-check", "readiness-remaining-connectors", "report-governance", "setup-dev", "test-no-crs", "test-protocol-client", "test-with-crs"}
 )
 
 # Executable basenames are recognized structurally below rather than with a

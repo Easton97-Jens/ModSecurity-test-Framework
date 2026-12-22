@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Run one connector stage with short, invocation-owned Unix socket paths."""
+"""Supervise test processes under short, invocation-owned Unix socket paths."""
 from __future__ import annotations
 
-import argparse
 import os
 from pathlib import Path
 import signal
@@ -53,7 +52,7 @@ def private_socket_root(parent: Path) -> Path:
     if not parent.is_absolute() or not parent.is_dir() or not is_safe_runtime_parent(parent):
         raise ValueError("socket parent must be an existing safe absolute directory")
     ensure_safe_runtime_directory(parent)
-    if len(os.fsencode(parent / "mcs.12345678" / "traefik-forwardauth-companion.sock")) >= 108:
+    if len(os.fsencode(parent / "mcs.12345678" / ("s" * 34))) >= 108:
         raise ValueError("configured socket parent is too long for Unix sockets")
     return ensure_safe_runtime_directory(tempfile.mkdtemp(prefix="mcs.", dir=parent))
 
@@ -119,40 +118,3 @@ def run(command: list[str], parent: Path) -> int:
     finally:
         if processes.safe_to_remove:
             shutil.rmtree(root)
-
-
-def stage_command(connector: str, stage: str) -> list[str]:
-    """Build a fixed repository stage command from closed literal choices."""
-    if connector == "envoy":
-        selected_connector = "envoy"
-    elif connector == "traefik":
-        selected_connector = "traefik"
-    else:
-        raise ValueError("unsupported private socket connector")
-    if stage == "start_smoke":
-        selected_stage = "start_smoke"
-    elif stage == "minimal_runtime_smoke":
-        selected_stage = "minimal_runtime_smoke"
-    elif stage == "no_crs_baseline":
-        selected_stage = "no_crs_baseline"
-    else:
-        raise ValueError("unsupported private socket stage")
-    return ["/bin/sh", str(Path(__file__).resolve().with_name("run-connector-stage.sh")),
-            selected_connector, selected_stage]
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--socket-parent", type=Path, required=True)
-    parser.add_argument("--connector", choices=("envoy", "traefik"), required=True)
-    parser.add_argument("--stage", choices=("start_smoke", "minimal_runtime_smoke", "no_crs_baseline"), required=True)
-    args = parser.parse_args(argv)
-    try:
-        return run(stage_command(args.connector, args.stage), args.socket_parent)
-    except (OSError, ValueError, RuntimeError) as exc:
-        print(f"FAIL: private socket stage: {exc}", file=sys.stderr)
-        return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

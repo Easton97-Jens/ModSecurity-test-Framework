@@ -112,8 +112,6 @@ environment.
 | Apache | Select and materialize applicable cases | Framework Apache test adapter and observed host artifacts |
 | NGINX | Select and materialize applicable cases | Framework NGINX test adapter and observed host artifacts |
 | HAProxy | Select and normalize applicable cases | Framework selected integration-mode test adapter and observed host artifacts |
-| Envoy | Select and normalize applicable cases | Framework selected integration-mode test adapter and observed host artifacts |
-| Traefik | Select and normalize applicable cases | Framework selected integration-mode test adapter and observed host artifacts |
 | lighttpd | Select and normalize applicable cases | Framework selected integration-mode test adapter and observed host artifacts |
 
 The selected integration mode, capability manifest and configuration reference
@@ -126,19 +124,18 @@ implementation.
 
 The Framework also defines a narrow evidence-validation profile named
 `five-connectors-with-crs-no-mrts`. It is not a replacement for the
-six-connector boundary above: it selects only Apache, HAProxy, Envoy, Traefik,
-and lighttpd, and excludes NGINX only from this profile.
+four-connector boundary above: it selects only Apache, HAProxy and lighttpd, and excludes NGINX only from this profile.
 
 For each selected connector, the connector owner must produce bounded raw and
 normalized evidence for the canonical CRS allow and block controls. The
 Framework validator checks the configured adapter identity, request and
 transaction correlation, pinned CRS provenance, the `942270` deny result,
 explicit No-MRTS receipt fields, and cleanup receipt fields. It accepts no
-dynamic adapter selection and no incomplete five-connector aggregate.
+dynamic adapter selection and no incomplete selected aggregate.
 
 This is a host-provided-evidence validation boundary; defining the profile
 does not execute a Framework host harness. The profile and a successful validator result do not demonstrate that
-five hosts were run, that a connector is production-ready, or that MRTS
+all selected hosts were run, that a connector is production-ready, or that MRTS
 processes were absent outside the supplied evidence contract. The connector
 repository retains responsibility for those runtime facts. A successful
 Framework output is explicitly `CONTRACT_VALIDATED` with

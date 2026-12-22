@@ -196,44 +196,6 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
             text=True, capture_output=True, check=False,
         )
 
-    def test_traefik_generated_wrapper_is_inside_prepared_crs_identity(self) -> None:
-        from modsecurity_test_framework.traefik_crs_identity import prepared_crs_identity
-        with tempfile.TemporaryDirectory(prefix="crs-traefik-wrapper-") as temporary:
-            root = Path(temporary)
-            source = root / "source"
-            runtime = root / "build/crs"
-            source.mkdir()
-            runtime.mkdir(parents=True)
-            framework = root / "framework"
-            (framework / "ci/lib").mkdir(parents=True)
-            private_file(framework / "ci/lib/common.sh",
-                         'CRS_RELEASE_TAG="v4.30.0"\nCRS_APPROVED_COMMIT="' + "a" * 40
-                         + '"\nCRS_APPROVED_REPO_URL="https://github.com/coreruleset/coreruleset.git"\n')
-            rule = source / "rules/rule.conf"
-            private_file(rule, "SecRuleEngine On\n")
-            preamble = runtime / "modsecurity-crs-preamble.conf"
-            private_file(preamble, f'Include "{rule}"\n')
-            result = self.generate_engine_rules(root, "traefik")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            wrapper = Path(result.stdout.strip())
-            self.assertEqual(wrapper, runtime / "engine-rules.conf")
-            self.assertEqual(stat.S_IMODE(wrapper.stat().st_mode), 0o600)
-            kwargs = dict(framework_root=framework, source_root=source, runtime_root=runtime)
-            with mock.patch("modsecurity_test_framework.traefik_crs_identity.subprocess.run",
-                            return_value=SimpleNamespace(returncode=0)):
-                receipt = prepared_crs_identity(wrapper, **kwargs)
-                self.assertEqual([item["path"] for item in receipt["files"]],
-                                 [str(wrapper), str(preamble), str(rule)])
-                self.assertFalse(receipt["runtime_verified"])
-                foreign = root / "foreign.conf"
-                private_file(foreign, "SecRuleEngine Off\n")
-                private_file(preamble, f'Include "{foreign}"\n')
-                with self.assertRaisesRegex(ValueError, "escapes"):
-                    prepared_crs_identity(wrapper, **kwargs)
-                preamble.unlink()
-                preamble.symlink_to(rule)
-                with self.assertRaises(ValueError):
-                    prepared_crs_identity(wrapper, **kwargs)
 
     def test_engine_wrapper_selection_preserves_other_connectors_and_refuses_reuse(self) -> None:
         with tempfile.TemporaryDirectory(prefix="crs-wrapper-selection-") as temporary:
@@ -1268,38 +1230,7 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "duplicate field: status"):
                 self.normalize("envoy", root, runtime)
 
-    def test_normalizer_requires_pairwise_distinct_envoy_request_ids(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="crs-envoy-duplicate-request-ids-") as temporary:
-            root = Path(temporary)
-            runtime = root / "runtime"
-            self.make_observation(runtime, connector="envoy")
-            self.make_envoy_host_evidence(runtime)
-            summary = runtime / "runtime-summary.txt"
-            lines = summary.read_text(encoding="utf-8").splitlines()
-            lines = [
-                "allow_request_id=shared-request" if line.startswith("allow_request_id=") else line
-                for line in lines
-            ]
-            lines = [
-                "block_request_id=shared-request" if line.startswith("block_request_id=") else line
-                for line in lines
-            ]
-            private_file(summary, "\n".join(lines) + "\n")
-            with self.assertRaisesRegex(RuntimeError, "allow, block, and bypass"):
-                self.normalize("envoy", root, runtime)
 
-    def test_normalizer_requires_pairwise_distinct_traefik_request_ids(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="crs-traefik-duplicate-request-ids-") as temporary:
-            root = Path(temporary)
-            runtime = root / "runtime"
-            self.make_observation(runtime, connector="traefik")
-            self.make_traefik_host_evidence(runtime)
-            result = read_json(runtime / "result.json")
-            result["allow"]["request_id"] = "shared-request"
-            result["block"]["request_id"] = "shared-request"
-            private_json(runtime / "result.json", result)
-            with self.assertRaisesRegex(RuntimeError, "distinct allow/block/bypass"):
-                self.normalize("traefik", root, runtime)
 
     def test_framework_pins_reject_duplicate_assignments(self) -> None:
         with tempfile.TemporaryDirectory(prefix="crs-duplicate-framework-pins-") as temporary:
@@ -1462,38 +1393,6 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
         self.assertNotIn('print("block_intervention_rule_id=949110")', lighttpd)
         self.assertNotIn('print("bypass_intervention_rule_id=949110")', lighttpd)
 
-    def test_envoy_intervention_rule_id_accepts_only_canonical_json_values(self) -> None:
-        """Exercise the exact harness parser used for correlated final events."""
-        harness_path = source_path('connectors/envoy/harness/run_envoy_ext_proc_runtime.sh', root=ROOT)
-        harness = harness_path.read_text(encoding="utf-8")
-        start = harness.index("def intervention_rule_id(record):")
-        end = harness.index("\ndef canonical_trigger", start)
-        parser_program = (
-            "import json\nimport sys\n"
-            + harness[start:end]
-            + "\nprint(intervention_rule_id(json.loads(sys.argv[1])))\n"
-        )
-
-        def invoke(value: object) -> subprocess.CompletedProcess[str]:
-            return subprocess.run(
-                [sys.executable, "-", json.dumps({"rule_id": value})],
-                input=parser_program,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-
-        for value, expected in ((1, 1), (949110, 949110), ("949110", 949110), ("9999999", 9999999)):
-            with self.subTest(value=value):
-                result = invoke(value)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), str(expected))
-
-        for value in (True, False, 0, 10_000_000, None, 1.0, "", "0", "01", "+949110", " 949110", "949110 ", "1.0", "١"):
-            with self.subTest(value=value):
-                result = invoke(value)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("bounded intervention rule id", result.stderr)
 
     def test_observed_http_status_accepts_lighttpd_semantic_state_only_with_numeric_evidence(self) -> None:
         self.assertEqual(
@@ -1631,34 +1530,7 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "cleanup/no-MRTS"):
                 self.normalize("envoy", root, runtime)
 
-    def test_traefik_rejects_missing_or_forged_external_socket_parent_cleanup(self) -> None:
-        for mutation in ("missing", "forged"):
-            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory(
-                prefix="crs-traefik-socket-parent-"
-            ) as temporary:
-                root = Path(temporary)
-                runtime = root / "runtime"
-                self.make_observation(runtime, connector="traefik")
-                self.make_traefik_host_evidence(runtime)
-                observation_path = runtime / "runtime-observation.json"
-                observation = read_json(observation_path)
-                if mutation == "missing":
-                    observation.pop("external_socket_parent_cleanup")
-                else:
-                    observation["external_socket_parent_cleanup"] = "unverified"
-                private_json(observation_path, observation)
 
-                with self.assertRaisesRegex(RuntimeError, "external socket parent cleanup"):
-                    self.normalize("traefik", root, runtime)
-
-    def test_envoy_does_not_promote_raw_final_event_to_an_observation(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="crs-envoy-final-event-") as temporary:
-            root = Path(temporary)
-            runtime = root / "runtime"
-            self.make_observation(runtime)
-            self.make_envoy_host_evidence(runtime, final_visible=False)
-            event_path, _ = self.normalize("envoy", root, runtime)
-            self.assertEqual(json.loads(event_path.read_text(encoding="utf-8"))["status"], "PASS")
 
     def test_normalizer_ignores_duplicate_raw_crs_trigger_when_structured_facts_are_valid(self) -> None:
         for case, transaction_id in (("block", "block-envoy"), ("bypass", "bypass-envoy")):
@@ -2196,45 +2068,7 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     self.normalize("envoy", root, runtime)
 
-    def test_envoy_binds_raw_completion_inventory_without_deriving_outcomes_from_it(self) -> None:
-        for mutation in ("missing", "forged"):
-            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory(prefix="crs-envoy-completion-") as temporary:
-                root = Path(temporary)
-                runtime = root / "runtime"
-                self.make_observation(runtime, connector="envoy")
-                self.make_envoy_host_evidence(runtime)
-                completion_path = runtime / "completion-events.jsonl"
-                if mutation == "missing":
-                    completion_path.unlink()
-                else:
-                    record = json.loads(completion_path.read_text(encoding="utf-8"))
-                    record["close_reason"] = "request_headers"
-                    private_file(completion_path, json.dumps(record) + "\n")
-                if mutation == "missing":
-                    with self.assertRaises(RuntimeError):
-                        self.normalize("envoy", root, runtime)
-                else:
-                    event_path, _ = self.normalize("envoy", root, runtime)
-                    self.assertEqual(
-                        json.loads(event_path.read_text(encoding="utf-8"))["status"], "PASS"
-                    )
 
-    def test_traefik_ignores_embedded_raw_event_when_structured_fields_match(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="crs-traefik-binding-") as temporary:
-            root = Path(temporary)
-            runtime = root / "runtime"
-            self.make_observation(runtime, connector="traefik")
-            self.make_traefik_host_evidence(runtime)
-            result_path = runtime / "result.json"
-            result = read_json(result_path)
-            block = result["block"]
-            self.assertIsInstance(block, dict)
-            observed_event = block["observed_event"]
-            self.assertIsInstance(observed_event, dict)
-            observed_event["transaction_id"] = "forged-traefik-transaction"
-            private_json(result_path, result)
-            event_path, _ = self.normalize("traefik", root, runtime)
-            self.assertEqual(json.loads(event_path.read_text(encoding="utf-8"))["status"], "PASS")
 
     def test_lighttpd_rejects_forged_uri_to_transaction_binding(self) -> None:
         with tempfile.TemporaryDirectory(prefix="crs-lighttpd-uri-") as temporary:
@@ -2355,51 +2189,6 @@ class WithCrsNoMrtsRuntimeContractTest(unittest.TestCase):
         self.assertLess(copy_assignments[0].lineno, tar_assignments[0].lineno)
         self.assertLess(tar_assignments[0].lineno, popen_calls[0].lineno)
 
-    def test_runner_owns_and_nonrecursively_cleans_private_traefik_uds_parent(self) -> None:
-        source = RUNNER_PATH.read_text(encoding="utf-8")
-        cleanup_start = source.index("cleanup_traefik_socket_parent() {")
-        cleanup_end = source.index("\n}\n", cleanup_start) + len("\n}\n")
-        cleanup = source[cleanup_start:cleanup_end]
-        setup_start = source.index('if [ "$CONNECTOR" = traefik ]; then', cleanup_end)
-        setup_end = source.index("\nfi\n", setup_start) + len("\nfi\n")
-        setup = source[setup_start:setup_end]
-
-        self.assertIn("TRAEFIK_SOCKET_PARENT=\n", source[:cleanup_start])
-        self.assertEqual(source.count("TRAEFIK_ENGINE_SOCKET_PARENT"), 1)
-        self.assertIn("for socket_parent_base in /dev/shm /tmp; do", setup)
-        self.assertIn(
-            'candidate=$(mktemp -d "$socket_parent_base/msconnector-traefik-uds.XXXXXX" 2>/dev/null)',
-            setup,
-        )
-        self.assertIn("TRAEFIK_SOCKET_PARENT=$candidate", setup)
-        self.assertIn(
-            "[ -n \"$TRAEFIK_SOCKET_PARENT\" ] || { echo 'BLOCKED: no safe Traefik socket-parent filesystem available' >&2; exit 77; }",
-            setup,
-        )
-        self.assertIn('export TRAEFIK_ENGINE_SOCKET_PARENT="$TRAEFIK_SOCKET_PARENT"', setup)
-        self.assertNotIn("${TRAEFIK_ENGINE_SOCKET_PARENT", setup)
-        self.assertNotIn("TMPDIR", setup)
-        exit_trap = "trap 'status=$?; cleanup_traefik_socket_parent || status=1; exit \"$status\"' EXIT"
-        self.assertIn(exit_trap, setup)
-        allocation_index = setup.index(
-            "[ -n \"$TRAEFIK_SOCKET_PARENT\" ] || { echo 'BLOCKED: no safe Traefik socket-parent filesystem available' >&2; exit 77; }"
-        )
-        trap_index = setup.index(exit_trap)
-        validation_index = setup.index('[ -d "$TRAEFIK_SOCKET_PARENT" ] && [ ! -L "$TRAEFIK_SOCKET_PARENT" ]')
-        self.assertLess(allocation_index, trap_index)
-        self.assertLess(trap_index, validation_index)
-        between = [line.strip() for line in setup[allocation_index:trap_index].splitlines()[1:] if line.strip()]
-        self.assertEqual(between, ["status=0"])
-        for contract in (
-            '[ -d "$TRAEFIK_SOCKET_PARENT" ] && [ ! -L "$TRAEFIK_SOCKET_PARENT" ]',
-            '[ "$(stat -c \'%u\' "$TRAEFIK_SOCKET_PARENT")" = "$(id -u)" ]',
-            '[ "$(stat -c \'%a\' "$TRAEFIK_SOCKET_PARENT")" = 700 ]',
-        ):
-            with self.subTest(contract=contract):
-                self.assertIn(contract, setup)
-                self.assertIn(contract, cleanup)
-        self.assertIn('rmdir -- "$TRAEFIK_SOCKET_PARENT"', cleanup)
-        self.assertNotIn("rm -r", cleanup)
 
     def test_runner_prepares_crs_under_its_private_build_root(self) -> None:
         source = RUNNER_PATH.read_text(encoding="utf-8")

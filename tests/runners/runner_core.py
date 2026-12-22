@@ -153,7 +153,7 @@ CASE_STATUSES = {
 }
 
 RESULT_STATUSES = {"pass", "fail", "blocked", "not_executable", "skipped"}
-CONNECTORS = {"apache", "envoy", "haproxy", "lighttpd", "nginx", "traefik", "common"}
+CONNECTORS = {"apache", "haproxy", "lighttpd", "nginx", "common"}
 INTERVENTIONS = {"deny", "pass", "none", "redirect", "block"}
 REQUEST_METHODS = {"GET", "POST"}
 TRANSPORT_RESULTS = {"http_status", "connection_aborted", "aborted"}

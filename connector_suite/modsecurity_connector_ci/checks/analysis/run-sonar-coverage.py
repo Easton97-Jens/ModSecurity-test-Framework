@@ -47,51 +47,8 @@ PYTHON_TESTS = (
 # Named lifecycle and negative-boundary scenarios, across each module's relevant
 # packages; -coverpkg=./... retains zeroes in unexecuted default-build packages.
 GO_TESTS = {
-    "envoy": ("connectors/envoy/ext_proc", (
-        "TestClientFramesBoundedOrderedOperations",
-        "TestProcessStreamsChunksAndCleansUpAtResponseEOS",
-        "TestProcessRejectsExcessActiveStreamBeforeTransactionOpenAndReleasesSlot",
-        "TestCheckForwards33ByteBodyWithoutConnectorPolicy",
-        "TestCheckPreservesValidatedRedirect",
-        "TestProcessMissingMetadataFailsClosed503",
-        "TestJSONLObserverRejectsFinalSymlink",
-        "TestPrivateEventLogRetainsValidatedParentDescriptor",
-        "TestPrivateUDSAcceptsExpectedPeerCredentials",
-        "TestOwnedListenerDoesNotRemoveReplacedSocket",
-        "TestSourceOnlyBuildRefusesServingEngine",
-        "TestCompositeObserverWritesOnlyBoundedLifecycleMetadata",
-        "TestCheckConfigAdmissionRejectsUnprovenStrictPolicy",
-    )),
-    "traefik-native": ("connectors/traefik/native_middleware", (
-        "TestMiddlewareForwardsRequestAuthorityAsHostHeader",
-        "TestMiddlewareRejectsConflictingHostHeaderBeforeEngine",
-        "TestMiddlewareStreamsRequestAndResponseInBoundedChunks",
-        "TestMiddlewareFailsClosedAndClosesIdleRequestBody",
-        "TestLateResponseDecisionDoesNotReplaceCommittedResponse",
-        "TestUDSEngineUsesOneSessionForFullLifecycle",
-        "TestUDSEngineCancellationClosesBlockedConnection",
-        "TestUDSEngineAcknowledgesP1AndP2HostDenies",
-    )),
-    "traefik-composite": ("connectors/traefik/composite_middleware", (
-        "TestStripInternalHeadersRemovesTrailerForms",
-        "TestMiddlewareReplacesClientLeaseAndCompletesPrivateLifecycle",
-        "TestReservationPayloadBindsActualRequestTransportMetadata",
-        "TestResponseWriterRecordsDownstreamWriteFailures",
-        "TestResponseWriterSuppressesRejectedResponseChunk",
-        "TestResponseWriterForwardsAllowedResponseChunkAtSameBoundary",
-        "TestMiddlewareReplacesPreCommitUDSFailureWith503",
-        "TestNewRejectsUnsafeSocketPath",
-    )),
-    "traefik-observer": ("connectors/traefik/response_observer", (
-        "TestResponseHeaderEncodingUsesLengthThenBytesOrder",
-        "TestReadResultAcceptsCanonicalStatuslessSuccess",
-        "TestMiddlewareStreamsHeaderOnlyResponseAndStripsHandle",
-        "TestMiddlewareFailsClosedForRejectedReplay",
-        "TestMiddlewareAppliesPrecommitBlockAndCancel",
-        "TestMiddlewareSendsBoundedResponseBodyChunks",
-        "TestConcurrentRequestsUseIndependentSessions",
-        "TestReleaseFailureTriggersDeterministicCleanup",
-    )),
+
+
 }
 
 
@@ -235,7 +192,6 @@ def child_coverage_witnesses(files: set[Path], expected: int) -> list[str]:
     if len(children) != expected:
         raise ValueError(f"offline subprocess coverage has {len(children)} measured children; expected {expected}")
     return children
-
 
 
 def retain_child_coverage(output: Path, names: list[str]) -> list[dict[str, object]]:

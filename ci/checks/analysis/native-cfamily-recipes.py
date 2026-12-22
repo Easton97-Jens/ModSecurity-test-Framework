@@ -84,30 +84,7 @@ NATIVE_UNITS = (
 )
 
 # Tracked historical sources stay snapshotted but are outside native capture.
-RETIRED_NATIVE_UNITS = (
-    "connector_suite/adapters/envoy/src/envoy_ext_authz_response_companion_test.c",
-    "connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c",
-    "connector_suite/adapters/traefik/harness/i12/native/acceptance_faults.c",
-    "connector_suite/adapters/traefik/harness/i12/native/acceptance_syscalls.c",
-    "connector_suite/adapters/traefik/harness/i12_file/sdk_capability.c",
-    "connector_suite/adapters/traefik/harness/native_h2_observer.c",
-    "connector_suite/adapters/traefik/src/traefik_forwardauth_response_companion_test.c",
-    "connector_suite/fuzz/haproxy_spop_payload_fuzz.c",
-    "connector_suite/fuzz/traefik_engine_protocol_fuzz.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_sink_faults.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_spool_floor.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_transport_observation.c",
-    "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_request_target_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c",
-    "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c",
-    "connector_suite/modsecurity_connector_tests/traefik_engine_worker_lifecycle_test.c",
-    "connector_suite/modsecurity_connector_tests/traefik_i10_dispatcher_test.c",
-    "connector_suite/modsecurity_connector_tests/traefik_i12_companion_invalid_outcome_probe.c",
-    "connector_suite/modsecurity_connector_tests/traefik_i12_companion_metadata_probe.c",
-    "connector_suite/modsecurity_connector_tests/traefik_i12_mse1_metadata_probe.c",
-)
+RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/fuzz/haproxy_spop_payload_fuzz.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_sink_faults.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_spool_floor.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_transport_observation.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_request_target_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
 
 HOST_FUNCTIONS = (
     "request_version",

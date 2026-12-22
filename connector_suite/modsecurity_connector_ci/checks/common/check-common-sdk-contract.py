@@ -30,7 +30,7 @@ FORBIDDEN_INCLUDES = (
     "#include <lighttpd",
     "#include \"lighttpd",
 )
-SERVER_TOKENS = ("nginx", "apache", "haproxy", "envoy", "traefik", "lighttpd")
+SERVER_TOKENS = ("nginx", "apache", "haproxy", "lighttpd")
 NON_INTEGRATION_TERMS = ("not integrate", "not imply", "future", "separately", "no connector")
 # A whole-line SPDX license identifier names a license (for example
 # Apache-2.0), not a server integration, so it is removed before the token
@@ -137,7 +137,7 @@ generic_header = (COMMON / "include" / "msconnector" / "generic_mapper.h").read_
 generic_source = (COMMON / "src" / "generic_mapper.c").read_text(encoding="utf-8")
 if "msconnector_generic_map_request" not in generic_header or "msconnector_generic_map_response" not in generic_header:
     fail("generic mapper header must expose request and response mapping APIs")
-for token in ("ngx_", "request_rec", "apr_", "haproxy", "envoy", "traefik", "lighttpd"):
+for token in ("ngx_", "request_rec", "apr_", "haproxy", "lighttpd"):
     if token in generic_header or token in generic_source:
         fail(f"generic mapper contains server-specific token {token!r}")
 
@@ -218,8 +218,6 @@ if "gcc-\\d+" not in detect_text or "clang-\\d+" not in detect_text:
     fail("detect-c-standard.py must support safe versioned gcc/clang compiler ids")
 if detect_text.count("subprocess.run(") != 1 or "def compiler_supports" not in detect_text:
     fail("detect-c-standard.py subprocess.run must appear only in the compiler probe helper")
-
-
 
 
 def count_direct_fields(header_text: str, struct_name: str) -> int:

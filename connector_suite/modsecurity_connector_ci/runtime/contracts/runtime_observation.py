@@ -30,7 +30,7 @@ MAX_EXPECTATION_ITEMS = 128
 MAX_METADATA_DEPTH = 32
 MAX_METADATA_NODES = 4096
 
-CONNECTORS = frozenset(("apache", "envoy", "haproxy", "lighttpd", "traefik", "nginx"))
+CONNECTORS = frozenset(("apache", "haproxy", "lighttpd", "nginx"))
 PROFILES = frozenset(
     (
         "no-crs-no-mrts",
@@ -242,13 +242,7 @@ ADAPTER_INTERFACES = {
         False,
         fixture_producer="canonical-runtime-fixture-apache-native-httpd-module",
     ),
-    ("envoy", "envoy-ext-proc-service", "ext_proc"): AdapterInterface(
-        "envoy",
-        "envoy-ext-proc-service",
-        "ext_proc",
-        True,
-        producer="parent-runtime-observation-adapter-envoy",
-    ),
+
     ("haproxy", "haproxy-spoe-spop-agent", "spoe-spop-agent"): AdapterInterface(
         "haproxy",
         "haproxy-spoe-spop-agent",
@@ -270,13 +264,7 @@ ADAPTER_INTERFACES = {
         True,
         producer="parent-runtime-observation-adapter-lighttpd",
     ),
-    ("traefik", "traefik-native-middleware", "native-traefik-middleware"): AdapterInterface(
-        "traefik",
-        "traefik-native-middleware",
-        "native-traefik-middleware",
-        True,
-        producer="parent-runtime-observation-adapter-traefik",
-    ),
+
     # Existing Parent full-lifecycle records identify the NGINX adapter and
     # integration mode as native-nginx-http-module.  Its protected producer
     # boundary is intentionally separate from that identity tuple.

@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 
-CONNECTORS = frozenset(("apache", "envoy", "haproxy", "lighttpd", "traefik"))
+CONNECTORS = frozenset(("apache", "haproxy", "lighttpd"))
 VALID_OUTCOMES = frozenset(("success", "failure", "skipped", "cancelled"))
 STAGES = (
     ("checkout", "Checkout exact Parent head", "CHECKOUT_OUTCOME"),

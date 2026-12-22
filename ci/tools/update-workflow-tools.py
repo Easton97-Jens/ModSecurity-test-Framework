@@ -108,34 +108,7 @@ ALLOWED_UPDATE_PATHS = frozenset(
 # to the files the publisher may update.  Keep this input surface separate so
 # validation dependencies cannot silently expand the publisher's write scope.
 INTEGRATION_READONLY_INPUT_PATHS = frozenset(
-    {
-        ".github/actions/connector-ci/ci-findings-regressions/nginx-b09-regression/action.yml",
-        ".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml",
-        ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml",
-        ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml",
-        ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml",
-        ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml",
-        ".github/actions/connector-ci/test-apache/apache-autotools-bootstrap/action.yml",
-        ".github/actions/connector-ci/test-apache/apache-structure/action.yml",
-        ".github/actions/connector-ci/test-common/common-structure/action.yml",
-        ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml",
-        ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml",
-        ".github/actions/connector-ci/test-envoy/envoy-contract/action.yml",
-        ".github/actions/connector-ci/test-full-smoke-sequential/cleanup-artifacts/action.yml",
-        ".github/actions/connector-ci/test-full-smoke-sequential/manual-heavy-runtime-validation/action.yml",
-        ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml",
-        ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml",
-        ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml",
-        ".github/actions/connector-ci/test-nginx/nginx-structure/action.yml",
-        ".github/actions/connector-ci/test-traefik/traefik-contract/action.yml",
-        ".github/actions/connector-context/action.yml",
-        ".github/workflows/connector-nginx-root-broker-historical.yml",
-        ".github/workflows/connector-protected-nginx-exact-head.yml",
-        ".github/workflows/connector-protected-nginx-root-broker-caller.yml",
-        ".github/workflows/connector-trusted-lighttpd-namespace.yml",
-        "ci/checks/security/connector_action_pins.py",
-        "ci/tooling/connector-actions.lock.json",
-    }
+    {".github/actions/connector-ci/ci-findings-regressions/nginx-b09-regression/action.yml", ".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml", ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml", ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml", ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml", ".github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile/action.yml", ".github/actions/connector-ci/test-apache/apache-autotools-bootstrap/action.yml", ".github/actions/connector-ci/test-apache/apache-structure/action.yml", ".github/actions/connector-ci/test-common/common-structure/action.yml", ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/aggregate-with-crs-no-mrts/action.yml", ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml", ".github/actions/connector-ci/test-full-smoke-sequential/cleanup-artifacts/action.yml", ".github/actions/connector-ci/test-full-smoke-sequential/manual-heavy-runtime-validation/action.yml", ".github/actions/connector-ci/test-haproxy/haproxy-structure/action.yml", ".github/actions/connector-ci/test-lighttpd/lighttpd-contract/action.yml", ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml", ".github/actions/connector-ci/test-nginx/nginx-structure/action.yml", ".github/actions/connector-context/action.yml", ".github/workflows/connector-nginx-root-broker-historical.yml", ".github/workflows/connector-protected-nginx-exact-head.yml", ".github/workflows/connector-protected-nginx-root-broker-caller.yml", ".github/workflows/connector-trusted-lighttpd-namespace.yml", "ci/checks/security/connector_action_pins.py", "ci/tooling/connector-actions.lock.json"}
 )
 PROPOSED_PACKAGE_INPUT_PATHS = (
     "modsecurity_test_framework/__init__.py",

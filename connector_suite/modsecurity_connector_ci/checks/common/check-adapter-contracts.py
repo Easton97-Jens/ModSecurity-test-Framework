@@ -21,18 +21,8 @@ SOURCES = [
     "generic_mapper.c", "crs.c",
     "decision.c", "event.c", "event_jsonl.c", "capabilities.c",
 ]
-SERVER_TOKENS = ["ngx_", "httpd", "apr_", "haproxy", "envoy", "lighttpd", "traefik"]
-SERVER_INCLUDE_TOKENS = (
-    "nginx",
-    "ngx_",
-    "httpd",
-    "http_config",
-    "apr_",
-    "haproxy",
-    "envoy",
-    "lighttpd",
-    "traefik",
-)
+SERVER_TOKENS = ["ngx_", "httpd", "apr_", "haproxy", "lighttpd"]
+SERVER_INCLUDE_TOKENS = ("nginx", "ngx_", "httpd", "http_config", "apr_", "haproxy", "lighttpd")
 
 
 def extract_include_target(line: str) -> str:

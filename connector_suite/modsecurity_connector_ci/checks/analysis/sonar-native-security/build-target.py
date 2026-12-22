@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Capture one product target through a verified native producer seam.
 
-Original-source builds, the bounded lighttpd split producer and genuine Go
-postlink receipts are separate contracts. No functional tests or scanner run.
+Original-source builds and the bounded lighttpd split producer have separate
+contracts. No functional tests or scanner run.
 Each selected binary/module owns its database; broad Parent analysis is separate.
 """
 from modsecurity_test_framework.connector_context import source_path, load_tool
@@ -23,7 +23,6 @@ import sys
 import tarfile
 import urllib.request
 
-verify_fips_transition = load_tool('ci/checks/analysis/sonar-native-security/go_provenance.py').verify_fips_transition
 verify_trusted_directory = load_tool('ci/checks/analysis/sonar-native-security/source_mapping.py').verify_trusted_directory
 
 
@@ -44,20 +43,6 @@ TARGETS = {
     },
     "apache-native-module": {"script": "connectors/apache/build/apxs-wrapper.in", "apache": True},
     "haproxy-htx": {"script": "connectors/haproxy/htx-overlay/build-overlay.sh", "haproxy_htx": True},
-    "envoy-ext-proc": {
-        "script": "connectors/envoy/build/build_ext_proc.sh",
-        "artifact": "envoy-ext-proc/msconnector_envoy_ext_proc",
-        "cgo": True,
-        "sources": [PROFILE_REGISTRY_SOURCE,
-                    "connectors/envoy/ext_proc/internal/processor/common_runtime_bridge.c"],
-    },
-    "envoy-composite": {
-        "script": "connectors/envoy/build/build_composite.sh",
-        "artifact": "envoy-composite/msconnector_composite",
-        "cgo": True,
-        "sources": [PROFILE_REGISTRY_SOURCE,
-                    "connectors/envoy/ext_proc/internal/processor/common_runtime_bridge.c"],
-    },
     "lighttpd-patched-module": {
         "script": "connectors/lighttpd/build/build_module.sh",
         "lighttpd_patched": True,
@@ -72,33 +57,10 @@ TARGETS = {
         "artifact": "lighttpd-stock-sidecar/lighttpd-stock-sidecar",
         "split": True,
     },
-    "envoy-ext-authz": {
-        "script": "connectors/envoy/build/build_connector.sh",
-        "artifact": "envoy-connector/msconnector_envoy_ext_authz",
-        "sources": [PROFILE_REGISTRY_SOURCE, "connectors/envoy/metadata.c",
-                    "connectors/envoy/src/envoy_modsecurity_mapper.c",
-                    "connectors/envoy/src/envoy_ext_authz_response_companion.c",
-                    "connectors/envoy/src/envoy_ext_authz_service_main.c"],
-    },
     "haproxy-spoa-runtime": {
         "script": "connectors/haproxy/Makefile",
         "artifact": "haproxy-spoa-runtime/haproxy-modsecurity-spoa",
         "make_target": "build-spoa-runtime",
-    },
-    "traefik-engine-service": {
-        "script": "connectors/traefik/build/build-engine-service.sh",
-        "artifact": "traefik-engine-service/traefik-engine-service",
-        "sources": [PROFILE_REGISTRY_SOURCE,
-                    "connectors/traefik/src/traefik_engine_service.c"],
-    },
-    "traefik-forwardauth": {
-        "script": "connectors/traefik/build/build-connector.sh",
-        "artifact": "traefik-connector/traefik-forwardauth",
-        "sources": [PROFILE_REGISTRY_SOURCE, "connectors/traefik/metadata.c",
-                    "connectors/traefik/src/traefik_modsecurity_mapper.c",
-                    "connectors/traefik/src/traefik_forwardauth_response_companion.c",
-                    "connectors/traefik/src/traefik_provenance.c",
-                    "connectors/traefik/src/traefik_forwardauth_service_main.c"],
     },
 }
 
@@ -368,101 +330,6 @@ def build_haproxy_htx(checkout, root, environment, archive, log):
     return sources, artifact, {name: value["sha256"] for name, value in foreign.items()}, external_context
 
 
-def replay_go_link_candidates(records, root, go, artifact, environment, log):
-    """Replay the actual buildid step and require one matching final artifact."""
-    candidates = []
-    replay_root = root / "go-buildid-replay"
-    replay_root.mkdir(mode=0o700)
-    for index, record in enumerate(row for row in records if row["kind"] == "go-tool-link"):
-        postlink = Path(record["retained_output"])
-        if digest(postlink) != record["output_sha256"] or digest(Path(record["arguments"][0])) != record["tool_sha256"]:
-            raise ValueError("actual Go linker/tool output identity changed")
-        replay = replay_root / str(index)
-        shutil.copyfile(postlink, replay)
-        command = [str(go), "tool", "buildid", "-w", str(replay)]
-        subprocess.run(command, env=dict(environment, GOFLAGS=""), stdout=log, stderr=subprocess.STDOUT, check=True)
-        if digest(replay) == digest(artifact):
-            candidates.append((record, replay, command))
-    if len(candidates) != 1:
-        raise ValueError("no unique actual Go linker/buildid chain produces the final artifact")
-    go_link, replay, replay_command = candidates[0]
-    return go_link, replay, replay_command
-
-
-def restore_go_native_context(raw, work_root):
-    """Verify retained bytes before restoring missing task-owned link context."""
-    for name, retained in raw["retained_files"].items():
-        path = Path(name)
-        expected = raw["output_sha256"] if name == raw["output"] else raw["inputs"][name]
-        if digest(Path(retained)) != expected:
-            raise ValueError("retained real native linker input/output changed")
-        if path.is_file():
-            if digest(path) != expected:
-                raise ValueError("native linker input/output was unexpectedly replaced")
-        elif path.is_relative_to(work_root):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(retained, path)
-        else:
-            raise ValueError("missing native linker context outside task-owned Go work root")
-
-
-def go_object_provenance(raw, records, checkout):
-    """Separate unique Parent object producers from external Go context."""
-    aliases, external, context_compiles = {}, {}, []
-    for name, expected in raw["inputs"].items():
-        if Path(name).suffix != ".o":
-            continue
-        matches = [record for record in records if record["kind"] == "compile"
-                   and record["output_sha256"] == expected]
-        parent_matches = [record for record in matches
-                          if any(Path(source).is_relative_to(checkout) for source in record["sources"])]
-        if len(parent_matches) > 1:
-            raise ValueError("ambiguous Parent compilation identity for Go linker object")
-        if parent_matches:
-            aliases[name] = {"producer": parent_matches[0]["output"], "sha256": expected}
-        else:
-            external[name] = expected
-            context_compiles.extend(matches)
-    return aliases, external, context_compiles
-
-
-def finish_go_capture(checkout, root, artifact, environment, log):
-    """Bind real C/AR/link inputs to the Go final artifact without source rewrites."""
-    records = [json.loads(path.read_text()) for path in (root / "captures").glob("*.json")]
-    go = Path(shutil.which("go")).resolve(strict=True)
-    version = subprocess.check_output([str(go), "env", "GOVERSION"], env=environment, text=True).strip()
-    approved_version = "go" + (checkout / ".go-version").read_text().strip()
-    if version != approved_version:
-        raise ValueError("actual Go toolchain differs from current Parent .go-version")
-    goroot = Path(subprocess.check_output([str(go), "env", "GOROOT"], env=environment, text=True).strip())
-    go_link, replay, replay_command = replay_go_link_candidates(records, root, go, artifact, environment, log)
-    raw_candidates = [record for record in records if record["kind"] == "link"
-                      and record["output"] == go_link["output"]]
-    if len(raw_candidates) != 1:
-        raise ValueError("Go final artifact lacks a unique raw native compiler link")
-    raw = raw_candidates[0]
-    retained_raw = Path(raw["retained_files"][raw["output"]])
-    transition = verify_fips_transition(retained_raw, go_link["retained_output"])
-    work_root = root / "go-work"
-    restore_go_native_context(raw, work_root)
-    aliases, external, context_compiles = go_object_provenance(raw, records, checkout)
-    source_paths = [goroot / name for name in (
-        "src/cmd/link/internal/ld/fips140.go", "src/cmd/go/internal/work/buildid.go",
-        "src/cmd/buildid/buildid.go", "src/cmd/internal/buildid/rewrite.go")]
-    sources = {str(path): digest(path) for path in source_paths}
-    chain = {"go_version": version, "go_executable": str(go), "go_sha256": digest(go),
-             "goroot": str(goroot), "go_sources": sources,
-             "go_work_root": str(work_root), "go_link": go_link, "raw_link_output": raw["output"],
-             "raw_link_sha256": raw["output_sha256"], "retained_raw_link": str(retained_raw),
-             "fips_transition": transition, "buildid_replay_arguments": replay_command,
-             "buildid_replay": str(replay), "buildid_replay_sha256": digest(replay),
-             "published_artifact": str(artifact), "published_sha256": digest(artifact),
-             "object_aliases": aliases, "external_go_inputs": external,
-             "external_context_compilations": context_compiles}
-    (root / "go-producer-chain.json").write_text(json.dumps(chain, indent=2) + "\n")
-    return chain
-
-
 def build_nginx(checkout, root, sdk, environment, archive, log):
     """Build only the pinned native dynamic module, keeping configure context."""
     pin_source = source_path("ci/provisioning/components/prepare-runtime-components.py", root=checkout)
@@ -716,10 +583,7 @@ def native_build_environment(checkout, root, sdk, captures, shims):
     # These native build flags are optional caller extensions. A dedicated
     # capture run starts from the production defaults rather than inheriting
     # unrelated diagnostic/coverage/link overrides.
-    for name in ("TRAEFIK_ENGINE_SERVICE_CFLAGS", "TRAEFIK_ENGINE_SERVICE_LDFLAGS",
-                 "TRAEFIK_CONNECTOR_CFLAGS", "TRAEFIK_CONNECTOR_LDFLAGS",
-                 "TRAEFIK_ENGINE_SERVICE_BUILD_DIR", "TRAEFIK_ENGINE_SERVICE_BIN",
-                 "TRAEFIK_CONNECTOR_BUILD_DIR", "TRAEFIK_CONNECTOR_BIN"):
+    for name in ():
         environment.pop(name, None)
     environment.update({"BUILD_ROOT": str(root / "build"), "CC": shims["cc"], "CXX": shims["cxx"],
                         "CONNECTOR_ROOT": str(checkout), "PROJECT_ROOT": str(checkout),
@@ -731,36 +595,6 @@ def native_build_environment(checkout, root, sdk, captures, shims):
     return environment
 
 
-def configure_go_capture_environment(checkout, root, target, spec, environment, go_module_cache):
-    """Install capture seams and configure the isolated offline Go work root."""
-    if spec.get("cgo"):
-        archiver = shutil.which("ar")
-        if archiver is None:
-            raise ValueError("native CGo archive requires an existing archiver")
-        shim = root / "ar"
-        shim.write_text(SHELL_EXEC_PREFIX + shlex.join([
-            sys.executable, str(Path(__file__).with_name("archive-capture.py").resolve()),
-            "--archiver", str(Path(archiver).resolve()), "--"]) + SHELL_FORWARD_ARGUMENTS)
-        shim.chmod(0o700)
-        environment["AR"] = str(shim)
-        environment["ENVOY_EXT_PROC_COMMON_TEST"] = "0"
-        go_shim = root / "go-tool"
-        go_shim.write_text(SHELL_EXEC_PREFIX + shlex.join([
-            sys.executable, str(Path(__file__).with_name("go-tool-capture.py").resolve())]) + SHELL_FORWARD_ARGUMENTS)
-        go_shim.chmod(0o700)
-    if target.startswith("envoy-"):
-        module_cache = root / "go-module-cache" if go_module_cache is None else go_module_cache.resolve(strict=True)
-        if (not module_cache.is_absolute() or module_cache.is_relative_to(checkout)
-                or checkout.is_relative_to(module_cache)
-                or re.fullmatch(r"[-A-Za-z0-9_./]+", str(module_cache)) is None):
-            raise ValueError("explicit Go module cache must be a canonical external directory disjoint from checkout")
-        work = root / "go-work"
-        work.mkdir(mode=0o700)
-        environment.update({"GOTOOLCHAIN": "local", "GOPROXY": "off",
-                            "GOFLAGS": ("-mod=readonly -work -toolexec=" + str(go_shim)) if spec.get("cgo") else "-mod=readonly",
-                            "GOCACHE": str(root / "go-cache"),
-                            "GOMODCACHE": str(module_cache), "TMPDIR": str(work),
-                            "SONAR_NATIVE_GO_WORK_ROOT": str(work)})
         # The native producer also builds the independent Go response observer.
         # Its native subprocesses cannot enter the ext_authz selected graph.
 
@@ -824,7 +658,7 @@ def add_native_target_context(contract, spec, details):
         contract["allow_gcc_internal_lto_context_limit"] = True
 
 
-def build(checkout, root, sdk, target, cc, cxx, host_archive=None, go_module_cache=None,
+def build(checkout, root, sdk, target, cc, cxx, host_archive=None,
           allowed_output_parent=None):
     checkout = checkout.resolve(strict=True)
     revision_before = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
@@ -849,7 +683,6 @@ def build(checkout, root, sdk, target, cc, cxx, host_archive=None, go_module_cac
         shim.chmod(0o700)
         shims[name] = str(shim)
     environment = native_build_environment(checkout, root, sdk, captures, shims)
-    configure_go_capture_environment(checkout, root, target, spec, environment, go_module_cache)
     command, sources = native_target_command(checkout, spec)
     with (root / "build.log").open("x") as log:
         sources, artifact, details = execute_native_target(
@@ -869,11 +702,6 @@ def build(checkout, root, sdk, target, cc, cxx, host_archive=None, go_module_cac
                 "compiler_environment": "implicit compiler/loader paths sanitized; source flags explicit in argv",
                 "limitations": ["Dynamic library resolution is declared by SDK path; scanner readback is separate."]}
     add_native_target_context(contract, spec, details)
-    if spec.get("cgo"):
-        with (root / "build.log").open("a") as log:
-            chain = finish_go_capture(checkout, root, artifact, environment, log)
-        contract["go_producer_chain"] = chain
-        contract["external_inputs"].update(chain["external_go_inputs"])
     (root / "contract.json").write_text(json.dumps(contract, indent=2) + "\n")
     return contract
 
@@ -887,13 +715,12 @@ def main():
     parser.add_argument("--cc", default="cc")
     parser.add_argument("--cxx", default="c++")
     parser.add_argument("--host-archive", type=Path)
-    parser.add_argument("--go-module-cache", type=Path)
     parser.add_argument("--allowed-output-parent", type=Path,
                         help="caller-authorized external parent, e.g. GitHub runner.temp; defaults to local project storage")
     args = parser.parse_args()
     try:
         result = build(args.checkout, args.output_root, args.sdk_prefix, args.target, args.cc, args.cxx,
-                       args.host_archive, args.go_module_cache, args.allowed_output_parent)
+                       args.host_archive, args.allowed_output_parent)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"native target build failed: {error}", file=sys.stderr)
         return 1

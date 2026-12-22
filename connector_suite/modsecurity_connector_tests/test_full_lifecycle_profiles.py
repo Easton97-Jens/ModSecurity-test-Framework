@@ -12,45 +12,6 @@ profiles = load_source(source_path('ci/runtime/lifecycle/resolve-full-lifecycle-
 
 
 class FullLifecycleProfilesTest(unittest.TestCase):
-    def test_scoped_traefik_h1_selection_is_closed_and_profile_bound(self):
-        catalog_module = load_source(test_root() / "ci/checks/catalog/no_crs_baseline.py")
-        catalog = json.loads((test_root() / "tests/cases/no-crs-baseline/catalog.json").read_text())
-        shared_ids = {
-            "allow_without_marker", "deny_header_marker_403", "deny_request_body_marker_403",
-            "deny_response_header_marker_403", "phase4_deny_after_commit_log_only_safe",
-            "traefik_phase4_allow_sentinel",
-        }
-        for profile, host, expected_ids in (
-            ("traefik_native_h1_v1", "native-middleware", shared_ids | {"deny_with_alternative_status"}),
-            ("traefik_mrc1_h1_v1", "classic-mrc1-response-observer", shared_ids),
-        ):
-            with self.subTest(profile=profile):
-                catalog_module.validate_named_selection(profile, "traefik", "no_crs_baseline", "full_lifecycle", "http1")
-                catalog_module.validate_selection_host_profile(profile, host)
-                selected = catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", profile)
-                self.assertEqual({row["case_id"] for row in selected}, expected_ids)
-                self.assertEqual(len(selected), len(expected_ids))
-                sentinel = next(row for row in selected if row["case_id"] == "traefik_phase4_allow_sentinel")
-                self.assertEqual((sentinel["phase"], sentinel["expected_result"],
-                                  sentinel["expected_status"], sentinel["expected_rule_id"]),
-                                 (4, "allow", 200, 1100399))
-                for context in (
-                    ("traefik", "no_crs_baseline", "full_lifecycle", "h2"),
-                    ("apache", "no_crs_baseline", "full_lifecycle", "http1"),
-                    ("traefik", "minimal_runtime_smoke", "full_lifecycle", "http1"),
-                    ("traefik", "no_crs_baseline", "generic", "http1"),
-                ):
-                    with self.assertRaises(catalog_module.ContractError):
-                        catalog_module.validate_named_selection(profile, *context)
-                for wrong_host in {"native-middleware", "classic-mrc1-response-observer", "other"} - {host}:
-                    with self.assertRaises(catalog_module.ContractError):
-                        catalog_module.validate_selection_host_profile(profile, wrong_host)
-                incomplete = {**catalog, "cases": [row for row in catalog["cases"]
-                                                   if row["case_id"] != "traefik_phase4_allow_sentinel"]}
-                with self.assertRaises(catalog_module.ContractError):
-                    catalog_module.selected_catalog_cases(incomplete, "no_crs_baseline", profile)
-        self.assertEqual(len(catalog_module.selected_catalog_cases(catalog, "no_crs_baseline", "apache_h1_v1")),
-                         len(catalog_module.APACHE_H1_CASE_IDS))
 
     def capability_manifest(self, connector: str) -> dict[str, object]:
         return {
@@ -101,7 +62,7 @@ class FullLifecycleProfilesTest(unittest.TestCase):
     def test_every_connector_has_one_explicit_native_profile(self) -> None:
         self.assertEqual(
             set(profiles.PROFILE_BY_CONNECTOR),
-            {"apache", "nginx", "haproxy", "envoy", "traefik", "lighttpd"},
+            {"apache", "nginx", "haproxy", "lighttpd"},
         )
         for connector, profile in profiles.PROFILE_BY_CONNECTOR.items():
             payload = self.capability_manifest(connector)
@@ -118,8 +79,6 @@ class FullLifecycleProfilesTest(unittest.TestCase):
     def test_non_native_profiles_are_conservatively_downgraded(self) -> None:
         expected_phase4 = {
             "haproxy": "implemented_not_asserted",
-            "envoy": "implemented_not_asserted",
-            "traefik": "implemented_not_asserted",
             "lighttpd": "implemented_not_asserted",
         }
         for connector, phase4_state in expected_phase4.items():
@@ -132,25 +91,6 @@ class FullLifecycleProfilesTest(unittest.TestCase):
             )
             self.assertNotEqual(result["capabilities"]["phase1"]["state"], "verified")
 
-    def test_common_bridge_profiles_select_only_unpromoted_native_capabilities(self) -> None:
-        for connector in ("envoy", "traefik"):
-            result = profiles.effective_manifest(
-                self.capability_manifest(connector), profiles.PROFILE_BY_CONNECTOR[connector]
-            )
-            for capability in (
-                "request_headers", "request_body_incremental_ingest",
-                "response_headers", "response_body_incremental_ingest",
-                "phase1", "phase2", "phase3", "phase4",
-                "late_intervention_log_only", "event_jsonl",
-            ):
-                self.assertEqual(
-                    result["capabilities"][capability]["state"],
-                    "implemented_not_asserted",
-                    f"{connector}/{capability}",
-                )
-            self.assertNotEqual(
-                result["capabilities"]["phase4"]["state"], "verified"
-            )
 
     def test_patched_lighttpd_keeps_entity_body_lifecycle_selectable(self) -> None:
         result = profiles.effective_manifest(
@@ -166,7 +106,7 @@ class FullLifecycleProfilesTest(unittest.TestCase):
                 self.assertEqual(result["capabilities"][capability]["state"], "implemented_not_asserted")
 
     def test_h2_profile_availability_cannot_promote_or_leak_to_other_profiles(self) -> None:
-        for connector in ("haproxy", "envoy", "traefik", "lighttpd"):
+        for connector in ("haproxy", "lighttpd"):
             result = profiles.effective_manifest(
                 self.capability_manifest(connector), profiles.PROFILE_BY_CONNECTOR[connector]
             )["capabilities"]
@@ -174,7 +114,7 @@ class FullLifecycleProfilesTest(unittest.TestCase):
                                "http2_tls_alpn", "http2_multiplexing", "http2_stream_reset"):
                 expected = (
                     "implemented_not_asserted"
-                    if connector in {"haproxy", "envoy"}
+                    if connector in {"haproxy"}
                     or (connector == "lighttpd" and capability == "late_intervention_abort")
                     else "not_implemented"
                 )
@@ -199,7 +139,7 @@ class FullLifecycleProfilesTest(unittest.TestCase):
         self.assertEqual(capabilities["http2_stream_reset"]["state"], "not_implemented")
 
     def test_wrong_connector_profile_is_rejected_and_write_is_atomic(self) -> None:
-        payload = self.capability_manifest("envoy")
+        payload = self.capability_manifest("lighttpd")
         with self.assertRaisesRegex(ValueError, "invalid full-lifecycle profile"):
             profiles.effective_manifest(payload, "native-htx-filter")
         with tempfile.TemporaryDirectory() as temporary:
@@ -208,10 +148,10 @@ class FullLifecycleProfilesTest(unittest.TestCase):
             profiles.write_json_atomically(
                 root,
                 output,
-                profiles.effective_manifest(payload, "ext_proc"),
+                profiles.effective_manifest(payload, "patched-native"),
             )
             loaded = json.loads(output.read_text(encoding="utf-8"))
-            self.assertEqual(loaded["full_lifecycle_profile"], "ext_proc")
+            self.assertEqual(loaded["full_lifecycle_profile"], "patched-native")
 
 
 

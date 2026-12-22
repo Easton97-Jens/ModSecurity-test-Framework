@@ -4,7 +4,6 @@ from modsecurity_test_framework.connector_context import connector_root, source_
 import os
 from pathlib import Path
 import signal
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,7 +46,7 @@ import os, pathlib, socket, stat, sys
 root = pathlib.Path(os.environ['MSCONNECTOR_PRIVATE_SOCKET_ROOT'])
 assert stat.S_IMODE(root.stat().st_mode) == 0o700
 assert root.stat().st_uid == os.geteuid()
-for name in ('envoy-response-observer.sock', 'envoy-ext-authz-companion.sock', 'traefik-forwardauth-companion.sock'):
+for name in ('s' * 34, 'request.sock', 'response.sock'):
     path = root / name
     assert len(os.fsencode(path)) < 108
     with socket.socket(socket.AF_UNIX) as sock:
@@ -105,50 +104,7 @@ pathlib.Path(sys.argv[1]).mkdir(parents=True)
                     process.kill()
                     process.wait()
 
-    def test_envoy_harnesses_pass_socket_length_gate_with_deep_artifact_roots(self) -> None:
-        true_binary = shutil.which("true")
-        assert true_binary is not None
-        for script, root_variable in (("start_envoy_connector.sh", "START_ROOT"),
-                                      ("run_envoy_connector_runtime.sh", "RUNTIME_ROOT")):
-            with self.subTest(script=script), tempfile.TemporaryDirectory(prefix="uds-") as temporary:
-                parent = Path(temporary)
-                artifact_root = parent / ("a" * 40) / ("b" * 40) / "runtime"
-                environment = self.environment(parent)
-                environment.update({root_variable: str(artifact_root), "PYTHON": sys.executable,
-                                    "ENVOY_BIN": true_binary, "SERVICE_BIN": true_binary,
-                                    "RESPONSE_OBSERVER_BIN": true_binary,
-                                    "MSCONNECTOR_NO_CRS_BASELINE": "0"})
-                result = subprocess.run(
-                    driver_command(parent, ["/bin/sh", str(source_path('connectors/envoy/harness', root=ROOT) / script)]),
-                    env=environment, capture_output=True, text=True, timeout=15,
-                )
-                # Dummy host stops at readiness; this verifies path preflight,
-                # not a hosted Envoy runtime result.
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn("response observer exited", result.stderr)
-                self.assertNotIn("socket path is too long", result.stderr)
-                self.assertTrue(artifact_root.is_dir())
-                self.assertEqual(list(parent.glob("mcs.*")), [])
 
-    def test_envoy_direct_harness_fallback_creates_private_socket_directory(self) -> None:
-        true_binary = shutil.which("true")
-        assert true_binary is not None
-        for script, root_variable in (("start_envoy_connector.sh", "START_ROOT"),
-                                      ("run_envoy_connector_runtime.sh", "RUNTIME_ROOT")):
-            with self.subTest(script=script), tempfile.TemporaryDirectory(prefix="uds-") as temporary:
-                artifact_root = Path(temporary) / "r"
-                environment = dict(os.environ, MSCONNECTOR_PRIVATE_SOCKET_ROOT="")
-                environment.update({root_variable: str(artifact_root), "PYTHON": sys.executable,
-                                    "ENVOY_BIN": true_binary, "SERVICE_BIN": true_binary,
-                                    "RESPONSE_OBSERVER_BIN": true_binary,
-                                    "MSCONNECTOR_NO_CRS_BASELINE": "0"})
-                result = subprocess.run(
-                    ["sh", str(source_path('connectors/envoy/harness', root=ROOT) / script)],
-                    env=environment, capture_output=True, text=True, timeout=15,
-                )
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn("response observer exited", result.stderr)
-                self.assertEqual((artifact_root / "mrc").stat().st_mode & 0o777, 0o700)
 
     def test_successful_stage_with_live_grandchild_fails_and_cleans_processes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uds-") as temporary:
@@ -187,56 +143,8 @@ print(child.pid, flush=True)
                 self.assertTrue(retained[0].is_dir())
                 self.assertEqual(retained[0].stat().st_mode & 0o777, 0o700)
 
-    def test_closed_cli_maps_only_fixed_repository_connector_stages(self) -> None:
-        wrapper = load_wrapper()
-        with tempfile.TemporaryDirectory(prefix="uds-") as temporary:
-            parent = Path(temporary)
-            for connector in ("envoy", "traefik"):
-                for stage in ("start_smoke", "minimal_runtime_smoke", "no_crs_baseline"):
-                    with self.subTest(connector=connector, stage=stage), mock.patch.object(
-                        wrapper, "run", return_value=0
-                    ) as supervisor:
-                        result = wrapper.main(["--socket-parent", str(parent),
-                                               "--connector", connector, "--stage", stage])
-                        self.assertEqual(result, 0)
-                        supervisor.assert_called_once_with(
-                            ["/bin/sh", str(WRAPPER.with_name("run-connector-stage.sh")), connector, stage],
-                            parent,
-                        )
 
-    def test_closed_cli_rejects_commands_extra_arguments_and_invalid_stage_choices(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="uds-") as temporary:
-            parent = Path(temporary)
-            base = ["--socket-parent", str(parent), "--connector", "envoy", "--stage", "start_smoke"]
-            invalid_arguments = (
-                ["/bin/sh", "-c", "printf 'CHILD EXECUTED'"],
-                base + ["/bin/sh"],
-                base + ["--extra", "value"],
-                ["--socket-par", str(parent), "--connector", "envoy", "--stage", "start_smoke"],
-                ["--socket-parent", str(parent), "--connector", "nginx", "--stage", "start_smoke"],
-                ["--socket-parent", str(parent), "--connector", "envoy", "--stage", "build"],
-                ["--connector", "envoy", "--stage", "start_smoke"],
-            )
-            for arguments in invalid_arguments:
-                with self.subTest(arguments=arguments):
-                    result = subprocess.run(
-                        [sys.executable, str(WRAPPER), *arguments], env=self.environment(parent),
-                        capture_output=True, text=True, timeout=10,
-                    )
-                    self.assertEqual(result.returncode, 2, result.stderr)
-                    self.assertEqual(result.stdout, "")
-                    self.assertEqual(list(parent.iterdir()), [])
 
-    def test_closed_cli_rejects_missing_parent_without_environment_fallback(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="uds-") as temporary:
-            parent = Path(temporary)
-            result = subprocess.run(
-                [sys.executable, str(WRAPPER), "--socket-parent", "", "--connector", "envoy", "--stage", "start_smoke"],
-                env=self.environment(parent), capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn("existing safe absolute directory", result.stderr)
-            self.assertEqual(list(parent.iterdir()), [])
 
 
 

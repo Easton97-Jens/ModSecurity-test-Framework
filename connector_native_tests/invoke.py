@@ -29,9 +29,6 @@ def main() -> int:
             raise ValueError("NATIVE_TEST_RULES_FILE must be an explicit existing rules file")
         command.extend(["--argument=" + ("--self-test" if mode == "binding" else "--self-test-crs"),
                         "--argument=" + str(rules)])
-    socket_parent = os.environ.get("TRAEFIK_ENGINE_SOCKET_TEST_PARENT", "")
-    if socket_parent:
-        command.extend(["--socket-parent", socket_parent])
     return subprocess.run(command, check=False).returncode
 
 

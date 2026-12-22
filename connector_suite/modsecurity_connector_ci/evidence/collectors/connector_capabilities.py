@@ -167,10 +167,6 @@ VERIFIED_DEPENDENCIES = {
     "late_intervention_log_only": "late_intervention",
     "late_intervention_abort": "late_intervention",
 }
-TRAEFIK_FORWARDAUTH_REFERENCE = (
-    "https://doc.traefik.io/traefik/v3.7/reference/"
-    "routing-configuration/http/middlewares/forwardauth/"
-)
 STAGE_STATES = {
     "supported_and_verified",
     "supported_not_verified",
@@ -239,21 +235,6 @@ _PRE_UPSTREAM_RESPONSE_REQUIRED_STATES = MappingProxyType(
 )
 _HOST_MODEL_REQUIRED_STATES = MappingProxyType(
     {
-        "envoy": MappingProxyType(
-            {
-                "request_body_buffered": "configured_not_exercised",
-                "phase2": "configured_not_exercised",
-                **_PRE_UPSTREAM_RESPONSE_REQUIRED_STATES,
-            }
-        ),
-        "traefik": MappingProxyType(
-            {
-                "request_body_buffered": "configured_not_exercised",
-                "request_body_streaming": "unsupported_by_host_model",
-                "phase2": "configured_not_exercised",
-                **_PRE_UPSTREAM_RESPONSE_REQUIRED_STATES,
-            }
-        ),
         "lighttpd": MappingProxyType(
             {
                 "request_body_buffered": "implemented_not_asserted",
@@ -575,8 +556,6 @@ def _validate_connector_specific_relationships(
 ) -> None:
     if connector == "lighttpd":
         _validate_lighttpd_phase3_evidence(data, errors)
-    if connector == "traefik":
-        _validate_traefik_forwardauth_reference(data, errors)
 
 
 def _validate_lighttpd_phase3_evidence(data: dict[str, Any], errors: list[str]) -> None:
@@ -585,18 +564,6 @@ def _validate_lighttpd_phase3_evidence(data: dict[str, Any], errors: list[str]) 
             errors.append(
                 f"lighttpd: {capability} must not be verified without Phase-3 runtime evidence"
             )
-
-
-def _validate_traefik_forwardauth_reference(
-    data: dict[str, Any], errors: list[str]
-) -> None:
-    urls = {
-        str(item.get("url"))
-        for item in data.get("external_references", [])
-        if isinstance(item, dict)
-    }
-    if TRAEFIK_FORWARDAUTH_REFERENCE not in urls:
-        errors.append("traefik: missing versioned official ForwardAuth reference")
 
 
 def validate_manifest(connector: str, data: dict[str, Any]) -> list[str]:
@@ -1136,8 +1103,6 @@ def render_markdown(
         "apache": "Apache",
         "nginx": "NGINX",
         "haproxy": "HAProxy",
-        "envoy": "Envoy",
-        "traefik": "Traefik",
         "lighttpd": "lighttpd",
     }
     lines = _markdown_header(labels["title"], labels["intro"], german)

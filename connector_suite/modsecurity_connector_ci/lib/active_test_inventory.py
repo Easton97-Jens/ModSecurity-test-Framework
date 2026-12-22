@@ -50,11 +50,7 @@ IDENTIFIER = re.compile(r"[a-z][a-z0-9_.-]{0,127}", re.ASCII)
 PYTHON_TARGET = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,}", re.ASCII)
 GO_TEST = re.compile(r"Test\w+(?:/[A-Za-z0-9_.:=+-]+)*", re.ASCII)
 GO_ALL_PACKAGES = "./..."
-TRAEFIK_NATIVE_MODULE = "connectors/traefik/native_middleware"
-GO_MODULES = frozenset({
-    "connectors/envoy/ext_proc", TRAEFIK_NATIVE_MODULE,
-    "connectors/traefik/response_observer", "connectors/traefik/composite_middleware",
-})
+GO_MODULES = frozenset(set())
 RUNTIME_CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 NATIVE_ARGUMENTS = {
     "ci/checks/common/run-active-authorization-timeout.sh": frozenset(
@@ -80,33 +76,6 @@ NATIVE_ARGUMENTS = {
 # Explicit specialist selectors remain outside the automatic 100-case suite.
 # This closed list does not admit arbitrary Go/native exceptions or relax source,
 # expansion, provenance, output-path, or runtime identity validation.
-INFORMATIONAL_SPECIALISTS = {
-    "specialist.sec-traefik-native-001." + suffix: {
-        "kind": "go", "module": TRAEFIK_NATIVE_MODULE,
-        "package": ".", "test": test,
-    }
-    for suffix, test in (
-        ("final-decision", "TestInformationalResponseFinalDecision"),
-        ("request-eos", "TestInformationalResponseDoesNotDrainRequest"),
-        ("implicit-final", "TestInformationalResponseImplicitFinal"),
-        ("streaming", "TestInformationalResponseStreamsBeforeEOS"),
-        ("upgrade", "TestInformationalResponseSwitchingProtocolsRemainsTerminal"),
-        ("header-bounds", "TestInformationalResponseRejectsInvalidHeaders"),
-    )
-}
-INFORMATIONAL_SPECIALISTS["specialist.sec-traefik-native-001.host"] = {
-    "kind": "native", "script": "connectors/traefik/scripts/runtime-native-informational.sh",
-    "args": [],
-}
-
-
-TRAEFIK_REQUEST_HOLD_SPECIALIST_ID = "specialist.traefik-native-request-hold.gates-p2-and-p3"
-TRAEFIK_REQUEST_HOLD_SPECIALIST = {
-    "kind": "go",
-    "module": TRAEFIK_NATIVE_MODULE,
-    "package": ".",
-    "test": "TestRequestHoldGatesP2AndP3WithoutWaitingForP4"
-}
 
 
 class InventoryError(ValueError):
@@ -730,16 +699,6 @@ def _migration_integration(execution: dict[str, Any]) -> bool:
 
 def _validate_offline_exceptions(exceptions: list[dict[str, Any]]) -> None:
     for execution in exceptions:
-        if (execution["id"] == TRAEFIK_REQUEST_HOLD_SPECIALIST_ID and
-                execution["selector"] == TRAEFIK_REQUEST_HOLD_SPECIALIST and
-                set(execution["groups"]) == {"traefik-native-request-hold"} and
-                "expected_subtests" not in execution):
-            continue
-        if (execution["id"] in INFORMATIONAL_SPECIALISTS and
-                execution["selector"] == INFORMATIONAL_SPECIALISTS[execution["id"]] and
-                set(execution["groups"]) == {"security-regression", "traefik-native-informational"} and
-                "expected_subtests" not in execution):
-            continue
         if (execution["selector"]["kind"] != "python" or
                 ("offline-unit" not in execution["groups"] and not _migration_integration(execution)) or
                 not execution["id"].startswith("offline.") or

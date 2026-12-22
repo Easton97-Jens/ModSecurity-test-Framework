@@ -48,10 +48,6 @@ PYTHON_FIELDS = {
     "tests/test_compiler_guides.py": GUIDE_FIELDS,
 }
 SHELL_FIELDS = {
-    "connectors/envoy/config/envoy-ext-proc-versions.env": {
-        "ENVOY_RELEASE": "1.39.1",
-        "ENVOY_IMAGE": "envoyproxy/envoy:v1.39.1",
-    },
     "connectors/lighttpd/lighttpd-version.contract": {
         "LIGHTTPD_SERIES": "1.4",
         "LIGHTTPD_VERSION": "1.4.85",

@@ -49,7 +49,7 @@
       "additionalProperties": false,
       "required": ["connector", "adapter_id", "integration_mode", "profile", "crs", "mrts", "run_id", "parent_commit", "framework_commit", "mrts_commit", "producer", "producer_version"],
       "properties": {
-        "connector": {"enum": ["apache", "envoy", "haproxy", "lighttpd", "traefik", "nginx"]},
+        "connector": {"enum": ["apache",  "haproxy", "lighttpd",  "nginx"]},
         "adapter_id": {"$ref": "#/$defs/token"},
         "integration_mode": {"$ref": "#/$defs/token"},
         "profile": {"enum": ["no-crs-no-mrts", "no-crs-with-mrts", "with-crs-no-mrts", "with-crs-with-mrts"]},
@@ -64,11 +64,11 @@
       },
       "oneOf": [
         {"properties": {"connector": {"const": "apache"}, "adapter_id": {"const": "apache-native-httpd-module"}, "integration_mode": {"const": "native-httpd-module"}}},
-        {"properties": {"connector": {"const": "envoy"}, "adapter_id": {"const": "envoy-ext-proc-service"}, "integration_mode": {"const": "ext_proc"}}},
+
         {"properties": {"connector": {"const": "haproxy"}, "adapter_id": {"const": "haproxy-spoe-spop-agent"}, "integration_mode": {"const": "spoe-spop-agent"}}},
         {"properties": {"connector": {"const": "haproxy"}, "adapter_id": {"const": "haproxy-native-htx-filter"}, "integration_mode": {"const": "native-htx-filter"}}},
         {"properties": {"connector": {"const": "lighttpd"}, "adapter_id": {"const": "lighttpd-patched-native-module"}, "integration_mode": {"const": "patched-native-lighttpd"}}},
-        {"properties": {"connector": {"const": "traefik"}, "adapter_id": {"const": "traefik-native-middleware"}, "integration_mode": {"const": "native-traefik-middleware"}}},
+
         {"properties": {"connector": {"const": "nginx"}, "adapter_id": {"const": "native-nginx-http-module"}, "integration_mode": {"const": "native-nginx-http-module"}}}
       ]
     },

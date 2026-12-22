@@ -50,7 +50,7 @@ from no_crs_baseline import (  # noqa: E402
 
 PROFILE = "five-connectors-with-crs-no-mrts"
 SCHEMA_VERSION = 1
-CONNECTORS = ("apache", "haproxy", "envoy", "traefik", "lighttpd")
+CONNECTORS = ("apache", "haproxy", "lighttpd")
 CRS_RULE_FILE = "rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"
 EXPECTED_RULE_ID = 942270
 FIXTURE_ID = "crs_sqli_anomaly_block"
@@ -159,22 +159,6 @@ ADAPTERS: dict[str, dict[str, Any]] = {
             "evidence_types",
         )
     },
-    "envoy": {
-        "adapter_id": "envoy-ext-proc-service",
-        "integration_mode": "ext_proc",
-        "framework_entrypoint": "ci/runtime/run-envoy-smoke.sh",
-        "framework_entrypoint_role": "compatibility-only",
-        "host_contract_owner": "parent",
-        "evidence_types": ("event",),
-    },
-    "traefik": {
-        "adapter_id": "traefik-native-middleware",
-        "integration_mode": "native-traefik-middleware",
-        "framework_entrypoint": "ci/runtime/run-traefik-smoke.sh",
-        "framework_entrypoint_role": "compatibility-only",
-        "host_contract_owner": "parent",
-        "evidence_types": ("event",),
-    },
     "lighttpd": {
         "adapter_id": "lighttpd-patched-native-module",
         "integration_mode": "patched-native-lighttpd",
@@ -187,8 +171,6 @@ ADAPTERS: dict[str, dict[str, Any]] = {
 EXPECTED_FRAMEWORK_ENTRYPOINTS = {
     "apache": "ci/runtime/run-apache-smoke.sh",
     "haproxy": HAPROXY_COMPATIBILITY_ENTRYPOINT,
-    "envoy": "ci/runtime/run-envoy-smoke.sh",
-    "traefik": "ci/runtime/run-traefik-smoke.sh",
     "lighttpd": "ci/runtime/run-lighttpd-smoke.sh",
 }
 
@@ -202,7 +184,7 @@ TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 FRAMEWORK_ENTRYPOINT = re.compile(
-    r"ci/runtime/run-(?:apache|haproxy|envoy|traefik|lighttpd)-smoke\.sh\Z"
+    r"ci/runtime/run-(?:apache|haproxy|lighttpd)-smoke\.sh\Z"
 )
 RAW_RECORD_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 MAX_EVIDENCE_BYTES = 64 * 1024

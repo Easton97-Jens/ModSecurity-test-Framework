@@ -259,12 +259,10 @@ export SKIP_RUNTIME_COMPONENT_PREPARE
 export RUNTIME_COMPONENT_STRICT_VERIFY
 export KEEP_RUNTIME_ARTIFACTS
 export DECISION_BACKEND
-export ENVOY_DECISION_BACKEND
-export TRAEFIK_DECISION_BACKEND
 export LIGHTTPD_DECISION_BACKEND
 
-.PHONY: check-framework prepare-runtime-components prepare-envoy-runtime prepare-traefik-runtime prepare-lighttpd-runtime prepare-lighttpd-runtime-build prepare-open-connector-runtimes runtime-components-inventory runtime-components-sources check-framework-fixture-syntax check-runtime-producer-readiness check-runtime-path-policy check-bilingual-docs check-doc-links check-variable-documentation check-connector-config-reference generate-connector-config-reference refresh-connector-reports refresh-all-reports check-generated-report-layout report-governance verified-report-evidence-gate generate-system-environment-proof prove-generated-reports verified-runtime-producers verified-report-refresh verified-report-producers verified-report-consumers verified-report-checks verified-report-run verified-report-run-soft verified-report-run-smoke verified-full-matrix-job verified-case verified-native-case verified-apache-case verified-nginx-case verified-haproxy-case verified-full-matrix-resume full-matrix-single-job-runtime full-matrix-resume-runtime smoke-common smoke-apache smoke-nginx soak-nginx smoke-envoy smoke-envoy-modsecurity smoke-envoy-crs smoke-envoy-crs-secondary smoke-haproxy smoke-lighttpd smoke-lighttpd-modsecurity smoke-lighttpd-crs smoke-lighttpd-crs-secondary smoke-traefik smoke-traefik-modsecurity smoke-traefik-crs smoke-traefik-crs-secondary smoke-open-connectors-crs smoke-open-connectors-crs-secondary smoke-new-connectors smoke-all test test-no-crs test-with-crs test-haproxy-no-crs test-haproxy-with-crs runtime-matrix runtime-matrix-all runtime-matrix-all-runtime runtime-matrix-haproxy full-runtime-matrix full-mrts-runtime-matrix mrts-only-full-run full-matrix-parallel full-matrix-parallel-runtime generate-full-runtime-matrix generate-full-matrix-job-completeness generate-nginx-mrts-http500-cluster-analysis generate-work-queue generate-phase-work-queue generate-nolog-audit-evidence-analysis generate-response-header-hook-analysis generate-phase4-hard-abort-capability generate-intervention-blocking-analysis generate-no-mrts-intervention-nomatch-analysis generate-body-processor-analysis generate-rule-chain-semantics-analysis generate-final-consistency-audit generate-native-semantics-comparison generate-remaining-critical-batch-analysis generate-remaining-failure-analysis mrts-native-full-run mrts-native-full-run-runtime mrts-native-apache-full mrts-native-nginx-pr24-full mrts-upstream-infra-check probe-response-body connector-starter-checks lint summary case-matrix setup-dev install-dev-deps doctor doctor-quick env-check fetch-deps fetch-modsecurity-v3 fetch-crs prepare-crs bootstrap-runtime quick-check codex-check quick-all smoke-installed installed-readiness doctor-install-hints cloud-quick-check generate-test-matrix check-test-matrix mrts-generate mrts-load mrts-import test-no-mrts test-with-mrts-feature-demo test-mrts-matrix mrts-ftw
-.PHONY: smoke-envoy-request-body smoke-traefik-request-body smoke-lighttpd-request-body smoke-open-connectors-request-body
+.PHONY: check-framework prepare-runtime-components prepare-lighttpd-runtime prepare-lighttpd-runtime-build prepare-open-connector-runtimes runtime-components-inventory runtime-components-sources check-framework-fixture-syntax check-runtime-producer-readiness check-runtime-path-policy check-bilingual-docs check-doc-links check-variable-documentation check-connector-config-reference generate-connector-config-reference refresh-connector-reports refresh-all-reports check-generated-report-layout report-governance verified-report-evidence-gate generate-system-environment-proof prove-generated-reports verified-runtime-producers verified-report-refresh verified-report-producers verified-report-consumers verified-report-checks verified-report-run verified-report-run-soft verified-report-run-smoke verified-full-matrix-job verified-case verified-native-case verified-apache-case verified-nginx-case verified-haproxy-case verified-full-matrix-resume full-matrix-single-job-runtime full-matrix-resume-runtime smoke-common smoke-apache smoke-nginx soak-nginx smoke-haproxy smoke-lighttpd smoke-lighttpd-modsecurity smoke-lighttpd-crs smoke-lighttpd-crs-secondary smoke-open-connectors-crs smoke-open-connectors-crs-secondary smoke-new-connectors smoke-all test test-no-crs test-with-crs test-haproxy-no-crs test-haproxy-with-crs runtime-matrix runtime-matrix-all runtime-matrix-all-runtime runtime-matrix-haproxy full-runtime-matrix full-mrts-runtime-matrix mrts-only-full-run full-matrix-parallel full-matrix-parallel-runtime generate-full-runtime-matrix generate-full-matrix-job-completeness generate-nginx-mrts-http500-cluster-analysis generate-work-queue generate-phase-work-queue generate-nolog-audit-evidence-analysis generate-response-header-hook-analysis generate-phase4-hard-abort-capability generate-intervention-blocking-analysis generate-no-mrts-intervention-nomatch-analysis generate-body-processor-analysis generate-rule-chain-semantics-analysis generate-final-consistency-audit generate-native-semantics-comparison generate-remaining-critical-batch-analysis generate-remaining-failure-analysis mrts-native-full-run mrts-native-full-run-runtime mrts-native-apache-full mrts-native-nginx-pr24-full mrts-upstream-infra-check probe-response-body connector-starter-checks lint summary case-matrix setup-dev install-dev-deps doctor doctor-quick env-check fetch-deps fetch-modsecurity-v3 fetch-crs prepare-crs bootstrap-runtime quick-check codex-check quick-all smoke-installed installed-readiness doctor-install-hints cloud-quick-check generate-test-matrix check-test-matrix mrts-generate mrts-load mrts-import test-no-mrts test-with-mrts-feature-demo test-mrts-matrix mrts-ftw
+.PHONY: smoke-lighttpd-request-body smoke-open-connectors-request-body
 .PHONY: with-crs-no-mrts-runtime
 .PHONY: memcheck-nginx
 .PHONY: check-compiler-guides
@@ -273,16 +271,16 @@ export LIGHTTPD_DECISION_BACKEND
 .PHONY: check-go-version-contract
 .PHONY: check-analysis-tools compile-db-nginx-c17 check-targeted-evaluator-cpp17 compile-db-cpp17 check-clangd-c17
 .PHONY: check-clang-analysis-tools clang-tidy-baseline clang-analyzer-baseline clang-analysis-baseline
-.PHONY: build-apache build-nginx build-haproxy build-envoy build-traefik build-lighttpd build-all-connectors
-.PHONY: check-config-apache check-config-nginx check-config-haproxy check-config-envoy check-config-traefik check-config-lighttpd check-config-all-connectors
+.PHONY: build-apache build-nginx build-haproxy build-lighttpd build-all-connectors
+.PHONY: check-config-apache check-config-nginx check-config-haproxy check-config-lighttpd check-config-all-connectors
 .PHONY: start-smoke-apache start-smoke-nginx start-smoke-haproxy start-smoke-all-connectors
 .PHONY: runtime-smoke-apache runtime-smoke-nginx runtime-smoke-haproxy runtime-smoke-all-connectors
-.PHONY: no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-baseline-envoy no-crs-baseline-traefik no-crs-baseline-lighttpd no-crs-baseline-all-connectors
-.PHONY: capabilities-apache capabilities-nginx capabilities-haproxy capabilities-envoy capabilities-traefik capabilities-lighttpd capabilities-all-connectors capabilities-all-connectors-evidence
-.PHONY: evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-envoy evidence-check-traefik evidence-check-lighttpd evidence-check-all-connectors
+.PHONY: no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-baseline-lighttpd no-crs-baseline-all-connectors
+.PHONY: capabilities-apache capabilities-nginx capabilities-haproxy capabilities-lighttpd capabilities-all-connectors capabilities-all-connectors-evidence
+.PHONY: evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-lighttpd evidence-check-all-connectors
 .PHONY: check-no-crs-result-schema check-no-crs-evidence-completeness check-no-crs-capability-consistency check-no-crs-claim-policy check-no-crs-artifact-layout check-no-crs-body-payload-absence check-no-crs-status-consistency check-no-crs-protocol-client check-no-crs-doc-consistency check-no-crs-source-normalization
-.PHONY: full-lifecycle-apache full-lifecycle-nginx full-lifecycle-haproxy full-lifecycle-envoy full-lifecycle-traefik full-lifecycle-lighttpd full-lifecycle-all-connectors
-.PHONY: full-lifecycle-haproxy-htx full-lifecycle-envoy-ext-proc full-lifecycle-traefik-native full-lifecycle-lighttpd-patched
+.PHONY: full-lifecycle-apache full-lifecycle-nginx full-lifecycle-haproxy full-lifecycle-lighttpd full-lifecycle-all-connectors
+.PHONY: full-lifecycle-haproxy-htx full-lifecycle-lighttpd-patched
 .PHONY: check-first-byte-before-response-end check-no-full-response-buffering check-full-lifecycle-event-privacy check-full-lifecycle-transport check-full-lifecycle-lifecycle check-full-lifecycle-transport-hardening check-full-lifecycle-promotion check-six-connector-core-completion check-four-native-core-completion
 .PHONY: protocol-client check-protocol-evidence test-protocol-client
 
@@ -329,12 +327,6 @@ prepare-runtime-components: check-framework
 		PYTHON="$(FRAMEWORK_PYTHON)" FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" CONNECTOR_ROOT="$(CURDIR)" sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/provisioning/components/prepare-runtime-components.sh; \
 	fi
 
-prepare-envoy-runtime: check-framework
-	FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" CONNECTOR_ROOT="$(CURDIR)" sh "$(FRAMEWORK_ROOT)/ci/provisioning/prepare-envoy-runtime.sh"
-
-prepare-traefik-runtime: check-framework
-	FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" CONNECTOR_ROOT="$(CURDIR)" sh "$(FRAMEWORK_ROOT)/ci/provisioning/prepare-traefik-runtime.sh"
-
 prepare-lighttpd-runtime: check-framework
 	FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" CONNECTOR_ROOT="$(CURDIR)" sh "$(FRAMEWORK_ROOT)/ci/provisioning/prepare-lighttpd-runtime.sh"
 
@@ -343,7 +335,7 @@ prepare-lighttpd-runtime-build: check-framework
 
 prepare-open-connector-runtimes: check-framework
 	@rc=0; \
-	for target in prepare-envoy-runtime prepare-traefik-runtime prepare-lighttpd-runtime; do \
+	for target in prepare-lighttpd-runtime; do \
 		$(MAKE) $$target || rc=$$?; \
 	done; \
 	exit $$rc
@@ -376,7 +368,7 @@ endif
 .PHONY: check-bounded-smoke-runtime-contract
 check-bounded-smoke-runtime-contract: check-framework
 ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest -v modsecurity_connector_tests.test_full_smoke_workflow_contract modsecurity_connector_tests.test_bounded_nginx_cases modsecurity_connector_tests.test_nginx_harness_path_authority modsecurity_connector_tests.test_resolve_traefik_host_binary modsecurity_connector_tests.test_runtime_path_utils modsecurity_connector_tests.test_resolve_lighttpd_host_binary modsecurity_connector_tests.test_trusted_lighttpd_namespace_dispatch_workflow modsecurity_connector_tests.test_apache_process_guard
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest -v modsecurity_connector_tests.test_full_smoke_workflow_contract modsecurity_connector_tests.test_bounded_nginx_cases modsecurity_connector_tests.test_nginx_harness_path_authority modsecurity_connector_tests.test_runtime_path_utils modsecurity_connector_tests.test_resolve_lighttpd_host_binary modsecurity_connector_tests.test_trusted_lighttpd_namespace_dispatch_workflow modsecurity_connector_tests.test_apache_process_guard
 else
 	$(ACTIVE_TEST_RUNNER) --group common
 endif
@@ -600,26 +592,6 @@ memcheck-nginx: check-framework prepare-runtime-components
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	$(WITH_RUNTIME_COMPONENTS) env PYTHON="$(FRAMEWORK_PYTHON)" MSCONNECTOR_SMOKE_STAGE=bounded_soak NGINX_MEMCHECK=1 VALGRIND_BIN="$${VALGRIND_BIN:-valgrind}" NGINX_PROTOCOL_PROFILE=h1 NGINX_DOWNSTREAM_PROTOCOL=http1 NGINX_UPSTREAM_PROTOCOL=http1 NGINX_SOAK_CASES="$${NGINX_MEMCHECK_CASES:-allow_without_marker}" NGINX_SOAK_DURATION_SECONDS="$${NGINX_MEMCHECK_DURATION_SECONDS:-30}" NGINX_SOAK_CONCURRENCY=1 MODSECURITY_TEST_VARIANT=no-crs NO_CRS_BASELINE=1 FORCE_ALL_CASES=1 MODSECURITY_RULE_PREAMBLE_FILE="$(NO_CRS_RULES_FILE)" NGINX_HARNESS_PARENT="$${NGINX_HARNESS_PARENT:-$(BUILD_ROOT)/nginx-memcheck-harness}" RESULTS_DIR="$${RESULTS_DIR:-$(BUILD_ROOT)/results/no-crs/no-mrts/nginx-memcheck}" CASE_SCOPE=all sh "$(FRAMEWORK_ROOT)/ci/runtime/run-nginx-smoke.sh"
 
-smoke-envoy: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	$(WITH_RUNTIME_COMPONENTS) env PYTHON="$(FRAMEWORK_PYTHON)" CASE_SCOPE=all sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-legacy-open-connector-smoke.sh envoy
-
-smoke-envoy-modsecurity:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity $(MAKE) smoke-envoy
-
-smoke-envoy-request-body:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_SMOKE_CASE=request_body $(MAKE) smoke-envoy
-
-smoke-envoy-crs:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_RULESET=crs $(MAKE) smoke-envoy
-
-smoke-envoy-crs-secondary:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_RULESET=crs CRS_SMOKE_CASE=secondary $(MAKE) smoke-envoy
-
 smoke-haproxy: check-framework prepare-runtime-components
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	$(WITH_RUNTIME_COMPONENTS) env PYTHON="$(FRAMEWORK_PYTHON)" RESULTS_DIR="$${RESULTS_DIR:-$(BUILD_ROOT)/results/$${MODSECURITY_TEST_VARIANT:-no-crs}/$${MODSECURITY_MRTS_VARIANT:-no-mrts}/haproxy}" CASE_SCOPE=all sh "$(FRAMEWORK_ROOT)/ci/runtime/run-haproxy-smoke.sh"
@@ -644,49 +616,23 @@ smoke-lighttpd-crs-secondary:
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	DECISION_BACKEND=libmodsecurity MODSECURITY_RULESET=crs CRS_SMOKE_CASE=secondary $(MAKE) smoke-lighttpd
 
-smoke-traefik: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	$(WITH_RUNTIME_COMPONENTS) env PYTHON="$(FRAMEWORK_PYTHON)" CASE_SCOPE=all sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-legacy-open-connector-smoke.sh traefik
-
-smoke-traefik-modsecurity:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity $(MAKE) smoke-traefik
-
-smoke-traefik-request-body:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_SMOKE_CASE=request_body $(MAKE) smoke-traefik
-
-smoke-traefik-crs:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_RULESET=crs $(MAKE) smoke-traefik
-
-smoke-traefik-crs-secondary:
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	DECISION_BACKEND=libmodsecurity MODSECURITY_RULESET=crs CRS_SMOKE_CASE=secondary $(MAKE) smoke-traefik
-
 smoke-open-connectors-crs:
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	$(MAKE) smoke-envoy-crs
-	$(MAKE) smoke-traefik-crs
 	$(MAKE) smoke-lighttpd-crs
 
 smoke-open-connectors-request-body:
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	$(MAKE) smoke-envoy-request-body
-	$(MAKE) smoke-traefik-request-body
 	$(MAKE) smoke-lighttpd-request-body
 
 smoke-open-connectors-crs-secondary:
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	$(MAKE) smoke-envoy-crs-secondary
-	$(MAKE) smoke-traefik-crs-secondary
 	$(MAKE) smoke-lighttpd-crs-secondary
 
 smoke-new-connectors: check-framework prepare-runtime-components
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	@$(WITH_RUNTIME_COMPONENTS) sh -eu -c 'set +e; \
 	passed=0; blocked=0; failed=0; \
-	for connector in envoy haproxy lighttpd traefik; do \
+	for connector in haproxy lighttpd do \
 		echo "smoke-new-connectors: running $$connector"; \
 		CASE_SCOPE=all sh "$(FRAMEWORK_ROOT)/ci/runtime/run-$$connector-smoke.sh"; \
 		rc=$$?; \
@@ -946,21 +892,14 @@ connector-starter-checks: check-framework prepare-runtime-components
 	$(WITH_RUNTIME_COMPONENTS) env SOURCE_ROOT="$(SOURCE_ROOT)" BUILD_ROOT="$(BUILD_ROOT)" TMP_ROOT="$(TMP_ROOT)" LOG_ROOT="$(LOG_ROOT)" CONNECTOR_ROOT="$(CURDIR)" sh "$(FRAMEWORK_ROOT)/ci/runtime/run-connector-starter-checks.sh"
 
 # Canonical connector stages. These targets deliberately keep build,
-# retained Envoy/Traefik configuration checks and minimal runtime traffic.
+# configuration checks and minimal runtime traffic for native connectors.
 # Separate configuration/start diagnostics remain available only on demand.
-build-apache build-nginx build-haproxy build-envoy build-traefik build-lighttpd: build-%: check-framework
+build-apache build-nginx build-haproxy build-lighttpd: build-%: check-framework
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh "$*" build
 
 check-config-apache check-config-nginx check-config-haproxy check-config-lighttpd: check-config-%: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error standalone configuration diagnostics are archived; explicit ON_DEMAND_TESTS=1 is required))
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh "$*" config_load
-
-check-config-envoy check-config-traefik: check-config-%: check-framework
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh "$*" config_load
-else
-	$(ACTIVE_TEST_RUNNER) --group runtime-config-$*
-endif
 
 start-smoke-apache start-smoke-nginx start-smoke-haproxy: start-smoke-%: check-framework
 ifeq ($(ON_DEMAND_TESTS),1)
@@ -976,7 +915,7 @@ else
 	$(ACTIVE_TEST_RUNNER) --group runtime-no-crs-$*
 endif
 
-capabilities-apache capabilities-nginx capabilities-haproxy capabilities-envoy capabilities-traefik capabilities-lighttpd: capabilities-%: check-framework
+capabilities-apache capabilities-nginx capabilities-haproxy capabilities-lighttpd: capabilities-%: check-framework
 	@run_id="$${NO_CRS_RUN_ID:-$(DEFAULT_VERIFIED_RUN_ID)}"; \
 	case "$$run_id" in [A-Za-z0-9]*) ;; *) echo "FAIL: unsafe capability-plan run id: $$run_id" >&2; exit 1 ;; esac; \
 	case "$$run_id" in *[!A-Za-z0-9._-]*) echo "FAIL: unsafe capability-plan run id: $$run_id" >&2; exit 1 ;; esac; \
@@ -988,7 +927,7 @@ capabilities-apache capabilities-nginx capabilities-haproxy capabilities-envoy c
 		--capabilities "connectors/$*/capabilities.json" \
 		--output "$$run_dir/plan.json"
 
-no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-baseline-envoy no-crs-baseline-traefik no-crs-baseline-lighttpd: no-crs-baseline-%: check-framework
+no-crs-baseline-apache no-crs-baseline-nginx no-crs-baseline-haproxy no-crs-baseline-lighttpd: no-crs-baseline-%: check-framework
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh "$*"
 
 # The strict profile requires the complete canonical artifact set, including
@@ -1014,25 +953,6 @@ full-lifecycle-haproxy-htx: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-htx-filter FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-haproxy-htx sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh haproxy no_crs_baseline
 
-full-lifecycle-envoy-ext-proc: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=ext_proc FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-envoy-ext-proc sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh envoy no_crs_baseline
-
-full-lifecycle-traefik-native: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=native-middleware FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-native sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
-
-.PHONY: full-lifecycle-traefik-mrc1
-full-lifecycle-traefik-mrc1: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=traefik_mrc1_h1_v1 FULL_LIFECYCLE_HOST_PROFILE=classic-mrc1-response-observer FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-mrc1 TRAEFIK_MRC1_PHASE4_MODE=safe TRAEFIK_CANONICAL_OBSERVATIONS=1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
-
-
-.PHONY: full-lifecycle-traefik-mrc1-off
-full-lifecycle-traefik-mrc1-off: check-framework
-	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
-	NO_CRS_ARTIFACT_PROFILE=full_lifecycle NO_CRS_SELECTION_PROFILE=traefik_mrc1_h1_off_v1 FULL_LIFECYCLE_HOST_PROFILE=classic-mrc1-response-observer FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-traefik-mrc1-off TRAEFIK_MRC1_PHASE4_MODE=off TRAEFIK_CANONICAL_OBSERVATIONS=1 sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik no_crs_baseline
-
 full-lifecycle-lighttpd-patched: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle FULL_LIFECYCLE_HOST_PROFILE=patched-native FULL_LIFECYCLE_EXECUTED_TARGET=full-lifecycle-lighttpd-patched sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh lighttpd no_crs_baseline
@@ -1041,15 +961,13 @@ full-lifecycle-lighttpd-patched: check-framework
 # selected native profile.  Compatibility smoke remains under runtime-smoke-*
 # and no-crs-baseline-* and is never full-lifecycle evidence.
 full-lifecycle-haproxy: full-lifecycle-haproxy-htx
-full-lifecycle-envoy: full-lifecycle-envoy-ext-proc
-full-lifecycle-traefik: full-lifecycle-traefik-native
 full-lifecycle-lighttpd: full-lifecycle-lighttpd-patched
 
 full-lifecycle-all-connectors: check-framework
 	$(if $(filter 1,$(ON_DEMAND_TESTS)),,$(error specialist catalog is archived; explicit ON_DEMAND_TESTS=1 authorization is required))
 	NO_CRS_ARTIFACT_PROFILE=full_lifecycle sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-full-lifecycle-all-connectors.sh
 
-evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-envoy evidence-check-traefik evidence-check-lighttpd: evidence-check-%: check-framework
+evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-lighttpd: evidence-check-%: check-framework
 	@run_id="$(NO_CRS_RUN_ID)"; \
 	if [ -z "$$run_id" ]; then \
 		latest="$(EVIDENCE_ROOT)/$*/latest-run-id"; \
@@ -1136,7 +1054,7 @@ capabilities-all-connectors-evidence: check-framework
 		--run-id "$$run_id" \
 		--output-dir "$(CAPABILITY_REPORT_OUTPUT_DIR)"
 
-evidence-check-all-connectors: evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-envoy evidence-check-traefik evidence-check-lighttpd
+evidence-check-all-connectors: evidence-check-apache evidence-check-nginx evidence-check-haproxy evidence-check-lighttpd
 
 define RUN_NO_CRS_EVIDENCE_CHECK
 	@set -eu; \
@@ -1271,57 +1189,9 @@ else
 	$(ACTIVE_TEST_RUNNER) --group common
 endif
 
-.PHONY: check-apache-common-adoption check-apache-c-standard-wiring check-apache-c-standards check-apache-c17 check-apache-c17-lint check-apache-c23 check-apache-future-c check-apache-c20 check-apache-c26 check-apache-request-transaction-cleanup check-apache-request-transaction-cleanup-lint check-optional-prerequisite-status check-nginx-common-adoption check-nginx-c-standard-wiring check-nginx-c-standards check-nginx-c17 check-nginx-c17-lint check-nginx-c23 check-nginx-future-c check-nginx-c20 check-nginx-c26 check-haproxy-common-adoption check-haproxy-c-standard-wiring check-haproxy-c-standards check-haproxy-c17 check-haproxy-c17-lint check-haproxy-c23 check-haproxy-future-c check-haproxy-c20 check-haproxy-c26 check-haproxy-htx-overlay check-common-helpers check-common-helpers-c17 check-common-helpers-c23 check-common-helpers-future-c check-common-helpers-c20 check-common-helpers-c26 check-common-http-header-fuzz check-connector-parser-fuzz check-common-sdk-contract check-common-security-contract check-common-memory-safety check-common-flow-integrity check-adapter-contracts check-directive-parity check-python-version-contract check-remaining-connectors-common-adoption check-envoy-common-adoption check-traefik-common-adoption check-lighttpd-common-adoption check-remaining-connectors-host-integration check-remaining-connectors-build-wiring check-remaining-connectors-start-wiring check-remaining-connectors-claim-policy check-remaining-connectors-c-standard-wiring check-remaining-connectors-c-standards check-remaining-connectors-c17 check-remaining-connectors-c17-lint check-remaining-connectors-c23 check-remaining-connectors-future-c check-block-status-generator build-envoy-connector check-envoy-config start-smoke-envoy runtime-smoke-envoy build-traefik-connector check-traefik-config start-smoke-traefik runtime-smoke-traefik build-lighttpd-connector build-lighttpd-bridge self-test-lighttpd-bridge check-lighttpd-config start-smoke-lighttpd runtime-smoke-lighttpd build-remaining-connectors start-smoke-remaining-connectors runtime-smoke-remaining-connectors readiness-remaining-connectors
+.PHONY: check-apache-common-adoption check-apache-c-standard-wiring check-apache-c-standards check-apache-c17 check-apache-c17-lint check-apache-c23 check-apache-future-c check-apache-c20 check-apache-c26 check-apache-request-transaction-cleanup check-apache-request-transaction-cleanup-lint check-optional-prerequisite-status check-nginx-common-adoption check-nginx-c-standard-wiring check-nginx-c-standards check-nginx-c17 check-nginx-c17-lint check-nginx-c23 check-nginx-future-c check-nginx-c20 check-nginx-c26 check-haproxy-common-adoption check-haproxy-c-standard-wiring check-haproxy-c-standards check-haproxy-c17 check-haproxy-c17-lint check-haproxy-c23 check-haproxy-future-c check-haproxy-c20 check-haproxy-c26 check-haproxy-htx-overlay check-common-helpers check-common-helpers-c17 check-common-helpers-c23 check-common-helpers-future-c check-common-helpers-c20 check-common-helpers-c26 check-common-http-header-fuzz check-connector-parser-fuzz check-common-sdk-contract check-common-security-contract check-common-memory-safety check-common-flow-integrity check-adapter-contracts check-directive-parity check-python-version-contract check-remaining-connectors-common-adoption check-lighttpd-common-adoption check-remaining-connectors-host-integration check-remaining-connectors-build-wiring check-remaining-connectors-start-wiring check-remaining-connectors-claim-policy check-remaining-connectors-c-standard-wiring check-remaining-connectors-c-standards check-remaining-connectors-c17 check-remaining-connectors-c17-lint check-remaining-connectors-c23 check-remaining-connectors-future-c check-block-status-generator build-lighttpd-connector build-lighttpd-bridge self-test-lighttpd-bridge check-lighttpd-config start-smoke-lighttpd runtime-smoke-lighttpd build-remaining-connectors start-smoke-remaining-connectors runtime-smoke-remaining-connectors readiness-remaining-connectors
 
 .PHONY: check-http-authorization-service-timeout
-
-build-envoy-connector:
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh envoy build-envoy-connector
-
-check-envoy-config: build-envoy-connector
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh envoy check-envoy-config
-else
-	$(ACTIVE_TEST_RUNNER) --group runtime-config-envoy
-endif
-
-start-smoke-envoy: check-framework
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh envoy start_smoke
-else
-	$(error standalone request-free startup diagnostics are archived; explicit ON_DEMAND_TESTS=1 is required)
-endif
-
-runtime-smoke-envoy: check-framework
-ifeq ($(ON_DEMAND_TESTS),1)
-	EVIDENCE_ROOT="$(RUNTIME_EVIDENCE_ROOT)" sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh envoy minimal_runtime_smoke
-else
-	$(ACTIVE_TEST_RUNNER) --group runtime-no-crs-envoy
-endif
-
-build-traefik-connector:
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh traefik build-traefik-connector
-
-check-traefik-config: build-traefik-connector
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh traefik check-traefik-config
-else
-	$(ACTIVE_TEST_RUNNER) --group runtime-config-traefik
-endif
-
-start-smoke-traefik: check-framework
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-connector-stage.sh traefik start_smoke
-else
-	$(error standalone request-free startup diagnostics are archived; explicit ON_DEMAND_TESTS=1 is required)
-endif
-
-runtime-smoke-traefik: check-framework
-ifeq ($(ON_DEMAND_TESTS),1)
-	EVIDENCE_ROOT="$(RUNTIME_EVIDENCE_ROOT)" sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-no-crs-baseline.sh traefik minimal_runtime_smoke
-else
-	$(ACTIVE_TEST_RUNNER) --group runtime-no-crs-traefik
-endif
 
 build-lighttpd-connector:
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh lighttpd build-lighttpd-connector
@@ -1366,12 +1236,6 @@ readiness-remaining-connectors: check-lighttpd-common-adoption check-remaining-c
 check-remaining-connectors-common-adoption:
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/all/check-remaining-connectors-common-adoption.py
 
-check-envoy-common-adoption:
-	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/all/check-remaining-connectors-common-adoption.py --connector envoy
-
-check-traefik-common-adoption:
-	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/all/check-remaining-connectors-common-adoption.py --connector traefik
-
 check-lighttpd-common-adoption:
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/all/check-remaining-connectors-common-adoption.py --connector lighttpd
 
@@ -1384,7 +1248,7 @@ check-remaining-connectors-build-wiring:
 check-remaining-connectors-start-wiring:
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/connectors/all/check-remaining-connectors-start-wiring.py
 ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest -v modsecurity_connector_tests.test_legacy_open_connector_smoke modsecurity_connector_tests.test_envoy_legacy_smoke_evidence
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest -v modsecurity_connector_tests.test_legacy_open_connector_smoke
 else
 	$(ACTIVE_TEST_RUNNER) --group common
 endif
@@ -1656,7 +1520,7 @@ endif
 .PHONY: check-i09-native-routes
 check-i09-native-routes:
 ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_i09_common_routes modsecurity_connector_tests.test_i09_native_decision modsecurity_connector_tests.test_i09_body_phase modsecurity_connector_tests.test_apache_i09_filter_events modsecurity_connector_tests.test_haproxy_native_results modsecurity_connector_tests.test_haproxy_host_native_results connectors.traefik.modsecurity_connector_tests.test_i09_api_returns connectors.lighttpd.modsecurity_connector_tests.test_i09_api_returns
+	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_i09_common_routes modsecurity_connector_tests.test_i09_native_decision modsecurity_connector_tests.test_i09_body_phase modsecurity_connector_tests.test_apache_i09_filter_events modsecurity_connector_tests.test_haproxy_native_results modsecurity_connector_tests.test_haproxy_host_native_results connectors.lighttpd.modsecurity_connector_tests.test_i09_api_returns
 else
 	$(ACTIVE_TEST_RUNNER) --group common
 endif

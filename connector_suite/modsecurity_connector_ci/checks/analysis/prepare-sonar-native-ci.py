@@ -37,13 +37,7 @@ ROOT = connector_root()
 
 verify_trusted_directory = load_tool('ci/checks/analysis/sonar-native-security/source_mapping.py').verify_trusted_directory
 
-TARGETS = (
-    "traefik-engine-service", "haproxy-spoa-runtime",
-    "apache-native-module", "haproxy-htx", "envoy-ext-proc", "envoy-composite",
-    "lighttpd-patched-module", "nginx-dynamic-module", "lighttpd-stock-sidecar",
-    "envoy-ext-authz", "traefik-forwardauth",
-    "common-targeted-evaluator",
-)
+TARGETS = ("haproxy-spoa-runtime", "apache-native-module", "haproxy-htx", "lighttpd-patched-module", "nginx-dynamic-module", "lighttpd-stock-sidecar", "common-targeted-evaluator")
 NATIVE_STORAGE_ROOT = storage_root()
 PROJECT_PREFIX = "Easton97-Jens_ModSecurity-conector_native_"
 PROJECT_BASE_DIR = "sonar.projectBaseDir"
@@ -257,22 +251,6 @@ def host_archive(target: str, destination: Path) -> Path | None:
     return archive
 
 
-def prepare_go(root: Path) -> Path:
-    cache = root / "go-modules"
-    cache.mkdir(mode=0o700)
-    env = dict(os.environ, GOTOOLCHAIN="local", GOWORK="off", GOFLAGS="-mod=readonly",
-               GOMODCACHE=str(cache), GOCACHE=str(root / "go-download-cache"),
-               GOPROXY="https://proxy.golang.org", GOSUMDB="sum.golang.org")
-    for module in ("connectors/envoy/ext_proc",):
-        directory = ROOT / module
-        if not directory.is_dir():
-            raise ValueError("native producer Go module is missing")
-        before = {name: digest(directory / name) for name in ("go.mod", "go.sum")}
-        subprocess.run(["go", "mod", "download"], cwd=directory, env=env, check=True)
-        subprocess.run(["go", "mod", "verify"], cwd=directory, env=env, check=True)
-        if before != {name: digest(directory / name) for name in before}:
-            raise ValueError("Go module download changed its pinned source manifests")
-    return cache
 
 
 def ctu_limits(units: int, disk_bytes: int, memory_kib: int, cpus: int) -> tuple[int, int]:
@@ -339,14 +317,11 @@ def analyze(root: Path, transfer: Path, revision: str, target: str) -> None:
     root = external_root(root)
     sdk = restore_sdk(root, transfer, revision)
     archive = host_archive(target, root / "host-archives")
-    go_cache = prepare_go(root) if target.startswith("envoy-") else None
     producer = source_path('ci/checks/analysis/sonar-native-security', root=ROOT)
     command = [sys.executable, str(producer / "build-target.py"), "--checkout", str(ROOT),
                "--output-root", str(root / "capture"), "--sdk-prefix", str(sdk), "--target", target]
     if archive:
         command += ["--host-archive", str(archive)]
-    if go_cache:
-        command += ["--go-module-cache", str(go_cache)]
     run(command)
     run([sys.executable, str(producer / "validate.py"), "--checkout", str(ROOT),
          "--capture-root", str(root / "capture/captures"), "--contract", str(root / "capture/contract.json"),

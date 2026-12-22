@@ -14,7 +14,7 @@ VERIFIED_RUN_ROOT=${VERIFIED_RUN_ROOT:-${RUNNER_TEMP:-${TMPDIR:-/var/tmp}}/ModSe
 VERIFIED_EVIDENCE_ROOT=${VERIFIED_EVIDENCE_ROOT:-$VERIFIED_RUN_ROOT/evidence}
 EVIDENCE_ROOT=${EVIDENCE_ROOT:-$VERIFIED_EVIDENCE_ROOT/no-crs-evidence}
 NO_CRS_RUN_ID=${NO_CRS_RUN_ID:-}
-REQUIRED_CONNECTORS="apache nginx haproxy envoy traefik lighttpd"
+REQUIRED_CONNECTORS="apache nginx haproxy lighttpd"
 CONNECTORS=${NO_CRS_CONNECTORS:-$REQUIRED_CONNECTORS}
 
 [ -n "$NO_CRS_RUN_ID" ] || {
@@ -68,8 +68,6 @@ selected_profile() {
         apache) printf '%s\n' native-httpd-module ;;
         nginx) printf '%s\n' native-nginx-http-module ;;
         haproxy) printf '%s\n' native-htx-filter ;;
-        envoy) printf '%s\n' ext_proc ;;
-        traefik) printf '%s\n' native-middleware ;;
         lighttpd) printf '%s\n' patched-native ;;
         *) return 1 ;;
     esac
@@ -81,8 +79,6 @@ selected_target() {
         apache) printf '%s\n' full-lifecycle-apache ;;
         nginx) printf '%s\n' full-lifecycle-nginx ;;
         haproxy) printf '%s\n' full-lifecycle-haproxy-htx ;;
-        envoy) printf '%s\n' full-lifecycle-envoy-ext-proc ;;
-        traefik) printf '%s\n' full-lifecycle-traefik-native ;;
         lighttpd) printf '%s\n' full-lifecycle-lighttpd-patched ;;
         *) return 1 ;;
     esac

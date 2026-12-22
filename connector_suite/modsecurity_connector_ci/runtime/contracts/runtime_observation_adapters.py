@@ -17,7 +17,7 @@ from modsecurity_connector_ci.runtime.contracts.runtime_observation import SCHEM
 
 
 PRODUCER_VERSION = "1.0.0"
-STRUCTURED_CONNECTORS = frozenset(("envoy", "lighttpd", "traefik"))
+STRUCTURED_CONNECTORS = frozenset(("lighttpd",))
 
 
 class ProducerEvidenceUnavailable(RuntimeError):

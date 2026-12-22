@@ -34,16 +34,6 @@ BUILD_ROOT="${BUILD_ROOT:-$DEFAULT_BUILD_ROOT}"
 TMP_ROOT="${TMP_ROOT:-$VERIFIED_TMP_ROOT}"
 LOG_ROOT="${LOG_ROOT:-$VERIFIED_LOG_ROOT}"
 CONNECTOR_COMPONENT_CACHE="${CONNECTOR_COMPONENT_CACHE:-$VERIFIED_COMPONENT_CACHE}"
-if [ -n "${ENVOY_BIN:-}" ]; then
-    ENVOY_BIN_WAS_SET=1
-else
-    ENVOY_BIN_WAS_SET=0
-fi
-if [ -n "${TRAEFIK_BIN:-}" ]; then
-    TRAEFIK_BIN_WAS_SET=1
-else
-    TRAEFIK_BIN_WAS_SET=0
-fi
 if [ -n "${LIGHTTPD_BIN:-}" ]; then
     LIGHTTPD_BIN_WAS_SET=1
 else
@@ -95,125 +85,6 @@ fi
 # wrapper clears these before Make starts; this covers the remaining shell
 # boundary without changing filesystem state or normal command arguments.
 unset MAKE MAKEFLAGS GNUMAKEFLAGS MAKEFILES MAKEOVERRIDES MFLAGS MAKELEVEL
-
-ENVOY_VERSION="1.40.2"
-ENVOY_SOURCE_URL="https://github.com/envoyproxy/envoy/releases"
-ENVOY_INSTALL_DOCS_URL="https://www.envoyproxy.io/docs/envoy/latest/start/install"
-ENVOY_ARTIFACT_PLATFORM="linux-x86_64"
-ENVOY_ASSET_NAME="envoy-$ENVOY_VERSION-$ENVOY_ARTIFACT_PLATFORM"
-ENVOY_DOWNLOAD_URL="$ENVOY_SOURCE_URL/download/v$ENVOY_VERSION/$ENVOY_ASSET_NAME"
-ENVOY_SHA256="1d64506e25c1844f146162ddb2ece7010fa4e784faddb40a079021491f1f03cc"
-ENVOY_SHA256_URL="$ENVOY_SOURCE_URL/download/v$ENVOY_VERSION/checksums.txt.asc"
-ENVOY_COMPONENT_ROOT="${ENVOY_COMPONENT_ROOT:-$CONNECTOR_COMPONENT_CACHE/envoy}"
-ENVOY_RUNTIME_ROOT="${ENVOY_RUNTIME_ROOT:-$VERIFIED_RUN_ROOT/envoy-smoke}"
-ENVOY_CONFIG_ROOT="${ENVOY_CONFIG_ROOT:-$ENVOY_RUNTIME_ROOT/config}"
-ENVOY_LOG_ROOT="${ENVOY_LOG_ROOT:-$VERIFIED_LOG_ROOT/envoy-smoke}"
-ENVOY_RESULT_ROOT="${ENVOY_RESULT_ROOT:-$VERIFIED_RUN_ROOT/envoy-smoke}"
-ENVOY_BIN="${ENVOY_BIN:-$ENVOY_COMPONENT_ROOT/bin/envoy}"
-ENVOY_SOURCE_ROOT="${ENVOY_SOURCE_ROOT:-$ENVOY_COMPONENT_ROOT/src/envoy-$ENVOY_VERSION}"
-ENVOY_BUILD_ROOT="${ENVOY_BUILD_ROOT:-$BUILD_ROOT/envoy-connector}"
-ENVOY_SMOKE_PORT="${ENVOY_SMOKE_PORT:-18080}"
-ENVOY_UPSTREAM_PORT="${ENVOY_UPSTREAM_PORT:-18081}"
-ENVOY_AUTHZ_PORT="${ENVOY_AUTHZ_PORT:-18082}"
-ENVOY_INTEGRATION_MODE="${ENVOY_INTEGRATION_MODE:-ext_authz}"
-
-# Traefik is one reviewed release-archive tuple.  The selected artifact is
-# exactly the upstream Linux amd64 tarball; its SHA-256 must never be reused
-# for a binary, OCI image, manifest index, or another platform.  Keep these
-# assignments at column zero so the common-version resolver can update the
-# version and digest together without evaluating shell code.
-ci_traefik_set_canonical_tuple() {
-TRAEFIK_VERSION="3.7.22"
-TRAEFIK_SOURCE_URL="https://github.com/traefik/traefik/releases"
-TRAEFIK_INSTALL_DOCS_URL="https://doc.traefik.io/traefik/getting-started/install-traefik/"
-TRAEFIK_ARTIFACT_PLATFORM="linux_amd64"
-TRAEFIK_ARCHIVE_NAME="traefik_v${TRAEFIK_VERSION}_${TRAEFIK_ARTIFACT_PLATFORM}.tar.gz"
-TRAEFIK_DOWNLOAD_URL="$TRAEFIK_SOURCE_URL/download/v$TRAEFIK_VERSION/$TRAEFIK_ARCHIVE_NAME"
-TRAEFIK_SHA256="f15defb142fb5f2e5d4129942dc9efe01a407dcc5f64469f7a91f473ed24e2f2"
-TRAEFIK_SHA256_URL="$TRAEFIK_SOURCE_URL/download/v$TRAEFIK_VERSION/traefik_v${TRAEFIK_VERSION}_checksums.txt"
-}
-
-# Capture the exact inherited state before overwriting it with the reviewed
-# tuple.  The snapshots distinguish an unset field from an explicit empty
-# field, are reset on every source, and are intentionally not exported.
-unset CI_TRAEFIK_VERSION_WAS_SET CI_TRAEFIK_VERSION_BEFORE_SOURCE
-unset CI_TRAEFIK_SOURCE_URL_WAS_SET CI_TRAEFIK_SOURCE_URL_BEFORE_SOURCE
-unset CI_TRAEFIK_DOWNLOAD_URL_WAS_SET CI_TRAEFIK_DOWNLOAD_URL_BEFORE_SOURCE
-unset CI_TRAEFIK_SHA256_WAS_SET CI_TRAEFIK_SHA256_BEFORE_SOURCE
-unset CI_TRAEFIK_SHA256_URL_WAS_SET CI_TRAEFIK_SHA256_URL_BEFORE_SOURCE
-unset CI_TRAEFIK_ARTIFACT_PLATFORM_WAS_SET CI_TRAEFIK_ARTIFACT_PLATFORM_BEFORE_SOURCE
-unset CI_TRAEFIK_ARCHIVE_NAME_WAS_SET CI_TRAEFIK_ARCHIVE_NAME_BEFORE_SOURCE
-unset CI_TRAEFIK_BIN_WAS_SET CI_TRAEFIK_BIN_BEFORE_SOURCE
-if [ "${TRAEFIK_VERSION+x}" = x ]; then
-    CI_TRAEFIK_VERSION_WAS_SET=1
-    CI_TRAEFIK_VERSION_BEFORE_SOURCE=$TRAEFIK_VERSION
-else
-    CI_TRAEFIK_VERSION_WAS_SET=0
-    CI_TRAEFIK_VERSION_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_SOURCE_URL+x}" = x ]; then
-    CI_TRAEFIK_SOURCE_URL_WAS_SET=1
-    CI_TRAEFIK_SOURCE_URL_BEFORE_SOURCE=$TRAEFIK_SOURCE_URL
-else
-    CI_TRAEFIK_SOURCE_URL_WAS_SET=0
-    CI_TRAEFIK_SOURCE_URL_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_DOWNLOAD_URL+x}" = x ]; then
-    CI_TRAEFIK_DOWNLOAD_URL_WAS_SET=1
-    CI_TRAEFIK_DOWNLOAD_URL_BEFORE_SOURCE=$TRAEFIK_DOWNLOAD_URL
-else
-    CI_TRAEFIK_DOWNLOAD_URL_WAS_SET=0
-    CI_TRAEFIK_DOWNLOAD_URL_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_SHA256+x}" = x ]; then
-    CI_TRAEFIK_SHA256_WAS_SET=1
-    CI_TRAEFIK_SHA256_BEFORE_SOURCE=$TRAEFIK_SHA256
-else
-    CI_TRAEFIK_SHA256_WAS_SET=0
-    CI_TRAEFIK_SHA256_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_SHA256_URL+x}" = x ]; then
-    CI_TRAEFIK_SHA256_URL_WAS_SET=1
-    CI_TRAEFIK_SHA256_URL_BEFORE_SOURCE=$TRAEFIK_SHA256_URL
-else
-    CI_TRAEFIK_SHA256_URL_WAS_SET=0
-    CI_TRAEFIK_SHA256_URL_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_ARTIFACT_PLATFORM+x}" = x ]; then
-    CI_TRAEFIK_ARTIFACT_PLATFORM_WAS_SET=1
-    CI_TRAEFIK_ARTIFACT_PLATFORM_BEFORE_SOURCE=$TRAEFIK_ARTIFACT_PLATFORM
-else
-    CI_TRAEFIK_ARTIFACT_PLATFORM_WAS_SET=0
-    CI_TRAEFIK_ARTIFACT_PLATFORM_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_ARCHIVE_NAME+x}" = x ]; then
-    CI_TRAEFIK_ARCHIVE_NAME_WAS_SET=1
-    CI_TRAEFIK_ARCHIVE_NAME_BEFORE_SOURCE=$TRAEFIK_ARCHIVE_NAME
-else
-    CI_TRAEFIK_ARCHIVE_NAME_WAS_SET=0
-    CI_TRAEFIK_ARCHIVE_NAME_BEFORE_SOURCE=
-fi
-if [ "${TRAEFIK_BIN+x}" = x ]; then
-    CI_TRAEFIK_BIN_WAS_SET=1
-    CI_TRAEFIK_BIN_BEFORE_SOURCE=$TRAEFIK_BIN
-else
-    CI_TRAEFIK_BIN_WAS_SET=0
-    CI_TRAEFIK_BIN_BEFORE_SOURCE=
-fi
-ci_traefik_set_canonical_tuple
-TRAEFIK_COMPONENT_ROOT="${TRAEFIK_COMPONENT_ROOT:-$CONNECTOR_COMPONENT_CACHE/traefik}"
-TRAEFIK_RUNTIME_ROOT="${TRAEFIK_RUNTIME_ROOT:-$VERIFIED_RUN_ROOT/traefik-smoke}"
-TRAEFIK_CONFIG_ROOT="${TRAEFIK_CONFIG_ROOT:-$TRAEFIK_RUNTIME_ROOT/config}"
-TRAEFIK_LOG_ROOT="${TRAEFIK_LOG_ROOT:-$VERIFIED_LOG_ROOT/traefik-smoke}"
-TRAEFIK_RESULT_ROOT="${TRAEFIK_RESULT_ROOT:-$VERIFIED_RUN_ROOT/traefik-smoke}"
-TRAEFIK_ARCHIVE="$TRAEFIK_COMPONENT_ROOT/downloads/$TRAEFIK_ARCHIVE_NAME"
-TRAEFIK_SOURCE_ROOT="${TRAEFIK_SOURCE_ROOT:-$TRAEFIK_COMPONENT_ROOT/src/traefik-$TRAEFIK_VERSION}"
-TRAEFIK_BUILD_ROOT="${TRAEFIK_BUILD_ROOT:-$BUILD_ROOT/traefik-connector}"
-TRAEFIK_BIN="$TRAEFIK_BUILD_ROOT/bin/traefik"
-TRAEFIK_SMOKE_PORT="${TRAEFIK_SMOKE_PORT:-18180}"
-TRAEFIK_UPSTREAM_PORT="${TRAEFIK_UPSTREAM_PORT:-18181}"
-TRAEFIK_AUTHZ_PORT="${TRAEFIK_AUTHZ_PORT:-18182}"
-TRAEFIK_INTEGRATION_MODE="${TRAEFIK_INTEGRATION_MODE:-forwardAuth}"
 
 LIGHTTPD_SERIES="1.4"
 LIGHTTPD_RELEASE_ROOT_URL="https://download.lighttpd.net/lighttpd"
@@ -647,13 +518,6 @@ CI_GO_TOOL_GOVULNCHECK_MODULE_SUM="h1:W/Im35AGknunDiqBysVe9VoMfaeTJE7lptrD+1s//a
 # consumer to reject a post-source mutation before it reaches a download,
 # extraction, compilation, or executable sink.
 ci_capture_canonical_active_upstream_pins() {
-    CI_ACTIVE_PIN_ENVOY_VERSION=$ENVOY_VERSION
-    CI_ACTIVE_PIN_ENVOY_SOURCE_URL=$ENVOY_SOURCE_URL
-    CI_ACTIVE_PIN_ENVOY_ARTIFACT_PLATFORM=$ENVOY_ARTIFACT_PLATFORM
-    CI_ACTIVE_PIN_ENVOY_ASSET_NAME=$ENVOY_ASSET_NAME
-    CI_ACTIVE_PIN_ENVOY_DOWNLOAD_URL=$ENVOY_DOWNLOAD_URL
-    CI_ACTIVE_PIN_ENVOY_SHA256=$ENVOY_SHA256
-    CI_ACTIVE_PIN_ENVOY_SHA256_URL=$ENVOY_SHA256_URL
     CI_ACTIVE_PIN_LIGHTTPD_VERSION=$LIGHTTPD_VERSION
     CI_ACTIVE_PIN_LIGHTTPD_SERIES=$LIGHTTPD_SERIES
     CI_ACTIVE_PIN_LIGHTTPD_RELEASE_ROOT_URL=$LIGHTTPD_RELEASE_ROOT_URL
@@ -1052,231 +916,6 @@ ci_require_apr_util_pinned_provenance() {
     return 0
 }
 
-ci_require_traefik_pinned_provenance() {
-    ci_require_inherited_canonical_upstream_pins || return 77
-    if [ "${TRAEFIK_VERSION+x}" = x ]; then
-        ci_traefik_live_version_was_set=1
-        ci_traefik_live_version=$TRAEFIK_VERSION
-    else
-        ci_traefik_live_version_was_set=0
-        ci_traefik_live_version=
-    fi
-    if [ "${TRAEFIK_SOURCE_URL+x}" = x ]; then
-        ci_traefik_live_source_url_was_set=1
-        ci_traefik_live_source_url=$TRAEFIK_SOURCE_URL
-    else
-        ci_traefik_live_source_url_was_set=0
-        ci_traefik_live_source_url=
-    fi
-    if [ "${TRAEFIK_DOWNLOAD_URL+x}" = x ]; then
-        ci_traefik_live_download_url_was_set=1
-        ci_traefik_live_download_url=$TRAEFIK_DOWNLOAD_URL
-    else
-        ci_traefik_live_download_url_was_set=0
-        ci_traefik_live_download_url=
-    fi
-    if [ "${TRAEFIK_SHA256+x}" = x ]; then
-        ci_traefik_live_sha256_was_set=1
-        ci_traefik_live_sha256=$TRAEFIK_SHA256
-    else
-        ci_traefik_live_sha256_was_set=0
-        ci_traefik_live_sha256=
-    fi
-    if [ "${TRAEFIK_SHA256_URL+x}" = x ]; then
-        ci_traefik_live_sha256_url_was_set=1
-        ci_traefik_live_sha256_url=$TRAEFIK_SHA256_URL
-    else
-        ci_traefik_live_sha256_url_was_set=0
-        ci_traefik_live_sha256_url=
-    fi
-    if [ "${TRAEFIK_ARTIFACT_PLATFORM+x}" = x ]; then
-        ci_traefik_live_artifact_platform_was_set=1
-        ci_traefik_live_artifact_platform=$TRAEFIK_ARTIFACT_PLATFORM
-    else
-        ci_traefik_live_artifact_platform_was_set=0
-        ci_traefik_live_artifact_platform=
-    fi
-    if [ "${TRAEFIK_ARCHIVE_NAME+x}" = x ]; then
-        ci_traefik_live_archive_name_was_set=1
-        ci_traefik_live_archive_name=$TRAEFIK_ARCHIVE_NAME
-    else
-        ci_traefik_live_archive_name_was_set=0
-        ci_traefik_live_archive_name=
-    fi
-    if [ "${TRAEFIK_BIN+x}" = x ]; then
-        ci_traefik_live_bin_was_set=1
-        ci_traefik_live_bin=$TRAEFIK_BIN
-    else
-        ci_traefik_live_bin_was_set=0
-        ci_traefik_live_bin=
-    fi
-    if [ "${TRAEFIK_ARCHIVE+x}" = x ]; then
-        ci_traefik_live_archive_was_set=1
-        ci_traefik_live_archive=$TRAEFIK_ARCHIVE
-    else
-        ci_traefik_live_archive_was_set=0
-        ci_traefik_live_archive=
-    fi
-
-    # Reassert the parser-visible reviewed tuple before comparing.  This
-    # prevents a post-source coherent replacement from becoming the source of
-    # truth for the archive identity or digest.
-    ci_traefik_set_canonical_tuple
-    ci_traefik_expected_archive_name="traefik_v${TRAEFIK_VERSION}_${TRAEFIK_ARTIFACT_PLATFORM}.tar.gz"
-    ci_traefik_expected_download_url="$TRAEFIK_SOURCE_URL/download/v$TRAEFIK_VERSION/$ci_traefik_expected_archive_name"
-    ci_traefik_expected_sha256_url="$TRAEFIK_SOURCE_URL/download/v$TRAEFIK_VERSION/traefik_v${TRAEFIK_VERSION}_checksums.txt"
-    ci_traefik_expected_bin="$TRAEFIK_BUILD_ROOT/bin/traefik"
-    ci_traefik_expected_archive="$TRAEFIK_COMPONENT_ROOT/downloads/$ci_traefik_expected_archive_name"
-
-    ci_traefik_inherited_version_was_set=${CI_TRAEFIK_VERSION_WAS_SET-}
-    ci_traefik_inherited_source_url_was_set=${CI_TRAEFIK_SOURCE_URL_WAS_SET-}
-    ci_traefik_inherited_download_url_was_set=${CI_TRAEFIK_DOWNLOAD_URL_WAS_SET-}
-    ci_traefik_inherited_sha256_was_set=${CI_TRAEFIK_SHA256_WAS_SET-}
-    ci_traefik_inherited_sha256_url_was_set=${CI_TRAEFIK_SHA256_URL_WAS_SET-}
-    ci_traefik_inherited_artifact_platform_was_set=${CI_TRAEFIK_ARTIFACT_PLATFORM_WAS_SET-}
-    ci_traefik_inherited_archive_name_was_set=${CI_TRAEFIK_ARCHIVE_NAME_WAS_SET-}
-    for ci_traefik_inherited_flag in \
-        "$ci_traefik_inherited_version_was_set" \
-        "$ci_traefik_inherited_source_url_was_set" \
-        "$ci_traefik_inherited_download_url_was_set" \
-        "$ci_traefik_inherited_sha256_was_set" \
-        "$ci_traefik_inherited_sha256_url_was_set" \
-        "$ci_traefik_inherited_artifact_platform_was_set" \
-        "$ci_traefik_inherited_archive_name_was_set"
-    do
-        case "$ci_traefik_inherited_flag" in
-            0|1) : ;;
-            *)
-                ci_blocked "Traefik inherited-state snapshot is invalid"
-                return 77
-                ;;
-        esac
-    done
-    if [ "$ci_traefik_inherited_version_was_set" = "1" ] && [ "${CI_TRAEFIK_VERSION_BEFORE_SOURCE-}" != "$TRAEFIK_VERSION" ]; then
-        ci_blocked "TRAEFIK_VERSION override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_source_url_was_set" = "1" ] && [ "${CI_TRAEFIK_SOURCE_URL_BEFORE_SOURCE-}" != "$TRAEFIK_SOURCE_URL" ]; then
-        ci_blocked "TRAEFIK_SOURCE_URL override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_download_url_was_set" = "1" ] && [ "${CI_TRAEFIK_DOWNLOAD_URL_BEFORE_SOURCE-}" != "$ci_traefik_expected_download_url" ]; then
-        ci_blocked "TRAEFIK_DOWNLOAD_URL override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_sha256_was_set" = "1" ] && [ "${CI_TRAEFIK_SHA256_BEFORE_SOURCE-}" != "$TRAEFIK_SHA256" ]; then
-        ci_blocked "TRAEFIK_SHA256 override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_sha256_url_was_set" = "1" ] && [ "${CI_TRAEFIK_SHA256_URL_BEFORE_SOURCE-}" != "$ci_traefik_expected_sha256_url" ]; then
-        ci_blocked "TRAEFIK_SHA256_URL override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_artifact_platform_was_set" = "1" ] && [ "${CI_TRAEFIK_ARTIFACT_PLATFORM_BEFORE_SOURCE-}" != "$TRAEFIK_ARTIFACT_PLATFORM" ]; then
-        ci_blocked "TRAEFIK_ARTIFACT_PLATFORM override is not permitted"
-        return 77
-    fi
-    if [ "$ci_traefik_inherited_archive_name_was_set" = "1" ] && [ "${CI_TRAEFIK_ARCHIVE_NAME_BEFORE_SOURCE-}" != "$ci_traefik_expected_archive_name" ]; then
-        ci_blocked "TRAEFIK_ARCHIVE_NAME override is not permitted"
-        return 77
-    fi
-    case "$ci_traefik_inherited_version_was_set:$ci_traefik_inherited_source_url_was_set:$ci_traefik_inherited_download_url_was_set:$ci_traefik_inherited_sha256_was_set:$ci_traefik_inherited_sha256_url_was_set:$ci_traefik_inherited_artifact_platform_was_set:$ci_traefik_inherited_archive_name_was_set" in
-        0:0:0:0:0:0:0|1:1:1:1:1:1:1) : ;;
-        *)
-            ci_blocked "Traefik inherited tuple must set all seven canonical fields or none"
-            return 77
-            ;;
-    esac
-
-    case "${CI_TRAEFIK_BIN_WAS_SET-}" in
-        0|1) : ;;
-        *)
-            ci_blocked "Traefik binary inherited-state snapshot is invalid"
-            return 77
-            ;;
-    esac
-    if [ "${CI_TRAEFIK_BIN_WAS_SET-}" = "1" ] && [ "${CI_TRAEFIK_BIN_BEFORE_SOURCE-}" != "$ci_traefik_expected_bin" ]; then
-        ci_blocked "TRAEFIK_BIN override is not permitted; stage the verified canonical archive instead"
-        return 77
-    fi
-
-    if [ "$ci_traefik_live_version_was_set" != "1" ] || [ "$ci_traefik_live_version" != "$TRAEFIK_VERSION" ]; then
-        ci_blocked "TRAEFIK_VERSION must remain the canonical reviewed value"
-        return 77
-    fi
-    if [ "$ci_traefik_live_source_url_was_set" != "1" ] || [ "$ci_traefik_live_source_url" != "$TRAEFIK_SOURCE_URL" ]; then
-        ci_blocked "TRAEFIK_SOURCE_URL must remain the canonical Traefik release endpoint"
-        return 77
-    fi
-    if [ "$ci_traefik_live_download_url_was_set" != "1" ] || [ "$ci_traefik_live_download_url" != "$ci_traefik_expected_download_url" ]; then
-        ci_blocked "TRAEFIK_DOWNLOAD_URL must name the canonical Traefik archive"
-        return 77
-    fi
-    if [ "$ci_traefik_live_sha256_was_set" != "1" ] || [ "$ci_traefik_live_sha256" != "$TRAEFIK_SHA256" ]; then
-        ci_blocked "TRAEFIK_SHA256 must remain the canonical reviewed archive digest"
-        return 77
-    fi
-    if [ "$ci_traefik_live_sha256_url_was_set" != "1" ] || [ "$ci_traefik_live_sha256_url" != "$ci_traefik_expected_sha256_url" ]; then
-        ci_blocked "TRAEFIK_SHA256_URL must name the canonical Traefik checksum asset"
-        return 77
-    fi
-    if [ "$ci_traefik_live_artifact_platform_was_set" != "1" ] || [ "$ci_traefik_live_artifact_platform" != "$TRAEFIK_ARTIFACT_PLATFORM" ]; then
-        ci_blocked "TRAEFIK_ARTIFACT_PLATFORM must remain the canonical linux_amd64 archive platform"
-        return 77
-    fi
-    if [ "$ci_traefik_live_archive_name_was_set" != "1" ] || [ "$ci_traefik_live_archive_name" != "$ci_traefik_expected_archive_name" ]; then
-        ci_blocked "TRAEFIK_ARCHIVE_NAME must remain the canonical Traefik archive name"
-        return 77
-    fi
-    if [ "$ci_traefik_live_bin_was_set" != "1" ] || [ "$ci_traefik_live_bin" != "$ci_traefik_expected_bin" ]; then
-        ci_blocked "TRAEFIK_BIN must remain the canonical task-private destination"
-        return 77
-    fi
-    if [ "$ci_traefik_live_archive_was_set" != "1" ] || [ "$ci_traefik_live_archive" != "$ci_traefik_expected_archive" ]; then
-        ci_blocked "TRAEFIK_ARCHIVE must remain the canonical verified-cache archive path"
-        return 77
-    fi
-
-    case "$TRAEFIK_VERSION" in
-        ''|.*|*..*|*[!0123456789.]*)
-            ci_blocked "TRAEFIK_VERSION must be a non-empty dotted numeric version: $TRAEFIK_VERSION"
-            return 77
-            ;;
-        *) : ;;
-    esac
-    if [ "${#TRAEFIK_SHA256}" -ne 64 ]; then
-        ci_blocked "TRAEFIK_SHA256 must contain exactly 64 hexadecimal characters"
-        return 77
-    fi
-    case "$TRAEFIK_SHA256" in
-        *[!0123456789abcdefABCDEF]*)
-            ci_blocked "TRAEFIK_SHA256 must contain exactly 64 hexadecimal characters"
-            return 77
-            ;;
-        *) : ;;
-    esac
-    if [ "$TRAEFIK_ARTIFACT_PLATFORM" != "linux_amd64" ]; then
-        ci_blocked "TRAEFIK_ARTIFACT_PLATFORM must be linux_amd64 for the reviewed archive: $TRAEFIK_ARTIFACT_PLATFORM"
-        return 77
-    fi
-    if [ "$TRAEFIK_ARCHIVE_NAME" != "$ci_traefik_expected_archive_name" ]; then
-        ci_blocked "TRAEFIK_ARCHIVE_NAME expected $ci_traefik_expected_archive_name, got $TRAEFIK_ARCHIVE_NAME"
-        return 77
-    fi
-    if [ "$TRAEFIK_DOWNLOAD_URL" != "$ci_traefik_expected_download_url" ]; then
-        ci_blocked "TRAEFIK_DOWNLOAD_URL expected $ci_traefik_expected_download_url, got $TRAEFIK_DOWNLOAD_URL"
-        return 77
-    fi
-    if [ "$TRAEFIK_SHA256_URL" != "$ci_traefik_expected_sha256_url" ]; then
-        ci_blocked "TRAEFIK_SHA256_URL expected $ci_traefik_expected_sha256_url, got $TRAEFIK_SHA256_URL"
-        return 77
-    fi
-    ci_require_https_url "$TRAEFIK_SOURCE_URL" TRAEFIK_SOURCE_URL || return 77
-    ci_require_https_url "$TRAEFIK_INSTALL_DOCS_URL" TRAEFIK_INSTALL_DOCS_URL || return 77
-    ci_require_https_url "$TRAEFIK_DOWNLOAD_URL" TRAEFIK_DOWNLOAD_URL || return 77
-    ci_require_https_url "$TRAEFIK_SHA256_URL" TRAEFIK_SHA256_URL || return 77
-    return 0
-}
 
 ci_validate_safe_ref_config() {
     for ci_ref_pair in \
@@ -1481,13 +1120,6 @@ ci_require_inherited_canonical_upstream_pins() {
     # Entries use the first ':' only as a separator; the reviewed URLs retain
     # their embedded ':' and are never interpreted.
     for ci_inherited_pin_entry in \
-        "ENVOY_VERSION:$ENVOY_VERSION" \
-        "ENVOY_SOURCE_URL:$ENVOY_SOURCE_URL" \
-        "ENVOY_ARTIFACT_PLATFORM:$ENVOY_ARTIFACT_PLATFORM" \
-        "ENVOY_ASSET_NAME:$ENVOY_ASSET_NAME" \
-        "ENVOY_DOWNLOAD_URL:$ENVOY_DOWNLOAD_URL" \
-        "ENVOY_SHA256:$ENVOY_SHA256" \
-        "ENVOY_SHA256_URL:$ENVOY_SHA256_URL" \
         "LIGHTTPD_VERSION:$LIGHTTPD_VERSION" \
         "LIGHTTPD_SERIES:$LIGHTTPD_SERIES" \
         "LIGHTTPD_RELEASE_ROOT_URL:$LIGHTTPD_RELEASE_ROOT_URL" \
@@ -1574,13 +1206,6 @@ ci_require_inherited_canonical_upstream_pins() {
 ci_require_canonical_active_upstream_pins() {
     ci_validate_runtime_series_config || return 77
     ci_require_inherited_canonical_upstream_pins || return 77
-    ci_require_canonical_active_pin ENVOY_VERSION "$ENVOY_VERSION" "$CI_ACTIVE_PIN_ENVOY_VERSION" || return 77
-    ci_require_canonical_active_pin ENVOY_SOURCE_URL "$ENVOY_SOURCE_URL" "$CI_ACTIVE_PIN_ENVOY_SOURCE_URL" || return 77
-    ci_require_canonical_active_pin ENVOY_ARTIFACT_PLATFORM "$ENVOY_ARTIFACT_PLATFORM" "$CI_ACTIVE_PIN_ENVOY_ARTIFACT_PLATFORM" || return 77
-    ci_require_canonical_active_pin ENVOY_ASSET_NAME "$ENVOY_ASSET_NAME" "$CI_ACTIVE_PIN_ENVOY_ASSET_NAME" || return 77
-    ci_require_canonical_active_pin ENVOY_DOWNLOAD_URL "$ENVOY_DOWNLOAD_URL" "$CI_ACTIVE_PIN_ENVOY_DOWNLOAD_URL" || return 77
-    ci_require_canonical_active_pin ENVOY_SHA256 "$ENVOY_SHA256" "$CI_ACTIVE_PIN_ENVOY_SHA256" || return 77
-    ci_require_canonical_active_pin ENVOY_SHA256_URL "$ENVOY_SHA256_URL" "$CI_ACTIVE_PIN_ENVOY_SHA256_URL" || return 77
     ci_require_canonical_active_pin LIGHTTPD_VERSION "$LIGHTTPD_VERSION" "$CI_ACTIVE_PIN_LIGHTTPD_VERSION" || return 77
     ci_require_canonical_active_pin LIGHTTPD_SERIES "$LIGHTTPD_SERIES" "$CI_ACTIVE_PIN_LIGHTTPD_SERIES" || return 77
     ci_require_canonical_active_pin LIGHTTPD_RELEASE_ROOT_URL "$LIGHTTPD_RELEASE_ROOT_URL" "$CI_ACTIVE_PIN_LIGHTTPD_RELEASE_ROOT_URL" || return 77
@@ -1708,11 +1333,6 @@ ci_validate_https_runtime_url_config() {
     ci_require_https_github_repo_url "$GO_FTW_SOURCE_URL" GO_FTW_SOURCE_URL || return 77
     ci_require_https_github_repo_url "$ALBEDO_SOURCE_URL" ALBEDO_SOURCE_URL || return 77
     ci_require_https_github_repo_url "$EXPAT_SOURCE_URL" EXPAT_SOURCE_URL || return 77
-    ci_require_https_url "$ENVOY_SOURCE_URL" ENVOY_SOURCE_URL || return 77
-    ci_require_https_url "$ENVOY_INSTALL_DOCS_URL" ENVOY_INSTALL_DOCS_URL || return 77
-    ci_require_https_url_if_set "$ENVOY_DOWNLOAD_URL" ENVOY_DOWNLOAD_URL || return 77
-    ci_require_https_url_if_set "$ENVOY_SHA256_URL" ENVOY_SHA256_URL || return 77
-    ci_require_traefik_pinned_provenance || return 77
     ci_require_https_url "$LIGHTTPD_SOURCE_URL" LIGHTTPD_SOURCE_URL || return 77
     ci_require_https_url_if_set "$LIGHTTPD_RELEASE_INDEX_URL" LIGHTTPD_RELEASE_INDEX_URL || return 77
     ci_require_https_url_if_set "$LIGHTTPD_LATEST_URL" LIGHTTPD_LATEST_URL || return 77
@@ -1914,24 +1534,7 @@ ci_stage_matching_runtime_binary() {
     printf '%s\n' "$ci_runtime_destination"
 }
 
-envoy_build_paths() {
-    export ENVOY_COMPONENT_ROOT ENVOY_SOURCE_ROOT ENVOY_BUILD_ROOT ENVOY_BIN
-    printf 'ENVOY_COMPONENT_ROOT=%s\n' "$ENVOY_COMPONENT_ROOT"
-    printf 'ENVOY_SOURCE_ROOT=%s\n' "$ENVOY_SOURCE_ROOT"
-    printf 'ENVOY_BUILD_ROOT=%s\n' "$ENVOY_BUILD_ROOT"
-    printf 'ENVOY_BIN=%s\n' "$ENVOY_BIN"
-    return $?
-}
 
-traefik_build_paths() {
-    export TRAEFIK_COMPONENT_ROOT TRAEFIK_SOURCE_ROOT TRAEFIK_BUILD_ROOT TRAEFIK_BIN TRAEFIK_ARCHIVE
-    printf 'TRAEFIK_COMPONENT_ROOT=%s\n' "$TRAEFIK_COMPONENT_ROOT"
-    printf 'TRAEFIK_SOURCE_ROOT=%s\n' "$TRAEFIK_SOURCE_ROOT"
-    printf 'TRAEFIK_BUILD_ROOT=%s\n' "$TRAEFIK_BUILD_ROOT"
-    printf 'TRAEFIK_BIN=%s\n' "$TRAEFIK_BIN"
-    printf 'TRAEFIK_ARCHIVE=%s\n' "$TRAEFIK_ARCHIVE"
-    return $?
-}
 
 lighttpd_build_paths() {
     export LIGHTTPD_COMPONENT_ROOT LIGHTTPD_SOURCE_DIR LIGHTTPD_BUILD_ROOT
@@ -1946,55 +1549,7 @@ lighttpd_build_paths() {
     return $?
 }
 
-require_or_provision_envoy() {
-    envoy_build_paths >/dev/null
-    if [ -x "$ENVOY_BIN" ]; then
-        if ci_runtime_binary_matches_version "$ENVOY_BIN" "$ENVOY_VERSION" --version; then
-            printf '%s\n' "$ENVOY_BIN"
-            return 0
-        fi
-        echo "FAIL: Envoy binary does not match pinned version $ENVOY_VERSION: $ENVOY_BIN" >&2
-        return 1
-    fi
-    ci_staged_runtime=$(ci_stage_matching_runtime_binary envoy "$ENVOY_VERSION" --version "$ENVOY_COMPONENT_ROOT/bin/envoy" 2>/dev/null || true)
-    if [ -n "$ci_staged_runtime" ]; then
-        ENVOY_BIN=$ci_staged_runtime
-        export ENVOY_BIN
-        printf '%s\n' "$ENVOY_BIN"
-        return 0
-    fi
-    if [ "${ALLOW_RUNTIME_DOWNLOADS:-0}" != "1" ]; then
-        echo "FAIL: Envoy provisioning requires ALLOW_RUNTIME_DOWNLOADS=1" >&2
-        return 1
-    fi
-    if ALLOW_RUNTIME_DOWNLOADS="${ALLOW_RUNTIME_DOWNLOADS:-0}" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" CONNECTOR_ROOT="$CONNECTOR_ROOT" \
-        sh "$FRAMEWORK_ROOT/ci/provisioning/prepare-envoy-runtime.sh" >&2 \
-        && ci_runtime_binary_matches_version "$ENVOY_BIN" "$ENVOY_VERSION" --version; then
-        printf '%s\n' "$ENVOY_BIN"
-        return 0
-    fi
-    echo "FAIL: Envoy provisioning did not produce $ENVOY_BIN" >&2
-    return 1
-}
 
-require_or_provision_traefik() {
-    ci_require_traefik_pinned_provenance || return 77
-    traefik_build_paths >/dev/null
-    if ALLOW_RUNTIME_DOWNLOADS="${ALLOW_RUNTIME_DOWNLOADS:-0}" FRAMEWORK_ROOT="$FRAMEWORK_ROOT" CONNECTOR_ROOT="$CONNECTOR_ROOT" \
-        sh "$FRAMEWORK_ROOT/ci/provisioning/prepare-traefik-runtime.sh" >&2; then
-        if ci_runtime_binary_matches_version "$TRAEFIK_BIN" "$TRAEFIK_VERSION" version; then
-            printf '%s\n' "$TRAEFIK_BIN"
-            return 0
-        fi
-    else
-        ci_traefik_prepare_status=$?
-        if [ "$ci_traefik_prepare_status" -eq 77 ]; then
-            return 77
-        fi
-    fi
-    echo "FAIL: Traefik provisioning did not produce $TRAEFIK_BIN" >&2
-    return 1
-}
 
 require_or_provision_lighttpd() {
     lighttpd_build_paths >/dev/null
@@ -3394,7 +2949,6 @@ export DEFAULT_BRANCH FRAMEWORK_ROOT CONNECTOR_ROOT VERIFIED_RUN_ROOT VERIFIED_S
 export SOURCE_ROOT BUILD_ROOT TMP_ROOT LOG_ROOT CONNECTOR_COMPONENT_CACHE DEFAULT_PYTHON HAPROXY_BIN_WAS_SET
 export CRS_REPO_URL CRS_GIT_REF MODSECURITY_REPO_URL MODSECURITY_GIT_REF MODSECURITY_V3_GIT_URL MODSECURITY_V3_GIT_REF
 export MODSECURITY_V3_APPROVED_REPO_URL MODSECURITY_V3_APPROVED_COMMIT MODSECURITY_V3_RELEASE_TAG
-export ENVOY_VERSION ENVOY_SOURCE_URL ENVOY_ARTIFACT_PLATFORM ENVOY_ASSET_NAME ENVOY_DOWNLOAD_URL ENVOY_SHA256 ENVOY_SHA256_URL
 export LIGHTTPD_SERIES LIGHTTPD_RELEASE_ROOT_URL LIGHTTPD_SERIES_BASE_URL LIGHTTPD_VERSION LIGHTTPD_SOURCE_URL LIGHTTPD_ARCHIVE_NAME LIGHTTPD_DOWNLOAD_URL LIGHTTPD_SHA256 LIGHTTPD_SHA256_URL
 export HTTPD_VERSION HTTPD_ARCHIVE_NAME HTTPD_SOURCE_URL HTTPD_SHA256 HTTPD_SHA256_URL APR_VERSION APR_ARCHIVE_NAME APR_SOURCE_URL APR_SHA256 APR_SHA256_URL APR_UTIL_VERSION APR_UTIL_ARCHIVE_NAME APR_UTIL_SOURCE_URL APR_UTIL_SHA256 APR_UTIL_SHA256_URL PCRE2_VERSION PCRE2_ARCHIVE_NAME PCRE2_SOURCE_URL PCRE2_SHA256 PCRE2_SHA256_URL
 export NGINX_SOURCE_MODE NGINX_SOURCE_REPO_URL NGINX_GITHUB_REPO NGINX_RELEASE_TAG NGINX_SOURCE_GIT_REF NGINX_RELEASE_ASSET_NAME NGINX_DOWNLOAD_URL NGINX_SHA256 NGINX_SHA256_WAS_SET NGINX_SHA256_REQUESTED OPENSSL_VERSION OPENSSL_TAG OPENSSL_ARCHIVE_NAME OPENSSL_SOURCE_URL OPENSSL_SHA256 AWS_LC_REPOSITORY AWS_LC_TAG AWS_LC_COMMIT NGINX_QUIC_TLS_LIBRARY NGINX_QUIC_TLS_VERSION NGINX_QUIC_TLS_ARCHIVE_NAME NGINX_QUIC_TLS_SOURCE_URL NGINX_QUIC_TLS_SOURCE_SHA256

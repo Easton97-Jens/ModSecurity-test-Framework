@@ -67,13 +67,6 @@ class ConfigtestExitSchemaTests(unittest.TestCase):
 
 
 class EnvoyConfigtestExitTests(unittest.TestCase):
-    def test_explicit_envoy_configuration_case_leaves_nginx_exit_one(self) -> None:
-        no_crs = receipt_tests.no_crs
-        case = next(case for case in no_crs.catalog_cases(no_crs.load_catalog())
-                    if case["case_id"] == "unsafe_event_path")
-        self.assertEqual(no_crs.config_invocation_contract_errors(case), [])
-        self.assertEqual(no_crs.config_invocation_for_case(case, "nginx")["expected_exit_code"], 1)
-        self.assertEqual(no_crs.config_invocation_for_case(case, "envoy")["expected_exit_code"], 2)
 
     def test_rejection_proof_requires_safe_control_process_exit_and_closed_listener(self) -> None:
         evidence = receipt_tests.no_crs.envoy_configtest_evidence

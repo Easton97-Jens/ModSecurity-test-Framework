@@ -90,16 +90,6 @@ class LegacyOpenConnectorSmokeTest(unittest.TestCase):
                     self.assertEqual(receipt["service"], str(self.service_root / "msconnector_envoy_ext_authz"))
                     self.assertEqual(receipt["observer"], str(self.service_root / "msconnector_envoy_response_observer"))
 
-    def test_envoy_requires_current_service_and_response_observer_without_fallback(self) -> None:
-        for name in ("msconnector_envoy_ext_authz", "msconnector_envoy_response_observer"):
-            with self.subTest(name=name):
-                service = self.service_root / name
-                original = service.with_suffix(".old")
-                service.rename(original)
-                result = self.run_launcher("envoy", SERVICE_BIN=str(original), RESPONSE_OBSERVER_BIN=str(original))
-                self.assertNotEqual(result.returncode, 0)
-                self.assertFalse(self.receipt.exists())
-                original.rename(service)
 
     def test_unknown_connector_and_extra_command_fail_before_wrapper(self) -> None:
         for arguments in (("unknown",), ("envoy", "extra-command"), ("../envoy",)):

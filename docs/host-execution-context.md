@@ -19,7 +19,7 @@ Protected exact-head broker profiles have separate namespace identities and trus
 | Profile label | Always pass `--profile`; the label does not automatically select or infer requirements. |
 | Ordinary NGINX native root master | Declare `--require-root-master --require-chown` and the profile's explicit `--worker-user` and `--worker-group`. Only profiles needing a distinct worker should request one. |
 | Worker files and directories | Repeat `--worker-read`, `--worker-write` and `--worker-deny` for the prepared profile paths. Operations run in a bounded child after the requested UID/GID/supplementary-group transition is verified. |
-| Envoy observer UDS | Declare `--uds-path` for a fresh name inside a private directory owned by the socket identity, below the approved runtime root, or an independently verified private `--uds-root` when a shorter external socket path is needed. The probe binds, connects and exchanges one byte. |
+| Private observer UDS | Declare `--uds-path` for a fresh name inside a private directory owned by the socket identity, below the approved runtime root, or an independently verified private `--uds-root` when a shorter external socket path is needed. The probe binds, connects and exchanges one byte. |
 | Other profiles | Declare only their actual requirements; do not impose NGINX root, chown or worker transitions universally. |
 
 Read probes open a file or list a directory; write probes create and remove a unique temporary file. A deny probe verifies file-read denial or directory-search denial: preventing directory listing alone is insufficient, and a missing path or symlink does not prove isolation. Paths must be absolute and reject symlink components. The UDS path must fit the Linux socket limit; an existing socket is preserved and blocks the probe. Probe-created files and sockets are cleaned up, and the bounded child is reaped.
@@ -39,7 +39,7 @@ rtk bypass env PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
 
 Set `PYTHON` to the approved Framework interpreter before invoking the example. Use a fresh task-owned root and an output child, outside source checkouts, `/tmp` and home storage. Use the external storage root configured by the invoking project; this guide does not prescribe a developer-specific directory. Prepare fixture ownership and permissions through the authorized profile before passing worker path flags. A minimal current-identity PASS does not satisfy the more demanding NGINX profile.
 
-The CLI emits `status.json` and `summary.md`. Its existing schema remains `schema_version=1`, `evidence_kind=preflight`, `runtime_status=NOT_RUN`, including when `status=PASS`. The execution-context metadata and per-check reason codes describe prerequisites only. The context-only mode skips binary/version/dependency checks; run the selected harness and its normal binary/configuration checks separately for runtime evidence. Current entry points integrate the context check into NGINX smoke/lifecycle and Envoy start/runtime paths.
+The CLI emits `status.json` and `summary.md`. Its existing schema remains `schema_version=1`, `evidence_kind=preflight`, `runtime_status=NOT_RUN`, including when `status=PASS`. The execution-context metadata and per-check reason codes describe prerequisites only. The context-only mode skips binary/version/dependency checks; run the selected harness and its normal binary/configuration checks separately for runtime evidence. Current entry points integrate the context check into the selected native host paths.
 
 | Result | Meaning and next action |
 | --- | --- |

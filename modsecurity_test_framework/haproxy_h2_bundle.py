@@ -66,19 +66,7 @@ LEAVES = {
     "haproxy_htx_h2": COMMON_LEAVES | {"configtest.stdout", "configtest.stderr"},
     "haproxy_spop_htx_h2": COMMON_LEAVES | {"agent.log", "decision.jsonl", "spoe.cfg", "agent.conf", "config-check.log"},
 }
-SOURCE_PATHS = frozenset((
-    "modsecurity_test_framework/haproxy_h2_bundle.py",
-    "tests/schemas/haproxy-h2-bundle.schema.json",
-    "ci/provisioning/prepare-haproxy-h2-test-build.py",
-    "ci/provisioning/prepare-haproxy-spop-h2-test-build.py",
-    "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py",
-    "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py",
-    "connector_suite/adapters/envoy/harness/envoy_h2_acceptance.py",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-valid-rules.py",
-    "tests/runners/native_h2_probe.py", "tests/rules/protocol-acceptance.conf",
-))
+SOURCE_PATHS = frozenset(("modsecurity_test_framework/haproxy_h2_bundle.py", "tests/schemas/haproxy-h2-bundle.schema.json", "ci/provisioning/prepare-haproxy-h2-test-build.py", "ci/provisioning/prepare-haproxy-spop-h2-test-build.py", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py", "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-valid-rules.py", "tests/runners/native_h2_probe.py", "tests/rules/protocol-acceptance.conf"))
 IDENTITY_KEYS = frozenset(("parent_sha", "framework_sha", "mrts_sha", "parent_framework_gitlink"))
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -140,7 +128,6 @@ def digest(raw):
 def validate_run_id(run_id):
     require(isinstance(run_id, str) and RUN_ID.fullmatch(run_id) and ".." not in run_id, "invalid H2 run identity")
     return run_id
-
 
 
 def validate_runtime_cleanup(cleanup, *, companion=False):

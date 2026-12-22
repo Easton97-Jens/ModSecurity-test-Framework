@@ -134,8 +134,8 @@ class PublicContractApiTests(unittest.TestCase):
     def test_external_json_only_cli_supports_all_operations(self) -> None:
         inventory = self._external_json("inventory", "--catalog", "no-crs-baseline")
         self.assertEqual(inventory["schema_version"], 1)
-        self.assertEqual(len(inventory["test_ids"]), 170)
-        self.assertIn("no-crs-baseline:traefik_phase4_allow_sentinel", inventory["test_ids"])
+        self.assertEqual(len(inventory["test_ids"]), 168)
+        self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", inventory["test_ids"])
         expected_commit = self._run(
             ["git", "rev-parse", "HEAD"],
             cwd=ROOT,
@@ -170,18 +170,18 @@ class PublicContractApiTests(unittest.TestCase):
 
     def test_full_no_crs_catalog_is_available(self) -> None:
         catalog = contracts.load_test_catalog(catalog="no-crs-baseline")
-        self.assertEqual(len(catalog["test_ids"]), 170)
-        self.assertEqual(len(set(catalog["test_ids"])), 170)
+        self.assertEqual(len(catalog["test_ids"]), 168)
+        self.assertEqual(len(set(catalog["test_ids"])), 168)
         self.assertIn("no-crs-baseline:deny_header_marker_403", catalog["test_ids"])
-        self.assertIn("no-crs-baseline:traefik_phase4_allow_sentinel", catalog["test_ids"])
+        self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", catalog["test_ids"])
         for case_id in ("apache_phase4_off_sentinel", "apache_phase4_off_deny"):
             self.assertIn("no-crs-baseline:" + case_id, catalog["test_ids"])
 
     def test_package_catalog_covers_all_declared_framework_sources(self) -> None:
         all_cases = contracts.load_test_catalog()
         yaml_cases = contracts.load_test_catalog(catalog="framework-yaml")
-        self.assertEqual(len(all_cases["test_ids"]), 356)
-        self.assertIn("no-crs-baseline:traefik_phase4_allow_sentinel", all_cases["test_ids"])
+        self.assertEqual(len(all_cases["test_ids"]), 354)
+        self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", all_cases["test_ids"])
         self.assertEqual(len(yaml_cases["test_ids"]), 202)
         for case_id in ("apache_phase4_off_sentinel", "apache_phase4_off_deny"):
             self.assertIn(
@@ -236,7 +236,7 @@ class PublicContractApiTests(unittest.TestCase):
     def test_existing_crs_profile_contract_is_available(self) -> None:
         profile = contracts.load_profile_contract()
         self.assertEqual(profile["profile"], "five-connectors-with-crs-no-mrts")
-        self.assertEqual(profile["connectors"], ["apache", "envoy", "haproxy", "lighttpd", "traefik"])
+        self.assertEqual(profile["connectors"], ["apache", "haproxy", "lighttpd"])
         self.assertEqual(profile["expectation"], {
             "kind": "intervention",
             "http_status": 403,

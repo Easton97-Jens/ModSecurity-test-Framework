@@ -93,14 +93,14 @@ und keine verpflichtenden Host-Standards.
 `ci/checks/catalog/five_connectors_with_crs_no_mrts.py` verwendet explizite,
 validierte Befehlsargumente. Sein geschlossenes Profil ist
 `five-connectors-with-crs-no-mrts` für `apache`,
-`haproxy`, `envoy`, `traefik` und `lighttpd`; `nginx` wird absichtlich nur für
+`haproxy` und `lighttpd`; `nginx` wird absichtlich nur für
 dieses Profil zurückgewiesen.
 
 | Platzhalter | Erforderlich für | Bedeutung und Einschränkung |
 |---|---|---|
 | `<fresh-source-root>` | `verify-fixture`, `validate`, `aggregate` | Absolute Source-Wurzel mit frischem `coreruleset/`-Checkout. Der Validator prüft die gepinnte CRS-Regeldatei; er lädt keine unkontrollierte Source herunter und verwendet keine wieder. |
 | `<private-root>` | `validate`, `aggregate` | Absolutes, nicht verlinktes, nicht gruppen-/weltlesbares Verzeichnis außerhalb des Framework-Checkouts. Es enthält vom Host bereitgestellte Eingaben und erhält neue Ergebnisartefakte; vorhandene Ergebniswege werden abgelehnt. |
-| `<fixed-connector>` | `validate` | Genau eines von `apache`, `haproxy`, `envoy`, `traefik` oder `lighttpd`. |
+| `<fixed-connector>` | `validate` | Genau eines von `apache`, `haproxy` oder `lighttpd`. |
 | `<id>` | `validate`, `aggregate` | Sicheres Korrelationstoken, das nur von den fünf zu validierenden Evidenz-Bundles geteilt wird. Keine Secrets, personenbezogenen Daten oder Kundenkennungen verwenden. |
 
 Der Validator leitet das Framework-Commit aus seinem sauberen Checkout ab und
@@ -150,23 +150,7 @@ führen kein MRTS aus und begründen keinen Connector-Runtime-PASS.
 | `CAPABILITIES_FILE` | Manifest für Auswahl und Validierung. | Nein | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Vorhandene aufzuzeichnende Stage. | Nein | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Vorhandenes Artefakt-Layoutprofil. | Nein | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Feste Auswahl: `full_catalog`, `apache_h1_v1`, `traefik_native_h1_v1` oder `traefik_mrc1_h1_v1`; benannte Hostprofile binden HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
-
-Die benannten Traefik-Auswahlen verlangen `CONNECTOR=traefik`,
-`EVIDENCE_STAGE=no_crs_baseline`, `NO_CRS_ARTIFACT_PROFILE=full_lifecycle`
-und Downstream `http1`; Native bindet `native-middleware`, MRC1
-`classic-mrc1-response-observer`. Sie enthalten sieben bzw. fünf Kernpflichten.
-
-`TRAEFIK_CANONICAL_OBSERVATIONS=1` aktiviert dauerhafte typisierte Beobachtungen
-pro Request im ausgewählten Traefik-Hostrunner. Der Lifecycle-Launcher setzt den
-Wert für beide benannten H1-Auswahlen; `full-lifecycle-traefik-mrc1` setzt auch
-Safe. Der Wert steuert die Evidenzerzeugung und ändert weder Produktdurchsetzung
-noch erteilt er kanonische Abnahme. Jede Zeile benötigt weiterhin aktuelle
-Lauf-/Quellidentität und Collectorvalidierung. Native übergibt zusätzlich `--run-id`
-an die passende Parent-Engine und verlangt native P4-Vervollständigung/Cleanup
-sowie einen festen Audit-/Regelnachweis für den positiven P4-Allow-Sentinel.
-Ältere Parents ohne diese Option werden abgewiesen. Der positive MRC1-Sentinel
-bleibt diagnostisch.
+| `NO_CRS_SELECTION_PROFILE` | Feste Auswahl: `full_catalog`, `apache_h1_v1`, `haproxy_spop_h1_observer_v1`; benannte Hostprofile binden HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
 
 Aufrufer oder Makefile setzen diese Werte für eine plan/init/finalize-Sequenz.
 Sie verändern Auswahl- und Validierungspfade, niemals Connector-Runtime-Semantik.
@@ -350,8 +334,6 @@ Gruppe erzeugt und nicht unabhängig ausgewählt.
 
 | Komponente | Policy | Strategie für offizielles Latest und Provenance |
 |---|---|---|
-| Envoy | automatic | Neuestes GitHub-Release `v<version>` ohne Draft und Prerelease; Linux-Asset und Release-Digest oder offizielles Checksum-Manifest. |
-| Traefik | automatic | Neuestes GitHub-Release `v<version>` ohne Draft und Prerelease; Linux-Archiv und GitHub-Release-Digest oder offizielles Checksum-Manifest. |
 | lighttpd | automatic | Neueste stabile numerische Version aus dem offiziellen `releases-1.4.x/latest.txt`; die explizite `LIGHTTPD_SERIES` sowie Release-Root und Serien-Basis-URL werden gemeinsam mit Archiv und SHA-256-Manifest geprüft. |
 | Apache httpd | automatic | Neueste numerische Version in der offiziellen Apache-Liste, auf die dokumentierte aktuelle Major/Minor-Serie begrenzt; offizielle SHA-256-Datei pro Asset. |
 | APR | automatic | Neueste numerische Version in der offiziellen Apache-Liste, auf die dokumentierte aktuelle Major/Minor-Serie begrenzt; offizielle SHA-256-Datei pro Asset. |
@@ -391,7 +373,7 @@ ausgewählten Datensätze aufgelöst; ein unbekannter Name wird abgewiesen.
 ```sh
 python3 ci/tools/check-common-versions.py --list-components
 python3 ci/tools/resolve-canonical-maintenance.py --check \
-  --component 'Envoy' --plan "$RUNNER_TEMP/common-version-maintenance.json"
+  --component 'PCRE2' --plan "$RUNNER_TEMP/common-version-maintenance.json"
 ```
 
 Ohne `--component` verarbeitet der Orchestrator jeden Runtime-/Source-Datensatz
@@ -427,7 +409,7 @@ einer separat autorisierten Integrationsentscheidung.
 `CASE_SCOPE`, `FORCE_ALL_CASES`, `EXTRA_CASE_ROOTS`, `RESULTS_DIR` und die
 `VERIFIED_*`-Wurzeln begrenzen vorhandene Läufe; sie fügen keine Fähigkeiten
 oder Fälle hinzu. Connector-Familienvariablen (`APXS_*`, `NGINX_*`,
-`HAPROXY_*`, `ENVOY_*`, `TRAEFIK_*` und `LIGHTTPD_*`) sind Target-Eingaben und
+`HAPROXY_*`, `LIGHTTPD_*`) sind Target-Eingaben und
 Kompatibilitätsaliase. Geprüfte Upstream-Version/URL/Asset/Digest-Tupel sind
 kanonische Literale in `ci/lib/common.sh`; Versuche, diese Tupelfelder zu
 ersetzen, werden abgewiesen. Runtime-Pfade und vom Host ermittelte Programme
@@ -578,7 +560,7 @@ Diese Aufrufervariablen der Beispiele ändern keine Runtimeprofilvorgaben.
 
 | Platzhalter | Zu ersetzender Wert | Erlaubte Werte und Beispiel |
 |---|---|---|
-| `<connector>` | Connector-Katalogschlüssel | `apache`, `nginx`, `haproxy`, `envoy`, `traefik` oder `lighttpd`; zum Beispiel `nginx`. |
+| `<connector>` | Connector-Katalogschlüssel | `apache`, `nginx`, `haproxy` oder `lighttpd`; zum Beispiel `nginx`. |
 | `<run-id>` | dateisystemsicheres Evidence-Run-Token | kein `/` oder `..`; zum Beispiel `six-connectors-core-20260712T164725Z`. |
 | `<workspace>` | portable Checkout-Überordnung oder CI-Workspace | absoluter Workspace-Pfad, zum Beispiel `/work/modsecurity`. |
 | `<temporary-work-root>` | portabler Alias für ein temporäres Arbeitsverzeichnis eines Generators | absoluter, beschreibbarer Pfad außerhalb des Git-Worktrees, zum Beispiel ein vom Aufrufer bereitgestelltes `TMP_ROOT`; dies ist ein Darstellungsalias und kein wörtlicher Pfad zum Kopieren in einen Befehl. |

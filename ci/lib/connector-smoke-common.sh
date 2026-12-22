@@ -141,8 +141,6 @@ connector_smoke_require_local_binary_path() {
 connector_smoke_runtime_env_was_set() {
     env_var=$1
     case "$env_var" in
-        ENVOY_BIN) flag_value=${ENVOY_BIN_WAS_SET:-} ;;
-        TRAEFIK_BIN) flag_value=${TRAEFIK_BIN_WAS_SET:-} ;;
         LIGHTTPD_BIN) flag_value=${LIGHTTPD_BIN_WAS_SET:-} ;;
         HAPROXY_BIN) flag_value=${HAPROXY_BIN_WAS_SET:-} ;;
         *) return 1 ;;
@@ -156,8 +154,6 @@ connector_smoke_runtime_env_was_set() {
 connector_smoke_connector_name_for_env_var() {
     env_var=$1
     case "$env_var" in
-        ENVOY_BIN) printf '%s\n' envoy ;;
-        TRAEFIK_BIN) printf '%s\n' traefik ;;
         LIGHTTPD_BIN) printf '%s\n' lighttpd ;;
         HAPROXY_BIN) printf '%s\n' haproxy ;;
         *) return 1 ;;
@@ -168,8 +164,6 @@ connector_smoke_connector_name_for_env_var() {
 connector_smoke_runtime_env_value() {
     env_var=$1
     case "$env_var" in
-        ENVOY_BIN) printf '%s\n' "${ENVOY_BIN:-}" ;;
-        TRAEFIK_BIN) printf '%s\n' "${TRAEFIK_BIN:-}" ;;
         LIGHTTPD_BIN) printf '%s\n' "${LIGHTTPD_BIN:-}" ;;
         HAPROXY_BIN) printf '%s\n' "${HAPROXY_BIN:-}" ;;
         *) return 1 ;;
@@ -181,19 +175,6 @@ connector_smoke_require_reviewed_runtime_binary() {
     env_var=$1
     binary=$2
     case "$env_var" in
-        ENVOY_BIN)
-            expected="${ENVOY_COMPONENT_ROOT:-}/bin/envoy"
-            expected_sha="${ENVOY_SHA256:-}"
-            provenance=
-            case "${ENVOY_INTEGRATION_MODE:-ext_authz}" in
-                ext_proc) smoke_profile=envoy-ext-proc ;;
-                *) smoke_profile=envoy-ext-authz ;;
-            esac
-            runtime_component_require_locked_profile "$smoke_profile" \
-                "ENVOY_VERSION=$ENVOY_VERSION" \
-                "ENVOY_DOWNLOAD_URL=$ENVOY_DOWNLOAD_URL" \
-                "ENVOY_SHA256=$ENVOY_SHA256" >/dev/null 2>&1 || return 77
-            ;;
         LIGHTTPD_BIN)
             expected="${LIGHTTPD_CONNECTOR_BUILD_ROOT:-}/bin/lighttpd"
             expected_sha=
@@ -261,20 +242,6 @@ connector_smoke_require_reviewed_runtime_binary() {
 connector_smoke_connector_lookup_roots() {
     connector=$1
     case "$connector" in
-        envoy)
-            printf '%s\n' \
-                "${ENVOY_COMPONENT_ROOT:-}" \
-                "${ENVOY_RUNTIME_ROOT:-}" \
-                "${ENVOY_CONFIG_ROOT:-}" \
-                "${ENVOY_RESULT_ROOT:-}"
-            ;;
-        traefik)
-            printf '%s\n' \
-                "${TRAEFIK_COMPONENT_ROOT:-}" \
-                "${TRAEFIK_RUNTIME_ROOT:-}" \
-                "${TRAEFIK_CONFIG_ROOT:-}" \
-                "${TRAEFIK_RESULT_ROOT:-}"
-            ;;
         lighttpd)
             printf '%s\n' \
                 "${LIGHTTPD_COMPONENT_ROOT:-}" \
@@ -337,19 +304,11 @@ find_runtime_binary() {
     binary_name=$2
     env_value=$(connector_smoke_runtime_env_value "$env_var") || return 1
     connector=$(connector_smoke_connector_name_for_env_var "$env_var") || return 1
-    if [ "$env_var" = "TRAEFIK_BIN" ]; then
-        # Traefik is a reviewed archive-only runtime.  Do not let the generic
-        # local-path discovery turn an arbitrary same-version binary into an
-        # execution candidate; require_or_provision_traefik verifies and stages
-        # the exact canonical archive first.
-        require_or_provision_traefik
-        return $?
-    fi
     if [ -n "$env_value" ]; then
         if connector_smoke_runtime_env_was_set "$env_var"; then
             connector_smoke_require_local_binary_path "$env_value" "$env_var" || return 1
             case "$env_var" in
-                ENVOY_BIN|LIGHTTPD_BIN|HAPROXY_BIN)
+                LIGHTTPD_BIN|HAPROXY_BIN)
                     connector_smoke_require_reviewed_runtime_binary "$env_var" "$env_value" || return 1
                     ;;
                 *)
@@ -426,8 +385,6 @@ connector_smoke_decision_backend_value() {
     connector=${1:-}
     connector_backend=
     case "$connector" in
-        envoy) connector_backend="${ENVOY_DECISION_BACKEND:-}" ;;
-        traefik) connector_backend="${TRAEFIK_DECISION_BACKEND:-}" ;;
         lighttpd) connector_backend="${LIGHTTPD_DECISION_BACKEND:-}" ;;
         *) : ;;
     esac
@@ -768,8 +725,6 @@ resolve_evidence_root() {
         return 0
     fi
     case "$connector" in
-        envoy) connector_result_root=${ENVOY_RESULT_ROOT:-} ;;
-        traefik) connector_result_root=${TRAEFIK_RESULT_ROOT:-} ;;
         lighttpd) connector_result_root=${LIGHTTPD_RESULT_ROOT:-} ;;
         *) : ;;
     esac
@@ -793,8 +748,6 @@ resolve_log_root() {
         return 0
     fi
     case "$connector" in
-        envoy) connector_log_root=${ENVOY_LOG_ROOT:-} ;;
-        traefik) connector_log_root=${TRAEFIK_LOG_ROOT:-} ;;
         lighttpd) connector_log_root=${LIGHTTPD_LOG_ROOT:-} ;;
         *) : ;;
     esac

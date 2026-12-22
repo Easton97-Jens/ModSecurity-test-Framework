@@ -47,54 +47,7 @@ HAPROXY_RELEASE_ROOT_SHA256 = (
 # This table contains only stable variable names and profile metadata.  Pin
 # values are parsed solely from common.sh and are never duplicated here.
 PIN_VARIABLES = frozenset(
-    {
-        "ENVOY_VERSION",
-        "ENVOY_SOURCE_URL",
-        "ENVOY_INSTALL_DOCS_URL",
-        "ENVOY_ARTIFACT_PLATFORM",
-        "ENVOY_ASSET_NAME",
-        "ENVOY_DOWNLOAD_URL",
-        "ENVOY_SHA256",
-        "ENVOY_SHA256_URL",
-        "TRAEFIK_VERSION",
-        "TRAEFIK_SOURCE_URL",
-        "TRAEFIK_INSTALL_DOCS_URL",
-        "TRAEFIK_ARTIFACT_PLATFORM",
-        "TRAEFIK_ARCHIVE_NAME",
-        "TRAEFIK_DOWNLOAD_URL",
-        "TRAEFIK_SHA256",
-        "TRAEFIK_SHA256_URL",
-        "LIGHTTPD_SERIES",
-        "LIGHTTPD_RELEASE_ROOT_URL",
-        "LIGHTTPD_SERIES_BASE_URL",
-        "LIGHTTPD_VERSION",
-        "LIGHTTPD_SOURCE_URL",
-        "LIGHTTPD_RELEASE_INDEX_URL",
-        "LIGHTTPD_LATEST_URL",
-        "LIGHTTPD_ARCHIVE_NAME",
-        "LIGHTTPD_DOWNLOAD_URL",
-        "LIGHTTPD_SHA256",
-        "LIGHTTPD_SHA256_URL",
-        "NGINX_SOURCE_MODE",
-        "NGINX_SOURCE_GIT_REF",
-        "NGINX_SOURCE_REPO_URL",
-        "NGINX_RELEASE_TAG",
-        "NGINX_RELEASE_ASSET_NAME",
-        "NGINX_SHA256",
-        "HAPROXY_SERIES",
-        "HAPROXY_RELEASE_ROOT_URL",
-        "HAPROXY_SERIES_BASE_URL",
-        "HAPROXY_VERSION",
-        "HAPROXY_ARCHIVE_NAME",
-        "HAPROXY_SOURCE_URL",
-        "HAPROXY_SHA256",
-        "HAPROXY_HTX_SERIES",
-        "HAPROXY_HTX_SERIES_BASE_URL",
-        "HAPROXY_HTX_VERSION",
-        "HAPROXY_HTX_ARCHIVE_NAME",
-        "HAPROXY_HTX_SOURCE_URL",
-        "HAPROXY_HTX_SHA256",
-    }
+    {"LIGHTTPD_SERIES", "LIGHTTPD_RELEASE_ROOT_URL", "LIGHTTPD_SERIES_BASE_URL", "LIGHTTPD_VERSION", "LIGHTTPD_SOURCE_URL", "LIGHTTPD_RELEASE_INDEX_URL", "LIGHTTPD_LATEST_URL", "LIGHTTPD_ARCHIVE_NAME", "LIGHTTPD_DOWNLOAD_URL", "LIGHTTPD_SHA256", "LIGHTTPD_SHA256_URL", "NGINX_SOURCE_MODE", "NGINX_SOURCE_GIT_REF", "NGINX_SOURCE_REPO_URL", "NGINX_RELEASE_TAG", "NGINX_RELEASE_ASSET_NAME", "NGINX_SHA256", "HAPROXY_SERIES", "HAPROXY_RELEASE_ROOT_URL", "HAPROXY_SERIES_BASE_URL", "HAPROXY_VERSION", "HAPROXY_ARCHIVE_NAME", "HAPROXY_SOURCE_URL", "HAPROXY_SHA256", "HAPROXY_HTX_SERIES", "HAPROXY_HTX_SERIES_BASE_URL", "HAPROXY_HTX_VERSION", "HAPROXY_HTX_ARCHIVE_NAME", "HAPROXY_HTX_SOURCE_URL", "HAPROXY_HTX_SHA256"}
 )
 LOCK_DESCRIPTORS: tuple[dict[str, str], ...] = (
     {
@@ -151,60 +104,8 @@ LOCK_DESCRIPTORS: tuple[dict[str, str], ...] = (
         "version_prefix": "",
         "provenance": "haproxy-release:{HAPROXY_VERSION}",
     },
-    {
-        "id": "envoy-ext-authz",
-        "component": "envoy",
-        "profile": "ext_authz",
-        "version": "ENVOY_VERSION",
-        "asset": "ENVOY_ASSET_NAME",
-        "url": "ENVOY_DOWNLOAD_URL",
-        "sha": "ENVOY_SHA256",
-        "source": "ENVOY_SOURCE_URL",
-        "platform": "ENVOY_ARTIFACT_PLATFORM",
-        "version_prefix": "",
-        "provenance": "github-release:v{ENVOY_VERSION}",
-        "manifest": "true",
-    },
-    {
-        "id": "envoy-ext-proc",
-        "component": "envoy",
-        "profile": "ext_proc",
-        "version": "ENVOY_VERSION",
-        "asset": "ENVOY_ASSET_NAME",
-        "url": "ENVOY_DOWNLOAD_URL",
-        "sha": "ENVOY_SHA256",
-        "source": "ENVOY_SOURCE_URL",
-        "platform": "ENVOY_ARTIFACT_PLATFORM",
-        "version_prefix": "",
-        "provenance": "github-release:v{ENVOY_VERSION}",
-    },
-    {
-        "id": "traefik-forwardauth",
-        "component": "traefik",
-        "profile": "forwardauth",
-        "version": "TRAEFIK_VERSION",
-        "asset": "TRAEFIK_ARCHIVE_NAME",
-        "url": "TRAEFIK_DOWNLOAD_URL",
-        "sha": "TRAEFIK_SHA256",
-        "source": "TRAEFIK_SOURCE_URL",
-        "platform": "TRAEFIK_ARTIFACT_PLATFORM",
-        "version_prefix": "",
-        "provenance": "github-release:v{TRAEFIK_VERSION}",
-    },
-    {
-        "id": "traefik-native",
-        "component": "traefik",
-        "profile": "native",
-        "version": "TRAEFIK_VERSION",
-        "asset": "TRAEFIK_ARCHIVE_NAME",
-        "url": "TRAEFIK_DOWNLOAD_URL",
-        "sha": "TRAEFIK_SHA256",
-        "source": "TRAEFIK_SOURCE_URL",
-        "platform": "TRAEFIK_ARTIFACT_PLATFORM",
-        "version_prefix": "",
-        "provenance": "github-release:v{TRAEFIK_VERSION}",
-        "manifest": "true",
-    },
+
+
     {
         "id": "lighttpd-sidecar",
         "component": "lighttpd",
@@ -381,10 +282,6 @@ def _collect_assignments(source: Path) -> dict[str, str]:
             continue
         _validate_expression_syntax(expression, source, line_number, name)
         if name in raw:
-            if name == "TRAEFIK_VERSION":
-                raise SyncError(
-                    f"{source}: expected exactly one manually maintained TRAEFIK_VERSION literal, found 2"
-                )
             raise SyncError(
                 f"{source}:{line_number}: duplicate canonical assignment for {name}"
             )
@@ -534,55 +431,6 @@ def common_values(path: Path, test_root: Path | None = None) -> dict[str, str]:
     return values
 
 
-def load_canonical_tuple(path: Path) -> dict[str, str]:
-    values = common_values(path)
-    names = (
-        "TRAEFIK_VERSION",
-        "TRAEFIK_SOURCE_URL",
-        "TRAEFIK_INSTALL_DOCS_URL",
-        "TRAEFIK_ARTIFACT_PLATFORM",
-        "TRAEFIK_ARCHIVE_NAME",
-        "TRAEFIK_DOWNLOAD_URL",
-        "TRAEFIK_SHA256",
-        "TRAEFIK_SHA256_URL",
-    )
-    return {name: values[name] for name in names}
-
-
-def validate_canonical_tuple(values: dict[str, str]) -> None:
-    version = values.get("TRAEFIK_VERSION", "")
-    if not VERSION_RE.fullmatch(version):
-        raise ManifestSyncError(
-            "canonical Traefik version must be an exact dotted release"
-        )
-    if not SHA256_RE.fullmatch(values.get("TRAEFIK_SHA256", "")):
-        raise ManifestSyncError(
-            "canonical Traefik SHA256 must be exactly 64 hexadecimal characters"
-        )
-    platform = values.get("TRAEFIK_ARTIFACT_PLATFORM", "")
-    platform_identity(platform)
-    expected_asset = f"traefik_v{version}_{platform}.tar.gz"
-    if values.get("TRAEFIK_ARCHIVE_NAME") != expected_asset:
-        raise ManifestSyncError(
-            "canonical Traefik archive name does not bind the version and platform"
-        )
-    source = values.get("TRAEFIK_SOURCE_URL", "")
-    if (
-        values.get("TRAEFIK_DOWNLOAD_URL")
-        != f"{source}/download/v{version}/{expected_asset}"
-    ):
-        raise ManifestSyncError(
-            "canonical Traefik download URL does not bind the selected archive"
-        )
-    if (
-        values.get("TRAEFIK_SHA256_URL")
-        != f"{source}/download/v{version}/traefik_v{version}_checksums.txt"
-    ):
-        raise ManifestSyncError(
-            "canonical Traefik checksum URL does not bind the selected release"
-        )
-
-
 def source_root_url(value: str) -> str:
     """Release pages use a stable repository URL in the lock provenance."""
     return value.removesuffix("/releases")
@@ -622,6 +470,9 @@ def runtime_profile_platform(values: dict[str, str]) -> tuple[str, str]:
         for descriptor in LOCK_DESCRIPTORS
         if descriptor.get("platform")
     }
+    # Source archives are platform independent; this lock selects the existing Linux amd64 CI lane.
+    if not identities:
+        return "linux", "amd64"
     if len(identities) != 1:
         rendered = ", ".join(
             f"{os_name}/{architecture}" for os_name, architecture in sorted(identities)
@@ -648,8 +499,6 @@ def render_lock(values: dict[str, str]) -> dict[str, Any]:
                 )
             version = version[len(prefix) :]
         source = values[descriptor["source"]]
-        if descriptor["component"] in {"envoy", "traefik"}:
-            source = source_root_url(source)
         provenance = descriptor["provenance"].format(**values)
         profiles.append(
             {
@@ -677,52 +526,6 @@ def render_lock(values: dict[str, str]) -> dict[str, Any]:
 
 
 def expected_manifest_fields(component: str, values: dict[str, str]) -> dict[str, str]:
-    if component == "envoy":
-        operating_system, architecture = platform_identity(
-            values["ENVOY_ARTIFACT_PLATFORM"]
-        )
-        return {
-            "artifact_type": "direct_binary",
-            "artifact_platform": f"{operating_system}/{architecture}",
-            "archive_name": values["ENVOY_ASSET_NAME"],
-            "pin_source": "ci/lib/common.sh:ENVOY_VERSION",
-            "version_env": "ENVOY_VERSION",
-            "version": values["ENVOY_VERSION"],
-            "source_url_env": "ENVOY_SOURCE_URL",
-            "source_url": values["ENVOY_SOURCE_URL"],
-            "install_docs_env": "ENVOY_INSTALL_DOCS_URL",
-            "install_docs": values["ENVOY_INSTALL_DOCS_URL"],
-            "download_url_env": "ENVOY_DOWNLOAD_URL",
-            "download_url": values["ENVOY_DOWNLOAD_URL"],
-            "sha256_env": "ENVOY_SHA256",
-            "sha256": values["ENVOY_SHA256"].lower(),
-            "sha256_url_env": "ENVOY_SHA256_URL",
-            "sha256_url": values["ENVOY_SHA256_URL"],
-        }
-    if component == "traefik":
-        validate_canonical_tuple(load_canonical_tuple_from_values(values))
-        operating_system, architecture = platform_identity(
-            values["TRAEFIK_ARTIFACT_PLATFORM"]
-        )
-        return {
-            "artifact_type": "tarball_with_binary",
-            "artifact_digest_type": "sha256_release_archive",
-            "artifact_platform": f"{operating_system}/{architecture}",
-            "archive_name": values["TRAEFIK_ARCHIVE_NAME"],
-            "pin_source": "ci/lib/common.sh:ci_traefik_set_canonical_tuple",
-            "version_env": "TRAEFIK_VERSION",
-            "version": values["TRAEFIK_VERSION"],
-            "source_url_env": "TRAEFIK_SOURCE_URL",
-            "source_url": values["TRAEFIK_SOURCE_URL"],
-            "install_docs_env": "TRAEFIK_INSTALL_DOCS_URL",
-            "install_docs": values["TRAEFIK_INSTALL_DOCS_URL"],
-            "download_url_env": "TRAEFIK_DOWNLOAD_URL",
-            "download_url": values["TRAEFIK_DOWNLOAD_URL"],
-            "sha256_env": "TRAEFIK_SHA256",
-            "sha256": values["TRAEFIK_SHA256"].lower(),
-            "sha256_url_env": "TRAEFIK_SHA256_URL",
-            "sha256_url": values["TRAEFIK_SHA256_URL"],
-        }
     if component == "lighttpd":
         version = values["LIGHTTPD_VERSION"]
         return {
@@ -753,22 +556,6 @@ def expected_manifest_fields(component: str, values: dict[str, str]) -> dict[str
             "source_stage_dir": f"$BUILD_ROOT/lighttpd-connector/src/lighttpd-{version}",
         }
     raise SyncError(f"unsupported runtime manifest component {component}")
-
-
-def load_canonical_tuple_from_values(values: dict[str, str]) -> dict[str, str]:
-    return {
-        name: values[name]
-        for name in (
-            "TRAEFIK_VERSION",
-            "TRAEFIK_SOURCE_URL",
-            "TRAEFIK_INSTALL_DOCS_URL",
-            "TRAEFIK_ARTIFACT_PLATFORM",
-            "TRAEFIK_ARCHIVE_NAME",
-            "TRAEFIK_DOWNLOAD_URL",
-            "TRAEFIK_SHA256",
-            "TRAEFIK_SHA256_URL",
-        )
-    }
 
 
 def render_manifest(
@@ -1046,9 +833,7 @@ def run(args: argparse.Namespace) -> int:
         if drift_status:
             return drift_status
         print(
-            "traefik runtime manifest: PASS"
-            if args.component == "traefik"
-            else "runtime components: PASS"
+            "runtime components: PASS"
         )
         return 0
     for path, text in handoff_drift.items():
@@ -1058,9 +843,7 @@ def run(args: argparse.Namespace) -> int:
     if lock_drift and lock_path is not None and expected_lock is not None:
         atomic_write(lock_path, render_json(expected_lock))
     print(
-        f"traefik runtime manifest: wrote {manifest_path}"
-        if args.component == "traefik"
-        else "runtime components: wrote"
+        "runtime components: wrote"
     )
     return 0
 

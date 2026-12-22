@@ -47,6 +47,9 @@ class ConnectorActionPinsTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         for relative in (PINS["LOCK"], *PINS["load_lock"](ROOT)["sources"]):
+            if relative in PINS["REVIEWED_RETIRED_SOURCES"]:
+                self.assertFalse((ROOT / relative).exists())
+                continue
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes((ROOT / relative).read_bytes())
@@ -71,10 +74,11 @@ class ConnectorActionPinsTests(unittest.TestCase):
             relative
             for relative in lock["sources"]
             if relative.startswith(".github/actions/connector-ci/")
+            and relative not in PINS["REVIEWED_RETIRED_SOURCES"]
             and "Verify Framework checkout before Python bootstrap"
             in (root / relative).read_text()
         ]
-        self.assertEqual(len(reviewed), 18)
+        self.assertEqual(len(reviewed), 16)
         for relative in reviewed:
             path = root / relative
             original = path.read_text()
@@ -97,6 +101,32 @@ class ConnectorActionPinsTests(unittest.TestCase):
                         )
                     )
             path.write_text(original)
+
+    def test_retired_sources_cannot_be_reintroduced_as_files_or_links(self):
+        root = self.fixture()
+        for relative in PINS["REVIEWED_RETIRED_SOURCES"]:
+            self.assertTrue(PINS["validate_source"](root, relative, "proposed source"))
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for linked in (False, True):
+                with self.subTest(source=relative, linked=linked):
+                    if linked:
+                        path.symlink_to(root / SOURCE)
+                    else:
+                        path.write_text("retired executable source\n")
+                    errors = PINS["validate_source"](root, relative)
+                    self.assertTrue(any("reintroduced" in error for error in errors))
+                    path.unlink()
+            parent = path.parent
+            real_parent = parent.with_name(parent.name + "-retired-fixture")
+            parent.rename(real_parent)
+            try:
+                parent.symlink_to(real_parent, target_is_directory=True)
+                errors = PINS["validate_source"](root, relative)
+                self.assertTrue(any("symlink" in error for error in errors))
+            finally:
+                parent.unlink()
+                real_parent.rename(parent)
 
     def test_wrong_action_sha_is_rejected(self):
         root = self.fixture()
@@ -215,6 +245,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
                 "5235c2906c0d05eff4e67e85b5f1022b96b1ef12227eb6fc98176e824a7ab18c",
             ),
         }
+        reviewed[".github/actions/connector-ci/open-connectors-smoke/open-connectors-smoke/action.yml"] = ("e9e165a97f5e19c3f538a3a35de6c51757b596f6a31280edb481aea4c2dcb91e", "a56c86280cc5d8c51864356028cb28d5a34e57a63f4ff7941b0c158cf40bfed7")
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))
         lock = PINS["load_lock"](ROOT)
