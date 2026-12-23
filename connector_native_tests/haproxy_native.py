@@ -285,6 +285,7 @@ class Origin(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), Handler)
         self.barriers = {}
+        self.header_barriers = {}
         self.observed = []
         self.errors = []
         self.lock = threading.Lock()
@@ -339,6 +340,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("X-Stage", "3")
             if self.path == "/redirect":
                 self.send_header("X-Redirect", "1")
+            header_barrier = self.server.header_barriers.get(name)
+            if header_barrier:
+                # Direct native P3 may terminate this backend as soon as its
+                # headers arrive. Keep the promised entity pending until the
+                # client outcome, rather than racing that outcome with a body
+                # write to the deliberately closed upstream connection.
+                self.send_header("Content-Length", str(len(ORDINARY)))
+                self.end_headers()
+                if not header_barrier.finish.wait(4):
+                    raise TimeoutError("native response-header decision observation")
+                self.close_connection = True
+                return
             barrier = self.server.barriers.get(name)
             if barrier:
                 self.send_header("Transfer-Encoding", "chunked")
@@ -833,6 +846,8 @@ backend be_spoa
         if self.origin is not None:
             for barrier in self.origin.barriers.values():
                 barrier.release.set()
+                barrier.finish.set()
+            for barrier in self.origin.header_barriers.values():
                 barrier.finish.set()
             self.origin.shutdown()
             self.origin.server_close()

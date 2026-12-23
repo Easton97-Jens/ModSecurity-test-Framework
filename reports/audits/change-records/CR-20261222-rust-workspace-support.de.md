@@ -605,3 +605,37 @@ Pin-Kompatibilität und gesamte Migration bleiben ausdrücklich offen.
 Erweiterter Lauf888 prüfte175 Tests: aufgezeichneter Pin-Fehler plus vorhandenes /proc-Lookup-Rennen des Selbsttests (ProcessLookupError nach Verschwinden des Kindes). Der Selbsttest akzeptiert jetzt nur tatsächliches Verschwinden oder Zombie-Zustand, erhält die Prüfung des fremden lebenden Prozesses und lehnt andere Fehler weiter ab. Produktive Prozesssteuerung und Timeouts bleiben unverändert. Archiv892 erneuert den Quelldigest;9334 Definitionen/736 Quellen und Standardauswahl bleiben unverändert. Aktuelle Parent-CI51321002391 besteht nach Wiederholung des abgebrochenen MSRV-Jobs; CI des Framework-Nachtrags wird nach Lieferung geprüft.
 
 Abschließende erweiterte Adaptertests894:174/175 bestehen; einziger erhaltener Fehler bleibt aufgezeichnete Parent-a2a034a7-/Framework1fdf-Inventar-Kompatibilität vor Ausführung. Retained-Probe-Klasse893 besteht13 Tests ohne Änderung produktiver Bereinigung, Deadlines oder Schutz fremder Prozesse.
+
+### Deterministische direkte P3-Quelle und gebundenes Inventar, 2026-12-23
+
+Veröffentlichter Direktlauf903 beobachtet BrokenPipeError konkret in off-p3 und
+off-redirect nach deren nativen/physischen Szenarioprüfungen;904 echtesMSRV und
+Companion905/906 bestehen. Die ursprüngliche Beobachtung bleibt erhalten.
+Direktes natives P3 kann die Backend-Verbindung unmittelbar nach ihren Headern
+beenden; die Fixture darf damit keinen unnötigen Body-Write konkurrieren lassen.
+
+Die kontrollierte Origin hält nach P3-Headern die angekündigte Response-Entity
+jetzt bis zum echten Client-Ergebnis ausstehend und schließt dann. Der
+Direktproduzent löst die Barriere auch bei Fehlern; gemeinsames Companion-
+Standardverhalten bleibt erhalten. Keine Exception wird ignoriert und alle
+ursprünglichen Status-/Framing-/Regel-/Phasen-/Hash-/Aktions-/Cleanup-Prüfungen
+bleiben bestehen. Ausbleibendes P3-Enforcement lässt die Lane weiter scheitern.
+
+Framework-d000-CI test-common besteht; Lint lehnt korrekt den veralteten
+Inventardigest der geänderten vorhandenen Quelle test_connector_integration.py ab.
+Vorhandenes update-inventory-bindings.py --apply907 erneuert exakt diesen einen
+Digest-Slot. Struktureller Vorher-/Nachher-Vergleich belegt unveränderte übrige
+Inventarwerte,80 Ausführungsselektoren und100 eindeutige Fälle. Archiv908 erneuert
+seinen Inventardigest;914 prüft die Bindungen. Kein Test wird aktiviert, entfernt
+oder ersetzt und keine Prüfung umgangen.
+
+Abschließende quellgebundene parallele910/911 direkt Stable/echtesMSRV bestehen
+je47 HTTP/47 ursprüngliche Transaktionen/235 Originalevents mit leeren finalen
+Origin-Fehlerlisten und vollständigem Cleanup ohne Zwang. Companion912/913 bestehen
+je45/45/220. Direkte Receipts haproxy-direct-native-08qmlg1b /
+haproxy-direct-native-ttisiugo und Companion haproxy-native-vc6cuh18 /
+haproxy-native-ju2vvl20 binden Parent-Rust-Quelle
+c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5 und ausführbare
+Framework-Quelle86f3509c2a8420f8799614aeb16a2d3ddfd78f507bf5579f6caacd578feea769.
+Fokussierte Guards909 bestehen17 Tests. Prüfungen des exakt veröffentlichten
+Paars/CI bleiben getrennt.

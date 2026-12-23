@@ -507,3 +507,9 @@ metadata. The final snapshot follows origin-thread cleanup. Any origin error,
 including one arriving during cleanup, fails the run. A synthetic negative guard
 checks that late-error boundary; it is not host evidence. Failed earlier runs
 remain retained alongside later observations.
+
+For direct P3 deny/redirect cases, the origin sends the response headers with a
+pending declared entity, then waits for the actual client outcome before closing.
+It sends no competing body after the host's header decision. A missed P3 action
+still fails status/framing, native-rule, phase and origin-timeout checks. Late
+P4 cases retain their separate real-prefix-before-EOS barriers.

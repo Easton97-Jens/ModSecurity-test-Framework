@@ -241,10 +241,14 @@ backend application
             if barrier:
                 self.origin.barriers[name] = barrier
             request_barrier = None
+            header_barrier = None
             if short == "p2":
                 request_barrier = native.Barrier()
                 self.origin.barriers[name] = request_barrier
                 self.request_cases[name] = request_body
+            if short in ("p3", "interim-p3", "redirect"):
+                header_barrier = native.Barrier()
+                self.origin.header_barriers[name] = header_barrier
             midstream = []
             def drain_host():
                 os.kill(host_pid, signal.SIGUSR1)
@@ -255,6 +259,8 @@ backend application
             finally:
                 if request_barrier:
                     request_barrier.finish.set()
+                if header_barrier:
+                    header_barrier.finish.set()
             if disconnect == "client":
                 deadline = time.monotonic() + 2
                 found = False

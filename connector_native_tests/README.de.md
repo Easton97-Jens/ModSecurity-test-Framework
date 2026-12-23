@@ -539,3 +539,10 @@ Jeder Origin-Fehler, einschließlich während des Cleanups eintreffender Fehler,
 lässt den Lauf scheitern. Ein synthetischer Negativguard prüft diese späte
 Fehlergrenze; er ist kein Host-Nachweis. Frühere fehlgeschlagene Läufe bleiben
 neben späteren Beobachtungen erhalten.
+
+Bei direkter P3-Sperre/-Weiterleitung sendet die Origin Response-Header mit
+angekündigter ausstehender Entity und wartet vor dem Schließen auf das echte
+Client-Ergebnis. Sie sendet nach der Header-Entscheidung des Hosts keinen
+konkurrierenden Body. Eine ausbleibende P3-Aktion lässt Status-/Framing-, native
+Regel-, Phasen- und Origin-Timeout-Prüfungen weiter scheitern. Späte P4-Fälle
+behalten getrennte Barrieren für echtes Client-Präfix vor EOS.

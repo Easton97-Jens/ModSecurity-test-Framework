@@ -570,3 +570,34 @@ migration stay explicitly unfinished.
 Expanded888 ran175 tests: the retained recorded-pin error plus an existing /proc self-test lookup race (ProcessLookupError after the child had disappeared). That self-test now accepts only actual disappearance or zombie state, while retaining the unrelated-live-process assertion and rejecting other errors. No production process-control behavior or timeout is changed. Archive892 refreshes the source digest;9334 definitions/736 sources and default selection remain unchanged. Current-head Parent CI51321002391 succeeds after retrying its cancelled MSRV job; Framework follow-up CI is verified after delivery.
 
 Final expanded adapter suite894:174/175 pass; the sole retained error is recorded Parent a2a034a7 / Framework1fdf inventory compatibility before execution. Retained-probe class893 passes13 tests, with no change to production cleanup, deadlines or unrelated-process protection.
+
+### Deterministic direct P3 source and bound inventory, 2026-12-23
+
+Published direct903 observed BrokenPipeError specifically in off-p3 and
+off-redirect after their native/physical scenario checks;904 actualMSRV and
+companion905/906 pass. The original observation remains retained. Direct native
+P3 can finish the backend connection immediately after its headers, so the
+fixture must not race that decision with an unnecessary body write.
+
+The controlled origin now holds the declared response entity pending after P3
+headers until the real client result, then closes. The direct producer releases
+that barrier even on failure; shared companion behavior is unchanged by default.
+No exception is ignored and all original status/framing/rule/phase/hash/action/
+cleanup checks remain. Failed P3 enforcement still fails the lane.
+
+Framework d000 CI test-common passes; lint correctly rejected the stale inventory
+digest for the changed existing test_connector_integration.py source. Existing
+update-inventory-bindings.py --apply907 refreshes exactly that one digest slot.
+A structural before/after comparison proves every other inventory value,
+80 execution selectors and100 unique cases unchanged. Archive908 updates its
+inventory digest;914 verifies the bindings. No test is activated, removed or
+replaced and no check is bypassed.
+
+Final source-bound concurrent910/911 direct Stable/actualMSRV each passes47 HTTP/
+47 original transactions/235 original events, with empty final origin errors
+and complete unforced cleanup. Companion912/913 each passes45/45/220.
+Direct receipts haproxy-direct-native-08qmlg1b / haproxy-direct-native-ttisiugo;
+companion haproxy-native-vc6cuh18 / haproxy-native-ju2vvl20 bind Parent Rust
+c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5 and Framework
+executable86f3509c2a8420f8799614aeb16a2d3ddfd78f507bf5579f6caacd578feea769.
+Focused guards909 pass17. Exact published-pair/CI checks remain separate.
