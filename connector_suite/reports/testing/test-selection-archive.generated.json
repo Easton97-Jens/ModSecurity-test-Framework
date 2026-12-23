@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "dd0f577070b8974a75b4e5ef46f7de860ab89c8e5239a2c14afbdcec815c2601",
+  "inventory_sha256": "a8595ac54b2ff426298a6f2bbffa934c08b82182c97267ed3df055f6cf5c36f0",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "0e59c41f53c8d1113d19be2ba65d527a802fbf2677a33349dceabf83614af6a5"
     }
   ],
-  "on_demand_definition_count": 9794,
+  "on_demand_definition_count": 9796,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1835,6 +1835,16 @@
       ],
       "source": "connectors/envoy/ext_proc/internal/processor/jsonl_test.go",
       "source_sha256": "c784a60e1ede32bc40ce3df11a1b16ec5850f75f74432a905a45567222fdca8a"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/adapters/envoy/ext_proc/internal/processor/local_failure_test.go",
+      "on_demand_definitions": [
+        "TestCommonRuntimeLifecycleFailureStaysLocal",
+        "TestCommonRuntimeHeaderLimitStaysLocal"
+      ],
+      "source": "framework/connector_suite/adapters/envoy/ext_proc/internal/processor/local_failure_test.go",
+      "source_sha256": "d0f192efd4f356a4c73bc91f3fb49b52aae9573e8ab57cb857ffd2c718138ec2"
     },
     {
       "contains_selected_definitions": [],
@@ -5035,7 +5045,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "3b8dd7bb30bd09b8b54e06270ce9a70692958396260231b2e35b1138e07aea29"
+      "source_sha256": "9257eaaf9b7e757e00a15a43103a7ac3448f4453d48448387650552d0f65f413"
     },
     {
       "contains_selected_definitions": [],
