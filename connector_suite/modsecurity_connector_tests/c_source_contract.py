@@ -1,8 +1,25 @@
-"""Small C-source parsing helpers for static test contracts."""
+"""Small C-source parsing and compile helpers for connector test contracts."""
 
 from __future__ import annotations
 
+import os
 import re
+
+
+def modsecurity_include_flags() -> list[str]:
+    """Return the selected libModSecurity headers ahead of system headers.
+
+    APXS names only the httpd headers. Without this flag a fixture compiles
+    against whatever the system include path holds, or not at all.
+    """
+    include = os.environ.get("MODSECURITY_INCLUDE_DIR", "")
+    return ["-I", include] if include else []
+
+
+def modsecurity_link_flags() -> list[str]:
+    """Return the library directory that belongs to the selected headers."""
+    library = os.environ.get("MODSECURITY_LIB_DIR", "")
+    return ["-L", library, f"-Wl,-rpath,{library}"] if library else []
 
 
 def matching_delimiter(source: str, opening: int, left: str, right: str) -> int:

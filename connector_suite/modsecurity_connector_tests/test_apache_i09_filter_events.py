@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, modsecurity_include_flags
 
 ROOT = connector_root()
 FILTERS = source_path('connectors/apache/src/msc_filters.c', root=ROOT)
@@ -51,8 +51,9 @@ static void diagnostic(const char *file, ...) { (void)file; }
 #define ap_log_rerror(...) diagnostic(__VA_ARGS__)
 #undef ap_get_module_config
 #define ap_get_module_config(vector, module) (vector)
-static const char *apache_request_content_type(request_rec *r) { (void)r; return "text/plain"; }
-static const char *apache_response_content_type(request_rec *r) { (void)r; return "text/plain"; }
+static const char *apache_request_content_type(const request_rec *r) { (void)r; return "text/plain"; }
+static const char *apache_response_content_type(const request_rec *r) { (void)r; return "text/plain"; }
+static const char *apache_response_protocol(const request_rec *r) { (void)r; return "HTTP 1.1"; }
 static const char *apache_phase4_mode_name(enum msconnector_phase4_mode mode) { (void)mode; return "abort"; }
 static apr_status_t apache_open_event_file(apr_file_t **file, const char *path, apr_pool_t *pool) {
     (void)path; (void)pool; *file = (apr_file_t *)captured; return APR_SUCCESS;
@@ -109,6 +110,11 @@ static apr_status_t fixture_pass(ap_filter_t *f, apr_bucket_brigade *brigade) {
     (void)f; (void)brigade; ++host_calls; return APR_EGENERAL;
 }
 #define ap_pass_brigade fixture_pass
+/* Only the HTTP/2 abort path creates this bucket. No case here selects it. */
+apr_bucket *ap_bucket_error_create(int status, const char *text, apr_pool_t *pool,
+    apr_bucket_alloc_t *list) {
+    (void)status; (void)text; (void)pool; (void)list; exit(96);
+}
 '''
 MAIN = r'''
 int main(int argc, char **argv) {
@@ -139,7 +145,8 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "rule") == 0) {
         apache_intervention_event_input input = {0};
-        msr.last_intervention_log = "[id \"42\"] real rule";
+        /* The rule parser accepts only the complete engine record. */
+        msr.last_intervention_log = "[file \"fixture.conf\"] [line \"1\"] [id \"42\"] [rev \"\"] [msg \"real rule\"] [data \"\"] [severity \"2\"] [ver \"\"] [maturity \"0\"] [accuracy \"0\"] [hostname \"localhost\"] [uri \"/\"] [unique_id \"fixture\"] [ref \"\"]";
         msr.last_intervention_status = 500;
         input.event_name = "phase2_intervention"; input.phase = phase;
         input.wanted = "deny"; input.actual = "deny"; input.reason = "fixture rule";
@@ -221,7 +228,7 @@ class ApacheI09FilterEventTests(unittest.TestCase):
                    "http_status.c", "rule_id.c", "json_escape.c", "status.c")
         command = shlex.split(os.environ.get("CC", "cc")) + [
             "-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread", "-ffunction-sections",
-            "-fdata-sections", "-I", include, "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
+            "-fdata-sections", *modsecurity_include_flags(), "-I", include, "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
         command += flags([apr, "--includes"]) + [str(fixture)]
         command += [str(source_path('common/src', root=ROOT) / name) for name in sources]
         command += [str(source_path('connectors/profile_registry.c', root=ROOT)), "-Wl,--gc-sections"]
