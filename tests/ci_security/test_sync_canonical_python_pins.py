@@ -43,7 +43,8 @@ class DevelopmentPyYamlPinTest(unittest.TestCase):
         canonical = re.search(
             r'^CI_CANONICAL_PYYAML_VERSION="([^"]+)"$', common, re.MULTILINE
         )
-        self.assertIsNotNone(canonical)
+        if canonical is None:
+            self.fail("common.sh has no canonical PyYAML version")
         for name in ("requirements-dev.txt", "connector_suite/requirements-dev.txt"):
             with self.subTest(name=name):
                 lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
