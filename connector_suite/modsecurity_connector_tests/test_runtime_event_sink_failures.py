@@ -167,8 +167,9 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "serialize") == 0) {
         runtime.limits.max_event_json_bytes = 1U;
     } else if (strcmp(argv[1], "lossy-field") == 0) {
-        memset(tx->metadata.request_client_ip, 0x80, 11U);
-        tx->metadata.request_client_ip[11] = '\0';
+        /* Thirteen escaped bytes exceed the 64-byte client-IP field. */
+        memset(tx->metadata.request_client_ip, 0x80, 13U);
+        tx->metadata.request_client_ip[13] = '\0';
     } else if (strcmp(argv[1], "short") == 0) {
         sink.failure = 2;
     } else if (strcmp(argv[1], "success") != 0) {

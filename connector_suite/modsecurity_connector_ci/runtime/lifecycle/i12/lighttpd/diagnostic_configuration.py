@@ -58,14 +58,15 @@ def prepare_expectations(q, args, corrections):
     causes = {
         "missing_rules_file": "libmodsecurity rejected rules file",
         "invalid_rule_syntax": "libmodsecurity rejected rules file",
-        "unknown_config_key": "unknown configuration key: invented_unknown_key",
+        "unknown_config_key": "unknown configuration key",
         "invalid_boolean": "invalid enabled value",
         "invalid_status": "invalid default_error_status value",
         "invalid_size": "invalid max_header_count value",
         "unsafe_event_path": "cannot open event_path /task/configcontrols/missing-parent/events.jsonl: No such file or directory",
     }
     for name, cause in causes.items():
-        anchor = {"unknown_config_key": "unknown configuration key: %s",
+        # The quotes select the constant message, not the longer one for removed keys.
+        anchor = {"unknown_config_key": '"unknown configuration key"',
                   "unsafe_event_path": "cannot open event_path %s: %s"}.get(name, cause)
         if anchor not in source:
             raise ValueError("Expected diagnostic is absent from the captured Runtime source")

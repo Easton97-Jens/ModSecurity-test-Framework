@@ -22,6 +22,13 @@ RULE_ID_CONTRACT_MESSAGE = (
 )
 RULE_ID_SIGNATURE = "static void\nngx_http_modsecurity_extract_intervention_rule_id"
 RULE_ID_CALL = "ngx_http_modsecurity_extract_intervention_rule_id(ctx, &intervention);"
+# Both reviewed forms: the older one parses the message only, the corrected one
+# also lets the Common helper ask the engine.
+RULE_ID_PARSER_CALLS = (
+    "(void)msconnector_rule_id_extract_from_message(intervention->log,",
+    "(void)msconnector_rule_id_extract_for_transaction(\n"
+    "            ctx->modsec_transaction, intervention->log,",
+)
 INTERVENTION_SIGNATURE = "int\nngx_http_modsecurity_process_intervention"
 BODY_LIMIT_CONTRACT_MESSAGE = (
     "NGINX records response-body bytes with checked full-chunk accounting before append"
@@ -945,13 +952,37 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                     f"#define {symbol} 0"),
                     "NGINX critical macro inputs reject aliases of checked lifecycle and response-body controls")
 
+    @staticmethod
+    def _use_rule_id_parser(repo: Path, call: str) -> None:
+        path = repo / "connectors/nginx/src/ngx_http_modsecurity_module.c"
+        source = path.read_text(encoding="utf-8")
+        current = [form for form in RULE_ID_PARSER_CALLS if source.count(form) == 1]
+        if len(current) != 1:
+            raise AssertionError("expected exactly one reviewed rule-ID call")
+        replace_in_function(path, RULE_ID_SIGNATURE, current[0], call)
+
+    def test_rule_id_delegation_accepts_only_the_reviewed_parser_calls(self) -> None:
+        for call in RULE_ID_PARSER_CALLS:
+            with self.subTest(call=call):
+                result = self._run_checker(lambda repo, call=call: self._use_rule_id_parser(repo, call))
+                self.assertIn(f"PASS: {RULE_ID_CONTRACT_MESSAGE}", result.stdout)
+        for call in (
+            RULE_ID_PARSER_CALLS[1].replace("ctx->modsec_transaction", "NULL"),
+            RULE_ID_PARSER_CALLS[1].replace("ctx->modsec_transaction", "ctx"),
+            RULE_ID_PARSER_CALLS[1].replace("intervention->log", "0"),
+            RULE_ID_PARSER_CALLS[1].replace("(void)", "(void)strlen(intervention->log); (void)"),
+        ):
+            with self.subTest(rejected=call):
+                self._assert_rejected(lambda repo, call=call: self._use_rule_id_parser(repo, call),
+                                      RULE_ID_CONTRACT_MESSAGE)
+
     def test_rule_id_delegation_rejects_mutated_wrapper_and_inactive_twins(self) -> None:
         cases = (
             ("null guard omitted", "if (intervention->log != NULL)", "if (1)"),
             ("changed input", "intervention->log,", '"[id 123]",'),
             ("changed output", "ctx->last_intervention_rule_id,", "other_buffer,"),
             ("changed size", "sizeof(ctx->last_intervention_rule_id)", "4096"),
-            ("local parser", "(void)msconnector_rule_id_extract_from_message", "(void)strstr"),
+            ("local parser", "(void)msconnector_rule_id_extract_", "(void)local_"),
             ("log configuration gate", "if (intervention->log != NULL)",
              "if (ctx->r && intervention->log != NULL)"),
         )
@@ -1006,6 +1037,8 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
             "static void ngx_http_modsecurity_duplicate_rule_id(void) {}\n",
             "static void duplicate_parser(void) {\n"
             " (void)msconnector_rule_id_extract_from_message(0, 0, 0);\n}\n",
+            "static void duplicate_parser(void) {\n"
+            " (void)msconnector_rule_id_extract_for_transaction(0, 0, 0, 0);\n}\n",
         ):
             with self.subTest(extra=extra):
                 self._assert_rejected(
@@ -1026,6 +1059,7 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
 
     def test_rule_id_delegation_rejects_macro_overrides(self) -> None:
         for symbol in ("msconnector_rule_id_extract_from_message",
+                       "msconnector_rule_id_extract_for_transaction",
                        "ngx_http_modsecurity_extract_intervention_rule_id",
                        "ngx_http_modsecurity_process_intervention",
                        "last_intervention_rule_id", "sizeof", "NULL",

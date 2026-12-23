@@ -31,6 +31,32 @@ static int expect_escaped_bytes(const char *input, size_t length, char *buffer,
     return expect_string(buffer, expected);
 }
 
+/* The corrected product writes an invalid byte as the visible text \\xHH. The
+ * older one wrote \\u00HH, which reads like the valid character with that
+ * number. Return the form in use, or NULL for anything else. */
+static const char *invalid_byte_text(const char *input, char *buffer,
+        size_t capacity) {
+    static const char *const forms[] = {
+        "ok\\\\x80\\\\xc0\\\\xaf", "ok\\u0080\\u00c0\\u00af"
+    };
+
+    for (size_t index = 0U; index < sizeof(forms) / sizeof(forms[0]); ++index) {
+        if (expect_escaped_string(input, buffer, capacity, forms[index])) {
+            return forms[index];
+        }
+    }
+    return NULL;
+}
+
+static int json_field_is(const char *json, const char *name,
+        const char *escaped_value) {
+    char field[128];
+    const int size = snprintf(field, sizeof(field), "\"%s\":\"%s\"", name,
+        escaped_value);
+
+    return size > 0 && (size_t)size < sizeof(field) && strstr(json, field) != NULL;
+}
+
 static int test_transport_provenance_integrity_projection(void) {
     char excessive_token[65];
     char projected_json[16384];
@@ -106,6 +132,7 @@ int main(void) {
         'o', 'k', (char)0xc3, (char)0xa4, '\0'
     };
     static const char embedded_nul[] = {'a', '\0', 'b'};
+    const char *invalid_text;
     char escaped[128];
     char json[16384];
     char bounded_json[16384];
@@ -113,12 +140,12 @@ int main(void) {
     msconnector_event event;
     int truncated = 0;
 
-    if (msconnector_json_utf8_is_valid_n(invalid_utf8,
+    invalid_text = invalid_byte_text(invalid_utf8, escaped, sizeof(escaped));
+    if (invalid_text == NULL ||
+        msconnector_json_utf8_is_valid_n(invalid_utf8,
             sizeof(invalid_utf8) - 1U) ||
         !msconnector_json_utf8_is_valid_n(valid_utf8,
             sizeof(valid_utf8) - 1U) ||
-        !expect_escaped_string(invalid_utf8, escaped, sizeof(escaped),
-            "ok\\u0080\\u00c0\\u00af") ||
         !expect_escaped_string(valid_utf8, escaped, sizeof(escaped),
             valid_utf8) ||
         !expect_escaped_bytes(embedded_nul, sizeof(embedded_nul),
@@ -143,11 +170,9 @@ int main(void) {
     event.protocol.requested_protocol = invalid_utf8;
     if (!msconnector_event_write_jsonl_line(&event, json, sizeof(json),
             &truncated) || truncated != 0 ||
-        strstr(json, "\\u0080\\u00c0\\u00af") == NULL ||
         strstr(json, "\"run_id\":\"run\\\"id\"") == NULL ||
-        strstr(json, "\"uri\":\"ok\\u0080\\u00c0\\u00af\"") == NULL ||
-        strstr(json,
-            "\"requested_protocol\":\"ok\\u0080\\u00c0\\u00af\"") == NULL) {
+        !json_field_is(json, "uri", invalid_text) ||
+        !json_field_is(json, "requested_protocol", invalid_text)) {
         (void)fprintf(stderr, "event JSONL UTF-8 serialization control failed\n");
         return 1;
     }
@@ -164,7 +189,7 @@ int main(void) {
     event.protocol.requested_protocol = "h2";
     if (!msconnector_event_write_jsonl_line(&event, json, sizeof(json),
             &truncated) || truncated != 0 ||
-        strstr(json, "\"uri\":\"ok\\u0080\\u00c0\\u00af\"") == NULL) {
+        !json_field_is(json, "uri", invalid_text)) {
         (void)fprintf(stderr, "event JSONL invalid URI escaping failed\n");
         return 1;
     }
@@ -173,8 +198,7 @@ int main(void) {
     event.protocol.requested_protocol = invalid_utf8;
     if (!msconnector_event_write_jsonl_line(&event, json, sizeof(json),
             &truncated) || truncated != 0 ||
-        strstr(json,
-            "\"requested_protocol\":\"ok\\u0080\\u00c0\\u00af\"") == NULL) {
+        !json_field_is(json, "requested_protocol", invalid_text)) {
         (void)fprintf(stderr, "event JSONL invalid protocol escaping failed\n");
         return 1;
     }

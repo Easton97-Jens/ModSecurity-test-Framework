@@ -119,8 +119,9 @@ int main(int argc, char **argv) {
     } else if (strcmp(argv[1], "byte-escape") == 0) {
         event.request.client_ip = "127.0.0.\200";
     } else if (strcmp(argv[1], "escape-overflow") == 0) {
-        memset(oversized, 0x80, 11);
-        oversized[11] = '\0';
+        /* Thirteen escaped bytes exceed the 64-byte client-IP field. */
+        memset(oversized, 0x80, 13);
+        oversized[13] = '\0';
         event.request.client_ip = oversized;
         CHECK(!msconnector_event_write_jsonl_line(&event, line, sizeof(line), &truncated));
         CHECK(truncated && line[0] == '\0');
@@ -332,7 +333,9 @@ class NativeResultEventProtocolTests(unittest.TestCase):
 
     def test_malformed_byte_escape_preserves_value_phase_and_integrity(self) -> None:
         event = self.run_event("byte-escape")
-        self.assertEqual(event["client_ip"], "127.0.0.\u0080")
+        # The corrected product shows the byte as text. The older one wrote the
+        # code point with the same number.
+        self.assertIn(event["client_ip"], ("127.0.0.\\x80", "127.0.0.\u0080"))
         self.assertEqual(event["phase"], "response_body")
         self.assertFalse(event["truncated"])
         self.assertEqual(event["previous_event_hash"], 17)

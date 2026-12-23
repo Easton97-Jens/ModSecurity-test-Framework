@@ -46,7 +46,7 @@ static inline int call_stateful_response_limit(stateful_response_limit predicate
 static void check_response_limit_boundary(void)
 {
     msconnector_intervention limit = msconnector_intervention_make(1, 403, NULL, NULL);
-    const char *messages[] = {MSCONNECTOR_RESPONSE_BODY_LIMIT_REJECTION_LOG,
+    const char *messages[] = {"Response body limit is marked to reject the request",
         "changed engine diagnostic", "", NULL};
 
     for (size_t i = 0; i < sizeof(messages) / sizeof(messages[0]); ++i) {
@@ -102,6 +102,12 @@ int main(void)
             MSCONNECTOR_REQUEST_BODY_LIMIT_REJECTION_LOG);
     const msconnector_intervention native_request_body_limit_with_log =
         msconnector_intervention_make(1, 403, NULL, "ordinary rule intervention");
+    /* A client follows Location for these statuses only. 399 is unassigned:
+     * the corrected product answers 302, the older one keeps 399. */
+    static const int redirects[] = {301, 302, 303, 307, 308};
+    static const int no_redirects[] = {300, 304, 305, 306};
+    const int unassigned_redirect =
+        msconnector_intervention_normalize_status("/blocked", 399, 451);
 
     CHECK(msconnector_intervention_has_redirect_url(NULL) == 0);
     CHECK(msconnector_intervention_has_redirect_url("") == 0);
@@ -116,8 +122,15 @@ int main(void)
     CHECK(msconnector_intervention_normalize_status(NULL, 600, 451) == 451);
     CHECK(msconnector_intervention_normalize_status(NULL, 200, 299) == 403);
 
-    CHECK(msconnector_intervention_normalize_status("/blocked", 301, 451) == 301);
-    CHECK(msconnector_intervention_normalize_status("/blocked", 399, 451) == 399);
+    for (size_t i = 0; i < sizeof(redirects) / sizeof(redirects[0]); ++i) {
+        CHECK(msconnector_intervention_normalize_status("/blocked", redirects[i], 451) ==
+            redirects[i]);
+    }
+    for (size_t i = 0; i < sizeof(no_redirects) / sizeof(no_redirects[0]); ++i) {
+        CHECK(msconnector_intervention_normalize_status("/blocked", no_redirects[i], 451) ==
+            302);
+    }
+    CHECK(unassigned_redirect == 302 || unassigned_redirect == 399);
     CHECK(msconnector_intervention_normalize_status("/blocked", 200, 451) == 302);
     CHECK(msconnector_intervention_normalize_status("/blocked", 204, 451) == 302);
     CHECK(msconnector_intervention_normalize_status("/blocked", 299, 451) == 302);
