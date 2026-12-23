@@ -267,7 +267,7 @@ class NativeLane:
 
 
 
-def _loaded_artifacts(pid: int, artifacts: dict) -> dict:
+def _loaded_artifacts(pid: int, artifacts: dict, *, names=("module", "libmodsecurity")) -> dict:
     """Check actual master mappings; ldd alone is not live-process evidence."""
     with Path(f"/proc/{pid}/maps").open("rb") as stream:
         raw = stream.read(1024 * 1024 + 1)
@@ -279,7 +279,7 @@ def _loaded_artifacts(pid: int, artifacts: dict) -> dict:
         if len(fields) == 6 and fields[5].startswith("/"):
             paths.add(fields[5])
     observed = {}
-    for name in ("module", "libmodsecurity"):
+    for name in names:
         record = artifacts[name]
         expected = Path(record["path"]).resolve(strict=True)
         if str(expected) not in paths or _artifact(expected)["sha256"] != record["sha256"]:

@@ -489,3 +489,50 @@ complete owned cleanup. Receipts haproxy-native-_3paxhch and
 haproxy-native-s247c9jr bind the same current Framework source above. Eleven
 validator guards791, documentation790 and generated archive792 pass. Follow-up
 delivery/current-head CI and published-pair reruns remain pending.
+
+### Direct Rust HAProxy HTX host lane, 2026-12-23
+
+The Framework now owns the separate on-demand `haproxy_direct_native.py` producer
+for Parent's native direct Core/SDK path. The companion producer preserves its
+existing default verifier/profile/factory behavior; explicit internal parameters
+allow original `htx-filter` provenance and embedded-host mappings. Five new
+negative evidence guards reject rehashed foreign owners/integration/run IDs,
+invented request inspected counts, wrong native error phases and substituted
+live mapped artifacts. Generated archive839 retains9333 definitions/736 sources;
+default80 selectors/100 cases are unchanged.
+
+Actual HAProxy3.2.26/libModSecurity3.0.19 direct Stable844/actualRust1.90 MSRV845
+each pass47 HTTP/47 original native transactions/235 original Common events,
+11 configuration controls and2 controlled native-rule startup refusals.
+Companion regressions850/851 with the same combined-feature host builds each
+pass45 HTTP/45 original transactions/220 events. All four source-bound runs
+require exact owner/case/run association, independently recomputed global hashes,
+phases, counters, typed failures/actions, one P5 and complete unforced cleanup.
+
+Direct receipts `haproxy-direct-native-j4wfg919` /
+`haproxy-direct-native-s_fzkrwi` and companion
+`haproxy-native-0ws9lv6z` / `haproxy-native-njl2gztm` bind Parent Rust
+`c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5`
+and Framework executable source
+`2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c`.
+Focused evidence guards828 pass16 tests; the standard adapter selection846
+passes108. The expanded on-demand adapter suite and recorded-pin compatibility
+are assessed separately; missing evidence is never an inferred PASS.
+
+The bounded P2 origin holds open without a competing response until the actual
+client denial. Observed application dispatch is recorded as zero or one and any
+dispatch must preserve original body length/digest/headers; the three selected
+P2 cases observe zero. No general request-withholding claim is made. Actual
+client prefix bytes precede upstream EOS in late cases. Safe late rule Drop
+continues; native request/response Reject remains terminal with its original
+typed cause. Peer resets/EOF keep their actual causes without fabricated EOS.
+Graceful active-response drain delivers one signal and awaits zero exit/group
+cleanup; the earlier duplicate-signal fixture failure remains retained.
+
+Complete profiles/config/protocol/version/C-reference differential/fault/fuzz/
+mutation/load/reload/native workers/hard-hang qualification and the full
+Parent/Framework migration remain required. These local runs do not establish
+published-head/CI status. Parent gitlink/revision pins, default selection, MRTS
+and retained reference sources remain outside this checkpoint's changes.
+
+Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.

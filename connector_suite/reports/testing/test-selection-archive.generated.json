@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9328,
+  "on_demand_definition_count": 9333,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14212,10 +14212,15 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_changed_original_hash_and_missing_cleanup_are_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_rehashed_wrong_host_or_run_cannot_substitute_native_provenance",
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_rehashed_byte_replay_cannot_substitute_for_original_ingestion",
-        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_actual_peer_cancel_requires_matching_typed_cause_flags_and_no_eos"
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_actual_peer_cancel_requires_matching_typed_cause_flags_and_no_eos",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_direct_owner_provenance_requires_original_hashes_and_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_rehashed_companion_or_foreign_direct_owner_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_request_offered_count_preserves_the_core_zero_inspected_contract",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_request_native_limit_requires_its_original_request_phase",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_selected_embedded_host_must_be_actually_mapped_and_unchanged"
       ],
       "source": "framework/tests/connector_adapter/test_haproxy_native_lane.py",
-      "source_sha256": "4a106f454ce4743c271e6795b943c66f5ec178a754e0ca42b9d82bbb7bc6d4a3"
+      "source_sha256": "5bd3b11c63ec62bc8fe6fc4f6021bf68224ad3a302b0f61513eb08ee0a0afa5a"
     },
     {
       "contains_selected_definitions": [],

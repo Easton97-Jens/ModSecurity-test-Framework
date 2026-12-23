@@ -446,3 +446,57 @@ This bounded HTTP/1 fixture does not complete protocol/version/configuration,
 C-reference differential, fault/fuzz/mutation/load, reload, native plugin or
 CPU multicore acceptance. It does not promote connector capabilities, update
 Parent pins or replace retained references. Full migration remains required.
+
+## Native Rust HAProxy direct HTX lane
+
+`haproxy_direct_native.py` selects
+`CONNECTOR_TEST_PROFILE=haproxy-rust-htx-direct-native`. This is a separate
+native-engine path: an actual HAProxy with the Parent Rust filter calls the
+existing Core Runtime and modsecurity-rs on the same original native transaction.
+It starts no SPOP/MRC1 service. The current bounded lane selects HTTP/1,
+`nbthread 1` and the explicitly reviewed native SDK.
+
+Build the Parent host with its existing `build-native.py --direct-engine`
+helper, explicit SDK paths and a fresh external build directory. Select both
+exact repository revisions and the Framework-owned Python, external Cargo/
+evidence/temp roots, `ON_DEMAND_TESTS=1`, then invoke:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_direct_native \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+The review must match current Rust/lock/builder/host/static-library bytes, the
+selected HAProxy archive contract and `native_engine_feature=true`. Its
+`native_sdk` must identify the exact selected protected library. Compiler,
+native SDK identity and live host/library mappings are checked independently.
+The inherited same-context preflight, 600-second invocation bound, source/input
+binding and owned process/thread cleanup remain required.
+
+The fixture checks configuration/default/repeated-mode controls and controlled
+startup refusal for missing/invalid native rules. HTTP cases cover P1/P2/P3 deny,
+redirect, same-owner TX variables through P3/P4, HEAD/204/304, separate/coalesced
+100 replies, late Off/Safe, native request/response Reject, Safe late rule Drop,
+parallel requests, real client reset, premature upstream close, graceful active
+response drain and follow-up admission. Late fixtures use actual client prefix
+bytes before releasing upstream EOS. Framing completion and terminal incomplete
+messages remain separate observations.
+
+Direct P2 is streaming. The bounded `/p2-wait` origin reads original request
+bytes and stays open without sending a competing response until the actual P2
+client outcome. Its observed dispatch count is explicitly recorded as zero or
+one; any dispatch must preserve exact body length/digest and original headers.
+The lane does not claim pre-P2 request withholding. Core's request offered
+counter is checked separately from its established zero inspected counter;
+native P2 rule/limit events provide independent decision evidence.
+
+Actual HAProxy access records associate case names with original
+`haproxy-htx-<native-stream-id>` identities. The trusted operator run ID,
+`htx-filter` integration, original global Common hash chain, exact phase order,
+typed error/peer flags, counters, actual actions and one original P5 cleanup must
+agree. Synthetic validator rows are clearly unit-test input, never runtime proof.
+Complete profile/config/version/protocol/C-differential/fault/fuzz/mutation/load/
+reload/multicore/hard-hang acceptance and all remaining Rust migration work stay
+required. Parent gitlink/revision pins and MRTS remain unchanged.

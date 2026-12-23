@@ -6,10 +6,13 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from pathlib import Path
+import sys
 import unittest
 
 from connector_native_tests import haproxy_native as native
+from connector_native_tests.native_common import _artifact, _loaded_artifacts
 from modsecurity_test_framework.event_integrity import event_integrity_hash
 
 
@@ -148,6 +151,72 @@ class HAProxyEventEvidenceTests(unittest.TestCase):
                 rows[-2]["eos_seen"] = True
                 with self.assertRaises(native.NativeLaneError):
                     self.verify(self.rehash(rows), error=cause, unfinished_response=True)
+
+
+class HAProxyDirectEventEvidenceTests(unittest.TestCase):
+    @staticmethod
+    def rows():
+        rows = HAProxyEventEvidenceTests.rows()
+        for row in rows:
+            row.update(transaction_id="haproxy-htx-17", integration_mode="htx-filter", run_id="hpx-direct-fixture")
+        return HAProxyEventEvidenceTests.rehash(rows)
+
+    def verify(self, rows, **overrides):
+        expected = {"name": "direct-allow", "phases": ["request_headers", "request_body", "response_headers", "response_body"], "action": None, "rule": None, "visible": 200}
+        expected.update(overrides)
+        return native.verify_events(rows, run_id="hpx-direct-fixture", host_pid=123,
+            expected={"haproxy-htx-17": expected}, integration_mode="htx-filter",
+            transaction_pattern=r"haproxy-htx-[0-9]+")
+
+    def test_direct_owner_provenance_requires_original_hashes_and_cleanup(self):
+        self.assertEqual(self.verify(self.rows())[0]["cleanup_count"], 1)
+        rows = self.rows()
+        rows[0]["event_hash"] ^= 1
+        with self.assertRaises(native.NativeLaneError):
+            self.verify(rows)
+        with self.assertRaises(native.NativeLaneError):
+            self.verify(self.rows()[:-1])
+
+    def test_rehashed_companion_or_foreign_direct_owner_cannot_be_substituted(self):
+        for key, value in (("transaction_id", "hpx-123-17"), ("transaction_id", "haproxy-htx-18"),
+                ("integration_mode", "spoe-spop-agent"), ("run_id", "foreign")):
+            with self.subTest(key=key, value=value):
+                rows = self.rows()
+                for row in rows:
+                    row[key] = value
+                with self.assertRaises(native.NativeLaneError):
+                    self.verify(HAProxyEventEvidenceTests.rehash(rows))
+
+    def test_request_offered_count_preserves_the_core_zero_inspected_contract(self):
+        rows = self.rows()
+        request = next(row for row in rows if row["phase"] == "request_body")
+        request.update(body_bytes_seen=7, body_bytes_inspected=0)
+        self.verify(HAProxyEventEvidenceTests.rehash(rows), request_bytes=7)
+        for key, value in (("body_bytes_seen", 14), ("body_bytes_inspected", 7)):
+            changed = copy.deepcopy(rows)
+            next(row for row in changed if row["phase"] == "request_body")[key] = value
+            with self.assertRaises(native.NativeLaneError):
+                self.verify(HAProxyEventEvidenceTests.rehash(changed), request_bytes=7)
+
+    def test_request_native_limit_requires_its_original_request_phase(self):
+        rows = self.rows()
+        rows = [rows[0], rows[1], rows[-1]]
+        rows[1].update(event="body_limit", status="error", eos_seen=True)
+        rows[-1].update(status="error", cleanup_reason="transaction_error", sequence=3)
+        rows = HAProxyEventEvidenceTests.rehash(rows)
+        expected = dict(error="body_limit", phases=["request_headers", "request_body"])
+        self.verify(rows, error_phase="request_body", **expected)
+        with self.assertRaises(native.NativeLaneError):
+            self.verify(rows, error_phase="response_body", **expected)
+
+    def test_selected_embedded_host_must_be_actually_mapped_and_unchanged(self):
+        executable = _artifact(Path(sys.executable).resolve(strict=True))
+        observed = _loaded_artifacts(os.getpid(), {"haproxy": executable}, names=("haproxy",))
+        self.assertEqual(observed["mapped_artifacts"]["haproxy"], executable)
+        with self.assertRaises(native.NativeLaneError):
+            _loaded_artifacts(os.getpid(), {"haproxy": dict(executable, sha256="0" * 64)}, names=("haproxy",))
+        with self.assertRaises(native.NativeLaneError):
+            _loaded_artifacts(os.getpid(), {"haproxy": _artifact(Path(__file__))}, names=("haproxy",))
 
 
 if __name__ == "__main__":

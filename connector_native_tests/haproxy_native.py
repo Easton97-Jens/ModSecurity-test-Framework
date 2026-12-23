@@ -100,14 +100,15 @@ def verify_physical(observed, *, status=200, body=None, late=False, incomplete=F
         raise NativeLaneError("actual late response lacks its observed prefix")
 
 
-def verify_events(rows, *, run_id, host_pid, expected):
+def verify_events(rows, *, run_id, host_pid, expected,
+                  integration_mode="spoe-spop-agent", transaction_pattern=None):
     groups = {}
     previous = 0
     for row in rows:
         identity = row.get("transaction_id", "")
-        if not re.fullmatch(rf"hpx-{host_pid}-[0-9]+", identity) or \
+        if not re.fullmatch(transaction_pattern or rf"hpx-{host_pid}-[0-9]+", identity) or \
                 row.get("connector") != "haproxy" or \
-                row.get("integration_mode") != "spoe-spop-agent" or row.get("run_id") != run_id:
+                row.get("integration_mode") != integration_mode or row.get("run_id") != run_id:
             raise NativeLaneError("original native event provenance differs")
         chain = groups.setdefault(identity, [])
         if type(row.get("sequence")) is not int or row["sequence"] != len(chain) + 1 or \
@@ -130,8 +131,8 @@ def verify_events(rows, *, run_id, host_pid, expected):
                 cleanup[0].get("cleanup_reason") != (peer_error or ("transaction_error" if native_error else "normal")) or \
                 cleanup[0].get("status") != ("error" if native_error else "ok"):
             raise NativeLaneError("native context did not clean up once with its original cause")
-        if native_error and not any(row.get("event") == native_error and row.get("phase") == "response_body" for row in events):
-            raise NativeLaneError("native response failure lost its original typed event")
+        if native_error and not any(row.get("event") == native_error and row.get("phase") == case.get("error_phase", "response_body") for row in events):
+            raise NativeLaneError("native failure lost its original typed event or phase")
         if case.get("unfinished_response") and any(row.get("phase") == "response_body" and row.get("eos_seen") for row in events):
             raise NativeLaneError("unfinished native response invented EOS")
         phases = []
@@ -148,6 +149,12 @@ def verify_events(rows, *, run_id, host_pid, expected):
         if phases != case["phases"]:
             raise NativeLaneError("original native phase order differs")
         response_events = [row for row in events if row.get("phase") == "response_body"]
+        request_events = [row for row in events if row.get("phase") == "request_body"]
+        if case.get("request_bytes") is not None and (not request_events or any(
+                type(row.get("body_bytes_seen")) is not int or row["body_bytes_seen"] != case["request_bytes"]
+                or type(row.get("body_bytes_inspected")) is not int or row["body_bytes_inspected"] != case.get("request_inspected", 0)
+                for row in request_events)):
+            raise NativeLaneError(f"original request byte accounting differs for {identity}")
         if case.get("response_bytes") is not None and (not response_events or any(
                 type(row.get("body_bytes_seen")) is not int or row["body_bytes_seen"] != case["response_bytes"]
                 or type(row.get("body_bytes_inspected")) is not int or row["body_bytes_inspected"] != case["response_bytes"]
@@ -302,6 +309,15 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 self.server.observed.append({"case": name, "body_length": len(body),
                     "body_sha256": sha256(body), "original_request_id": self.headers.get("X-Request-ID")})
+            if self.path == "/p2-wait":
+                # Direct HTX inspects streaming input. An application may see
+                # request bytes before the original P2 decision, but it must
+                # not race that decision with an unrelated response/EOF.
+                barrier = self.server.barriers.get(name)
+                if barrier is None or not barrier.finish.wait(4):
+                    raise TimeoutError("native request-body decision observation")
+                self.close_connection = True
+                return
             if self.path == "/interim-coalesced":
                 self.wfile.write(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"
                     b"Content-Type: text/plain\r\nConnection: close\r\nContent-Length: "
@@ -418,8 +434,8 @@ def exchange(port, name, path, *, body=b"", stage=None, method="GET", barrier=No
 
 
 class Lane(NativeLane):
-    def __init__(self, args):
-        super().__init__(args, profile=PROFILE, prefix="haproxy-native-", stop_signal=signal.SIGUSR1)
+    def __init__(self, args, *, profile=PROFILE, prefix="haproxy-native-"):
+        super().__init__(args, profile=profile, prefix=prefix, stop_signal=signal.SIGUSR1)
         self.children = []
         self.relays = []
         self.native_pids = {}
@@ -835,7 +851,7 @@ backend be_spoa
             raise NativeLaneError("actual native resources survived or required forced cleanup")
 
 
-def main(argv=None):
+def main(argv=None, *, lane_factory=Lane):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--haproxy-build-review", type=Path, required=True)
     parser.add_argument("--haproxy-build-review-sha256", required=True)
@@ -852,7 +868,7 @@ def main(argv=None):
     previous_timer = signal.setitimer(signal.ITIMER_REAL, 600)
     started = time.monotonic()
     try:
-        lane = Lane(args)
+        lane = lane_factory(args)
         code = lane.execute()
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, http.client.HTTPException) as error:
         if lane:

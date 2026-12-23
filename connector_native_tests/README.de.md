@@ -472,3 +472,62 @@ Diese begrenzte HTTP/1-Fixture schließt Protokoll-/Versions-/Konfigurations-,
 C-Referenz-Differenz-, Fehler-/Fuzz-/Mutations-/Last-, Reload-, natives Plugin-
 oder CPU-Mehrkernabnahme nicht ab. Sie promotet keine Connector-Capabilities,
 ändert keine Parent-Pins und ersetzt keine Referenz. Gesamtmigration bleibt Pflicht.
+
+## Native direkte Rust-HAProxy-HTX-Lane
+
+`haproxy_direct_native.py` wählt
+`CONNECTOR_TEST_PROFILE=haproxy-rust-htx-direct-native`. Das ist ein separater
+nativer Engine-Pfad: Ein echter HAProxy mit dem Rust-Filter des Parent ruft die
+vorhandene Core-Runtime und modsecurity-rs auf derselben ursprünglichen nativen
+Transaktion auf. Er startet keinen SPOP-/MRC1-Dienst. Die aktuelle begrenzte Lane
+wählt HTTP/1, `nbthread 1` und das explizit geprüfte native SDK.
+
+Den Parent-Host mit dessen vorhandenem Helfer `build-native.py --direct-engine`,
+expliziten SDK-Pfaden und neuem externem Buildverzeichnis bauen. Beide exakten
+Repository-Revisionen, Framework-eigenes Python, externe Cargo-/Evidenz-/Temp-
+Roots und `ON_DEMAND_TESTS=1` auswählen, dann aufrufen:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_direct_native \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Das Review muss zu aktuellen Rust-/Lock-/Builder-/Host-/statischen Bibliotheks-
+Bytes, ausgewähltem HAProxy-Archivvertrag und `native_engine_feature=true`
+passen. Sein `native_sdk` muss exakt die ausgewählte geschützte Bibliothek
+bezeichnen. Compiler, native SDK-Identität und echte Host-/Bibliotheks-Mappings
+werden unabhängig geprüft. Geerbte Preflight-Prüfung im selben Kontext,
+600-Sekunden-Aufrufgrenze, Quell-/Inputbindung und Cleanup eigener Prozesse/
+Threads bleiben erforderlich.
+
+Die Fixture prüft Konfiguration/Standards/wiederholte Modi und kontrollierte
+Startablehnung bei fehlenden/ungültigen nativen Regeln. HTTP-Fälle umfassen P1-/
+P2-/P3-Sperre, Redirect, TX-Variablen desselben Owners bis P3/P4, HEAD/204/304,
+getrennte/gemeinsame 100-Antworten, spätes Off/Safe, natives Request-/Response-
+Reject, spätes Regel-Drop unter Safe, parallele Requests, echten Client-Reset,
+vorzeitig geschlossenen Upstream, schonendes Leerlaufen bei aktiver Antwort und
+nachfolgende Zulassung. Späte Fixtures messen echte Client-Präfixbytes vor
+Freigabe von Upstream-EOS. Vollständiges Framing und terminal unvollständige
+Nachrichten bleiben getrennte Beobachtungen.
+
+Direktes P2 streamt. Die begrenzte `/p2-wait`-Origin liest ursprüngliche Request-
+Bytes und bleibt ohne konkurrierende Response bis zum tatsächlichen P2-Client-
+Ergebnis offen. Die beobachtete Dispatch-Anzahl wird ausdrücklich als null oder
+eins festgehalten; jeder Dispatch muss exakte Body-Länge/Digest und ursprüngliche
+Header erhalten. Die Lane behauptet kein Zurückhalten des Requests vor P2.
+Cores Zähler angebotener Request-Bytes wird getrennt vom bestehenden Inspected-
+Zähler null geprüft; native P2-Regel-/Limit-Events liefern unabhängigen
+Entscheidungsnachweis.
+
+Echte HAProxy-Zugriffsrecords ordnen Fallnamen ursprünglichen
+`haproxy-htx-<native-stream-id>`-Identitäten zu. Vertrauenswürdige Operator-Run-ID,
+Integration `htx-filter`, ursprüngliche globale Common-Hashkette, exakte
+Phasenfolge, typisierte Fehler-/Peer-Flags, Zähler, tatsächliche Aktionen und
+genau ein ursprüngliches P5-Cleanup müssen passen. Synthetische Validator-Zeilen
+sind ausdrücklich Unit-Test-Eingaben und niemals Laufzeitnachweis.
+Vollständige Profil-/Konfigurations-/Versions-/Protokoll-/C-Differential-/Fehler-/
+Fuzz-/Mutation-/Last-/Reload-/Multicore-/Hard-Hang-Abnahme und alle verbleibenden
+Rust-Migrationsarbeiten bleiben erforderlich. Parent-Gitlink/Revisionspins und
+MRTS bleiben unverändert.

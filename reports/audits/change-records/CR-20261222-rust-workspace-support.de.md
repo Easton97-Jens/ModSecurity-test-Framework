@@ -519,3 +519,53 @@ haproxy-native-_3paxhch und haproxy-native-s247c9jr binden dieselbe aktuelle
 Framework-Quelle oben. Elf Validatorguards791, Dokumentation790 und generiertes
 Archiv792 bestehen. Folgeveröffentlichung/aktuelle CI und erneute Läufe des
 veröffentlichten Paars bleiben offen.
+
+### Direkte native Rust-HAProxy-HTX-Host-Lane, 2026-12-23
+
+Das Framework besitzt jetzt den separaten On-Demand-Produzenten
+`haproxy_direct_native.py` für Parents nativen direkten Core-/SDK-Pfad.
+Der Companion-Produzent behält sein bisheriges Standardverhalten für Verifier/
+Profil/Factory; explizite interne Parameter erlauben ursprüngliche
+`htx-filter`-Provenienz und Mappings des eingebetteten Hosts. Fünf neue negative
+Evidenzguards lehnen neu gehashte fremde Owner/Integrationen/Run-IDs, erfundene
+Request-Inspected-Zähler, falsche native Fehlerphasen und ausgetauschte echte
+Mappings ab. Generiertes Archiv839 erhält9333 Definitionen/736 Quellen;
+80 Standardselektoren/100 Fälle bleiben unverändert.
+
+Echtes HAProxy3.2.26/libModSecurity3.0.19 besteht direkt unter Stable844/echtem
+Rust1.90-MSRV845 jeweils47 HTTP/47 ursprüngliche native Transaktionen/235
+ursprüngliche Common-Events,11 Konfigurationskontrollen und2 kontrollierte native
+Regel-Startablehnungen. Companion-Regressionen850/851 mit denselben Host-Builds
+kombinierter Features bestehen je45 HTTP/45 ursprüngliche Transaktionen/220
+Events. Alle vier quellgebundenen Läufe verlangen exakte Owner-/Fall-/Run-
+Zuordnung, unabhängig nachgerechnete globale Hashes, Phasen, Zähler, typisierte
+Fehler/Aktionen, genau ein P5 und vollständiges Cleanup ohne Zwang.
+
+Direkte Receipts `haproxy-direct-native-j4wfg919` /
+`haproxy-direct-native-s_fzkrwi` und Companion
+`haproxy-native-0ws9lv6z` / `haproxy-native-njl2gztm` binden Parent-Rust-Quelle
+`c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5`
+und ausführbare Framework-Quelle
+`2f98d4e7b2c4c5497d0dbca41f0d84828f9d7b597519803abe050a42afbd419c`.
+Fokussierte Evidenzguards828 bestehen16 Tests; Standard-Adapterauswahl846
+besteht108. Erweiterte On-Demand-Adaptertests und aufgezeichnete Pin-Kompatibilität
+werden getrennt bewertet; fehlende Evidenz wird niemals als PASS angenommen.
+
+Die begrenzte P2-Origin bleibt ohne konkurrierende Response bis zur tatsächlichen
+Client-Sperre offen. Beobachteter Anwendungsdispatch wird als null oder eins
+erfasst; jeder Dispatch muss ursprüngliche Body-Länge/Digest/Header erhalten.
+Die drei ausgewählten P2-Fälle beobachten null. Allgemeines Zurückhalten des
+Requests wird nicht behauptet. Echte Client-Präfixbytes gehen in späten Fällen
+Upstream-EOS voraus. Spätes Regel-Drop unter Safe läuft weiter; natives Request-/
+Response-Reject bleibt mit ursprünglichem typisiertem Grund terminal.
+Peer-Reset/EOF behalten tatsächliche Gründe ohne erfundenes EOS. Schonendes
+Leerlaufen bei aktiver Antwort liefert ein Signal und wartet auf Null-Exit-/
+Gruppen-Cleanup; der frühere Fehler durch doppeltes Fixture-Signal bleibt erhalten.
+
+Vollständige Profil-/Konfigurations-/Protokoll-/Versions-/C-Referenz-Differential-/
+Fehler-/Fuzz-/Mutation-/Last-/Reload-/native Worker-/Hard-Hang-Abnahme und gesamte
+Parent-/Framework-Migration bleiben Pflicht. Diese lokalen Läufe belegen keinen
+veröffentlichten Head-/CI-Status. Parent-Gitlink/Revisionspins, Standardauswahl,
+MRTS und erhaltene Referenzquellen bleiben außerhalb dieses Zwischenstands.
+
+Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.
