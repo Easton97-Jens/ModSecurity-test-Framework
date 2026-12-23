@@ -879,6 +879,7 @@ build_nginx_from_source() {
     fi
     run_blocked nginx-configure "$NGINX_SOURCE_DIR" env \
         "MSCONNECTOR_COMMON_INC=$CONNECTOR_ROOT/common/include" \
+        "MSCONNECTOR_COMMON_SRC=$CONNECTOR_ROOT/common/src" \
         "MODSECURITY_INC=$MODSECURITY_STAGE/include" \
         "MODSECURITY_LIB=$MODSECURITY_STAGE/lib" \
         "$@"
