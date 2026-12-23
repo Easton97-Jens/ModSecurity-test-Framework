@@ -468,6 +468,8 @@ def request(port: int, context: ssl.SSLContext, identity: str, *,
 
 
 class Lane(NativeLane):
+    upstream_handler = Upstream
+
     def __init__(self, args):
         if os.environ.get("ON_DEMAND_TESTS") != "1" and not os.environ.get("ACTIVE_TEST_EXECUTION"):
             raise NativeLaneError("actual Envoy lane requires explicit on-demand admission")
@@ -539,7 +541,7 @@ class Lane(NativeLane):
         if process.returncode != 0 or not gone or forced:
             raise NativeLaneError("selected host/service did not shut down cleanly")
 
-    def execute(self):
+    def prepare_runtime(self):
         envoy = _artifact(self.args.envoy_binary)
         if re.fullmatch(r"[a-f0-9]{64}", self.args.envoy_sha256) is None or \
                 envoy["sha256"] != self.args.envoy_sha256 or \
@@ -602,7 +604,7 @@ class Lane(NativeLane):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.certificate, self.key)
         self.client_tls = ssl.create_default_context(cafile=self.certificate)
-        self.backend = BoundedTLSServer(("127.0.0.1", 0), Upstream, context)
+        self.backend = BoundedTLSServer(("127.0.0.1", 0), self.upstream_handler, context)
         self.backend.fixture = self.fixture
         self.backend.daemon_threads = False
         self.backend_thread = threading.Thread(target=self.backend.serve_forever,
@@ -620,6 +622,9 @@ class Lane(NativeLane):
                                   "selected_buffered_request_scenario"],
             "template_rpc_deadlines_and_failure_controls_preserved": True,
             "native_cpu_multicore_qualified": False}
+
+    def execute(self):
+        self.prepare_runtime()
         self.run_scenario("streaming-off", "off", "streaming", [
             ("allow", {}),
             ("p1-block", {"phase": "1", "status": 403, "rule_id": "992001"}),
@@ -665,6 +670,68 @@ class Lane(NativeLane):
                       f"phase4_mode={mode}\nevent_path={events}\n")
         self.input(rules)
         self.input(configuration)
+        observed, port = self.start_scenario(name, mode, request_mode, root, configuration)
+        service_pid = observed["service_pid"]
+        for label, selection in definitions:
+            self.counter += 1
+            identity = f"envoy-{service_pid}-{self.counter}"
+            late = bool(selection.get("late"))
+            barrier = FirstByteBarrier() if late else None
+            if barrier:
+                self.fixture["barriers"][identity] = barrier
+            result = request(
+                port, self.client_tls, identity,
+                path=selection.get("path", "/late" if late else "/allow"),
+                phase=selection.get("phase"), body=selection.get("body"),
+                head=selection.get("head", False), split=selection.get("split", False),
+                barrier=barrier, reserved_probe=self.adapter == "ext_authz")
+            status = selection.get("status", 200)
+            expected_body = PREFIX + (LIMIT_TAIL if native_limit else LATE) if late else \
+                b"" if selection.get("head") else ORDINARY
+            # The fixture does not prescribe libModSecurity's block-page bytes.
+            # Status, native rule and cleanup remain strict independent checks.
+            if status != 200:
+                expected_body = result["body"]
+            case = {"name": label, "transaction_id": identity,
+                    "rule_id": selection.get("rule_id"), "late": late,
+                    "requested_action": "redirect" if selection.get("redirect") else "deny",
+                    "native_http_status": 307 if selection.get("redirect") else 403,
+                    "host_buffer_reject": bool(selection.get("host_buffer_reject")),
+                    "upstream_expected": not selection.get("host_buffer_reject") and
+                                         selection.get("rule_id") not in {"992001", "992002"},
+                    "expected_request_bytes": len(selection.get("body") or b""),
+                    "native_limit": bool(selection.get("native_limit"))}
+            observed["cases"].append(case)
+            public = {key: value for key, value in result.items() if key != "body"}
+            public.update(body_length=len(result["body"]),
+                          body_sha256=hashlib.sha256(result["body"]).hexdigest(),
+                          expected_prefix_present=result["body"].startswith(PREFIX),
+                          late_payload_present=LATE in result["body"],
+                          fixture_payload_complete=result["body"] == expected_body
+                          if status == 200 else None)
+            check = {"name": name + "/" + label, "status": "FAIL",
+                     "transaction_id": identity, "observed": public,
+                     "expected": {"http_status": status,
+                                  "truncated": bool(selection.get("truncated")),
+                                  "first_byte_barrier": late}}
+            # Retain actual observations before assertions, including failures.
+            # Receipts contain lengths/digests/flags, never response body bytes.
+            self.receipt["checks"].append(check)
+            verify_physical_observation(
+                result, expected_body=expected_body, expected_status=status,
+                truncated=bool(selection.get("truncated")), late=late)
+            if self.adapter == "ext_authz" and result["internal_lease_header_present"]:
+                raise NativeLaneError("internal response association leaked into client HTTP headers")
+            if selection.get("redirect") and \
+                    result["location"] != "https://redirect.invalid/keep%2Fbytes":
+                raise NativeLaneError("native redirect lost its checked URL")
+            check["status"] = "PASS"
+            if self.process.poll() is not None or self.service.poll() is not None:
+                raise NativeLaneError("host or service exited during controlled traffic")
+        self.finish_scenario(name, mode, observed)
+
+    def start_scenario(self, name, mode, request_mode, root, configuration):
+        events = root / "events.jsonl"
         environment = {key: value for key, value in self.environment.items()
                        if not key.startswith("ENGVOYEXT_PROC_")}
         environment.update(ENGVOYEXT_PROC_RUNTIME_CONFIG=str(configuration),
@@ -735,69 +802,18 @@ class Lane(NativeLane):
             "listener_port": port, "event_path": str(events),
             "host_access_path": str(root / "host-access.jsonl"), "cases": []}
         self.scenarios.append(observed)
-        for label, selection in definitions:
-            self.counter += 1
-            identity = f"envoy-{service_pid}-{self.counter}"
-            late = bool(selection.get("late"))
-            barrier = FirstByteBarrier() if late else None
-            if barrier:
-                self.fixture["barriers"][identity] = barrier
-            result = request(
-                port, self.client_tls, identity,
-                path=selection.get("path", "/late" if late else "/allow"),
-                phase=selection.get("phase"), body=selection.get("body"),
-                head=selection.get("head", False), split=selection.get("split", False),
-                barrier=barrier, reserved_probe=self.adapter == "ext_authz")
-            status = selection.get("status", 200)
-            expected_body = PREFIX + (LIMIT_TAIL if native_limit else LATE) if late else \
-                b"" if selection.get("head") else ORDINARY
-            # The fixture does not prescribe libModSecurity's block-page bytes.
-            # Status, native rule and cleanup remain strict independent checks.
-            if status != 200:
-                expected_body = result["body"]
-            case = {"name": label, "transaction_id": identity,
-                    "rule_id": selection.get("rule_id"), "late": late,
-                    "requested_action": "redirect" if selection.get("redirect") else "deny",
-                    "native_http_status": 307 if selection.get("redirect") else 403,
-                    "host_buffer_reject": bool(selection.get("host_buffer_reject")),
-                    "upstream_expected": not selection.get("host_buffer_reject") and
-                                         selection.get("rule_id") not in {"992001", "992002"},
-                    "expected_request_bytes": len(selection.get("body") or b""),
-                    "native_limit": bool(selection.get("native_limit"))}
-            observed["cases"].append(case)
-            public = {key: value for key, value in result.items() if key != "body"}
-            public.update(body_length=len(result["body"]),
-                          body_sha256=hashlib.sha256(result["body"]).hexdigest(),
-                          expected_prefix_present=result["body"].startswith(PREFIX),
-                          late_payload_present=LATE in result["body"],
-                          fixture_payload_complete=result["body"] == expected_body
-                          if status == 200 else None)
-            check = {"name": name + "/" + label, "status": "FAIL",
-                     "transaction_id": identity, "observed": public,
-                     "expected": {"http_status": status,
-                                  "truncated": bool(selection.get("truncated")),
-                                  "first_byte_barrier": late}}
-            # Retain actual observations before assertions, including failures.
-            # Receipts contain lengths/digests/flags, never response body bytes.
-            self.receipt["checks"].append(check)
-            verify_physical_observation(
-                result, expected_body=expected_body, expected_status=status,
-                truncated=bool(selection.get("truncated")), late=late)
-            if self.adapter == "ext_authz" and result["internal_lease_header_present"]:
-                raise NativeLaneError("internal response association leaked into client HTTP headers")
-            if selection.get("redirect") and \
-                    result["location"] != "https://redirect.invalid/keep%2Fbytes":
-                raise NativeLaneError("native redirect lost its checked URL")
-            check["status"] = "PASS"
-            if self.process.poll() is not None or self.service.poll() is not None:
-                raise NativeLaneError("host or service exited during controlled traffic")
+        return observed, port
+
+    def finish_scenario(self, name, mode, observed):
+        events = Path(observed["event_path"])
+        service_pid = observed["service_pid"]
         deadline = time.monotonic() + 3
         while True:
             raw = events.read_bytes()
             if len(raw) > 4 * 1024 * 1024:
                 raise NativeLaneError("native event evidence exceeds its bound")
             rows = [json.loads(line) for line in raw.splitlines()]
-            expected_transactions = sum(not selection.get("host_buffer_reject") for _, selection in definitions)
+            expected_transactions = sum(not case.get("host_buffer_reject") for case in observed["cases"])
             if sum(row.get("event") == "transaction_cleanup" for row in rows) >= expected_transactions:
                 break
             if time.monotonic() >= deadline:
@@ -813,7 +829,7 @@ class Lane(NativeLane):
         self.process = None
         self.stop(self.service, name + "-service")
         self.service = None
-        access = (root / "host-access.jsonl").read_bytes()
+        access = Path(observed["host_access_path"]).read_bytes()
         if len(access) > 256 * 1024:
             raise NativeLaneError("host access evidence exceeds its bound")
         observed["host_evidence"] = verify_host_log(
@@ -872,14 +888,17 @@ class Lane(NativeLane):
         self.receipt["status"] = "PASS"
 
 
-def main(argv=None):
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--envoy-binary", type=Path, required=True)
     parser.add_argument("--envoy-sha256", required=True)
     parser.add_argument("--envoy-version", required=True)
     parser.add_argument("--modsecurity-version", required=True)
     parser.add_argument("--adapter", choices=("ext_proc", "ext_authz"), default="ext_proc")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def run_lane(args, *, lane_factory=None):
     previous_term = signal.signal(signal.SIGTERM, active._termination_requested)
     def alarm(_signum, _frame):
         raise subprocess.TimeoutExpired("actual Envoy native lane", 600)
@@ -889,7 +908,7 @@ def main(argv=None):
     lane = None
     code = 2
     try:
-        lane = Lane(args)
+        lane = (lane_factory or Lane)(args)
         code = lane.execute()
     except (KeyboardInterrupt, SystemExit) as interruption:
         code = interruption.code if isinstance(interruption, SystemExit) and \
@@ -931,6 +950,9 @@ def main(argv=None):
                          previous_timer[1])
     return code
 
+
+def main(argv=None):
+    return run_lane(argument_parser().parse_args(argv))
 
 if __name__ == "__main__":
     raise SystemExit(main())

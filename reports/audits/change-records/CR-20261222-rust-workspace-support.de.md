@@ -716,3 +716,49 @@ Vorherigen veröffentlichten Parent84dc17af/Frameworkaa5121a2-Stand abgleichen:1
 Den bestehenden nativen Envoy-Produzenten um ausdrückliche Auswahl envoy-rust-ext-authz-native / --adapter ext_authz erweitern. Die externe Parent-Abhängigkeit besitzt kanonisches Rust-Register-/Profil-/Transaktionsverhalten und ihre Composite-Quellvorlage. Framework verlangt reine Response-Beobachtermodi, exakte untypisierte Zuordnung, vollständigen33-Byte-Hostpuffer und geschlossene Fehlerkontrollen. Es prüft getrennt echte Upstream-Zulassung/Body-Bytes und Entfernung reservierter Header, ursprüngliche native ext_authz-Identität/Ketten/Cleanup, Host-Ursachen, echtes Client-Framing und ungezwungenes Prozess-/Schlüssel-/Thread-Cleanup. Hostpuffer-Ablehnung behält ursprüngliche413-Ursache und erfindet keine native Transaktion. Direkte ext_proc-Defaults/Prüfungen bleiben unabhängig ausgewählt. Fokussiert1076 besteht21 Guards. Echte quellgebundene Stable1080-/MSRV1081-Composite-Läufe jeweils PASS17 HTTP/16 ursprüngliche TX/69 ursprüngliche Events, direkte Regression1082/1083 jeweils15/15/64. Unabhängiger Prüfer1089 kontrolliert alle vier Quell-/Artefakt-/Input-/Event-/Host-/Upstream-Abschlüsse erneut:64 HTTP/62 ursprüngliche TX/266 ursprüngliche Events, leere Upstreamfehler und vollständig ungezwungenes Cleanup. Framework-Ausführungscode78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e bindet die Beobachtungen an externe Parent-Rust-Quelle a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784. Archiv1087 besteht9350 Definitionen/737 Quellen; aktives Inventar ist bytegleich80 Selektoren/100 Fälle. Erweiterte Adapter1090 bestehen190/191; einziger erhaltener Fehler bleibt der aufgezeichnete1fdf-Vertrag mit fehlendem all-connectors-no-crs.yml vor Ausführung. Vollständiges lint1088 behält zwei Zeitfehler während paralleler externer Builds (120s Kindprozessfrist und1s Linearitätsprüfung); beide unveränderten Kontrollen1092 PASS nach Buildende. Serielles Aggregat1094 behält einen1,0394s-gegen1,0s-Wandzeitfehler bei Canonical-Pin-Sync, obwohl dieselbe Kontrolle vorher in diesem Lauf bestand. Unverändertes vollständiges Ziel1105 besteht29 Tests; alle18 übrigen unveränderten Rezeptbefehle1106 PASS, einschließlich vollständiger Dokumentations-/Vertrags-/Katalog-/Diff-Prüfung. Aggregat1094 bleibt FAIL. Privates Profiling beobachtete schnelle eigentliche Verarbeitung, aber sein cProfile-Wrapper fing den Tool-Exitcode ab;1104 bleibt daher Diagnosefehler statt bestandener Funktionskontrolle. Kein Tool, Test oder Zeitlimit wurde geändert. Externer Parent-Workspace1085/1086 jeweils PASS758 Tests/null ignoriert und vollständige Build-/Loader-/Doku-/strenge-Lint-/Backend-Prüfungen. Kein Test, keine Frist und kein Pin wird gelockert. Volle Protokoll-/Versions-/C-Differenz-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Mehrkernabnahme und Gesamtmigration bleiben offen. Keine Parent-Pin-/MRTS-/Referenzquelländerung oder Merge ist enthalten.
 
 Zusätzliche extern gebundene Regelfixture1098–1101 setzt eine native P1-Transaktionsvariable und verlangt ihren erhaltenen Wert in bestehenden P3/P4-Regeln. Bestehende Composite17/16/69- und direkte15/15/64-Prüfungen bestehen auf beiden echten Toolchains; Prüfer1102 kontrolliert getrennt gebundenen Treiber, tatsächliche Regelprädikate und alle Quell-/Artefakt-/Input-/Event-/Host-/Upstream-Abschlüsse erneut. Kein Framework-Ausführungscode/Defaultselektor ändert sich. Damit kommt nativer SDK-Zustandsevidence hinzu; gepflegte Fixture-/CI-Integration bleibt Folgearbeit vollständiger Profilabnahme.
+
+### Bestehende Katalogfälle auf Rust-Envoy, 2026-12-23
+
+Der Opt-in-Katalogrunner verwendet vorhandenes RunnerCore-Laden/IDs, Regel-/
+Audit-Rendering, Request-/Body-Aufbereitung sowie Antwort-/Body-/Audit-Assertions.
+Original-YAML-/Regel-/Request-/effektive Erwartungshashes bleiben gebunden.
+Ausdrückliche Fallpfade wählen echten Envoy und den unveränderten externen
+Parent-Rust-Dienst; alte YAMLs, Erwartungen, Standardinventar, Parent-Quellen,
+Gitlink und MRTS werden nicht geändert. Gemeinsames natives Setup/Start/Abschluss
+wird ohne geänderte Erwartungen der ursprünglichen Lane extrahiert.
+
+Zehn vorhandene Fälle prüfen P1-Aktions-/Header-Ablehnung, P2-Query-Durchleitung/
+-Ablehnung, Raw-/Form-/ARGS_POST_NAMES-Bodys, P3-Response-Header-Ablehnung,
+Response-Body-Durchleitung und HTTP401 mit ursprünglicher Audit-Regel/URI/
+Nachricht. Finale Quellen1134/1135/1137/1138 bestehen je10 HTTP/10 ursprüngliche
+native TX/32 Ereignisse auf beiden Profilen und tatsächlichen Compilern.
+Unabhängige1143 bestätigt40 HTTP/40 TX/128 ursprüngliche Ereignisse,
+unveränderte Fallbindung/Assertions, tatsächliche Client-Bytes, Audit, Quellen-/
+Artefakt-/Input-/Native-/Host-/Origin-Abschluss und vollständige Bereinigung ohne
+Erzwingen. Framework-Ausführungsquelle
+2227ea794acbaa6bc22566c68d30df5be8e4c026919e57938733ac6950692d1e bindet dies an unveränderte
+externe Parent-Rust-Quelle a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784.
+
+Fünfzehn gezielte Guards1133 bestehen, einschließlich sichtbarer CLI-Verweigerung
+vor Lane/Build, nicht unterstützter Erwartungen, nativer Regelabweichung,
+unveränderter Quellen-/ID-Bindung und Antwortsubstitution nach Prozessende;
+alle21 vorhandenen Envoy-Guards1126 bestehen. Aufbewahrter1132 scheiterte am
+fehlenden Testimport hashlib; Korrektur ohne geänderte Erwartung oder Grenze.
+Vorheriger1131 bestand14 Guards vor der ergänzten Antwortkontrolle. Ursprüngliche
+Lane-Regression1139 Stable direkt besteht15/15/64,1140 tatsächliche MSRV
+Composite17/16/69, einschließlich spätem Off/Safe/Strict, Hostlimit und Cleanup.
+Archiv1136/1141 besteht mit 9365 Definitionen/738 Quellen;
+Standard80 Selektoren/100 Fälle bleibt bytegleich. Vollständiges Framework-Lint/
+Doku, getrennte Veröffentlichung/aktuelle CI und Ausführung des veröffentlichten
+Paars werden separat abgeglichen. Gesamtkatalog, andere Profile, CRS,
+vollständige Protokoll-/Versions-/C-Differential-/Fehler-/Fuzz-/Mutations-/Last-/
+Worker-/Multicore-Abnahme und Gesamtmigration bleiben offen; Durchleitung
+befördert keine Response-Body-Blockierung.
+
+Vollständiger Framework-Gesamtlauf1144 bleibt FAIL an der unveränderten
+V3-Provenienzkontrolle: ein Kind überschritt seine ursprünglichen45 Sekunden
+(20/21 Tests bestanden). Genau diese unveränderte Kontrolle1145 besteht separat
+in15.838s. Keine Kontrolle, produktiver Parser, Abhängigkeit oder Zeitgrenze wird
+geändert. Übrige ursprüngliche Lint-Rezeptkommandos, vollständige Dokumentation
+und aktuelle Auslieferung werden separat erfasst; die bestandene Einzelkontrolle
+ist keine Behauptung eines erfolgreichen Gesamtlaufs.

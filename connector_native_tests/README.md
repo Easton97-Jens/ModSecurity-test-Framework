@@ -581,3 +581,50 @@ single-process, identity-encoded H1 only. Full version/protocol/configuration,
 reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
 hard native-hang acceptance remain required. Retained reference code and the
 default selection cap remain unchanged.
+
+## Existing catalogue cases against Rust Envoy
+
+The opt-in module `connector_native_tests.envoy_catalog` executes explicitly
+selected existing `tests/cases/*.yaml` inputs through the actual selected Envoy
+and production Rust service. Select `envoy-rust-native` for `--adapter ext_proc`,
+or `envoy-rust-ext-authz-native` for `--adapter ext_authz`. Set the exact Parent
+and Framework revisions, selected SDK roots, Framework Python, external
+build/evidence/temp roots and `ON_DEMAND_TESTS=1` as for the native lane:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.envoy_catalog \
+  --adapter ext_proc \
+  --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version 1.40.2 --modsecurity-version 3.0.19 \
+  --case tests/cases/phases/phase2/phase2_args_pass.yaml \
+  --case tests/cases/response/headers/response_header_basic.yaml
+```
+
+Repeat `--case` for 1–32 explicit files. This adds no default execution or case.
+The existing RunnerCore loader, runtime case IDs, rule/audit placeholder renderer,
+request/body materializers and response/body/audit assertions are reused.
+Original YAML, rules, request and effective expectation hashes remain bound;
+native correlation IDs map to the unchanged catalogue IDs in the receipt.
+The existing YAML files and expectations are not rewritten.
+
+Each case uses a private, independently configured native service and real
+Envoy instance. The controlled TLS origin serves `RunnerCore.response_body`,
+HTTP 200, text/plain and a fixed Last-Modified header. The client preserves
+original method, target, header order/values and body, adding a Host when absent,
+bounded Content-Length framing and an explicit x-request-id correlation header.
+The composite additionally probes removal of the reserved lease header.
+The selected complete request must fit the composite template's unchanged
+33-byte authorization buffer; larger inputs are not silently truncated.
+
+HTTP outcomes and original native decisions are checked separately, including
+the original rule ID, status and declared phase. Source/artifact/live-mapping,
+event-hash/order/one-cleanup, host-access, original request body/target at the
+origin, audit and post-exit checks remain mandatory. A successful pass-through
+case does not establish response-body blocking or streamed wire behavior.
+
+Unsupported host configuration, expectation evidence, transport, ambiguous
+phase, named non-disruptive rule telemetry, framing or correlation collisions
+are visibly refused before building or host traffic. They are not skipped as
+passes. This bounded implementation does not execute the whole archived catalogue:
+remaining cases, other connector profiles, CRS and full configuration/version/
+protocol/fault/fuzz/mutation/load/worker/multicore acceptance remain required.

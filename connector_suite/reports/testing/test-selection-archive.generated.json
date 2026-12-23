@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9350,
+  "on_demand_definition_count": 9365,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14173,6 +14173,29 @@
       ],
       "source": "framework/tests/connector_adapter/test_connector_integration.py",
       "source_sha256": "295bb58c413c2fd52e75b23212865779cd66762fcbd3186e242d47d5ef2db9af"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_envoy_catalog_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_existing_case_identity_rules_request_and_expectations_are_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_status_failure_cannot_be_replaced_by_expected_native_decision",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_original_response_contains_assertion_is_used",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_correct_http_status_does_not_replace_original_native_rule",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_unsupported_expectation_is_rejected_before_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_named_non_disruptive_rule_cannot_be_claimed_from_missing_telemetry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_correlation_header_is_not_silently_overwritten",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_duplicate_case_ids_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_case_count_is_bounded_before_loading_or_building",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_catalogue_path_cannot_escape_through_parent_components",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_source_change_after_selection_is_rejected_even_with_same_expectation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_symlink_case_is_not_followed",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_body_substitution_cannot_reuse_a_passing_contains_check",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_reports_unsupported_expectation_before_lane_or_build",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_requires_explicit_on_demand_before_lane_or_build"
+      ],
+      "source": "framework/tests/connector_adapter/test_envoy_catalog_lane.py",
+      "source_sha256": "6d6405e32a8101dcf3967ce00c00d9357c07b112c4f1c5c8b0131fbfded2e251"
     },
     {
       "contains_selected_definitions": [],

@@ -670,3 +670,44 @@ Reconcile the preceding published Parent84dc17af/Frameworkaa5121a2 checkpoint:10
 Extend the existing native Envoy producer with explicit envoy-rust-ext-authz-native / --adapter ext_authz selection. The external Parent dependency owns canonical Rust registry/profile/transaction behavior and its composite source template. The Framework requires response-only observer modes, exact untyped association, complete33-byte host buffer and fail-closed controls. It separately verifies actual origin admission/body bytes and reserved-header removal, original native ext_authz identity/chains/cleanup, host causes, real client framing and unforced child/key/thread cleanup. Host buffer rejection has original413 cause and no invented native transaction. Direct ext_proc defaults/checks remain selected independently. Focused1076 passes21 guards. Actual source-bound Stable1080/actualMSRV1081 composite runs each PASS17 HTTP/16 original TX/69 original events, plus direct regression1082/1083 each15/15/64. Independent verifier1089 rechecks all four source/artifact/input/event/host/origin closures:64 HTTP/62 original TX/266 original events, empty origin errors and complete unforced cleanup. Framework executable78871acee0f31ea092568f40ac491bb74a7cd8e2ad6b04a0015c9c6f8386be7e binds these observations to external Parent Rust a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784. Archive1087 passes9350 definitions/737 sources; the active inventory is byte-identical80 selectors/100 cases. Expanded adapter1090 passes190/191; the only retained error remains recorded1fdf's missing all-connectors-no-crs.yml contract before execution. Full lint1088 retains two timing failures during concurrent external builds (120s child deadline and1s linearity check); both unchanged controls1092 PASS once those builds ended. Serial aggregate1094 retains a1.0394s versus1.0s wall-clock failure in canonical pin sync, although the same control passed earlier in that invocation. The unchanged complete target1105 passes29 tests; all18 remaining unchanged recipe commands1106 PASS, including complete documentation/contracts/catalog/diff checks. Aggregate1094 remains FAIL. A private profile observed fast actual parsing but its cProfile wrapper intercepted the tool exit code, so1104 is retained as a diagnostic failure rather than a passing functional control. No tool/test/timing-limit change was made. External Parent workspace1085/1086 each PASS758 tests/zero ignored and full build/loader/docs/strict lint/backend checks. No test/deadline/pin is relaxed. Full protocol/version/C-differential/fault/fuzz/mutation/load/worker/multicore acceptance and overall migration remain unfinished. No Parent pin/MRTS/reference-source mutation or merge is included.
 
 Additional externally bound rule-fixture1098–1101 sets a native P1 transaction variable and requires its retained value in the existing P3/P4 rules. Existing composite17/16/69 and direct15/15/64 assertions pass on both actual toolchains; verifier1102 rechecks the separately bound driver, actual rule predicates and all source/artifact/input/event/host/origin closures. No Framework executable/default selection changes. This adds native SDK-state continuity evidence; maintained fixture/CI integration remains a full-profile follow-up.
+
+### Existing catalogue cases on Rust Envoy, 2026-12-23
+
+The opt-in catalogue runner reuses existing RunnerCore loading/IDs, rule/audit
+rendering, request/body materialization and response/body/audit assertions.
+Original YAML/rules/request/effective-expectation hashes remain bound. Explicit
+case paths select real Envoy and the unchanged external Parent Rust service;
+no old YAML, expectation, default inventory, Parent source, gitlink or MRTS
+change is included. Shared native setup/start/finish orchestration is extracted
+without changing the original lane's expectations.
+
+Ten existing cases cover P1 action/header denial, P2 query pass/deny, raw/form/
+ARGS_POST_NAMES bodies, P3 response-header denial, response-body pass-through
+and HTTP401 with original audit rule/URI/message. Final-source1134/1135/1137/
+1138 each PASS10 HTTP/10 original native TX/32 events on both profiles and both
+actual compilers. Independent1143 verifies40 HTTP/40 TX/128 original events,
+unchanged case bindings/assertions, actual client bytes, audit, source/artifact/
+input/native/host/origin closure and complete unforced cleanup. Framework
+executable source 2227ea794acbaa6bc22566c68d30df5be8e4c026919e57938733ac6950692d1e binds
+these results to unchanged external Parent Rust a4a97e088e92cd1b42ab374dbea375a247fd2e6c946e486e1b7608d8c715f784.
+
+Fifteen focused guards1133 PASS, including visible CLI refusal before lane/build,
+unsupported expectations, native-rule mismatch, unchanged source/ID binding and
+post-exit body substitution; all21 existing Envoy guards1126 PASS. Retained1132
+failed on a missing test-only hashlib import, corrected without changing any
+expectation or limit. Earlier1131 passed14 guards before the added body control.
+Original lane regression1139 Stable direct PASS15/15/64 and1140 actualMSRV
+composite PASS17/16/69 retain late Off/Safe/Strict, host-limit and cleanup checks.
+Archive1136/1141 passes 9365 definitions/738 sources;
+default80 selectors/100 cases remain byte-identical. Full Framework lint/docs,
+separate publication/current-head CI and published-pair execution are reconciled
+separately. Full catalogue, other profiles, CRS, complete protocol/version/
+C-differential/fault/fuzz/mutation/load/worker/multicore and overall migration
+remain unfinished; pass-through does not promote response-body blocking.
+
+Full Framework aggregate1144 remains FAIL at the unchanged V3-provenance
+control: a child exceeded its original45-second deadline (20/21 tests PASS).
+The exact unchanged control1145 passes separately in15.838s. No control,
+production parser, dependency or timeout is changed. Remaining original lint
+recipe commands, complete documentation and current-head delivery are recorded
+separately; the successful isolated control is not a clean aggregate claim.

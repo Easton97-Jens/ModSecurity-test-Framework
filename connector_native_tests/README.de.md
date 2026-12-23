@@ -618,3 +618,55 @@ in einem Prozess mit Identity-Encoding. Vollständige Versions-/Protokoll-/
 Konfigurations-, Reload-/Worker-/Mehrkern-, Encoding-, C-Differenz-, Fehler-/Fuzz-/
 Mutations-/Last- und Hard-Native-Hang-Abnahme bleiben erforderlich. Referenzcode
 und Obergrenze der Standardauswahl bleiben unverändert.
+
+## Bestehende Katalogfälle gegen Rust-Envoy
+
+Das Opt-in-Modul `connector_native_tests.envoy_catalog` führt ausdrücklich
+ausgewählte vorhandene Eingaben aus `tests/cases/*.yaml` durch den tatsächlich
+gewählten Envoy und den produktiven Rust-Dienst aus. Für `--adapter ext_proc`
+gilt `envoy-rust-native`, für `--adapter ext_authz` gilt
+`envoy-rust-ext-authz-native`. Wie bei der nativen Lane sind exakte Parent- und
+Framework-Revisionen, SDK-Wurzeln, Framework-Python, externe Build-/Beleg-/
+Temp-Wurzeln und `ON_DEMAND_TESTS=1` anzugeben:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.envoy_catalog \
+  --adapter ext_proc \
+  --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version 1.40.2 --modsecurity-version 3.0.19 \
+  --case tests/cases/phases/phase2/phase2_args_pass.yaml \
+  --case tests/cases/response/headers/response_header_basic.yaml
+```
+
+`--case` wird für 1–32 ausdrücklich ausgewählte Dateien wiederholt. Dadurch
+entstehen keine neuen Standardausführungen oder Standardfälle. Wiederverwendet
+werden vorhandener RunnerCore-Lader, Laufzeit-Fall-IDs, Regel-/Audit-Platzhalter-
+Renderer, Request-/Body-Aufbereitung und Antwort-/Body-/Audit-Assertions.
+Original-YAML, Regeln, Request und effektive Erwartung bleiben über ihre Hashes
+gebunden; der Beleg ordnet native Korrelations-IDs den unveränderten Katalog-IDs
+zu. Vorhandene YAML-Dateien und Erwartungen werden nicht umgeschrieben.
+
+Jeder Fall verwendet einen privaten, einzeln konfigurierten nativen Dienst und
+eine echte Envoy-Instanz. Der kontrollierte TLS-Origin liefert
+`RunnerCore.response_body`, HTTP 200, text/plain und einen festen
+Last-Modified-Header. Der Client erhält Methode, Ziel, Header-Reihenfolge/
+-Werte und Body; ergänzt werden Host bei Abwesenheit, begrenztes Content-Length-
+Framing und ein ausdrücklicher x-request-id-Korrelationsheader. Beim Composite
+wird zusätzlich die Entfernung des reservierten Lease-Headers geprüft.
+Der vollständige Request muss in den unveränderten 33-Byte-Autorisierungspuffer
+des Composite-Templates passen; größere Eingaben werden nicht still gekürzt.
+
+HTTP-Ergebnisse und ursprüngliche native Entscheidungen werden getrennt
+geprüft, einschließlich ursprünglicher Regel-ID, Status und deklarierter Phase.
+Quell-/Artefakt-/Live-Mapping-, Ereignis-Hash-/Reihenfolge-/Einmal-Cleanup-,
+Host-Access-, ursprüngliche Request-Body-/Ziel-, Audit- und Nachprozessprüfungen
+bleiben verpflichtend. Ein bestandener Durchleitungsfall belegt weder
+Response-Body-Blockierung noch Streaming auf der Leitung.
+
+Nicht unterstützte Hostkonfiguration, Erwartungsbelege, Transport, mehrdeutige
+Phasen, benannte nicht disruptive Regeltelemetrie sowie Framing- oder
+Korrelationskollisionen werden vor Build oder Hostverkehr sichtbar zurückgewiesen.
+Sie gelten nicht als übersprungene bestandene Fälle. Diese begrenzte Anbindung
+führt nicht den gesamten archivierten Katalog aus: weitere Fälle, andere
+Connector-Profile, CRS sowie vollständige Konfigurations-/Versions-/Protokoll-/
+Fehler-/Fuzz-/Mutations-/Last-/Worker-/Multicore-Abnahme bleiben erforderlich.
