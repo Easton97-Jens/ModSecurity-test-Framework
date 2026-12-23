@@ -744,3 +744,65 @@ and assertions are unchanged. External Parent full workspace1164/1165 passes
 and backend-refusal controls. Parent pins/MRTS/default inventory stay unchanged.
 This selector does not qualify separate HTTP authorization, experimental dynamic
 modules, workers/multicore or full migration.
+
+### Private HTTP Envoy selection and evidence, 2026-12-23
+
+The external Parent owns the HTTP service/template and native lifetime. This
+Framework change adds explicit grpc/http selection to both native/catalogue
+runners, accepts HTTP only for ext_authz, and preserves both public service-entry
+choices with the original gRPC default. Unsupported combinations fail before
+allocation/build. The renderer retains the complete33-byte buffer, request
+SKIP/NONE observer, fixed operator context, exact metadata-only response matchers,
+RPC deadlines and private Unix endpoint. Short owned socket directories live
+under explicit external TMP_ROOT; actual0600/0700 identity and graceful removal
+must pass before directory cleanup. Client/origin header presence, original
+body bytes, P1/P2 gating and post-exit evidence are verified without raw tokens.
+
+HTTP smoke adds seven request-terminal controls to the prior17 cases: native
+P1-500–504, P2-503 and P1-307, with exact bodies, original native rule/status/
+phase/one-cleanup, host ext_authz_denied cause and zero origin admission.
+ActualHTTP1248/1249 standalone and1253/1254 existing entry each PASS24 HTTP/
+23 native TX/84 events on both actual compilers. Initial independent1231
+rechecks54/52/202 across four bounded host/original-case runs; first source and
+artifacts are retained separately. Extended source binds external ParentRust
+150dd6f7bb603bb86226a0af701cc137bbfdfe4b9fa6e6ccfcb37edbd5c744f8 and Framework
+c8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5.
+
+Existing ten YAML definitions/IDs/rules/requests/expectations/audit assertions
+remain unchanged. MSRV1251 PASS10/10/32; Stable1250 remains FAIL with client503
+instead of403 despite the original native403/normal cleanup. An unchanged
+isolated repeat after external large builds remains required. Earlier1224/1225
+retain their post-exit evidence-mode mismatch failure; the corrected descendant
+call and a real post-exit origin-evidence mutation guard pass1226. Focused1242
+passes49 tests (32 runner/evidence/configuration,17 catalogue). Generator1252
+retains9378 definitions/738 sources; defaults remain80 selectors/100 cases.
+These archive counts do not claim new WAF executions or complete catalogue reuse.
+
+External Parent full1246/1247 was aborted because its launcher selected shared
+Cargo outputs; no full qualification follows. Corrected1257/1258 has distinct
+compiler output/cargo/mock/temp roots. Its final small HTTP ownership change
+also requires fresh host source qualification. Full Framework aggregate/docs/
+archive checks, separate delivery, published-pair execution and new-head CI
+remain pending. Parent pins/MRTS/references stay unchanged. Full HTTP/protocol/
+configuration/version/error/load/worker/multicore/hard-hang and original complete
+migration acceptance remain required; no full-profile promotion is made.
+
+Final auxiliary source verifier1282 PASS20 lanes/294 HTTP/286 native TX/
+1060 original events. Both actual compilers and all five entry/transport variants
+retain original native/source/artifact/input/SDK/live-map/client/host/origin/audit/
+cleanup checks. Ten unchanged YAML definitions execute100 times across variants;
+no archived-catalogue or full-profile promotion follows. Earlier1250 remains
+FAIL; final isolated Stable1264 and all other catalogue variants PASS with
+unchanged assertions and RPC deadlines. Final external ParentRust280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0
+and Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+bind the complete retained source snapshot. External Parent full1257/1258 each
+PASS787,0 ignored, seven loaders/all targets/strict docs/Clippy/fmt/backend controls.
+Framework documentation1259 and generator check1261 PASS; scoped delivery review
+has9 Framework files, unchanged defaults and no protected pointer/MRTS change.
+
+Canonical local full make lint remains BLOCKED by automatic approval of its
+source-owner OUTPUT_ROOT report-read selector. The rejected invocation did not
+execute and is not retried indirectly; no gate or source contract is weakened.
+Safe external-output aggregate1283 performs unchanged available checks separately
+and may not be called a complete PASS if the canonical reader refuses that root.
+New-head CI/publication/published-pair execution remain separately verified steps.

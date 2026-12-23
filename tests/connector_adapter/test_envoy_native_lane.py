@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from pathlib import Path
+import socket
+import tempfile
 import unittest
 
 import yaml
@@ -135,6 +138,130 @@ class EnvoyCompositeOriginTests(unittest.TestCase):
                      [dict(observation, internal_lease_header_present=True)]):
             with self.subTest(rows=rows), self.assertRaises(native.NativeLaneError):
                 native.verify_composite_upstream(rows, cases)
+
+    def test_http_origin_requires_explicit_private_context_removal_evidence(self):
+        cases = [{"transaction_id": "allow", "upstream_expected": True, "expected_request_bytes": 3}]
+        row = {"transaction_id": "allow", "request_bytes": 3,
+               "internal_lease_header_present": False, "internal_context_header_present": False}
+        self.assertTrue(native.verify_composite_upstream([row], cases, private_http=True)[
+            "internal_context_headers_removed"])
+        for value in (True, None):
+            with self.subTest(value=value), self.assertRaises(native.NativeLaneError):
+                native.verify_composite_upstream([dict(row, internal_context_header_present=value)],
+                                                cases, private_http=True)
+
+
+class EnvoyHttpConfigurationTests(unittest.TestCase):
+    @staticmethod
+    def source():
+        document = EnvoyCompositeConfigurationTests.source()
+        filters = EnvoyConfigurationTests.manager(document)["http_filters"]
+        filters[0]["typed_config"]["mutations"]["request_mutations"].extend(
+            {"remove": name} for name in native.HTTP_CONTEXT)
+        authorization = filters[1]["typed_config"]
+        authorization.pop("grpc_service")
+        authorization.update(
+            encode_raw_headers=True, status_on_error={"code": "ServiceUnavailable"},
+            allowed_headers={"patterns": [{"safe_regex": {"regex": ".*"}}]},
+            http_service={
+                "server_uri": {"uri": "http://msconnector-authorization",
+                               "cluster": "msconnector_http_authorization", "timeout": "0.2s"},
+                "authorization_request": {"headers_to_add": [
+                    {"key": key, "value": value} for key, value in native.HTTP_CONTEXT.items()]},
+                "authorization_response": {
+                    **{name: {"patterns": [{"safe_regex": {"regex": "^$"}}]} for name in (
+                        "allowed_upstream_headers", "allowed_upstream_headers_to_append",
+                        "allowed_client_headers_on_success")},
+                    "allowed_client_headers": {"patterns": [
+                        {"exact": "content-type"}, {"exact": "location"}]},
+                    "dynamic_metadata_from_headers": {"patterns": [
+                        {"exact": name} for name in ("version", "lease", "terminal")]}}})
+        document["static_resources"]["clusters"] = [{
+            "name": "msconnector_http_authorization", "connect_timeout": "0.2s",
+            "load_assignment": {"endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
+                "pipe": {"path": "@AUTHZ_HTTP_SOCKET@"}}}}]}]}}]
+        return document
+
+    def render(self, document, **overrides):
+        arguments = dict(ports={"service": 9001, "upstream": 9002},
+                         certificate=Path("/external/tls/certificate.pem"),
+                         key=Path("/external/tls/private.key"), version="1.40.2",
+                         request_mode="streaming", adapter="ext_authz", authz_transport="http",
+                         authz_socket=Path("/external/private/a.sock"))
+        arguments.update(overrides)
+        return yaml.safe_load(native.render_configuration(yaml.safe_dump(document), **arguments))
+
+    def test_private_http_does_not_change_the_response_only_observer(self):
+        for mode in ("streaming", "buffered"):
+            configuration = self.render(self.source(), request_mode=mode)
+            filters = EnvoyConfigurationTests.manager(configuration)["http_filters"]
+            self.assertEqual(filters[2]["typed_config"]["processing_mode"]["request_header_mode"], "SKIP")
+            self.assertEqual(filters[2]["typed_config"]["processing_mode"]["request_body_mode"], "NONE")
+            self.assertNotIn("grpc_service", filters[1]["typed_config"])
+            self.assertIn("grpc_service", filters[2]["typed_config"])
+
+    def test_context_metadata_forwarding_and_tcp_fallback_changes_are_refused(self):
+        for fault in ("context", "removal", "upstream", "client", "metadata", "tcp", "timeout", "grpc"):
+            document = self.source()
+            filters = EnvoyConfigurationTests.manager(document)["http_filters"]
+            authorization = filters[1]["typed_config"]
+            service = authorization["http_service"]
+            if fault == "context":
+                service["authorization_request"]["headers_to_add"][-1]["value"] = "%REQ(CONTENT-LENGTH)%"
+            elif fault == "removal":
+                filters[0]["typed_config"]["mutations"]["request_mutations"].pop()
+            elif fault in {"upstream", "client"}:
+                name = "allowed_upstream_headers" if fault == "upstream" else "allowed_client_headers_on_success"
+                service["authorization_response"][name] = {"patterns": [{"safe_regex": {"regex": ".*"}}]}
+            elif fault == "metadata":
+                service["authorization_response"]["dynamic_metadata_from_headers"]["patterns"].pop()
+            elif fault == "tcp":
+                endpoint = document["static_resources"]["clusters"][0]["load_assignment"]["endpoints"][0]
+                endpoint["lb_endpoints"][0]["endpoint"]["address"] = {
+                    "socket_address": {"address": "127.0.0.1", "port_value": 9001}}
+            elif fault == "timeout":
+                service["server_uri"]["timeout"] = "5s"
+            else:
+                authorization["grpc_service"] = {}
+            with self.subTest(fault=fault), self.assertRaises(native.NativeLaneError):
+                self.render(document)
+
+    def test_missing_relative_and_overlong_socket_paths_are_refused(self):
+        for path in (None, Path("relative.sock"), Path("/external/../a.sock"), Path("/" + "x" * 108)):
+            with self.subTest(path=path), self.assertRaises(native.NativeLaneError):
+                self.render(self.source(), authz_socket=path)
+
+    def test_actual_socket_evidence_rejects_regular_files_and_public_permissions(self):
+        with tempfile.TemporaryDirectory(dir=os.environ["TMP_ROOT"], prefix="evhs-") as temporary:
+            path = Path(temporary) / "a.sock"
+            path.write_bytes(b"fixture")
+            with self.assertRaises(native.NativeLaneError):
+                native.private_socket_evidence(path)
+            path.unlink()
+            # CI storage roots may exceed sockaddr_un's path bound. Bind via
+            # our open directory descriptor while validating the real inode
+            # at its canonical storage path; no cwd or shared state changes.
+            directory = os.open(temporary, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with socket.socket(socket.AF_UNIX) as listener:
+                    listener.bind(f"/proc/self/fd/{directory}/a.sock")
+                    path.chmod(0o600)
+                    self.assertEqual(native.private_socket_evidence(path)["socket_mode"], "0600")
+                    path.chmod(0o666)
+                    with self.assertRaises(native.NativeLaneError):
+                        native.private_socket_evidence(path)
+                    path.chmod(0o600)
+                    path.parent.chmod(0o755)
+                    with self.assertRaises(native.NativeLaneError):
+                        native.private_socket_evidence(path)
+            finally:
+                os.close(directory)
+
+    def test_fixed_context_and_association_headers_are_observed_without_retaining_values(self):
+        for name in (*native.HTTP_CONTEXT, *native.ASSOCIATION_HEADERS):
+            with self.subTest(name=name):
+                self.assertTrue(native.internal_headers_present({name: "fixture"}, response=True))
+        self.assertFalse(native.internal_headers_present({"content-type": "text/plain"}, response=True))
 
 
 class EnvoyPhysicalEvidenceTests(unittest.TestCase):
@@ -329,6 +456,16 @@ class EnvoyEventEvidenceTests(unittest.TestCase):
 
 
 class EnvoyHostCauseTests(unittest.TestCase):
+    def test_native_server_error_is_not_an_authorization_transport_error(self):
+        cases = [{"transaction_id": "envoy-123-1", "request_terminal": True, "native_http_status": 503}]
+        clients = [{"transaction_id": "envoy-123-1", "observed": {"status": 503}}]
+        row = {"transaction_id": "envoy-123-1", "http_status": 503,
+               "response_body_bytes": 21, "flags": "UAEX", "details": "ext_authz_denied"}
+        self.assertEqual(native.verify_host_log([row], cases, clients, "off")["transactions"], 1)
+        for fault in ({**row, "details": "ext_authz_error"}, {**row, "http_status": 403}):
+            with self.subTest(fault=fault), self.assertRaises(native.NativeLaneError):
+                native.verify_host_log([fault], cases, clients, "off")
+
     def test_strict_host_error_is_distinct_from_a_timeout_and_visible_status(self):
         cases = [{"transaction_id": "envoy-123-1", "late": True}]
         clients = [{"transaction_id": "envoy-123-1", "observed": {"status": 200}}]
@@ -357,6 +494,13 @@ class EnvoyHostCauseTests(unittest.TestCase):
 
 
 class ServiceSelectionTests(unittest.TestCase):
+    def test_http_selection_is_explicit_and_requires_composite_before_allocation(self):
+        native.validate_transport("ext_authz", "http")
+        for adapter in ("ext_proc", "ext_authz"):
+            native.validate_transport(adapter, "grpc")
+        for adapter, transport in (("ext_proc", "http"), ("ext_authz", "other")):
+            with self.subTest(adapter=adapter), self.assertRaises(native.NativeLaneError):
+                native.validate_transport(adapter, transport)
     def test_existing_entry_keeps_both_original_adapter_defaults(self):
         for adapter in ("ext_proc", "ext_authz"):
             self.assertEqual(native.service_selection(adapter, "engvoyext_proc"),

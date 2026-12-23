@@ -25,6 +25,7 @@ class CatalogUpstream(envoy_native.Upstream):
                     "transaction_id": identity, "request_bytes": len(body),
                     "request_sha256": hashlib.sha256(body).hexdigest(),
                     "method": self.command, "path": self.path,
+                    "internal_context_header_present": envoy_native.internal_headers_present(self.headers),
                     "internal_lease_header_present":
                         self.headers.get("x-msconnector-composite-lease") is not None})
             if self.command != selected.document["request"].get("method", "GET") or \
@@ -47,7 +48,7 @@ class CatalogUpstream(envoy_native.Upstream):
             self.close_connection = True
 
 
-def request(port, context, identity, selected, *, composite):
+def request(port, context, identity, selected, *, composite, context_probe=False):
     document = selected.document
     body = core.request_body_bytes(document)
     headers = list(core.request_header_entries(document))
@@ -57,6 +58,8 @@ def request(port, context, identity, selected, *, composite):
     headers.append(("x-request-id", identity))
     if composite:
         headers.append(("x-msconnector-composite-lease", "fixture-client-metadata"))
+    if context_probe:
+        headers.extend((name, "fixture-client-context") for name in envoy_native.HTTP_CONTEXT)
     method = document["request"].get("method", "GET")
     if "content-length" not in names and (body or method == "POST"):
         headers.append(("Content-Length", str(len(body))))
@@ -79,6 +82,8 @@ def request(port, context, identity, selected, *, composite):
             raise NativeLaneError("catalogue client response exceeds its bound")
         return {"status": response.status, "body": payload, "truncated": truncated,
                 "transport": "http_status",
+                "internal_context_header_present":
+                    envoy_native.internal_headers_present(response.headers, response=True),
                 "internal_lease_header_present":
                     response.getheader("x-msconnector-composite-lease") is not None}
     finally:
@@ -103,6 +108,7 @@ class Lane(envoy_native.Lane):
             "original_rules_requests_expectations": True,
             "added_correlation_header": "x-request-id",
             "reserved_header_probe": self.adapter == "ext_authz",
+            "private_context_header_probe": self.authz_transport == "http",
             "default_origin": "runner_core.response_body; HTTP200 text/plain; Last-Modified epoch",
             "wire_streaming_qualified": False}
         for case in selected:
@@ -158,7 +164,7 @@ class Lane(envoy_native.Lane):
         observed["cases"].append(native_case)
         observed["catalogue_case_id"] = selected.case_id
         response = request(port, self.client_tls, identity, selected,
-                           composite=self.adapter == "ext_authz")
+                           composite=self.adapter == "ext_authz", context_probe=self.authz_transport == "http")
         body_file = root / "response.body"
         descriptor = os.open(body_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(descriptor, "wb") as output:
@@ -174,9 +180,11 @@ class Lane(envoy_native.Lane):
         errors = catalog_cases.assert_observation(selected, response, body_file=body_file,
                                                    audit_file=audit, rows=rows)
         observed["upstream_evidence"] = envoy_native.verify_composite_upstream(
-            self.fixture["completed"], observed["cases"])
+            self.fixture["completed"], observed["cases"], private_http=self.authz_transport == "http")
         if self.adapter == "ext_authz" and public["internal_lease_header_present"]:
             errors.append("internal lease leaked into actual client response")
+        if self.authz_transport == "http" and public["internal_context_header_present"]:
+            errors.append("private authorization context leaked into actual client response")
         check["errors"] = errors
         if errors:
             raise NativeLaneError("unchanged catalogue case failed: " + selected.case_id)
@@ -190,7 +198,8 @@ class Lane(envoy_native.Lane):
             if check["name"] != selected.case_id or check["catalogue"] != selected.binding():
                 raise NativeLaneError("catalogue result lost its original identity/expectations")
             if envoy_native.verify_composite_upstream(
-                    self.fixture["completed"], scenario["cases"]) != scenario["upstream_evidence"]:
+                    self.fixture["completed"], scenario["cases"],
+                    private_http=self.authz_transport == "http") != scenario["upstream_evidence"]:
                 raise NativeLaneError("catalogue origin evidence changed after child exit")
             response = dict(check["observed"])
             root = Path(scenario["event_path"]).parent
@@ -210,6 +219,11 @@ def main(argv=None):
     parser.add_argument("--case", type=Path, action="append", required=True,
                         help="existing Framework YAML case; repeat explicitly (on-demand only)")
     args = parser.parse_args(argv)
+    try:
+        envoy_native.service_selection(args.adapter, args.service_entry)
+        envoy_native.validate_transport(args.adapter, args.authz_transport)
+    except NativeLaneError as error:
+        parser.error(str(error))
     if os.environ.get("ON_DEMAND_TESTS") != "1":
         parser.error("catalogue execution requires explicit ON_DEMAND_TESTS=1")
     from modsecurity_test_framework.connector_context import ConnectorContext

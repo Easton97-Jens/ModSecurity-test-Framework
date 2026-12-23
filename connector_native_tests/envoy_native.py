@@ -15,11 +15,13 @@ import os
 from pathlib import Path
 import re
 import signal
+import shutil
 import ssl
 import stat
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 
 import yaml
@@ -38,6 +40,17 @@ LATE = b"rust-phase-4"
 LIMIT_TAIL = b"0123456789abcdef"
 ORDINARY = b"ordinary-response\n"
 MAX_BODY = 65536
+HTTP_CONTEXT = {
+    "x-msconnector-envoy-context": "1",
+    "x-msconnector-envoy-source-address": "a=%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+    "x-msconnector-envoy-source-port": "p=%DOWNSTREAM_REMOTE_PORT%",
+    "x-msconnector-envoy-destination-address": "a=%DOWNSTREAM_LOCAL_ADDRESS_WITHOUT_PORT%",
+    "x-msconnector-envoy-destination-port": "p=%DOWNSTREAM_LOCAL_PORT%",
+    "x-msconnector-envoy-protocol": "protocol=%PROTOCOL%",
+    "x-msconnector-envoy-tls": "tls=%DOWNSTREAM_TLS_VERSION%",
+    "x-msconnector-envoy-original-length": "cl=%REQ(CONTENT-LENGTH)%",
+}
+ASSOCIATION_HEADERS = ("x-msconnector-composite-lease", "version", "lease", "terminal")
 RULES = '''SecRuleEngine On
 SecRequestBodyAccess On
 SecResponseBodyAccess On
@@ -47,6 +60,17 @@ SecRule ARGS:marker "@streq rust-phase-2" "id:992002,phase:2,deny,status:403"
 SecRule RESPONSE_HEADERS:X-Rust-Phase "@streq 3" "id:992003,phase:3,deny,status:403"
 SecRule RESPONSE_HEADERS:X-Rust-Phase "@streq redirect" "id:992005,phase:3,redirect:https://redirect.invalid/keep%2Fbytes,status:307"
 SecRule RESPONSE_BODY "@contains rust-phase-4" "id:992004,phase:4,deny,status:403"
+'''
+HTTP_TERMINAL_MESSAGES = {
+    500: b"Internal error\r\n", 501: b"Requested capability is not implemented\r\n",
+    502: b"Bad gateway\r\n", 503: b"Service unavailable\r\n", 504: b"Gateway timeout\r\n",
+}
+HTTP_TERMINAL_RULES = "\n".join(
+    f'SecRule REQUEST_HEADERS:X-Rust-Phase "@streq status-{status}" "id:{993000 + status},phase:1,deny,status:{status}"'
+    for status in HTTP_TERMINAL_MESSAGES
+) + '''
+SecRule ARGS:marker "@streq rust-status-503" "id:993603,phase:2,deny,status:503"
+SecRule REQUEST_HEADERS:X-Rust-Phase "@streq request-redirect" "id:993307,phase:1,redirect:https://redirect.invalid/keep%2Fbytes,status:307"
 '''
 
 
@@ -60,10 +84,16 @@ class FirstByteBarrier:
 def render_configuration(template: str, *, ports: dict, certificate: Path,
                          key: Path, version: str, request_mode: str,
                          access_log: Path | None = None,
-                         adapter: str = "ext_proc") -> str:
+                         adapter: str = "ext_proc", authz_transport: str = "grpc",
+                         authz_socket: Path | None = None) -> str:
     """Render the checked-in TLS template with explicit fixture-only overrides."""
     if request_mode not in {"streaming", "buffered"} or adapter not in {"ext_proc", "ext_authz"}:
         raise NativeLaneError("unsupported fixture request mode")
+    validate_transport(adapter, authz_transport)
+    if authz_transport == "http" and (authz_socket is None or not authz_socket.is_absolute() or
+                                     ".." in authz_socket.parts or
+                                     len(os.fsencode(authz_socket)) >= 108):
+        raise NativeLaneError("HTTP authorization requires an explicit short absolute private socket")
     replacements = {
         "@ENVOY_RELEASE@": version, "@DOWNSTREAM_PROTOCOL@": "http1",
         "@DOWNSTREAM_ALPN_PROTOCOL@": "http/1.1", "@DOWNSTREAM_CODEC_TYPE@": "HTTP1",
@@ -75,6 +105,8 @@ def render_configuration(template: str, *, ports: dict, certificate: Path,
         "@EXT_PROC_METADATA_NAMESPACE@": "envoy.filters.http.ext_authz",
         "@TLS_CERTIFICATE@": str(certificate), "@TLS_PRIVATE_KEY@": str(key),
     }
+    if authz_socket is not None:
+        replacements["@AUTHZ_HTTP_SOCKET@"] = str(authz_socket)
     for old, new in replacements.items():
         template = template.replace(old, new)
     if re.search(r"@[A-Z_]+@", template):
@@ -102,11 +134,16 @@ def render_configuration(template: str, *, ports: dict, certificate: Path,
                     mode.get("request_header_mode") != "SKIP" or \
                     mode["request_body_mode"] != "NONE" or \
                     mode.get("response_header_mode") != "SEND" or \
-                    namespaces != {"untyped": ["envoy.filters.http.ext_authz"]} or \
-                    mutation["mutations"]["request_mutations"] != [
-                        {"remove": "x-msconnector-composite-lease"}] or \
-                    authorization["grpc_service"] != processor["grpc_service"]:
+                    namespaces != {"untyped": ["envoy.filters.http.ext_authz"]}:
                 raise NativeLaneError("source composite authorization/observer contract differs")
+            if authz_transport == "grpc":
+                if mutation["mutations"]["request_mutations"] != [
+                        {"remove": "x-msconnector-composite-lease"}] or \
+                        authorization["grpc_service"] != processor["grpc_service"] or \
+                        "http_service" in authorization:
+                    raise NativeLaneError("source gRPC authorization contract differs")
+            else:
+                verify_http_contract(configuration, authorization, mutation, authz_socket)
             manager["codec_type"] = "HTTP1"
             listener["filter_chains"][0]["transport_socket"]["typed_config"][
                 "common_tls_context"]["alpn_protocols"] = ["http/1.1"]
@@ -138,6 +175,62 @@ def render_configuration(template: str, *, ports: dict, certificate: Path,
     except (KeyError, TypeError, ValueError) as error:
         raise NativeLaneError("unsupported source Envoy template shape") from error
     return yaml.safe_dump(configuration, sort_keys=False)
+
+
+def validate_transport(adapter: str, transport: str) -> None:
+    if transport not in {"grpc", "http"} or (transport == "http" and adapter != "ext_authz"):
+        raise NativeLaneError("HTTP authorization requires the composite ext_authz adapter")
+
+
+def verify_http_contract(configuration, authorization, mutation, socket_path):
+    """Keep the Parent's fixed context and metadata-only response boundary intact."""
+    service = authorization["http_service"]
+    never = {"patterns": [{"safe_regex": {"regex": "^$"}}]}
+    response = service["authorization_response"]
+    removals = [{"remove": "x-msconnector-composite-lease"}] + [
+        {"remove": name} for name in HTTP_CONTEXT]
+    if "grpc_service" in authorization or \
+            authorization.get("encode_raw_headers") is not True or \
+            authorization.get("status_on_error") != {"code": "ServiceUnavailable"} or \
+            authorization.get("allowed_headers") != {"patterns": [{"safe_regex": {"regex": ".*"}}]} or \
+            service["server_uri"] != {"uri": "http://msconnector-authorization",
+                                      "cluster": "msconnector_http_authorization", "timeout": "0.2s"} or \
+            service["authorization_request"]["headers_to_add"] != [
+                {"key": key, "value": value} for key, value in HTTP_CONTEXT.items()] or \
+            mutation["mutations"]["request_mutations"] != removals or \
+            any(response[key] != never for key in (
+                "allowed_upstream_headers", "allowed_upstream_headers_to_append",
+                "allowed_client_headers_on_success")) or \
+            response["allowed_client_headers"] != {"patterns": [
+                {"exact": "content-type"}, {"exact": "location"}]} or \
+            response["dynamic_metadata_from_headers"] != {"patterns": [
+                {"exact": name} for name in ("version", "lease", "terminal")]}:
+        raise NativeLaneError("source HTTP authorization context/header contract differs")
+    cluster, = [item for item in configuration["static_resources"]["clusters"]
+                if item["name"] == "msconnector_http_authorization"]
+    endpoint, = cluster["load_assignment"]["endpoints"]
+    address, = endpoint["lb_endpoints"]
+    if address["endpoint"]["address"] != {"pipe": {"path": str(socket_path)}} or \
+            cluster["connect_timeout"] != "0.2s":
+        raise NativeLaneError("HTTP authorization must retain the selected private Unix socket")
+
+
+def private_socket_evidence(path: Path) -> dict:
+    metadata, parent = path.lstat(), path.parent.lstat()
+    if not stat.S_ISSOCK(metadata.st_mode) or stat.S_IMODE(metadata.st_mode) != 0o600 or \
+            not stat.S_ISDIR(parent.st_mode) or stat.S_IMODE(parent.st_mode) != 0o700 or \
+            metadata.st_uid != os.geteuid() or metadata.st_gid != os.getegid() or \
+            parent.st_uid != os.geteuid() or path.parent.resolve(strict=True) != path.parent:
+        raise NativeLaneError("actual HTTP authorization socket is not private and owned")
+    return {"path": str(path), "socket_mode": "0600", "directory_mode": "0700",
+            "owner_uid": metadata.st_uid, "owner_gid": metadata.st_gid,
+            "device": metadata.st_dev, "inode": metadata.st_ino,
+            "tcp_fallback": False}
+
+
+def internal_headers_present(headers, *, response=False):
+    names = tuple(HTTP_CONTEXT) + (ASSOCIATION_HEADERS if response else ASSOCIATION_HEADERS[:1])
+    return any(headers.get(name) is not None for name in names)
 
 
 def verify_physical_observation(observed: dict, *, expected_body: bytes,
@@ -275,6 +368,9 @@ def verify_host_log(rows: list[dict], cases: list[dict], checks: list[dict],
         if case.get("host_buffer_reject") and \
                 (reported != 413 or details != "request_payload_too_large"):
             raise NativeLaneError("host body admission lacks its original local-reply cause")
+        if case.get("request_terminal") and case.get("native_http_status", 0) >= 500 and \
+                (reported != case["native_http_status"] or details != "ext_authz_denied"):
+            raise NativeLaneError("native terminal status was replaced by an authorization service error")
         observed[identity] = {**row, "grpc_error_code": code,
                               "client_visible_status": clients[identity]["status"]}
     if set(observed) != set(expected):
@@ -282,7 +378,7 @@ def verify_host_log(rows: list[dict], cases: list[dict], checks: list[dict],
     return {"transactions": len(observed), "observed": observed}
 
 
-def verify_composite_upstream(observations: list[dict], cases: list[dict]) -> dict:
+def verify_composite_upstream(observations: list[dict], cases: list[dict], *, private_http=False) -> dict:
     """Require P1/P2 admission before origin traffic and no internal HTTP lease."""
     expected = {case["transaction_id"]: case for case in cases}
     selected = [row for row in observations if row.get("transaction_id") in expected]
@@ -293,11 +389,15 @@ def verify_composite_upstream(observations: list[dict], cases: list[dict]) -> di
     for row in selected:
         case = expected[row["transaction_id"]]
         if row.get("internal_lease_header_present") is not False or \
+                (private_http and row.get("internal_context_header_present") is not False) or \
                 type(row.get("request_bytes")) is not int or \
                 row["request_bytes"] != case["expected_request_bytes"]:
             raise NativeLaneError("composite origin body or internal header boundary differs")
-    return {"requests": len(selected), "p1_p2_admission_verified": True,
-            "internal_lease_header_removed": True, "request_bytes_verified": True}
+    result = {"requests": len(selected), "p1_p2_admission_verified": True,
+              "internal_lease_header_removed": True, "request_bytes_verified": True}
+    if private_http:
+        result["internal_context_headers_removed"] = True
+    return result
 
 
 def _request_body(handler) -> bytes:
@@ -376,6 +476,7 @@ class Upstream(BaseHTTPRequestHandler):
             with state["lock"]:
                 state["completed"].append({"transaction_id": identity,
                                            "request_bytes": len(body),
+                                           "internal_context_header_present": internal_headers_present(self.headers),
                                            "internal_lease_header_present":
                                                self.headers.get("x-msconnector-composite-lease") is not None})
             barrier = state["barriers"].get(identity)
@@ -409,12 +510,15 @@ class Upstream(BaseHTTPRequestHandler):
 
 def request(port: int, context: ssl.SSLContext, identity: str, *,
             path="/allow", phase=None, body=None, head=False, split=False,
-            barrier: FirstByteBarrier | None = None, reserved_probe: bool = False) -> dict:
+            barrier: FirstByteBarrier | None = None, reserved_probe: bool = False,
+            context_probe: bool = False) -> dict:
     client = http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=3)
     headers = {"Host": "example.test", "x-request-id": identity,
                "x-msconnector-run-id": "untrusted-client-run"}
     if reserved_probe:
         headers["X-MsConnector-Composite-Lease"] = "fixture-client-metadata"
+    if context_probe:
+        headers.update({name: "fixture-client-context" for name in HTTP_CONTEXT})
     if phase:
         headers["X-Rust-Phase"] = phase
     if body is not None:
@@ -459,6 +563,7 @@ def request(port: int, context: ssl.SSLContext, identity: str, *,
                 "first_byte_before_eos": before,
                 "first_prefix_bytes": len(prefix),
                 "internal_lease_header_present": response.getheader("x-msconnector-composite-lease") is not None,
+                "internal_context_header_present": internal_headers_present(response.headers, response=True),
                 "framing_error": framing_error,
                 "message_framing_complete": not truncated}
     finally:
@@ -489,6 +594,8 @@ class Lane(NativeLane):
             raise NativeLaneError("unsupported native Envoy adapter")
         self.service_entry = getattr(args, "service_entry", "engvoyext_proc")
         self.service_package, self.service_binary = service_selection(self.adapter, self.service_entry)
+        self.authz_transport = getattr(args, "authz_transport", "grpc")
+        validate_transport(self.adapter, self.authz_transport)
         self.profile = AUTHZ_PROFILE if self.adapter == "ext_authz" else PROFILE
         prefix = "envoy-extauthz-native-" if self.adapter == "ext_authz" else "envoy-native-"
         super().__init__(args, profile=self.profile, prefix=prefix, stop_signal=signal.SIGTERM)
@@ -499,6 +606,7 @@ class Lane(NativeLane):
         self.scenarios = []
         self.receipt["scenarios"] = self.scenarios
         self.counter = 0
+        self.authz_sockets = []
 
     def bindings(self):
         super().bindings()
@@ -593,12 +701,17 @@ class Lane(NativeLane):
         if f"/{self.args.envoy_version}/" not in version:
             raise NativeLaneError("actual Envoy release differs")
         self.receipt["envoy_version"] = version.strip()
+        if self.authz_transport == "http":
+            temporary = Path(os.environ["TMP_ROOT"]).resolve(strict=True)
+            active.validate_output_root(self.context.connector, temporary)
+            self.worker_root = Path(tempfile.mkdtemp(prefix="evh-", dir=temporary))
         self.stage("host-context", [sys.executable, "-P", "-m",
                    "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
                    "--execution-context-only", "--profile", self.profile,
                    "--runtime-root", str(self.directory),
                    "--output-dir", str(self.directory / "preflight")])
-        template = "envoy-ext-authz-composite.yaml.in" if self.adapter == "ext_authz" else \
+        template = "envoy-http-ext-authz-composite.yaml.in" if self.authz_transport == "http" else \
+            "envoy-ext-authz-composite.yaml.in" if self.adapter == "ext_authz" else \
             "envoy-ext-proc-streaming.yaml.in"
         self.template = self.input(self.context.connector / "connectors/envoy/config" / template)
         tls = self.directory / "tls"
@@ -626,10 +739,12 @@ class Lane(NativeLane):
         self.receipt["profile_configuration"] = {
             "source_template": str(self.template), "downstream": "http1_tls",
             "adapter": self.adapter,
+            "authz_transport": self.authz_transport,
             "service_entry": self.service_entry,
             "service_package": self.service_package,
             "request_transport": "complete_host_buffer_33_bytes" if self.adapter == "ext_authz" else "ext_proc_body_mode",
             "upstream": "http1_tls", "rpc": "loopback_plaintext",
+            "authorization_endpoint": "private_uds" if self.authz_transport == "http" else "grpc_loopback",
             "fixture_overrides": ["ephemeral_loopback_ports", "private_fixture_tls",
                                   "preserve_external_request_id",
                                   "msconnector_receiving_namespace",
@@ -670,6 +785,20 @@ class Lane(NativeLane):
                 ("host-boundary-allow", {"body": b"a=" + b"b" * 31}),
                 ("host-boundary-reject", {"body": b"a=" + b"b" * 32,
                                           "status": 413, "host_buffer_reject": True})])
+        if self.authz_transport == "http":
+            terminals = [
+                (f"native-p1-status-{status}", {
+                    "phase": f"status-{status}", "status": status, "native_http_status": status,
+                    "rule_id": str(993000 + status), "request_terminal": True, "expected_body": body})
+                for status, body in HTTP_TERMINAL_MESSAGES.items()]
+            terminals += [
+                ("native-p2-status-503", {"body": b"marker=rust-status-503", "status": 503,
+                    "native_http_status": 503, "rule_id": "993603", "request_terminal": True,
+                    "expected_body": HTTP_TERMINAL_MESSAGES[503]}),
+                ("native-p1-redirect", {"phase": "request-redirect", "status": 307,
+                    "rule_id": "993307", "request_terminal": True, "redirect": True,
+                    "expected_body": b""})]
+            self.run_scenario("native-request-terminals", "off", "buffered", terminals)
         return 0
 
     def run_scenario(self, name, mode, request_mode, definitions, *, native_limit=False):
@@ -678,6 +807,8 @@ class Lane(NativeLane):
         rules, configuration = root / "rules.conf", root / "runtime.conf"
         events = root / "events.jsonl"
         extra = "\nSecResponseBodyLimit 8\nSecResponseBodyLimitAction Reject\n" if native_limit else ""
+        if self.authz_transport == "http":
+            extra += "\n" + HTTP_TERMINAL_RULES
         _private_file(rules, RULES + extra)
         _private_file(configuration,
                       f"enabled=on\nrules_file={rules}\ntransaction_id_header=x-request-id\n"
@@ -699,21 +830,24 @@ class Lane(NativeLane):
                 path=selection.get("path", "/late" if late else "/allow"),
                 phase=selection.get("phase"), body=selection.get("body"),
                 head=selection.get("head", False), split=selection.get("split", False),
-                barrier=barrier, reserved_probe=self.adapter == "ext_authz")
+                barrier=barrier, reserved_probe=self.adapter == "ext_authz",
+                context_probe=self.authz_transport == "http")
             status = selection.get("status", 200)
             expected_body = PREFIX + (LIMIT_TAIL if native_limit else LATE) if late else \
                 b"" if selection.get("head") else ORDINARY
             # The fixture does not prescribe libModSecurity's block-page bytes.
             # Status, native rule and cleanup remain strict independent checks.
             if status != 200:
-                expected_body = result["body"]
+                expected_body = selection.get("expected_body", result["body"])
             case = {"name": label, "transaction_id": identity,
                     "rule_id": selection.get("rule_id"), "late": late,
                     "requested_action": "redirect" if selection.get("redirect") else "deny",
-                    "native_http_status": 307 if selection.get("redirect") else 403,
+                    "native_http_status": selection.get("native_http_status", 307 if selection.get("redirect") else 403),
+                    "request_terminal": bool(selection.get("request_terminal")),
                     "host_buffer_reject": bool(selection.get("host_buffer_reject")),
                     "upstream_expected": not selection.get("host_buffer_reject") and
-                                         selection.get("rule_id") not in {"992001", "992002"},
+                                         selection.get("rule_id") not in {"992001", "992002"} and
+                                         not selection.get("request_terminal"),
                     "expected_request_bytes": len(selection.get("body") or b""),
                     "native_limit": bool(selection.get("native_limit"))}
             observed["cases"].append(case)
@@ -729,6 +863,9 @@ class Lane(NativeLane):
                      "expected": {"http_status": status,
                                   "truncated": bool(selection.get("truncated")),
                                   "first_byte_barrier": late}}
+            if "expected_body" in selection:
+                check["expected"].update(body_length=len(expected_body),
+                                         body_sha256=hashlib.sha256(expected_body).hexdigest())
             # Retain actual observations before assertions, including failures.
             # Receipts contain lengths/digests/flags, never response body bytes.
             self.receipt["checks"].append(check)
@@ -737,6 +874,8 @@ class Lane(NativeLane):
                 truncated=bool(selection.get("truncated")), late=late)
             if self.adapter == "ext_authz" and result["internal_lease_header_present"]:
                 raise NativeLaneError("internal response association leaked into client HTTP headers")
+            if self.authz_transport == "http" and result["internal_context_header_present"]:
+                raise NativeLaneError("private authorization context leaked into client HTTP headers")
             if selection.get("redirect") and \
                     result["location"] != "https://redirect.invalid/keep%2Fbytes":
                 raise NativeLaneError("native redirect lost its checked URL")
@@ -757,6 +896,12 @@ class Lane(NativeLane):
                            ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS="30000",
                            ENGVOYEXT_PROC_STREAM_MAX_LIFETIME_MS="300000",
                            MSCONNECTOR_ENVOY_NATIVE_RUN_ID=self.directory.name)
+        authz_socket = None
+        if self.authz_transport == "http":
+            authz_socket = self.worker_root / f"a{len(self.authz_sockets)}.sock"
+            self.authz_sockets.append(authz_socket)
+            environment.update(ENGVOYEXT_PROC_AUTHZ_TRANSPORT="http",
+                               ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET=str(authz_socket))
         self.service = self.launch(name + "-service", [str(self.binary)], environment)
         service_pid = self.service.pid
         match = self.await_file(self.service, self.directory / f"{name}-service.stderr",
@@ -767,12 +912,14 @@ class Lane(NativeLane):
             r"loaded ModSecurity v([0-9]+\.[0-9]+\.[0-9]+)(?:\s|$)", diagnostic)
         if native_version is None or native_version[1] != self.args.modsecurity_version:
             raise NativeLaneError("actual native version differs from the selected SDK")
+        socket_evidence = private_socket_evidence(authz_socket) if authz_socket is not None else None
         host_config = root / "envoy.yaml"
         _private_file(host_config, render_configuration(
             self.template.read_text(),
             ports={"service": service_port, "upstream": self.backend.server_port},
             certificate=self.certificate, key=self.key, version=self.args.envoy_version,
-            request_mode=request_mode, access_log=root / "host-access.jsonl", adapter=self.adapter))
+            request_mode=request_mode, access_log=root / "host-access.jsonl", adapter=self.adapter,
+            authz_transport=self.authz_transport, authz_socket=authz_socket))
         self.input(host_config)
         self.stage(name + "-configuration", [str(self.args.envoy_binary), "--mode",
                                             "validate", "-c", str(host_config)])
@@ -816,6 +963,8 @@ class Lane(NativeLane):
             "loaded_native_artifacts": _loaded_artifacts(service_pid, self.receipt["artifacts"]),
             "listener_port": port, "event_path": str(events),
             "host_access_path": str(root / "host-access.jsonl"), "cases": []}
+        if socket_evidence is not None:
+            observed["authorization_socket"] = socket_evidence
         self.scenarios.append(observed)
         return observed, port
 
@@ -838,12 +987,17 @@ class Lane(NativeLane):
             rows, self.directory.name, service_pid, observed["cases"], adapter=self.adapter)
         if self.adapter == "ext_authz":
             observed["upstream_evidence"] = verify_composite_upstream(
-                self.fixture["completed"], observed["cases"])
+                self.fixture["completed"], observed["cases"], private_http=self.authz_transport == "http")
         self.bindings()
         self.stop(self.process, name + "-host")
         self.process = None
         self.stop(self.service, name + "-service")
         self.service = None
+        if "authorization_socket" in observed:
+            path = Path(observed["authorization_socket"]["path"])
+            if path.exists() or path.is_symlink():
+                raise NativeLaneError("private HTTP authorization socket survived graceful shutdown")
+            observed["authorization_socket"]["removed_after_graceful_shutdown"] = True
         access = Path(observed["host_access_path"]).read_bytes()
         if len(access) > 256 * 1024:
             raise NativeLaneError("host access evidence exceeds its bound")
@@ -872,6 +1026,11 @@ class Lane(NativeLane):
         if hasattr(self, "key"):
             self.key.unlink(missing_ok=True)
             self.receipt["cleanup"]["private_tls_key_removed"] = not self.key.exists()
+        if any(path.exists() or path.is_symlink() for path in self.authz_sockets):
+            failures.append("authorization_socket_survived")
+        elif self.worker_root is not None:
+            shutil.rmtree(self.worker_root)
+            self.receipt["cleanup"]["worker_projection_removed"] = not self.worker_root.exists()
         if failures:
             raise NativeLaneError("fixture cleanup failed")
 
@@ -893,9 +1052,13 @@ class Lane(NativeLane):
             if host != scenario["host_evidence"]:
                 raise NativeLaneError("host cause evidence changed after child exit")
             if self.adapter == "ext_authz":
-                if verify_composite_upstream(self.fixture["completed"], scenario["cases"]) != \
+                if verify_composite_upstream(self.fixture["completed"], scenario["cases"],
+                                              private_http=self.authz_transport == "http") != \
                         scenario["upstream_evidence"]:
                     raise NativeLaneError("composite origin evidence changed after child exit")
+            if self.authz_transport == "http" and \
+                    scenario["authorization_socket"].get("removed_after_graceful_shutdown") is not True:
+                raise NativeLaneError("missing graceful HTTP socket removal evidence")
         self.receipt["scenarios"] = self.scenarios
         self.receipt["upstream_observations"] = self.fixture["completed"]
         self.receipt["upstream_errors"] = self.fixture["errors"]
@@ -912,6 +1075,8 @@ def argument_parser():
     parser.add_argument("--adapter", choices=("ext_proc", "ext_authz"), default="ext_proc")
     parser.add_argument("--service-entry", choices=("engvoyext_proc", "envoy-ext-authz"),
                         default="engvoyext_proc")
+    parser.add_argument("--authz-transport", choices=("grpc", "http"), default="grpc",
+                        help="explicit composite authorization transport; gRPC observer remains required")
     return parser
 
 
@@ -969,7 +1134,14 @@ def run_lane(args, *, lane_factory=None):
 
 
 def main(argv=None):
-    return run_lane(argument_parser().parse_args(argv))
+    parser = argument_parser()
+    args = parser.parse_args(argv)
+    try:
+        service_selection(args.adapter, args.service_entry)
+        validate_transport(args.adapter, args.authz_transport)
+    except NativeLaneError as error:
+        parser.error(str(error))
+    return run_lane(args)
 
 if __name__ == "__main__":
     raise SystemExit(main())

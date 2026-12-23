@@ -682,3 +682,57 @@ Live-Mappings, SDK, Quellen, Native-/Host-/Origin-/Client-Prüfungen und eigener
 Cleanup bleiben unverändert. Damit wird der kanonische Composite-Dienst samt
 Response-Observer gewählt; separates HTTP-Autorisieren oder experimentelle
 native Module werden dadurch nicht qualifiziert.
+
+## Ausdrückliche private HTTP-Autorisierung
+
+Beide Envoy-Runner akzeptieren zusätzlich `--authz-transport http` mit
+`--adapter ext_authz` und beiden genannten Programmeinstiegen. Standard bleibt
+`grpc`. Ungültige HTTP-/Direkt-Kombinationen scheitern vor Erstellung oder Build.
+Parent besitzt den separaten HTTP-Dienst und sein Template; dieser Framework-Pfad
+wählt und prüft diese Implementierung mit dem verpflichtenden gRPC-Response-Observer.
+
+```sh
+rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native \
+  "$PYTHON" -P -m connector_native_tests.envoy_native \
+  --adapter ext_authz --service-entry envoy-ext-authz --authz-transport http \
+  --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version 1.40.2 --modsecurity-version 3.0.19
+```
+
+Der Operator muss ein kurzes kanonisches externes `TMP_ROOT` angeben. Der Runner
+erstellt darin einen privaten 0700-Ordner, weil normale Belegpfade die Linux-
+Unix-Socket-Pfadgrenze überschreiten können. Der echte Dienst erstellt einen
+0600-Socket und authentifiziert dieselbe Kernel-UID/GID; Identität, Modus, Inode
+und Fehlen nach geordnetem Dienst-Shutdown werden erfasst. Der Runner entfernt
+seinen Ordner erst nach Prüfung der Socket-Entfernung. Es wird kein TCP-Fallback
+gewählt. Das prüft die HTTP-Verbindung; der Loopback-RPC des Response-Observers
+braucht weiterhin eine eigene geschützte Installation.
+
+Der Renderer weist veränderte feste Kontext-Formatter, fehlendes Entfernen von
+Client-Headern, partielle Host-Bodies, falschen Zuordnungsnamensraum, doppelte
+Request-Phasen-Ownership, weiterreichende Metadaten-Matcher, geänderte RPC-Fristen
+oder einen TCP-Autorisierungsendpunkt zurück. Harmlose Client-Kontextheader-
+Kollisionen dürfen weder hostgewählte Metadaten beeinflussen noch den Origin
+erreichen. Client-/Origin-Belege speichern nur Vorhandenseinsflags; interne
+Zuordnungswerte werden nie in den Bericht kopiert. Quellen, echte Programme/SDK/
+Live-Mappings, Hostursachen, ursprüngliche Ereignishashes und bisherige physische
+Client-/First-Byte-/Cleanup-Assertions bleiben verpflichtend.
+
+Der HTTP-Smoke nutzt sieben Konfigurationen und 24 HTTP-Fälle mit 23 nativen
+Transaktionen und 84 ursprünglichen Ereignissen. Die zusätzliche Host-Body-
+Ablehnung erhält keine erfundene native Transaktion. Er ergänzt native terminale
+Request-Fälle: P1-Status 500–504,
+P2-Status 503 und P1-Redirect 307. Er prüft exakte native Blockierungs-Bodybytes,
+ursprüngliche Regel/Status/Phase/Cleanup, ausbleibenden Originverkehr und die
+Hostursache ext_authz_denied, statt einen Dienstfehler mit gleichem sichtbarem
+Status zu akzeptieren. Das sind zusätzliche kontrollierte Fixtures; die
+ursprünglichen YAML-Fälle werden nicht umgeschrieben.
+
+Derselbe Parameter gilt für `connector_native_tests.envoy_catalog` mit
+ausdrücklicher `--case`-Auswahl. Vorhandene Regeln, IDs, ursprüngliche Requests und
+Erwartungen, Body-/Audit-Assertions und Vorher-/Nachher-Hashes bleiben gleich.
+HTTP ergänzt reservierte Kontext-Kollisionsprüfungen und wiederholt die private
+Headerprüfung nach Prozessende. Standardinventar und Auswahlgrenze ändern sich
+nicht. Weitere Katalogfälle, vollständige Protokoll-/Konfigurations-/Versions-/
+Fehler-/Lastmatrizen, dynamische Module, Worker/Multicore und harte native Hänger
+bleiben offen.

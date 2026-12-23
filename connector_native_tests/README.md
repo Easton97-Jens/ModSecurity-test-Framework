@@ -639,3 +639,53 @@ The receipt records the selected package and binary; build, ELF/live mappings,
 SDK, source, native/host/origin/client checks and owned cleanup remain unchanged.
 This selects the canonical composite service, including its response observer;
 it does not qualify separate HTTP authorization or experimental native modules.
+
+## Explicit private HTTP authorization
+
+Both Envoy runners additionally accept `--authz-transport http` with
+`--adapter ext_authz`, using either service entry above. The default remains
+`grpc`. Invalid HTTP/direct combinations fail before allocation or build.
+Parent owns the separate HTTP service/template; this Framework path selects
+and verifies that implementation with the mandatory gRPC response observer.
+
+```sh
+rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native \
+  "$PYTHON" -P -m connector_native_tests.envoy_native \
+  --adapter ext_authz --service-entry envoy-ext-authz --authz-transport http \
+  --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version 1.40.2 --modsecurity-version 3.0.19
+```
+
+The operator must supply a short, canonical external `TMP_ROOT`. The runner
+allocates a private 0700 directory there because ordinary evidence paths may
+exceed the Linux Unix-socket path bound. The actual service creates a 0600
+socket and authenticates the same kernel UID/GID; its identity/mode/inode and
+absence after graceful service shutdown are recorded. The runner removes its
+directory only after checking socket removal. No TCP fallback is selected.
+This verifies the HTTP link; the response observer's loopback RPC still needs
+its own protected deployment.
+
+The renderer refuses changed fixed context formatters, missing client-header
+removal, partial host bodies, wrong association namespace, extra request-phase
+ownership, metadata leakage matchers, RPC deadlines or a TCP authorization
+endpoint. Benign client context-header collisions must not affect host-selected
+metadata or reach the origin. Client/origin receipts record only presence flags;
+internal association values are never copied to the report. Source, actual
+executables/SDK/live mappings, host causes, original event hashes and all prior
+physical client/first-byte/cleanup assertions remain mandatory.
+
+The HTTP smoke uses seven configurations and 24 HTTP cases, with 23 native
+transactions and 84 original events. Its extra host body rejection has no
+invented native transaction. It adds native request terminal cases: P1 statuses 500–504,
+P2 status 503 and P1 redirect 307. It checks exact native denial body bytes,
+original rule/status/phase/cleanup, no origin traffic and ext_authz_denied host
+cause rather than accepting a service error with the same visible status.
+These are additional controlled fixtures, not rewritten original YAML cases.
+
+The same flag works with `connector_native_tests.envoy_catalog` and its explicit
+`--case` selection. Existing rules, IDs, original requests and expectations,
+body/audit assertions and before/after hashes stay unchanged. The HTTP variant
+adds reserved-context collision probes and repeats the private-header check
+after child exit. The default inventory and selection cap do not change.
+Remaining catalogue cases, complete protocol/configuration/version/error/load
+matrices, dynamic modules, workers/multicore and hard native hangs remain open.

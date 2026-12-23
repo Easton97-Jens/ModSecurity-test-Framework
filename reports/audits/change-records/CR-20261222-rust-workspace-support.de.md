@@ -799,3 +799,69 @@ ausgewählten SDK-Loadern, warnungsfreier Doku/Clippy und Backend-Ablehnungen.
 Parent-Pins/MRTS/Standardinventar bleiben unverändert. Der Selektor qualifiziert
 weder separates HTTP-Autorisieren, experimentelle dynamische Module, Worker/
 Multicore noch die Gesamtmigration.
+
+### Private HTTP-Envoy-Auswahl und Belege, 2026-12-23
+
+Der externe Parent besitzt HTTP-Dienst/Template und native Lebensdauer. Dieses
+Framework ergänzt ausdrückliches grpc/http in beiden nativen/Katalog-Runnern,
+akzeptiert HTTP nur für ext_authz und erhält beide öffentlichen Programmeinstiege
+mit bisherigem gRPC-Standard. Unzulässige Kombinationen scheitern vor Erstellung/
+Build. Der Renderer erhält vollständigen33-Byte-Puffer, Request-SKIP/NONE-Observer,
+festen Operatorkontext, exakte reine Metadaten-Response-Matcher, RPC-Fristen und
+privaten Unix-Endpunkt. Kurze eigene Socket-Ordner liegen unter ausdrücklich
+externem TMP_ROOT; tatsächliche0600/0700-Identität und geordnete Entfernung
+müssen vor Ordnercleanup bestehen. Client-/Origin-Headervorhandensein, ursprüngliche
+Bodybytes, P1/P2-Zulassung und Nachprozessbelege werden ohne rohe Tokens geprüft.
+
+HTTP-Smoke ergänzt sieben terminale Request-Prüfungen zu bisherigen17 Fällen:
+nativesP1-500–504, P2-503 und P1-307 mit exakten Bodies, ursprünglicher nativer
+Regel/Status/Phase/Einmal-Cleanup, Hostursache ext_authz_denied und ohne Originzulassung.
+EchteHTTP1248/1249 Standalone und1253/1254 bisheriger Einstieg bestehen auf
+beiden tatsächlichen Compilern je24 HTTP/23 native TX/84 Events. Erstes
+unabhängiges1231 prüft54/52/202 über vier begrenzte Host-/Originalfallläufe;
+erste Quellen/Artefakte bleiben getrennt erhalten. Erweiterte Quelle bindet
+externes ParentRust150dd6f7bb603bb86226a0af701cc137bbfdfe4b9fa6e6ccfcb37edbd5c744f8
+und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5.
+
+Vorhandene zehn YAML-Definitionen/IDs/Regeln/Requests/Erwartungen/Audit-Assertions
+bleiben gleich. MSRV1251 besteht10/10/32; Stable1250 bleibt FAIL mit Client503
+statt403 trotz ursprünglichem nativem403/normalem Cleanup. Unveränderte isolierte
+Wiederholung nach externen großen Builds bleibt nötig. Frühere1224/1225 behalten
+ihren Nachprozess-Belegmodusfehler; korrigierter abgeleiteter Aufruf und echter
+Nachprozess-Originbeleg-Mutationstest bestehen1226. Fokus1242 besteht49 Tests
+(32 Runner/Belege/Konfiguration,17 Katalog). Generator1252 behält9378 Definitionen/
+738 Quellen; Standards bleiben80 Selektoren/100 Fälle. Diese Archivzahlen belegen
+weder neue WAF-Ausführungen noch vollständige Katalogwiederverwendung.
+
+Externer Parent-Gesamtlauf1246/1247 wurde wegen gemeinsam gewählter Cargo-Ausgaben
+des Launchers abgebrochen; keine Gesamtqualifikation folgt. Korrigiertes1257/1258
+nutzt getrennte Compiler-Ausgabe-/Cargo-/Mock-/Temp-Wurzeln. Dessen letzte kleine
+HTTP-Ownership-Änderung verlangt ebenfalls frische Host-Quellqualifikation.
+Framework-Gesamtlint/Dokumentation/Archivchecks, getrennte Lieferung, Ausführung
+des veröffentlichten Paars und neue Head-CI bleiben ausstehend. Parent-Pins/MRTS/
+Referenzen bleiben unverändert. Volle HTTP-/Protokoll-/Konfigurations-/Versions-/
+Fehler-/Last-/Worker-/Mehrkern-/Hard-Hang- und ursprüngliche Gesamtmigrationsabnahme
+bleiben erforderlich; keine vollständige Profilfreigabe erfolgt.
+
+Finaler Hilfsquellprüfer1282 besteht20 Läufe/294 HTTP/286 native TX/
+1060 Originalereignisse. Beide tatsächlichen Compiler und fünf Einstiegs-/
+Transportvarianten erhalten ursprüngliche Native-/Quell-/Artefakt-/Input-/SDK-/
+Live-Mapping-/Client-/Host-/Origin-/Audit-/Cleanup-Prüfungen. Zehn unveränderte
+YAML-Definitionen laufen100-mal über die Varianten; keine Archivkatalog- oder
+Gesamtprofilfreigabe folgt. Früheres1250 bleibt FAIL; finales isoliertes
+Stable1264 und alle übrigen Katalogvarianten bestehen mit unveränderten
+Assertions/RPC-Fristen. Finales externes ParentRust280517549d347062094456b1691f2e28909cac27321b1a19ac01a399ba72f6a0
+und Frameworkc8907df934ff44ff5627547c334ea309412cad9a765326179448ada99387f1b5
+binden den vollständigen erhaltenen Quellsnapshot. Externer Parent-Gesamtlauf
+1257/1258 besteht je787,0 übersprungen, sieben Loader/alle Targets/strenge Docs/
+Clippy/fmt/Backendkontrollen. Framework-Dokumentation1259 und Generatorcheck1261
+bestehen; Scope-Lieferprüfung umfasst9 Framework-Dateien bei unveränderten
+Standards und ohne geschützte Pointer-/MRTS-Änderung.
+
+Kanonisches lokales vollständiges make lint bleibt durch automatische Freigabe
+seines OUTPUT_ROOT-Quellbesitzer-Berichtsleseselektors BLOCKIERT. Der abgelehnte
+Aufruf lief nicht und wird nicht indirekt wiederholt; kein Gate oder Quellvertrag
+wird gelockert. Sicherer Gesamtlauf1283 mit externer Ausgabe führt verfügbare
+unveränderte Checks getrennt aus und ist kein vollständiges PASS, wenn der
+kanonische Leser jene Wurzel ablehnt. Neue Head-CI/Veröffentlichung/Ausführung
+des veröffentlichten Paars bleiben getrennt zu verifizierende Schritte.

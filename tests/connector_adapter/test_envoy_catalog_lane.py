@@ -149,6 +149,46 @@ class CatalogCaseTests(unittest.TestCase):
         self.assertIn("ON_DEMAND_TESTS=1", output.getvalue())
         run.assert_not_called()
 
+    def test_cli_rejects_http_for_the_request_processor_before_lane_or_build(self):
+        output = io.StringIO()
+        with patch.dict("os.environ", {"ON_DEMAND_TESTS": "1"}), \
+                patch.object(envoy_catalog.envoy_native, "run_lane") as run, \
+                redirect_stderr(output), self.assertRaises(SystemExit) as error:
+            envoy_catalog.main(self.cli_arguments(FRAMEWORK / HEADER) + ["--authz-transport", "http"])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("requires the composite ext_authz adapter", output.getvalue())
+        run.assert_not_called()
+
+    def test_post_exit_http_origin_recheck_preserves_private_context_boundary(self):
+        selected = self.selected(PASS)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            body = b"TEST-OK-IF-YOU-SEE-THIS"
+            (root / "response.body").write_bytes(body)
+            (root / "events.jsonl").write_text("")
+            native_case = selected.native_case("envoy-fixture-1")
+            row = {"transaction_id": "envoy-fixture-1",
+                   "request_bytes": len(core.request_body_bytes(selected.document)),
+                   "internal_lease_header_present": False, "internal_context_header_present": False}
+            lane = object.__new__(envoy_catalog.Lane)
+            lane.authz_transport = "http"
+            lane.selected = [selected]
+            lane.fixture = {"completed": [row], "errors": []}
+            lane.receipt = {"checks": [{"name": selected.case_id, "catalogue": selected.binding(),
+                "status": "PASS", "errors": [], "observed": {
+                    "status": 200, "body_length": len(body),
+                    "body_sha256": hashlib.sha256(body).hexdigest()}}]}
+            lane.scenarios = [{"event_path": str(root / "events.jsonl"), "cases": [native_case],
+                "upstream_evidence": envoy_catalog.envoy_native.verify_composite_upstream(
+                    [row], [native_case], private_http=True)}]
+            # Isolate the catalogue's post-exit layer; the native parent layer
+            # separately verifies artifacts, event hashes, host causes and cleanup.
+            with patch.object(envoy_catalog.envoy_native.Lane, "verify_final"):
+                lane.verify_final()
+                row["internal_context_header_present"] = True
+                with self.assertRaises(NativeLaneError):
+                    lane.verify_final()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9368,
+  "on_demand_definition_count": 9378,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14192,10 +14192,12 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_symlink_case_is_not_followed",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_body_substitution_cannot_reuse_a_passing_contains_check",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_reports_unsupported_expectation_before_lane_or_build",
-        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_requires_explicit_on_demand_before_lane_or_build"
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_requires_explicit_on_demand_before_lane_or_build",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_rejects_http_for_the_request_processor_before_lane_or_build",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_http_origin_recheck_preserves_private_context_boundary"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_catalog_lane.py",
-      "source_sha256": "6d6405e32a8101dcf3967ce00c00d9357c07b112c4f1c5c8b0131fbfded2e251"
+      "source_sha256": "0891be2d03dc4fcccf5773319d6353d331a1279a6ff97694d7514c5f494327d4"
     },
     {
       "contains_selected_definitions": [],
@@ -14207,6 +14209,12 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeConfigurationTests.test_observer_stays_response_only_for_both_runtime_request_modes",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeConfigurationTests.test_partial_body_wrong_namespace_and_missing_header_removal_are_refused",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeOriginTests.test_original_request_decisions_gate_origin_and_keep_complete_body_bytes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeOriginTests.test_http_origin_requires_explicit_private_context_removal_evidence",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHttpConfigurationTests.test_private_http_does_not_change_the_response_only_observer",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHttpConfigurationTests.test_context_metadata_forwarding_and_tcp_fallback_changes_are_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHttpConfigurationTests.test_missing_relative_and_overlong_socket_paths_are_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHttpConfigurationTests.test_actual_socket_evidence_rejects_regular_files_and_public_permissions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHttpConfigurationTests.test_fixed_context_and_association_headers_are_observed_without_retaining_values",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_actual_prefix_can_support_safe_completion_or_strict_truncation",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_late_action_requires_the_client_barrier_even_with_expected_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_local_reply_or_missing_transport_error_cannot_be_promoted_to_an_abort",
@@ -14220,14 +14228,16 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_rpc_events_cannot_invent_the_clients_physical_abort",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_redirect_is_distinct_from_deny_in_native_rule_evidence",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_native_limit_retains_its_typed_event_and_error_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_native_server_error_is_not_an_authorization_transport_error",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_strict_host_error_is_distinct_from_a_timeout_and_visible_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_host_records_require_the_original_case_and_native_reject_code",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_http_selection_is_explicit_and_requires_composite_before_allocation",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_existing_entry_keeps_both_original_adapter_defaults",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_standalone_entry_selects_only_the_canonical_composite",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_unregistered_package_or_adapter_cannot_be_selected"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_native_lane.py",
-      "source_sha256": "31e4035dd4efd94f17693abacd082c614004423d0920f7eca5fa46c3209d9e76"
+      "source_sha256": "b20945219752b42e9aa03d476e2794a491b81128e30519b0e552eb31e7a724b7"
     },
     {
       "contains_selected_definitions": [],
