@@ -1041,6 +1041,13 @@ static void *register_companion_request(void *opaque) {
     return NULL;
 }
 
+/* A caller of a different connector or host learns nothing about the entry in
+ * the corrected product. The older one answered CORRELATION_MISMATCH. */
+static int foreign_correlation_is_refused(int result) {
+    return result == MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING ||
+        result == MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH;
+}
+
 static void test_correlation_registry(void) {
     msconnector_transaction_correlation_registry registry;
     msconnector_transaction_contract first = make_contract_on_host(
@@ -1060,9 +1067,10 @@ static void test_correlation_registry(void) {
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_register_request(&registry, &first, 200U, 50U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "traefik",
-        "forwardAuth@127.0.0.1:9192", 201U, &claimed) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH);
+    CHECK(foreign_correlation_is_refused(
+        msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "traefik",
+            "forwardAuth@127.0.0.1:9192", 201U, &claimed)));
+    CHECK(claimed.transaction_id[0] == '\0');
     CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "envoy",
         "ext_authz@127.0.0.1:9191", 202U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
@@ -1080,8 +1088,8 @@ static void test_correlation_registry(void) {
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     wrong = claimed;
     memcpy(wrong.host_id, "wrong-host", sizeof("wrong-host"));
-    CHECK(msconnector_transaction_correlation_release(&registry, &wrong, 209U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH);
+    CHECK(foreign_correlation_is_refused(
+        msconnector_transaction_correlation_release(&registry, &wrong, 209U)));
     CHECK(msconnector_transaction_contract_cancel(&claimed, 0, 210U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_release(&registry, &claimed, 211U) ==

@@ -163,16 +163,33 @@ expected_intervention_details = r"""static int capture_intervention_details(
 def normalized_c(source):
     return re.sub(r'\s+', ' ', source).strip()
 
-rule_id_capture_path_is_checked = (
-    normalized_c(intervention_capture) == normalized_c(expected_intervention_capture)
-    and normalized_c(intervention_details) == normalized_c(expected_intervention_details)
-)
 
-rule_id_decoder_is_bounded = (
-    re.sub(r'\s+', ' ', rule_id_decoder).strip()
-    == re.sub(r'\s+', ' ', expected_rule_id_decoder).strip()
-    and rule_id_capture_path_is_checked
-)
+def with_transaction(source):
+    """Return the corrected form of one reviewed rule-ID function.
+
+    It passes the native transaction, so the Common helper can ask the engine
+    about an ambiguous record. Nothing else in the function may differ.
+    """
+    for old, new in (
+        ('capture_log_rule_id(haproxy_modsecurity_decision *decision,',
+         'capture_log_rule_id(const Transaction *transaction, haproxy_modsecurity_decision *decision,'),
+        ('capture_intervention_details( const ModSecurityIntervention',
+         'capture_intervention_details( const Transaction *transaction, const ModSecurityIntervention'),
+        ('capture_intervention_details(&intervention,', 'capture_intervention_details(transaction, &intervention,'),
+        ('capture_log_rule_id(decision,', 'capture_log_rule_id(transaction, decision,'),
+        ('msconnector_rule_id_extract_from_message(', 'msconnector_rule_id_extract_for_transaction(transaction, '),
+    ):
+        source = source.replace(old, new)
+    return source
+
+
+rule_id_path = [normalized_c(source) for source in (
+    rule_id_decoder, intervention_capture, intervention_details)]
+expected_rule_id_path = [normalized_c(source) for source in (
+    expected_rule_id_decoder, expected_intervention_capture, expected_intervention_details)]
+# The whole path uses one form: the older text parser or the corrected helper.
+rule_id_decoder_is_bounded = rule_id_path in (
+    expected_rule_id_path, [with_transaction(source) for source in expected_rule_id_path])
 spop_checked = mask_c_comments(spop_runtime)
 
 
@@ -357,7 +374,7 @@ check(response_validation in response_mapper and common_response_validation in r
       'response mapper evaluates Common validation returns and cleans failures')
 check('return 1;' in mapper, 'request/response mappers return 1 on success')
 check('msconnector_headers_find_first' in text, 'HAProxy uses Common header lookup helpers')
-check('msconnector_event_write_jsonl_line' in text or 'msconnector_rule_id_extract_from_message' in text or 'msconnector_json_escape' in text or 'msconnector_sanitize_log_message' in text, 'HAProxy uses Common event/rule/json/log primitives or documents gap')
+check('msconnector_event_write_jsonl_line' in text or 'msconnector_rule_id_extract_' in text or 'msconnector_json_escape' in text or 'msconnector_sanitize_log_message' in text, 'HAProxy uses Common event/rule/json/log primitives or documents gap')
 check('char common_rule_id[64] = {0};' in rule_id_decoder,
       'rule-id buffer is initialized before extraction')
 check(rule_id_decoder_is_bounded, 'rule-id extraction only uses positive results')

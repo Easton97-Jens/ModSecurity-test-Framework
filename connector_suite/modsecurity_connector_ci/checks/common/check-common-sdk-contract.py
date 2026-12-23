@@ -82,7 +82,6 @@ for required_header in (
     "response_helpers.h",
     "rule_merge.h",
     "rule_error.h",
-    "rule_event.h",
     "test_result_json.h",
     "connector_manifest.h",
     "runtime_report.h",
@@ -427,7 +426,6 @@ if '{200, "OK", "Request succeeded", MSCONNECTOR_HTTP_STATUS_CLASS_SUCCESS, 0}' 
 # Review hardening checks for PR 27 common SDK correctness.
 decision_action_source = (source_path('common/src/decision_action.c', root=ROOT)).read_text(encoding="utf-8")
 adapter_contract_source = (source_path('common/src/adapter_contract.c', root=ROOT)).read_text(encoding="utf-8")
-rule_event_source = (source_path('common/src/rule_event.c', root=ROOT)).read_text(encoding="utf-8")
 transaction_header = (source_path('common/include/msconnector/transaction.h', root=ROOT)).read_text(encoding="utf-8")
 decision_header = (source_path('common/include/msconnector/decision.h', root=ROOT)).read_text(encoding="utf-8")
 harness_source = (source_path('ci/runtime/common/common-harness.sh', root=ROOT)).read_text(encoding="utf-8")
@@ -517,15 +515,24 @@ if '".."' not in harness_source or '../*' not in harness_source or '*/..' not in
     fail("common-harness must reject terminal parent-directory artifact segments")
 if "validate_phase_callbacks" not in adapter_contract_source or "MSCONNECTOR_CAPABILITY_REQUEST_HEADERS" not in adapter_contract_source or "process_response_body" not in adapter_contract_source:
     fail("adapter contract must compare advertised phase capabilities with callbacks")
-if "static char" in rule_event_source or "rule_event_reason" in rule_event_source:
-    fail("rule_event must not use static mutable reason storage")
-if "msconnector_rule_load_event_ex" not in rule_event_source or "reason_buffer" not in rule_event_source:
-    fail("rule_event must require caller-owned reason storage")
-rule_event_header = (source_path('common/include/msconnector/rule_event.h', root=ROOT)).read_text(encoding="utf-8")
-if "msconnector_rule_load_event(const msconnector_rule_load_stats *stats, const msconnector_event *event" not in rule_event_header:
-    fail("legacy rule_load_event wrapper must take a const event pointer")
-if "msconnector_rule_load_event(const msconnector_rule_load_stats *stats, const msconnector_event *event" not in rule_event_source:
-    fail("legacy rule_load_event implementation must take a const event pointer")
+# No connector uses the rule_event module. It stays checked until the connector
+# drops its header and source together.
+rule_event_paths = [source_path(name, root=ROOT) for name in (
+    'common/include/msconnector/rule_event.h', 'common/src/rule_event.c')]
+if any(path.is_file() for path in rule_event_paths):
+    if not all(path.is_file() for path in rule_event_paths):
+        fail("rule_event header and source must be kept or removed together")
+    rule_event_header, rule_event_source = (
+        path.read_text(encoding="utf-8") for path in rule_event_paths)
+    if "static char" in rule_event_source or "rule_event_reason" in rule_event_source:
+        fail("rule_event must not use static mutable reason storage")
+    if "msconnector_rule_load_event_ex" not in rule_event_source or "reason_buffer" not in rule_event_source:
+        fail("rule_event must require caller-owned reason storage")
+    const_event_wrapper = "msconnector_rule_load_event(const msconnector_rule_load_stats *stats, const msconnector_event *event"
+    if const_event_wrapper not in rule_event_header:
+        fail("legacy rule_load_event wrapper must take a const event pointer")
+    if const_event_wrapper not in rule_event_source:
+        fail("legacy rule_load_event implementation must take a const event pointer")
 if '#include "msconnector/decision.h"' not in transaction_header:
     fail("transaction.h must preserve compatibility with msconnector_decision declarations")
 if transaction_header.find('#include "msconnector/decision.h"') > transaction_header.find("#ifdef __cplusplus"):

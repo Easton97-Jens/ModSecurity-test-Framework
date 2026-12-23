@@ -80,7 +80,13 @@ cat > "$SMOKE_C" <<'EOF'
 #include "msconnector/request_helpers.h"
 #include "msconnector/response_helpers.h"
 #include "msconnector/rule_error.h"
+/* The unused rule_event module is checked until the connector drops it. */
+#if __has_include("msconnector/rule_event.h")
 #include "msconnector/rule_event.h"
+#define CHECK_RULE_EVENT 1
+#else
+#define CHECK_RULE_EVENT 0
+#endif
 #include "msconnector/rule_id.h"
 #include "msconnector/rule_merge.h"
 #include "msconnector/runtime_report.h"
@@ -1692,7 +1698,6 @@ int main(void) {
     {
         msconnector_rule_collection parent_rules, child_rules, merged_rules;
         msconnector_error rule_error;
-        msconnector_event rule_event;
         msconnector_test_result json_result;
         char json[1024];
         int truncated = 0;
@@ -1729,11 +1734,18 @@ int main(void) {
         assert(!msconnector_rule_collection_merge(&merged_rules, &parent_rules, &child_rules));
         msconnector_rule_error_set_parse_failed(&rule_error, "rules.conf");
         assert(rule_error.code == MSCONNECTOR_ERROR_RULE_PARSE_FAILED);
-        assert(msconnector_rule_error_event(&rule_error, &rule_event, "common", "tx-rule"));
-        assert(msconnector_event_write_json(&rule_event, json, sizeof(json)));
+#if CHECK_RULE_EVENT
+        {
+            msconnector_event error_event;
+            assert(msconnector_rule_error_event(&rule_error, &error_event, "common", "tx-rule"));
+            assert(msconnector_event_write_json(&error_event, json, sizeof(json)));
+        }
+#endif
         msconnector_rule_error_clear(&rule_error);
         assert(rule_error.code == MSCONNECTOR_ERROR_NONE);
+#if CHECK_RULE_EVENT
         {
+            msconnector_event rule_event;
             msconnector_event first_event;
             msconnector_event second_event;
             char first_reason[64];
@@ -1747,8 +1759,9 @@ int main(void) {
             assert(!msconnector_rule_load_event_ex(&rule_stats, &rule_event, "common", "tx-rule", first_reason, 8));
             assert(!msconnector_rule_load_event(&rule_stats, &rule_event, "common", "tx-rule"));
             assert(msconnector_event_write_json(&first_event, json, sizeof(json)));
+            assert(strstr(json, "request_body") == 0);
         }
-        assert(strstr(json, "request_body") == 0);
+#endif
         msconnector_test_result_init(&json_result);
         json_result.connector = "common"; json_result.case_name = "json"; json_result.status = MSCONNECTOR_STATUS_OK; json_result.expected_http_status = 200; json_result.actual_http_status = 200; json_result.reason = "escaped \"reason\"";
         assert(msconnector_test_result_write_json(&json_result, json, sizeof(json), &truncated));

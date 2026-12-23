@@ -239,7 +239,10 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             self.module, "ngx_http_modsecurity_extract_intervention_rule_id"
         )
         self.assertIn("if (intervention->log != NULL)", extract_helper)
-        self.assertIn("msconnector_rule_id_extract_from_message(intervention->log,", extract_helper)
+        # The corrected helper also passes the native transaction.
+        self.assertRegex(extract_helper,
+            r"msconnector_rule_id_extract_(?:from_message\(|"
+            r"for_transaction\(\s*ctx->modsec_transaction, )intervention->log,")
         self.assertIn("sizeof(ctx->last_intervention_rule_id)", extract_helper)
         self.assertNotIn("phase4_log_file", extract_helper)
         self.assertNotIn(

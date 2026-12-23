@@ -469,11 +469,15 @@ class ApacheEventSinkFailureTests(unittest.TestCase):
         self.assertEqual(result["bytes"], b"")
         self.assertEqual(result["finish"], 0)
 
-    def test_oversized_serialization_never_opens_sink(self):
+    def test_oversized_uri_is_shortened_and_marked_in_the_event(self):
         result = self.run_case(mode=2)
-        self.assertEqual(result["first"], result["size"])
-        self.assertEqual(result["opens"], 0)
-        self.assertEqual(result["cause"], "event_limit")
+        self.assertEqual(result["first"], 0)
+        self.assertEqual((result["opens"], result["writes"], result["closes"]), (1, 1, 1))
+        self.assertEqual(len(result["bytes"].splitlines()), 1)
+        event = json.loads(result["bytes"])
+        self.assertIs(event["truncated"], True)
+        self.assertRegex(event["uri"], r"\Ax+\Z")
+        self.assertLess(len(event["uri"]), 256)
 
     def test_missing_parent_and_directory_and_invalid_target_fail_open(self):
         for target in (self.directory / "missing-parent" / "event.jsonl", self.directory,
@@ -600,7 +604,10 @@ class ApacheEventSinkFailureTests(unittest.TestCase):
                 self.assertEqual(result["location"], 1)
                 self.assertEqual(result["aborted"], 0)
                 self.assertEqual(result["result"], 0)
-                self.assertEqual(result["opens"], 0 if fault == 5 else 1)
+                self.assertEqual(result["opens"], 1)
+                if fault == 5:
+                    # An oversized URI no longer drops the event.
+                    self.assertIs(json.loads(result["bytes"])["truncated"], True)
 
     def test_disruptive_append_rule_cannot_survive_until_safe_eos(self):
         result = self.run_case(mode=15, committed=1, phase4_mode=1)

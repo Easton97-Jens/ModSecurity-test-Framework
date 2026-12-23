@@ -1616,6 +1616,7 @@ SECURITY_CRITICAL_MACRO_SYMBOLS = frozenset((
     'MSCONNECTOR_PHASE4_MODE_OFF',
     'ngx_http_modsecurity_discard_replaced_response_body',
     'msconnector_rule_id_extract_from_message',
+    'msconnector_rule_id_extract_for_transaction',
     'ngx_http_modsecurity_extract_intervention_rule_id',
     'ngx_http_modsecurity_process_intervention',
     'last_intervention_rule_id',
@@ -1972,12 +1973,18 @@ critical_macro_controls_are_safe = not any(
 )
 
 RULE_ID_HELPER = 'ngx_http_modsecurity_extract_intervention_rule_id'
+# The corrected helper passes the native transaction, so the Common code can ask
+# the engine about an ambiguous record. The older form parses the message only.
+RULE_ID_PARSER_PATTERN = (
+    r'msconnector_rule_id_extract_(?:from_message\s*\(|'
+    r'for_transaction\s*\(\s*ctx\s*->\s*modsec_transaction\s*,)'
+)
 RULE_ID_HELPER_PATTERN = re.compile(
     r'static\s+void\s+' + RULE_ID_HELPER + r'\s*\(\s*'
     r'ngx_http_modsecurity_ctx_t\s*\*\s*ctx\s*,\s*'
     r'const\s+ModSecurityIntervention\s*\*\s*intervention\s*\)\s*\{\s*'
     r'if\s*\(\s*intervention\s*->\s*log\s*!=\s*NULL\s*\)\s*\{\s*'
-    r'\(\s*void\s*\)\s*msconnector_rule_id_extract_from_message\s*\(\s*'
+    r'\(\s*void\s*\)\s*' + RULE_ID_PARSER_PATTERN + r'\s*'
     r'intervention\s*->\s*log\s*,\s*ctx\s*->\s*last_intervention_rule_id\s*,\s*'
     r'sizeof\s*\(\s*ctx\s*->\s*last_intervention_rule_id\s*\)\s*\)\s*;\s*'
     r'\}\s*\}'
@@ -2009,7 +2016,7 @@ def c_rule_id_delegation_is_bounded():
             or RULE_ID_HELPER_PATTERN.fullmatch(unmasked_helper) is None
             or len(rule_helpers) != 2
             or any(re.sub(r'\s+', '', match) != RULE_ID_HELPER + '(' for match in rule_helpers)
-            or len(re.findall(r'\bmsconnector_rule_id_extract_from_message\s*\(',
+            or len(re.findall(r'\bmsconnector_rule_id_extract_(?:from_message|for_transaction)\s*\(',
                               c_noncode_views(module_c)[0])) != 1
             or len(calls) != 1 or len(reset_calls) != 1):
         return False
@@ -2966,7 +2973,7 @@ checks = [
 ('"modsecurity request intervention event serialization failed"' in access_event and '"modsecurity request intervention log write failed"' in access_event and '"modsecurity native rule-match event serialization failed"' in log_event and '"modsecurity native rule-match log write failed"' in log_event, 'NGINX request event callers retain exact source-specific serialization and write diagnostics'),
 ('if (r == NULL || mcf == NULL || mcf->phase4_log_file == NULL ||' in access_event and 'if (r == NULL || !msconnector_rule_id_validate(rule_id))' in log_event and 'ctx == NULL || mcf == NULL || mcf->phase4_log_file == NULL ||' in log_event and 'if (!ngx_http_modsecurity_write_event_jsonl(' in access_event and 'if (!ngx_http_modsecurity_write_event_jsonl(' in log_event and 'msconnector_event_write_jsonl_line' not in access_event and 'msconnector_event_write_jsonl_line' not in log_event and 'ngx_write_fd' not in access_event and 'ngx_write_fd' not in log_event and EVENT_JSONL_LINE_BUFFER not in access_event and EVENT_JSONL_LINE_BUFFER not in log_event and 'json_truncated' not in access_event and 'json_truncated' not in log_event and 'line_length' not in access_event and 'line_length' not in log_event and 'ssize_t written' not in access_event and 'ssize_t written' not in log_event, 'NGINX request event loggers retain source-specific guards and rule-ID validation while delegating the direct JSONL tail'),
 ('msconnector_late_intervention_policy_init' in body_c and 'msconnector_late_intervention_resolve' in body_c and 'msconnector_late_intervention_action_name' in body_c, 'NGINX Phase4 handling uses the Common late-intervention policy'),
-('last_intervention_rule_id' in common_h and 'msconnector_rule_id_extract_from_message' in module_c and 'last_intervention_log' not in common_h + module_c + body_c and 'last_intervention_rule_id' in body_c, 'NGINX retains only a bounded extracted rule ID instead of copying the full intervention log'),
+('last_intervention_rule_id' in common_h and re.search(RULE_ID_PARSER_PATTERN, module_c) is not None and 'last_intervention_log' not in common_h + module_c + body_c and 'last_intervention_rule_id' in body_c, 'NGINX retains only a bounded extracted rule ID instead of copying the full intervention log'),
 ('log_result = ngx_http_modsecurity_phase4_log_event' in body_c and 'if (log_result != NGX_OK)' in body_c and 'return ngx_http_modsecurity_phase4_log_event' in body_c and 'return NGX_ERROR;' in phase_event_jsonl_helper and '"phase4"' in phase4_log_event, 'NGINX Phase4 event write and short-write failures are observable and propagated'),
 ('MSCONNECTOR_COMMON_SRC' in nginx_config and '$MSCONNECTOR_COMMON_SRC/event.c' in nginx_config and '$MSCONNECTOR_COMMON_SRC/transaction_state.c' in nginx_config and '$MSCONNECTOR_COMMON_SRC/late_intervention.c' in nginx_config, 'NGINX build uses stable Common source root and links event and late-intervention support'),
 ('common_response_validated' in common_h and ('if (!ctx->common_response_validated)' in body_c or CTX_RESPONSE_VALIDATED_GUARD in body_c) and 'ctx->common_response_validated = 1' in body_c, 'NGINX response mapper validation is gated once per response in body path'),

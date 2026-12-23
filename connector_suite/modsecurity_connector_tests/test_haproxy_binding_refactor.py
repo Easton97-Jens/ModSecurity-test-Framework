@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     block_phase = atoi(argv[3]);
     if (strcmp(argv[1], "rule") == 0) {
         decision.rule_id = 73;
-        capture_log_rule_id(&decision, strcmp(argv[2], "NULL") == 0 ? NULL : argv[2]);
+        CAPTURE_LOG_RULE_ID(&decision, strcmp(argv[2], "NULL") == 0 ? NULL : argv[2]);
     } else if (strcmp(argv[1], "cleanup") == 0) {
         mask = atoi(argv[2]);
         cleanup_evaluation_resources(mask & 1 ? &transaction_object : NULL,
@@ -162,7 +162,10 @@ class HaproxyBindingRefactorTests(unittest.TestCase):
                      ("capture_log_rule_id", "void"), ("request_text_or_default", "const char *"),
                      ("cleanup_evaluation_resources", "void"), ("evaluate_request_phases", "int"),
                      ("finish_evaluation_logging", "int"), ("eval_request_internal", "int"))
-        fixture = PREAMBLE + "\n".join(extract(source, name, result) for name, result in functions) + MAIN
+        # The corrected decoder also takes the native transaction.
+        arguments = "NULL, __VA_ARGS__" if "capture_log_rule_id(const Transaction *transaction," in source else "__VA_ARGS__"
+        capture = f"#define CAPTURE_LOG_RULE_ID(...) capture_log_rule_id({arguments})\n"
+        fixture = PREAMBLE + capture + "\n".join(extract(source, name, result) for name, result in functions) + MAIN
         (directory / "fixture.c").write_text(fixture, encoding="utf-8")
         result = subprocess.run(
             compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-I", str(source_path('common/include', root=ROOT)),

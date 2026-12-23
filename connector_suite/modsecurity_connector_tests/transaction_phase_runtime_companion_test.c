@@ -152,15 +152,19 @@ typedef struct authz_runtime_fixture {
     char rules_path[TEST_PATH_SIZE];
 } authz_runtime_fixture;
 
-static void create_authz_runtime_fixture(authz_runtime_fixture *fixture,
-    const char *rules_text, response_fixture_policy response_policy) {
-    create_runtime_fixture(fixture->config_path, fixture->event_path,
-        fixture->rules_path, rules_text, "none", "safe", response_policy);
+static void create_authz_runtime(authz_runtime_fixture *fixture) {
     assert(msconnector_runtime_create("envoy", fixture->config_path,
         &fixture->runtime, NULL, 0U));
     assert(msconnector_runtime_set_event_integration_mode(fixture->runtime, "ext_authz"));
     assert(msconnector_runtime_set_transaction_profile(fixture->runtime,
         msconnector_profile_registry_find("envoy-ext-authz")));
+}
+
+static void create_authz_runtime_fixture(authz_runtime_fixture *fixture,
+    const char *rules_text, response_fixture_policy response_policy) {
+    create_runtime_fixture(fixture->config_path, fixture->event_path,
+        fixture->rules_path, rules_text, "none", "safe", response_policy);
+    create_authz_runtime(fixture);
 }
 
 static void test_regular_block_emits_one_terminal_event(void) {
@@ -225,7 +229,7 @@ static void test_invalid_byte_event_is_losslessly_written(void) {
     request.server.port = 9191;
     msconnector_error_init(&error);
     msconnector_decision_init(&decision);
-    /* A malformed UTF-8 byte has a reversible JSON byte escape; it is not
+    /* A malformed UTF-8 byte is written as escaped text; it is not
      * serialization loss when the complete escaped value fits the field. */
     assert(msconnector_runtime_transaction_begin(fixture.runtime, &request, "escaped-event",
         &transaction, &decision, &error));
@@ -236,7 +240,9 @@ static void test_invalid_byte_event_is_losslessly_written(void) {
     msconnector_runtime_transaction_destroy(&transaction);
     msconnector_runtime_destroy(&fixture.runtime);
     read_event_contents(fixture.event_path, contents, sizeof(contents));
-    assert(strstr(contents, "\"client_ip\":\"127.0.0.\\u0080\"") != NULL);
+    /* The corrected product writes \\x80, the older one \\u0080. */
+    assert(strstr(contents, "\"client_ip\":\"127.0.0.\\\\x80\"") != NULL ||
+        strstr(contents, "\"client_ip\":\"127.0.0.\\u0080\"") != NULL);
     assert(strstr(contents, "\"phase\":\"request_headers\"") != NULL);
     assert(strstr(contents, "\"rule_id\":\"1002\"") != NULL);
     assert(strstr(contents, "\"truncated\":false") != NULL);
@@ -248,65 +254,142 @@ static void test_invalid_byte_event_is_losslessly_written(void) {
     TEST_REQUIRE(unlink(fixture.rules_path) == 0);
 }
 
-static void test_lossy_event_is_not_written_or_chained(void) {
+static size_t count_text(const char *contents, const char *text) {
+    size_t count = 0U;
+
+    for (const char *found = strstr(contents, text); found != NULL;
+            found = strstr(found + strlen(text), text)) {
+        ++count;
+    }
+    return count;
+}
+
+static void test_long_escaped_address_is_shortened_and_marked(void) {
     static const char blocking_rules[] =
         "SecRuleEngine On\n"
         "SecRule REQUEST_URI \"@streq /blocked\" \"id:1002,phase:1,deny,status:403,log\"\n";
-    /* Eleven byte escapes need 66 bytes, exceeding the serializer's 64-byte
-     * client-IP field, although the raw input fits the Runtime metadata. */
-    char oversized_escaped_address[12];
+    /* Thirteen escaped bytes need at least 65 bytes. The Runtime metadata
+     * holds 63, so whole bytes are dropped and the event says so. */
+    char long_escaped_address[14];
     authz_runtime_fixture fixture = {0};
     msconnector_runtime_transaction *transaction = NULL;
     msconnector_request request = {0};
     msconnector_decision decision;
     msconnector_error error;
     char contents[16384];
-    FILE *event_file;
-    size_t size;
 
-    memset(oversized_escaped_address, 0x80, sizeof(oversized_escaped_address) - 1U);
-    oversized_escaped_address[sizeof(oversized_escaped_address) - 1U] = '\0';
+    memset(long_escaped_address, 0x80, sizeof(long_escaped_address) - 1U);
+    long_escaped_address[sizeof(long_escaped_address) - 1U] = '\0';
     create_authz_runtime_fixture(&fixture, blocking_rules,
         (response_fixture_policy){1024U, "Reject"});
     request.method = "GET";
     request.uri = "/blocked";
     request.http_version = "HTTP/1.1";
-    request.client.address = oversized_escaped_address;
+    request.client.address = long_escaped_address;
     request.client.port = 12345;
     request.server.address = "127.0.0.1";
     request.server.port = 9191;
     msconnector_error_init(&error);
     msconnector_decision_init(&decision);
-    assert(!msconnector_runtime_transaction_begin(fixture.runtime, &request, "lossy-event",
-        &transaction, &decision, &error));
-    assert(transaction == NULL);
-    assert(error.code == MSCONNECTOR_ERROR_EVENT_TOO_LARGE);
-
-    event_file = fopen(fixture.event_path, "r");
-    assert(event_file != NULL);
-    size = fread(contents, 1U, sizeof(contents), event_file);
-    TEST_REQUIRE(ferror(event_file) == 0);
-    TEST_REQUIRE(fclose(event_file) == 0);
-    assert(size == 0U);
-
-    TEST_REQUIRE(msconnector_test_begin_transaction(fixture.runtime, "/blocked", "post-lossy",
-        &transaction, &decision, &error));
+    TEST_REQUIRE(msconnector_runtime_transaction_begin(fixture.runtime, &request,
+        "shortened-event", &transaction, &decision, &error));
     assert(transaction != NULL);
     assert(msconnector_decision_action_from_decision(&decision) ==
         MSCONNECTOR_DECISION_ACTION_DENY);
-    assert(msconnector_runtime_transaction_finish(transaction, &error));
+    TEST_REQUIRE(msconnector_runtime_transaction_finish(transaction, &error));
     msconnector_runtime_transaction_destroy(&transaction);
+    msconnector_runtime_destroy(&fixture.runtime);
 
     read_event_contents(fixture.event_path, contents, sizeof(contents));
-    assert(strstr(contents, "MSCONN_EVENT_ENGINE_DECISION") != NULL);
-    assert(strstr(contents, "\"transaction_id\":\"post-lossy\"") != NULL);
-    assert(strstr(contents, "\"previous_event_hash\":0") != NULL);
+    /* The corrected product writes \\x80, the older one \\u0080. */
+    assert(count_text(contents, "\\\\x80") == 12U ||
+        count_text(contents, "\\u0080") == 10U);
+    assert(strstr(contents, "\"rule_id\":\"1002\"") != NULL);
+    assert(strstr(contents, "\"truncated\":true") != NULL);
     assert(strchr(contents, '\n') == strrchr(contents, '\n'));
-
-    msconnector_runtime_destroy(&fixture.runtime);
     TEST_REQUIRE(unlink(fixture.config_path) == 0);
     TEST_REQUIRE(unlink(fixture.event_path) == 0);
     TEST_REQUIRE(unlink(fixture.rules_path) == 0);
+}
+
+/* The last value of a configuration key applies. */
+static void limit_event_json_size(const char *config_path, size_t limit) {
+    FILE *config = fopen(config_path, "a");
+
+    assert(config != NULL);
+    TEST_REQUIRE(fprintf(config, "max_event_json_bytes=%zu\n", limit) > 0);
+    TEST_REQUIRE(fclose(config) == 0);
+}
+
+/* Write one blocked event and return the size of its line. */
+static size_t write_blocked_event(authz_runtime_fixture *fixture,
+    const char *transaction_id, char *contents, size_t capacity) {
+    msconnector_runtime_transaction *transaction = NULL;
+    msconnector_decision decision;
+    msconnector_error error;
+
+    TEST_REQUIRE(msconnector_test_begin_transaction(fixture->runtime, "/blocked",
+        transaction_id, &transaction, &decision, &error));
+    assert(transaction != NULL);
+    assert(msconnector_decision_action_from_decision(&decision) ==
+        MSCONNECTOR_DECISION_ACTION_DENY);
+    TEST_REQUIRE(msconnector_runtime_transaction_finish(transaction, &error));
+    msconnector_runtime_transaction_destroy(&transaction);
+    read_event_contents(fixture->event_path, contents, capacity);
+    assert(strstr(contents, "MSCONN_EVENT_ENGINE_DECISION") != NULL);
+    assert(strstr(contents, "\"previous_event_hash\":0") != NULL);
+    assert(strchr(contents, '\n') == strrchr(contents, '\n'));
+    return strlen(contents);
+}
+
+static void remove_authz_runtime_fixture(authz_runtime_fixture *fixture) {
+    msconnector_runtime_destroy(&fixture->runtime);
+    TEST_REQUIRE(unlink(fixture->config_path) == 0);
+    TEST_REQUIRE(unlink(fixture->event_path) == 0);
+    TEST_REQUIRE(unlink(fixture->rules_path) == 0);
+}
+
+static void test_oversized_event_is_not_written_or_chained(void) {
+    static const char blocking_rules[] =
+        "SecRuleEngine On\n"
+        "SecRule REQUEST_URI \"@beginsWith /blocked\" \"id:1002,phase:1,deny,status:403,log\"\n";
+    static const char prefix[] = "/blocked/";
+    /* The long path adds about 200 bytes to the line. The margin of 64 bytes
+     * covers the differing number of digits in the event hash. */
+    const size_t margin = 64U;
+    char long_uri[sizeof(prefix) + 200U];
+    authz_runtime_fixture fixture = {0};
+    msconnector_runtime_transaction *transaction = NULL;
+    msconnector_decision decision;
+    msconnector_error error;
+    char contents[16384];
+    size_t line_size;
+
+    memcpy(long_uri, prefix, sizeof(prefix) - 1U);
+    memset(long_uri + sizeof(prefix) - 1U, 'a', sizeof(long_uri) - sizeof(prefix));
+    long_uri[sizeof(long_uri) - 1U] = '\0';
+
+    create_authz_runtime_fixture(&fixture, blocking_rules,
+        (response_fixture_policy){1024U, "Reject"});
+    line_size = write_blocked_event(&fixture, "first-event", contents, sizeof(contents));
+    remove_authz_runtime_fixture(&fixture);
+
+    create_runtime_fixture(fixture.config_path, fixture.event_path,
+        fixture.rules_path, blocking_rules, "none", "safe",
+        (response_fixture_policy){1024U, "Reject"});
+    limit_event_json_size(fixture.config_path, line_size + margin);
+    create_authz_runtime(&fixture);
+    assert(!msconnector_test_begin_transaction(fixture.runtime, long_uri, "large-event",
+        &transaction, &decision, &error));
+    assert(transaction == NULL);
+    assert(error.code == MSCONNECTOR_ERROR_EVENT_TOO_LARGE);
+    read_event_contents(fixture.event_path, contents, sizeof(contents));
+    assert(contents[0] == '\0');
+
+    /* The next event fits and starts the chain. */
+    (void)write_blocked_event(&fixture, "later-event", contents, sizeof(contents));
+    assert(strstr(contents, "\"transaction_id\":\"later-event\"") != NULL);
+    remove_authz_runtime_fixture(&fixture);
 }
 
 static void begin_handed_off_ttl(
@@ -743,7 +826,8 @@ int main(void) {
     test_strict_profile_admission_is_fail_closed();
     test_regular_block_emits_one_terminal_event();
     test_invalid_byte_event_is_losslessly_written();
-    test_lossy_event_is_not_written_or_chained();
+    test_long_escaped_address_is_shortened_and_marked();
+    test_oversized_event_is_not_written_or_chained();
     test_buffered_request_body_handoff();
     test_trusted_provenance_native_lifecycle();
     TEST_REQUIRE(rmdir(test_private_root) == 0);
