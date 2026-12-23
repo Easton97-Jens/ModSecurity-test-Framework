@@ -65,6 +65,78 @@ class EnvoyConfigurationTests(unittest.TestCase):
             self.render(self.source() + "\nunresolved: '@UNSUPPLIED@'\n")
 
 
+class EnvoyCompositeConfigurationTests(unittest.TestCase):
+    @staticmethod
+    def source():
+        document = yaml.safe_load(EnvoyConfigurationTests.source())
+        listener = document["static_resources"]["listeners"][0]
+        listener["filter_chains"][0]["transport_socket"] = {
+            "typed_config": {"common_tls_context": {}}}
+        manager = EnvoyConfigurationTests.manager(document)
+        processor = manager["http_filters"][0]["typed_config"]
+        processor["processing_mode"].update(request_header_mode="SKIP",
+                                             request_body_mode="NONE",
+                                             response_header_mode="SEND")
+        processor["grpc_service"] = {"envoy_grpc": {"cluster_name": "composite"}, "timeout": "0.2s"}
+        processor["metadata_options"] = {"forwarding_namespaces": {
+            "untyped": ["envoy.filters.http.ext_authz"]}}
+        manager["http_filters"][:0] = [
+            {"name": "envoy.filters.http.header_mutation", "typed_config": {"mutations": {
+                "request_mutations": [{"remove": "x-msconnector-composite-lease"}]}}},
+            {"name": "envoy.filters.http.ext_authz", "typed_config": {
+                "failure_mode_allow": False, "grpc_service": copy.deepcopy(processor["grpc_service"]),
+                "with_request_body": {"max_request_bytes": 33, "allow_partial_message": False,
+                                      "pack_as_bytes": True}}}]
+        return document
+
+    def render(self, document, mode="streaming"):
+        return yaml.safe_load(native.render_configuration(
+            yaml.safe_dump(document), ports={"service": 9001, "upstream": 9002},
+            certificate=Path("/external/tls/certificate.pem"),
+            key=Path("/external/tls/private.key"), version="1.40.2",
+            request_mode=mode, adapter="ext_authz"))
+
+    def test_observer_stays_response_only_for_both_runtime_request_modes(self):
+        for mode in ("streaming", "buffered"):
+            manager = EnvoyConfigurationTests.manager(self.render(self.source(), mode))
+            processor = manager["http_filters"][2]["typed_config"]
+            self.assertEqual(processor["processing_mode"], {
+                "request_header_mode": "SKIP", "request_body_mode": "NONE",
+                "response_header_mode": "SEND", "response_body_mode": "STREAMED"})
+            self.assertEqual(processor["metadata_options"]["forwarding_namespaces"], {
+                "untyped": ["envoy.filters.http.ext_authz"]})
+
+    def test_partial_body_wrong_namespace_and_missing_header_removal_are_refused(self):
+        for fault in ("partial", "namespace", "header", "second-request-owner"):
+            document = self.source()
+            filters = EnvoyConfigurationTests.manager(document)["http_filters"]
+            if fault == "partial":
+                filters[1]["typed_config"]["with_request_body"]["allow_partial_message"] = True
+            elif fault == "namespace":
+                filters[2]["typed_config"]["metadata_options"]["forwarding_namespaces"] = {"typed": ["other"]}
+            elif fault == "header":
+                filters[0]["typed_config"]["mutations"]["request_mutations"] = []
+            else:
+                filters[2]["typed_config"]["processing_mode"]["request_header_mode"] = "SEND"
+            with self.subTest(fault=fault), self.assertRaises(native.NativeLaneError):
+                self.render(document)
+
+
+class EnvoyCompositeOriginTests(unittest.TestCase):
+    def test_original_request_decisions_gate_origin_and_keep_complete_body_bytes(self):
+        cases = [{"transaction_id": "deny", "upstream_expected": False, "expected_request_bytes": 0},
+                 {"transaction_id": "allow", "upstream_expected": True, "expected_request_bytes": 33}]
+        observation = {"transaction_id": "allow", "request_bytes": 33,
+                       "internal_lease_header_present": False}
+        self.assertEqual(native.verify_composite_upstream([observation], cases)["requests"], 1)
+        for rows in ([observation, observation], [],
+                     [dict(observation, transaction_id="deny")],
+                     [dict(observation, request_bytes=32)],
+                     [dict(observation, internal_lease_header_present=True)]):
+            with self.subTest(rows=rows), self.assertRaises(native.NativeLaneError):
+                native.verify_composite_upstream(rows, cases)
+
+
 class EnvoyPhysicalEvidenceTests(unittest.TestCase):
     @staticmethod
     def observed(truncated=False):
@@ -158,6 +230,29 @@ class EnvoyEventEvidenceTests(unittest.TestCase):
         self.assertEqual(observed, {"transactions": 1, "events": 5,
                                    "cleanup_reasons": {"normal": 1},
                                    "original_hashes_verified": True})
+
+    def test_composite_events_require_their_own_adapter_identity(self):
+        rows = self.rows()
+        for row in rows:
+            row["integration_mode"] = "ext_authz"
+        self.rehash(rows)
+        self.assertEqual(native.verify_events(rows, "envoy-fixture", 123, self.cases(),
+                                             adapter="ext_authz")["transactions"], 1)
+        with self.assertRaises(native.NativeLaneError):
+            self.verify(rows)
+        with self.assertRaises(native.NativeLaneError):
+            native.verify_events(self.rows(), "envoy-fixture", 123, self.cases(), adapter="ext_authz")
+
+    def test_host_body_rejection_has_no_invented_native_transaction(self):
+        cases = self.cases() + [{"transaction_id": "envoy-123-2", "host_buffer_reject": True}]
+        self.assertEqual(native.verify_events(self.rows(), "envoy-fixture", 123, cases)["transactions"], 1)
+        extra = copy.deepcopy(self.rows()[0])
+        extra["transaction_id"] = "envoy-123-2"
+        extra["sequence"] = 1
+        extra["previous_event_hash"] = self.rows()[-1]["event_hash"]
+        extra["event_hash"] = event_integrity_hash(extra, extra["previous_event_hash"])
+        with self.assertRaises(native.NativeLaneError):
+            native.verify_events(self.rows() + [extra], "envoy-fixture", 123, cases)
 
     def test_changed_native_fields_fail_original_hash_verification(self):
         rows = self.rows()

@@ -311,6 +311,24 @@ rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
+Select `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` and add
+`--adapter ext_authz` for the composite gRPC authorization/response path.
+It loads the Parent composite template, keeps request SKIP/NONE on the
+observer, and forwards only the original untyped ext_authz association.
+The33-byte complete host request buffer remains separate from native engine
+limits. Both selected Runtime request modes receive complete authorization
+samples. Six configurations add two boundary cases to the direct lane's15:
+33 bytes pass admission, while34 bytes produce the original host413 with no
+invented native transaction. The origin independently verifies complete body
+bytes, P1/P2 gating and removal of the client-supplied reserved lease header;
+client HTTP headers must also contain no internal association.
+
+Composite events must identify integration `ext_authz`; direct events remain
+`ext_proc`. Source/artifact/SDK binding, native chains, real first-byte barrier,
+host causes, client framing and unforced cleanup retain the same checks.
+This profile does not qualify separate HTTP ext_authz, native dynamic modules,
+the complete version/protocol matrix, worker/multicore or load acceptance.
+
 The lane records the actual compiler version, both source identities, build
 argv, artifact hashes, actual service/SDK mappings and actual Envoy process.
 It validates the Parent TLS streaming template with Envoy. Fixture overrides
@@ -327,7 +345,7 @@ fixture I/O are bounded. Host/service process groups, the upstream thread and
 the temporary private key must be gone before PASS. Inputs/artifacts are
 checked unchanged through exit; failed observations and protected logs survive.
 
-Five actual configurations exercise 15 HTTP/1 TLS cases: allow, P1/P2/P3 deny,
+The direct lane uses five configurations for15 HTTP/1 TLS cases: allow, P1/P2/P3 deny,
 split request delivery, checked redirect, HEAD, late Off/Safe/Strict,
 buffered requests and native response Reject under Safe. For late cases the
 upstream waits until the client has received a prefix before sending late

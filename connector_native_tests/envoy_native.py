@@ -1,4 +1,4 @@
-"""Actual Envoy / Rust ext_proc / libModSecurity host qualification.
+"""Actual Envoy / Rust ext_proc or composite ext_authz / libModSecurity.
 
 Explicitly on demand. HTTP/1 TLS fixtures and physical client observations are
 separate from Core's RPC-local events; no synthetic host-action event is added.
@@ -32,6 +32,7 @@ from modsecurity_connector_ci.lib import active_test_inventory as active
 from modsecurity_test_framework.event_integrity import event_integrity_hash
 
 PROFILE = "envoy-rust-native"
+AUTHZ_PROFILE = "envoy-rust-ext-authz-native"
 PREFIX = b"first:"
 LATE = b"rust-phase-4"
 LIMIT_TAIL = b"0123456789abcdef"
@@ -58,9 +59,10 @@ class FirstByteBarrier:
 
 def render_configuration(template: str, *, ports: dict, certificate: Path,
                          key: Path, version: str, request_mode: str,
-                         access_log: Path | None = None) -> str:
+                         access_log: Path | None = None,
+                         adapter: str = "ext_proc") -> str:
     """Render the checked-in TLS template with explicit fixture-only overrides."""
-    if request_mode not in {"streaming", "buffered"}:
+    if request_mode not in {"streaming", "buffered"} or adapter not in {"ext_proc", "ext_authz"}:
         raise NativeLaneError("unsupported fixture request mode")
     replacements = {
         "@ENVOY_RELEASE@": version, "@DOWNSTREAM_PROTOCOL@": "http1",
@@ -69,6 +71,8 @@ def render_configuration(template: str, *, ports: dict, certificate: Path,
         "@LISTEN_PORT@": "0", "@ADMIN_PORT@": "0",
         "@UPSTREAM_PORT@": str(ports["upstream"]),
         "@EXT_PROC_PORT@": str(ports["service"]),
+        "@AUTHZ_PORT@": str(ports["service"]),
+        "@EXT_PROC_METADATA_NAMESPACE@": "envoy.filters.http.ext_authz",
         "@TLS_CERTIFICATE@": str(certificate), "@TLS_PRIVATE_KEY@": str(key),
     }
     for old, new in replacements.items():
@@ -83,17 +87,41 @@ def render_configuration(template: str, *, ports: dict, certificate: Path,
         processor, = [item["typed_config"] for item in filters
                       if item["name"] == "envoy.filters.http.ext_proc"]
         mode = processor["processing_mode"]
-        if mode["request_body_mode"] != "STREAMED" or mode["response_body_mode"] != "STREAMED":
-            raise NativeLaneError("source template does not select streaming bodies")
+        if mode["response_body_mode"] != "STREAMED":
+            raise NativeLaneError("source template does not select streaming responses")
+        if adapter == "ext_authz":
+            authorization, = [item["typed_config"] for item in filters
+                              if item["name"] == "envoy.filters.http.ext_authz"]
+            body = authorization["with_request_body"]
+            namespaces = processor["metadata_options"]["forwarding_namespaces"]
+            mutation, = [item["typed_config"] for item in filters
+                         if item["name"] == "envoy.filters.http.header_mutation"]
+            if authorization["failure_mode_allow"] is not False or \
+                    body != {"max_request_bytes": 33, "allow_partial_message": False,
+                             "pack_as_bytes": True} or \
+                    mode.get("request_header_mode") != "SKIP" or \
+                    mode["request_body_mode"] != "NONE" or \
+                    mode.get("response_header_mode") != "SEND" or \
+                    namespaces != {"untyped": ["envoy.filters.http.ext_authz"]} or \
+                    mutation["mutations"]["request_mutations"] != [
+                        {"remove": "x-msconnector-composite-lease"}] or \
+                    authorization["grpc_service"] != processor["grpc_service"]:
+                raise NativeLaneError("source composite authorization/observer contract differs")
+            manager["codec_type"] = "HTTP1"
+            listener["filter_chains"][0]["transport_socket"]["typed_config"][
+                "common_tls_context"]["alpn_protocols"] = ["http/1.1"]
+        elif mode["request_body_mode"] != "STREAMED":
+            raise NativeLaneError("source template does not select streaming requests")
         if processor["failure_mode_allow"] is not False or \
                 processor["allow_mode_override"] is not False:
             raise NativeLaneError("source template weakens the selected RPC contract")
         # Correlation is operator-selected fixture configuration, not trusted
         # run provenance. No Runtime capability is inferred from this setting.
         manager["preserve_external_request_id"] = True
-        processor["metadata_options"] = {
-            "receiving_namespaces": {"untyped": ["msconnector"]}}
-        mode["request_body_mode"] = "BUFFERED" if request_mode == "buffered" else "STREAMED"
+        processor.setdefault("metadata_options", {})["receiving_namespaces"] = {
+            "untyped": ["msconnector"]}
+        if adapter == "ext_proc":
+            mode["request_body_mode"] = "BUFFERED" if request_mode == "buffered" else "STREAMED"
         if access_log is not None:
             manager["access_log"] = [{
                 "name": "envoy.access_loggers.file",
@@ -134,16 +162,17 @@ def verify_physical_observation(observed: dict, *, expected_body: bytes,
 
 
 def verify_events(rows: list[dict], run_id: str, owner: int,
-                  cases: list[dict]) -> dict:
+                  cases: list[dict], *, adapter: str = "ext_proc") -> dict:
     """Validate original local hashes, owner/case association and native results."""
-    expected = {case["transaction_id"]: case for case in cases}
-    if len(expected) != len(cases) or not expected:
+    expected = {case["transaction_id"]: case for case in cases if not case.get("host_buffer_reject")}
+    if len({case["transaction_id"] for case in cases}) != len(cases) or not expected or \
+            adapter not in {"ext_proc", "ext_authz"}:
         raise NativeLaneError("host case identities are missing or duplicated")
     groups: dict[str, list[dict]] = {}
     known = {0}
     for row in rows:
         identity = row.get("transaction_id")
-        if row.get("connector") != "envoy" or row.get("integration_mode") != "ext_proc" or \
+        if row.get("connector") != "envoy" or row.get("integration_mode") != adapter or \
                 row.get("run_id") != run_id or identity not in expected or \
                 re.fullmatch(rf"envoy-{owner}-[1-9][0-9]*", str(identity)) is None:
             raise NativeLaneError("native event source/case/owner differs")
@@ -243,11 +272,32 @@ def verify_host_log(rows: list[dict], cases: list[dict], checks: list[dict],
             raise NativeLaneError("host gRPC failure cause differs from the native decision")
         if expected_code is None and reported != clients[identity]["status"]:
             raise NativeLaneError("host and actual client status differ before a late error")
+        if case.get("host_buffer_reject") and \
+                (reported != 413 or details != "request_payload_too_large"):
+            raise NativeLaneError("host body admission lacks its original local-reply cause")
         observed[identity] = {**row, "grpc_error_code": code,
                               "client_visible_status": clients[identity]["status"]}
     if set(observed) != set(expected):
         raise NativeLaneError("host access evidence is incomplete")
     return {"transactions": len(observed), "observed": observed}
+
+
+def verify_composite_upstream(observations: list[dict], cases: list[dict]) -> dict:
+    """Require P1/P2 admission before origin traffic and no internal HTTP lease."""
+    expected = {case["transaction_id"]: case for case in cases}
+    selected = [row for row in observations if row.get("transaction_id") in expected]
+    wanted = {identity for identity, case in expected.items() if case.get("upstream_expected")}
+    if len(expected) != len(cases) or len({row.get("transaction_id") for row in selected}) != len(selected) or \
+            {row.get("transaction_id") for row in selected} != wanted:
+        raise NativeLaneError("composite upstream admission differs from original request decisions")
+    for row in selected:
+        case = expected[row["transaction_id"]]
+        if row.get("internal_lease_header_present") is not False or \
+                type(row.get("request_bytes")) is not int or \
+                row["request_bytes"] != case["expected_request_bytes"]:
+            raise NativeLaneError("composite origin body or internal header boundary differs")
+    return {"requests": len(selected), "p1_p2_admission_verified": True,
+            "internal_lease_header_removed": True, "request_bytes_verified": True}
 
 
 def _request_body(handler) -> bytes:
@@ -325,7 +375,9 @@ class Upstream(BaseHTTPRequestHandler):
             body = _request_body(self)
             with state["lock"]:
                 state["completed"].append({"transaction_id": identity,
-                                           "request_bytes": len(body)})
+                                           "request_bytes": len(body),
+                                           "internal_lease_header_present":
+                                               self.headers.get("x-msconnector-composite-lease") is not None})
             barrier = state["barriers"].get(identity)
             tail = LIMIT_TAIL if self.path == "/native-limit" else LATE
             payload = PREFIX + tail if barrier else ORDINARY
@@ -357,10 +409,12 @@ class Upstream(BaseHTTPRequestHandler):
 
 def request(port: int, context: ssl.SSLContext, identity: str, *,
             path="/allow", phase=None, body=None, head=False, split=False,
-            barrier: FirstByteBarrier | None = None) -> dict:
+            barrier: FirstByteBarrier | None = None, reserved_probe: bool = False) -> dict:
     client = http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=3)
     headers = {"Host": "example.test", "x-request-id": identity,
                "x-msconnector-run-id": "untrusted-client-run"}
+    if reserved_probe:
+        headers["X-MsConnector-Composite-Lease"] = "fixture-client-metadata"
     if phase:
         headers["X-Rust-Phase"] = phase
     if body is not None:
@@ -404,6 +458,7 @@ def request(port: int, context: ssl.SSLContext, identity: str, *,
                 "content_length": response.getheader("Content-Length"),
                 "first_byte_before_eos": before,
                 "first_prefix_bytes": len(prefix),
+                "internal_lease_header_present": response.getheader("x-msconnector-composite-lease") is not None,
                 "framing_error": framing_error,
                 "message_framing_complete": not truncated}
     finally:
@@ -416,7 +471,12 @@ class Lane(NativeLane):
     def __init__(self, args):
         if os.environ.get("ON_DEMAND_TESTS") != "1" and not os.environ.get("ACTIVE_TEST_EXECUTION"):
             raise NativeLaneError("actual Envoy lane requires explicit on-demand admission")
-        super().__init__(args, profile=PROFILE, prefix="envoy-native-", stop_signal=signal.SIGTERM)
+        self.adapter = getattr(args, "adapter", "ext_proc")
+        if self.adapter not in {"ext_proc", "ext_authz"}:
+            raise NativeLaneError("unsupported native Envoy adapter")
+        self.profile = AUTHZ_PROFILE if self.adapter == "ext_authz" else PROFILE
+        prefix = "envoy-extauthz-native-" if self.adapter == "ext_authz" else "envoy-native-"
+        super().__init__(args, profile=self.profile, prefix=prefix, stop_signal=signal.SIGTERM)
         self.service = None
         self.backend = None
         self.backend_thread = None
@@ -520,11 +580,12 @@ class Lane(NativeLane):
         self.receipt["envoy_version"] = version.strip()
         self.stage("host-context", [sys.executable, "-P", "-m",
                    "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
-                   "--execution-context-only", "--profile", PROFILE,
+                   "--execution-context-only", "--profile", self.profile,
                    "--runtime-root", str(self.directory),
                    "--output-dir", str(self.directory / "preflight")])
-        self.template = self.input(self.context.connector /
-                                   "connectors/envoy/config/envoy-ext-proc-streaming.yaml.in")
+        template = "envoy-ext-authz-composite.yaml.in" if self.adapter == "ext_authz" else \
+            "envoy-ext-proc-streaming.yaml.in"
+        self.template = self.input(self.context.connector / "connectors/envoy/config" / template)
         tls = self.directory / "tls"
         tls.mkdir(mode=0o700)
         self.certificate, self.key = tls / "certificate.pem", tls / "private.key"
@@ -549,6 +610,8 @@ class Lane(NativeLane):
         self.backend_thread.start()
         self.receipt["profile_configuration"] = {
             "source_template": str(self.template), "downstream": "http1_tls",
+            "adapter": self.adapter,
+            "request_transport": "complete_host_buffer_33_bytes" if self.adapter == "ext_authz" else "ext_proc_body_mode",
             "upstream": "http1_tls", "rpc": "loopback_plaintext",
             "fixture_overrides": ["ephemeral_loopback_ports", "private_fixture_tls",
                                   "preserve_external_request_id",
@@ -561,7 +624,7 @@ class Lane(NativeLane):
             ("allow", {}),
             ("p1-block", {"phase": "1", "status": 403, "rule_id": "992001"}),
             ("p2-block", {"body": b"marker=rust-phase-2", "status": 403, "rule_id": "992002"}),
-            ("p2-network-split", {"body": b"padding=ordinary&marker=rust-phase-2",
+            ("p2-network-split", {"body": b"padding=ok&marker=rust-phase-2" if self.adapter == "ext_authz" else b"padding=ordinary&marker=rust-phase-2",
                                   "split": True, "status": 403, "rule_id": "992002"}),
             ("p3-block", {"path": "/p3", "status": 403, "rule_id": "992003"}),
             ("p3-redirect", {"path": "/redirect", "status": 307,
@@ -582,6 +645,11 @@ class Lane(NativeLane):
             ("native-reject-safe", {"late": True, "native_limit": True,
                                     "truncated": True, "path": "/native-limit"})],
             native_limit=True)
+        if self.adapter == "ext_authz":
+            self.run_scenario("host-body-admission", "off", "streaming", [
+                ("host-boundary-allow", {"body": b"a=" + b"b" * 31}),
+                ("host-boundary-reject", {"body": b"a=" + b"b" * 32,
+                                          "status": 413, "host_buffer_reject": True})])
         return 0
 
     def run_scenario(self, name, mode, request_mode, definitions, *, native_limit=False):
@@ -601,7 +669,7 @@ class Lane(NativeLane):
                        if not key.startswith("ENGVOYEXT_PROC_")}
         environment.update(ENGVOYEXT_PROC_RUNTIME_CONFIG=str(configuration),
                            ENGVOYEXT_PROC_LISTEN="127.0.0.1:0",
-                           ENGVOYEXT_PROC_COMPOSITE="0",
+                           ENGVOYEXT_PROC_COMPOSITE="1" if self.adapter == "ext_authz" else "0",
                            ENGVOYEXT_PROC_MAX_ACTIVE_STREAMS="8",
                            ENGVOYEXT_PROC_MAX_MESSAGE_BYTES="4194304",
                            ENGVOYEXT_PROC_STREAM_IDLE_TIMEOUT_MS="30000",
@@ -622,7 +690,7 @@ class Lane(NativeLane):
             self.template.read_text(),
             ports={"service": service_port, "upstream": self.backend.server_port},
             certificate=self.certificate, key=self.key, version=self.args.envoy_version,
-            request_mode=request_mode, access_log=root / "host-access.jsonl"))
+            request_mode=request_mode, access_log=root / "host-access.jsonl", adapter=self.adapter))
         self.input(host_config)
         self.stage(name + "-configuration", [str(self.args.envoy_binary), "--mode",
                                             "validate", "-c", str(host_config)])
@@ -645,7 +713,7 @@ class Lane(NativeLane):
                     raise NativeLaneError("bounded Envoy listener evidence is unavailable")
                 statuses = json.loads(raw)["listener_statuses"]
                 listener, = [item for item in statuses
-                             if item["name"] == "msconnector_ext_proc_listener"]
+                             if item["name"] == ("msconnector_composite_listener" if self.adapter == "ext_authz" else "msconnector_ext_proc_listener")]
                 address = listener["local_address"]["socket_address"]
                 if address["address"] != "127.0.0.1":
                     raise NativeLaneError("Envoy fixture listener is not loopback")
@@ -679,7 +747,7 @@ class Lane(NativeLane):
                 path=selection.get("path", "/late" if late else "/allow"),
                 phase=selection.get("phase"), body=selection.get("body"),
                 head=selection.get("head", False), split=selection.get("split", False),
-                barrier=barrier)
+                barrier=barrier, reserved_probe=self.adapter == "ext_authz")
             status = selection.get("status", 200)
             expected_body = PREFIX + (LIMIT_TAIL if native_limit else LATE) if late else \
                 b"" if selection.get("head") else ORDINARY
@@ -691,6 +759,10 @@ class Lane(NativeLane):
                     "rule_id": selection.get("rule_id"), "late": late,
                     "requested_action": "redirect" if selection.get("redirect") else "deny",
                     "native_http_status": 307 if selection.get("redirect") else 403,
+                    "host_buffer_reject": bool(selection.get("host_buffer_reject")),
+                    "upstream_expected": not selection.get("host_buffer_reject") and
+                                         selection.get("rule_id") not in {"992001", "992002"},
+                    "expected_request_bytes": len(selection.get("body") or b""),
                     "native_limit": bool(selection.get("native_limit"))}
             observed["cases"].append(case)
             public = {key: value for key, value in result.items() if key != "body"}
@@ -711,6 +783,8 @@ class Lane(NativeLane):
             verify_physical_observation(
                 result, expected_body=expected_body, expected_status=status,
                 truncated=bool(selection.get("truncated")), late=late)
+            if self.adapter == "ext_authz" and result["internal_lease_header_present"]:
+                raise NativeLaneError("internal response association leaked into client HTTP headers")
             if selection.get("redirect") and \
                     result["location"] != "https://redirect.invalid/keep%2Fbytes":
                 raise NativeLaneError("native redirect lost its checked URL")
@@ -723,13 +797,17 @@ class Lane(NativeLane):
             if len(raw) > 4 * 1024 * 1024:
                 raise NativeLaneError("native event evidence exceeds its bound")
             rows = [json.loads(line) for line in raw.splitlines()]
-            if sum(row.get("event") == "transaction_cleanup" for row in rows) >= len(definitions):
+            expected_transactions = sum(not selection.get("host_buffer_reject") for _, selection in definitions)
+            if sum(row.get("event") == "transaction_cleanup" for row in rows) >= expected_transactions:
                 break
             if time.monotonic() >= deadline:
                 raise NativeLaneError("native cleanup evidence deadline")
             time.sleep(0.02)
         observed["event_evidence"] = verify_events(
-            rows, self.directory.name, service_pid, observed["cases"])
+            rows, self.directory.name, service_pid, observed["cases"], adapter=self.adapter)
+        if self.adapter == "ext_authz":
+            observed["upstream_evidence"] = verify_composite_upstream(
+                self.fixture["completed"], observed["cases"])
         self.bindings()
         self.stop(self.process, name + "-host")
         self.process = None
@@ -774,7 +852,7 @@ class Lane(NativeLane):
         for scenario in self.scenarios:
             rows = [json.loads(line) for line in Path(scenario["event_path"]).read_text().splitlines()]
             evidence = verify_events(rows, self.directory.name, scenario["service_pid"],
-                                     scenario["cases"])
+                                     scenario["cases"], adapter=self.adapter)
             if evidence != scenario["event_evidence"]:
                 raise NativeLaneError("native event evidence changed after child exit")
             access = [json.loads(line) for line in
@@ -783,6 +861,10 @@ class Lane(NativeLane):
                                    scenario["phase4_mode"])
             if host != scenario["host_evidence"]:
                 raise NativeLaneError("host cause evidence changed after child exit")
+            if self.adapter == "ext_authz":
+                if verify_composite_upstream(self.fixture["completed"], scenario["cases"]) != \
+                        scenario["upstream_evidence"]:
+                    raise NativeLaneError("composite origin evidence changed after child exit")
         self.receipt["scenarios"] = self.scenarios
         self.receipt["upstream_observations"] = self.fixture["completed"]
         self.receipt["upstream_errors"] = self.fixture["errors"]
@@ -796,6 +878,7 @@ def main(argv=None):
     parser.add_argument("--envoy-sha256", required=True)
     parser.add_argument("--envoy-version", required=True)
     parser.add_argument("--modsecurity-version", required=True)
+    parser.add_argument("--adapter", choices=("ext_proc", "ext_authz"), default="ext_proc")
     args = parser.parse_args(argv)
     previous_term = signal.signal(signal.SIGTERM, active._termination_requested)
     def alarm(_signum, _frame):

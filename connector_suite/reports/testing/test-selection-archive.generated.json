@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9345,
+  "on_demand_definition_count": 9350,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14181,11 +14181,16 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyConfigurationTests.test_explicit_correlation_retains_the_transport_failure_controls",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyConfigurationTests.test_buffered_requests_do_not_change_streaming_responses",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyConfigurationTests.test_unqualified_modes_and_changed_source_controls_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeConfigurationTests.test_observer_stays_response_only_for_both_runtime_request_modes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeConfigurationTests.test_partial_body_wrong_namespace_and_missing_header_removal_are_refused",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyCompositeOriginTests.test_original_request_decisions_gate_origin_and_keep_complete_body_bytes",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_actual_prefix_can_support_safe_completion_or_strict_truncation",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_late_action_requires_the_client_barrier_even_with_expected_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_local_reply_or_missing_transport_error_cannot_be_promoted_to_an_abort",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyPhysicalEvidenceTests.test_sent_payload_and_completed_http_message_are_separate_observations",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_complete_native_transaction_uses_the_independent_common_projection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_composite_events_require_their_own_adapter_identity",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_host_body_rejection_has_no_invented_native_transaction",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_changed_native_fields_fail_original_hash_verification",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_rehashed_records_cannot_change_operator_or_transaction_ownership",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_missing_duplicate_or_wrong_cleanup_cannot_pass_even_after_rehash",
@@ -14196,7 +14201,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_host_records_require_the_original_case_and_native_reject_code"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_native_lane.py",
-      "source_sha256": "03c53eddbceff32b9f3490c9f9439851b8e41dd75a8fac138a33aa12d4c26644"
+      "source_sha256": "20a1bbb2568a1f3d6495fa663f8f851bb4cbc2c2aa493f03c294c999fe73116f"
     },
     {
       "contains_selected_definitions": [],

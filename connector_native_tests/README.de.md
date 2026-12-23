@@ -329,6 +329,26 @@ rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
+Für den gRPC-Composite-Pfad aus Autorisierung und Response
+`CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` wählen und
+`--adapter ext_authz` ergänzen. Er lädt die Composite-Vorlage des Parents,
+behält Request-SKIP/NONE beim Beobachter und leitet nur die ursprüngliche
+untypisierte ext_authz-Zuordnung weiter. Der vollständige33-Byte-Hostpuffer
+bleibt von nativen Engine-Limits getrennt. Beide gewählten Runtime-Request-
+Modi erhalten vollständige Autorisierungsproben. Sechs Konfigurationen ergänzen
+die15 direkten Fälle um zwei Grenzfälle:33 Byte passieren die Zulassung,
+34 Byte erzeugen ursprüngliches Host413 ohne erfundene native Transaktion.
+Der Upstream prüft unabhängig vollständige Body-Bytes, P1/P2-Zulassung und
+Entfernung des clientseitigen reservierten Lease-Headers; auch Client-HTTP-
+Header dürfen keine interne Zuordnung enthalten.
+
+Composite-Events müssen Integration `ext_authz` angeben; direkte Events bleiben
+`ext_proc`. Quell-/Artefakt-/SDK-Bindung, native Ketten, echte First-Byte-Barriere,
+Host-Ursachen, Client-Framing und ungezwungenes Cleanup behalten dieselben
+Prüfungen. Dieses Profil qualifiziert weder separates HTTP-ext_authz noch
+native dynamische Module, vollständige Versions-/Protokollmatrix,
+Worker-/Mehrkern- oder Lastabnahme.
+
 Die Lane erfasst tatsächliche Compiler-Version, beide Quellidentitäten, Build-
 argv, Artefakthashes, tatsächliche Dienst-/SDK-Mappings und den Envoy-Prozess.
 Envoy validiert die TLS-Streaming-Vorlage des Parents. Fixture-Anpassungen
@@ -346,7 +366,7 @@ Prozessgruppen, Upstream-Thread und temporärer privater Schlüssel müssen vor
 PASS verschwunden sein. Inputs/Artefakte werden bis zum Ende auf Unverändertheit
 geprüft; fehlgeschlagene Beobachtungen und geschützte Logs bleiben erhalten.
 
-Fünf echte Konfigurationen prüfen 15 HTTP/1-TLS-Fälle: Allow, P1/P2/P3-Deny,
+Die direkte Lane verwendet fünf Konfigurationen für15 HTTP/1-TLS-Fälle: Allow, P1/P2/P3-Deny,
 geteilte Request-Übertragung, geprüften Redirect, HEAD, spätes Off/Safe/Strict,
 gepufferte Requests und nativen Response-Reject unter Safe. Bei späten Fällen
 wartet der Upstream bis der Client ein Präfix empfangen hat, bevor späte
