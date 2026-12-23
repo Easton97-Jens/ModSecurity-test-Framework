@@ -86,6 +86,7 @@ the Connector shortens a long URI instead of dropping its event.
 | Four Apache fixture modules with hidden system headers and the selected v3.0.18 | 0 | 67 tests pass; before, none of the four compiled | External run root `master-c-findings-20261223/f12` |
 | `test_apache_unread_request_body_host` with httpd 2.4.72 | 0 | 4 tests pass on the fixed module; 14 subtests fail on the module built from Connector `87d2ba32` | External run root `master-c-findings-20261223/f12` |
 | `python -m unittest tests.ci_security.test_sync_canonical_python_pins` | 0 | 16 tests; the new test fails with the previous file | Local run |
+| `make lint`, remaining steps repeated separately | 0 | The first run stopped at the time limit of `test_pathological_platform_is_rejected_in_linear_time` (1.10 s instead of 1.0 s) while other builds ran. The repeated test takes about 0.25 s, also on the base revision; all remaining steps pass | External run root `master-c-findings-20261223/logs` |
 
 ## Security impact
 

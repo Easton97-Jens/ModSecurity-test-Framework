@@ -88,6 +88,7 @@ weil der Connector eine lange URI kürzt, statt das Event zu verwerfen.
 | Vier Apache-Fixture-Module mit ausgeblendeten Systemheadern und ausgewähltem v3.0.18 | 0 | 67 Tests bestehen; zuvor kompilierte keines der vier | Externer Run-Root `master-c-findings-20261223/f12` |
 | `test_apache_unread_request_body_host` mit httpd 2.4.72 | 0 | 4 Tests bestehen mit dem korrigierten Modul; 14 Subtests schlagen mit dem Modul aus Connector `87d2ba32` fehl | Externer Run-Root `master-c-findings-20261223/f12` |
 | `python -m unittest tests.ci_security.test_sync_canonical_python_pins` | 0 | 16 Tests; der neue Test schlägt mit der vorherigen Datei fehl | Lokaler Lauf |
+| `make lint`, übrige Schritte einzeln wiederholt | 0 | Der erste Lauf endete am Zeitlimit von `test_pathological_platform_is_rejected_in_linear_time` (1,10 s statt 1,0 s), während andere Builds liefen. Der wiederholte Test braucht rund 0,25 s, auch auf der Basisrevision; alle übrigen Schritte bestehen | Externer Run-Root `master-c-findings-20261223/logs` |
 
 ## Sicherheitsauswirkung
 
