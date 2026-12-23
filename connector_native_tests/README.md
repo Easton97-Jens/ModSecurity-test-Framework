@@ -53,6 +53,51 @@ an input change fails the invocation. `--build-only` records compilation only.
 Failed specialist tests remain failed and retain their diagnostics.
 
 
+## Native Rust HAProxy SPOP/HTX lane
+
+`haproxy_native.py` selects `CONNECTOR_TEST_PROFILE=haproxy-rust-spop-htx-native`.
+It runs an actual HAProxy with the Parent Rust HTX response-companion filter,
+the actual Rust SPOP/MRC1 service and the explicitly selected native SDK. The
+private current-identity HTTP/1 fixture is separate from the pure native HTX
+engine profile. Parent and Framework revisions remain independent; it does not
+update the Parent gitlink or promote an entire connector profile.
+
+Build the selected host using Parent's
+`modsecurity-connectors/haproxy/tools/build-native.py`. Select the exact checkout,
+revision, Framework-owned Python, external Cargo target/cache, native SDK paths,
+private external output and short external `TMP_ROOT`, then invoke:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_native \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+The review must match current Rust/lock/builder/host/static-library bytes and the
+checked-in HAProxy archive contract. The invocation verifies the actual compiler,
+host executable child under RTK, service executable, loaded SDK and SDK version
+through modsecurity-rs. A fresh same-context private-UDS preflight precedes host
+launches. Each invocation has a 600-second limit and bounded process/thread cleanup.
+
+The lane checks original P1-P4 ownership, deny/redirect, P1 TX variables used by
+P3/P4, HEAD/204/304, separate/coalesced 100 replies, first client bytes before
+upstream EOS, Off/Safe/native Reject, four parallel requests per ordinary mode,
+active-owner SIGTERM, real IPC timeout/recovery, client reset and premature
+upstream close. The byte relay creates no second MRC1 decoder, engine or fabricated
+reply. Client reset keeps upstream open until the original native owner confirms
+that client failure; two peer failures are not conflated.
+
+`summary.json` binds sources/artifacts/configuration, actual host log associations,
+client observations and independently recomputed original Common event hashes.
+It requires one cleanup with the original typed cause and peer flags, no invented
+EOS/outcome, and removal of every owned process group, origin/relay thread and
+private socket. The measured Stable fixture passes45 HTTP/45 transactions/220
+original events. This is consistency evidence, not cryptographic authentication.
+Full direct-HTX, H2/H3/TLS/version/configuration/C-differential/fault/fuzz/mutation/
+load/reload/CPU-worker/hard-hang acceptance remains required. Strict startup stays
+refused under the canonical profile's unchanged zero postcommit capability.
+
 ## Native Rust NGINX host lane
 
 `nginx_native.py` builds and loads the Parent Rust module against explicitly

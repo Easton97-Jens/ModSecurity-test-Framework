@@ -441,3 +441,51 @@ bleiben getrennt. Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.
 Volle Host-/Protokoll-/Versions-/Konfigurations-/C-Differenz-/Fehler-/Fuzz-/
 Mutations-/Last-/Reload-/native Plugin- und CPU-Mehrkernabnahme bleiben Pflicht;
 die Gesamtmigration ist unfertig.
+
+**Echte Rust-HAProxy-SPOP-/HTX-Host-Lane**
+
+Die neue On-Demand-Lane haproxy-rust-spop-htx-native bindet Parents ausgewählten
+3.2.26-Archiv-/Build-Review, aktuelle Rust-/Lock-/Builder-/Host-/statische Bibliotheks-
+bytes, tatsächlichen Compiler, echte native RTK-Kind-PIDs und geladene Maps/Version
+von SDK3.0.19. Eine frische private UDS-Vorprüfung im gleichen Ausführungskontext
+geht Hoststarts voraus. Konfiguration/Regeln, Artefakte und Quellen werden vor/nach
+Ausführung geprüft;41 Eingabehashes bleiben erhalten. Die H1-Fixture mit aktueller
+Identität nutzt echten Rust-SPOP-/MRC1-Dienst und ursprünglichen nativen Kontext
+ohne kopierten C-Harness oder zweite Engine.
+
+Stable752 und natives echtes Rust1.90-753 bestehen45 HTTP/45 native Transaktionen/
+220 originale Common-Hashes und jeweils genau ein Cleanup, dazu eine gültige/fünf
+abgelehnte Hostkonfigurationen. Fälle umfassen P1-Variablen bis P3/P4, P1/P2/P3-
+Sperre/-Redirect, progressives P4 Off/Safe/natives Reject, HEAD/204/304, getrennte/
+gemeinsame100-Antworten, vier parallele Requests je gewöhnlichem Modus, SIGTERM des
+aktiven Dienstes, echte IPC-Deadline mit Erholung, Client-Reset und vorzeitiges
+Upstream-Ende. Das begrenzte Byte-Relay dekodiert weder MRC1 noch erfindet es eine
+Antwort. Beim Client-Reset bleibt der Upstream bis zur Bestätigung des ursprünglichen
+Owners offen. Echte Client-/Host-Zuordnung, Byte-Zähler, typisierte Gründe/Peer-Flags,
+kein erfundenes EOS/Outcome und vollständiger Prozess-/Origin-/Relay-/Socket-Abbau
+sind Pflicht. TCP-RST oder multiplexierter Reset werden nicht abgeleitet.
+
+Elf fokussierte Quell-/physische-/Originalevent-Guards bestehen, darunter Ablehnung
+neu gehashter falscher Provenienz/Byte-Wiederholung/falschem EOS. Deren Eventzeilen
+sind ausdrücklich synthetische Validatoreingaben, nie Hostnachweis. Das Definitions-
+archiv wird durch seinen Generator aktualisiert; Selektoren/Standardfallgrenzen
+bleiben gleich. Framework-Quelle
+6cc1c1a0668fa32d33f75e31717ebd034b8d9913584b686bc2bf32ea246dee4f
+identifiziert diese Receipts geänderter Quellen; veröffentlichte Paar-Laufzeit/CI
+folgen separat.
+
+Reine direkte HTX-Engine und vollständige Protokoll-/Versions-/Konfigurations-/
+C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/CPU-Worker-/Hard-Hang-Abnahme
+werden dadurch nicht qualifiziert. Diese und die restliche vollständige Migration
+bleiben Pflicht. Parent-Gitlink/Pins und MRTS bleiben unverändert; C-/Go-Definitionen
+bleiben erhalten.
+
+Finale lokale Gates: Native-Feature-Dokumentation756 mit Warnungen als Fehler,
+echter MSRV-All-Target-Build764/Clippy765 und alle sieben finalen Dienst-Loader766
+bestehen. Parent-Zweisprachigkeit/Docs/Links760 und Change Record761,
+Framework-Dokumentation763 und generiertes Archiv758 bestehen. Adapterlauf762
+besteht168 von169 Tests; die unveränderte saubere Kombination Parent6461a5b7/
+aufgezeichnetes Framework1fdfcf41 scheitert vor Ausführung, weil ihr altes Inventar
+durch den Rust-Rewrite entfernte Pfade bindet. Der Fehler bleibt als aufgezeichnete
+Pin-Kompatibilitätslücke erfasst; Tests und Pins werden nicht geändert.
+Veröffentlichung/aktuelle CI und Host-Receipts des veröffentlichten Paars sind offen.

@@ -58,6 +58,54 @@ Lauf erfolgt eine erneute Prüfung. Geänderte Eingaben lassen den Aufruf scheit
 Spezialtests bleiben fehlgeschlagen und behalten ihre Diagnoseausgaben.
 
 
+## Native Rust-HAProxy-SPOP-/HTX-Lane
+
+`haproxy_native.py` wählt `CONNECTOR_TEST_PROFILE=haproxy-rust-spop-htx-native`.
+Sie startet echtes HAProxy mit Parents Rust-HTX-Response-Companion-Filter,
+den echten Rust-SPOP-/MRC1-Dienst und das ausdrücklich ausgewählte native SDK.
+Die private HTTP/1-Fixture mit aktueller Identität ist vom reinen nativen
+HTX-Engine-Profil getrennt. Parent- und Framework-Revision bleiben unabhängig;
+die Lane aktualisiert weder Parent-Gitlink noch promotet sie ein ganzes Profil.
+
+Den ausgewählten Host mit Parents
+`modsecurity-connectors/haproxy/tools/build-native.py` bauen. Exaktes Checkout,
+Revision, Framework-Python, externe Cargo-Targets/-Caches, native SDK-Pfade,
+private externe Ausgabe und kurzen externen `TMP_ROOT` wählen, dann aufrufen:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_native \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Der Review muss zu aktuellen Rust-/Lock-/Builder-/Host-/statischen Bibliotheksbytes
+und dem versionierten HAProxy-Archivvertrag passen. Der Aufruf prüft tatsächlichen
+Compiler, echten Host-Kindprozess unter RTK, Dienstprogramm, geladenes SDK und
+SDK-Version über modsecurity-rs. Eine frische private UDS-Vorprüfung im gleichen
+Ausführungskontext erfolgt vor Hoststarts. Jeder Aufruf hat ein 600-Sekunden-Limit
+und begrenztes Prozess-/Thread-Cleanup.
+
+Die Lane prüft ursprüngliche P1-P4-Ownership, Deny/Redirect, P1-TX-Variablen für
+P3/P4, HEAD/204/304, getrennte/gemeinsame 100-Antworten, erste Client-Bytes vor
+Upstream-EOS, Off/Safe/natives Reject, vier parallele Requests je gewöhnlichem
+Modus, SIGTERM bei aktivem Owner, echte IPC-Deadline mit Erholung, Client-Reset
+und vorzeitiges Upstream-Ende. Das Byte-Relay erzeugt keinen zweiten MRC1-Decoder,
+keine Engine und keine erfundene Antwort. Beim Client-Reset bleibt der Upstream
+offen, bis der ursprüngliche native Owner den Client-Fehler bestätigt; zwei
+Peer-Fehler werden nicht vermischt.
+
+`summary.json` bindet Quellen/Artefakte/Konfiguration, tatsächliche Host-Log-Zuordnung,
+Client-Beobachtungen und unabhängig neu berechnete originale Common-Event-Hashes.
+Verlangt werden genau ein Cleanup mit ursprünglichem typisiertem Grund und
+Peer-Flags, kein erfundenes EOS/Outcome und entfernte eigene Prozessgruppen,
+Origin-/Relay-Threads und private Sockets. Die gemessene Stable-Fixture besteht
+45 HTTP/45 Transaktionen/220 Originalevents. Dies ist Konsistenznachweis, keine
+kryptografische Authentifizierung. Vollständige Direkt-HTX-, H2-/H3-/TLS-/Versions-/
+Konfigurations-/C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Reload-/CPU-Worker-/
+Hard-Hang-Abnahme bleibt erforderlich. Strict-Start bleibt gemäß unveränderter
+Postcommit-Fähigkeit null des kanonischen Profils abgelehnt.
+
 ## Native Rust-NGINX-Host-Lane
 
 `nginx_native.py` baut und lädt das Rust-Modul aus Parent gegen ausdrücklich

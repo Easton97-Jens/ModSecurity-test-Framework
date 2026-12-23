@@ -421,3 +421,45 @@ Framework delivery/current-head CI and published-pair reruns remain separate.
 Parent gitlink/revision pins and MRTS stay unchanged. Full host/protocol/version/
 configuration/C-differential/fault/fuzz/mutation/load/reload/native-plugin and
 CPU-multicore qualification remain required; full migration is unfinished.
+
+**Actual Rust HAProxy SPOP/HTX host lane**
+
+The new on-demand haproxy-rust-spop-htx-native lane binds the Parent's selected
+3.2.26 archive/build review, current Rust/lock/builder/host/staticlib bytes,
+actual compiler, real RTK native child PIDs and SDK3.0.19 loaded maps/version.
+A fresh same-context private-UDS preflight precedes host launches. Config/rules,
+artifacts and sources remain checked before/after execution;41 input hashes
+are retained. The H1 current-identity fixture uses the actual Rust SPOP/MRC1
+service and original native context, with no copied C harness/second engine.
+
+Stable752 and actualRust1.90-native753 pass45 HTTP/45 native transactions/220
+original Common hashes and one cleanup each, plus one valid/five rejected host
+configs. Cases cover P1 variables through P3/P4, P1/P2/P3 deny/redirect, progressive
+P4 Off/Safe/native Reject, HEAD/204/304, separated/coalesced100, four parallel
+requests per ordinary mode, active service SIGTERM, real IPC timeout/recovery,
+client reset and premature upstream close. The bounded byte relay neither decodes
+MRC1 nor fabricates a reply. Client reset keeps upstream open until the original
+owner confirms the client failure. Actual client/host associations, byte counts,
+typed causes/peer flags, no fabricated EOS/outcomes and full process/origin/relay/
+socket teardown are required. No TCP RST or multiplexed reset is inferred.
+
+Eleven focused source/physical/original-event guards pass, including rehashed
+wrong provenance/byte replay/false EOS rejection. Their event rows are explicitly
+synthetic validator inputs, never host proof. The definition archive is updated
+through its generator; selectors/default-case limits are unchanged. Framework
+source6cc1c1a0668fa32d33f75e31717ebd034b8d9913584b686bc2bf32ea246dee4f
+identifies these dirty-source receipts; published-pair runtime/CI follow separately.
+
+This does not qualify pure direct-engine HTX, full protocol/version/configuration/
+C-differential/fault/fuzz/mutation/load/reload/CPU-worker/hard-hang acceptance.
+Those and the remaining full migration stay required. Parent gitlink/pins and MRTS
+are unchanged; C/Go definitions remain retained.
+
+Final local gates: native-feature warning-denied documentation756, actualMSRV
+all-target build764/Clippy765 and all seven final service loaders766 pass.
+Parent bilingual/docs/links760 and Change Record761, Framework documentation763
+and generated archive758 pass. Adapter run762 passes168 of169 tests; the unchanged
+clean Parent6461a5b7/recorded Framework1fdfcf41 combination fails before execution
+because its old inventory binds paths removed by the Rust rewrite. The failure
+is retained as a recorded-pin compatibility gap, with no test or pin change.
+Delivery/current-head CI and published-pair host receipts are still pending.

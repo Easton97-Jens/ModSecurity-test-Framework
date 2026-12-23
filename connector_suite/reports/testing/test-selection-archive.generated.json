@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9317,
+  "on_demand_definition_count": 9328,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14197,6 +14197,25 @@
       ],
       "source": "framework/tests/connector_adapter/test_envoy_native_lane.py",
       "source_sha256": "03c53eddbceff32b9f3490c9f9439851b8e41dd75a8fac138a33aa12d4c26644"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_haproxy_native_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyBuildReviewTests.test_exact_native_source_and_non_http_build_receipt_is_accepted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyBuildReviewTests.test_changed_source_compiler_input_or_c_plugin_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyPhysicalEvidenceTests.test_complete_safe_and_incomplete_native_limit_are_separate",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyPhysicalEvidenceTests.test_late_action_requires_observed_prefix_before_eos",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyPhysicalEvidenceTests.test_complete_http_cannot_be_promoted_to_terminal_native_limit",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyPhysicalEvidenceTests.test_a_terminal_stop_does_not_require_withheld_payload",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_original_global_projection_and_exactly_one_cleanup_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_changed_original_hash_and_missing_cleanup_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_rehashed_wrong_host_or_run_cannot_substitute_native_provenance",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_rehashed_byte_replay_cannot_substitute_for_original_ingestion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyEventEvidenceTests.test_actual_peer_cancel_requires_matching_typed_cause_flags_and_no_eos"
+      ],
+      "source": "framework/tests/connector_adapter/test_haproxy_native_lane.py",
+      "source_sha256": "4a106f454ce4743c271e6795b943c66f5ec178a754e0ca42b9d82bbb7bc6d4a3"
     },
     {
       "contains_selected_definitions": [],
