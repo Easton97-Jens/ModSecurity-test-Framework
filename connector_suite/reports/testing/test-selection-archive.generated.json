@@ -10758,7 +10758,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_python_pins.CanonicalPythonPinsTest.test_symlinked_generated_parent_is_rejected"
       ],
       "source": "framework/tests/ci_security/test_sync_canonical_python_pins.py",
-      "source_sha256": "f2788912d883b795b0f3b35166338edd742f7c05e7bb03ff0dd375378bdf9510"
+      "source_sha256": "44067d0305b49c4aaf6e8eb1ef0fc5b39e024bfc5a7e39ad6c0af06b16e08940"
     },
     {
       "contains_selected_definitions": [],
