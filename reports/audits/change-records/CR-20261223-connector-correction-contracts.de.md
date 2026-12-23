@@ -95,7 +95,7 @@ Form. Sie weisen auch Mischformen und Aufrufe ohne die echte Transaktion ab.
 | Elf Quelltextänderungen, die je eine der neuen Regeln verletzen | 1 | Die Tests erkennen jede Änderung |
 | Geänderte Python-Module für beide Stände | 0 | Bestehen, außer `test_nginx_upstream_security_contract`: Dieselben neun Fälle scheitern auf der Basisrevision |
 | `test_nginx_common_adoption`, jeder der 134 Tests einzeln, für beide Stände | 1 | 132 bestehen je Stand. Zwei scheitern auch auf der Basisrevision, weil sie Quelltext suchen, den der Connector nicht mehr enthält. Unter Last überschritten bis zu sechs Fälle das 30-Sekunden-Limit des Checker-Aufrufs; mit längerem lokalem Limit bestehen sie. |
-| 519 archivierte Testmodule (6884 Tests) für beide Stände | 1 | Kein Fehlfall mehr als mit dem Basis-Framework und dem Connector `cf46509a`. Drei Fälle brauchten einen zweiten Lauf für sich, weil sie unter Last scheiterten oder einen sauberen Arbeitsbaum verlangen. |
+| 519 archivierte Testmodule (6884 Tests) für beide Stände | 1 | Kein Fehlfall mehr als mit dem Basis-Framework und dem Connector `cf46509a`. Zwei Fälle scheiterten unter Last und bestehen einzeln. `test_nginx_no_crs_event_sink` verlangt einen Connector, der diese Revision verwendet; seine vier Fälle bestehen, wenn nur dieser Vergleich lokal übersprungen wird. |
 | 44 Prüfskripte des Repositorys für beide Stände | 1 | Dieselben Exit-Codes wie auf der Basisrevision: 37 bestehen |
 | Prüfung des aktiven Inventars, Gruppen Envoy, Traefik und lighttpd, vier Go-Module für beide Stände | 0 | Bestehen |
 | Sieben native Selbsttests für beide Stände | 0 | Bestehen mit libModSecurity 3.0.19 |

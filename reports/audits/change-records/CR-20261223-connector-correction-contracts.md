@@ -92,7 +92,7 @@ also reject mixtures and calls without the real transaction.
 | Eleven source changes that break one of the new rules | 1 | The tests detect every change |
 | Changed Python modules on both trees | 0 | Pass, except `test_nginx_upstream_security_contract`: the same nine cases fail on the base revision |
 | `test_nginx_common_adoption`, each of the 134 tests alone, on both trees | 1 | 132 pass on each tree. Two fail on the base revision too, because they look for source text that the Connector no longer contains. Under load, up to six cases exceeded the 30-second limit of the checker call; they pass with a longer local limit. |
-| 519 archived test modules (6884 tests) on both trees | 1 | No failing case more than with the base Framework on Connector `cf46509a`. Three cases needed a second run alone, because they failed under load or need a clean checkout. |
+| 519 archived test modules (6884 tests) on both trees | 1 | No failing case more than with the base Framework on Connector `cf46509a`. Two cases failed under load and pass alone. `test_nginx_no_crs_event_sink` requires a Connector that pins this revision; its four cases pass when only this comparison is skipped locally. |
 | 44 repository check scripts on both trees | 1 | Same exit codes as on the base revision: 37 pass |
 | Active inventory check, Envoy, Traefik and lighttpd groups, four Go modules on both trees | 0 | Pass |
 | Seven native self-tests on both trees | 0 | Pass with libModSecurity 3.0.19 |
