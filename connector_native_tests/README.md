@@ -319,3 +319,82 @@ fault/fuzz/mutation/load or native CPU multicore qualification. It does not
 replace the retained C-specific shell runner's CLI/completion contract.
 Default inventory selection, Parent gitlink/revision pins and MRTS stay
 unchanged. Full Parent/Framework Rust migration remains required and unfinished.
+
+## Actual Rust stock-lighttpd host lane
+
+The separate on-demand module `lighttpd_stock_native.py` selects profile
+`lighttpd-rust-stock-native`. Its architecture is client -> Rust traffic-owning
+sidecar -> unchanged stock-lighttpd backend. It is an ordinary same-identity,
+loopback fixture. The protected stock artifact-attestation profile and the
+native patched-lighttpd plugin retain their own admission and acceptance rules.
+
+Use explicit Parent/Framework roots and exact revisions, the Framework Python,
+SDK include/library paths, and an external existing `BUILD_ROOT` with an external
+`CARGO_TARGET_DIR` below it. The caller must prepare that private build parent.
+Select an existing approved external evidence parent using
+`CONNECTOR_TEST_OUTPUT_ROOT`. No source checkout is used for build/runtime data.
+For example, with those environment variables configured:
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=lighttpd-rust-stock-native \
+  "$PYTHON" -P -m connector_native_tests.lighttpd_stock_native \
+  --lighttpd-build-review "$LIGHTTPD_HOST_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_HOST_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+The review is operator-reviewed local build evidence, not a signed attestation.
+Its SHA-256 must be explicitly selected. It contains `version`, source-archive
+`sha256`, `archive_url`, `owned_or_third_party_c_source_changed=false`, and an
+`artifacts` object with `lighttpd`, `mod_accesslog.so` and `mod_proxy.so` entries.
+Each entry contains an absolute regular `path` and its `sha256`; all three share
+the same protected build directory. Source metadata must match the selected
+Parent `connectors/lighttpd/lighttpd-version.contract`. Build official unmodified
+source after checksum/license review, keep its build evidence, and hash the
+resulting review. The exercised host was lighttpd 1.4.85, source SHA-256
+`18de51b393bac4a6827879e1a7ff377c169e414bae92cd245091d80fc2601d13`.
+The task-local CMake build selected lighttpd/accesslog/proxy with upstream
+extra warnings; staticfile/setenv are built in. No system installation changes.
+
+The runner builds the actual Rust executable, records the actual compiler,
+checks its loader selection, invokes the existing modsecurity-rs native-version
+test, and checks live service/SDK and host/module process mappings before and
+after exchanges. Fresh current-identity preflight proves prerequisites only.
+Source bindings include Parent Rust/lock identities, Framework Python, the
+selected canonical case source, host contract, generated configs and reviewed
+artifacts; they are checked again after owned-process cleanup.
+
+Eight unchanged `REAL_BACKEND_CASES` supply Allow/empty, P1/P2/P3 deny, native
+request Reject, Safe-P4 rate limit and Strict-P4 semantics. A HEAD case and
+post-intervention recovery extend the static backend checks. A separate generated
+mod_proxy fixture enables upstream request/response streaming to a bounded
+controlled origin; it is not called a canonical Parent template. Real client
+first bytes precede origin EOS for Off/Safe/Strict and native-Reject-in-Safe.
+Large fixed-length, ProcessPartial and chunked requests must reach the actual
+origin with their complete length and SHA-256. Backend access logs must prove
+that pre-P2 denials made no backend request.
+
+Original event hashes are independently recomputed with the Common projection;
+identities, phase order, one cleanup and actual host outcomes must agree with
+client observations and the final one-shot snapshot receipt. Payloads and opaque
+handles are absent from receipts; origin observations retain length/hash only.
+All child process groups and origin threads must end without forced shutdown.
+Missing/changed evidence, duplicate JSON keys, nonfinite JSON, reduced catalog
+selection, false first-byte claims and fabricated aborts fail the lane.
+
+Final prepublication Stable 657 and actual Rust 1.90 MSRV 658 each passed
+22 checks/22 transactions/112 original events for Parent a78a66d4 and the dirty
+Framework implementation. Both bind Framework Python source
+348204533c5e50b055c9c47a11aec06c599364c1700b4ab9646871a907af794c
+and Parent Rust source
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b.
+All owned groups exited zero and disappeared. The Strict and native-Reject chunked fixtures
+received all 18/22 payload bytes but had incomplete message framing; the static
+fixed-length Strict case can already be a complete HTTP message. These are
+separate observations; neither proves payload withholding or TCP RST.
+Final Stable/MSRV and published-pair qualification are recorded separately.
+
+This bounded HTTP/1 fixture does not complete protocol/version/configuration,
+C-reference differential, fault/fuzz/mutation/load, reload, native plugin or
+CPU multicore acceptance. It does not promote connector capabilities, update
+Parent pins or replace retained references. Full migration remains required.

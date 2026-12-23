@@ -278,7 +278,7 @@ invented client/upstream disconnect. Its four Common events retain exact owner,
 private identities, order and hash checks. All native/socket/process state must
 be gone before runtime projection removal. Failed nested diagnostics survive.
 
-Stable432 and actual Rust1.90 product run437 passed these cases. Complete MSRV
+Stable432 and actual Rust 1.90 product run437 passed these cases. Complete MSRV
 workspace434 passed640 unique tests plus2 doctests. Ten focused guards433 passed;
 the additional forced-event JSON is explicitly synthetic, with normalized owner/
 timestamp, and is only validator test input. The original component mode also
@@ -375,3 +375,49 @@ fault/fuzz/mutation/load or native CPU multicore qualification. It does not
 replace the retained C-specific shell runner's CLI/completion contract.
 Default inventory selection, Parent gitlink/revision pins and MRTS stay
 unchanged. Full Parent/Framework Rust migration remains required and unfinished.
+
+### Actual Rust stock-lighttpd host evidence
+
+The new on-demand `lighttpd-rust-stock-native` lane exercises the actual
+Parent Rust sidecar against unchanged lighttpd 1.4.85. It reuses all eight
+existing real-backend cases without changing them, and adds HEAD, recovery,
+a real client-first-byte barrier before upstream EOS, Off/Safe/Strict/native
+Reject, and complete large/ProcessPartial/chunked request replay through an
+explicit generated mod_proxy fixture. This is separate from the protected stock
+attestation lane and the native patched-host profile; no admission control or
+C/Go reference is replaced.
+
+The caller selects a hashed operator-reviewed local host-build record matching
+the Parent version/source contract. The runner records the actual Rust compiler,
+modsecurity-rs SDK identity, loader paths, actual service/SDK and host/module
+mappings, private runtime inputs and source/artifact identities before/after.
+It independently checks original Common hashes, transaction identities,
+phase order, one cleanup, physical host outcomes and final live snapshot
+receipts. Backend logs enforce no request before accepted P2; the controlled
+origin verifies complete request length/SHA-256. Receipts omit payloads and
+opaque handles. All owned process groups/threads must end without forcing.
+
+Sixteen focused regression tests reject reduced catalog selection, duplicate
+JSON keys/nonfinite values, invalid counter types, tampered original chains,
+foreign identities, duplicate cleanup, fabricated host action/framing/barrier
+claims, and mismatched or unfinished snapshot receipts. The archive is refreshed through its existing generator: 9317 retained
+definitions; the unchanged 80 default selectors still expand to 100 cases.
+All 92 adapter tests (660), paired documentation (661) and archive check (662)
+pass. No default execution is added.
+
+Final prepublication Stable 657 and actual Rust 1.90 MSRV 658 each pass 22 HTTP
+checks/22 transactions/112 original events, with libModSecurity 3.0.19 and
+lighttpd 1.4.85. External dependency Parent a78a66d4 has Rust source
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b;
+Framework Python source is
+348204533c5e50b055c9c47a11aec06c599364c1700b4ab9646871a907af794c.
+Receipts are lighttpd-native-ld1esc5o and lighttpd-native-cwsov54y. All owned
+children exited zero, groups disappeared, and the origin thread ended.
+Strict/native-Reject chunked cases received all 18/22 fixture bytes but lacked
+complete message framing; the fixed-length Strict case can already complete
+its HTTP message. No payload-withholding or TCP-RST claim is made.
+
+Framework delivery/current-head CI and published-pair reruns remain separate.
+Parent gitlink/revision pins and MRTS stay unchanged. Full host/protocol/version/
+configuration/C-differential/fault/fuzz/mutation/load/reload/native-plugin and
+CPU-multicore qualification remain required; full migration is unfinished.

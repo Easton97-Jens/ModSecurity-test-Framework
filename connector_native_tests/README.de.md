@@ -337,3 +337,87 @@ Fehler-/Fuzz-/Mutations-/Last- oder native CPU-Mehrkernqualifikation nicht ab.
 Sie ersetzt nicht den CLI-/Completion-Vertrag des erhaltenen C-Shell-Runners.
 Default-Auswahl, Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.
 Vollständige Parent-/Framework-Rust-Migration bleibt nötig und offen.
+
+## Echte Rust-stock-lighttpd-Host-Lane
+
+Das eigene On-Demand-Modul `lighttpd_stock_native.py` wählt Profil
+`lighttpd-rust-stock-native`. Architektur: Client -> Rust-Sidecar mit
+Verkehrsbesitz -> unverändertes stock-lighttpd-Backend. Es ist eine gewöhnliche
+Loopback-Fixture mit gleicher Prozessidentität. Das geschützte Stock-Profil mit
+Artefaktattestierung und das native gepatchte lighttpd-Plugin behalten eigene
+Zulassungs- und Abnahmeregeln.
+
+Explizite Parent-/Framework-Roots und exakte Revisionen, Framework-Python,
+SDK-Include-/Bibliothekspfade und einen externen vorhandenen `BUILD_ROOT` mit
+externem `CARGO_TARGET_DIR` darunter verwenden. Der Aufrufer bereitet dieses
+private Build-Elternverzeichnis vor. Über `CONNECTOR_TEST_OUTPUT_ROOT` ein
+vorhandenes freigegebenes externes Evidenz-Elternverzeichnis wählen. Build- und
+Laufzeitdaten liegen außerhalb der Quellen. Nach Setzen dieser Variablen:
+
+```sh
+ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=lighttpd-rust-stock-native \
+  "$PYTHON" -P -m connector_native_tests.lighttpd_stock_native \
+  --lighttpd-build-review "$LIGHTTPD_HOST_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_HOST_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Der Review ist vom Operator geprüfter lokaler Build-Nachweis, keine signierte
+Attestierung. Sein SHA-256 wird explizit gewählt. Er enthält `version`, den
+Quellarchiv-`sha256`, `archive_url`, `owned_or_third_party_c_source_changed=false`
+und ein `artifacts`-Objekt mit `lighttpd`, `mod_accesslog.so` und `mod_proxy.so`.
+Jeder Eintrag enthält absoluten regulären `path` und `sha256`; alle drei teilen
+ein geschütztes Buildverzeichnis. Quelldaten müssen zum gewählten Parent-
+`connectors/lighttpd/lighttpd-version.contract` passen. Offizielle unveränderte
+Quellen nach Prüfsummen-/Lizenzprüfung bauen, Build-Nachweise behalten und den
+entstehenden Review hashen. Geprüft wurde lighttpd 1.4.85, Quell-SHA-256
+`18de51b393bac4a6827879e1a7ff377c169e414bae92cd245091d80fc2601d13`.
+Der aufgabenlokale CMake-Build wählte lighttpd/accesslog/proxy mit zusätzlichen
+Upstream-Warnungen; staticfile/setenv sind eingebaut. Keine Systeminstallation
+wird geändert.
+
+Der Runner baut das echte Rust-Programm, protokolliert den tatsächlichen
+Compiler, prüft dessen Loader-Auswahl, ruft den vorhandenen nativen Versionstest
+von modsecurity-rs auf und prüft lebende Dienst-/SDK- sowie Host-/Modul-Mappings
+vor und nach dem Austausch. Frischer Preflight der aktuellen Identität beweist
+nur Voraussetzungen. Quellbindungen umfassen Parent-Rust/Lock, Framework-Python,
+gewählte kanonische Fallquelle, Hostvertrag, erzeugte Konfigurationen und
+geprüfte Artefakte; nach eigenem Prozess-Cleanup wird erneut geprüft.
+
+Acht unveränderte `REAL_BACKEND_CASES` liefern Allow/leer, P1-/P2-/P3-Deny,
+natives Request-Reject, Safe-P4-Rate-Limit und Strict-P4-Semantik. HEAD und
+Erholung nach Intervention ergänzen das statische Backend. Eine eigene erzeugte
+mod_proxy-Fixture aktiviert Request-/Response-Streaming zu einem begrenzten
+kontrollierten Origin; sie wird nicht als kanonisches Parent-Template bezeichnet.
+Echte erste Client-Bytes kommen bei Off/Safe/Strict und nativem Reject in Safe
+vor Origin-EOS. Große längendefinierte, ProcessPartial- und Chunked-Requests
+müssen den echten Origin mit voller Länge und SHA-256 erreichen. Backend-Logs
+müssen belegen, dass Sperren vor P2 keinen Backend-Request erzeugten.
+
+Originale Ereignishashes werden unabhängig mit der Common-Projektion berechnet;
+Identitäten, Phasenfolge, ein Cleanup und echte Host-Ergebnisse müssen zu
+Client-Beobachtung und finalem einmaligem Snapshot-Receipt passen. Receipts
+enthalten keine Nutzdaten/opaque Handles; Origin-Beobachtungen behalten nur
+Länge/Hash. Alle eigenen Prozessgruppen und Origin-Threads müssen ohne
+Erzwingen enden. Fehlende/geänderte Nachweise, doppelte JSON-Schlüssel,
+nicht endliche JSON-Zahlen, reduzierte Fallwahl, falsche erste-Byte-Aussagen und
+erfundene Abbrüche lassen die Lane fehlschlagen.
+
+Finale Läufe vor Veröffentlichung Stable 657 und echtes Rust-1.90-MSRV 658
+bestehen jeweils 22 Prüfungen/22 Transaktionen/112 originale Ereignisse für Parent
+a78a66d4 und die ungecommittete Framework-Implementierung. Beide binden
+Framework-Python-Quelle
+348204533c5e50b055c9c47a11aec06c599364c1700b4ab9646871a907af794c
+und Parent-Rust-Quelle
+24ad82224983309e5412bd1308a8b37f65c0b256e1e92b75a73606d6358ea32b.
+Alle eigenen Gruppen endeten null und verschwanden. Strict und natives Reject
+empfingen alle 18/22 Nutzbytes, aber unvollständiges Chunk-Framing; beim
+statischen Strict-Fall mit Content-Length kann die HTTP-Nachricht bereits
+vollständig sein. Dies sind getrennte Beobachtungen; weder Zurückhalten der
+Nutzdaten noch TCP-RST wird bewiesen. Finale Stable-/MSRV- und veröffentlichte
+Paarqualifikation werden getrennt protokolliert.
+
+Diese begrenzte HTTP/1-Fixture schließt Protokoll-/Versions-/Konfigurations-,
+C-Referenz-Differenz-, Fehler-/Fuzz-/Mutations-/Last-, Reload-, natives Plugin-
+oder CPU-Mehrkernabnahme nicht ab. Sie promotet keine Connector-Capabilities,
+ändert keine Parent-Pins und ersetzt keine Referenz. Gesamtmigration bleibt Pflicht.

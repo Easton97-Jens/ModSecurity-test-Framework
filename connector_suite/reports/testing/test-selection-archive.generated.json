@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9301,
+  "on_demand_definition_count": 9317,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14212,6 +14212,30 @@
       ],
       "source": "framework/tests/connector_adapter/test_inventory_sources.py",
       "source_sha256": "54887f1cdd3c117bc74ef139abbeadda196374408fe22ff1c81aac477047e318"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_stock_native_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEvidenceAdmissionTests.test_duplicate_json_keys_nonfinite_numbers_and_nonobjects_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEvidenceAdmissionTests.test_catalog_coverage_cannot_silently_drop_or_repeat_a_case",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockPhysicalEvidenceTests.test_sent_payload_and_successful_http_framing_are_independent",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockPhysicalEvidenceTests.test_a_status_without_first_bytes_before_eos_cannot_prove_late_behavior",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockPhysicalEvidenceTests.test_normal_eof_or_a_local_reply_cannot_prove_strict_incomplete_framing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockPhysicalEvidenceTests.test_partial_prefix_does_not_claim_missing_bytes_were_delivered",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_original_allow_requires_phase_order_integrity_and_exact_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_tampering_and_missing_predecessor_fail_before_promotion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_a_rehashed_foreign_identity_or_peer_disconnect_still_fails",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_duplicate_cleanup_or_out_of_order_phase_is_not_complete",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_actual_stop_is_distinct_from_engine_rule_history",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_repeated_or_unobserved_host_actions_cannot_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockEventEvidenceTests.test_safe_native_reject_requires_limit_cause_and_error_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockSnapshotEvidenceTests.test_complete_live_allow_keeps_hashed_operator_binding",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockSnapshotEvidenceTests.test_a_foreign_receipt_or_unfinished_allow_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_stock_native_lane.StockSnapshotEvidenceTests.test_nonallow_preserves_contract_without_inventing_a_snapshot_host_action"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_stock_native_lane.py",
+      "source_sha256": "02b38fe04432cc26a59fb145e27a4a05a5d774ff22108e2bfbfb53975fce8a55"
     },
     {
       "contains_selected_definitions": [],
