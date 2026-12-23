@@ -1865,7 +1865,10 @@ jobs:
 
     def test_development_pyyaml_dependency_is_exact_safe_pin(self) -> None:
         text = (source_path('requirements-dev.txt', root=ROOT)).read_text(encoding="utf-8")
-        self.assertIn("PyYAML==6.0.4", text)
+        lock = (source_path('requirements-ci.lock', root=ROOT)).read_text(encoding="utf-8")
+        reviewed = re.search(r"/pyyaml-(\d+\.\d+\.\d+)\.tar\.gz ", lock)
+        self.assertIsNotNone(reviewed)
+        self.assertIn(f"PyYAML=={reviewed.group(1)}\n", text)
         self.assertNotIn("PyYAML>=", text)
 
     def test_makefile_preserves_the_framework_pcre2_default_boundary(self) -> None:
