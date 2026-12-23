@@ -500,3 +500,10 @@ agree. Synthetic validator rows are clearly unit-test input, never runtime proof
 Complete profile/config/version/protocol/C-differential/fault/fuzz/mutation/load/
 reload/multicore/hard-hang acceptance and all remaining Rust migration work stay
 required. Parent gitlink/revision pins and MRTS remain unchanged.
+
+Direct receipts retain payload-free `origin_errors` and `origin_observations`,
+including case identity, exception type, body length/digest and fixture request-ID
+metadata. The final snapshot follows origin-thread cleanup. Any origin error,
+including one arriving during cleanup, fails the run. A synthetic negative guard
+checks that late-error boundary; it is not host evidence. Failed earlier runs
+remain retained alongside later observations.

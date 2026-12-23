@@ -536,3 +536,37 @@ published-head/CI status. Parent gitlink/revision pins, default selection, MRTS
 and retained reference sources remain outside this checkpoint's changes.
 
 Expanded on-demand adapter suite855:173 of174 tests pass; the one retained error is the clean recorded Parentfd6f17ed/Framework1fdf inventory compatibility gap before execution. Tests and pins are not weakened. Earlier849 extra fixture failures came from inconsistent declared/temp roots; consistent Framework-owned roots854/855 resolve them. ActualMSRV client-only strict Clippy857 also passes.
+
+### Direct-origin completion evidence, 2026-12-23
+
+Published Parent a2a034a7 / Framework f3e982be companion873/874 each passes45 HTTP/
+45 original contexts/220 original events. The first direct published runs871/872
+completed their scenario checks and then failed on an origin-reported error.
+Those runs lacked per-case origin diagnostics, so its exact cause is unproven.
+They remain failures. Metrics-only diagnostics875/876 and concurrent877-880
+subsequently pass; these retries do not erase the earlier observations or
+establish complete stability/load acceptance.
+
+The direct producer now retains bounded, payload-free original origin errors/
+observations and validates them again after all origin threads have joined.
+Any origin error remains terminal for the lane. The synthetic late-error guard
+passes in881 (17 focused tests); it cannot be substituted for runtime evidence.
+Archive882 now retains9334 definitions/736 sources, with default80 selectors/
+100 cases unchanged.
+
+With the stronger completion check, concurrent direct883 Stable/884 actualMSRV
+each passes47 HTTP/47 original native contexts/235 independently verified events
+and an empty final origin-error list. Companion885/886 each passes45/45/220.
+All original ownership, byte/cause/action/hash/P5 controls and unforced cleanup
+remain required. Direct receipts haproxy-direct-native-dhc519fr /
+haproxy-direct-native-i1dztviz and companion haproxy-native-zfdri5r8 /
+haproxy-native-pb8mzhk9 bind unchanged Parent Rust
+c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5 and Framework
+executable source2e547d89041724a919ef1122cca1048e3e4c7c61f6d9f5120439a3bcde8633bd.
+Published-head pair/CI validation is separate. The original unexplained origin
+failure, full stability/load acceptance, recorded-pin compatibility and full
+migration stay explicitly unfinished.
+
+Expanded888 ran175 tests: the retained recorded-pin error plus an existing /proc self-test lookup race (ProcessLookupError after the child had disappeared). That self-test now accepts only actual disappearance or zombie state, while retaining the unrelated-live-process assertion and rejecting other errors. No production process-control behavior or timeout is changed. Archive892 refreshes the source digest;9334 definitions/736 sources and default selection remain unchanged. Current-head Parent CI51321002391 succeeds after retrying its cancelled MSRV job; Framework follow-up CI is verified after delivery.
+
+Final expanded adapter suite894:174/175 pass; the sole retained error is recorded Parent a2a034a7 / Framework1fdf inventory compatibility before execution. Retained-probe class893 passes13 tests, with no change to production cleanup, deadlines or unrelated-process protection.

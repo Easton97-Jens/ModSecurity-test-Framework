@@ -531,3 +531,11 @@ Vollständige Profil-/Konfigurations-/Versions-/Protokoll-/C-Differential-/Fehle
 Fuzz-/Mutation-/Last-/Reload-/Multicore-/Hard-Hang-Abnahme und alle verbleibenden
 Rust-Migrationsarbeiten bleiben erforderlich. Parent-Gitlink/Revisionspins und
 MRTS bleiben unverändert.
+
+Direkte Receipts halten payloadfreie `origin_errors` und `origin_observations`
+mit Fallidentität, Exception-Typ, Body-Länge/Digest und Fixture-Request-ID-
+Metadaten fest. Der abschließende Snapshot folgt dem Cleanup der Origin-Threads.
+Jeder Origin-Fehler, einschließlich während des Cleanups eintreffender Fehler,
+lässt den Lauf scheitern. Ein synthetischer Negativguard prüft diese späte
+Fehlergrenze; er ist kein Host-Nachweis. Frühere fehlgeschlagene Läufe bleiben
+neben späteren Beobachtungen erhalten.

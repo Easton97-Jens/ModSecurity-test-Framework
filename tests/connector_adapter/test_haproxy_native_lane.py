@@ -9,8 +9,11 @@ import json
 import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from connector_native_tests import haproxy_direct_native as direct
 from connector_native_tests import haproxy_native as native
 from connector_native_tests.native_common import _artifact, _loaded_artifacts
 from modsecurity_test_framework.event_integrity import event_integrity_hash
@@ -217,6 +220,24 @@ class HAProxyDirectEventEvidenceTests(unittest.TestCase):
             _loaded_artifacts(os.getpid(), {"haproxy": dict(executable, sha256="0" * 64)}, names=("haproxy",))
         with self.assertRaises(native.NativeLaneError):
             _loaded_artifacts(os.getpid(), {"haproxy": _artifact(Path(__file__))}, names=("haproxy",))
+
+
+class HAProxyOriginCompletionTests(unittest.TestCase):
+    def test_origin_error_arriving_during_cleanup_is_retained_and_rejected(self):
+        # Synthetic validator input, not a native host observation.
+        lane = object.__new__(direct.Lane)
+        lane.origin = SimpleNamespace(errors=[], observed=[])
+        lane.receipt = {}
+
+        def finish_origin(current):
+            current.origin.errors.append({"case": "synthetic-case", "error": "BrokenPipeError"})
+
+        with patch.object(native.Lane, "cleanup", autospec=True, side_effect=finish_origin) as cleanup:
+            with self.assertRaisesRegex(native.NativeLaneError, "after cleanup"):
+                lane.cleanup()
+            cleanup.assert_called_once_with(lane)
+        self.assertEqual(lane.receipt["origin_errors"], [{"case": "synthetic-case", "error": "BrokenPipeError"}])
+        self.assertEqual(lane.receipt["origin_observations"], [])
 
 
 if __name__ == "__main__":

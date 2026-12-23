@@ -569,3 +569,39 @@ veröffentlichten Head-/CI-Status. Parent-Gitlink/Revisionspins, Standardauswahl
 MRTS und erhaltene Referenzquellen bleiben außerhalb dieses Zwischenstands.
 
 Erweiterte On-Demand-Adaptertests855:173 von174 Tests bestehen; der eine erhaltene Fehler ist die saubere aufgezeichnete Parentfd6f17ed-/Framework1fdf-Inventar-Kompatibilitätslücke vor Ausführung. Tests und Pins werden nicht abgeschwächt. Zusätzliche Fixture-Fehler849 kamen von inkonsistenten deklarierten/Temp-Roots; konsistente Framework-eigene Roots854/855 beheben sie. Striktes reines Client-MSRV-Clippy857 besteht ebenfalls.
+
+### Abschlussnachweis der direkten Origin, 2026-12-23
+
+Veröffentlichte Parent-a2a034a7-/Framework-f3e982be-Companion-Läufe873/874 bestehen
+je45 HTTP/45 ursprüngliche Kontexte/220 Originalevents. Die ersten veröffentlichten
+Direktläufe871/872 beendeten ihre Szenarioprüfungen und scheiterten danach an einem
+gemeldeten Origin-Fehler. Damals fehlte fallbezogene Origin-Diagnostik; der genaue
+Grund ist daher unbelegt. Diese Läufe bleiben fehlgeschlagen. Reine
+Metrikdiagnostik875/876 und parallele877-880 bestehen anschließend; Wiederholungen
+löschen frühere Beobachtungen nicht und belegen keine vollständige Stabilitäts-/
+Lastabnahme.
+
+Der Direktproduzent hält jetzt begrenzte payloadfreie ursprüngliche Origin-Fehler/
+Beobachtungen fest und prüft erneut, nachdem alle Origin-Threads beendet sind.
+Jeder Origin-Fehler bleibt für die Lane terminal. Der synthetische Guard für spät
+eintreffende Fehler besteht881 (17 fokussierte Tests); er ersetzt keine
+Laufzeitevidenz. Archiv882 erhält jetzt9334 Definitionen/736 Quellen;80
+Standardselektoren/100 Fälle bleiben unverändert.
+
+Mit strengerer Abschlussprüfung bestehen parallele direkte883 Stable/884
+echtesMSRV je47 HTTP/47 ursprüngliche native Kontexte/235 unabhängig geprüfte
+Events und eine leere abschließende Origin-Fehlerliste. Companion885/886 bestehen
+je45/45/220. Alle ursprünglichen Ownership-/Byte-/Grund-/Aktions-/Hash-/P5-
+Kontrollen und Cleanup ohne Zwang bleiben Pflicht. Direkte Receipts
+haproxy-direct-native-dhc519fr / haproxy-direct-native-i1dztviz und Companion
+haproxy-native-zfdri5r8 / haproxy-native-pb8mzhk9 binden unveränderte Parent-Rust-
+Quelle c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5
+und ausführbare Framework-Quelle
+2e547d89041724a919ef1122cca1048e3e4c7c61f6d9f5120439a3bcde8633bd.
+Prüfung des veröffentlichten Paars/CI bleibt getrennt. Der ursprüngliche
+ungeklärte Origin-Fehler, vollständige Stabilitäts-/Lastabnahme, aufgezeichnete
+Pin-Kompatibilität und gesamte Migration bleiben ausdrücklich offen.
+
+Erweiterter Lauf888 prüfte175 Tests: aufgezeichneter Pin-Fehler plus vorhandenes /proc-Lookup-Rennen des Selbsttests (ProcessLookupError nach Verschwinden des Kindes). Der Selbsttest akzeptiert jetzt nur tatsächliches Verschwinden oder Zombie-Zustand, erhält die Prüfung des fremden lebenden Prozesses und lehnt andere Fehler weiter ab. Produktive Prozesssteuerung und Timeouts bleiben unverändert. Archiv892 erneuert den Quelldigest;9334 Definitionen/736 Quellen und Standardauswahl bleiben unverändert. Aktuelle Parent-CI51321002391 besteht nach Wiederholung des abgebrochenen MSRV-Jobs; CI des Framework-Nachtrags wird nach Lieferung geprüft.
+
+Abschließende erweiterte Adaptertests894:174/175 bestehen; einziger erhaltener Fehler bleibt aufgezeichnete Parent-a2a034a7-/Framework1fdf-Inventar-Kompatibilität vor Ausführung. Retained-Probe-Klasse893 besteht13 Tests ohne Änderung produktiver Bereinigung, Deadlines oder Schutz fremder Prozesse.

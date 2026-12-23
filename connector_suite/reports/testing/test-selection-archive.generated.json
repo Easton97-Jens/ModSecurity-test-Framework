@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9333,
+  "on_demand_definition_count": 9334,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14172,7 +14172,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_connector_integration.CleanRecordedCombination.test_actual_recorded_framework_pin_runs_parent_common_execution"
       ],
       "source": "framework/tests/connector_adapter/test_connector_integration.py",
-      "source_sha256": "02e15e054e898078f0a5ca221244c29c9fd0fda3c6fbd42a37387014c45cda4a"
+      "source_sha256": "295bb58c413c2fd52e75b23212865779cd66762fcbd3186e242d47d5ef2db9af"
     },
     {
       "contains_selected_definitions": [],
@@ -14217,10 +14217,11 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_rehashed_companion_or_foreign_direct_owner_cannot_be_substituted",
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_request_offered_count_preserves_the_core_zero_inspected_contract",
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_request_native_limit_requires_its_original_request_phase",
-        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_selected_embedded_host_must_be_actually_mapped_and_unchanged"
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyDirectEventEvidenceTests.test_selected_embedded_host_must_be_actually_mapped_and_unchanged",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_native_lane.HAProxyOriginCompletionTests.test_origin_error_arriving_during_cleanup_is_retained_and_rejected"
       ],
       "source": "framework/tests/connector_adapter/test_haproxy_native_lane.py",
-      "source_sha256": "5bd3b11c63ec62bc8fe6fc4f6021bf68224ad3a302b0f61513eb08ee0a0afa5a"
+      "source_sha256": "b1ef4db05471c2c47de96703d86847db00d623324f4bb82c557e2fbb9583bcad"
     },
     {
       "contains_selected_definitions": [],

@@ -143,6 +143,8 @@ class Lane(native.Lane):
         self.scenario("safe", disconnect="client")
         self.scenario("safe", disconnect="upstream")
         self.scenario("safe", graceful_stop=True)
+        self.receipt["origin_errors"] = list(self.origin.errors)
+        self.receipt["origin_observations"] = list(self.origin.observed)
         if self.origin.errors:
             raise NativeLaneError("actual direct fixture origin reported an error")
         observed = Counter(row["case"] for row in self.origin.observed)
@@ -336,6 +338,16 @@ backend application
             "loaded_sdk": mapped, "teardown": teardown, "native_host_pid": host_pid,
             "host_wrapper_pid": host.pid, "midstream_teardown": midstream})
         self.bindings()
+
+    def cleanup(self):
+        super().cleanup()
+        # server_close has now joined every origin request thread. A producer
+        # error arriving during teardown must remain visible and fail the run.
+        if self.origin is not None:
+            self.receipt["origin_errors"] = list(self.origin.errors)
+            self.receipt["origin_observations"] = list(self.origin.observed)
+            if self.origin.errors:
+                raise NativeLaneError("actual direct fixture origin reported an error after cleanup")
 
 
 def main(argv=None):
