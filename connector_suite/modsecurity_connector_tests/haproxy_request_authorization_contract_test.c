@@ -6,11 +6,11 @@
 #include <assert.h>
 #include <string.h>
 #include "msconnector/transaction_contract.h"
-#include "connectors/profile_registry.h"
+#include "companion_test_profiles.h"
 
 static msconnector_transaction_contract request_contract(int request_only) {
     const msconnector_transaction_profile *registered =
-        msconnector_profile_registry_find("haproxy-spoe-spop");
+        companion_test_profile_find("test-companion");
     assert(registered != NULL);
     msconnector_transaction_profile declared = *registered;
     if (request_only) declared.companion_phase_mask = 0U;

@@ -35,7 +35,7 @@
 #include "common/runtime/msconnector_runtime.h"
 #include "common/runtime/response_companion_client.h"
 #include "common/runtime/response_companion_transport.h"
-#include "connectors/profile_registry.h"
+#include "companion_test_profiles.h"
 #include "transaction_phase_test_support.h"
 
 #define TEST_PATH_SIZE 4096U
@@ -1969,10 +1969,10 @@ int main(void)
 
     run_transport_startup_helper_contract_test();
     create_runtime_fixture(config_path, event_path, rules_path, 1048576U, "Reject");
-    assert(msconnector_runtime_create("envoy", config_path, &runtime, NULL, 0U));
-    assert(msconnector_runtime_set_event_integration_mode(runtime, "ext_authz"));
+    assert(msconnector_runtime_create(COMPANION_TEST_CONNECTOR, config_path, &runtime, NULL, 0U));
+    assert(msconnector_runtime_set_event_integration_mode(runtime, COMPANION_TEST_ADAPTER));
     assert(msconnector_runtime_set_transaction_profile(runtime,
-        msconnector_profile_registry_find("envoy-ext-authz")));
+        companion_test_profile_find("test-companion")));
     msconnector_runtime_response_companion_registry_init(&registry);
     test_require_path_size(snprintf(socket_directory, sizeof(socket_directory),
         "%s/mrc.XXXXXX", test_private_directory()), sizeof(socket_directory));
@@ -1986,7 +1986,7 @@ int main(void)
     }
     msconnector_error_init(&error);
     assert(msconnector_response_companion_transport_init(&transport, &registry,
-        TEST_TRANSPORT_OPTIONS("envoy", socket_path, 32U, 64U, 50U), &error));
+        TEST_TRANSPORT_OPTIONS(COMPANION_TEST_CONNECTOR, socket_path, 32U, 64U, 50U), &error));
     assert(msconnector_response_companion_transport_start(&transport, &error));
 
     handoff(runtime, &registry, "opaque-a", first_handle);
