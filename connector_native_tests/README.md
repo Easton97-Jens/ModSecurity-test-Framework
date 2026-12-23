@@ -246,3 +246,76 @@ external report-input root.458 corrected this read-only selector to existing
 Framework reports and passed all8 remaining unchanged recipe commands, including
 documentation. Build/cache/runtime data remain external. This is prefix plus
 corrected remainder; a fresh complete current-head CI is still required.
+
+## Actual Rust Envoy host lane
+
+The explicit on-demand profile `envoy-rust-native` builds the Parent
+`engvoyext_proc` binary with `cargo build --locked` and runs it through an
+explicit official Envoy executable. Supply its protected absolute path,
+independently reviewed release SHA-256 and expected version. The usual explicit
+Parent/Framework roots and revisions, Framework Python, private external
+`CARGO_TARGET_DIR`/output root and selected native SDK are required.
+
+```sh
+rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
+  "$PYTHON" -P -m connector_native_tests.envoy_native \
+  --envoy-binary "$ENVOY_BIN" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
+```
+
+The lane records the actual compiler version, both source identities, build
+argv, artifact hashes, actual service/SDK mappings and actual Envoy process.
+It validates the Parent TLS streaming template with Envoy. Fixture overrides
+select ephemeral loopback ports, temporary TLS credentials, external request-ID
+correlation, the receiving metadata namespace, a bounded payload-free host
+access log and the separate buffered-request case. The template's failure
+controls and RPC deadlines remain in force. Native engine limits belong to
+libModSecurity; fixture data/frame bounds do not define WAF inspection policy.
+
+A fresh same-launcher current-identity preflight precedes the host. This
+same-user TCP profile requires no unrelated NGINX worker transition or UDS.
+The client verifies the temporary certificate. Accepted TLS handshakes and
+fixture I/O are bounded. Host/service process groups, the upstream thread and
+the temporary private key must be gone before PASS. Inputs/artifacts are
+checked unchanged through exit; failed observations and protected logs survive.
+
+Five actual configurations exercise 15 HTTP/1 TLS cases: allow, P1/P2/P3 deny,
+split request delivery, checked redirect, HEAD, late Off/Safe/Strict,
+buffered requests and native response Reject under Safe. For late cases the
+upstream waits until the client has received a prefix before sending late
+bytes/EOS. The original Core events retain their own RPC-local meaning;
+independent Common hash verification, owner/run/case association and exactly
+one expected cleanup are required. No synthetic Core host-action event is added.
+
+HTTP framing completion and fixture-payload completion are separate fields.
+At native P4/EOS, all payload bytes may already have reached the client.
+Strict and native Reject require an actual incomplete HTTP message after
+the measured first byte; they do not establish withheld payload. The receipt
+records `message_framing_complete`, `fixture_payload_complete`,
+`framing_error`, byte count and digest without storing response body bytes.
+Safe late-rule continuation requires a complete response. Native Reject keeps
+its typed `body_limit` event and `error`/`transaction_error` cleanup.
+Ordinary rules keep normal cleanup; redirects remain distinct from denies.
+
+Correlated Envoy access records must report gRPC 10 for Strict and gRPC 9 for
+native Reject, distinguishing their causes from a timeout. Host-reported and
+actual client-visible HTTP status remain separate after commit. This is
+observed HTTP termination, without an unobserved TCP-reset classification.
+
+Stable 1.100.1 (566) and actual Rust 1.90.0 (567) each pass 15 cases,
+15 original native transactions and 64 independently verified events:
+14 normal cleanups plus one expected native-limit error cleanup. Sixteen
+focused evidence guards pass (557). Both runs use Envoy 1.40.2 and unchanged
+libModSecurity 3.0.19, Parent 0e5b33b0 Rust source
+`90ff51ebef4133b974b7663cded0a62785aa812ffbde72e739f568bc7b37ee98`,
+Framework executable source
+`ddb6e5077169fdeeff341d9b3c19af9d2812b60c0f7450c157864c1ca757fcc8`.
+These receipts qualify the identified local source bytes; published-head pair
+and CI are verified separately at delivery.
+
+This bounded real-host lane does not complete the full Envoy matrix,
+HTTP/2/HTTP/3, ext_authz/composite ownership, C-reference differential,
+fault/fuzz/mutation/load or native CPU multicore qualification. It does not
+replace the retained C-specific shell runner's CLI/completion contract.
+Default inventory selection, Parent gitlink/revision pins and MRTS stay
+unchanged. Full Parent/Framework Rust migration remains required and unfinished.

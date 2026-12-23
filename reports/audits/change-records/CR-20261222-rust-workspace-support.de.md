@@ -310,3 +310,84 @@ zurückwies.458 korrigierte diesen nur lesenden Selektor auf bestehende Framewor
 Berichte und bestand alle8 verbleibenden unveränderten Rezeptbefehle inklusive
 Dokumentation. Build-/Cache-/Laufdaten bleiben extern. Dies ist Präfix plus
 korrigierter Rest; frische vollständige CI des aktuellen Commits bleibt Pflicht.
+
+### Echte Rust-Envoy-Host-Lane
+
+Geänderte Framework-Dateien: neu connector_native_tests/envoy_native.py und
+tests/connector_adapter/test_envoy_native_lane.py; gepaartes natives Handbuch/
+aktueller Change Record und generatorgeführtes Testauswahlarchiv. Das Archiv
+enthält jetzt 9301 On-Demand-Definitionen; die Default-Auswahl bleibt 100.
+
+Das ausdrücklich angeforderte Profil `envoy-rust-native` baut das Parent-Binary
+`engvoyext_proc` mit `cargo build --locked` und verwendet ein ausdrücklich
+ausgewähltes offizielles Envoy-Programm. Dessen geschützten absoluten Pfad,
+unabhängig geprüften Release-SHA-256 und erwartete Version angeben. Die üblichen
+expliziten Parent-/Framework-Wurzeln und Revisionen, Framework-Python, privates
+externes `CARGO_TARGET_DIR`/Ausgabeziel und ausgewähltes natives SDK sind nötig.
+
+```sh
+rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
+  "$PYTHON" -P -m connector_native_tests.envoy_native \
+  --envoy-binary "$ENVOY_BIN" --envoy-sha256 "$ENVOY_SHA256" \
+  --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
+```
+
+Die Lane erfasst tatsächliche Compiler-Version, beide Quellidentitäten, Build-
+argv, Artefakthashes, tatsächliche Dienst-/SDK-Mappings und den Envoy-Prozess.
+Envoy validiert die TLS-Streaming-Vorlage des Parents. Fixture-Anpassungen
+wählen dynamische Loopback-Ports, temporäre TLS-Zugangsdaten, externe Request-ID-
+Korrelation, empfangenen Metadaten-Namensraum, ein begrenztes payloadfreies
+Host-Accesslog und den eigenen Buffered-Request-Fall. Fehlerkontrollen und
+RPC-Fristen der Vorlage bleiben wirksam. Native Engine-Limits gehören
+libModSecurity; Fixture-Daten-/Framegrenzen definieren keine WAF-Inspektionspolicy.
+
+Ein frischer Current-Identity-Preflight läuft vor dem Host im selben Launcher.
+Dieses TCP-Profil mit gleicher Benutzeridentität braucht keine sachfremden
+NGINX-Worker-Wechsel oder UDS. Der Client prüft das temporäre Zertifikat.
+Angenommene TLS-Handshakes und Fixture-I/O sind begrenzt. Host-/Dienst-
+Prozessgruppen, Upstream-Thread und temporärer privater Schlüssel müssen vor
+PASS verschwunden sein. Inputs/Artefakte werden bis zum Ende auf Unverändertheit
+geprüft; fehlgeschlagene Beobachtungen und geschützte Logs bleiben erhalten.
+
+Fünf echte Konfigurationen prüfen 15 HTTP/1-TLS-Fälle: Allow, P1/P2/P3-Deny,
+geteilte Request-Übertragung, geprüften Redirect, HEAD, spätes Off/Safe/Strict,
+gepufferte Requests und nativen Response-Reject unter Safe. Bei späten Fällen
+wartet der Upstream bis der Client ein Präfix empfangen hat, bevor späte
+Bytes/EOS folgen. Ursprüngliche Core-Events behalten ihre RPC-lokale Bedeutung;
+unabhängige Common-Hash-Prüfung, Besitzer-/Run-/Fallzuordnung und genau ein
+erwartetes Cleanup sind nötig. Kein künstlicher Core-Host-Action-Event wird ergänzt.
+
+HTTP-Framing-Abschluss und Fixture-Nutzdatenvollständigkeit sind eigene Felder.
+An nativem P4/EOS können bereits sämtliche Nutzdaten beim Client sein.
+Strict und nativer Reject verlangen eine tatsächlich unvollständige HTTP-
+Nachricht nach dem gemessenen ersten Byte; zurückgehaltene Nutzdaten werden
+daraus nicht abgeleitet. Das Receipt erfasst `message_framing_complete`,
+`fixture_payload_complete`, `framing_error`, Byte-Anzahl und Digest ohne
+Response-Body-Bytes zu speichern. Safe bei später Regel verlangt eine vollständige
+Antwort. Nativer Reject behält seinen typisierten `body_limit`-Event und
+`error`-/`transaction_error`-Cleanup. Normale Regeln behalten normales Cleanup;
+Redirect bleibt von Deny getrennt.
+
+Korrelierte Envoy-Access-Records müssen gRPC 10 für Strict und gRPC 9 für nativen
+Reject belegen und deren Ursache von einem Timeout unterscheiden. Vom Host
+gemeldeter und tatsächlich clientseitig sichtbarer HTTP-Status bleiben nach
+Commit getrennt. Dies ist beobachtete HTTP-Beendigung ohne unbeobachtete
+Klassifizierung als TCP-Reset.
+
+Stable 1.100.1 (566) und echtes Rust 1.90.0 (567) bestehen je 15 Fälle,
+15 ursprüngliche native Transaktionen und 64 unabhängig geprüfte Events:
+14 normale Cleanups plus ein erwartetes Native-Limit-Fehlercleanup. Sechzehn
+gezielte Evidence-Guards bestehen (557). Beide Läufe nutzen Envoy 1.40.2 und
+unveränderte libModSecurity 3.0.19, Parent 0e5b33b0 Rust-Quelle
+`90ff51ebef4133b974b7663cded0a62785aa812ffbde72e739f568bc7b37ee98`,
+Framework-Programmquelle
+`ddb6e5077169fdeeff341d9b3c19af9d2812b60c0f7450c157864c1ca757fcc8`.
+Diese Receipts qualifizieren die genannten lokalen Quellbytes; veröffentlichte
+Head-Paare und CI werden bei Lieferung separat geprüft.
+
+Diese begrenzte echte Host-Lane schließt die volle Envoy-Matrix,
+HTTP/2/HTTP/3, ext_authz-/Composite-Besitz, C-Referenzvergleich,
+Fehler-/Fuzz-/Mutations-/Last- oder native CPU-Mehrkernqualifikation nicht ab.
+Sie ersetzt nicht den CLI-/Completion-Vertrag des erhaltenen C-Shell-Runners.
+Default-Auswahl, Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.
+Vollständige Parent-/Framework-Rust-Migration bleibt nötig und offen.
