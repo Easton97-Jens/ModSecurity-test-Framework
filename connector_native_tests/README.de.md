@@ -91,9 +91,12 @@ P3/P4, HEAD/204/304, getrennte/gemeinsame 100-Antworten, erste Client-Bytes vor
 Upstream-EOS, Off/Safe/natives Reject, vier parallele Requests je gewöhnlichem
 Modus, SIGTERM bei aktivem Owner, echte IPC-Deadline mit Erholung, Client-Reset
 und vorzeitiges Upstream-Ende. Das Byte-Relay erzeugt keinen zweiten MRC1-Decoder,
-keine Engine und keine erfundene Antwort. Beim Client-Reset bleibt der Upstream
-offen, bis der ursprüngliche native Owner den Client-Fehler bestätigt; zwei
-Peer-Fehler werden nicht vermischt.
+keine Engine und keine erfundene Antwort. Die Client-Reset-Fixture aktiviert
+Backend-`option abortonclose` ausdrücklich zur Überwachung der fertigen Request-
+Verbindung, sendet nur das beobachtete sechs Byte lange Body-Präfix und hält den
+Upstream bis zur Bestätigung des Client-Fehlers durch den ursprünglichen nativen
+Owner offen. Exakte native Byte-Zähler hängen dadurch nicht vom DATA-Scheduling
+nach dem Reset ab; zwei Peer-Fehler werden nicht vermischt.
 
 `summary.json` bindet Quellen/Artefakte/Konfiguration, tatsächliche Host-Log-Zuordnung,
 Client-Beobachtungen und unabhängig neu berechnete originale Common-Event-Hashes.

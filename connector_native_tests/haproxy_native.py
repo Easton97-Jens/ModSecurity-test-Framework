@@ -332,11 +332,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not barrier.release.wait(4):
                     raise TimeoutError("client first-byte barrier")
                 if self.path == "/client-cancel":
-                    # Keep the upstream healthy and open while HAProxy detects
-                    # the reset on its next frontend write. Closing upstream
-                    # here would create an unrelated earlier server failure.
-                    self.wfile.write(b"5\r\nalive\r\n")
-                    self.wfile.flush()
+                    # This fixture explicitly enables abortonclose on the
+                    # host backend so it monitors the finished request's
+                    # client connection while the response stays open.
+                    # Send no more DATA: the observed prefix is the exact
+                    # native byte count. Keep upstream open until the native
+                    # owner confirms ClientCancel, rather than causing EOF.
                     if not barrier.finish.wait(4):
                         raise TimeoutError("native client-cancel observation")
                     self.close_connection = True
@@ -527,6 +528,7 @@ class Lane(NativeLane):
 
     def scenario(self, mode, *, native_limit=False, stop_agent=False, peer_timeout=False, disconnect=None):
         label = disconnect + "-safe" if disconnect else "timeout-safe" if peer_timeout else "signal-safe" if stop_agent else "limit-safe" if native_limit else mode
+        abort_on_close = "    option abortonclose\n" if disconnect == "client" else ""
         directory = self.directory / label
         directory.mkdir(mode=0o700)
         socket_path = self.socket_root / (label + ".sock")
@@ -595,7 +597,7 @@ frontend rust_front
     http-request deny status 403 if {{ var(txn.modsec.blocked) -m bool }}
     default_backend application
 backend application
-    server app 127.0.0.1:{self.origin.server_port}
+{abort_on_close}    server app 127.0.0.1:{self.origin.server_port}
 backend be_spoa
     mode spop
     timeout connect 1s
@@ -677,7 +679,7 @@ backend be_spoa
                 "visible": 0 if incomplete else status, "http_status": status,
                 "error": "client_cancel" if disconnect == "client" else "upstream_disconnect" if disconnect == "upstream" else "body_limit" if native_limit and late else "connector_error" if stop_agent or peer_timeout else None,
                 "unfinished_response": bool(stop_agent or peer_timeout or disconnect), "midstream_teardown": midstream,
-                "response_bytes": 11 if disconnect == "client" else len(PREFIX) if stop_agent or peer_timeout or disconnect
+                "response_bytes": len(PREFIX) if stop_agent or peer_timeout or disconnect
                     else len(expected_body) if expected_body is not None and "response_body" in phases else None}
             checks.append({"name": name, "status": observed["status"],
                 "body_length": len(observed["body"]),

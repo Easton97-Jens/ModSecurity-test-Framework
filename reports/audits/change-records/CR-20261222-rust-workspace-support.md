@@ -463,3 +463,29 @@ clean Parent6461a5b7/recorded Framework1fdfcf41 combination fails before executi
 because its old inventory binds paths removed by the Rust rewrite. The failure
 is retained as a recorded-pin compatibility gap, with no test or pin change.
 Delivery/current-head CI and published-pair host receipts are still pending.
+
+**Client-reset connection monitoring**
+
+Published-pair Stable776 passes45 HTTP/45 native transactions/220 original events.
+The actualMSRV777 run retains correct original ClientCancel, peer flags, no EOS
+and full cleanup but exposes an invalid fixture timing assumption: the reset
+can precede inspection of five extra origin bytes (six observed versus eleven
+expected). The failed receipt is retained.
+
+The client-reset fixture now explicitly enables backend `option abortonclose`
+so HAProxy monitors the finished request's client connection. It sends only the
+six-byte prefix actually received by the client and keeps upstream open until
+original ClientCancel confirmation. The native count must equal all six origin
+DATA bytes; no widened range or self-derived expected count is used. This does
+not qualify cancellation timing under an unmonitored default configuration.
+
+Focused Stable786/actualMSRV787 each pass two HTTP requests/two original native
+transactions/ten original events, exact byte counts and full cleanup, with no
+origin error. Source7a9a3ea768b487e00e76641d03e054ec2cbb0a96a95554d67fb186aa2168d378.
+The private selector is separately hash-bound and does not claim the full lane.
+Full corrected Stable788/actualMSRV789 each pass45 HTTP/45 original native
+transactions/220 original events, six config controls,41 bound inputs and
+complete owned cleanup. Receipts haproxy-native-_3paxhch and
+haproxy-native-s247c9jr bind the same current Framework source above. Eleven
+validator guards791, documentation790 and generated archive792 pass. Follow-up
+delivery/current-head CI and published-pair reruns remain pending.

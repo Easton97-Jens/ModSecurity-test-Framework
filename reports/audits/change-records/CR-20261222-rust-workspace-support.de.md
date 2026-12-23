@@ -489,3 +489,33 @@ aufgezeichnetes Framework1fdfcf41 scheitert vor Ausführung, weil ihr altes Inve
 durch den Rust-Rewrite entfernte Pfade bindet. Der Fehler bleibt als aufgezeichnete
 Pin-Kompatibilitätslücke erfasst; Tests und Pins werden nicht geändert.
 Veröffentlichung/aktuelle CI und Host-Receipts des veröffentlichten Paars sind offen.
+
+**Verbindungsüberwachung für Client-Reset**
+
+Stable776 des veröffentlichten Paars besteht45 HTTP/45 native Transaktionen/
+220 Originalevents. Der echte MSRV777-Lauf erhält korrektes ursprüngliches
+ClientCancel, Peer-Flags, kein EOS und vollständiges Cleanup, zeigt aber eine
+ungültige Zeitannahme der Fixture: Der Reset kann vor Prüfung fünf zusätzlicher
+Origin-Bytes eintreffen (sechs beobachtet statt elf erwartet). Der fehlgeschlagene
+Receipt bleibt erhalten.
+
+Die Client-Reset-Fixture aktiviert Backend-`option abortonclose` jetzt ausdrücklich,
+damit HAProxy die Client-Verbindung des fertigen Requests überwacht. Sie sendet
+nur das vom Client tatsächlich empfangene sechs Byte lange Präfix und hält den
+Upstream bis zur ursprünglichen ClientCancel-Bestätigung offen. Der native Zähler
+muss sämtlichen sechs Origin-DATA-Bytes entsprechen; weder erweiterter Bereich
+noch selbst abgeleiteter Erwartungswert werden verwendet. Abbruch-Timing unter
+nicht überwachter Standardkonfiguration wird dadurch nicht qualifiziert.
+
+Fokussiertes Stable786/echtesMSRV787 bestehen jeweils zwei HTTP-Requests/zwei
+ursprüngliche native Transaktionen/zehn Originalevents, genaue Byte-Zähler und
+vollständiges Cleanup ohne Origin-Fehler. Quelle
+7a9a3ea768b487e00e76641d03e054ec2cbb0a96a95554d67fb186aa2168d378.
+Der private Selektor ist separat hashgebunden und behauptet nicht die volle Lane.
+Vollständiges korrigiertes Stable788/echtesMSRV789 bestehen jeweils45 HTTP/45
+ursprüngliche native Transaktionen/220 Originalevents, sechs Konfigurations-
+kontrollen,41 gebundene Eingaben und vollständiges eigenes Cleanup. Receipts
+haproxy-native-_3paxhch und haproxy-native-s247c9jr binden dieselbe aktuelle
+Framework-Quelle oben. Elf Validatorguards791, Dokumentation790 und generiertes
+Archiv792 bestehen. Folgeveröffentlichung/aktuelle CI und erneute Läufe des
+veröffentlichten Paars bleiben offen.

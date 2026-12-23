@@ -85,8 +85,11 @@ P3/P4, HEAD/204/304, separate/coalesced 100 replies, first client bytes before
 upstream EOS, Off/Safe/native Reject, four parallel requests per ordinary mode,
 active-owner SIGTERM, real IPC timeout/recovery, client reset and premature
 upstream close. The byte relay creates no second MRC1 decoder, engine or fabricated
-reply. Client reset keeps upstream open until the original native owner confirms
-that client failure; two peer failures are not conflated.
+reply. The client-reset fixture explicitly enables backend `option abortonclose`
+to monitor the finished request connection, sends only the observed six-byte
+body prefix, and keeps upstream open until the original native owner confirms
+the client failure. Exact native byte accounting is therefore independent of
+post-reset DATA scheduling; two peer failures are not conflated.
 
 `summary.json` binds sources/artifacts/configuration, actual host log associations,
 client observations and independently recomputed original Common event hashes.
