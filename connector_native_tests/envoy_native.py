@@ -467,6 +467,17 @@ def request(port: int, context: ssl.SSLContext, identity: str, *,
         client.close()
 
 
+def service_selection(adapter: str, entry: str) -> tuple[str, str]:
+    """Resolve a bounded package/binary choice without changing profile semantics."""
+    if adapter not in {"ext_proc", "ext_authz"}:
+        raise NativeLaneError("unsupported native Envoy adapter")
+    if entry == "engvoyext_proc":
+        return "modsecurity-connector-envoy-ext-proc", "engvoyext_proc"
+    if entry == "envoy-ext-authz" and adapter == "ext_authz":
+        return "modsecurity-connector-envoy-ext-authz", "envoy-ext-authz"
+    raise NativeLaneError("standalone entry requires the ext_authz adapter")
+
+
 class Lane(NativeLane):
     upstream_handler = Upstream
 
@@ -476,6 +487,8 @@ class Lane(NativeLane):
         self.adapter = getattr(args, "adapter", "ext_proc")
         if self.adapter not in {"ext_proc", "ext_authz"}:
             raise NativeLaneError("unsupported native Envoy adapter")
+        self.service_entry = getattr(args, "service_entry", "engvoyext_proc")
+        self.service_package, self.service_binary = service_selection(self.adapter, self.service_entry)
         self.profile = AUTHZ_PROFILE if self.adapter == "ext_authz" else PROFILE
         prefix = "envoy-extauthz-native-" if self.adapter == "ext_authz" else "envoy-native-"
         super().__init__(args, profile=self.profile, prefix=prefix, stop_signal=signal.SIGTERM)
@@ -561,9 +574,9 @@ class Lane(NativeLane):
         self.stage("rust-compiler", ["rustc", "--version", "--verbose"])
         self.receipt["rust_compiler"] = (self.directory / "rust-compiler.stdout").read_text().strip()
         self.stage("service-build", ["cargo", "build", "--locked", "--package",
-                   "modsecurity-connector-envoy-ext-proc", "--bin", "engvoyext_proc",
+                   self.service_package, "--bin", self.service_binary,
                    "--manifest-path", str(self.context.connector / "Cargo.toml")], timeout=300)
-        self.binary = target / "debug/engvoyext_proc"
+        self.binary = target / "debug" / self.service_binary
         self.receipt["artifacts"]["module"] = _artifact(self.binary)
         sdk = Path(self.environment["MODSECURITY_LIB_DIR"])
         library = (sdk / "libmodsecurity.so").resolve(strict=True)
@@ -613,6 +626,8 @@ class Lane(NativeLane):
         self.receipt["profile_configuration"] = {
             "source_template": str(self.template), "downstream": "http1_tls",
             "adapter": self.adapter,
+            "service_entry": self.service_entry,
+            "service_package": self.service_package,
             "request_transport": "complete_host_buffer_33_bytes" if self.adapter == "ext_authz" else "ext_proc_body_mode",
             "upstream": "http1_tls", "rpc": "loopback_plaintext",
             "fixture_overrides": ["ephemeral_loopback_ports", "private_fixture_tls",
@@ -895,6 +910,8 @@ def argument_parser():
     parser.add_argument("--envoy-version", required=True)
     parser.add_argument("--modsecurity-version", required=True)
     parser.add_argument("--adapter", choices=("ext_proc", "ext_authz"), default="ext_proc")
+    parser.add_argument("--service-entry", choices=("engvoyext_proc", "envoy-ext-authz"),
+                        default="engvoyext_proc")
     return parser
 
 

@@ -670,3 +670,15 @@ Sie gelten nicht als übersprungene bestandene Fälle. Diese begrenzte Anbindung
 führt nicht den gesamten archivierten Katalog aus: weitere Fälle, andere
 Connector-Profile, CRS sowie vollständige Konfigurations-/Versions-/Protokoll-/
 Fehler-/Fuzz-/Mutations-/Last-/Worker-/Multicore-Abnahme bleiben erforderlich.
+
+## Kanonischer eigenständiger Envoy-Einstieg
+
+Sowohl nativer als auch vorhandener Katalog-Runner für Envoy akzeptieren
+`--service-entry envoy-ext-authz` zusammen mit `--adapter ext_authz`.
+Standard bleibt `--service-entry engvoyext_proc` für beide bisherigen Adapter.
+Der eigenständige Einstieg wird mit direktem ext_proc vor Lane-Erstellung
+zurückgewiesen. Der Beleg erfasst gewähltes Paket und Programm; Build, ELF-/
+Live-Mappings, SDK, Quellen, Native-/Host-/Origin-/Client-Prüfungen und eigener
+Cleanup bleiben unverändert. Damit wird der kanonische Composite-Dienst samt
+Response-Observer gewählt; separates HTTP-Autorisieren oder experimentelle
+native Module werden dadurch nicht qualifiziert.

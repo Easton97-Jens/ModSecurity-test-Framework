@@ -628,3 +628,14 @@ are visibly refused before building or host traffic. They are not skipped as
 passes. This bounded implementation does not execute the whole archived catalogue:
 remaining cases, other connector profiles, CRS and full configuration/version/
 protocol/fault/fuzz/mutation/load/worker/multicore acceptance remain required.
+
+## Canonical standalone Envoy entry
+
+Both the native and existing-catalogue Envoy runners accept the explicit
+`--service-entry envoy-ext-authz` together with `--adapter ext_authz`.
+The default remains `--service-entry engvoyext_proc` for both original adapters.
+The standalone entry is refused with direct ext_proc before lane allocation.
+The receipt records the selected package and binary; build, ELF/live mappings,
+SDK, source, native/host/origin/client checks and owned cleanup remain unchanged.
+This selects the canonical composite service, including its response observer;
+it does not qualify separate HTTP authorization or experimental native modules.

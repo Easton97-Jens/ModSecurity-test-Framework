@@ -762,3 +762,40 @@ in15.838s. Keine Kontrolle, produktiver Parser, Abhängigkeit oder Zeitgrenze wi
 geändert. Übrige ursprüngliche Lint-Rezeptkommandos, vollständige Dokumentation
 und aktuelle Auslieferung werden separat erfasst; die bestandene Einzelkontrolle
 ist keine Behauptung eines erfolgreichen Gesamtlaufs.
+
+### Kanonische eigenständige Programmwahl, 2026-12-23
+
+Die vorhandenen nativen und unveränderten Katalog-Runner für Envoy erhalten einen
+ausdrücklichen --service-entry-Selektor. Standard engvoyext_proc erhält beide
+bisherigen Adapter. Das eigenständige Programm envoy-ext-authz verlangt
+ext_authz vor Lane-Erstellung; Paket-/Programmwahl bleibt eine geschlossene
+Zuordnung. Build, tatsächliche ELF-/Mappings-, SDK-, ursprüngliche Native-/Host-/
+Origin-/Client-Prüfungen und eigener Cleanup bleiben erhalten. Externer Parent
+besitzt gemeinsame kanonische Anwendung und native Lebensdauer.
+
+Gezielte1161 bestehen mit24 Envoy-Guards, darunter drei Auswahl-Guards;1166
+besteht alle15 unveränderten Katalog-Guards. Archiv1167 erhält
+9368 Definitionen/738 Quellen; aktives Inventar bleibt unverändert.
+Echtes ausgewähltes Envoy1.40.2/libModSecurity3.0.19 mit eigenständigem
+Programm1169/1170 besteht jeweils17 HTTP/16 ursprüngliche TX/69 ursprüngliche
+Events auf Stable/echtem Rust1.90. Die zehn unveränderten ursprünglichen
+YAML-Fälle1171/1174 bestehen jeweils10/10/32 bei erhaltenen Regeln, Eingaben,
+IDs, Erwartungen, Audit-Assertions und Client-Bytes. Bisheriger direkter Start
+1173/1177 besteht jeweils15/15/64 und Composite1178/1175 jeweils17/16/69.
+Alle drei nativen Startmodi laufen auf beiden tatsächlichen Compilern.
+Unabhängige Prüfung1179 bestätigt alle acht Abschlüsse, insgesamt118 HTTP-
+Ausführungen/114 native TX/468 ursprüngliche Events mit leeren Origin-Fehlern
+und vollständig ungezwungenem Cleanup. Rust
+33706d9a5da47aec997e3cc848cc67c24598b1a5a2b26fc2c905da72a9a182eb und Framework-
+Ausführungscodebf646560d31c84d05ae9dba391f1f7132b22580ccc65e2241c9ad3366fee3851
+bezeichnen diese Hilfsquellqualifikation; exakte Veröffentlichung/CI bleiben getrennt.
+
+Vollständiges unverändertes Framework-make-lint1172 PASS, einschließlich
+ursprünglicher V3-/CRS-/Archiv-Provenienz und aller übrigen Rezeptbefehle/
+Dokumentation/Diff-Prüfungen. Historische fehlgeschlagene Aggregate1094/1144
+bleiben erhalten; Kontrollen, Fristen und Assertions bleiben unverändert.
+Externer Parent-Workspace1164/1165 besteht je766 Tests samt sieben finalen
+ausgewählten SDK-Loadern, warnungsfreier Doku/Clippy und Backend-Ablehnungen.
+Parent-Pins/MRTS/Standardinventar bleiben unverändert. Der Selektor qualifiziert
+weder separates HTTP-Autorisieren, experimentelle dynamische Module, Worker/
+Multicore noch die Gesamtmigration.

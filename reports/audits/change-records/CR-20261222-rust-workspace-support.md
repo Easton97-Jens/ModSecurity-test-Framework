@@ -711,3 +711,36 @@ The exact unchanged control1145 passes separately in15.838s. No control,
 production parser, dependency or timeout is changed. Remaining original lint
 recipe commands, complete documentation and current-head delivery are recorded
 separately; the successful isolated control is not a clean aggregate claim.
+
+### Canonical standalone service selection, 2026-12-23
+
+The existing native and unchanged-catalogue Envoy runners add an explicit
+--service-entry selector. Default engvoyext_proc keeps both existing adapter
+choices. The standalone envoy-ext-authz binary requires ext_authz before lane
+allocation; package/binary selection is a closed mapping. Build, actual ELF/maps,
+SDK, original native/host/origin/client checks and owned cleanup are preserved.
+The external Parent owns the shared canonical application and native lifetime.
+
+Focused1161 passes24 Envoy guards, including three selection guards, and1166
+passes all15 unchanged catalogue guards. Archive1167 retains
+9368 definitions/738 sources; active inventory remains unchanged.
+Actual selected Envoy1.40.2/libModSecurity3.0.19 standalone1169/1170 each
+PASS17 HTTP/16 original TX/69 original events on Stable/actualRust1.90.
+The ten unchanged original YAML cases1171/1174 each PASS10/10/32, preserving
+original rules, inputs, IDs, expectations, audit assertions and client bytes.
+Existing-entry direct1173/1177 each PASS15/15/64 and composite1178/1175
+each PASS17/16/69. All three native startup modes are exercised on both
+actual compilers. Independent1179 verifies all eight closures, totaling
+118 HTTP executions/114 native TX/468 original events with empty origin
+errors and complete unforced cleanup. Rust33706d9a5da47aec997e3cc848cc67c24598b1a5a2b26fc2c905da72a9a182eb
+and Framework executablebf646560d31c84d05ae9dba391f1f7132b22580ccc65e2241c9ad3366fee3851
+identify this auxiliary source qualification; exact publication/CI stay separate.
+
+Complete unchanged Framework make lint1172 PASS, including original V3/CRS/
+archive provenance and all remaining recipe commands/documentation/diff checks.
+Historical failed aggregates1094/1144 remain retained; their controls, timeouts
+and assertions are unchanged. External Parent full workspace1164/1165 passes
+766 tests each with seven final selected-SDK loaders, warning-denied docs/Clippy
+and backend-refusal controls. Parent pins/MRTS/default inventory stay unchanged.
+This selector does not qualify separate HTTP authorization, experimental dynamic
+modules, workers/multicore or full migration.

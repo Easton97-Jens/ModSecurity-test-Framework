@@ -355,5 +355,24 @@ class EnvoyHostCauseTests(unittest.TestCase):
                     native.verify_host_log(records, cases, clients, "safe")
 
 
+
+class ServiceSelectionTests(unittest.TestCase):
+    def test_existing_entry_keeps_both_original_adapter_defaults(self):
+        for adapter in ("ext_proc", "ext_authz"):
+            self.assertEqual(native.service_selection(adapter, "engvoyext_proc"),
+                             ("modsecurity-connector-envoy-ext-proc", "engvoyext_proc"))
+
+    def test_standalone_entry_selects_only_the_canonical_composite(self):
+        self.assertEqual(native.service_selection("ext_authz", "envoy-ext-authz"),
+                         ("modsecurity-connector-envoy-ext-authz", "envoy-ext-authz"))
+        with self.assertRaises(ValueError):
+            native.service_selection("ext_proc", "envoy-ext-authz")
+
+    def test_unregistered_package_or_adapter_cannot_be_selected(self):
+        with self.assertRaises(ValueError):
+            native.service_selection("ext_authz", "unregistered-binary")
+        with self.assertRaises(ValueError):
+            native.service_selection("unregistered-adapter", "engvoyext_proc")
+
 if __name__ == "__main__":
     unittest.main()

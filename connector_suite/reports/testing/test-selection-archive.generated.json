@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9365,
+  "on_demand_definition_count": 9368,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14221,10 +14221,13 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_redirect_is_distinct_from_deny_in_native_rule_evidence",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyEventEvidenceTests.test_native_limit_retains_its_typed_event_and_error_cleanup",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_strict_host_error_is_distinct_from_a_timeout_and_visible_status",
-        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_host_records_require_the_original_case_and_native_reject_code"
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.EnvoyHostCauseTests.test_host_records_require_the_original_case_and_native_reject_code",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_existing_entry_keeps_both_original_adapter_defaults",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_standalone_entry_selects_only_the_canonical_composite",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_native_lane.ServiceSelectionTests.test_unregistered_package_or_adapter_cannot_be_selected"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_native_lane.py",
-      "source_sha256": "20a1bbb2568a1f3d6495fa663f8f851bb4cbc2c2aa493f03c294c999fe73116f"
+      "source_sha256": "31e4035dd4efd94f17693abacd082c614004423d0920f7eca5fa46c3209d9e76"
     },
     {
       "contains_selected_definitions": [],
