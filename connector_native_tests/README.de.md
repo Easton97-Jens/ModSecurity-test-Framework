@@ -546,3 +546,55 @@ Client-Ergebnis. Sie sendet nach der Header-Entscheidung des Hosts keinen
 konkurrierenden Body. Eine ausbleibende P3-Aktion lässt Status-/Framing-, native
 Regel-, Phasen- und Origin-Timeout-Prüfungen weiter scheitern. Späte P4-Fälle
 behalten getrennte Barrieren für echtes Client-Präfix vor EOS.
+
+## Native Rust-Lane für gepatchtes lighttpd
+
+`lighttpd_patched_native.py` wählt
+`CONNECTOR_TEST_PROFILE=lighttpd-rust-patched-native`. Sie lädt das Parent-Rust-
+Modul `mod_msconnector.so` im echten ausgewählten lighttpd-1.4.85-ABI-2-Host und
+verwendet über modsecurity-rs die ursprüngliche native Core-Transaktion. Die
+Stock-Sidecar-Lane bleibt separat. Diese Lane aktiviert keinen Standardfall im
+Inventar und ändert keine Parent-Pins.
+
+Zuerst das Parent-Build-Review mit
+`modsecurity-connectors/lighttpd/tools/build-native.py` erzeugen. Beide exakten
+Repository-Revisionen, Framework-eigenes Python, externe Cargo-/Evidenz-/Temp-
+Roots und `ON_DEMAND_TESTS=1` auswählen, dann aufrufen:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.lighttpd_patched_native \
+  --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Review/Quelle/Lock/Compiler, Archiv-/Patch-/Versionsvertrag, SDK-Konfiguration,
+abgeschlossene Bootstrap-Inputs, Host-/Modul-/Bibliotheksbytes und echte Prozess-
+Mappings müssen passen. Separat gehashte Bootstrap-Ausgaben gelten nicht als
+unabhängig reproduziert. Host-Preflight mit aktueller Identität belegt nur
+Voraussetzungen. Alle Inputs und Quellbindungen werden nach eigenem Cleanup
+erneut geprüft.
+
+Zwölf Startkontrollen decken Off/Safe/Strict, deaktivierte Konfiguration,
+nicht unterstützte gepufferte Modi, erforderliches Request-Gate, inkompatible
+Gate-/Body-Policies, Strict ohne beobachtete Responses und ungültige/fehlende
+Runtime-Eingaben ab. Sechs echte Host-Szenarien prüfen 22 HTTP-Fälle/22 native
+Transaktionen/108 Originalevents: P1/P2-Sperre vor Upstream, P3/P4-Sperre,
+TX-Zustand desselben ursprünglichen Kontexts, Redirect, HEAD, 204/304, 100+finale
+Response, Erholung, spätes Safe/Strict, natives Request-/Response-Reject und
+echte Upstream-Verkürzung. Späte Szenarien verlangen echte Client-Präfixbytes vor
+Origin-EOS; unvollständiges Framing wird getrennt von Payload geprüft.
+
+Vertrauenswürdige Host-Identitäten und Operator-Provenienz, ursprüngliche Common-
+Hashkette, Phasenfolge, typisierter Fehler, native Regel/Ergebnis, Body-Zähler und
+genau ein Cleanup müssen zu echten Beobachtungen passen. Synthetische Negativguards
+prüfen Evidenzaustausch sowie Framing-/Cleanup-Fehler; sie sind kein nativer
+Laufzeitnachweis. Jeder Origin-Fehler, auch nach Thread-Cleanup, lässt die Lane
+scheitern. Echte native PIDs erhalten schonendes SIGINT; Exit null und das
+Verschwinden eigener Prozessgruppen/Threads sind ohne Zwangs-Cleanup erforderlich.
+
+Stable und echtes Rust 1.90 mit libModSecurity 3.0.19 qualifizieren begrenztes H1
+in einem Prozess mit Identity-Encoding. Vollständige Versions-/Protokoll-/
+Konfigurations-, Reload-/Worker-/Mehrkern-, Encoding-, C-Differenz-, Fehler-/Fuzz-/
+Mutations-/Last- und Hard-Native-Hang-Abnahme bleiben erforderlich. Referenzcode
+und Obergrenze der Standardauswahl bleiben unverändert.

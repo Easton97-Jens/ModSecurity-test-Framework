@@ -101,13 +101,14 @@ def verify_physical(observed, *, status=200, body=None, late=False, incomplete=F
 
 
 def verify_events(rows, *, run_id, host_pid, expected,
-                  integration_mode="spoe-spop-agent", transaction_pattern=None):
+                  integration_mode="spoe-spop-agent", transaction_pattern=None,
+                  connector="haproxy"):
     groups = {}
     previous = 0
     for row in rows:
         identity = row.get("transaction_id", "")
         if not re.fullmatch(transaction_pattern or rf"hpx-{host_pid}-[0-9]+", identity) or \
-                row.get("connector") != "haproxy" or \
+                row.get("connector") != connector or \
                 row.get("integration_mode") != integration_mode or row.get("run_id") != run_id:
             raise NativeLaneError("original native event provenance differs")
         chain = groups.setdefault(identity, [])

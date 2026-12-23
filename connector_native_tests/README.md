@@ -513,3 +513,53 @@ pending declared entity, then waits for the actual client outcome before closing
 It sends no competing body after the host's header decision. A missed P3 action
 still fails status/framing, native-rule, phase and origin-timeout checks. Late
 P4 cases retain their separate real-prefix-before-EOS barriers.
+
+## Native Rust patched-lighttpd lane
+
+`lighttpd_patched_native.py` selects
+`CONNECTOR_TEST_PROFILE=lighttpd-rust-patched-native`. It loads the Parent Rust
+`mod_msconnector.so` in the actual selected lighttpd 1.4.85 ABI-2 host and uses
+the original Core native transaction through modsecurity-rs. The stock sidecar
+lane remains separate. This lane neither activates a default inventory case nor
+changes Parent pins.
+
+First produce the Parent build review with
+`modsecurity-connectors/lighttpd/tools/build-native.py`. Select both exact
+repository revisions, Framework-owned Python, external Cargo/evidence/temp
+roots and `ON_DEMAND_TESTS=1`, then invoke:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.lighttpd_patched_native \
+  --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
+  --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Review/source/lock/compiler, archive/patch/version contract, SDK configuration,
+closed bootstrap inputs, host/module/library bytes and live process mappings
+must agree. Separately hashed bootstrap outputs are not claimed independently
+reproduced. The current-identity host preflight proves prerequisites only.
+All inputs and source bindings are checked again after owned cleanup.
+
+Twelve startup controls cover Off/Safe/Strict, disabled configuration, unsupported
+buffered modes, required request gate, incompatible gate/body policies, Strict
+without observed responses and malformed/missing runtime input. Six actual-host
+scenarios cover 22 HTTP cases/22 native transactions/108 original events: P1/P2
+pre-upstream deny, P3/P4 deny, same-original-context TX state, redirect, HEAD,
+204/304, 100+final response, recovery, late Safe/Strict, native request/response
+Reject and actual upstream truncation. Late scenarios require real client prefix
+bytes before source EOS; incomplete framing is checked separately from payload.
+
+Trusted host identities and operator run provenance, original Common hash chain,
+phase order, typed error, native rule/outcome, body counter and exactly one cleanup
+must match actual observations. Synthetic negative guards exercise evidence
+substitution and framing/cleanup errors; they are not native runtime proof. Any
+origin error, including after thread cleanup, fails the lane. Actual native PIDs
+receive graceful SIGINT; zero exit and absence of owned process groups/threads
+are required, without forced cleanup.
+
+Stable and actual Rust 1.90 runs with libModSecurity 3.0.19 qualify bounded,
+single-process, identity-encoded H1 only. Full version/protocol/configuration,
+reload/worker/multicore, encoding, C differential, fault/fuzz/mutation/load and
+hard native-hang acceptance remain required. Retained reference code and the
+default selection cap remain unchanged.

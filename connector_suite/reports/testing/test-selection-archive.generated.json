@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9334,
+  "on_demand_definition_count": 9345,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14237,6 +14237,25 @@
       ],
       "source": "framework/tests/connector_adapter/test_inventory_sources.py",
       "source_sha256": "54887f1cdd3c117bc74ef139abbeadda196374408fe22ff1c81aac477047e318"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_lighttpd_patched_native_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReviewTests.test_exact_native_build_preserves_the_bootstrap_proof_boundary",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReviewTests.test_native_source_sdk_abi_c_plugin_or_proof_claim_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdPhysicalTests.test_safe_complete_and_terminal_incomplete_responses_are_separate",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdPhysicalTests.test_late_action_requires_actual_prefix_and_exact_framing",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdEventTests.test_original_event_projection_and_single_cleanup_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdEventTests.test_wrong_host_family_profile_or_run_is_rejected_after_rehash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdEventTests.test_missing_repeated_cleanup_and_changed_hash_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdEventTests.test_byte_replay_does_not_replace_original_ingestion",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdStageReceiptTests.test_path_arguments_remain_json_serializable_even_on_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReadinessTests.test_empty_created_pidfile_waits_for_publication_before_connecting",
+        "modsecurity_test_framework.selftests.connector_adapter.test_lighttpd_patched_native_lane.NativeLighttpdReadinessTests.test_published_pid_still_requires_the_selected_executable"
+      ],
+      "source": "framework/tests/connector_adapter/test_lighttpd_patched_native_lane.py",
+      "source_sha256": "33f45dff5dae08f3a67c9f7f33dff7bd0b31396b79510d271b95985fa89732b1"
     },
     {
       "contains_selected_definitions": [],

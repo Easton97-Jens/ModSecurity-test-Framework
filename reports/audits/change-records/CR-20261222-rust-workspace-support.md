@@ -601,3 +601,64 @@ companion haproxy-native-vc6cuh18 / haproxy-native-ju2vvl20 bind Parent Rust
 c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5 and Framework
 executable86f3509c2a8420f8799614aeb16a2d3ddfd78f507bf5579f6caacd578feea769.
 Focused guards909 pass17. Exact published-pair/CI checks remain separate.
+
+### Native patched-lighttpd evidence, 2026-12-23
+
+Add the on-demand lighttpd-rust-patched-native producer and nine synthetic
+evidence guards. The actual Parent Rust module runs in the selected external
+lighttpd1.4.85 ABI-2 host with original Core/native transactions. The Parent owns
+SDK/module build-review production; Framework independently binds exact source,
+lock/compiler, archive/patch/configuration/bootstrap inputs, immutable artifacts,
+live mappings, generated configurations and original event inputs. Bootstrap
+outputs are not claimed independently reproduced. Existing HAProxy verification
+keeps its default connector identity and gains an explicit lighttpd selection.
+
+Actual initial989 Stable/990 Rust1.90 each passes22 HTTP/22 original transactions/
+108 original events,12 startup controls and complete unforced cleanup. Receipts
+lighttpd-patched-native-t4969nni / lighttpd-patched-native-itoj9dfu bind Parent Rust
+f358fcf5fb52433e772071c4a0a2592fb85f06a4a52c761ca6946cb4afd453e4.
+Cases cover pre-upstream P1/P2, P3/P4, same-context state, redirect, HEAD/204/304/
+100, actual client-prefix late Safe/Strict, native limits, actual upstream
+truncation and recovery. Typed causes, no invented EOS, original hashes, exact
+phases, body counters, actual actions and one cleanup remain required. Every
+source error remains terminal, including after thread cleanup. Owned native PIDs
+drain with SIGINT/exit0 and empty process groups.
+
+Focused996 passes26 lighttpd/HAProxy guards. Final verification now also requires
+known logical response byte counts, including zero for HEAD/204/304; original
+native rows are never replaced with replayed bodies. Archive997 retains9343
+definitions in737 sources. Default80 selectors/100 cases and active inventory
+remain unchanged. Source-bound final runs, complete lint/regressions and
+published-pair/CI evidence remain separate. Earlier failed receipts are retained.
+Full profile/protocol/version/configuration/reload/worker/multicore/encoding/
+C-differential/fault/fuzz/mutation/load/hard-hang and overall migration remain
+unfinished. No Parent pin/MRTS/reference-source changes or merge are included.
+
+Expanded adapter1002 passes183/184: its sole retained recorded1fdf contract/path
+error is missing all-connectors-no-crs.yml before execution. No validator or pin
+is weakened to hide this gap. Parent bilingual/path/link1013 passes; whole-
+workspace and Framework lint completion remain separate validation.
+
+Final-source Stable1017 passes22/22/108 with explicit response-byte checks;
+MSRV1018 exposed PID-file creation preceding publication. The readiness fixture
+now waits for nonempty PID content within its unchanged eight-second deadline,
+then keeps exact executable/group/socket checks. Two synthetic controls verify
+that empty publication waits and a substituted executable still fails before
+connection. Focused1021 passes28; archive1022 retains9345 definitions/737 sources,
+with unchanged active selection. The failed run and forced cleanup remain
+retained; no exception/outcome check is ignored. Final native reruns are separate.
+
+Final corrected-source1023 Stable/1024 actualRust1.90 each passes22/22/108,
+12 startup controls and complete unforced cleanup with empty final origin errors.
+Receipts lighttpd-patched-native-a5ugcxx0 / lighttpd-patched-native-azy0u69h bind
+Rust16ef9cbbb9be and Framework executable112a7af8a617. Current-head publication/CI
+and the full profile/overall migration remain separate and unfinished.
+
+Current shared-owner HAProxy direct1025/1026 each passes47/47/235; companion1027/
+1028 each45/45/220, all unforced cleanup, Rust16ef/Framework112a. Full lint1001
+fails at its report-owner command after its preceding commands succeeded:
+OUTPUT_ROOT selected evidence rather than a canonical report owner. Corrected
+1033 repeats that exact command and every remaining unchanged recipe command;
+all pass, including data flow/catalog/docs/diff checks. The aggregate1001 stays
+FAIL; clean aggregate/current-head CI remains separate. Archive1031 and docs1032
+pass. No gate or test is skipped/weakened. This is an interim source delivery.

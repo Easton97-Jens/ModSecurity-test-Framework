@@ -639,3 +639,72 @@ c0a7617a0251d11c7b010915fc7945d58eda145b61d212138c6c48da7fa4bba5 und ausführbar
 Framework-Quelle86f3509c2a8420f8799614aeb16a2d3ddfd78f507bf5579f6caacd578feea769.
 Fokussierte Guards909 bestehen17 Tests. Prüfungen des exakt veröffentlichten
 Paars/CI bleiben getrennt.
+
+### Native Evidenz für gepatchtes lighttpd, 2026-12-23
+
+On-Demand-Producer lighttpd-rust-patched-native und neun synthetische Evidenzguards
+ergänzt. Das echte Parent-Rust-Modul läuft im ausgewählten externen
+lighttpd-1.4.85-ABI-2-Host mit ursprünglichen Core-/nativen Transaktionen. Der Parent
+besitzt SDK-/Modul-Build-Review-Produktion; Framework bindet unabhängig exakte
+Quelle, Lock/Compiler, Archiv-/Patch-/Konfigurations-/Bootstrap-Inputs,
+unveränderliche Artefakte, echte Mappings, generierte Konfigurationen und
+ursprüngliche Event-Inputs. Bootstrap-Ausgaben gelten nicht als unabhängig
+reproduziert. Vorhandene HAProxy-Prüfung behält ihre Standard-Connector-Identität
+und erhält eine explizite lighttpd-Auswahl.
+
+Erste echte989 Stable/990 Rust1.90 bestehen je22 HTTP/22 ursprüngliche Transaktionen/
+108 Originalevents,12 Startkontrollen und vollständiges Cleanup ohne Zwang.
+Receipts lighttpd-patched-native-t4969nni / lighttpd-patched-native-itoj9dfu binden
+Parent-Rust-Quelle
+f358fcf5fb52433e772071c4a0a2592fb85f06a4a52c761ca6946cb4afd453e4.
+Fälle umfassen P1/P2 vor Upstream, P3/P4, Zustand desselben Kontexts, Redirect,
+HEAD/204/304/100, spätes Safe/Strict nach echtem Client-Präfix, native Limits,
+echte Upstream-Verkürzung und Erholung. Typisierte Ursachen, kein erfundenes EOS,
+Originalhashes, exakte Phasen, Body-Zähler, echte Aktionen und ein Cleanup bleiben
+Pflicht. Jeder Origin-Fehler bleibt terminal, auch nach Thread-Cleanup. Eigene
+native PIDs leeren mit SIGINT/Exit0 und leeren Prozessgruppen.
+
+Fokussierte996 bestehen26 lighttpd-/HAProxy-Guards. Abschließende Prüfung verlangt
+auch bekannte logische Response-Bytezahlen, einschließlich null bei HEAD/204/304;
+ursprüngliche native Zeilen werden nie durch Body-Replay ersetzt. Archiv997
+behält9343 Definitionen in737 Quellen. Standard80 Selektoren/100 Fälle und
+aktives Inventar bleiben unverändert. Abschließende quellgebundene Läufe,
+vollständiges Lint/Regressionen und veröffentlichtes Paar/CI bleiben getrennte
+Nachweise. Frühere fehlgeschlagene Receipts bleiben erhalten. Vollständige Profil-/
+Protokoll-/Versions-/Konfigurations-/Reload-/Worker-/Mehrkern-/Encoding-/
+C-Differential-/Fehler-/Fuzz-/Mutation-/Last-/Hard-Hang-Abnahme und gesamte Migration
+bleiben offen. Keine Parent-Pin-/MRTS-/Referenzquelländerung oder Merge enthalten.
+
+Erweiterte Adapter1002 bestehen183/184: Ihr einziger erhaltener aufgezeichneter
+1fdf-Vertrags-/Pfadfehler ist fehlendes all-connectors-no-crs.yml vor Ausführung.
+Kein Validator oder Pin wird zum Verbergen dieser Lücke abgeschwächt. Parent-
+Bilingual-/Pfad-/Link1013 besteht; Abschluss des gesamten Workspace und Framework-
+Lint bleiben getrennte Prüfungen.
+
+Abschließendes Quell-Stable1017 besteht22/22/108 mit expliziten Response-Byte-
+Prüfungen; MSRV1018 zeigte PID-Dateierzeugung vor Veröffentlichung. Die
+Bereitschafts-Fixture wartet jetzt innerhalb unveränderter acht Sekunden auf
+nichtleeren PID-Inhalt und behält danach exakte Programm-/Gruppen-/Socket-
+Prüfungen. Zwei synthetische Kontrollen prüfen Warten auf leere Veröffentlichung
+und weitere Ablehnung eines ausgetauschten Programms vor Verbindung.
+Fokussierte1021 bestehen28; Archiv1022 behält9345 Definitionen/737 Quellen bei
+unveränderter aktiver Auswahl. Fehlgeschlagener Lauf und Zwangs-Cleanup bleiben
+erhalten; keine Exception-/Ergebnisprüfung wird ignoriert. Abschließende native
+Wiederholungen bleiben getrennt.
+
+Abschließende korrigierte Quelle1023 Stable/1024 echtesRust1.90 besteht je22/22/108,
+12 Startkontrollen und vollständiges Cleanup ohne Zwang bei leeren finalen
+Origin-Fehlerlisten. Receipts lighttpd-patched-native-a5ugcxx0 /
+lighttpd-patched-native-azy0u69h binden Rust16ef9cbbb9be und ausführbares
+Framework112a7af8a617. Aktuelle Veröffentlichung/CI und vollständiges Profil/
+gesamte Migration bleiben getrennt und offen.
+
+Aktueller gemeinsamer HAProxy-Owner direkt1025/1026 besteht je47/47/235;
+Companion1027/1028 je45/45/220, alles Cleanup ohne Zwang, Rust16ef/Framework112a.
+Vollständiges Lint1001 scheitert nach erfolgreichen vorherigen Befehlen am
+Report-Owner-Befehl: OUTPUT_ROOT wählte Evidenz statt eines kanonischen Report-
+Owners. Korrigiertes1033 wiederholt exakt diesen und jeden verbleibenden
+unveränderten Rezept-Befehl; alle bestehen, einschließlich Datenfluss/Katalog/
+Docs/Diff. Gesamtaufruf1001 bleibt FAIL; sauberer Gesamtaufruf/aktuelle CI bleiben
+getrennt. Archiv1031 und Docs1032 bestehen. Kein Gate oder Test wird übersprungen/
+abgeschwächt. Das ist eine vorläufige Quelllieferung.
