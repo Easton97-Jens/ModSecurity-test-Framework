@@ -323,7 +323,11 @@ def prepare(args):
     text = text.replace(needle, added, 1)
     deltas.append((needle, added))
     needle = "    return mod_msconnector_apply_decision(r, p, ctx, &decision);"
-    offset = text.rindex("REQUEST_FUNC(mod_msconnector_handle_response_start)")
+    # Newer Products apply the header decision in a function of its own.
+    start_hook = "static handler_t mod_msconnector_process_response_headers("
+    if start_hook not in text:
+        start_hook = "REQUEST_FUNC(mod_msconnector_handle_response_start)"
+    offset = text.rindex(start_hook)
     response = text[offset:]
     if response.count(needle) != 1:
         raise ValueError("Stock response-decision observation seam changed")

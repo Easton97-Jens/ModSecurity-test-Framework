@@ -272,6 +272,22 @@ int main(void)
         """Source contract only; this is not a real event-normalization test."""
         source = SIDECAR.read_text(encoding="utf-8")
         marker = "if (phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF)"
+        if marker not in source:
+            # Newer Products let Off share the log-only branch of the late policy.
+            selection = " ".join(source[source.index("action = phase4_mode =="):].split())
+            self.assertTrue(selection.startswith(
+                "action = phase4_mode == MSCONNECTOR_PHASE4_MODE_OFF ? "
+                "MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY : "
+                "sidecar_phase4_action(state->client_response_started, phase4_mode);"))
+            start = source.index("if (action != MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)")
+            applied = balanced_block(source, source.index("{", start))
+            self.assertIn("return 0;", applied)
+            recorded = source[start + len(applied):source.index("return sidecar_release_held_response(state);", start)]
+            self.assertNotIn("sidecar_record_action(", recorded)
+            self.assertIn("msconnector_runtime_transaction_record_host_action(", recorded)
+            self.assertIn("MSCONNECTOR_DECISION_ACTION_LOG_ONLY", recorded)
+            self.assertIn('state->payload.response_headers.status_code, "log_only", 0,', recorded)
+            return
         start = source.index(marker)
         branch = balanced_block(source, source.index("{", start))
         self.assertNotIn("sidecar_record_action(", branch)
