@@ -145,6 +145,43 @@ Each unique `rust-test-*` directory contains `summary.json` (schema version `2`)
 
 The first real Framework run passed 585 tests and checked all nine doctest packages (currently zero doctests). Thirty-one focused parser/runner/process/layout regressions passed under Python 3.15.2. These results do not change the standard inventory or prove host-runtime support. Full Framework QA and current-head CI remain separate requirements.
 
+### Native Envoy process workers
+
+The explicit native Envoy runners `connector_native_tests.envoy_native` and
+`connector_native_tests.envoy_catalog` accept `--engine-workers 2` (or `auto`,
+`1` through `8`) for direct `ext_proc`, service entry `engvoyext_proc`, gRPC.
+Omitting the option keeps the existing single native owner. Composite
+`ext_authz`, its separate service entry and HTTP authorization reject worker
+selection before the build. The fixture retains its aggregate limit of eight
+active streams; this does not change the product's separate worker limit.
+The existing explicit source, Envoy artifact, SDK and external-output arguments,
+`CONNECTOR_TEST_PROFILE=envoy-rust-native` and `ON_DEMAND_TESTS=1` remain required.
+
+A fresh execution-context preflight includes the private Unix socket root.
+Each configured slot records the kernel peer PID/UID/GID, direct parent,
+process group, process birth, exact executable and live selected SDK mappings.
+These observations are repeated after requests, before stopping the supervisor.
+The supervisor's own SDK mappings are not evidence of child native execution.
+
+Original journals remain separate, for example
+`events.jsonl.worker-0-12345` for slot 0 and its actual PID 12345.
+The reader verifies private regular-file
+descriptors and original inode/ownership/mode, applies one aggregate 4 MiB
+limit, and rejects extra files or a shared legacy journal. Each original hash
+chain is recomputed independently and each transaction stays in one journal.
+The original phase, native decision, host/client/origin and cleanup assertions
+still apply. Existing catalogue assertions receive the original rows without
+writing a combined journal or changing case IDs, YAML, rules or expectations.
+
+For worker mode, shutdown signals the supervising PID; it must drain and reap
+its children and remove its endpoints before fixture directory cleanup. The
+existing five-second grace and failed-qualification status on forced group
+cleanup remain in effect. An idle configured worker can have an empty journal:
+its live identity does not prove that it executed a native transaction. A
+catalogue scenario has one original case and can use only one slot. Multi-case
+native scenarios, CPU scaling, memory accounting and full profile acceptance
+therefore require their own measured evidence.
+
 ### On-demand triage
 
 Modules behind `ON_DEMAND_TESTS` never run in the 100-case default suite, so

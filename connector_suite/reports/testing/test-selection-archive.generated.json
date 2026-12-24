@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9378,
+  "on_demand_definition_count": 9398,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14238,6 +14238,34 @@
       ],
       "source": "framework/tests/connector_adapter/test_envoy_native_lane.py",
       "source_sha256": "b20945219752b42e9aa03d476e2794a491b81128e30519b0e552eb31e7a724b7"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_envoy_worker_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerSelectionTests.test_explicit_workers_preserve_legacy_default_and_close_other_profiles",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_independent_original_chains_keep_bytes_and_actual_worker_associations",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_idle_slot_does_not_invent_a_transaction_or_native_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_legacy_journal_still_uses_original_verifier_result",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_changed_original_fields_fail_independent_hash_recomputation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_individually_valid_branch_cannot_replace_the_continuous_file_chain",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_one_transaction_cannot_appear_in_two_workers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_no_missing_or_duplicate_case_can_be_hidden_by_partitioning",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_selected_transaction_missing_from_all_sources_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_wrong_rule_cleanup_or_parent_cannot_pass_after_rehash",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_shared_bound_is_aggregate_across_original_journals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_unknown_journal_or_legacy_base_cannot_join_a_worker_pool",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_missing_replaced_symlink_or_public_journal_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_partial_or_duplicate_worker_descriptors_are_rejected_before_io",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_journal_path_must_retain_original_slot_pid_and_scenario",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_invalid_json_and_non_event_records_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.WorkerJournalTests.test_shutdown_checks_original_process_birth_and_product_endpoint_removal",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.SupervisorShutdownTests.test_managed_service_signals_only_its_supervisor_and_keeps_five_second_grace",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.SupervisorShutdownTests.test_forced_group_fallback_remains_a_failed_qualification",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_worker_lane.SupervisorShutdownTests.test_legacy_service_retains_existing_process_group_signal"
+      ],
+      "source": "framework/tests/connector_adapter/test_envoy_worker_lane.py",
+      "source_sha256": "d387f45eff4b8f1ebc85ad8f84f275807dd1f308bac0eda4d55de9fdbab85f3a"
     },
     {
       "contains_selected_definitions": [],

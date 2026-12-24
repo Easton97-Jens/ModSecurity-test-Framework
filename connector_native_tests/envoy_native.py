@@ -596,6 +596,10 @@ class Lane(NativeLane):
         self.service_package, self.service_binary = service_selection(self.adapter, self.service_entry)
         self.authz_transport = getattr(args, "authz_transport", "grpc")
         validate_transport(self.adapter, self.authz_transport)
+        from . import envoy_workers
+        self.engine_workers = envoy_workers.selection(
+            getattr(args, "engine_workers", None), adapter=self.adapter,
+            entry=self.service_entry, transport=self.authz_transport)
         self.profile = AUTHZ_PROFILE if self.adapter == "ext_authz" else PROFILE
         prefix = "envoy-extauthz-native-" if self.adapter == "ext_authz" else "envoy-native-"
         super().__init__(args, profile=self.profile, prefix=prefix, stop_signal=signal.SIGTERM)
@@ -646,7 +650,12 @@ class Lane(NativeLane):
             return
         forced = False
         if process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
+            if process is self.service and getattr(self, "engine_workers", None) is not None:
+                # The product supervisor owns graceful worker shutdown. A group
+                # signal would terminate its children before it can drain them.
+                os.kill(process.pid, signal.SIGTERM)
+            else:
+                os.killpg(process.pid, signal.SIGTERM)
             try:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:
@@ -701,15 +710,19 @@ class Lane(NativeLane):
         if f"/{self.args.envoy_version}/" not in version:
             raise NativeLaneError("actual Envoy release differs")
         self.receipt["envoy_version"] = version.strip()
-        if self.authz_transport == "http":
+        if self.authz_transport == "http" or self.engine_workers is not None:
             temporary = Path(os.environ["TMP_ROOT"]).resolve(strict=True)
             active.validate_output_root(self.context.connector, temporary)
             self.worker_root = Path(tempfile.mkdtemp(prefix="evh-", dir=temporary))
-        self.stage("host-context", [sys.executable, "-P", "-m",
+        preflight = [sys.executable, "-P", "-m",
                    "modsecurity_connector_ci.runtime.common.hostruntime_preflight",
                    "--execution-context-only", "--profile", self.profile,
                    "--runtime-root", str(self.directory),
-                   "--output-dir", str(self.directory / "preflight")])
+                   "--output-dir", str(self.directory / "preflight")]
+        if self.engine_workers is not None:
+            preflight += ["--uds-root", str(self.worker_root),
+                          "--uds-path", str(self.worker_root / "worker-probe.sock")]
+        self.stage("host-context", preflight)
         template = "envoy-http-ext-authz-composite.yaml.in" if self.authz_transport == "http" else \
             "envoy-ext-authz-composite.yaml.in" if self.adapter == "ext_authz" else \
             "envoy-ext-proc-streaming.yaml.in"
@@ -752,6 +765,9 @@ class Lane(NativeLane):
                                   "selected_buffered_request_scenario"],
             "template_rpc_deadlines_and_failure_controls_preserved": True,
             "native_cpu_multicore_qualified": False}
+        if self.engine_workers is not None:
+            self.receipt["profile_configuration"]["engine_workers"] = self.engine_workers
+            self.receipt["profile_configuration"]["aggregate_active_stream_limit"] = 8
 
     def execute(self):
         self.prepare_runtime()
@@ -902,11 +918,17 @@ class Lane(NativeLane):
             self.authz_sockets.append(authz_socket)
             environment.update(ENGVOYEXT_PROC_AUTHZ_TRANSPORT="http",
                                ENGVOYEXT_PROC_AUTHZ_HTTP_SOCKET=str(authz_socket))
+        pool_directory = None
+        if self.engine_workers is not None:
+            pool_directory = self.worker_root / f"p{len(self.scenarios)}"
+            environment.update(ENGVOYEXT_PROC_ENGINE_WORKERS=self.engine_workers,
+                               ENGVOYEXT_PROC_ENGINE_SOCKET_DIR=str(pool_directory))
         self.service = self.launch(name + "-service", [str(self.binary)], environment)
         service_pid = self.service.pid
-        match = self.await_file(self.service, self.directory / f"{name}-service.stderr",
-                                r"serving ext_proc on 127\.0\.0\.1:([1-9][0-9]*)")
-        service_port = int(match[1])
+        pattern = r"serving ext_proc on 127\.0\.0\.1:([1-9][0-9]*)" if pool_directory is None else \
+            r"process pool ready workers=([1-8]) listener=127\.0\.0\.1:([1-9][0-9]*)"
+        match = self.await_file(self.service, self.directory / f"{name}-service.stderr", pattern)
+        service_port = int(match[1] if pool_directory is None else match[2])
         diagnostic = (self.directory / f"{name}-service.stderr").read_text()
         native_version = re.search(
             r"loaded ModSecurity v([0-9]+\.[0-9]+\.[0-9]+)(?:\s|$)", diagnostic)
@@ -965,26 +987,29 @@ class Lane(NativeLane):
             "host_access_path": str(root / "host-access.jsonl"), "cases": []}
         if socket_evidence is not None:
             observed["authorization_socket"] = socket_evidence
+        if pool_directory is not None:
+            from . import envoy_workers
+            observed["native_worker_pool"] = envoy_workers.capture_pool(
+                pool_directory, requested=self.engine_workers, reported_count=int(match[1]),
+                service_pid=service_pid, events=events, artifacts=self.receipt["artifacts"])
         self.scenarios.append(observed)
         return observed, port
 
     def finish_scenario(self, name, mode, observed):
-        events = Path(observed["event_path"])
-        service_pid = observed["service_pid"]
+        from . import envoy_workers
         deadline = time.monotonic() + 3
         while True:
-            raw = events.read_bytes()
-            if len(raw) > 4 * 1024 * 1024:
-                raise NativeLaneError("native event evidence exceeds its bound")
-            rows = [json.loads(line) for line in raw.splitlines()]
+            rows = envoy_workers.read_rows(observed)
             expected_transactions = sum(not case.get("host_buffer_reject") for case in observed["cases"])
             if sum(row.get("event") == "transaction_cleanup" for row in rows) >= expected_transactions:
                 break
             if time.monotonic() >= deadline:
                 raise NativeLaneError("native cleanup evidence deadline")
             time.sleep(0.02)
-        observed["event_evidence"] = verify_events(
-            rows, self.directory.name, service_pid, observed["cases"], adapter=self.adapter)
+        observed["event_evidence"] = envoy_workers.verify_events(
+            observed, self.directory.name, adapter=self.adapter, verifier=verify_events)
+        if "native_worker_pool" in observed:
+            envoy_workers.verify_workers_live(observed["native_worker_pool"], self.receipt["artifacts"])
         if self.adapter == "ext_authz":
             observed["upstream_evidence"] = verify_composite_upstream(
                 self.fixture["completed"], observed["cases"], private_http=self.authz_transport == "http")
@@ -993,6 +1018,8 @@ class Lane(NativeLane):
         self.process = None
         self.stop(self.service, name + "-service")
         self.service = None
+        if "native_worker_pool" in observed:
+            envoy_workers.verify_workers_gone(observed["native_worker_pool"])
         if "authorization_socket" in observed:
             path = Path(observed["authorization_socket"]["path"])
             if path.exists() or path.is_symlink():
@@ -1035,16 +1062,18 @@ class Lane(NativeLane):
             raise NativeLaneError("fixture cleanup failed")
 
     def verify_final(self):
+        from . import envoy_workers
         self.bindings()
         for artifact in self.receipt["artifacts"].values():
             if artifact != _artifact(Path(artifact["path"])):
                 raise NativeLaneError("selected host/native artifact changed")
         for scenario in self.scenarios:
-            rows = [json.loads(line) for line in Path(scenario["event_path"]).read_text().splitlines()]
-            evidence = verify_events(rows, self.directory.name, scenario["service_pid"],
-                                     scenario["cases"], adapter=self.adapter)
+            evidence = envoy_workers.verify_events(
+                scenario, self.directory.name, adapter=self.adapter, verifier=verify_events)
             if evidence != scenario["event_evidence"]:
                 raise NativeLaneError("native event evidence changed after child exit")
+            if "native_worker_pool" in scenario:
+                envoy_workers.verify_workers_gone(scenario["native_worker_pool"])
             access = [json.loads(line) for line in
                       Path(scenario["host_access_path"]).read_text().splitlines()]
             host = verify_host_log(access, scenario["cases"], self.receipt["checks"],
@@ -1077,6 +1106,8 @@ def argument_parser():
                         default="engvoyext_proc")
     parser.add_argument("--authz-transport", choices=("grpc", "http"), default="grpc",
                         help="explicit composite authorization transport; gRPC observer remains required")
+    parser.add_argument("--engine-workers", default=None,
+                        help="explicit direct ext_proc process pool: auto or 1..8; legacy owner when omitted")
     return parser
 
 
@@ -1139,6 +1170,9 @@ def main(argv=None):
     try:
         service_selection(args.adapter, args.service_entry)
         validate_transport(args.adapter, args.authz_transport)
+        from . import envoy_workers
+        envoy_workers.selection(args.engine_workers, adapter=args.adapter,
+                                entry=args.service_entry, transport=args.authz_transport)
     except NativeLaneError as error:
         parser.error(str(error))
     return run_lane(args)

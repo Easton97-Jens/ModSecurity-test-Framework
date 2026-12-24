@@ -153,6 +153,48 @@ Jedes eindeutige Verzeichnis `rust-test-*` enthält `summary.json` (Schemaversio
 
 Der erste echte Framework-Lauf bestand 585 Tests und prüfte alle neun Doctest-Pakete (aktuell null Doctests). Einunddreißig fokussierte Parser-/Runner-/Prozess-/Layout-Regressionen bestanden unter Python 3.15.2. Diese Ergebnisse ändern nicht das Standardinventar und belegen keine Host-Runtime-Unterstützung. Vollständige Framework-QA und CI für den aktuellen Commit bleiben separate Anforderungen.
 
+### Native Envoy-Prozessworker
+
+Die expliziten nativen Envoy-Runner `connector_native_tests.envoy_native` und
+`connector_native_tests.envoy_catalog` akzeptieren `--engine-workers 2` (oder
+`auto`, `1` bis `8`) für direktes `ext_proc`, Diensteinstieg `engvoyext_proc`,
+gRPC. Ohne die Option bleibt der bisherige einzelne native Besitzer erhalten.
+Composite `ext_authz`, dessen separater Diensteinstieg und HTTP-Autorisierung
+weisen die Worker-Auswahl vor dem Build ab. Die Testumgebung behält ihre
+Gesamtgrenze von acht aktiven Streams; die separate Worker-Grenze des Produkts
+ändert sich dadurch nicht. Die bisherigen expliziten Argumente für Quellen,
+Envoy-Artefakt, SDK und externe Ausgaben sowie
+`CONNECTOR_TEST_PROFILE=envoy-rust-native` und `ON_DEMAND_TESTS=1` bleiben nötig.
+
+Ein frischer Preflight des Ausführungskontexts umfasst die private
+Unix-Socket-Wurzel. Jeder konfigurierte Slot erfasst die Kernel-Peer-PID/UID/GID,
+den direkten Elternprozess, die Prozessgruppe, den Prozessstart, die exakte
+ausführbare Datei und die live geladenen ausgewählten SDK-Dateien. Diese
+Beobachtungen werden nach den Requests vor dem Stoppen des Supervisors
+wiederholt. Die SDK-Mappings des Supervisors selbst belegen keine native
+Ausführung in seinen Kindprozessen.
+
+Originaljournale bleiben getrennt, beispielsweise unter
+`events.jsonl.worker-0-12345` für Slot 0 mit seiner tatsächlichen PID 12345.
+Der Leser prüft private reguläre
+Dateideskriptoren samt ursprünglicher Inode, Eigentümer und Modus, wendet eine
+gemeinsame Grenze von 4 MiB an und weist zusätzliche Dateien oder ein geteiltes
+bisheriges Journal ab. Jede originale Hashkette wird unabhängig neu berechnet;
+jede Transaktion bleibt in einem Journal. Die bisherigen Assertions für Phasen,
+native Entscheidungen, Host/Client/Ursprung und Cleanup gelten weiter.
+Bestehende Katalog-Assertions erhalten die Originalzeilen, ohne ein kombiniertes
+Journal zu schreiben oder Fall-IDs, YAML, Regeln oder Erwartungen zu ändern.
+
+Im Worker-Modus erhält die Supervisor-PID das Stoppsignal; sie muss ihre
+Kindprozesse geordnet beenden und einsammeln sowie ihre Endpunkte vor dem
+Aufräumen der Testverzeichnisse entfernen. Die bisherige Frist von fünf Sekunden
+und die fehlgeschlagene Abnahme bei erzwungenem Prozessgruppen-Cleanup bleiben
+erhalten. Ein unbeschäftigter konfigurierter Worker darf ein leeres Journal
+haben: Seine Live-Identität belegt keine ausgeführte native Transaktion. Ein
+Katalogszenario enthält einen Originalfall und kann nur einen Slot verwenden.
+Native Szenarien mit mehreren Fällen, CPU-Skalierung, Speicherbilanz und die
+vollständige Profilabnahme brauchen daher jeweils eigene Messnachweise.
+
 ### Triage der Abruf-Tests
 
 Module hinter `ON_DEMAND_TESTS` laufen nie in der Standard-Suite mit 100 Fällen

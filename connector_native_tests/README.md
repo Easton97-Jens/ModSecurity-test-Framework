@@ -311,6 +311,11 @@ rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
+For direct ext_proc only, explicitly add `--engine-workers 2` (or `auto`,
+`1` through `8`) to qualify the process pool. The native and original-catalogue
+runners share the [worker evidence contract](../docs/connector-test-suite.md#native-envoy-process-workers).
+Omission retains the original owner. Composite/HTTP worker selection is refused.
+
 Select `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` and add
 `--adapter ext_authz` for the composite gRPC authorization/response path.
 It loads the Parent composite template, keeps request SKIP/NONE on the
@@ -339,7 +344,8 @@ controls and RPC deadlines remain in force. Native engine limits belong to
 libModSecurity; fixture data/frame bounds do not define WAF inspection policy.
 
 A fresh same-launcher current-identity preflight precedes the host. This
-same-user TCP profile requires no unrelated NGINX worker transition or UDS.
+same-user TCP profile's default mode requires no unrelated NGINX worker
+transition or UDS; explicitly selected workers add a private UDS preflight.
 The client verifies the temporary certificate. Accepted TLS handshakes and
 fixture I/O are bounded. Host/service process groups, the upstream thread and
 the temporary private key must be gone before PASS. Inputs/artifacts are

@@ -806,3 +806,70 @@ execute and is not retried indirectly; no gate or source contract is weakened.
 Safe external-output aggregate1283 performs unchanged available checks separately
 and may not be called a complete PASS if the canonical reader refuses that root.
 New-head CI/publication/published-pair execution remain separately verified steps.
+
+### Direct Envoy process-worker evidence, 2026-12-24
+
+Parent24254ef2 adds an opt-in direct ext_proc process pool. Framework-owned
+`envoy_workers.py`, both existing Envoy runners and the new
+`test_envoy_worker_lane.py` now select and verify that mode explicitly; the
+paired connector test-suite guide documents its contract. The fixture accepts
+`--engine-workers auto|1..8`, retains aggregate admission8 and rejects composite,
+HTTP or unsupported service selection before allocation. Omission preserves
+the existing native owner and verifier result.
+
+Actual child evidence includes kernel socket credentials, direct parent/group,
+process birth, exact executable and live selected SDK mappings, repeated after
+requests. Original private journals remain partitioned by slot/PID with one
+aggregate4MiB limit. Regular descriptors, canonical paths, original inode/
+ownership/mode, exact file membership, independently recomputed continuous
+chains and transaction affinity are required. No combined journal is written.
+Existing rules/phases/native decisions/one-cleanup and host/client/origin/audit
+assertions remain in effect. Shutdown signals only the supervising PID; its
+original children and endpoints must be gone before fixture cleanup. Existing
+5s grace, forced-group fallback and failed-qualification controls remain.
+
+1392 passes69 Envoy guards (49 existing,20 new).1391 is retained as a failed
+new test-message expectation: the unchanged verifier already rejected the
+mutated hash, wrapping its inner explanation; only the new assertion changed.
+Generator1397 records9398 available definitions/739 sources; the80 default
+selectors/100 cases and original YAML definitions stay unchanged. These counts
+do not represent executed WAF cases. The `test-common` workflow now explicitly
+includes all three Envoy guard modules beside its prior four component modules,
+using the existing hash-locked CI dependency installer. Actions/permissions/
+timeouts/dependency pins and other checks remain unchanged.
+
+First candidate execution sourcec21599f28636b0747543b84452e1be3d28f94d355e41148591b776d2b276abb6
+is frozen separately against ParentRust5b47e2f9f9671d5a047a90d2df42bc70496f6854cda7bb529e589e984cd2010c.
+ActualStable1395 passes15 HTTP/15 nativeTX/64 original events across five
+scenarios with Envoy1.40.2/SDK3.0.19. Both workers execute transactions in the
+four multi-case scenarios; the one-case native-limit scenario uses one worker.
+All original child identities, mappings and journals pass live/post-exit checks;
+all host/service groups exit0 without forcing, endpoints are removed by the
+product, and fixture thread/private TLS key cleanup passes.
+
+Before repair, actualMSRV1396 also passes15/15/64 and old-catalogue1401 passes
+10/10/32; Stable1399 remains FAIL after seven old cases, before the eighth host.
+Two Rust child stderr format fragments corrupt the required SDK-version token;
+the Parent repair writes each preformatted record together. No version check or
+old expectation is relaxed. Its new Rustsourcebc36454f and unchanged Framework
+sourcec21599f2 pass actual1411–1414 and independent1415:50 HTTP/50 nativeTX/
+192 original events,60 configured children/38 executing native transactions,
+all source/artifact/kernel/SDK/original-chain/client/host/origin/audit closures
+and unforced product/fixture cleanup. Ten unchanged YAML definitions execute20
+times. Both complete Parent workspaces1404/1409 PASS805 with all strict checks.
+
+1400 passes104 guards in the exact seven selected CI modules;1405 workflow
+contracts and1407 full documentation pass.1406's new undeclared placeholder
+shorthand was replaced only with a concrete paired filename example. The
+existing paired native README also links the worker contract and qualifies its
+default-only no-UDS statement. The Framework increment owns12 files including
+the generated archive, one existing CR pair and the existing CI workflow.
+Normal Framework-only publication/new-head CI and published-pair runtime are
+next. Broader1398 remains236/239: two missing RUNNER_TEMP settings pass unchanged
+targeted1402 with external temp; one actual recorded-pin integration still
+expects a missing old Parent workflow before runtime. No full-adapter pass.
+Canonical source-output local aggregate lint remains blocked by the earlier
+automatic approval rejection; it is not retried or bypassed. Native CPU scaling,
+native heap accounting, reload/hard-hang and complete original profile/migration
+acceptance remain open. No Parent source, gitlink/revision pin, MRTS, old case
+expectation or private C finding is changed by this increment.

@@ -70,10 +70,21 @@ jobs:
           mapfile -t ci_python_files < <(find ci -type f -name '*.py' -print | sort)
           python3 -m py_compile tests/normalizers/*.py tests/runners/*.py "${ci_python_files[@]}"
 
+      - name: Install hash-locked CI dependency
+        run: bash ci/tools/install-hash-locked-ci-dependencies.sh
+
       - name: Test Rust receipts and component evidence guards
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
-        run: python3 -P -m unittest tests.connector_adapter.test_rust_receipts tests.connector_adapter.test_nginx_native_lane tests.connector_adapter.test_apache_native_lane tests.connector_adapter.test_traefik_mtp1_lane
+        run: >-
+          python3 -P -m unittest
+          tests.connector_adapter.test_rust_receipts
+          tests.connector_adapter.test_nginx_native_lane
+          tests.connector_adapter.test_apache_native_lane
+          tests.connector_adapter.test_traefik_mtp1_lane
+          tests.connector_adapter.test_envoy_native_lane
+          tests.connector_adapter.test_envoy_catalog_lane
+          tests.connector_adapter.test_envoy_worker_lane
 
       - name: Check shared YAML materialization
         run: |

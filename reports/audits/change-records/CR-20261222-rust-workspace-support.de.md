@@ -865,3 +865,77 @@ wird gelockert. Sicherer Gesamtlauf1283 mit externer Ausgabe führt verfügbare
 unveränderte Checks getrennt aus und ist kein vollständiges PASS, wenn der
 kanonische Leser jene Wurzel ablehnt. Neue Head-CI/Veröffentlichung/Ausführung
 des veröffentlichten Paars bleiben getrennt zu verifizierende Schritte.
+
+### Nachweise für direkte Envoy-Prozessworker, 2026-12-24
+
+Parent24254ef2 ergänzt einen explizit aktivierten Prozesspool für direktes
+ext_proc. Das Framework-eigene `envoy_workers.py`, beide bisherigen Envoy-Runner
+und das neue `test_envoy_worker_lane.py` wählen und prüfen diesen Modus gezielt;
+der zweisprachige Connector-Testleitfaden beschreibt den Vertrag. Die Umgebung
+akzeptiert `--engine-workers auto|1..8`, behält Gesamtzulassung8 und weist
+Composite-, HTTP- oder unpassende Diensteinstiege vor der Allokation ab. Ohne
+Option bleiben der bisherige native Besitzer und das Prüfergebnis erhalten.
+
+Echte Kindprozessnachweise umfassen Kernel-Socket-Credentials, direkten
+Elternprozess/Gruppe, Prozessstart, exakte ausführbare Datei und live geladene
+ausgewählte SDK-Dateien; sie werden nach den Requests erneut geprüft. Private
+Originaljournale bleiben nach Slot/PID getrennt mit gemeinsamem4MiB-Limit.
+Reguläre Deskriptoren, kanonische Pfade, ursprüngliche Inode/Eigentümer/Modus,
+exakte Dateizugehörigkeit, unabhängig neu berechnete kontinuierliche Ketten und
+Transaktionsaffinität sind Pflicht. Kein kombiniertes Journal wird geschrieben.
+Bisherige Assertions für Regeln/Phasen/native Entscheidungen/ein Cleanup und
+Host/Client/Ursprung/Audit bleiben gültig. Nur die Supervisor-PID erhält das
+Stoppsignal; ihre ursprünglichen Kinder und Endpunkte müssen vor dem Aufräumen
+der Testumgebung verschwunden sein. Bisherige5s-Frist, erzwungenes Gruppen-Cleanup
+als Rückfall und dessen fehlgeschlagene Abnahme bleiben erhalten.
+
+1392 besteht69 Envoy-Gegenproben (49 bisherige,20 neue).1391 bleibt als Fehler
+einer neuen Test-Text-Erwartung erhalten: Der unveränderte Prüfer wies den
+manipulierten Hash bereits ab und verpackte seine innere Erklärung; nur die neue
+Assertion wurde korrigiert. Generator1397 erfasst9398 verfügbare Definitionen/
+739 Quellen; die80 Standardselektoren/100 Fälle und ursprünglichen YAML-Dateien
+bleiben unverändert. Diese Zahlen sind keine ausgeführten WAF-Fälle. Der
+Workflow `test-common` enthält nun alle drei Envoy-Gegenprobenmodule neben seinen
+bisherigen vier Komponentenmodulen und verwendet den vorhandenen Installer für
+hashgesperrte CI-Abhängigkeiten. Actions/Rechte/Fristen/Abhängigkeitspins und die
+anderen Checks bleiben unverändert.
+
+Erste Kandidaten-Ausführungsquellec21599f28636b0747543b84452e1be3d28f94d355e41148591b776d2b276abb6
+ist getrennt gegen ParentRust5b47e2f9f9671d5a047a90d2df42bc70496f6854cda7bb529e589e984cd2010c
+eingefroren. ActualStable1395 besteht15 HTTP/15 nativeTX/64 Originalereignisse
+in fünf Szenarien mit Envoy1.40.2/SDK3.0.19. Beide Worker führen in den vier
+Szenarien mit mehreren Fällen Transaktionen aus; das Szenario mit einer nativen
+Grenzprüfung verwendet einen Worker. Ursprüngliche Kindprozessidentitäten,
+Mappings und Journale bestehen Live-/Nachlaufprüfungen; alle Host-/Dienstgruppen
+enden0 ohne Erzwingen, das Produkt entfernt seine Endpunkte, Fixture-Thread und
+privater TLS-Schlüssel werden vollständig aufgeräumt.
+
+Vor der Reparatur besteht ActualMSRV1396 ebenfalls15/15/64 und Altkatalog1401
+10/10/32; Stable1399 bleibt FAIL nach sieben alten Fällen vor dem achten Host.
+Zwei Rust-Kind-stderr-Formatfragmente zerstören das erforderliche SDK-Versionstoken;
+die Parent-Reparatur schreibt jeden vorformatierten Datensatz zusammen. Keine
+Versionsprüfung oder alte Erwartung wird gelockert. Neues Rustbc36454f und
+unverändertes Frameworkc21599f2 bestehen echte1411–1414 und unabhängiges1415:
+50 HTTP/50 nativeTX/192 Originalereignisse,60 konfigurierte Kinder/38 nativ
+ausführende Prozesse, vollständige Quell-/Artefakt-/Kernel-/SDK-/Originalketten-/
+Client-/Host-/Ursprungs-/Auditprüfung und ungezwungenes Produkt-/Fixture-Cleanup.
+Zehn unveränderte YAML-Definitionen laufen20-mal. Beide vollständigen Parent-
+Workspaces1404/1409 bestehen805 mit allen strengen Checks.
+
+1400 besteht104 Guards der exakt sieben ausgewählten CI-Module;1405 Workflow-
+Verträge und1407 vollständige Dokumentation bestehen.1406 mit neuen unregistrierten
+Platzhaltern wurde nur durch ein konkretes zweisprachiges Dateibeispiel korrigiert.
+Die bestehende Native-README verlinkt den Worker-Vertrag und begrenzt ihre Aussage
+ohne UDS auf den Standardmodus. Der Framework-Schritt besitzt12 Dateien inklusive
+generiertem Archiv, einem bestehenden CR-Paar und vorhandenem CI-Workflow.
+Normale reine Framework-Veröffentlichung/neue Head-CI und veröffentlichte
+Paarausführung folgen. Breites1398 bleibt236/239: Zwei fehlende RUNNER_TEMP-
+Angaben bestehen unverändertes gezieltes1402 mit externer Tempwurzel; ein echter
+aufgezeichneter Integrationspin verlangt vor Laufzeit weiter eine fehlende alte
+Parent-Workflow-Datei. Kein vollständiges Adapter-PASS.
+Kanonischer lokaler Gesamt-Lint mit Quellausgabe bleibt
+durch die frühere automatische Freigabeablehnung blockiert; er wird weder
+wiederholt noch umgangen. Native CPU-Skalierung, native Heap-Bilanz,
+Reload/Hard-Hang und vollständige ursprüngliche Profil-/Migrationsabnahme bleiben
+offen. Dieser Schritt ändert keine Parent-Quellen, Gitlinks/Revisionspins, MRTS,
+alten Fallerwartungen oder privaten C-Befunde.

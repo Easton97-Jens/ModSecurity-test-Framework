@@ -176,7 +176,8 @@ class Lane(envoy_native.Lane):
                  "catalogue": selected.binding(), "observed": public, "errors": []}
         self.receipt["checks"].append(check)
         self.finish_scenario(name, "off", observed)
-        rows = [json.loads(line) for line in events.read_text().splitlines()]
+        from . import envoy_workers
+        rows = envoy_workers.read_rows(observed)
         errors = catalog_cases.assert_observation(selected, response, body_file=body_file,
                                                    audit_file=audit, rows=rows)
         observed["upstream_evidence"] = envoy_native.verify_composite_upstream(
@@ -203,7 +204,8 @@ class Lane(envoy_native.Lane):
                 raise NativeLaneError("catalogue origin evidence changed after child exit")
             response = dict(check["observed"])
             root = Path(scenario["event_path"]).parent
-            rows = [json.loads(line) for line in Path(scenario["event_path"]).read_text().splitlines()]
+            from . import envoy_workers
+            rows = envoy_workers.read_rows(scenario)
             errors = catalog_cases.assert_observation(selected, response,
                                                        body_file=root / "response.body",
                                                        audit_file=root / "audit.log", rows=rows)
@@ -222,6 +224,9 @@ def main(argv=None):
     try:
         envoy_native.service_selection(args.adapter, args.service_entry)
         envoy_native.validate_transport(args.adapter, args.authz_transport)
+        from . import envoy_workers
+        envoy_workers.selection(args.engine_workers, adapter=args.adapter,
+                                entry=args.service_entry, transport=args.authz_transport)
     except NativeLaneError as error:
         parser.error(str(error))
     if os.environ.get("ON_DEMAND_TESTS") != "1":

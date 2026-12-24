@@ -329,6 +329,11 @@ rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
 ```
 
+Nur für direktes ext_proc ausdrücklich `--engine-workers 2` (oder `auto`,
+`1` bis `8`) ergänzen, um den Prozesspool zu prüfen. Native und ursprüngliche
+Katalog-Runner teilen den [Worker-Nachweisvertrag](../docs/connector-test-suite.de.md#native-envoy-prozessworker).
+Ohne Option bleibt der ursprüngliche Besitzer. Composite-/HTTP-Worker werden abgewiesen.
+
 Für den gRPC-Composite-Pfad aus Autorisierung und Response
 `CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native` wählen und
 `--adapter ext_authz` ergänzen. Er lädt die Composite-Vorlage des Parents,
@@ -359,8 +364,9 @@ RPC-Fristen der Vorlage bleiben wirksam. Native Engine-Limits gehören
 libModSecurity; Fixture-Daten-/Framegrenzen definieren keine WAF-Inspektionspolicy.
 
 Ein frischer Current-Identity-Preflight läuft vor dem Host im selben Launcher.
-Dieses TCP-Profil mit gleicher Benutzeridentität braucht keine sachfremden
-NGINX-Worker-Wechsel oder UDS. Der Client prüft das temporäre Zertifikat.
+Der Standardmodus dieses TCP-Profils mit gleicher Benutzeridentität braucht
+keine sachfremden NGINX-Worker-Wechsel oder UDS; explizite Worker ergänzen einen
+privaten UDS-Preflight. Der Client prüft das temporäre Zertifikat.
 Angenommene TLS-Handshakes und Fixture-I/O sind begrenzt. Host-/Dienst-
 Prozessgruppen, Upstream-Thread und temporärer privater Schlüssel müssen vor
 PASS verschwunden sein. Inputs/Artefakte werden bis zum Ende auf Unverändertheit
