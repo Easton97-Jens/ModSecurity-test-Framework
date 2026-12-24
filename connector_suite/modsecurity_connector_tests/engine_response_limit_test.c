@@ -42,7 +42,7 @@ static int config_omission_test(const char *directory) {
     if (!written || !closed) return 1;
     if (!msconnector_runtime_create("lighttpd", config, &runtime,
             diagnostic, sizeof(diagnostic))) {
-        fprintf(stderr, "config-only omission failed: %s\n", diagnostic);
+        msconnector_test_print_diagnostic("config-only omission failed", diagnostic);
         return 1;
     }
     msconnector_runtime_destroy(&runtime);
@@ -270,7 +270,7 @@ static int request_limit_test(int argc, char **argv) {
         "response_body_mode=none\nphase4_mode=safe\nevent_path=%s\n", rules, argv[7], events) > 0);
     CHECK(close_test_file(&file));
     CHECK(msconnector_runtime_create("lighttpd", config, &runtime, diagnostic, sizeof(diagnostic)) ||
-        (fprintf(stderr, "%s\n", diagnostic), 0));
+        (msconnector_test_print_diagnostic("runtime create", diagnostic), 0));
     CHECK(msconnector_runtime_set_event_integration_mode(runtime, "patched-native-lighttpd"));
     CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-patched")));
     request.method = "POST"; request.uri = "/engine-request-limit"; request.http_version = "HTTP/1.1";
@@ -398,7 +398,7 @@ int main(int argc, char **argv) {
         "response_body_mode=streaming\nphase4_mode=%s\nevent_path=%s\n", rules, argv[4], events) > 0);
     CHECK(close_test_file(&file));
     CHECK(msconnector_runtime_create("lighttpd", config, &runtime, message, sizeof(message)) ||
-          (fprintf(stderr, "%s\n", message), 0));
+          (msconnector_test_print_diagnostic("runtime create", message), 0));
     CHECK(msconnector_runtime_set_event_integration_mode(runtime, "patched-native-lighttpd"));
     CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-patched")));
     CHECK(msconnector_test_begin_transaction(runtime, "/engine-response-limit", "real-limit-test", &tx, &decision, &error));
