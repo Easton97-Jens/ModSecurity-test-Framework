@@ -965,3 +965,36 @@ a new exact published runtime pair. The previously auto-rejected canonical
 source-output local aggregate lint is not retried or bypassed. All remaining
 original profiles, protocol/config/version/fault/fuzz/mutation/load/worker/native
 memory/reload/hard-hang/reference retirement remain open; full acceptance0/10.
+
+### Current stock NGINX evidence, 2026-12-24
+
+The unchanged native NGINX runner now additionally qualifies official stock
+Mainline1.31.11/Stable1.30.9 in four fresh ABI/compiler targets, actual Rust1.90.0
+and Stable1.100.1, with selected SDK3.0.19. Stock builds1515/1516 preserve all
+519/504 original source files and exact release archive sizes/SHA256. Four strict
+Clippy checks and12 executions of the three existing module unit definitions
+pass1517–1524. Actual compiler records1525/1526 and module ELF producers agree.
+
+Actual1527–1530 plus independent1531 PASS108 HTTP/104 native transactions/492
+original events on exact published Parent6272f71b/Framework81c5dce5. Each lane
+has27/26/123, two non-root workers and their two observed replacement workers.
+All16 kernel-observed PIDs appear in original native transaction IDs. Fresh
+same-launcher root-master/worker read/write/denial preflight, module/native SDK
+maps, source/ABI/input/artifact hashes, P1/P2/P3/P4/default/Off/Safe/Strict,
+keepalive, async file body, internal redirect,12 parallel requests, reload and
+complete unforced cleanup remain checked. Original event chains are read as
+recorded; no journal is merged or rehashed.
+
+The frozen runner compares client body bytes live, but receipts retain length/
+status/truncation rather than raw bodies or body hashes. Independent review
+cannot re-read those bytes. Strict client truncation remains separate from an
+unobserved transport-abort event. H2/H3 and broader configuration/fault/load/
+resource/full-profile acceptance remain open. No old C/YAML case or expectation
+is altered, no default selector is added and no C finding is published.
+
+This Framework increment changes only the existing native README and this CR
+EN/DE pair, four files. Python/Rust fixture runtime staysb9e1cd70; Root Rust stays
+bc36454f/160 selected packages. The current80 selectors/100 cases and archive
+9424 definitions/740 sources remain unchanged. Source-qualified receipts and
+the tested6272/81 pair remain separate from later documentation heads. New-head
+CI and both maintained PR readbacks are checked separately; original migration0/10.

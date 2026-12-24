@@ -741,3 +741,28 @@ under a different identity. Bounded fixture threads, private socket inode
 ownership, exact HTTP framing, no native SDK mapping, normal host exit and
 complete owned-resource cleanup are checked before PASS. These observations
 establish the SDK/host API path; native engine decisions need separate evidence.
+
+## Current stock NGINX host matrix
+
+The unchanged `connector_native_tests.nginx_native` lane additionally passes
+NGINX1.31.11 Mainline and1.30.9 Stable on actual Rust1.90.0/Stable1.100.1 with
+native SDK3.0.19. Four fresh compiler/ABI targets retain their actual module ELF,
+compiler producer, stock archive/source/build identities and original receipts.
+Each lane passes27 HTTP checks/26 native transactions/123 Common events; total
+108/104/492. Initial and replacement workers use kernel UID/GID65534; all16
+observed worker PIDs are represented in original native transaction IDs.
+
+The real runs include fresh same-launcher root-master/worker/path preflight,
+actual module/SDK maps, Native P1–P4/default/Off/Safe/Strict, keepalive, split
+file-backed request body, internal redirect,12 parallel requests, worker reload
+and unforced cleanup. Independent1531 checks exact published6272f71b/81c5dce5,
+unchanged RootRustbc36454f/Framework runtimeb9e1cd70, original hashes/journals,
+actual compiler ELF producer, stored client observations and post-exit workers.
+
+The frozen runner compares client body bytes live. Its receipts store lengths/
+status/truncation rather than raw client bodies/body hashes; independent review
+cannot re-read those bytes. Strict client truncation remains separate from its
+unobserved transport-abort event. H2/H3, general memory/CPU/fault/soak and full
+profile acceptance remain open. The canonical version tuple,80 default selectors/
+100 cases,9424 archived definitions/740 sources and Parent/MRTS pins stay unchanged.
+See the [existing Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).

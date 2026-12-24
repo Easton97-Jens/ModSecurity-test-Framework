@@ -1035,3 +1035,38 @@ automatisch abgewiesene lokale Gesamtlint mit kanonischer Quell-Output-Wurzel
 wird weder wiederholt noch umgangen. Übrige ursprüngliche Profile, Protokoll- /
 Konfigurations-/Versions-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Native-Speicher-/
 Reload-/Hard-Hang-/Referenzablösung bleiben offen; vollständige Abnahme0/10.
+
+### Aktuelle Stock-NGINX-Belege, 2026-12-24
+
+Der unveränderte Native-NGINX-Runner qualifiziert zusätzlich offizielle Stock-
+Mainline1.31.11/Stable1.30.9 in vier frischen ABI-/Compiler-Targets, tatsächlichem
+Rust1.90.0 und Stable1.100.1 mit gewähltem SDK3.0.19. Stock-Builds1515/1516 erhalten
+alle519/504 ursprünglichen Quelldateien sowie exakte Release-Archivgrößen/SHA256.
+Vier strikte Clippy-Prüfungen und12 Ausführungen drei bestehender Modul-Test-
+Definitionen bestehen1517–1524. Compilerbelege1525/1526 und Modul-ELF-Producer passen.
+
+Echte1527–1530 plus unabhängiges1531 bestehen108 HTTP/104 native Transaktionen/
+492 Originalereignisse am exakten veröffentlichten Paar Parent6272f71b/
+Framework81c5dce5. Jede Lane hat27/26/123, zwei nicht privilegierte Worker und
+deren zwei beobachtete Ersatzworker. Alle16 im Kernel beobachteten PIDs erscheinen
+in ursprünglichen nativen Transaktions-IDs. Frischer Root-Master-/Worker-Lese- /
+Schreib-/Verweigerungs-Preflight im Startkontext, Modul-/Native-SDK-Mappings,
+Quell-/ABI-/Input-/Artefakthashes, P1/P2/P3/P4/Default/Off/Safe/Strict, Keepalive,
+asynchroner Dateibody, interner Redirect,12 parallele Requests, Reload und
+vollständiges ungezwungenes Cleanup bleiben geprüft. Originalereignisketten
+werden wie aufgezeichnet gelesen; kein Journal wird zusammengeführt oder neu gehasht.
+
+Der eingefrorene Runner vergleicht Client-Body-Bytes live, Belege speichern aber
+Längen/Status/Verkürzung statt Rohbodies oder Body-Hashes. Unabhängige Prüfung
+kann diese Bytes nicht erneut lesen. Strict-Client-Verkürzung bleibt von einem
+unbeobachteten Transport-Abortevent getrennt. H2/H3 und breitere Konfigurations- /
+Fehler-/Last-/Ressourcen-/vollständige Profilabnahme bleiben offen. Kein alter
+C-/YAML-Fall oder Erwartung wird verändert, kein Standardselektor ergänzt und
+kein C-Fund veröffentlicht.
+
+Dieser Framework-Schritt ändert nur bisheriges Native-README und dieses EN/DE-
+CR-Paar, vier Dateien. Python-/Rust-Fixture-Runtime bleibtb9e1cd70, Root-Rust
+bleibtbc36454f/160 gewählte Pakete. Bisherige80 Selektoren/100 Fälle und Archiv9424
+Definitionen/740 Quellen bleiben gleich. Quellgeprüfte Belege und geprüftes
+Paar6272/81 bleiben von späteren Dokumentations-Heads getrennt. Neue Head-CI und
+beide gepflegten PR-Rückleseprüfungen werden getrennt geprüft; ursprüngliche Migration0/10.

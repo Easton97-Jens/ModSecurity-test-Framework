@@ -790,3 +790,31 @@ Ownership, exaktes HTTP-Framing, fehlendes natives SDK-Mapping, normales Host-En
 und vollständiges Aufräumen eigener Ressourcen sind vor PASS erforderlich.
 Diese Beobachtungen belegen den SDK-/Host-API-Pfad; native Engine-Entscheidungen
 brauchen eigene Belege.
+
+## Aktuelle Stock-NGINX-Hostmatrix
+
+Die unveränderte Lane `connector_native_tests.nginx_native` besteht zusätzlich
+NGINX1.31.11 Mainline und1.30.9 Stable mit tatsächlichem Rust1.90.0/Stable1.100.1
+und nativem SDK3.0.19. Vier frische Compiler-/ABI-Targets behalten tatsächliches
+Modul-ELF, Compiler-Producer, Stock-Archiv-/Quell-/Buildidentitäten und Original-
+belege. Jede Lane besteht27 HTTP-Prüfungen/26 native Transaktionen/123 Common-
+Ereignisse; insgesamt108/104/492. Anfängliche und Ersatzworker verwenden Kernel-
+UID/GID65534; alle16 beobachteten Worker-PIDs erscheinen in ursprünglichen
+nativen Transaktions-IDs.
+
+Echte Läufe umfassen frischen Root-Master-/Worker-/Pfad-Preflight im Startkontext,
+wirkliche Modul-/SDK-Mappings, Native P1–P4/Default/Off/Safe/Strict, Keepalive,
+geteilten dateibasierten Requestbody, internen Redirect,12 parallele Requests,
+Worker-Reload und ungezwungenes Cleanup. Unabhängiges1531 prüft exaktes
+veröffentlichtes6272f71b/81c5dce5, unverändertes Root-Rustbc36454f/Framework-
+Runtimeb9e1cd70, ursprüngliche Hashes/Journale, tatsächlichen Compiler-ELF-
+Producer, gespeicherte Client-Beobachtungen und beendete Worker.
+
+Der eingefrorene Runner vergleicht Client-Body-Bytes live. Seine Belege speichern
+Längen/Status/Verkürzung statt Client-Rohbodies/Body-Hashes; unabhängige Prüfung
+kann diese Bytes nicht erneut lesen. Strict-Client-Verkürzung bleibt von seinem
+unbeobachteten Transport-Abortevent getrennt. H2/H3, allgemeine Speicher-/CPU-/
+Fehler-/Langzeitlast- und vollständige Profilabnahme bleiben offen. Kanonisches
+Versionstupel,80 Standardselektoren/100 Fälle,9424 archivierte Definitionen/740
+Quellen und Parent-/MRTS-Pins bleiben gleich. Siehe
+[bestehenden Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).
