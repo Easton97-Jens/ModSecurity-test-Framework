@@ -766,3 +766,54 @@ unobserved transport-abort event. H2/H3, general memory/CPU/fault/soak and full
 profile acceptance remain open. The canonical version tuple,80 default selectors/
 100 cases,9424 archived definitions/740 sources and Parent/MRTS pins stay unchanged.
 See the [existing Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.md).
+
+## Native NGINX TLS HTTP/2 lane
+
+`connector_native_tests.nginx_h2` is an explicit `nginx-rust-native-h2` profile.
+It requires `ON_DEMAND_TESTS=1`, the usual explicit Parent/Framework revisions,
+an external output root, and these arguments:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_h2 \
+  --native-review /external/private/native-matrix-independent-review.json \
+  --native-review-sha256 <exact-lowercase-sha256> \
+  --nginx-version 1.31.11 --rust-version 1.100.1 \
+  --worker-parent /external/traversable/task-tmp
+```
+
+The private review selects exactly one previously qualified stock H1 tuple.
+The review, original successful receipt, current Parent Rust source, closed
+host/module/SDK artifact hashes and original ABI/configuration inputs must agree
+before lane allocation. Artifacts remain read-only; this lane never builds them.
+The worker parent must support the documented root-master/non-root-worker path
+preflight. The fixture creates a private temporary TLS CA/key, verifies TLS1.3
+and ALPN h2, and removes the private key during cleanup. The installed public
+libnghttp2 HPACK decoder and existing bounded H2 wire helper are reused.
+
+Four actual host runs cover Mainline1.31.11/Stable1.30.9 and actual module
+producers Rust1.90.0/Stable1.100.1, with SDK3.0.19. Each passes18 HTTP streams,
+17 native transactions and81 original events; total72/68/324. Eight verified
+TLS connections cover initial/reloaded workers. All16 observed workers use
+kernel UID/GID65534; eight workers execute the recorded native transactions.
+P1/P2/P3 deny, Safe full-body continuation, Strict/default-Off physical
+RST_STREAM code2, an unaffected concurrent stream, same-connection follow-up,
+HEAD, four outstanding streams, disabled bypass and reload are checked.
+
+Wire receipts retain actual response hashes, lengths, status and original
+END_STREAM/RST_STREAM frames. Unique synthetic URI paths and trusted host
+connection/worker records associate these streams with original Native IDs and
+Common hashes/sequences/single normal cleanup. Query strings remain redacted;
+the initial query-based join failed and is retained. No native transport event
+is invented from a client reset. Host exit must be unforced with no surviving
+process group, worker projection or private TLS key. Invocation timeout is600s.
+
+Independent review1552 confirms the four runs1548–1551 and frozen candidate
+Framework runtimeef51d8a8; Parent Rust remainsbc36454f. Guards1553 pass150 tests
+across nine explicit CI modules, including20 new H2 controls and the existing25
+SDK controls. CI explicitly sets ON_DEMAND_TESTS=1 for that named guard step;
+the old step could omit the SDK loader. Legacy H2 helper regressions1545 pass27.
+Generator1554 archives9444 available definitions/741 sources; these are not9444
+executed WAF cases. Default80 selectors/100 cases, release/pin identities and
+original cases/expectations stay unchanged. H3, client abort/upstream reset,
+large/slow bodies, full streaming/configuration/C parity, fault/load/native
+memory and complete profile acceptance remain open. Full acceptance is0/10.

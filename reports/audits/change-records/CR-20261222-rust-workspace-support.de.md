@@ -1070,3 +1070,50 @@ bleibtbc36454f/160 gewählte Pakete. Bisherige80 Selektoren/100 Fälle und Archi
 Definitionen/740 Quellen bleiben gleich. Quellgeprüfte Belege und geprüftes
 Paar6272/81 bleiben von späteren Dokumentations-Heads getrennt. Neue Head-CI und
 beide gepflegten PR-Rückleseprüfungen werden getrennt geprüft; ursprüngliche Migration0/10.
+
+### Nativer NGINX-TLS-HTTP/2-Stand, 2026-12-24
+
+Die neue ausdrückliche Framework-Lane `nginx-rust-native-h2` verwendet die vier
+geschützten Stock-Module Mainline1.31.11/Stable1.30.9 nur lesend, mit tatsächlichen
+ELF-Erzeugern Rust1.90.0/Stable1.100.1 und nativem SDK3.0.19. Echte1548–1551 und
+unabhängige1552 bestehen72 HTTP/68 native Transaktionen/324 Originalereignisse.
+Je Lauf18/17/81, zwei anfängliche und zwei Ersatz-Worker mit UID/GID65534; acht
+der16 beobachteten Worker führen native Transaktionen aus. Acht verifizierte
+TLS1.3-/ALPNh2-Verbindungen liefern acht tatsächliche Strict-/Default-Off-
+RST_STREAM-Code2-Frames. Unbeeinträchtigter gleichzeitiger Verkehr, Folgeanfrage
+derselben Verbindung nach Strict-Reset, vollständige Safe-Antwort, P1/P2/P3-Deny,
+HEAD, deaktivierter Bypass, vier offene Streams, Reload und ungezwungener Exit
+samt Ressourcen-/Schlüssel-Cleanup bestehen.
+
+Originale Wire-Belege enthalten Antwort-SHA256/-Länge/-Status und ursprüngliche
+Stream-Abschlüsse. Vertrauenswürdige Host-URI-/Verbindungs-/Worker-Einträge ordnen
+diese unveränderten Native-IDs, Common-Hashes/-Sequenzen/-Phasen und genau einem
+normalen Cleanup zu. Frischer Preflight im tatsächlichen Root-Master-/Worker-/
+Pfadkontext, echte DSO-/SDK-Maps, Host-/Compiler-/Artefakt-/Eingabe-Hashes und
+Quellenbindung vor/nach Lauf bestehen. Der erste Native1546 führte18 Anfragen
+physisch aus, scheiterte aber am abschließenden Query-Join, weil Native Query-
+Strings korrekt schwärzt. Fehlbeleg und Kandidatenquellen bleiben erhalten.
+Eindeutige synthetische Pfadkomponenten korrigieren die Fixture-Zuordnung;
+native Schwärzung und strikte Prüfung bleiben erhalten. Aus dem physischen
+Client-Reset wird kein natives Transport-Abbruchereignis abgeleitet.
+
+Parent-Rust bleibtbc36454f mit209 eingefrorenen Quell-/Lock-Dateien und160
+ausgewählten Paketen; Framework-Kandidat runtimeef51d8a8 plus ausdrücklich
+gehashter gemeinsamer WireClient. Der Helfer ergänzt nur HEAD und ausdrücklichen
+Request-Content-Type; Standard-Kodierung bleibt erhalten. Abschließende1553
+besteht150 Schutztests in neun CI-Modulen, darunter20 neue H2- und25 bestehende
+SDK-Kontrollen; bestehende H2-Helfer1545 bestehen27. Der benannte CI-Schutzschritt
+setzt jetzt ON_DEMAND_TESTS=1, damit sein SDK-Loader läuft. Der erste gemeinsame
+Legacy-Schutztestimport ohne Parent-Kontext scheiterte1543 und bleibt erhalten;
+getrennte Läufe im korrekten Kontext bestehen. Generator1554 erfasst9444
+verfügbare Definitionen/741 Quellen, keine9444 ausgeführten WAF-Fälle. Standard80
+Selektoren/100 Fälle, alte YAML-Fälle/Regeln/Erwartungen, Release-Tupel, Fallback-
+Host, Parent-Framework-Gitlink und MRTS-Pin bleiben erhalten.
+
+Die begrenzte synthetische H2-Fixture belegt weder H3/QUIC, Client-Abbruch/
+Upstream-Reset, große/langsame Bodies, allgemeines Streaming/Last/Speicher noch
+vollständige Legacy-/C-Differenz-/Konfigurations-/Fehler-/Fuzz-/Mutations-/Versions-
+oder Profilabnahme. Der quellenqualifizierte6d570be1/b61835bc-Kandidat bleibt von
+späteren Veröffentlichungsständen und deren exakter CI getrennt. Normale
+getrennte Framework-/Parent-Veröffentlichung, aktuelle CI und beide gepflegten
+PR-Rücklesungen werden gesondert erfasst. Vollständige Abnahme0/10.

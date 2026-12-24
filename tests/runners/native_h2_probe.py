@@ -46,13 +46,14 @@ def hpack_string(value: str) -> bytes:
 
 
 def request_headers(port: int, path: str, transaction: str, method: str, body: bytes, phase1: bool,
-                    extra_headers: tuple = (), transaction_header: str = "x-acceptance-id") -> bytes:
-    require(method in ("GET", "POST"), "explicit GET/POST required")
+                    extra_headers: tuple = (), transaction_header: str = "x-acceptance-id",
+                    content_type: str = "text/plain") -> bytes:
+    require(method in ("GET", "POST", "HEAD"), "explicit GET/POST/HEAD required")
     require(path.startswith("/"), "origin-form request path required")
     pairs = [(":method", method), (":scheme", "https"), (":authority", f"127.0.0.1:{port}"),
              (":path", path), (transaction_header, transaction)]
     if body:
-        pairs.extend((("content-length", str(len(body))), ("content-type", "text/plain")))
+        pairs.extend((("content-length", str(len(body))), ("content-type", content_type)))
     if phase1:
         pairs.append(("x-modsec-smoke", "block"))
     for name, value in extra_headers:
@@ -149,13 +150,14 @@ class WireClient:
         self.socket.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + frame(4, 0, 0))
 
     def request(self, stream: int, path: str, transaction: str, body: bytes = b"", phase1: bool = False,
-                headers: tuple = (), method: str | None = None) -> None:
+                headers: tuple = (), method: str | None = None, content_type: str = "text/plain") -> None:
         require(stream > 0 and stream % 2 == 1 and all(record["stream_id"] != stream for record in self.sent),
                 "fresh client-initiated stream required")
         require(len(body) <= 1024, "bounded request entity required")
         self.socket.sendall(frame(1, 4 | (0 if body else 1), stream,
                                   request_headers(self.port, path, transaction, method or ("POST" if body else "GET"),
-                                                  body, phase1, headers, self.transaction_header)))
+                                                  body, phase1, headers, self.transaction_header,
+                                                  content_type)))
         if body:
             self.socket.sendall(frame(0, 1, stream, body))
         self.sent.append({"stream_id": stream, "path": path, "transaction_id": transaction,

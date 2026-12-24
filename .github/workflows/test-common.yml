@@ -76,10 +76,12 @@ jobs:
       - name: Test Rust receipts and component evidence guards
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+          ON_DEMAND_TESTS: "1"
         run: >-
           python3 -P -m unittest
           tests.connector_adapter.test_rust_receipts
           tests.connector_adapter.test_nginx_native_lane
+          tests.connector_adapter.test_nginx_h2_lane
           tests.connector_adapter.test_apache_native_lane
           tests.connector_adapter.test_traefik_mtp1_lane
           tests.connector_adapter.test_envoy_native_lane

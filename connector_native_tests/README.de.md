@@ -818,3 +818,57 @@ Fehler-/Langzeitlast- und vollständige Profilabnahme bleiben offen. Kanonisches
 Versionstupel,80 Standardselektoren/100 Fälle,9424 archivierte Definitionen/740
 Quellen und Parent-/MRTS-Pins bleiben gleich. Siehe
 [bestehenden Change Record](../reports/audits/change-records/CR-20261222-rust-workspace-support.de.md).
+## Native NGINX-TLS-HTTP/2-Lane
+
+`connector_native_tests.nginx_h2` ist das ausdrückliche Profil
+`nginx-rust-native-h2`. Erforderlich sind ON_DEMAND_TESTS=1, die üblichen
+ausdrücklichen Parent-/Framework-Revisionen, ein externer Ausgabeordner und:
+
+```sh
+rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_h2 \
+  --native-review /external/private/native-matrix-independent-review.json \
+  --native-review-sha256 <exact-lowercase-sha256> \
+  --nginx-version 1.31.11 --rust-version 1.100.1 \
+  --worker-parent /external/traversable/task-tmp
+```
+
+Der private Prüfbeleg wählt genau ein zuvor qualifiziertes Stock-H1-Tupel.
+Prüfbeleg, erfolgreicher Originalbeleg, aktuelle Parent-Rust-Quellen, geschlossene
+Host-/Modul-/SDK-Hashes und ursprüngliche ABI-/Konfigurationseingaben müssen vor
+der Lane-Anlage übereinstimmen. Artefakte werden nur gelesen, nie neu gebaut.
+Der Worker-Elternordner muss den beschriebenen Root-Master-/Nonroot-Worker-
+Pfad-Preflight erlauben. Die Fixture erzeugt eine private temporäre TLS-CA samt
+Schlüssel, prüft TLS1.3/ALPNh2 und entfernt den privaten Schlüssel beim Cleanup.
+Der öffentliche installierte libnghttp2-HPACK-Decoder und der vorhandene
+begrenzte H2-Wire-Helfer werden wiederverwendet.
+
+Vier echte Hostläufe decken Mainline1.31.11/Stable1.30.9 und tatsächliche
+Modul-Erzeuger Rust1.90.0/Stable1.100.1 mit SDK3.0.19 ab. Jeweils18 HTTP-Streams,
+17 native Transaktionen und81 ursprüngliche Ereignisse bestehen; gesamt72/68/324.
+Acht verifizierte TLS-Verbindungen betreffen anfängliche/neu geladene Worker.
+Alle16 beobachteten Worker haben Kernel-UID/GID65534; acht führen die erfassten
+nativen Transaktionen aus. Geprüft werden P1-/P2-/P3-Deny, vollständige Safe-
+Antwort, physischer Strict-/Default-Off-RST_STREAM-Code2, unbeeinträchtigter
+gleichzeitiger Stream, Folgeanfrage derselben Verbindung, HEAD, vier offene
+Streams, deaktivierter Bypass und Reload.
+
+Wire-Belege enthalten tatsächliche Antwort-Hashes, Längen, Status und originale
+END_STREAM-/RST_STREAM-Frames. Eindeutige synthetische URI-Pfade und vertrauens-
+würdige Host-Verbindungs-/Worker-Einträge ordnen die Streams ursprünglichen
+Native-IDs, Common-Hashes/-Sequenzen und genau einem normalen Cleanup zu.
+Query-Strings bleiben geschwärzt; der erste Query-basierte Join scheiterte und
+bleibt erhalten. Aus einem Client-Reset wird kein natives Transportereignis
+erfunden. Der Host muss ungezwungen enden, ohne verbliebene Prozessgruppe,
+Worker-Projektion oder privaten TLS-Schlüssel. Aufruffrist:600s.
+
+Unabhängige Prüfung1552 bestätigt die vier Läufe1548–1551 und den eingefrorenen
+Framework-Kandidaten runtimeef51d8a8; Parent-Rust bleibtbc36454f. Schutztests1553
+bestehen150 Tests in neun ausdrücklichen CI-Modulen, darunter20 neue H2- und25
+bestehende SDK-Kontrollen. CI setzt für diesen benannten Schutztestschritt
+ON_DEMAND_TESTS=1; der alte Schritt konnte den SDK-Loader auslassen. Bestehende
+H2-Helferregressionen1545 bestehen27 Tests. Generator1554 archiviert9444
+verfügbare Definitionen/741 Quellen; das sind keine9444 ausgeführten WAF-Fälle.
+Standard80 Selektoren/100 Fälle, Release-/Pin-Identitäten sowie Altfälle und
+Erwartungen bleiben erhalten. H3, Client-Abbruch/Upstream-Reset, große/langsame
+Bodies, vollständiges Streaming/Konfiguration/C-Parität, Fehler-/Last-/native
+Speicherprüfung und vollständige Profilabnahme bleiben offen. Gesamtstand0/10.

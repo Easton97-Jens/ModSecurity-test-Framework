@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9424,
+  "on_demand_definition_count": 9444,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14350,6 +14350,34 @@
       ],
       "source": "framework/tests/connector_adapter/test_lighttpd_stock_native_lane.py",
       "source_sha256": "02b38fe04432cc26a59fb145e27a4a05a5d774ff22108e2bfbfb53975fce8a55"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_nginx_h2_lane.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_exact_review_selects_one_immutable_artifact_tuple",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_profile_and_explicit_on_demand_admission",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_malformed_review_refuses_before_lane_allocation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_review_digest_permissions_and_aliases_are_enforced",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_wrong_source_and_ambiguous_matrix_cannot_select",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.AdmissionTests.test_original_failure_and_post_review_artifact_swap_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_original_reset_followup_and_body_hash_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_tls_and_alpn_cannot_be_substituted",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_reset_cannot_be_normal_end_stream_or_complete_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_missing_original_frame_and_goaway_fail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_followup_must_be_sent_after_original_reset",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.WireEvidenceTests.test_status_and_exact_body_hash_are_independent_requirements",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_native_identity_and_trusted_host_uri_associate",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_host_worker_and_protocol_must_match_native_wire",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_duplicate_access_or_native_transaction_for_disabled_path_fail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_followup_on_another_connection_cannot_prove_stream_isolation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.HostEvidenceTests.test_redacted_query_cannot_be_promoted_to_a_unique_native_join",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_default_request_encoding_remains_unchanged",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_head_and_urlencoded_content_type_are_explicit_and_controls_refuse",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h2_lane.ClientAndCleanupTests.test_wire_close_error_still_stops_real_process_group_and_removes_key"
+      ],
+      "source": "framework/tests/connector_adapter/test_nginx_h2_lane.py",
+      "source_sha256": "8dde2c8e83ed5ab38cf322d76f936d8658c259d46b3581860cc2229922b98fab"
     },
     {
       "contains_selected_definitions": [],
