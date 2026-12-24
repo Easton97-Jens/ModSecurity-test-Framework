@@ -279,3 +279,20 @@ Connector PR under the applicable user authorization and gates.
 Change Records distinguish executed checks, failures, blockers and checks not
 run. Earlier migration checkpoints, pair receipts and scanner inventories are
 available in the [historical guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/3ee3ac86a76e4b732a366bd3c72ca3e9213f0216/docs/connector-test-suite.md).
+
+## Traefik Rust Wasm SDK evidence
+
+The explicit `traefik-rust-wasm-api` investigation is documented in the
+[native runner guide](../connector_native_tests/README.md#explicit-traefik-rust-wasm-api-investigation).
+Its committed Rust fixture and independently checked real-host receipts cover
+outbound Unix/TCP callbacks, binary bytes, buffering/first-byte behavior,
+deadline/protocol errors, physical HTTP completion and owned cleanup. They
+record zero native WAF transactions. Preserve that distinction when maintaining
+per-connector migration checklists: a successful SDK API investigation does not
+complete the native middleware, replace Go, or qualify response-stream P3/P4.
+
+`test-common` explicitly includes the 25 on-demand API guard tests beside its
+seven prior component modules. The combined selection has 130 guards and is
+exercised with no Parent environment to check standalone Framework CI behavior.
+The actual Traefik lanes remain explicit opt-in runs; they do not join the
+default case inventory or change any existing YAML case expectation.

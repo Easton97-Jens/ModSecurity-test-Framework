@@ -899,3 +899,69 @@ both805-test workspace proofs retain their exact source/artifacts. No runtime,
 validator, dependency, workflow selector, skip, timeout or test condition is
 weakened. New-head CI and exact published-pair execution remain required;
 51498307101/1424 failures remain retained. Full migration remains0/10.
+
+### Reusable Traefik Rust Wasm API lane, 2026-12-24
+
+Published baseline61c86424 passes test-common51499949956 andlint51499950021;
+published Parenta7bef1f6 passes both test-rust51498605445 jobs. The exact
+published worker pair1432–1436 independently passes50 HTTP/50 nativeTX/192
+original events. This increment adds the explicit Framework-owned
+`connector_native_tests.traefik_wasm` lane, a closed four-file standalone Rust
+fixture and25 guard tests, selected as the eighth module in `test-common`.
+It also updates the existing native README/test-suite/CR EN/DE pairs and the
+generated archive. Parent source, gitlink/revision pins, MRTS and old YAML
+definitions/expectations remain untouched.
+
+The new fixture selects exact registryhttp-wasm-guest1.2.0, Preview1wasi0.11.1
+and already selectedserde_json1.0.157. Its16 packages contain15 registry
+identities:14 already in Parent's unchanged160-package lock and one reviewed
+SDK identity/checksum. The runner refuses foreign source/checksum/versions,
+path dependencies, extra fixture sources, symlinks, invalid profile/host digest
+or unsafe private socket roots before allocation/build. The operator supplies
+the installed compiler/WASI target; no toolchain is installed by the lane.
+It binds actual compiler, before/after source, lock/files, Wasm/ELF, generated
+configuration, fresh launcher preflight and original physical observations.
+
+Sourceb9e1cd70d9c157b05366da22e5b68b7ed676f493ab8d489c4e4ebc443187572b
+is retained in an82-file snapshot with manifest hash
+f156aff86854c773a4b50ec3b34e350dc42961ba3ca3031db1de05a3a07e0c29.
+Both actual Rust1.90/Stable1.100.1 strict fixtureClippy1481/1482 PASS. Parser
+control1483 first exposed a genuinely short Content-Length response being
+mistakenly considered complete by EOF alone. The fixture client now additionally
+requires the original declared length; valid chunked parsing remains accepted.
+Final focused1485 PASS25; exact eight-module1486 PASS130 with empty Parent
+environment. Tests cover source/lock substitutions, no-lane admission, private
+path ownership, preserved replaced socket entries, forced/delayed-error cleanup,
+zero-native evidence and actual complete/chunked/truncated socket-pair messages.
+
+Actual Traefik3.8.3 lanes1487/1488 plus independent compiled-import/export1491
+and source/artifact/host1492 reviews PASS40 HTTP,24 normal responses,16 expected
+peer-error502 controls and64 outbound callback attempts. Four scenarios per
+compiler combine Unix/TCP with/without response buffering. Exact binary bytes,
+origin/client first-prefix barriers, one absolute500ms guest I/O deadline,
+valid follow-ups, kernel SO_PEERCRED or connected host TCP FD, bounded non-daemon
+request threads and complete unforced cleanup pass. All these receipts explicitly
+report `sdk_host_api_investigation`, native engine not exercised and zero native
+transactions/events. Streaming mode deliberately reads no response body. Full
+MSE1/native decisions, Go middleware replacement and response P3/P4/physical
+completion remain required product work.
+
+The changed Python source also receives the original native Envoy worker and
+ten unchanged YAML-case regression on both actual compilers. Stable1490/1494,
+MSRV1497/1498 and independent1499 PASS50 HTTP/50 nativeTX/192 original events,
+60 configured children/38 actually executing native transactions. Original
+rules/IDs/requests/expectations/audit, kernel/ELF/SDK mappings, independent child
+hash chains, physical host/client/origin and normal cleanup remain checked.
+Earlier MSRV1493 retains FAIL: Allow200 passes, then expected P1deny403 becomes
+actual host `ext_proc_error_per-message_timeout_exceeded`504. Complete unchanged
+serial1497 passes after other runtime/build work ends; no root cause is proven
+and no deadline/assertion/source/artifact is relaxed. That failure stays visible.
+
+Generator1495 records9424 available definitions/740 sources, preserving80
+default selectors/100 cases; this is not9424 executed WAF cases. Full paired
+documentation/inventory/archive1496 passes before final CR text. New-head CI
+and publication are checked separately; source-qualified receipts do not assert
+a new exact published runtime pair. The previously auto-rejected canonical
+source-output local aggregate lint is not retried or bypassed. All remaining
+original profiles, protocol/config/version/fault/fuzz/mutation/load/worker/native
+memory/reload/hard-hang/reference retirement remain open; full acceptance0/10.

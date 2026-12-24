@@ -299,3 +299,20 @@ den erforderlichen Gates integrieren.
 Change Records unterscheiden ausgeführte Prüfungen, Fehler, Blocker und nicht
 ausgeführte Prüfungen. Frühere Migrationsstände, Paarbelege und Scannerinventare
 stehen im [historischen Guide](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/3ee3ac86a76e4b732a366bd3c72ca3e9213f0216/docs/connector-test-suite.de.md).
+
+## Traefik-Rust-Wasm-SDK-Belege
+
+Die ausdrückliche Untersuchung `traefik-rust-wasm-api` beschreibt der
+[Native-Runner-Guide](../connector_native_tests/README.de.md#ausdrückliche-traefik-rust-wasm-api-untersuchung).
+Die versionierte Rust-Fixture und unabhängig geprüften echten Host-Belege decken
+ausgehende Unix-/TCP-Callbacks, Binärdaten, Pufferung/First-Byte-Verhalten,
+Frist-/Protokollfehler, physischen HTTP-Abschluss und eigenes Cleanup ab. Sie
+weisen null native WAF-Transaktionen aus. Diese Trennung gilt auch für die
+Connector-Migrationschecklisten: Eine erfolgreiche SDK-API-Untersuchung schließt
+weder native Middleware noch Go-Ersatz oder P3/P4 im Antwortstrom ab.
+
+`test-common` wählt die 25 bedarfsweisen API-Schutztests neben seinen bisherigen
+sieben Komponentenmodulen ausdrücklich aus. Die gemeinsame Auswahl enthält
+130 Schutztests und wird ohne Parent-Umgebung auf eigenständiges Framework-CI-
+Verhalten geprüft. Die echten Traefik-Lanes bleiben ausdrücklich anzustoßen;
+sie ergänzen weder das Standardfallinventar noch ändern sie YAML-Alterwartungen.

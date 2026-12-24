@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9399,
+  "on_demand_definition_count": 9424,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14439,6 +14439,39 @@
       ],
       "source": "framework/tests/connector_adapter/test_traefik_mtp1_lane.py",
       "source_sha256": "b7948e648d4436fe0026aa18f75db4a6e5f8599e97f50df74b9d86b6a59035d3"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_traefik_wasm_api.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_exact_registry_fixture_has_only_reviewed_sdk_delta",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_sdk_checksum_substitution_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_non_sdk_registry_source_substitution_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_unrelated_dependency_upgrade_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_added_path_dependency_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_missing_reviewed_sdk_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_duplicate_lock_identity_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_fixture_records_all_owned_build_sources",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_unreviewed_fixture_build_script_is_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_fixture_symlink_cannot_borrow_locked_source",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_private_socket_parent_rejects_symlink",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_private_socket_parent_rejects_public_ancestor",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_private_socket_parent_requires_exact_private_mode",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_socket_cleanup_preserves_a_replaced_regular_entry",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_invalid_cli_digest_rejects_before_context_or_execution",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_sdk_cli_requires_explicit_on_demand_selection",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_existing_product_profile_cannot_promote_sdk_probe",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_sdk_receipt_cannot_claim_native_transactions",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_sdk_receipt_preserves_zero_native_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_passing_observations_cannot_mask_forced_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_delayed_fixture_error_cannot_promote_a_pass",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_normal_cleanup_completes_the_case",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_actual_http_parser_accepts_complete_content_length",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_actual_http_parser_accepts_complete_chunked_message",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_api.Guards.test_actual_http_parser_rejects_declared_body_truncation"
+      ],
+      "source": "framework/tests/connector_adapter/test_traefik_wasm_api.py",
+      "source_sha256": "22d9fd667538f609cce0d1bcfcd231752cee4eddc557c6f7e98e7eb01fa56385"
     },
     {
       "contains_selected_definitions": [],

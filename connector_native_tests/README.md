@@ -695,3 +695,49 @@ adds reserved-context collision probes and repeats the private-header check
 after child exit. The default inventory and selection cap do not change.
 Remaining catalogue cases, complete protocol/configuration/version/error/load
 matrices, dynamic modules, workers/multicore and hard native hangs remain open.
+
+## Explicit Traefik Rust Wasm API investigation
+
+`connector_native_tests.traefik_wasm` tests a Framework-owned Rust guest in a
+real, explicitly selected Traefik executable. This is the separate
+`traefik-rust-wasm-api` test profile: its receipts identify
+`sdk_host_api_investigation`, `native_engine_exercised: false` and zero native
+transactions/events. It does not replace the Go middleware or complete
+`traefik-native-uds` acceptance.
+
+Supply the normal explicit Parent/Framework revisions and roots, Framework
+Python/PYTHONPATH, external build/evidence/temp roots, `ON_DEMAND_TESTS=1`, and
+an installed `RUSTUP_TOOLCHAIN` with the `wasm32-wasip1` target. `TMPDIR` must
+be a canonical private 0700 directory whose ancestors cannot be replaced by
+another user. The runner verifies these prerequisites; it installs nothing.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-wasm-api \
+  "$PYTHON" -P -m connector_native_tests.traefik_wasm \
+  --traefik-binary "$TRAEFIK_BINARY" --traefik-sha256 "$TRAEFIK_SHA256" \
+  --traefik-version 3.8.3
+```
+
+The closed fixture uses registry `http-wasm-guest = 1.2.0`, Preview1
+`wasi = 0.11.1` and the already selected `serde_json = 1.0.157`. Its standalone
+lock retains Parent package identities except for the exact reviewed guest SDK;
+the Parent lock is unchanged. Builds use `--locked`, explicit external targets
+and warnings denied. Compiler, fixture files/lock, actual compiled Wasm, host,
+generated configuration and before/after source bindings accompany the receipt.
+
+Four real host instances exercise Unix sockets and loopback TCP, each with and
+without response buffering. The 20 HTTP checks include binary request/response
+bytes, an origin/client first-prefix barrier, eight expected HTTP 502 controls
+for a withheld reply or invalid acknowledgement, and valid follow-up traffic.
+There are 32 outbound callback attempts. The guest uses a single absolute
+500 ms deadline per exchange; the outer lane is bounded to 600 seconds. The
+unbuffered variant deliberately reads no response body: http-wasm response
+callbacks do not establish incremental response-body inspection or P3/P4 parity.
+
+Each host gets a fresh preflight in its actual launcher context. Kernel
+SO_PEERCRED binds Unix peers to the host PID/UID/GID; connected TCP tuples and
+the host's socket FD bind the loopback variant. Neither checks a deployment
+under a different identity. Bounded fixture threads, private socket inode
+ownership, exact HTTP framing, no native SDK mapping, normal host exit and
+complete owned-resource cleanup are checked before PASS. These observations
+establish the SDK/host API path; native engine decisions need separate evidence.

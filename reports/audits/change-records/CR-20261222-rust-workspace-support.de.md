@@ -965,3 +965,73 @@ beide805-Test-Workspaces behalten ihre exakten Quell-/Artefaktbindungen. Keine
 Runtime, kein Prüfer, Abhängigkeit, Workflow-Selektor, Skip, Timeout oder
 Testbedingung wird gelockert. Neue Head-CI und exakte veröffentlichte Paarausführung
 bleiben nötig; Fehler51498307101/1424 bleiben erhalten. Gesamtmigration0/10.
+
+### Wiederverwendbare Traefik-Rust-Wasm-API-Lane, 2026-12-24
+
+Die veröffentlichte Basis61c86424 besteht test-common51499949956 undlint51499950021;
+veröffentlichtes Parenta7bef1f6 besteht beide test-rust51498605445-Jobs. Das exakte
+veröffentlichte Worker-Paar1432–1436 besteht unabhängig50 HTTP/50 nativeTX/192
+Originalereignisse. Dieser Schritt ergänzt die ausdrückliche Framework-eigene
+Lane `connector_native_tests.traefik_wasm`, eine abgeschlossene eigenständige
+Rust-Fixture mit vier Dateien und25 Schutztests als achtes `test-common`-Modul.
+Bestehende EN/DE-Paare Native-README/Test-Suite/CR und generiertes Archiv werden
+aktualisiert. Parent-Quellen, Gitlink-/Revisionspins, MRTS sowie alte YAML-
+Definitionen und Erwartungen bleiben unberührt.
+
+Die neue Fixture wählt exaktes Registry-http-wasm-guest1.2.0, Preview1-wasi0.11.1
+und bereits gewähltes serde_json1.0.157. Ihre16 Pakete umfassen15 Registry-
+Identitäten:14 aus Parents unverändertem160-Paket-Lock und eine geprüfte SDK-
+Identität samt Prüfwert. Fremde Quellen/Prüfwerte/Versionen, Pfadabhängigkeiten,
+zusätzliche Fixture-Quellen, Symlinks, ungültiges Profil/Host-Digest oder unsichere
+private Socket-Wurzeln werden vor Allokation/Build abgewiesen. Der Betreiber
+liefert installierten Compiler/WASI-Target; die Lane installiert keine Toolchain.
+Gebunden sind wirklicher Compiler, Quellen vor/nach Ausführung, Lock/Dateien,
+Wasm/ELF, generierte Konfiguration, frischer Startkontext-Preflight und
+ursprüngliche physische Beobachtungen.
+
+Quelleb9e1cd70d9c157b05366da22e5b68b7ed676f493ab8d489c4e4ebc443187572b
+ist als82-Dateien-Snapshot mit Manifestprüfwert
+f156aff86854c773a4b50ec3b34e350dc42961ba3ca3031db1de05a3a07e0c29 aufbewahrt.
+Tatsächliche Rust1.90/Stable1.100.1 bestehen striktes Fixture-Clippy1481/1482.
+Parserkontrolle1483 deckt zuerst eine tatsächlich zu kurze Content-Length-
+Antwort auf, deren EOF allein fälschlich als vollständig galt. Der Fixture-Client
+verlangt nun zusätzlich die ursprünglich deklarierte Länge; gültiges Chunked-
+Parsing bleibt akzeptiert. Finale fokussierte1485 bestehen25, exakte Achtmodul-
+Auswahl1486 besteht130 Tests bei leerer Parent-Umgebung. Tests decken Quell-/Lock-
+Vertauschungen, Ablehnung vor Lane-Start, private Pfad-Ownership, Erhalt ersetzter
+Socket-Einträge, erzwungenes/verzögert fehlerhaftes Cleanup, Null-Native-Belege und
+echte vollständige/Chunked/verkürzte Socket-Paar-Nachrichten ab.
+
+Echte Traefik3.8.3-Lanes1487/1488 plus unabhängige kompilierte Import-/Exportprüfung
+1491 und Quell-/Artefakt-/Hostprüfung1492 bestehen40 HTTP,24 normale Antworten,
+16 erwartete Peerfehler502 und64 ausgehende Callback-Versuche. Vier Szenarien je
+Compiler verbinden Unix/TCP mit/ohne Antwortpufferung. Exakte Binärdaten,
+Origin-/Client-First-Prefix-Barrieren, eine absolute Gast-Ein-/Ausgabefrist von
+500ms, gültige Follow-ups, Kernel-SO_PEERCRED oder verbundener Host-TCP-FD,
+begrenzte nichtdämonische Request-Threads und vollständig ungezwungenes Cleanup
+bestehen. Alle Belege nennen ausdrücklich `sdk_host_api_investigation`, nicht
+ausgeführte native Engine und null native Transaktionen/Ereignisse. Streamingmodus
+liest bewusst keinen Antwortbody. Vollständige MSE1-/Native-Entscheidungen,
+Go-Middleware-Ersatz sowie Antwort-P3/P4/physischer Abschluss bleiben Produktarbeit.
+
+Die geänderte Python-Quelle erhält außerdem die ursprüngliche Native-Envoy-
+Worker-Regression mit zehn unveränderten YAML-Fällen auf beiden echten Compilern.
+Stable1490/1494, MSRV1497/1498 und unabhängiges1499 bestehen50 HTTP/50 nativeTX/
+192 Originalereignisse,60 konfigurierte Kinder/38 mit tatsächlichen nativen
+Transaktionen. Ursprüngliche Regeln/IDs/Requests/Erwartungen/Audit, Kernel-/ELF-/
+SDK-Mappings, unabhängige Kinder-Hashketten, physische Host-/Client-/Origin-Belege
+und normales Cleanup bleiben geprüft. Vorheriges MSRV1493 bleibt FAIL: Allow200
+besteht, danach wird erwartetes P1deny403 zu tatsächlichem Host-
+`ext_proc_error_per-message_timeout_exceeded`504. Vollständiges unverändertes
+serielles1497 besteht nach Ende anderer Runtime-/Build-Arbeit; eine Ursache ist
+nicht bewiesen, keine Frist/Assertion/Quelle/Artefakt wird gelockert. Der Fehler bleibt sichtbar.
+
+Generator1495 erfasst9424 verfügbare Definitionen/740 Quellen bei gleichen80
+Standardselektoren/100 Fällen; das sind keine9424 ausgeführten WAF-Fälle.
+Vollständige gepaarte Dokumentation/Inventar/Archiv1496 bestehen vor finalem
+CR-Text. Neue Head-CI und Veröffentlichung werden getrennt geprüft; quellgeprüfte
+Belege behaupten kein neues exaktes veröffentlichtes Runtime-Paar. Das zuvor
+automatisch abgewiesene lokale Gesamtlint mit kanonischer Quell-Output-Wurzel
+wird weder wiederholt noch umgangen. Übrige ursprüngliche Profile, Protokoll- /
+Konfigurations-/Versions-/Fehler-/Fuzz-/Mutations-/Last-/Worker-/Native-Speicher-/
+Reload-/Hard-Hang-/Referenzablösung bleiben offen; vollständige Abnahme0/10.

@@ -742,3 +742,51 @@ Headerprüfung nach Prozessende. Standardinventar und Auswahlgrenze ändern sich
 nicht. Weitere Katalogfälle, vollständige Protokoll-/Konfigurations-/Versions-/
 Fehler-/Lastmatrizen, dynamische Module, Worker/Multicore und harte native Hänger
 bleiben offen.
+
+## Ausdrückliche Traefik-Rust-Wasm-API-Untersuchung
+
+`connector_native_tests.traefik_wasm` prüft einen Framework-eigenen Rust-Gast in
+einem echten, ausdrücklich gewählten Traefik-Programm. Das separate Testprofil
+`traefik-rust-wasm-api` weist seine Belege als `sdk_host_api_investigation`,
+`native_engine_exercised: false` und null native Transaktionen/Ereignisse aus.
+Es ersetzt keine Go-Middleware und schließt `traefik-native-uds` nicht ab.
+
+Erforderlich sind die üblichen ausdrücklichen Parent-/Framework-Revisionen und
+Wurzeln, Framework-Python/PYTHONPATH, externe Build-/Beleg-/Temp-Wurzeln,
+`ON_DEMAND_TESTS=1` sowie ein installiertes `RUSTUP_TOOLCHAIN` mit dem Target
+`wasm32-wasip1`. `TMPDIR` muss ein kanonisches privates 0700-Verzeichnis sein,
+dessen Vorfahren andere Nutzer nicht austauschen können. Der Runner prüft diese
+Voraussetzungen und installiert nichts.
+
+```sh
+rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-wasm-api \
+  "$PYTHON" -P -m connector_native_tests.traefik_wasm \
+  --traefik-binary "$TRAEFIK_BINARY" --traefik-sha256 "$TRAEFIK_SHA256" \
+  --traefik-version 3.8.3
+```
+
+Die abgeschlossene Fixture verwendet Registry-`http-wasm-guest = 1.2.0`,
+Preview1-`wasi = 0.11.1` und das bereits gewählte `serde_json = 1.0.157`. Ihr
+eigenständiges Lock behält Parent-Paketidentitäten bis auf das exakt geprüfte
+Gast-SDK bei; das Parent-Lock bleibt gleich. Builds verwenden `--locked`,
+ausdrückliche externe Targets und Warnungen als Fehler. Compiler, Fixture-Dateien/
+Lock, tatsächlich kompiliertes Wasm, Host, generierte Konfiguration und
+Quellbindungen vor/nach der Ausführung begleiten den Beleg.
+
+Vier echte Host-Instanzen prüfen Unix-Sockets und Loopback-TCP jeweils mit und
+ohne Antwortpufferung. Die 20 HTTP-Prüfungen umfassen binäre Request-/Antwortdaten,
+eine First-Prefix-Barriere zwischen Origin und Client, acht erwartete HTTP-502-
+Kontrollen bei ausbleibender Antwort oder ungültiger Bestätigung und gültigen
+Folgeverkehr. Es gibt 32 ausgehende Callback-Versuche. Pro Austausch gilt eine
+einzige absolute Gastfrist von 500 ms; die äußere Lane endet spätestens nach
+600 Sekunden. Die ungepufferte Variante liest bewusst keinen Antwortbody:
+http-wasm-Antwortcallbacks belegen weder inkrementelle Body-Prüfung noch P3/P4-Parität.
+
+Jeder Host erhält einen frischen Preflight im tatsächlichen Startkontext.
+Kernel-SO_PEERCRED bindet Unix-Peers an Host-PID/UID/GID; verbundene TCP-Tupel und
+der Socket-FD des Hosts binden die Loopback-Variante. Beides prüft keinen Betrieb
+unter einer anderen Identität. Begrenzte Fixture-Threads, private Socket-Inode-
+Ownership, exaktes HTTP-Framing, fehlendes natives SDK-Mapping, normales Host-Ende
+und vollständiges Aufräumen eigener Ressourcen sind vor PASS erforderlich.
+Diese Beobachtungen belegen den SDK-/Host-API-Pfad; native Engine-Entscheidungen
+brauchen eigene Belege.

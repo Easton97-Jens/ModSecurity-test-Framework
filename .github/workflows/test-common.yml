@@ -85,6 +85,7 @@ jobs:
           tests.connector_adapter.test_envoy_native_lane
           tests.connector_adapter.test_envoy_catalog_lane
           tests.connector_adapter.test_envoy_worker_lane
+          tests.connector_adapter.test_traefik_wasm_api
 
       - name: Check shared YAML materialization
         run: |
