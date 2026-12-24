@@ -45,17 +45,8 @@ func TestCommonRuntimeHeaderLimitStaysLocal(t *testing.T) {
 			"total bytes": {4, config.MaxTotalHeaderBytes / 4},
 		} {
 			t.Run(fmt.Sprintf("response=%t/%s", response, name), func(t *testing.T) {
-				request, reply := requestHeaders(true), responseHeaders(true)
-				target := request.GetRequestHeaders()
-				if response {
-					target = reply.GetResponseHeaders()
-				}
-				for index := range shape.count {
-					target.Headers.Headers = append(target.Headers.Headers, &corev3.HeaderValue{
-						Key: fmt.Sprintf("x-filler-%d", index), Value: strings.Repeat("a", shape.size)})
-				}
 				service := newLocalFailureService(t, "Reject")
-				stream, err := processLocalFailureStream(service, []*extprocv3.ProcessingRequest{request, reply})
+				stream, err := processLocalFailureStream(service, messagesWithFillerHeaders(response, shape.count, shape.size))
 				// The adapter answers with an immediate response or a gRPC error.
 				if err == nil && (len(stream.sent) == 0 || stream.sent[len(stream.sent)-1].GetImmediateResponse() == nil) {
 					t.Fatal("the header limit did not reject the stream")
@@ -64,6 +55,21 @@ func TestCommonRuntimeHeaderLimitStaysLocal(t *testing.T) {
 			})
 		}
 	}
+}
+
+// messagesWithFillerHeaders returns a request without a body and its response.
+// One of them carries count additional headers with values of size bytes.
+func messagesWithFillerHeaders(response bool, count, size int) []*extprocv3.ProcessingRequest {
+	request, reply := requestHeaders(true), responseHeaders(true)
+	target := request.GetRequestHeaders()
+	if response {
+		target = reply.GetResponseHeaders()
+	}
+	for index := range count {
+		target.Headers.Headers = append(target.Headers.Headers, &corev3.HeaderValue{
+			Key: fmt.Sprintf("x-filler-%d", index), Value: strings.Repeat("a", size)})
+	}
+	return []*extprocv3.ProcessingRequest{request, reply}
 }
 
 func newLocalFailureService(t *testing.T, limitAction string) *Service {

@@ -63,8 +63,8 @@ entfernen, würde ihre Abdeckung kosten. Beides wurde verworfen.
 
 | Befehl | Exit | Ergebnis |
 | --- | --- | --- |
-| Neue Go-Tests mit Common-Runtime und libModSecurity 3.0.19 auf `8be16b3b` | 1 | 13 Fälle scheitern wie beabsichtigt |
-| Alle 194 Prozessortests mit Common-Runtime auf dem korrigierten Stand | 0 | Bestehen |
+| Neue Go-Tests mit Common-Runtime und libModSecurity 3.0.19 auf `8be16b3b` | 1 | 11 der 16 Fälle scheitern wie beabsichtigt; die übrigen fünf bestanden schon vorher |
+| Alle Prozessortests (93 Funktionen, 101 Unterfälle) mit Common-Runtime auf dem korrigierten Stand | 0 | Bestehen |
 | `test_ci_security_workflows` (48 Tests) auf dem korrigierten Stand | 0 | Bestehen |
 | Derselbe Test mit `[master, ModSecurity-conectoren]` und mit einem anderen Branch | 0, 1 | Die zulässige Liste besteht, der andere Branch wird abgelehnt |
 | Die zwei neuen Go-Tests mit Race-Detektor sowie `go vet` mit Build-Tag | 0 | Bestehen, keine Meldung |

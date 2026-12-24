@@ -61,8 +61,8 @@ check would lose its coverage. Both were rejected.
 
 | Command | Exit | Result |
 | --- | --- | --- |
-| New Go tests with the Common runtime and libModSecurity 3.0.19 on `8be16b3b` | 1 | 13 cases fail, as intended |
-| All 194 processor tests with the Common runtime on the corrected tree | 0 | Pass |
+| New Go tests with the Common runtime and libModSecurity 3.0.19 on `8be16b3b` | 1 | 11 of the 16 cases fail, as intended; the other five passed before too |
+| All processor tests (93 functions, 101 subtests) with the Common runtime on the corrected tree | 0 | Pass |
 | `test_ci_security_workflows` (48 tests) on the corrected tree | 0 | Pass |
 | The same test with `[master, ModSecurity-conectoren]`, and with another branch | 0, 1 | The allowed list passes; the other branch is rejected |
 | The two new Go tests with the race detector, and `go vet` with the build tag | 0 | Pass, no report |

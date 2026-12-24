@@ -1844,7 +1844,7 @@
         "TestCommonRuntimeHeaderLimitStaysLocal"
       ],
       "source": "framework/connector_suite/adapters/envoy/ext_proc/internal/processor/local_failure_test.go",
-      "source_sha256": "d0f192efd4f356a4c73bc91f3fb49b52aae9573e8ab57cb857ffd2c718138ec2"
+      "source_sha256": "e5fb93bb76ff5f94cff2bff207e80775bf793e5ffc6ecad52a2ca5fd5a99c11d"
     },
     {
       "contains_selected_definitions": [],
