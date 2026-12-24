@@ -541,26 +541,6 @@ def materialize_capture(capture: argparse.Namespace, run: Path) -> dict[str, str
     return generated
 
 
-# The remaining parser fuzzer includes its Common product source through a macro.
-PARSER_FUZZ_SOURCES = {
-    "http_authorization_request_fuzz.c": (
-        "AUTH_SOURCE", "common/runtime/http_authorization_service.c", None),
-}
-
-
-def parser_fuzz_defines(capture: argparse.Namespace, source: Path) -> list[str]:
-    """Return the defines a parser fuzzer needs; other sources need none."""
-    parser_fuzz = PARSER_FUZZ_SOURCES.get(source.name)
-    if parser_fuzz is None or source.parent != capture.suite / "fuzz":
-        return []
-    macro, product_source, renamed_main = parser_fuzz
-    included = capture.product / product_source
-    defines = [f'-D{macro}="{included}"']
-    if renamed_main is not None:
-        defines.append(f"-Dmain={renamed_main}")
-    return defines
-
-
 def compile_unit(
     capture: argparse.Namespace, run: Path, source: Path
 ) -> tuple[dict, dict]:
@@ -620,7 +600,6 @@ def compile_unit(
                 # unity header: main file and modules, in both source layouts.
                 runtime = capture.projection / COMMON_RUNTIME_UNITY
                 arguments[:0] = [f'-DRUNTIME_SOURCE="{runtime}"']
-            arguments[:0] = parser_fuzz_defines(capture, source)
             if (
                 source
                 == capture.suite

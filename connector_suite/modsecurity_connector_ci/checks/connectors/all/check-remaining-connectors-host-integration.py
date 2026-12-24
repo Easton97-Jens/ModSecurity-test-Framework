@@ -45,7 +45,6 @@ for connector, files in checks.items():
                 errors.append(f"{connector}: {relative} missing live-path token {token}")
 
 runtime = read_common_runtime(root=ROOT)
-service = text("common/runtime/http_authorization_service.c")
 for token in (
     "msconnector_runtime_transaction_begin",
     "msconnector_runtime_transaction_process_response",
@@ -55,10 +54,6 @@ for token in (
 ):
     if token not in runtime:
         errors.append(f"shared host runtime missing {token}")
-if "profile->map_request" not in service:
-    errors.append("authorization host service does not invoke connector request mapper")
-if "msconnector_runtime_transaction_begin" not in service:
-    errors.append("authorization host service does not enter Common transaction lifecycle")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)

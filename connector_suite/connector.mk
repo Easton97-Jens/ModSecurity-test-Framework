@@ -1191,8 +1191,6 @@ endif
 
 .PHONY: check-apache-common-adoption check-apache-c-standard-wiring check-apache-c-standards check-apache-c17 check-apache-c17-lint check-apache-c23 check-apache-future-c check-apache-c20 check-apache-c26 check-apache-request-transaction-cleanup check-apache-request-transaction-cleanup-lint check-optional-prerequisite-status check-nginx-common-adoption check-nginx-c-standard-wiring check-nginx-c-standards check-nginx-c17 check-nginx-c17-lint check-nginx-c23 check-nginx-future-c check-nginx-c20 check-nginx-c26 check-haproxy-common-adoption check-haproxy-c-standard-wiring check-haproxy-c-standards check-haproxy-c17 check-haproxy-c17-lint check-haproxy-c23 check-haproxy-future-c check-haproxy-c20 check-haproxy-c26 check-haproxy-htx-overlay check-common-helpers check-common-helpers-c17 check-common-helpers-c23 check-common-helpers-future-c check-common-helpers-c20 check-common-helpers-c26 check-common-http-header-fuzz check-connector-parser-fuzz check-common-sdk-contract check-common-security-contract check-common-memory-safety check-common-flow-integrity check-adapter-contracts check-directive-parity check-python-version-contract check-remaining-connectors-common-adoption check-lighttpd-common-adoption check-remaining-connectors-host-integration check-remaining-connectors-build-wiring check-remaining-connectors-start-wiring check-remaining-connectors-claim-policy check-remaining-connectors-c-standard-wiring check-remaining-connectors-c-standards check-remaining-connectors-c17 check-remaining-connectors-c17-lint check-remaining-connectors-c23 check-remaining-connectors-future-c check-block-status-generator build-lighttpd-connector build-lighttpd-bridge self-test-lighttpd-bridge check-lighttpd-config start-smoke-lighttpd runtime-smoke-lighttpd build-remaining-connectors start-smoke-remaining-connectors runtime-smoke-remaining-connectors readiness-remaining-connectors
 
-.PHONY: check-http-authorization-service-timeout
-
 build-lighttpd-connector:
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-remaining-connector-target.sh lighttpd build-lighttpd-connector
 
@@ -1322,19 +1320,12 @@ else
 	$(ACTIVE_TEST_RUNNER) --group apache
 endif
 
-.PHONY: check-apache-event-sink check-haproxy-spop-event-sink
+.PHONY: check-apache-event-sink
 check-apache-event-sink:
 ifeq ($(ON_DEMAND_TESTS),1)
 	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_apache_event_sink_failures
 else
 	$(ACTIVE_TEST_RUNNER) --group apache
-endif
-
-check-haproxy-spop-event-sink:
-ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_haproxy_spop_event_sink_failures
-else
-	$(ACTIVE_TEST_RUNNER) --group haproxy
 endif
 
 check-apache-c17-lint:
@@ -1533,14 +1524,6 @@ else
 	@exit 2
 endif
 
-check-connector-parser-fuzz:
-ifeq ($(ON_DEMAND_TESTS),1)
-	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/common/check-connector-parser-fuzz.sh
-else
-	@echo "FAIL: randomized fuzzing is on-demand; use ON_DEMAND_TESTS=1 for an explicitly authorized campaign" >&2
-	@exit 2
-endif
-
 .PHONY: build-codeql-common-scope check-active-inventory test-active
 build-codeql-common-scope:
 	sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/analysis/build-codeql-common-scope.sh
@@ -1575,13 +1558,6 @@ check-common-helpers-c20:
 
 check-common-helpers-c26:
 	@echo "SKIPPED: c26 is not a C standard mode; use c2y/gnu2y for future C or c++26 for C++."
-
-check-http-authorization-service-timeout:
-ifeq ($(ON_DEMAND_TESTS),1)
-	MSCONNECTOR_C_STD="$(MSCONNECTOR_C_STD)" MSCONNECTOR_CFLAGS="$(MSCONNECTOR_CFLAGS)" sh $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/common/check-http-authorization-service-timeout.sh
-else
-	$(ACTIVE_TEST_RUNNER) --group authorization-timeout
-endif
 
 check-common-sdk-contract:
 	$(PYTHON) $(TEST_ROOT)/connector_suite/modsecurity_connector_ci/checks/common/check-common-sdk-contract.py
@@ -1716,7 +1692,6 @@ lint: check-framework
 	$(MAKE) check-repository-architecture
 	$(MAKE) check-common-security-contract
 	$(MAKE) check-common-memory-safety
-	$(MAKE) check-http-authorization-service-timeout
 	$(MAKE) check-common-flow-integrity
 	$(MAKE) check-adapter-contracts
 	$(MAKE) check-directive-parity

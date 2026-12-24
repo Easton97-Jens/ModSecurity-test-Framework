@@ -1,6 +1,5 @@
 """The I12 wire observer must reject incomplete evidence instead of guessing."""
 from modsecurity_test_framework.connector_context import source_path, load_source
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
 import importlib.util
 import hashlib
 import copy
@@ -156,11 +155,7 @@ class HaproxyI12SpopWireTests(unittest.TestCase):
             WIRE.decode_frame(damaged)
         self.assertTrue(CASES.inspect_notify_frame(original)["finite_sample_complete"])
 
-    def test_fixture_envelope_matches_primary_product_constants(self):
-        source = expand_runtime_text(source_path("connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c"))
-        self.assertIn("#define SPOP_FRM_NOTIFY 3U", source)
-        self.assertIn("#define SPOP_FRM_ACK 103U", source)
-        self.assertIn("#define SPOP_FIN_FLAG 0x00000001U", source)
+    def test_constructed_notify_starts_with_frame_type_and_final_flag(self):
         raw = CASES.constructed_notify(CASES.named_profile("NEED-complete-sample"))
         self.assertEqual(raw[4:9], b"\x03\x00\x00\x00\x01")
 

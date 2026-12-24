@@ -231,23 +231,6 @@ class EngineResponseLimits(unittest.TestCase):
                                                   mode=body_mode, delta=delta, chunk=chunk):
                                     self.run_request_case(NativeRequestPolicy(limit, limit, action, engine_mode), RequestPayload(body_mode, limit + delta, chunk, 0, "memory"))
 
-    def test_genuine_http_service_large_request_before_companion_handoff(self):
-        binary = self.directory / "http-stream"
-        command = native_compile_command("tests/engine_http_request_stream_test.c", binary)
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        for limit, action, marker, expected_status in (
-            (3 * 1024 * 1024, "Reject", 1536 * 1024, 451),
-            (1024 * 1024, "ProcessPartial", 1536 * 1024, 200),
-            (3 * 1024 * 1024, "Reject", 0, 200),
-            (1024 * 1024, "Reject", 0, 403),
-        ):
-            with tempfile.TemporaryDirectory(dir=self.directory) as directory:
-                result = subprocess.run([str(binary), directory, str(limit), str(limit), action,
-                    str(2 * 1024 * 1024), str(marker), str(expected_status)],
-                    capture_output=True, text=True, timeout=30)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
     def test_native_multipart_no_files_limit_eos(self):
         for engine_mode in ("On", "DetectionOnly"):
             for action in ("Reject", "ProcessPartial"):

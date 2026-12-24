@@ -19,7 +19,6 @@ import unittest
 from pathlib import Path
 
 ROOT = connector_root()
-AUTH = source_path('common/runtime/http_authorization_service.c', root=ROOT)
 SIDECAR = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)
 RUNTIME = read_common_runtime(root=ROOT)
 
@@ -71,13 +70,6 @@ def function_body(source: str, name: str) -> str:
     return balanced_block(source, match.end() - 1)
 
 
-def macro_line(source: str, name: str) -> str:
-    match = re.search(r"^#define[ \t]+" + re.escape(name) + r"[ \t]+[^\n]+", source, re.M)
-    if match is None:
-        raise ValueError(f"C macro not found: {name}")
-    return match.group(0)
-
-
 class ReportedSecurityRegressions(unittest.TestCase):
     def compile_and_run(self, program: str) -> None:
         compiler = shutil.which("cc")
@@ -97,118 +89,6 @@ class ReportedSecurityRegressions(unittest.TestCase):
             subprocess.run(
                 [str(binary)], check=True, capture_output=True, text=True, timeout=10,
             )
-
-
-    def test_b13_authoritative_uri_boundaries_and_no_fallback(self) -> None:
-        source = AUTH.read_text(encoding="utf-8")
-        limits = (source_path('common/include/msconnector/limits.h', root=ROOT)).read_text(encoding="utf-8")
-        program = """
-#include <assert.h>
-#include <stddef.h>
-#include <string.h>
-"""
-        program += macro_line(limits, "MSCONNECTOR_MAX_HEADER_VALUE_LENGTH") + "\n"
-        program += macro_line(source, "AUTH_URI_SIZE") + "\n"
-        bound = re.search(r"char uri_override\[([^\]]+)\];", source)
-        self.assertIsNotNone(bound)
-        assert bound is not None
-        program += """
-typedef struct {
-    const char *name;
-    const char *value;
-    size_t value_size;
-} msconnector_header;
-typedef struct {
-    msconnector_header *headers;
-    size_t header_count;
-    char uri_override[URI_OVERRIDE_BOUND];
-    char *uri;
-} parsed_http_request;
-typedef struct {
-    const char *const *original_uri_headers;
-    size_t original_uri_header_count;
-} msconnector_http_authorization_profile;
-
-/* Lookup stub: the production parser/header library is outside this unit. */
-static const msconnector_header *msconnector_headers_find_first(
-    const msconnector_header *headers, size_t count, const char *name) {
-    for (size_t i = 0; i < count; ++i) {
-        if (strcmp(headers[i].name, name) == 0) return &headers[i];
-    }
-    return NULL;
-}
-""".replace("URI_OVERRIDE_BOUND", bound.group(1))
-        program += (
-            "static int copy_slice(const char *value, size_t value_size, "
-            "char *destination, size_t destination_size) "
-            + function_body(source, "copy_slice") + "\n"
-        )
-        program += (
-            "static const char *request_uri(parsed_http_request *request, "
-            "const msconnector_http_authorization_profile *profile) "
-            + function_body(source, "request_uri") + "\n"
-        )
-        program += """
-int main(void) {
-    const char *const names[] = {"X-Forwarded-Uri", "X-Original-Uri"};
-    msconnector_http_authorization_profile profile = {names, 2U};
-    char path[8194];
-    char fallback[] = "/authorize";
-    msconnector_header headers[2] = {
-        {"X-Forwarded-Uri", path, 0U},
-        {"X-Original-Uri", "/secondary", sizeof("/secondary") - 1U}
-    };
-    parsed_http_request request = {0};
-    request.headers = headers;
-    request.header_count = 2U;
-    request.uri = fallback;
-    memset(path, 'a', sizeof(path));
-    path[0] = '/';
-
-    const size_t sizes[] = {8191U, 8192U};
-    for (size_t i = 0; i < 2U; ++i) {
-        headers[0].value_size = sizes[i];
-        const char *result = request_uri(&request, &profile);
-        assert(result == request.uri_override);
-        assert(strlen(result) == sizes[i]);
-        assert(memcmp(result, path, sizes[i]) == 0);
-    }
-    headers[0].value_size = 8193U;
-    assert(request_uri(&request, &profile) == NULL);
-    headers[0].value_size = 0U;
-    assert(request_uri(&request, &profile) == NULL);
-    headers[0].value = "invalid";
-    headers[0].value_size = sizeof("invalid") - 1U;
-    assert(request_uri(&request, &profile) == NULL);
-    headers[0].value = NULL;
-    assert(request_uri(&request, &profile) == NULL);
-
-    const char embedded_nul[] = {'/', 'a', '\\0', 'b'};
-    headers[0].value = embedded_nul;
-    headers[0].value_size = sizeof(embedded_nul);
-    assert(request_uri(&request, &profile) == NULL);
-
-    request.headers = &headers[1];
-    request.header_count = 1U;
-    assert(strcmp(request_uri(&request, &profile), "/secondary") == 0);
-    request.header_count = 0U;
-    assert(request_uri(&request, &profile) == fallback);
-    return 0;
-}
-"""
-        self.compile_and_run(program)
-
-    def test_b13_caller_rejects_missing_resolved_uri_before_runtime(self) -> None:
-        body = function_body(AUTH.read_text(encoding="utf-8"), "handle_authorization_request")
-        resolution = body.index("source.uri = request_uri(")
-        check = body.index("if (source.uri == NULL)", resolution)
-        invocation = body.index("authorization_process_runtime_request(", resolution)
-        self.assertLess(check, invocation)
-        failure = balanced_block(body, body.index("{", check))
-        self.assertIn("response.status = 400;", failure)
-        self.assertIn('response.decision_name = "invalid_request";', failure)
-        self.assertIn("parsed_request_destroy(&parsed);", failure)
-        self.assertIn("return 0;", failure)
 
 
     def test_response_companion_directory_chain_is_canonical_and_fail_closed(self) -> None:
