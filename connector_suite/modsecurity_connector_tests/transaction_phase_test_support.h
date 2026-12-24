@@ -22,13 +22,12 @@ static inline void msconnector_test_print_diagnostic(
         " !\"#$%&'()*+,-./0123456789:;<=>?@"
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
         "abcdefghijklmnopqrstuvwxyz{|}~";
-    size_t index;
 
     assert(label != NULL);
     assert(diagnostic != NULL);
     fputs(label, stderr);
     fputs(": ", stderr);
-    for (index = 0U; diagnostic[index] != '\0'; ++index) {
+    for (size_t index = 0U; diagnostic[index] != '\0'; ++index) {
         const char *safe = strchr(printable, diagnostic[index]);
         fputc(safe != NULL ? *safe : '?', stderr);
     }
