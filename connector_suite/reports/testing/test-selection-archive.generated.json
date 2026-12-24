@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "6568766b6271e788df5f1abbf424d3e7efd3ed5bbbf021c0c4950af61641fae1",
+  "inventory_sha256": "5df86906dd551b1415afc519517bc1b033e70b49b38776c51152cf10790d7416",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -598,7 +598,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 7726,
+  "on_demand_definition_count": 7727,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8371,6 +8371,7 @@
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_json_cli_reports_contract_violations_with_exit_one",
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_public_cli_rejects_user_controlled_root_and_nonliteral_version_file",
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_public_cli_requires_a_regular_nonsymlink_canonical_version_file",
+        "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_retiring_job_may_be_absent_but_stays_validated_when_present",
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_downgrade_requires_explicit_authorization",
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_special_candidate_job_is_strict_about_expected_outputs",
         "modsecurity_connector_tests.test_python_version_contract.PythonVersionContractTest.test_dynamic_python_output_alias_remains_fail_closed",
@@ -8383,7 +8384,7 @@
         "modsecurity_connector_tests.test_python_version_contract.WorkflowActionPinsTest.test_missing_action_is_rejected"
       ],
       "source": "tests/test_python_version_contract.py",
-      "source_sha256": "60750512c474e511d2b1c2ba3d4d7fd604896bb9c0b85040f7f82d92c6eeae8b"
+      "source_sha256": "f7762c454b824136a2fda93a3381fa77d0ad5c9032fea596ee01807ecfcba4c8"
     },
     {
       "contains_selected_definitions": [],
@@ -10831,7 +10832,7 @@
         "modsecurity_test_framework.selftests.contract_api.test_public_contract_api.PublicContractApiTests.test_direct_legacy_module_load_no_longer_loses_its_sibling"
       ],
       "source": "framework/tests/contract_api/test_public_contract_api.py",
-      "source_sha256": "65d2eb4020d820c8a6bbc88c5d841a7ad78f45bb30a0d3d1b6622dfb8e14e76a"
+      "source_sha256": "e35eba9026d971130aafd6179a0393f2b8fff8a8fe35e1c8d883a2af020862c9"
     },
     {
       "contains_selected_definitions": [],

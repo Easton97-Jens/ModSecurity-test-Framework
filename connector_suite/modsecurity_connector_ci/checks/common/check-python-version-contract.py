@@ -162,6 +162,13 @@ EXPECTED_NORMAL_PYTHON_JOBS = frozenset(
     }
 )
 
+# The Connector removes these jobs together with the retired product they test.
+# The Framework pin moves before that removal, so both states must pass for a
+# while: an absent job is accepted, a present job keeps the full contract above.
+RETIRING_PYTHON_JOBS = frozenset(
+    {JobIdentity("fuzz-common.yml", "connector-parser-fuzz")}
+)
+
 # A job-level reusable call may select Python code outside the caller source.
 # It cannot satisfy the ordinary setup-python-step shape, so this is an exact
 # inventory of the only approved immutable protected broker calls instead of a
@@ -2149,7 +2156,11 @@ def evaluate_workflow_contract(
     jobs, workflow_violations = collect_workflow_jobs(root)
     violations.extend(workflow_violations)
 
-    expected = frozenset(expected_normal_jobs)
+    expected = frozenset(
+        identity
+        for identity in expected_normal_jobs
+        if identity in jobs or identity not in RETIRING_PYTHON_JOBS
+    )
     expected_system = frozenset(EXPECTED_SYSTEM_PYTHON_JOBS if expected_system_python_jobs is None else expected_system_python_jobs)
     expected_reusable = dict(
         EXPECTED_IMMUTABLE_REUSABLE_PYTHON_JOBS
