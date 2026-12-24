@@ -6,7 +6,7 @@
 
 | Feld | Wert |
 | --- | --- |
-| Änderungs-ID | 20261224-02-native-fixture-findings |
+| Change-ID | 20261224-02-native-fixture-findings |
 | UTC-Datum | 2026-12-24 |
 | Framework-Basisrevision | `03227e489b76e6ccf8f03d59720d479f5c2049e8` |
 | Issue oder Pull Request | Der Pull Request, der diesen Nachweis enthält |
