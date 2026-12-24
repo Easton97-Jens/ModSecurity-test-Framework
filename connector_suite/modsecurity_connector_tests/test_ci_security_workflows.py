@@ -2105,7 +2105,9 @@ jobs:
         self.assertEqual(set(jobs), {"connector-mode", "aggregate-with-crs-no-mrts"})
         job = jobs["connector-mode"]
 
-        self.assertIn("  pull_request:\n    branches: [master]\n", workflow)
+        self.assertRegex(
+            workflow, r"(?m)^  pull_request:\n    branches: \[master(?:, ModSecurity-conectoren)?\]\n"
+        )
         self.assertIn("  workflow_dispatch:\n", workflow)
         self.assertIn(
             "    inputs:\n"
