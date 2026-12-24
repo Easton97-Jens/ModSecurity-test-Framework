@@ -180,9 +180,13 @@ class PublicContractApiTests(unittest.TestCase):
     def test_package_catalog_covers_all_declared_framework_sources(self) -> None:
         all_cases = contracts.load_test_catalog()
         yaml_cases = contracts.load_test_catalog(catalog="framework-yaml")
-        self.assertEqual(len(all_cases["test_ids"]), 354)
+        self.assertEqual(len(all_cases["test_ids"]), 353)
         self.assertNotIn("no-crs-baseline:traefik_phase4_allow_sentinel", all_cases["test_ids"])
-        self.assertEqual(len(yaml_cases["test_ids"]), 202)
+        self.assertEqual(len(yaml_cases["test_ids"]), 201)
+        self.assertNotIn(
+            "yaml:tests:cases:connector-specific:nginx:nginx_phase4_minimal_log_only",
+            yaml_cases["test_ids"],
+        )
         for case_id in ("apache_phase4_off_sentinel", "apache_phase4_off_deny"):
             self.assertIn(
                 "yaml:tests:cases:no-crs-baseline:connector-specific:apache:" + case_id,

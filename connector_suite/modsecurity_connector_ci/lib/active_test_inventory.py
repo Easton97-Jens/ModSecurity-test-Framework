@@ -53,8 +53,6 @@ GO_ALL_PACKAGES = "./..."
 GO_MODULES = frozenset(set())
 RUNTIME_CONNECTORS = ("apache", "nginx", "haproxy", "lighttpd")
 NATIVE_ARGUMENTS = {
-    "ci/checks/common/run-active-authorization-timeout.sh": frozenset(
-        (scenario,) for scenario in ("incomplete-headers", "incomplete-body")),
     "ci/runtime/lifecycle/run-active-no-crs-case.sh": frozenset(
         (connector,) for connector in RUNTIME_CONNECTORS),
     "ci/runtime/lifecycle/run-active-crs-case.sh": frozenset(

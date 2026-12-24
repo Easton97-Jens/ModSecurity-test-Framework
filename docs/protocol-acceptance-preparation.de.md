@@ -106,7 +106,7 @@ Unitprüfungen ersetzen keine Hostläufe. Bestehende Regressionen
 `tests.no_crs.test_nginx_protocol_executor` und
 `modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring`
 beibehalten. Laufbezogene Befehle, Identitäten, Ergebnisse und offene Prüfungen
-stehen im gepaarten [Change Record](../reports/audits/change-records/20261106-01-protocol-acceptance-preparation.de.md).
+stehen im gepaarten [Change Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261106-01-protocol-acceptance-preparation.de.md).
 Lokales Sonar ist für diesen Auftrag ausgesetzt; bestehende GitHub-Sonar- und
 CodeQL-Prüfungen bleiben erforderlich. Vorbereitung und spätere Gesamtabnahme
 bleiben getrennte Nachweise.

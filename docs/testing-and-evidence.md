@@ -262,8 +262,8 @@ records have no implemented configuration realization in this slice and are
 not converted to PASS or excluded from required coverage.
 
 Historical retained-build diagnostics for `invalid_boolean` and `invalid_size`
-are recorded in the [configuration evidence Change Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.md)
-and the [size contract Change Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.md).
+are recorded in the [configuration evidence Change Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261001-02-nginx-configtest-evidence.md)
+and the [size contract Change Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261003-01-nginx-size-configtest.md).
 Their individual case results retain the recorded diagnostic scope and aggregate
 failures.
 
@@ -362,7 +362,7 @@ excluded to reduce coverage. The unchanged normalizer additionally requires
 the real phase-1 native event for that rule. Curl-based host drivers must use
 the client's explicit empty-header notation rather than its suppression
 notation. Host behavior and full exact-head promotion remain Parent-owned.
-See the [empty-header runner Change Record](../reports/audits/change-records/20261001-01-empty-header-runner.md).
+See the [empty-header runner Change Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261001-01-empty-header-runner.md).
 
 The `no-crs` variant materializes local rules only. The `with-crs` variant
 loads the configured Core Rule Set before local case rules. Optional MRTS input

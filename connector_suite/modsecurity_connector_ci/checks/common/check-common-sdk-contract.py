@@ -71,23 +71,11 @@ for required_header in (
     "rule_loader.h",
     "modsecurity_engine.h",
     "transaction_id.h",
-    "adapter.h",
-    "adapter_contract.h",
-    "capability_matrix.h",
     "event_jsonl.h",
-    "artifact_layout.h",
-    "runtime_paths.h",
     "config_parser.h",
     "request_helpers.h",
     "response_helpers.h",
-    "rule_merge.h",
-    "rule_error.h",
-    "rule_event.h",
     "test_result_json.h",
-    "connector_manifest.h",
-    "runtime_report.h",
-    "origin_governance.h",
-    "build_contract.h",
     "limits.h",
     "rule_id.h",
     "log_sanitize.h",
@@ -322,11 +310,8 @@ for required_script in (
 if not (source_path('config/testing/capability-contract.json', root=ROOT)).is_file():
     fail("missing capability contract JSON")
 event_jsonl_source = (source_path('common/src/event_jsonl.c', root=ROOT)).read_text(encoding="utf-8")
-runtime_paths_source = (source_path('common/src/runtime_paths.c', root=ROOT)).read_text(encoding="utf-8")
 if "msconnector_event_write_json_ex" not in event_jsonl_source or "request_body" in event_jsonl_source or "response_body" in event_jsonl_source:
     fail("event_jsonl writer must use event JSON and avoid body payload fields")
-if "msconnector_path_is_absolute" not in runtime_paths_source or "msconnector_path_has_parent_reference" not in runtime_paths_source:
-    fail("runtime path join must reject absolute and parent-traversal artifact names")
 decision_source = (source_path('common/src/decision.c', root=ROOT)).read_text(encoding="utf-8")
 error_source = (source_path('common/src/error.c', root=ROOT)).read_text(encoding="utf-8")
 rule_loader_source = (source_path('common/src/rule_loader.c', root=ROOT)).read_text(encoding="utf-8")
@@ -424,8 +409,6 @@ if '{200, "OK", "Request succeeded", MSCONNECTOR_HTTP_STATUS_CLASS_SUCCESS, 0}' 
 
 # Review hardening checks for PR 27 common SDK correctness.
 decision_action_source = (source_path('common/src/decision_action.c', root=ROOT)).read_text(encoding="utf-8")
-adapter_contract_source = (source_path('common/src/adapter_contract.c', root=ROOT)).read_text(encoding="utf-8")
-rule_event_source = (source_path('common/src/rule_event.c', root=ROOT)).read_text(encoding="utf-8")
 transaction_header = (source_path('common/include/msconnector/transaction.h', root=ROOT)).read_text(encoding="utf-8")
 decision_header = (source_path('common/include/msconnector/decision.h', root=ROOT)).read_text(encoding="utf-8")
 harness_source = (source_path('ci/runtime/common/common-harness.sh', root=ROOT)).read_text(encoding="utf-8")
@@ -513,17 +496,6 @@ if ("late_intervention_timeout" not in runtime_source or
     fail("common runtime must carry late-intervention timeout and event configuration")
 if '".."' not in harness_source or '../*' not in harness_source or '*/..' not in harness_source or '*\\\\..' not in harness_source:
     fail("common-harness must reject terminal parent-directory artifact segments")
-if "validate_phase_callbacks" not in adapter_contract_source or "MSCONNECTOR_CAPABILITY_REQUEST_HEADERS" not in adapter_contract_source or "process_response_body" not in adapter_contract_source:
-    fail("adapter contract must compare advertised phase capabilities with callbacks")
-if "static char" in rule_event_source or "rule_event_reason" in rule_event_source:
-    fail("rule_event must not use static mutable reason storage")
-if "msconnector_rule_load_event_ex" not in rule_event_source or "reason_buffer" not in rule_event_source:
-    fail("rule_event must require caller-owned reason storage")
-rule_event_header = (source_path('common/include/msconnector/rule_event.h', root=ROOT)).read_text(encoding="utf-8")
-if "msconnector_rule_load_event(const msconnector_rule_load_stats *stats, const msconnector_event *event" not in rule_event_header:
-    fail("legacy rule_load_event wrapper must take a const event pointer")
-if "msconnector_rule_load_event(const msconnector_rule_load_stats *stats, const msconnector_event *event" not in rule_event_source:
-    fail("legacy rule_load_event implementation must take a const event pointer")
 if '#include "msconnector/decision.h"' not in transaction_header:
     fail("transaction.h must preserve compatibility with msconnector_decision declarations")
 if transaction_header.find('#include "msconnector/decision.h"') > transaction_header.find("#ifdef __cplusplus"):

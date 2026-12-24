@@ -21,15 +21,6 @@ ROOT = connector_root()
 class SonarReliabilityContractTests(unittest.TestCase):
 
 
-    def test_authorization_listener_initializes_peer_and_local_socket_state(self) -> None:
-        source = (
-            source_path('common/runtime/http_authorization_service.c', root=ROOT)
-        ).read_text(encoding="utf-8")
-        self.assertIn("struct sockaddr_in local = {0};", source)
-        self.assertIn("struct sockaddr_in peer = {0};", source)
-
-
-
     def test_oracle_handles_a_missing_optional_json_string_without_dereference(self) -> None:
         source = (source_path('ci/tools/native_modsecurity_oracle.c', root=ROOT)).read_text(
             encoding="utf-8"

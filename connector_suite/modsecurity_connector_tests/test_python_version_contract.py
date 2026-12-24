@@ -709,6 +709,54 @@ printf '%s\\n' 'make quick-check'
         self.assertEqual(exit_code, 2)
         self.assertIn("must be a regular file", payload["violations"][0])
 
+    def test_retiring_job_may_be_absent_but_stays_validated_when_present(self) -> None:
+        self.assertEqual(
+            CHECKER.RETIRING_PYTHON_JOBS,
+            {CHECKER.JobIdentity("fuzz-common.yml", "connector-parser-fuzz")},
+        )
+        (retiring,) = CHECKER.RETIRING_PYTHON_JOBS
+        mandatory = CHECKER.JobIdentity("fuzz-common.yml", "mandatory-job")
+        valid = self.normal_job_block(retiring.job)
+        cases = (
+            ("absent", self.normal_job_block(mandatory.job), {retiring, mandatory}, None),
+            ("valid", valid, {retiring}, None),
+            (
+                "invalid",
+                valid.replace(CHECKER.NORMAL_VERIFIER_COMMAND, "true"),
+                {retiring},
+                retiring.display(),
+            ),
+            (
+                "mandatory job absent",
+                valid,
+                {retiring, mandatory},
+                f"expected normal Python job is absent: {mandatory.display()}",
+            ),
+        )
+        for label, source, expected, violation in cases:
+            with self.subTest(case=label), self.temporary_root() as directory:
+                root = Path(directory)
+                workflows = root / ".github" / "workflows"
+                workflows.mkdir(parents=True)
+                (workflows / retiring.workflow).write_text("jobs:\n" + source, encoding="utf-8")
+                version_file = root / ".python-version"
+                version_file.write_text("3.15.6\n", encoding="utf-8")
+                _, violations, _ = CHECKER.evaluate_workflow_contract(
+                    root,
+                    version_file,
+                    expected_normal_jobs=expected,
+                    expected_candidate_job=None,
+                    expected_immutable_reusable_jobs={},
+                    expected_local_reusable_callers={},
+                    expected_system_python_jobs=(),
+                )
+                if violation is None:
+                    self.assertEqual(violations, [])
+                else:
+                    self.assertTrue(
+                        any(violation in entry for entry in violations), violations
+                    )
+
     def test_downgrade_requires_explicit_authorization(self) -> None:
         with self.temporary_root() as directory:
             root = Path(directory)

@@ -28,7 +28,7 @@ if sh.exists():
 check('COMMON_CPPFLAGS := -I$(COMMON_INCLUDE)' in haproxy_mk, 'HAProxy Makefile defines Common include compile flags')
 check('$(CC) $(CPPFLAGS) $(COMMON_CPPFLAGS) $(CFLAGS)' in haproxy_mk, 'HAProxy Makefile compiles Common-linked sources with Common include flags')
 check('src/haproxy_modsecurity_mapper.c $(COMMON_SDK_SRCS)' in haproxy_mk and '$(CXX) $(LDFLAGS)' in haproxy_mk and 'src/haproxy_modsecurity_mapper.c $(COMMON_SDK_SRCS) -L' not in haproxy_mk, 'Common sources are compiled to objects before link')
-for src in ['http_status.c','block_statuses.c','path_policy.c','intervention.c','transaction_state.c','late_intervention.c','decision_action.c','rule_error.c','rule_event.c','rule_merge.c','artifacts.c','artifact_layout.c','test_result.c','test_result_json.c']:
+for src in ['http_status.c','block_statuses.c','path_policy.c','intervention.c','transaction_state.c','late_intervention.c','decision_action.c','test_result.c','test_result_json.c']:
  if src in {'test_result.c','test_result_json.c'}:
   check('for f in common/src/test_result.c common/src/test_result_json.c; do' in txt
         and 'src="$TEST_ROOT/connector_suite/$f"' in txt

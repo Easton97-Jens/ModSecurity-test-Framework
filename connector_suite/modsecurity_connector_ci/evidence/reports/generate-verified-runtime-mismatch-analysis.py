@@ -118,7 +118,6 @@ NGINX_PHASE4_RESPONSE_BODY_ENFORCEMENT_CASES = {
 }
 NGINX_PHASE4_LOG_ONLY_CASES = {
     "nginx_phase4_content_type_out_of_scope": "920002",
-    "nginx_phase4_minimal_log_only": "910001",
     "nginx_phase4_safe_log_only": "910002",
 }
 NGINX_FORCE_ALL_SUMMARY_FILE = "nginx-summary.json"

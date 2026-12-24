@@ -10494,49 +10494,6 @@
       "catalogs": [
         "framework-yaml"
       ],
-      "display_name": "nginx_phase4_minimal_log_only",
-      "expectation": {
-        "conditions": [
-          {
-            "http_status": 200,
-            "kind": "http_status"
-          },
-          {
-            "kind": "response_body",
-            "state": "matched"
-          },
-          {
-            "fields": [
-              "phase4_log"
-            ],
-            "kind": "event"
-          }
-        ],
-        "kind": "compound"
-      },
-      "framework_test_id": "yaml:tests:cases:connector-specific:nginx:nginx_phase4_minimal_log_only",
-      "phase": null,
-      "profile": "default",
-      "required_capabilities": [],
-      "scenario_category": "response-body",
-      "sources": [
-        {
-          "kind": "yaml_case",
-          "path": "tests/cases/connector-specific/nginx/nginx_phase4_minimal_log_only.yaml"
-        }
-      ]
-    },
-    {
-      "applicability": {
-        "connector": "nginx",
-        "declared_status": "imported",
-        "portable": false,
-        "requires_crs": null
-      },
-      "area": null,
-      "catalogs": [
-        "framework-yaml"
-      ],
       "display_name": "nginx_phase4_safe_log_only",
       "expectation": {
         "conditions": [

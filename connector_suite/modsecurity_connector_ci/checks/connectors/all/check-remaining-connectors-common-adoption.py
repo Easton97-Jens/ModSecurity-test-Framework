@@ -232,7 +232,6 @@ def connector_checks(connector: str, errors: list[str]) -> None:
 
 def shared_runtime_checks(errors: list[str]) -> None:
     runtime = read_common_runtime(root=ROOT)
-    service = read(source_path('common/runtime/http_authorization_service.c', root=ROOT))
     for token in (
         "msconnector_config_init",
         "msconnector_config_apply_defaults",
@@ -256,7 +255,7 @@ def shared_runtime_checks(errors: list[str]) -> None:
         "header_count > 0U",
         "request->body.size > 0U",
     ):
-        require(errors, invariant in runtime + service, f"shared runtime missing invariant {invariant}")
+        require(errors, invariant in runtime, f"shared runtime missing invariant {invariant}")
     require(errors, "body_payload" not in runtime, "shared event path exposes a body payload field")
     require(errors, "request_body_payload" not in runtime, "shared event path exposes request body payload")
     require(errors, "response_body_payload" not in runtime, "shared event path exposes response body payload")
@@ -268,11 +267,6 @@ def shared_runtime_checks(errors: list[str]) -> None:
         "apply_body_limit_plan",
     ):
         require(errors, retired not in runtime, f"shared runtime retains connector policy {retired}")
-    require(
-        errors,
-        "msconnector_runtime_transaction_begin_request_stream" in service,
-        "authorization service must stream body input before native P2 completion",
-    )
 
 
 def main() -> int:

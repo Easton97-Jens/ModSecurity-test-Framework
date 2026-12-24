@@ -183,10 +183,6 @@
       "reason": "NGINX-specific phase-4 log-only probe observed PASS in the latest local NGINX source-built smoke after the harness permission fix; this is connector-specific runtime evidence and not RESPONSE_BODY promotion."
     },
     {
-      "case": "tests/cases/connector-specific/nginx/nginx_phase4_minimal_log_only.yaml",
-      "reason": "NGINX-specific phase-4 minimal log-only probe observed PASS in the latest local NGINX source-built smoke after the harness permission fix; this is connector-specific runtime evidence and not RESPONSE_BODY promotion."
-    },
-    {
       "case": "tests/cases/connector-specific/nginx/nginx_phase4_safe_log_only.yaml",
       "reason": "NGINX-specific phase-4 safe log-only probe observed PASS in the latest local NGINX source-built smoke after the harness permission fix; this is connector-specific runtime evidence and not RESPONSE_BODY promotion."
     }

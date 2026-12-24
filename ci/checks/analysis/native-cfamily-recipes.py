@@ -22,8 +22,6 @@ NATIVE_UNITS = (
     "connector_suite/common/src/test_result.c",
     "connector_suite/common/src/test_result_json.c",
     "connector_suite/fuzz/common_http_headers_fuzz.c",
-    "connector_suite/fuzz/http_authorization_request_fuzz.c",
-    "connector_suite/modsecurity_connector_ci/checks/common/http_authorization_service_timeout_smoke.c",
     "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_request_transaction_cleanup.c",
     "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_rules_set_cleanup.c",
     "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/common_sink_boundary.c",
@@ -42,7 +40,6 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/apache_header_semantics_probe.c",
     "connector_suite/modsecurity_connector_tests/apache_i12_mapper_probe.c",
     "connector_suite/modsecurity_connector_tests/apache_phase4_config_probe.c",
-    "connector_suite/modsecurity_connector_tests/engine_http_request_stream_test.c",
     "connector_suite/modsecurity_connector_tests/engine_response_limit_test.c",
     "connector_suite/modsecurity_connector_tests/event_json_query_redaction_test.c",
     "connector_suite/modsecurity_connector_tests/event_json_utf8_smoke.c",
@@ -61,10 +58,6 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/haproxy_i10_binding_caller_test.c",
     "connector_suite/modsecurity_connector_tests/haproxy_i10_host_caller_test.c",
     "connector_suite/modsecurity_connector_tests/haproxy_request_authorization_contract_test.c",
-    "connector_suite/modsecurity_connector_tests/http_authorization_service_detached_worker_smoke.c",
-    "connector_suite/modsecurity_connector_tests/http_authorization_service_peer_close_smoke.c",
-    "connector_suite/modsecurity_connector_tests/http_authorization_service_response_companion_lifecycle_smoke.c",
-    "connector_suite/modsecurity_connector_tests/http_authorization_service_trusted_binding_smoke.c",
     "connector_suite/modsecurity_connector_tests/intervention_normalization_test.c",
     "connector_suite/modsecurity_connector_tests/nginx_body_buffer_fixture/ngx_http_body_buffer_fixture_module.c",
     "connector_suite/modsecurity_connector_tests/nginx_p3_header_injector_fixture/ngx_http_p3_header_injector_fixture_module.c",
@@ -84,7 +77,7 @@ NATIVE_UNITS = (
 )
 
 # Tracked historical sources stay snapshotted but are outside native capture.
-RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/fuzz/haproxy_spop_payload_fuzz.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_sink_faults.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_spool_floor.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_transport_observation.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_request_target_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
+RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_sink_faults.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_spool_floor.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_transport_observation.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
 
 HOST_FUNCTIONS = (
     "request_version",

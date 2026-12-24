@@ -13,43 +13,15 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
-- [Traefik H1 runner selection (2026-12-11)](20261211-01-traefik-h1-runner-selection.md)
-- [Stock lighttpd response-stage client-abort contract (2026-12-11)](CR-20261211-lighttpd-response-client-abort-contract.md)
-- [Stock lighttpd spool failure contract (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.md)
-- [Lighttpd Strict fixture barrier stability (2026-12-11)](CR-20261211-lighttpd-strict-helper-stability.md)
-
-- [On-demand test triage, storage root and repository lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.md)
-
-- [Traefik hostruntime and closure contract (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.md)
-
-- [Lighttpd qualification prerequisites (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.md)
-
-- [Traefik run roots and physical EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.md)
-
-- [Traefik host artifact boundaries (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.md)
-- [Traefik quality and completion follow-up (2026-12-02)](20261202-14-traefik-quality-and-completion.md)
-- [Traefik staged host version (2026-12-02)](20261202-13-traefik-host-version.md)
-- [Traefik MRC1 startup order (2026-12-02)](20261202-12-traefik-mrc1-startup-order.md)
-- [Traefik request observation ledger (2026-12-02)](20261202-11-traefik-request-ledger.md)
-- [Traefik classic MRC1 stage binding (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.md)
-
-- [Traefik sentinel lifecycle conflicts (2026-12-02)](20261202-09-traefik-sentinel-conflicts.md)
-- [Private Traefik canonical run roots (2026-12-02)](20261202-08-traefik-private-run-root.md)
-- [Traefik H1 selection regression assertions (2026-12-02)](20261202-07-traefik-profile-assertions.md)
-- [Classic Traefik MRC1 P4 allow proof (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.md)
-- [Traefik selection output schemas (2026-12-02)](20261202-05-traefik-selection-schemas.md)
-- [Native Traefik P4 allow proof (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.md)
-- [Traefik H2 response policy fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.md)
-- [Traefik MRC1 trusted provenance (2026-12-02)](20261202-02-traefik-mrc1-provenance.md)
-- [Traefik canonical evidence preparation (2026-12-02)](20261202-01-traefik-canonical-evidence.md)
-- [Isolate Connector matrix verification (2026-11-30)](20261130-02-isolate-connector-matrix-checks.md)
-- [Archive historical Change Records (2026-11-29)](20261129-01-archive-historical-change-records.md)
-- [No-CRS Sonar maintainability (2026-10-03)](20261003-02-no-crs-sonar-maintainability.md)
-- [NGINX size configtest contract (2026-10-03)](20261003-01-nginx-size-configtest.md)
-- [NGINX configuration-test evidence (2026-10-01)](20261001-02-nginx-configtest-evidence.md)
-- [NGINX empty-header runner (2026-10-01)](20261001-01-empty-header-runner.md)
+- [Remove retired connector paths and archive old reports (2026-12-24)](20261224-01-remove-retired-paths.md)
+- [Retire Envoy and Traefik implementation paths (2026-12-22)](CR-20261222-retire-envoy-traefik.md)
+- [Native connector Framework scope (2026-12-20)](CR-20261220-native-framework-scope.md)
+- [Traefik native informational-response regression (2026-11-01)](20261101-01-traefik-native-informational.md)
+- [MRTS package completeness and source binding (2026-10-30)](20261030-01-mrts-package-integrity.md)
 
 ## Historical records
+
+The 242 English/German record pairs dated October through 15 December 2026 and the files of `reports/audits/findings/` are available at the [archived Git revision `c8a56db5`](https://github.com/Easton97-Jens/ModSecurity-test-Framework/tree/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits). The branch `master_archiv_20261224` keeps the same revision. The MRTS record stays here because `connector_suite/modsecurity_connector_ci/tools/build-migration-map.py` names it.
 
 The 88 English/German record pairs dated July through September 2026 are available at the [archived Git revision](https://github.com/Easton97-Jens/ModSecurity-test-Framework/tree/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records). Their original filenames and contents are preserved. In a clone containing that revision, use `git show <revision>:<repository-relative-path>` to read an individual file.
 

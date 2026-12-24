@@ -22,7 +22,6 @@ class RemoteRulesDisabledTest(unittest.TestCase):
     def test_common_config_and_loader_reject_both_remote_pair_shapes(self) -> None:
         config = (source_path('common/src/config.c', root=ROOT)).read_text(encoding="utf-8")
         loader = (source_path('common/src/rule_loader.c', root=ROOT)).read_text(encoding="utf-8")
-        merge = (source_path('common/src/rule_merge.c', root=ROOT)).read_text(encoding="utf-8")
 
         self.assertIn('if (remote_pair_requested(config))', config)
         self.assertIn(POLICY_ERROR, config)
@@ -30,9 +29,6 @@ class RemoteRulesDisabledTest(unittest.TestCase):
         self.assertIn(POLICY_ERROR, loader)
         self.assertIn('return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY', loader)
         self.assertNotIn('backend.add_remote(loader->backend.userdata', loader)
-        self.assertIn('remote_pair_requested(config->rules_remote_key, config->rules_remote_url)', merge)
-        self.assertIn('remote_pair_requested(parent->rules_remote_key, parent->rules_remote_url)', merge)
-        self.assertNotIn('remote_pair_complete(', merge)
 
     def test_common_runtime_has_no_remote_libmodsecurity_sink(self) -> None:
         runtime = read_common_runtime(root=ROOT)
