@@ -18,14 +18,17 @@ seit die Envoy- und Traefik-Pfade entfallen sind. Mehrere native Tests wählten
 weiterhin Profile, die es nicht mehr gibt. Sie schlugen fehl oder brachen ab,
 ohne etwas zu prüfen. Vier Apache-Fixtures werteten `MODSECURITY_INCLUDE_DIR`
 nicht aus und ließen sich nur mit Systemheadern oder `CPATH` kompilieren. Der
-PyYAML-Pin für die Entwicklung war vom geprüften Lock abgewichen. Außerdem
+PyYAML-Pin für die Entwicklung war vom geprüften Lock abgewichen. Der
+Bereitstellungsschritt für NGINX übergab das Common-Quellverzeichnis nicht,
+deshalb endete `make test` beim NGINX-Bau. Außerdem
 braucht der Connector einen Host-Regressionstest für Request-Bodys, die der
 Apache-Content-Handler nie liest.
 
 ## Betroffene Komponenten und Sicherheitsgrenzen
 
 On-Demand-Connector-Tests, zwei Entwicklungs-Requirements, ein Vertragstest des
-Frameworks, die Inventarbindungen und das generierte Spezialistenarchiv.
+Frameworks, das Bereitstellungsskript für NGINX, die Inventarbindungen und das
+generierte Spezialistenarchiv.
 Produktquellen, Workflows, Runner, Rechte und die aktive Fallauswahl bleiben
 unverändert. MRTS ist unverändert.
 
@@ -65,6 +68,11 @@ von der Engine-Version ab und bleiben für beide exakt.
 Engine. Der Apache-Test für zu große Events nutzt jetzt eine überlange Methode,
 weil der Connector eine lange URI kürzt, statt das Event zu verwerfen.
 
+`prepare-nginx-build.sh` übergibt dem Configure-Schritt von NGINX jetzt auch
+`MSCONNECTOR_COMMON_SRC`, zusätzlich zum bereits übergebenen
+Include-Verzeichnis. Neben der bereitgestellten Modulkopie liegt kein
+`common/src`, und ihre Datei `config` bricht ohne diese Angabe ab.
+
 ## Geänderte Dateien und Tests
 
 - Portiert: `transaction_phase_contract_test.c`,
@@ -76,6 +84,7 @@ weil der Connector eine lange URI kürzt, statt das Event zu verwerfen.
   `test_apache_native_response_limit.py`, `test_engine_response_limits.py`.
 - Neu: `test_apache_unread_request_body_host.py` (On-Demand, benötigt
   `APACHE_HTTPD` und `APACHE_SECURITY_MODULE`).
+- Bereitstellung: `ci/provisioning/prepare-nginx-build.sh`.
 - PyYAML: `requirements-dev.txt`, `connector_suite/requirements-dev.txt`,
   `test_sync_canonical_python_pins.py`, `test_ci_security_workflows.py`.
 
@@ -89,6 +98,9 @@ weil der Connector eine lange URI kürzt, statt das Event zu verwerfen.
 | `test_apache_unread_request_body_host` mit httpd 2.4.72 | 0 | 4 Tests bestehen mit dem korrigierten Modul; 14 Subtests schlagen mit dem Modul aus Connector `87d2ba32` fehl | Externer Run-Root `master-c-findings-20261223/f12` |
 | `python -m unittest tests.ci_security.test_sync_canonical_python_pins` | 0 | 16 Tests; der neue Test schlägt mit der vorherigen Datei fehl | Lokaler Lauf |
 | `make lint`, übrige Schritte einzeln wiederholt | 0 | Der erste Lauf endete am Zeitlimit von `test_pathological_platform_is_rejected_in_linear_time` (1,10 s statt 1,0 s), während andere Builds liefen. Der wiederholte Test braucht rund 0,25 s, auch auf der Basisrevision; alle übrigen Schritte bestehen | Externer Run-Root `master-c-findings-20261223/logs` |
+| Apache-Fälle von `make test-no-crs` und `make test-with-crs` mit Connector `89edf25d` | 0 | 54 von 54 und 55 von 55 bestehen | Externer Run-Root `master-c-findings-20261223/logs` |
+| NGINX-Fälle derselben Ziele, auf einem Build in Teile aufgeteilt | 1 | 58 von 60 und 59 von 61 bestehen. Vor der Korrektur der Bereitstellung brach der Build bei Configure ab. Die zwei abweichenden Fälle stehen unter „Nicht ausgeführte Prüfungen“ | Externer Run-Root `master-c-findings-20261223/ngx` |
+| `test_nginx_archive_digest` und `test_modsecurity_v3_git_ref_provenance`, ein Prozess je Test | 1 | 21 von 21 und 16 von 21 bestehen; dieselben fünf Tests schlagen auf der Basisrevision fehl | Externer Run-Root `master-c-findings-20261223/prov` |
 
 ## Sicherheitsauswirkung
 
@@ -109,6 +121,14 @@ Zwei kompilieren `connectors/traefik/src/traefik_provenance.c`, einer deckt den
 `http_authorization_service` ab. Ihre Entfernung gehört in eine eigene, separat
 freizugebende Löschänderung. Weitere On-Demand-Module zu entfallenen Envoy-,
 Traefik-, SPOP- und Go-Pfaden bleiben aus demselben Grund unverändert.
+
+`make test` endet weiterhin mit einem Fehler an zwei veralteten NGINX-Fällen und
+ist damit nicht grün. `nginx_phase4_minimal_log_only` wählt den Modus `minimal`,
+den der Connector nicht mehr annimmt. Der Harness bricht dort ab; die übrigen
+Fälle liefen separat. `nginx_phase4_safe_log_only` erwartet für eine kleine
+Antwort Status 200. Der Connector prüft lokale Antworten bis 64 KiB aber vor der
+Ausgabe und antwortet mit 403, auch bei Connector `87d2ba32`. Das Entfernen oder
+Ändern dieser Fälle braucht eine eigene Entscheidung des Maintainers.
 
 `build-migration-map.py --check` schlägt auch auf der unveränderten
 Basisrevision fehl, weil ein entfallener Go-Fall fehlt.

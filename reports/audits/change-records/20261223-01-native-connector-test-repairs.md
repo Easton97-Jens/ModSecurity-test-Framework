@@ -17,15 +17,16 @@ The Connector registry holds only the four native C/C++ hosts since the Envoy
 and Traefik paths were retired. Several native tests still selected profiles
 that no longer exist, so they failed or aborted without checking anything.
 Four Apache fixtures ignored `MODSECURITY_INCLUDE_DIR` and compiled only with
-system headers or `CPATH`. The development PyYAML pin had moved away from the
+system headers or `CPATH`. The NGINX provisioning step did not pass the Common
+source root, so `make test` stopped at the NGINX build. The development PyYAML pin had moved away from the
 reviewed lock. The Connector also needs a host regression test for request
 bodies that the Apache content handler never reads.
 
 ## Affected components and security boundaries
 
 On-demand connector tests, two development requirement files, one Framework
-contract test, the inventory bindings and the generated specialist archive.
-No product source, workflow, runner, permission or active case selection
+contract test, the NGINX provisioning script, the inventory bindings and the
+generated specialist archive. No product source, workflow, runner, permission or active case selection
 changes. MRTS is unchanged.
 
 ## Acceptance criteria
@@ -63,6 +64,10 @@ exact for both.
 engine. The oversized Apache event test now uses an oversized method, because
 the Connector shortens a long URI instead of dropping its event.
 
+`prepare-nginx-build.sh` hands `MSCONNECTOR_COMMON_SRC` to the NGINX configure
+step, next to the include root it already passed. The materialized module copy
+has no `common/src` beside it, and its `config` file stops without that root.
+
 ## Changed files and tests
 
 - Ported: `transaction_phase_contract_test.c`,
@@ -74,6 +79,7 @@ the Connector shortens a long URI instead of dropping its event.
   `test_apache_native_response_limit.py`, `test_engine_response_limits.py`.
 - Added: `test_apache_unread_request_body_host.py` (on demand, needs
   `APACHE_HTTPD` and `APACHE_SECURITY_MODULE`).
+- Provisioning: `ci/provisioning/prepare-nginx-build.sh`.
 - PyYAML: `requirements-dev.txt`, `connector_suite/requirements-dev.txt`,
   `test_sync_canonical_python_pins.py`, `test_ci_security_workflows.py`.
 
@@ -87,6 +93,9 @@ the Connector shortens a long URI instead of dropping its event.
 | `test_apache_unread_request_body_host` with httpd 2.4.72 | 0 | 4 tests pass on the fixed module; 14 subtests fail on the module built from Connector `87d2ba32` | External run root `master-c-findings-20261223/f12` |
 | `python -m unittest tests.ci_security.test_sync_canonical_python_pins` | 0 | 16 tests; the new test fails with the previous file | Local run |
 | `make lint`, remaining steps repeated separately | 0 | The first run stopped at the time limit of `test_pathological_platform_is_rejected_in_linear_time` (1.10 s instead of 1.0 s) while other builds ran. The repeated test takes about 0.25 s, also on the base revision; all remaining steps pass | External run root `master-c-findings-20261223/logs` |
+| Apache cases of `make test-no-crs` and `make test-with-crs` with Connector `89edf25d` | 0 | 54 of 54 and 55 of 55 pass | External run root `master-c-findings-20261223/logs` |
+| NGINX cases of the same targets, split into parts on one build | 1 | 58 of 60 and 59 of 61 pass. Before the provisioning fix the build stopped at configure. The two deviating cases are listed under "Checks not run" | External run root `master-c-findings-20261223/ngx` |
+| `test_nginx_archive_digest` and `test_modsecurity_v3_git_ref_provenance`, one process per test | 1 | 21 of 21 and 16 of 21 pass; the same five tests fail on the base revision | External run root `master-c-findings-20261223/prov` |
 
 ## Security impact
 
@@ -105,6 +114,14 @@ compile `connectors/traefik/src/traefik_provenance.c` and one covers the
 `http_authorization_service`. Their removal belongs to a separate, separately
 approved deletion change. Other on-demand modules for retired Envoy, Traefik,
 SPOP and Go paths are unchanged for the same reason.
+
+`make test` still ends with an error at two outdated NGINX cases, so it is not
+green. `nginx_phase4_minimal_log_only` selects the mode `minimal`, which the
+Connector no longer accepts. The harness stops at that point; the remaining
+cases were run separately. `nginx_phase4_safe_log_only` expects status 200 for a
+small response, but the Connector evaluates local responses up to 64 KiB before
+output and returns 403, also at Connector `87d2ba32`. Removing or changing these
+cases needs a separate decision by the maintainer.
 
 `build-migration-map.py --check` fails on the unchanged base revision as well,
 because a retired Go case is missing.
