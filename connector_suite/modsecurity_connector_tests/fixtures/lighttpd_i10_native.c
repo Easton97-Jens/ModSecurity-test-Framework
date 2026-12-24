@@ -741,12 +741,12 @@ int main(int argc, char **argv) {
   if (commit)
     r.write_queue.bytes_out = commit == 1 ? 20 : 21;
   invalid_return = fault == 2;
-  if (operation >= 15) {
 #ifdef FIXTURE_PRODUCT_HOLDS_RESPONSES
+  if (operation >= 15) {
     fixture_verify_product_hold(operation, &r, &p, &ctx);
-#endif
     return 0;
   }
+#endif
   int result = fixture_dispatch(operation, &r, &p, &ctx, &runtime);
   if (operation == 10 || operation == 11)
     return 0;

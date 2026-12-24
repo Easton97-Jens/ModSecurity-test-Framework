@@ -365,6 +365,17 @@ APACHE_LEGACY_PHASE4_EFFECT = (
 )
 
 
+APACHE_HOLD_PHASE4_EFFECT = (
+    "Apache appends each normalized response bucket exactly once. In safe and strict it keeps the "
+    "response headers and up to 64 KiB of the body back until EOS, so a P4 rule can still replace a "
+    "response that fits with the status it selects. A longer response, an event stream and gRPC are "
+    "forwarded without waiting for EOS. In strict the brigade that completes the declared "
+    "Content-Length also waits for P4. It finishes P4 exactly once at actual EOS. With policy off the "
+    "connector keeps its native intervention path. After the next-filter commitment boundary, safe "
+    "records log_only and strict requests abort_connection instead of a late status rewrite."
+)
+
+
 APACHE_PHASE4_SOURCE_CONTRACT_ERROR = "Apache Phase-4 output-filter source contract is unknown"
 
 
@@ -418,6 +429,21 @@ def apache_phase4_runtime_effect(root: Path) -> str:
     if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
                 + nonterminal + uncommitted + terminal):
         return APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"]["effect"]
+    hold = (
+        "if(eos_bucket==NULL&&(apache_phase4_hold_applies(msr,conf,r)||"
+        "apache_phase4_strict_end_applies(msr,conf,r))){"
+        "rc=apache_phase4_hold_response_brigade(msr,f,bb_in);"
+        "returnrc==APR_SUCCESS?rc:apache_phase4_fail_closed(msr,f,bb_in,"
+        '\"couldnotholdresponsebrigade\");}'
+        "if(msr->response_brigade!=NULL){APR_BRIGADE_PREPEND(bb_in,msr->response_brigade);}"
+    )
+    uncommitted_or_strict = uncommitted.replace(
+        "apache_phase4_response_committed(msr,r)){",
+        "apache_phase4_response_committed(msr,r)||"
+        "conf->common_config.phase4_mode==MSCONNECTOR_PHASE4_MODE_STRICT){", 1)
+    if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
+                + hold + nonterminal + uncommitted_or_strict + terminal):
+        return APACHE_HOLD_PHASE4_EFFECT
     raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
 
 
@@ -3905,6 +3931,7 @@ GERMAN_TEXT: dict[str, str] = {
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
     "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
     "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
+    APACHE_HOLD_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an. In safe und strict hält es die Response-Header und bis zu 64 KiB des Bodys bis EOS zurück, sodass eine P4-Regel eine passende Antwort noch durch den von ihr gewählten Status ersetzen kann. Eine längere Antwort, ein Event-Stream und gRPC werden ohne Warten auf EOS weitergeleitet. In strict wartet zusätzlich die Brigade auf P4, die die angekündigte Content-Length vervollständigt. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",

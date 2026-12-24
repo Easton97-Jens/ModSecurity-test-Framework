@@ -298,6 +298,124 @@ def phase4_append_observation_contract(text: str) -> bool:
     return "".join(body.split()) == "".join(expected_body.split())
 
 
+# The reviewed bounded hold. Safe and Strict keep the start of a response, up to
+# MSCONNECTOR_PHASE4_HOLD_BYTES, and Strict also the brigade with the last
+# declared byte, until EOS lets P4 decide. Each body starts behind its brace.
+PHASE4_HOLD_BODIES = {
+    "apache_declared_response_length": r"""
+    const char *length = apr_table_get(r->headers_out, "Content-Length");
+    apr_off_t content_length = -1;
+
+    if (length == NULL ||
+        apr_strtoff(&content_length, length, NULL, 10) != APR_SUCCESS)
+    {
+        return -1;
+    }
+    return content_length;
+}""",
+    "apache_phase4_strict_end_applies": r"""
+    const apr_off_t content_length = apache_declared_response_length(r);
+
+    return conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
+        content_length > 0 &&
+        (uint64_t)msr->response_body_bytes_seen == (uint64_t)content_length;
+}""",
+    "apache_phase4_hold_applies": r"""
+    const char *type = apache_response_content_type(r);
+    const apr_off_t content_length = apache_declared_response_length(r);
+
+    return !apache_phase4_response_committed(msr, r) &&
+        msr->response_body_bytes_seen <= MSCONNECTOR_PHASE4_HOLD_BYTES &&
+        msconnector_phase4_hold_applies(
+            msc_config_effective_phase4_mode(&conf->common_config),
+            type, type == NULL ? 0U : strlen(type), (int64_t)content_length);
+}""",
+    "apache_phase4_hold_response_brigade": r"""
+    apr_bucket *next;
+
+    for (apr_bucket *bucket = APR_BRIGADE_FIRST(bb_in);
+        bucket != APR_BRIGADE_SENTINEL(bb_in); bucket = next)
+    {
+        next = APR_BUCKET_NEXT(bucket);
+        if (APR_BUCKET_IS_FLUSH(bucket))
+        {
+            apr_bucket_delete(bucket);
+        }
+    }
+    return ap_save_brigade(f, &msr->response_brigade, &bb_in, f->r->pool);
+}""",
+}
+PHASE4_HOLD_OUTPUT_TAIL = r"""
+    rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
+        &eos_bucket);
+    if (rc != APR_SUCCESS)
+    {
+        return rc;
+    }
+    if (APR_BRIGADE_EMPTY(bb_in))
+    {
+        return APR_SUCCESS;
+    }
+    if (eos_bucket == NULL && (apache_phase4_hold_applies(msr, conf, r) ||
+            apache_phase4_strict_end_applies(msr, conf, r)))
+    {
+        rc = apache_phase4_hold_response_brigade(msr, f, bb_in);
+        return rc == APR_SUCCESS ? rc : apache_phase4_fail_closed(msr, f,
+            bb_in, "could not hold response brigade");
+    }
+    if (msr->response_brigade != NULL)
+    {
+        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);
+    }
+    if (eos_bucket == NULL)
+    {
+        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+    }
+    if (!apache_phase4_response_committed(msr, r) ||
+        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)
+    {
+        return apache_output_filter_finish_response(msr, conf, f,
+            bb_in, bb_in);
+    }
+    terminal_brigade = apr_brigade_split_ex(bb_in, eos_bucket, NULL);
+    if (terminal_brigade == NULL)
+    {
+        return apache_phase4_fail_closed(msr, f, bb_in,
+            "failed to split response brigade at EOS");
+    }
+    if (APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in))
+    {
+        rc = apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+        if (rc != APR_SUCCESS)
+        {
+            apr_brigade_cleanup(terminal_brigade);
+            return rc;
+        }
+    }
+    return apache_output_filter_finish_response(msr, conf, f,
+        terminal_brigade, terminal_brigade);
+}"""
+
+
+def phase4_hold_contract(text: str) -> bool:
+    """Accept a route without a hold, or exactly the reviewed bounded hold."""
+    masked = _mask_c_comments_and_literals(text)
+    if "ap_save_brigade(" not in masked and "phase4_hold" not in masked:
+        return True
+
+    def compact(value: str) -> str:
+        return "".join(_mask_c_comments_and_literals(value).split())
+
+    return (
+        masked.count("ap_save_brigade(") == 1
+        and all(compact(function_section(text, name).partition("{")[2]) == compact(body)
+                for name, body in PHASE4_HOLD_BODIES.items())
+        and compact(function_section(text, "output_filter")).endswith(
+            compact(PHASE4_HOLD_OUTPUT_TAIL))
+        and not has_forbidden_contract_control_flow(function_section(text, "output_filter"))
+    )
+
+
 def native_redirect_storage_is_checked(text: str) -> bool:
     """Follow the actual native collector and its one request-owned sink.
 
@@ -479,7 +597,7 @@ checks.extend([
         and "apr_brigade_split_ex(bb_in, eos_bucket, NULL)" in output_filter_c
         and "APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in)" in output_filter_c
         and "apache_output_filter_finish_response(msr, conf, f," in output_filter_c
-        and "ap_save_brigade(" not in filters_c
+        and phase4_hold_contract(filters_c)
         and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
         and DISCARD_RESPONSE_BRIGADE_CALL in utils_c
         and "msconnector_body_limit_plan_chunk" not in phase4_append_helper

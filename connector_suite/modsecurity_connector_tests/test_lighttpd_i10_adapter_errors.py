@@ -290,7 +290,8 @@ int main(void) {
                     self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_native_hold_flags_immediate_reject_and_host_responses(self):
-        """The fixture verifies nothing here for Products without the hold."""
+        if not (source_path('common/include', root=ROOT) / "msconnector/phase4_hold.h").is_file():
+            self.skipTest("bound Parent does not hold responses for Phase 4")
         for mode in (0, 1, 2):
             for operation in (15, 16, 17, 18):
                 with self.subTest(mode=mode, operation=operation):

@@ -207,6 +207,39 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
                     self.assertEqual(REFERENCE.german_translation_errors([option]), [])
         self.assertEqual(REFERENCE.APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"], original_detail)
 
+    def test_apache_phase4_hold_selects_its_own_complete_description(self) -> None:
+        current = self.apache_output_fixture(precommit=True)
+        hold = """    if (eos_bucket == NULL && (apache_phase4_hold_applies(msr, conf, r) ||
+            apache_phase4_strict_end_applies(msr, conf, r)))
+    {
+        rc = apache_phase4_hold_response_brigade(msr, f, bb_in);
+        return rc == APR_SUCCESS ? rc : apache_phase4_fail_closed(msr, f,
+            bb_in, "could not hold response brigade");
+    }
+    if (msr->response_brigade != NULL)
+    {
+        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);
+    }
+"""
+        nonterminal = "    if (eos_bucket == NULL)\n"
+        uncommitted = "    if (!apache_phase4_response_committed(msr, r))\n"
+        strict = ("    if (!apache_phase4_response_committed(msr, r) ||\n"
+                  "        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)\n")
+        held = current.replace(nonterminal, hold + nonterminal, 1).replace(uncommitted, strict, 1)
+        with patch.object(REFERENCE, "_read", return_value=held):
+            effect = REFERENCE.apache_phase4_runtime_effect(ROOT)
+        self.assertEqual(effect, REFERENCE.APACHE_HOLD_PHASE4_EFFECT)
+        self.assertIn("up to 64 KiB of the body back until EOS", effect)
+        for label, source in {
+            "hold without the strict decision": held.replace(strict, uncommitted, 1),
+            "strict decision without the hold": current.replace(uncommitted, strict, 1),
+            "held bytes are dropped": held.replace(
+                "        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);\n", "", 1),
+        }.items():
+            with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
+                with self.assertRaisesRegex(ValueError, "output-filter source contract"):
+                    REFERENCE.apache_phase4_runtime_effect(ROOT)
+
     def test_apache_phase4_unknown_partial_or_reordered_paths_are_rejected(self) -> None:
         current = self.apache_output_fixture(precommit=True)
         old = self.apache_output_fixture(precommit=False)
