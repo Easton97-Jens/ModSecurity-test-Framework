@@ -34,6 +34,8 @@ Connector-Testsuite, HAProxy-Adapter, aktives Testinventar, Source-Map, Testkata
 
 Dateien, Registereinträge und Make-Ziele werden gemeinsam entfernt. Die Prüfungen für ungenutzte Common-Quellen entfallen zuerst, damit die Connector-Änderung nach der Pin-Aktualisierung folgen kann. Berichte, deren letzte Änderung auf `master` älter als sieben Tage ist, liegen in der Archiv-Revision `c8a56db5`. Der Branch `master_archiv_20261224` hält sie ebenfalls fest.
 
+Pull Request 314 wurde gemergt, während dieser offen war. Danach wurde `master` in diesen Branch übernommen. Pull Request 314 änderte im aktiven Inventar drei Quell-Prüfsummen und keinen Eintrag, deshalb wurden Prüfsummen und Archivdatei neu erzeugt.
+
 ## Geänderte Dateien und Tests
 
 Entfernte Tests und ihr Grund:
@@ -67,6 +69,8 @@ Berichte: 242 Record-Paare und die sieben Dateien aus `reports/audits/findings/`
 | `run-active-tests.py --check`, `update-inventory-bindings.py --check`, `update-test-archive.py --check` | verifiziert |
 | `make test-contract-api` | exit 0, 24 Tests |
 | 36 Teile von `make lint` in diesem Repository | 30 Teile mit exit 0. Fünf Teile überschritten im parallelen Lauf Zeitlimits und bestehen, wenn ihre Tests allein laufen. `test_sonar_analysis_contract` schlägt fehl wie auf `master` |
+| Nach dem Merge mit `master` (314) und mit dem Connector-Branch, der Pull Request 595 enthält: alle 413 Connector-Testmodule | kein neuer fehlschlagender Test. 258 Module bestehen, 155 nicht, und diese 155 bestanden auch vorher nicht. Drei weitere Module in Unterpaketen, die in den früheren Läufen fehlten, zeigen nur Fehlschläge, die es auch auf `master` gibt |
+| Nach dem Merge: 46 Teile von `make lint` im Connector | exit 0 für alle 46 |
 
 ## Sicherheitsauswirkung
 

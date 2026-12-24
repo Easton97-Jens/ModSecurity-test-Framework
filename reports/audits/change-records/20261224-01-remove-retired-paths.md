@@ -34,6 +34,8 @@ Connector test suite, HAProxy adapters, active test inventory, source map, test 
 
 Remove the files, their registry entries and their Make targets together. Checks for unused Common sources go first, so that the Connector change can follow after the pin update. Reports whose last change on `master` is older than seven days move to the archive revision `c8a56db5`, which the branch `master_archiv_20261224` also keeps.
 
+Pull request 314 was merged while this one was open. `master` was then merged into this branch. Pull request 314 changed three source digests in the active inventory and no entry, so the digests and the archive file were regenerated.
+
 ## Changed files and tests
 
 Removed tests and their reason:
@@ -67,6 +69,8 @@ Reports: 242 record pairs and the seven files of `reports/audits/findings/` arch
 | `run-active-tests.py --check`, `update-inventory-bindings.py --check`, `update-test-archive.py --check` | verified |
 | `make test-contract-api` | exit 0, 24 tests |
 | 36 parts of `make lint` in this repository | 30 parts exit 0. Five parts missed time limits in the parallel run and pass when their tests run alone. `test_sonar_analysis_contract` fails as on `master` |
+| After the merge with `master` (314) and with the Connector branch that contains pull request 595: all 413 connector test modules | no new failing test. 258 modules pass, 155 do not, and those 155 did not pass before either. Three more modules in sub-packages, which the earlier runs missed, fail only tests that also fail on `master` |
+| After the merge: 46 parts of the Connector's `make lint` | exit 0 for all 46 |
 
 ## Security impact
 
