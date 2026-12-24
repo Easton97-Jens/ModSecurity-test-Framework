@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, modsecurity_include_flags
 
 ROOT = connector_root()
 MODULE = source_path('connectors/apache/src/mod_security3.c', root=ROOT)
@@ -134,6 +134,18 @@ void msc_set_log_cb(ModSecurity *engine, void (*callback)(void *, const void *))
     if (engine == NULL || callback == NULL) { exit(94); }
     ++callback_calls;
 }
+#if defined(MODSECURITY_VERSION_NUM) && MODSECURITY_VERSION_NUM >= 30180100
+/* rule_id.h asks this API only for a message its parser rejects. */
+size_t msc_get_rules_messages_size(const Transaction *transaction) {
+    (void)transaction;
+    return 0U;
+}
+size_t msc_get_rules_messages_rule_ids(const Transaction *transaction,
+    int64_t *ids, size_t capacity) {
+    (void)transaction; (void)ids; (void)capacity;
+    return 0U;
+}
+#endif
 int msc_intervention(Transaction *transaction, ModSecurityIntervention *out) {
     ++native_calls;
     out->status = native_status;
@@ -363,7 +375,8 @@ class ApacheNativeLifecycleTests(unittest.TestCase):
         common_sources = ("transaction_state.c", "decision_action.c", "intervention.c",
                           "block_statuses.c", "http_status.c", "rule_id.c")
         base = compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
-                           "-ffunction-sections", "-fdata-sections", "-I", include,
+                           "-ffunction-sections", "-fdata-sections",
+                           *modsecurity_include_flags(), "-I", include,
                            "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
         base += flags([apr, "--includes"])
         links = [str(source_path('common/src', root=ROOT) / name) for name in common_sources]

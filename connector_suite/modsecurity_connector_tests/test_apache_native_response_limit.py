@@ -15,7 +15,8 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import (
+    function_definition, modsecurity_include_flags, modsecurity_link_flags)
 from modsecurity_connector_tests.test_apache_event_sink_failures import FILTERS, MODULE, PREAMBLE, ROOT
 
 FILTER_FUNCTIONS = (
@@ -255,7 +256,7 @@ class ApacheNativeResponseLimitTests(unittest.TestCase):
             "http_status.c", "rule_id.c", "event.c", "event_jsonl.c", "integrity_event.c",
             "json_escape.c", "status.c", "late_intervention.c")
         command = shlex.split(os.environ.get("CC", "cc")) + ["-std=c17", "-Wall", "-Wextra", "-Werror",
-            "-pthread", "-I", include, "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
+            "-pthread", *modsecurity_include_flags(), *modsecurity_link_flags(), "-I", include, "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
         command += flags("apr-1-config", "--includes") + flags("apu-1-config", "--includes")
         command += [str(source)] + [str(source_path('common/src', root=ROOT) / name) for name in sources]
         command += [str(source_path('connectors/profile_registry.c', root=ROOT)), "-Wl,--wrap=msconnector_open_private_event_file",

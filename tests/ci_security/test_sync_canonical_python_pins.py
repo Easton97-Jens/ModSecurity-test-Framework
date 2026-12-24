@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,24 @@ REQUIREMENTS = """\
 PyYAML==6.0.3 \\
     --hash=sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5
 """
+
+
+class DevelopmentPyYamlPinTest(unittest.TestCase):
+    def test_development_files_use_the_canonical_release(self) -> None:
+        """A tool that raises only the development files must not pass."""
+        common = (ROOT / "ci/lib/common.sh").read_text(encoding="utf-8")
+        canonical = re.search(
+            r'^CI_CANONICAL_PYYAML_VERSION="([^"]+)"$', common, re.MULTILINE
+        )
+        if canonical is None:
+            self.fail("common.sh has no canonical PyYAML version")
+        for name in ("requirements-dev.txt", "connector_suite/requirements-dev.txt"):
+            with self.subTest(name=name):
+                lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+                self.assertEqual(
+                    [line for line in lines if line and not line.startswith("#")],
+                    [f"PyYAML=={canonical.group(1)}"],
+                )
 
 
 class CanonicalPythonPinsTest(unittest.TestCase):

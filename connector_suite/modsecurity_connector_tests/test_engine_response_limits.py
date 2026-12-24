@@ -15,6 +15,17 @@ import unittest
 ROOT = connector_root()
 
 
+def selected_engine_version():
+    """Return MODSECURITY_VERSION_NUM of the headers the fixtures compile with."""
+    prefix = os.environ.get("MODSECURITY_PREFIX", "")
+    include = os.environ.get("MODSECURITY_INCLUDE_DIR") or (str(Path(prefix) / "include") if prefix else "/usr/include")
+    header = (Path(include) / "modsecurity/modsecurity.h").read_text(encoding="utf-8")
+    match = re.search(r"^#define MODSECURITY_VERSION_NUM (\d+)$", header, re.MULTILINE)
+    if match is None:
+        raise ValueError("selected libModSecurity headers name no version number")
+    return int(match.group(1))
+
+
 def native_compile_command(source, binary, *, extra_sources=(), extra_flags=()):
     """Use the same selected libModSecurity paths as native bridge builds."""
     prefix = os.environ.get("MODSECURITY_PREFIX", "")
@@ -205,7 +216,10 @@ class EngineResponseLimits(unittest.TestCase):
             match = re.search(r"native_prefix=(\d+)", output)
             self.assertIsNotNone(match)
             observed[action] = int(match.group(1))
-        self.assertEqual(observed, {"Reject": 120, "ProcessPartial": 128})
+        # v3.0.14 drops the chunk that exceeds a rejected limit; v3.0.18 fills
+        # the limit first, so only 120 of 128 bytes remain in the older engine.
+        rejected = 128 if selected_engine_version() >= 30180100 else 120
+        self.assertEqual(observed, {"Reject": rejected, "ProcessPartial": 128})
 
     def test_native_request_retained_and_evaluated_prefix_telemetry(self):
         binary = self.directory / "request-telemetry"

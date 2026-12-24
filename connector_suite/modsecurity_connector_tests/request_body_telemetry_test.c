@@ -20,6 +20,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>
+#include <modsecurity/modsecurity.h>
 #include <modsecurity/transaction.h>
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/profile_registry.h"
@@ -84,10 +85,14 @@ static void verify_finish(msconnector_runtime_transaction *transaction,
         assert(!finished && error->code == MSCONNECTOR_ERROR_MODSECURITY_FAILURE);
         assert(!progress.finished && progress.bytes_inspected == 0U);
     } else {
-        size_t retained = 17U;
+        /* The connector reports what the engine kept. v3.0.18 keeps nothing
+         * without body access and fills a rejected body up to its limit;
+         * v3.0.14 keeps every accepted chunk and drops the exceeding one. */
+        const int engine_fills_limit = MODSECURITY_VERSION_NUM >= 30180100;
+        size_t retained = fixture->disabled && engine_fills_limit ? 0U : 17U;
         msconnector_body_limit_outcome outcome = MSCONNECTOR_BODY_LIMIT_OUTCOME_NONE;
         if (fixture->reject) {
-            retained = 8U;
+            retained = engine_fills_limit ? 16U : 8U;
             outcome = MSCONNECTOR_BODY_LIMIT_OUTCOME_REJECT;
         } else if (fixture->partial) {
             retained = 16U;
@@ -151,9 +156,9 @@ int main(int argc, char **argv) {
     write_fixture(&fixture, argv[1]);
     msconnector_runtime *runtime = NULL;
     char diagnostic[1024];
-    assert(msconnector_runtime_create("traefik", fixture.config, &runtime, diagnostic, sizeof(diagnostic)));
+    assert(msconnector_runtime_create("lighttpd", fixture.config, &runtime, diagnostic, sizeof(diagnostic)));
     assert(msconnector_runtime_set_transaction_profile(runtime,
-        msconnector_profile_registry_find("traefik-forwardauth")));
+        msconnector_profile_registry_find("lighttpd-patched")));
     msconnector_request request = {0};
     request.method = "POST";
     request.uri = "/telemetry";

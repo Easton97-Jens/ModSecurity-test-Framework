@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, modsecurity_include_flags
 
 ROOT = connector_root()
 FILTERS = source_path('connectors/apache/src/msc_filters.c', root=ROOT)
@@ -223,7 +223,7 @@ int main(int argc, char **argv) {
     if (fault == 5) {
         oversize = apr_palloc(pool, 8192U);
         memset(oversize, 'x', 8191U); oversize[8191U] = '\0';
-        request.unparsed_uri = oversize;
+        request.method = oversize;
     }
     msr.r = &request; msr.t = (Transaction *)&msr;
     request.request_config = (ap_conf_vector_t *)&msr;
@@ -251,7 +251,7 @@ int main(int argc, char **argv) {
     } else if (mode == 2) {
         oversize = apr_palloc(pool, 8192U);
         memset(oversize, 'x', 8191U); oversize[8191U] = '\0';
-        request.unparsed_uri = oversize;
+        request.method = oversize;
         first = apache_emit_intervention_event(&msr, &request, &input);
     } else if (mode == 3) {
         first = apache_log_rule_match_event(&msr, &request,
@@ -390,7 +390,8 @@ class ApacheEventSinkFailureTests(unittest.TestCase):
             "http_status.c", "rule_id.c", "event.c", "event_jsonl.c", "integrity_event.c",
             "json_escape.c", "status.c", "late_intervention.c")
         command = compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
-            "-I", include, "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT))]
+            *modsecurity_include_flags(), "-I", include, "-I", str(ROOT),
+            "-I", str(source_path('common/include', root=ROOT))]
         command += flags([apr, "--includes"]) + flags([apu, "--includes"])
         command += [str(source)] + [str(source_path('common/src', root=ROOT) / name) for name in sources]
         command += [str(source_path('connectors/profile_registry.c', root=ROOT)), "-Wl,--wrap=msconnector_open_private_event_file",
