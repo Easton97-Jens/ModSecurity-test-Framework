@@ -124,6 +124,18 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
         with self.assertRaises(AssertionError):
             MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
 
+    def test_selected_sidecar_extraction_includes_wait_helpers(self):
+        selected = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT).read_text()
+        extracted = MATERIALIZER["lighttpd_parts"](sidecar=selected)["native-lighttpd-sidecar-definitions.inc"]
+        waiter = extracted.index(function_definition(selected, "sidecar_wait"))
+        helpers = [name for name in MATERIALIZER["LIGHTTPD_SIDECAR_WAIT_HELPERS"] if name + "(" in selected]
+        for helper in helpers:
+            exact = function_definition(selected, helper)
+            self.assertIn(exact, extracted)
+            self.assertLess(extracted.index(exact), waiter)
+            with self.assertRaises(AssertionError):
+                MATERIALIZER["lighttpd_parts"](sidecar=selected.replace(exact, ""))
+
     def test_immutable_analysis_sidecar_extraction_without_optional_helper(self):
         result = subprocess.run(
             ["git", "-C", str(ROOT), "show",

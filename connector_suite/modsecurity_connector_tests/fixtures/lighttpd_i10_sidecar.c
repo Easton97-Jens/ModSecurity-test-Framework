@@ -402,7 +402,15 @@ static void fixture_exchange(const int *client, const int *upstream,
       .capacity = 8192U, .free_reserve = 4096U};
   fixture_spool_fd = open("/dev/null", O_RDWR);
   assert(fixture_spool_fd >= 0);
+#ifdef SIDECAR_EXCHANGE_TAKES_PROGRESS
+  pthread_mutex_t progress_lock = PTHREAD_MUTEX_INITIALIZER;
+  sidecar_client_progress progress = {.lock = &progress_lock, .fd = client[0]};
+  int result = sidecar_exchange(client[0], options, runtime, &budget, &progress);
+  assert(progress.waiting_since_ms == 0U);
+  TEST_REQUIRE(pthread_mutex_destroy(&progress_lock) == 0);
+#else
   int result = sidecar_exchange(client[0], options, runtime, &budget);
+#endif
   assert(budget.reserved == 0U);
   TEST_REQUIRE(fcntl(fixture_spool_fd, F_GETFD) < 0 && errno == EBADF);
   TEST_REQUIRE(pthread_mutex_destroy(&budget.lock) == 0);

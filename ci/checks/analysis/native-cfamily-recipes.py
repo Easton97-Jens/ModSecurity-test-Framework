@@ -229,6 +229,28 @@ LIGHTTPD_SIDECAR_FUNCTIONS = (
     "sidecar_exchange",
 )
 LIGHTTPD_SIDECAR_CHUNKED_PREFIX = "sidecar_chunked_"
+# Helpers of sidecar_wait in source order. Older Products lack some of them.
+LIGHTTPD_SIDECAR_WAIT_HELPERS = (
+    "sidecar_client_socket_error",
+    "sidecar_prepare_client_poll",
+    "sidecar_client_poll_cancelled",
+    "sidecar_wait_once",
+    "sidecar_progress_for",
+    "sidecar_progress_wait_begin",
+    "sidecar_progress_wait_end",
+    "sidecar_progress_add",
+)
+
+
+def defines_sidecar_helper(definition, sidecar: str, name: str) -> bool:
+    """Tell whether a helper exists; a use without its definition fails closed."""
+    try:
+        definition(sidecar, name)
+    except AssertionError:
+        if re.search(r"\b" + name + r"\s*\(", sidecar):
+            raise
+        return False
+    return True
 
 
 def lighttpd_parts(
@@ -269,18 +291,24 @@ def lighttpd_parts(
                 "static int sidecar_capture_request_endpoints"
             )
         ]
+        # Newer Products pass the client progress to sidecar_exchange.
+        if "sidecar_client_progress *progress" in definition(sidecar, "sidecar_exchange"):
+            types += "#define SIDECAR_EXCHANGE_TAKES_PROGRESS 1\n"
+            types += re.search(
+                r"^#define SIDECAR_SLOW_CLIENT_BYTES_PER_MS .+\n", sidecar, re.MULTILINE
+            )[0]
         result["native-lighttpd-sidecar-types.inc"] = types
         names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
+        position = names.index("sidecar_wait")
+        names[position:position] = [
+            name for name in LIGHTTPD_SIDECAR_WAIT_HELPERS
+            if defines_sidecar_helper(definition, sidecar, name)
+        ]
         # The immutable analysis fixture predates this additive refactor.
         # Include the exact productive helper only where its definition exists;
         # a call/prototype without its definition must still fail closed.
         optional = "sidecar_receive_response_chunk"
-        try:
-            definition(sidecar, optional)
-        except AssertionError:
-            if re.search(r"\b" + optional + r"\s*\(", sidecar):
-                raise
-        else:
+        if defines_sidecar_helper(definition, sidecar, optional):
             names.insert(names.index("sidecar_read_response_body"), optional)
         # Chunked transfer coding helpers (B7) exist only in newer Products.
         # They precede their callers in source order and are extracted the

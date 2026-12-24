@@ -3469,6 +3469,31 @@ ssize_t __wrap_send(int fd, const void *data, size_t size, int flags) {
                 time.sleep(0.02)
             self.assertEqual(upstream.record_count(), 1)
 
+    def test_a_slow_client_yields_its_worker_only_at_capacity(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+
+        for held, disconnected in ((15, 0), (16, 1)):
+            with self.subTest(held=held), self._fixture(
+                "", lambda _request: normal, timeout_ms=5000, **self._CHUNKED_OPTIONS,
+            ) as (sidecar, upstream, _events, _config):
+                held_clients: list[socket.socket] = []
+                try:
+                    for _ in range(held):
+                        client = sidecar.connect()
+                        client.sendall(
+                            b"POST /hold HTTP/1.1\r\nHost: example.test\r\nContent-Length: 9\r\n\r\n"
+                        )
+                        held_clients.append(client)
+                    # More than the tolerated second, far below the deadline.
+                    time.sleep(1.3)
+                    self.assertEqual(_status(sidecar.exchange(self._request())), 200)
+                    self.assertEqual(upstream.record_count(), 1)
+                    closed, _, _ = select.select(held_clients, [], [], 0.2)
+                    self.assertEqual(len(closed), disconnected)
+                finally:
+                    for client in held_clients:
+                        client.close()
+
     def test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline(self) -> None:
         large_body = b"x" * (1024 * 1024)
         large_response = (

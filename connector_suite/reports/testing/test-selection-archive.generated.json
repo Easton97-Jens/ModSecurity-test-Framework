@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a8595ac54b2ff426298a6f2bbffa934c08b82182c97267ed3df055f6cf5c36f0",
+  "inventory_sha256": "fc6ec8b1a3ed983a856f9ff5ca1d7faaf40f14d532ed109f20339907ce42cfc5",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1174,7 +1174,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c",
       "source": "tests/fixtures/lighttpd_i10_sidecar.c",
-      "source_sha256": "9eb6fa42885dab6b9c0e0f93c12039bccdb1f0e238b89eb892491e616f9e870e"
+      "source_sha256": "a838ac207c29a2ef0429ffa6d18d29f4ad2edaa23865555e22d3befac08c2fc6"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/fixtures/nginx_common_input_fault.c",
@@ -1382,7 +1382,7 @@
       "source_sha256": "0e59c41f53c8d1113d19be2ba65d527a802fbf2677a33349dceabf83614af6a5"
     }
   ],
-  "on_demand_definition_count": 9796,
+  "on_demand_definition_count": 9798,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -2449,10 +2449,11 @@
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_timeout_and_client_cancel_emit_distinct_terminal_events",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_client_reset_during_a_rule_block_does_not_invent_an_abort_host_action",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_parallel_capacity_and_connection_reuse_are_bounded",
+        "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_a_slow_client_yields_its_worker_only_at_capacity",
         "connector_suite.adapters.lighttpd.tests.test_stock_sidecar_contract.StockSidecarLoopbackContractTest.test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline"
       ],
       "source": "connectors/lighttpd/tests/test_stock_sidecar_contract.py",
-      "source_sha256": "6f1f59eccc30582bfa939f50ecb19f1fe6859fd486b44870b8c50378ea46530f"
+      "source_sha256": "aa4cb9e857cee952e7da1308a2508a231fc871d82396467a6beb8b87fced2a19"
     },
     {
       "contains_selected_definitions": [],
@@ -8087,6 +8088,7 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_preserves_exact_optional_helper",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_includes_chunked_helpers",
+        "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_selected_sidecar_extraction_includes_wait_helpers",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_immutable_analysis_sidecar_extraction_without_optional_helper",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_sidecar_socket_errors_and_exchange_result",
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_owned_socket_shutdown_is_once_for_success_and_failure",
@@ -8101,7 +8103,7 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "d17db208b9c99c0df54f63d5fd0a24d54636b25c156bf3a6a704cc14eb40147b"
+      "source_sha256": "031789a7a6ddfe7986a013052f2cb57c3920156d027cbeba210a5b6258be860d"
     },
     {
       "contains_selected_definitions": [],
