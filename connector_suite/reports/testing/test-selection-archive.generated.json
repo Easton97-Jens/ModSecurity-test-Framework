@@ -8103,7 +8103,7 @@
         "modsecurity_connector_tests.test_lighttpd_i10_adapter_errors.LighttpdI10AdapterErrors.test_native_mutations_are_red"
       ],
       "source": "tests/test_lighttpd_i10_adapter_errors.py",
-      "source_sha256": "031789a7a6ddfe7986a013052f2cb57c3920156d027cbeba210a5b6258be860d"
+      "source_sha256": "af036e95d858e491b7493017ed1e7114a55a142a768577d1065c805ed91a4656"
     },
     {
       "contains_selected_definitions": [],

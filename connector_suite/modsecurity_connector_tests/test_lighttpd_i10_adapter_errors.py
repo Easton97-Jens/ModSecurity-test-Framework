@@ -133,8 +133,9 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
             exact = function_definition(selected, helper)
             self.assertIn(exact, extracted)
             self.assertLess(extracted.index(exact), waiter)
+            without_helper = selected.replace(exact, "")
             with self.assertRaises(AssertionError):
-                MATERIALIZER["lighttpd_parts"](sidecar=selected.replace(exact, ""))
+                MATERIALIZER["lighttpd_parts"](sidecar=without_helper)
 
     def test_immutable_analysis_sidecar_extraction_without_optional_helper(self):
         result = subprocess.run(
