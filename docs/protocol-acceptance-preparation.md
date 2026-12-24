@@ -100,7 +100,7 @@ not substitute for host runs. Keep the existing
 `tests.no_crs.test_nginx_protocol_executor` and
 `modsecurity_connector_tests.test_nginx_full_lifecycle_protocol_wiring`
 regressions. Run-scoped commands, identities, outcomes and outstanding checks
-belong in the paired [Change Record](../reports/audits/change-records/20261106-01-protocol-acceptance-preparation.md).
+belong in the paired [Change Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261106-01-protocol-acceptance-preparation.md).
 Local Sonar is suspended for this task; existing GitHub Sonar and CodeQL checks
 remain required. Preparation evidence and later full acceptance are separate.
 

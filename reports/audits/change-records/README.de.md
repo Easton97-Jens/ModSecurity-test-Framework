@@ -16,44 +16,15 @@ beschrieben.
 
 ## Aktuelle Records
 
-- [Traefik-H1-Runner-Auswahl (2026-12-11)](20261211-01-traefik-h1-runner-selection.de.md)
-- [Stock-Lighttpd-Vertrag für Client-Abbruch während der Response (2026-12-11)](CR-20261211-lighttpd-response-client-abort-contract.de.md)
-- [Stock-Lighttpd-Spool-Fehlervertrag (2026-12-11)](20261211-01-lighttpd-spool-failure-contract.de.md)
-- [Stabilität der Lighttpd-Strict-Fixture-Barriere (2026-12-11)](CR-20261211-lighttpd-strict-helper-stability.de.md)
-
-- [Triage der Abruf-Tests, Speicherwurzel und Repository-Lint (2026-12-04)](20261204-01-test-health-on-demand-storage-lint.de.md)
-
-- [Traefik-Hostruntime- und Abschlussvertrag (2026-12-03)](20261203-01-traefik-hostruntime-closure-contract.de.md)
-
-- [Lighttpd-Abnahmevoraussetzungen (2026-12-03)](20261203-01-lighttpd-qualification-prerequisites.de.md)
-
-- [Traefik-Runroots und physisches EOF (2026-12-02)](20261202-16-traefik-run-roots-and-eof.de.md)
-
-- [Traefik-Hostartefaktgrenzen (2026-12-02)](20261202-15-traefik-host-artifact-boundaries.de.md)
-- [Traefik Qualitäts- und Abschlusskorrekturen (2026-12-02)](20261202-14-traefik-quality-and-completion.de.md)
-- [Gestagte Traefik-Hostversion (2026-12-02)](20261202-13-traefik-host-version.de.md)
-- [Traefik-MRC1-Startreihenfolge (2026-12-02)](20261202-12-traefik-mrc1-startup-order.de.md)
-- [Traefik-Request-Beobachtungsledger (2026-12-02)](20261202-11-traefik-request-ledger.de.md)
-- [Klassische Traefik-MRC1-Stagebindung (2026-12-02)](20261202-10-traefik-mrc1-stage-binding.de.md)
-
-- [Traefik-Sentinel-Lifecycle-Widersprüche (2026-12-02)](20261202-09-traefik-sentinel-conflicts.de.md)
-- [Private kanonische Traefik-Laufwurzeln (2026-12-02)](20261202-08-traefik-private-run-root.de.md)
-- [Traefik-H1-Auswahlregression (2026-12-02)](20261202-07-traefik-profile-assertions.de.md)
-- [Klassischer Traefik-MRC1-P4-Allow-Nachweis (2026-12-02)](20261202-06-traefik-mrc1-p4-allow-proof.de.md)
-- [Traefik-Auswahlschemas (2026-12-02)](20261202-05-traefik-selection-schemas.de.md)
-- [Nativer Traefik-P4-Allow-Nachweis (2026-12-02)](20261202-04-traefik-native-p4-allow-proof.de.md)
-- [Traefik-H2-Responsepolicy-Fixtures (2026-12-02)](20261202-03-traefik-h2-policy-fixtures.de.md)
-- [Vertrauenswürdige Traefik-MRC1-Provenienz (2026-12-02)](20261202-02-traefik-mrc1-provenance.de.md)
-- [Kanonische Traefik-Evidenz vorbereiten (2026-12-02)](20261202-01-traefik-canonical-evidence.de.md)
-- [Connector-Matrixprüfung isolieren (2026-11-30)](20261130-02-isolate-connector-matrix-checks.de.md)
-
-- [Historische Change Records archivieren (2026-11-29)](20261129-01-archive-historical-change-records.de.md)
-- [No-CRS-Sonar-Wartbarkeit (2026-10-03)](20261003-02-no-crs-sonar-maintainability.de.md)
-- [NGINX-Size-Configtest-Vertrag (2026-10-03)](20261003-01-nginx-size-configtest.de.md)
-- [NGINX-Konfigurationstest-Evidence (2026-10-01)](20261001-02-nginx-configtest-evidence.de.md)
-- [NGINX-Empty-Header-Runner (2026-10-01)](20261001-01-empty-header-runner.de.md)
+- [Eingestellte Connector-Wege entfernen und alte Berichte archivieren (2026-12-24)](20261224-01-remove-retired-paths.de.md)
+- [Envoy- und Traefik-Altsubstanz entfernen (2026-12-22)](CR-20261222-retire-envoy-traefik.de.md)
+- [Nativer Connector-Umfang des Frameworks (2026-12-20)](CR-20261220-native-framework-scope.de.md)
+- [Regression für Traefik-Native-Informationsantworten (2026-11-01)](20261101-01-traefik-native-informational.de.md)
+- [MRTS-Paketvollständigkeit und Quellenbindung (2026-10-30)](20261030-01-mrts-package-integrity.de.md)
 
 ## Historische Records
+
+Die 242 englisch-deutschen Record-Paare von Oktober bis 15. Dezember 2026 und die Dateien aus `reports/audits/findings/` sind in der [archivierten Git-Revision `c8a56db5`](https://github.com/Easton97-Jens/ModSecurity-test-Framework/tree/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits) verfügbar. Der Branch `master_archiv_20261224` hält dieselbe Revision fest. Der MRTS-Record bleibt hier, weil `connector_suite/modsecurity_connector_ci/tools/build-migration-map.py` ihn nennt.
 
 Die 88 englisch-deutschen Record-Paare von Juli bis September 2026 sind in der [archivierten Git-Revision](https://github.com/Easton97-Jens/ModSecurity-test-Framework/tree/853ee5486f8dfde6252499510426f8dd3d0b0020/reports/audits/change-records) abrufbar. Ihre ursprünglichen Dateinamen und Inhalte bleiben erhalten. In einem Klon mit dieser Revision zeigt `git show <revision>:<repository-relative-path>` einzelne Dateien an.
 

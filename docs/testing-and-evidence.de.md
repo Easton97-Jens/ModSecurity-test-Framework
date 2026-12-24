@@ -285,8 +285,8 @@ implementierte Konfigurationsrealisierung und werden weder zu PASS umgewandelt
 noch aus der Required-Coverage ausgeschlossen.
 
 Historische Retained-Build-Diagnosen für `invalid_boolean` und `invalid_size`
-stehen im [Konfigurations-Evidence-Change-Record](../reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md)
-und im [Size-Vertrag-Change-Record](../reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
+stehen im [Konfigurations-Evidence-Change-Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261001-02-nginx-configtest-evidence.de.md)
+und im [Size-Vertrag-Change-Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261003-01-nginx-size-configtest.de.md).
 Ihre einzelnen Case-Ergebnisse behalten den aufgezeichneten Diagnoseumfang und
 die fehlgeschlagenen Aggregate.
 
@@ -391,7 +391,7 @@ Normalizer verlangt zusätzlich das echte native Phase-1-Event dieser Regel.
 Curl-basierte Host-Treiber müssen die ausdrückliche Leerheader-Notation des
 Clients statt seiner Unterdrückungsnotation verwenden. Host-Verhalten und
 vollständige Exact-Head-Promotion bleiben Parent-eigen.
-Siehe den [Leerheader-Runner-Change-Record](../reports/audits/change-records/20261001-01-empty-header-runner.de.md).
+Siehe den [Leerheader-Runner-Change-Record](https://github.com/Easton97-Jens/ModSecurity-test-Framework/blob/c8a56db5ead33bf7e00fdef61e46c768286ab8b9/reports/audits/change-records/20261001-01-empty-header-runner.de.md).
 
 Die Variante `no-crs` materialisiert nur lokale Regeln. Die Variante `with-crs`
 lädt die konfigurierte Core Rule Set vor lokalen Fallregeln. Optionale
