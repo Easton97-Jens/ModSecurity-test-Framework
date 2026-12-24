@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Sonar findings in native test fixtures (2026-12-24)](20261224-02-native-fixture-findings.md)
 - [Remove retired connector paths and archive old reports (2026-12-24)](20261224-01-remove-retired-paths.md)
 - [Retire Envoy and Traefik implementation paths (2026-12-22)](CR-20261222-retire-envoy-traefik.md)
 - [Native connector Framework scope (2026-12-20)](CR-20261220-native-framework-scope.md)

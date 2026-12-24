@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Sonar-Befunde in nativen Testhilfen (2026-12-24)](20261224-02-native-fixture-findings.de.md)
 - [Eingestellte Connector-Wege entfernen und alte Berichte archivieren (2026-12-24)](20261224-01-remove-retired-paths.de.md)
 - [Envoy- und Traefik-Altsubstanz entfernen (2026-12-22)](CR-20261222-retire-envoy-traefik.de.md)
 - [Nativer Connector-Umfang des Frameworks (2026-12-20)](CR-20261220-native-framework-scope.de.md)

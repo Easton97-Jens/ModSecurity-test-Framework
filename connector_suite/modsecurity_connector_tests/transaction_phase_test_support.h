@@ -7,9 +7,33 @@
 #define MSCONNECTOR_TRANSACTION_PHASE_TEST_SUPPORT_H
 
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "common/runtime/msconnector_runtime.h"
+
+/* Print a runtime diagnostic. It can quote paths and configuration text, so
+ * every byte outside printable ASCII is replaced and cannot forge a line. */
+static inline void msconnector_test_print_diagnostic(
+    const char *label,
+    const char *diagnostic)
+{
+    static const char printable[] =
+        " !\"#$%&'()*+,-./0123456789:;<=>?@"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+        "abcdefghijklmnopqrstuvwxyz{|}~";
+    size_t index;
+
+    assert(label != NULL);
+    assert(diagnostic != NULL);
+    fputs(label, stderr);
+    fputs(": ", stderr);
+    for (index = 0U; diagnostic[index] != '\0'; ++index) {
+        const char *safe = strchr(printable, diagnostic[index]);
+        fputc(safe != NULL ? *safe : '?', stderr);
+    }
+    fputc('\n', stderr);
+}
 
 /* Build the canonical request context used by response-companion tests.  The
  * caller supplies the scenario URI so protocol-specific assertions remain

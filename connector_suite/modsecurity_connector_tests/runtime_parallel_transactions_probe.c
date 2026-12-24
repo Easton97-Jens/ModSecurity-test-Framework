@@ -2,6 +2,7 @@
  * rendezvous at the native connection callback and inspect registry leases. */
 #include RUNTIME_SOURCE
 #include "connectors/profile_registry.h"
+#include "transaction_phase_test_support.h"
 #include <pthread.h>
 
 #define WORKERS 4U
@@ -199,7 +200,7 @@ int main(int argc, char **argv) {
     char error[512];
     if (argc != 2) return 2;
     if (!msconnector_runtime_create("traefik", argv[1], &shared, error, sizeof(error))) {
-        fprintf(stderr, "runtime create: %s\n", error); return 2;
+        msconnector_test_print_diagnostic("runtime create", error); return 2;
     }
     if (!msconnector_runtime_set_event_integration_mode(shared, "native-traefik-middleware") ||
         !msconnector_runtime_set_transaction_profile(shared, msconnector_profile_registry_find("traefik-native-uds"))) return 2;

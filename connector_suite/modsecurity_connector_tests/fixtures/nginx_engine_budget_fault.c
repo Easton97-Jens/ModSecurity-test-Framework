@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 #include "msconnector/transaction_contract.h"
@@ -114,7 +113,7 @@ static int process(void *transaction, int phase, const char *symbol)
         (unsigned long long)nanoseconds(&start), (unsigned long long)nanoseconds(&end),
         (unsigned long long)(nanoseconds(&end) - nanoseconds(&start)));
     if (length <= 0 || (size_t)length >= sizeof(line) ||
-        syscall(SYS_write, evidence, line, (size_t)length) != length) {
+        write(evidence, line, (size_t)length) != (ssize_t)length) {
         _exit(126);
     }
     return result;
@@ -163,7 +162,7 @@ int msconnector_transaction_contract_cleanup(msconnector_transaction_contract *c
         (contract->completed_phase_mask & (wanted_phase == 1
             ? MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 : MSCONNECTOR_TRANSACTION_PHASE_MASK_P4)) != 0U);
     if (length <= 0 || (size_t)length >= sizeof(line) ||
-        syscall(SYS_write, evidence, line, (size_t)length) != length) {
+        write(evidence, line, (size_t)length) != (ssize_t)length) {
         _exit(126);
     }
     return result;
