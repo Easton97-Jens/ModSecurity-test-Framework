@@ -271,8 +271,8 @@ static int request_limit_test(int argc, char **argv) {
     CHECK(close_test_file(&file));
     CHECK(msconnector_runtime_create("lighttpd", config, &runtime, diagnostic, sizeof(diagnostic)) ||
         (fprintf(stderr, "%s\n", diagnostic), 0));
-    CHECK(msconnector_runtime_set_event_integration_mode(runtime, "stock-lighttpd-sidecar"));
-    CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-stock")));
+    CHECK(msconnector_runtime_set_event_integration_mode(runtime, "patched-native-lighttpd"));
+    CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-patched")));
     request.method = "POST"; request.uri = "/engine-request-limit"; request.http_version = "HTTP/1.1";
     request.client.address = "127.0.0.1"; request.client.port = 1;
     request.server.address = "127.0.0.1"; request.server.port = 2;
@@ -399,8 +399,8 @@ int main(int argc, char **argv) {
     CHECK(close_test_file(&file));
     CHECK(msconnector_runtime_create("lighttpd", config, &runtime, message, sizeof(message)) ||
           (fprintf(stderr, "%s\n", message), 0));
-    CHECK(msconnector_runtime_set_event_integration_mode(runtime, "stock-lighttpd-sidecar"));
-    CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-stock")));
+    CHECK(msconnector_runtime_set_event_integration_mode(runtime, "patched-native-lighttpd"));
+    CHECK(msconnector_runtime_set_transaction_profile(runtime, msconnector_profile_registry_find("lighttpd-patched")));
     CHECK(msconnector_test_begin_transaction(runtime, "/engine-response-limit", "real-limit-test", &tx, &decision, &error));
     response.status = 200; response.http_version = "HTTP/1.1";
     response.headers = headers; response.header_count = 1U;

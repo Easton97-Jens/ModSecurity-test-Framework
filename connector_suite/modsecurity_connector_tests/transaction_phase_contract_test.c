@@ -9,7 +9,7 @@
 #include "msconnector/resource_limits.h"
 #include "msconnector/transaction_contract.h"
 #include "msconnector/transaction_state.h"
-#include "connectors/profile_registry.h"
+#include "companion_test_profiles.h"
 
 static int failures;
 
@@ -85,7 +85,7 @@ static msconnector_transaction_contract make_contract(const char *solution_id,
     const char *transaction_id) {
     msconnector_transaction_contract contract;
     const msconnector_transaction_profile *profile =
-        msconnector_profile_registry_find(solution_id);
+        companion_test_profile_find(solution_id);
     CHECK(profile != NULL);
     CHECK(msconnector_transaction_contract_init(&contract, profile, transaction_id,
         NULL, NULL, MSCONNECTOR_TRANSACTION_MODE_STRICT, 100U) ==
@@ -97,7 +97,7 @@ static msconnector_transaction_contract make_contract_on_host(
     const char *solution_id, const char *transaction_id, const char *host_id) {
     msconnector_transaction_contract contract;
     const msconnector_transaction_profile *profile =
-        msconnector_profile_registry_find(solution_id);
+        companion_test_profile_find(solution_id);
 
     CHECK(profile != NULL);
     CHECK(msconnector_transaction_contract_init(&contract, profile, transaction_id,
@@ -134,7 +134,7 @@ static void test_profiles_and_semantics(void) {
     const msconnector_transaction_profile *profiles =
         msconnector_profile_registry_all(&count);
     CHECK(profiles != NULL);
-    CHECK(count == 10U);
+    CHECK(count == 4U);
     CHECK(strcmp(msconnector_transaction_phase_contract_semantics(
         MSCONNECTOR_PHASE_REQUEST_HEADERS),
         "request headers after connection/URI prerequisites and before request commit") == 0);
@@ -154,51 +154,51 @@ static void test_profiles_and_semantics(void) {
             CHECK(profiles[i].profile_name != NULL);
             CHECK(profiles[i].connector_id != NULL);
             CHECK(profiles[i].host_adapter_id != NULL);
+            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+                MSCONNECTOR_PHASE_REQUEST_HEADERS) ==
+                MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
+            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+                MSCONNECTOR_PHASE_REQUEST_BODY) ==
+                MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
+            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+                MSCONNECTOR_PHASE_RESPONSE_HEADERS) ==
+                MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
+            CHECK(msconnector_transaction_profile_phase_route(&profiles[i],
+                MSCONNECTOR_PHASE_RESPONSE_BODY) ==
+                MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
         }
     }
-    if (profiles != NULL && count > 4U) {
-        CHECK(msconnector_transaction_profile_phase_route(&profiles[4],
-            MSCONNECTOR_PHASE_RESPONSE_HEADERS) ==
-            MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED);
-    }
     {
-        const msconnector_transaction_profile *spop =
-            msconnector_profile_registry_find("haproxy-spoe-spop");
-        CHECK(spop != NULL);
-        CHECK(msconnector_transaction_profile_phase_route(spop,
+        const msconnector_transaction_profile *companion =
+            companion_test_profile_find("test-companion");
+        CHECK(companion != NULL);
+        CHECK(msconnector_transaction_profile_phase_route(companion,
             MSCONNECTOR_PHASE_REQUEST_HEADERS) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-        CHECK(msconnector_transaction_profile_phase_route(spop,
+        CHECK(msconnector_transaction_profile_phase_route(companion,
             MSCONNECTOR_PHASE_REQUEST_BODY) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-        CHECK(msconnector_transaction_profile_phase_route(spop,
+        CHECK(msconnector_transaction_profile_phase_route(companion,
             MSCONNECTOR_PHASE_RESPONSE_HEADERS) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED);
-        CHECK(msconnector_transaction_profile_phase_route(spop,
+        CHECK(msconnector_transaction_profile_phase_route(companion,
             MSCONNECTOR_PHASE_RESPONSE_BODY) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED);
     }
-    CHECK(msconnector_transaction_profile_phase_route(&profiles[6],
-        MSCONNECTOR_PHASE_RESPONSE_BODY) ==
-        MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED);
-    CHECK(msconnector_transaction_profile_phase_route(&profiles[8],
-        MSCONNECTOR_PHASE_REQUEST_BODY) ==
-        MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
     {
-        const msconnector_transaction_profile *stock_native =
-            msconnector_profile_registry_find_route("lighttpd",
-                "stock-lighttpd");
-        CHECK(stock_native != NULL);
-        CHECK(msconnector_transaction_profile_phase_route(stock_native,
+        const msconnector_transaction_profile *headers_only =
+            companion_test_profile_find("test-headers-only");
+        CHECK(headers_only != NULL);
+        CHECK(msconnector_transaction_profile_phase_route(headers_only,
             MSCONNECTOR_PHASE_REQUEST_HEADERS) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-        CHECK(msconnector_transaction_profile_phase_route(stock_native,
+        CHECK(msconnector_transaction_profile_phase_route(headers_only,
             MSCONNECTOR_PHASE_REQUEST_BODY) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_UNSUPPORTED);
-        CHECK(msconnector_transaction_profile_phase_route(stock_native,
+        CHECK(msconnector_transaction_profile_phase_route(headers_only,
             MSCONNECTOR_PHASE_RESPONSE_HEADERS) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
-        CHECK(msconnector_transaction_profile_phase_route(stock_native,
+        CHECK(msconnector_transaction_profile_phase_route(headers_only,
             MSCONNECTOR_PHASE_RESPONSE_BODY) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_UNSUPPORTED);
     }
@@ -268,14 +268,11 @@ static void test_profile_lifecycle_routes(void) {
         "apache",
         "nginx",
         "haproxy-htx",
-        "envoy-ext-proc",
-        "traefik-native-uds",
         "lighttpd-patched"
     };
     static const char *const companion_profiles[] = {
-        "haproxy-spoe-spop",
-        "envoy-ext-authz",
-        "traefik-forwardauth"
+        "test-companion",
+        "test-companion-other"
     };
     msconnector_transaction_contract contract;
 
@@ -309,12 +306,11 @@ static void test_profile_lifecycle_routes(void) {
     }
 
     {
-        const msconnector_transaction_profile *stock_native =
-            msconnector_profile_registry_find_route("lighttpd",
-                "stock-lighttpd");
-        CHECK(stock_native != NULL);
-        CHECK(msconnector_transaction_contract_init(&contract, stock_native,
-            "tx-stock-unsupported", NULL, NULL,
+        const msconnector_transaction_profile *headers_only =
+            companion_test_profile_find("test-headers-only");
+        CHECK(headers_only != NULL);
+        CHECK(msconnector_transaction_contract_init(&contract, headers_only,
+            "tx-unsupported", NULL, NULL,
             MSCONNECTOR_TRANSACTION_MODE_STRICT, 500U) ==
             MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     }
@@ -327,15 +323,6 @@ static void test_profile_lifecycle_routes(void) {
         MSCONNECTOR_TRANSACTION_TRANSITION_UNSUPPORTED_PHASE);
     CHECK(msconnector_transaction_contract_cleanup(&contract, 530U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP);
-
-    /* The named Stock solution uses its selected traffic-owning sidecar
-     * route; its direct native P1/P3 translation above remains explicit. */
-    contract = make_contract("lighttpd-stock", "tx-stock-sidecar");
-    complete_all_direct(&contract);
-    CHECK(msconnector_transaction_contract_finish(&contract, 550U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    CHECK(msconnector_transaction_contract_cleanup(&contract, 560U) ==
-        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
 }
 
 static void test_active_phase_timeout_and_cancel(void) {
@@ -457,7 +444,7 @@ static void test_exact_length_transaction_id_validation(void) {
 static void test_canonical_transaction_id_uniqueness(void) {
     enum { WORKER_COUNT = 8 };
     const msconnector_transaction_profile *profile =
-        msconnector_profile_registry_find("envoy-ext-authz");
+        companion_test_profile_find("test-companion");
     canonical_id_worker workers[WORKER_COUNT];
     pthread_t threads[WORKER_COUNT];
 
@@ -544,7 +531,7 @@ static void test_sequence_failures(void) {
         CHECK(contract.status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED);
     }
 
-    contract = make_contract("envoy-ext-authz", "tx-handoff-cleanup");
+    contract = make_contract("test-companion", "tx-handoff-cleanup");
     complete_direct_phase(&contract, MSCONNECTOR_PHASE_REQUEST_HEADERS, 5U);
     complete_direct_phase(&contract, MSCONNECTOR_PHASE_REQUEST_BODY, 7U);
     CHECK(msconnector_transaction_contract_handoff_response_companion(&contract, 9U) ==
@@ -603,8 +590,20 @@ static void test_limits_and_decisions(void) {
         MSCONNECTOR_PHASE_RESPONSE_BODY, 4U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_contract_record_body(&contract, 1, 5U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    contract.response_body_bytes = SIZE_MAX;
+    /* Response counters are observations and saturate. */
+    contract.response_body_bytes = UINT64_MAX;
     CHECK(msconnector_transaction_contract_record_body(&contract, 1, 1U) ==
+        MSCONNECTOR_TRANSACTION_TRANSITION_OK);
+    CHECK(contract.response_body_bytes == UINT64_MAX);
+    CHECK(contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE);
+
+    /* Request counters stay checked and fail closed. */
+    contract = make_contract("apache", "tx-request-limit");
+    complete_direct_phase(&contract, MSCONNECTOR_PHASE_REQUEST_HEADERS, 1U);
+    CHECK(msconnector_transaction_contract_begin_phase(&contract,
+        MSCONNECTOR_PHASE_REQUEST_BODY, 2U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
+    contract.request_body_bytes = SIZE_MAX;
+    CHECK(msconnector_transaction_contract_record_body(&contract, 0, 1U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_INVALID);
     CHECK(contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
 
@@ -1044,27 +1043,27 @@ static void *register_companion_request(void *opaque) {
 static void test_correlation_registry(void) {
     msconnector_transaction_correlation_registry registry;
     msconnector_transaction_contract first = make_contract_on_host(
-        "envoy-ext-authz", "tx-corr-1", "ext_authz@127.0.0.1:9191");
+        "test-companion", "tx-corr-1", "companion@127.0.0.1:9191");
     msconnector_transaction_contract second = make_contract_on_host(
-        "traefik-forwardauth", "tx-corr-2", "forwardAuth@127.0.0.1:9192");
+        "test-companion-other", "tx-corr-2", "other@127.0.0.1:9192");
     msconnector_transaction_contract claimed;
     msconnector_transaction_contract wrong;
 
     prepare_companion_request(&first);
     prepare_companion_request(&second);
     msconnector_transaction_correlation_registry_init(&registry);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "missing", "envoy",
-        "ext_authz@127.0.0.1:9191", 100U, &claimed) ==
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "missing", COMPANION_TEST_CONNECTOR,
+        "companion@127.0.0.1:9191", 100U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISSING);
     CHECK(msconnector_transaction_correlation_register_request(&registry, &first, 200U, 50U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_register_request(&registry, &first, 200U, 50U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_DUPLICATE_PHASE);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "traefik",
-        "forwardAuth@127.0.0.1:9192", 201U, &claimed) ==
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", COMPANION_TEST_OTHER_CONNECTOR,
+        "other@127.0.0.1:9192", 201U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_MISMATCH);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "envoy",
-        "ext_authz@127.0.0.1:9191", 202U, &claimed) ==
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", COMPANION_TEST_CONNECTOR,
+        "companion@127.0.0.1:9191", 202U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(claimed.transaction_id[0] != '\0');
     complete_companion_phase(&claimed, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 203U);
@@ -1075,8 +1074,8 @@ static void test_correlation_registry(void) {
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_register_request(&registry, &first, 207U, 50U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", "envoy",
-        "ext_authz@127.0.0.1:9191", 208U, &claimed) ==
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-1", COMPANION_TEST_CONNECTOR,
+        "companion@127.0.0.1:9191", 208U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     wrong = claimed;
     memcpy(wrong.host_id, "wrong-host", sizeof("wrong-host"));
@@ -1089,16 +1088,16 @@ static void test_correlation_registry(void) {
 
     CHECK(msconnector_transaction_correlation_register_request(&registry, &second, 300U, 10U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-2", "traefik",
-        "forwardAuth@127.0.0.1:9192", 311U, &claimed) ==
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-corr-2", COMPANION_TEST_OTHER_CONNECTOR,
+        "other@127.0.0.1:9192", 311U, &claimed) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_CORRELATION_EXPIRED);
     CHECK(msconnector_transaction_correlation_expire(&registry, 400U) == 0U);
 }
 
 static void test_parallel_and_stream_reuse(void) {
     msconnector_transaction_correlation_registry registry;
-    msconnector_transaction_contract a = make_contract("envoy-ext-authz", "stream-a");
-    msconnector_transaction_contract b = make_contract("envoy-ext-authz", "stream-b");
+    msconnector_transaction_contract a = make_contract("test-companion", "stream-a");
+    msconnector_transaction_contract b = make_contract("test-companion", "stream-b");
     msconnector_transaction_contract claimed;
     registry_register_worker first = {&registry, &a, MSCONNECTOR_TRANSACTION_TRANSITION_INVALID};
     registry_register_worker second = {&registry, &b, MSCONNECTOR_TRANSACTION_TRANSITION_INVALID};
@@ -1114,8 +1113,8 @@ static void test_parallel_and_stream_reuse(void) {
     CHECK(pthread_join(second_thread, NULL) == 0);
     CHECK(first.result == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(second.result == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "stream-b", "envoy",
-        "ext_authz", 11U, &claimed) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "stream-b", COMPANION_TEST_CONNECTOR,
+        COMPANION_TEST_ADAPTER, 11U, &claimed) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_release(&registry, &claimed, 12U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_PREMATURE_CLEANUP);
     CHECK(msconnector_transaction_correlation_release(&registry, &a, 13U) ==
@@ -1124,15 +1123,15 @@ static void test_parallel_and_stream_reuse(void) {
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_release(&registry, &claimed, 15U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
-    CHECK(msconnector_transaction_correlation_revoke_request(&registry, "stream-a", "envoy",
-        "ext_authz", 16U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
+    CHECK(msconnector_transaction_correlation_revoke_request(&registry, "stream-a", COMPANION_TEST_CONNECTOR,
+        COMPANION_TEST_ADAPTER, 16U) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_register_request(&registry, &a, 17U, 100U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
 }
 
 static void test_companion_handoff_and_copy_isolation(void) {
     msconnector_transaction_correlation_registry registry;
-    msconnector_transaction_contract request = make_contract("envoy-ext-authz", "tx-handoff");
+    msconnector_transaction_contract request = make_contract("test-companion", "tx-handoff");
     msconnector_transaction_contract response;
 
     prepare_companion_request(&request);
@@ -1145,8 +1144,8 @@ static void test_companion_handoff_and_copy_isolation(void) {
     CHECK(msconnector_transaction_contract_finish(&request, 11U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_SKIPPED_PHASE);
     CHECK(request.status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL);
-    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-handoff", "envoy",
-        "ext_authz", 12U, &response) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
+    CHECK(msconnector_transaction_correlation_claim_response(&registry, "tx-handoff", COMPANION_TEST_CONNECTOR,
+        COMPANION_TEST_ADAPTER, 12U, &response) == MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     CHECK(msconnector_transaction_correlation_expire(&registry, 16U) == 1U);
     complete_companion_phase(&response, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 17U);
     complete_companion_phase(&response, MSCONNECTOR_PHASE_RESPONSE_BODY, 18U);
@@ -1158,7 +1157,7 @@ static void test_companion_handoff_and_copy_isolation(void) {
 
 static void test_live_companion_claim(void) {
     msconnector_transaction_contract contract = make_contract_on_host(
-        "envoy-ext-authz", "tx-live-handoff", "ext_authz@127.0.0.1:9191");
+        "test-companion", "tx-live-handoff", "companion@127.0.0.1:9191");
 
     prepare_companion_request(&contract);
     CHECK(msconnector_transaction_contract_handoff_response_companion(&contract, 10U) ==
