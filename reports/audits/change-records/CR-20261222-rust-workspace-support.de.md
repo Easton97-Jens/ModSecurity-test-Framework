@@ -939,3 +939,29 @@ wiederholt noch umgangen. Native CPU-Skalierung, native Heap-Bilanz,
 Reload/Hard-Hang und vollständige ursprüngliche Profil-/Migrationsabnahme bleiben
 offen. Dieser Schritt ändert keine Parent-Quellen, Gitlinks/Revisionspins, MRTS,
 alten Fallerwartungen oder privaten C-Befunde.
+
+### Katalog-Gegenprobe im eigenständigen CI-Kontext, 2026-12-24
+
+Framework41524acc und Parenta7bef1f6 wurden getrennt normal committed/gepusht
+(1420–1423), geschützte Pointer unverändert. Neues Framework-test-common51498307101
+behält FAIL103/104 in einer vorhandenen CLI-Gegenprobe: Eigenständige Framework-CI
+hat keinen Parent-Kontext; die echte Zulassung weist dessen Fehlen korrekt ab,
+bevor der Test seine beabsichtigte nicht beobachtbare Erwartung erreicht. Der
+geprüfte hashgesperrte Installer besteht. Exaktes lokales1424 mit leeren Parent-
+Angaben reproduziert dieselbe fehlgeschlagene Text-Assertion.
+
+Nur der Framework-Kontext jener Unit wird explizit gesetzt. Ihre ursprüngliche
+Ablehnung der nicht beobachtbaren Erwartung und Kein-Lauf/Kein-Build-Assertions
+bleiben. Eine zusätzliche separate Unit nutzt den echten Kontextanbieter und
+prüft, dass fehlende Parent-Eingaben weiter vor Ausführung scheitern.1425 besteht
+105 Guards der exakt sieben CI-Module mit leerer Parent-Umgebung. Der vorhandene
+Generator erfasst nun9399 verfügbare Definitionen/739 Quellen;80 Standardselektoren/
+100 Fälle sowie ursprüngliche YAML/Regeln/Requests/Erwartungen bleiben unverändert.
+
+Dieser Framework-Nachtrag mit vier Dateien besitzt den bisherigen Katalogtest,
+generiertes Archiv und dasselbe EN/DE-CR-Paar. Runtime-Python bleibtc21599f2,
+Parent-Rust bleibtbc36454f; qualifizierte50 HTTP/50 TX/192 Originalereignisse und
+beide805-Test-Workspaces behalten ihre exakten Quell-/Artefaktbindungen. Keine
+Runtime, kein Prüfer, Abhängigkeit, Workflow-Selektor, Skip, Timeout oder
+Testbedingung wird gelockert. Neue Head-CI und exakte veröffentlichte Paarausführung
+bleiben nötig; Fehler51498307101/1424 bleiben erhalten. Gesamtmigration0/10.

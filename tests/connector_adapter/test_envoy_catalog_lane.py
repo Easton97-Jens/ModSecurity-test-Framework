@@ -5,12 +5,14 @@ import io
 import hashlib
 from unittest.mock import patch
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 
 from connector_native_tests import catalog_cases, envoy_catalog
 from connector_native_tests.native_common import NativeLaneError
 from modsecurity_test_framework.runners import runner_core as core
+from modsecurity_test_framework.connector_context import ConnectorContext
 
 FRAMEWORK = Path(__file__).resolve().parents[2]
 HEADER = Path("tests/cases/request/headers/phase1_header_block.yaml")
@@ -132,11 +134,24 @@ class CatalogCaseTests(unittest.TestCase):
         output = io.StringIO()
         case = FRAMEWORK / "tests/cases/phases/phase1/action_allow_phase1_pass.yaml"
         with patch.dict("os.environ", {"ON_DEMAND_TESTS": "1"}), \
+                patch.object(ConnectorContext, "from_environment",
+                             return_value=SimpleNamespace(tests=FRAMEWORK)), \
                 patch.object(envoy_catalog.envoy_native, "run_lane") as run, \
                 redirect_stderr(output), self.assertRaises(SystemExit) as error:
             envoy_catalog.main(self.cli_arguments(case))
         self.assertEqual(error.exception.code, 2)
         self.assertIn("not observable", output.getvalue())
+        run.assert_not_called()
+
+    def test_cli_rejects_missing_parent_context_before_lane_or_build(self):
+        output = io.StringIO()
+        with patch.dict("os.environ", {"ON_DEMAND_TESTS": "1", "CONNECTOR_ROOT": "",
+                                       "CONNECTOR_REVISION": ""}), \
+                patch.object(envoy_catalog.envoy_native, "run_lane") as run, \
+                redirect_stderr(output), self.assertRaises(SystemExit) as error:
+            envoy_catalog.main(self.cli_arguments(FRAMEWORK / HEADER))
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("invalid selected Framework catalogue case", output.getvalue())
         run.assert_not_called()
 
     def test_cli_requires_explicit_on_demand_before_lane_or_build(self):

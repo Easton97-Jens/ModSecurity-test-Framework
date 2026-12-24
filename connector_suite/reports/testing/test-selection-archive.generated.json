@@ -1382,7 +1382,7 @@
       "source_sha256": "33340a883fa7724a83802f89004f747a74f2ec0a714ab3607833bf54db3cc110"
     }
   ],
-  "on_demand_definition_count": 9398,
+  "on_demand_definition_count": 9399,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14192,12 +14192,13 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_symlink_case_is_not_followed",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_body_substitution_cannot_reuse_a_passing_contains_check",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_reports_unsupported_expectation_before_lane_or_build",
+        "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_rejects_missing_parent_context_before_lane_or_build",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_requires_explicit_on_demand_before_lane_or_build",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_cli_rejects_http_for_the_request_processor_before_lane_or_build",
         "modsecurity_test_framework.selftests.connector_adapter.test_envoy_catalog_lane.CatalogCaseTests.test_post_exit_http_origin_recheck_preserves_private_context_boundary"
       ],
       "source": "framework/tests/connector_adapter/test_envoy_catalog_lane.py",
-      "source_sha256": "0891be2d03dc4fcccf5773319d6353d331a1279a6ff97694d7514c5f494327d4"
+      "source_sha256": "b3ea0b5ea1745012398c5ee314ca85753b5a2a5727925bf8460d8856f9ca06ac"
     },
     {
       "contains_selected_definitions": [],

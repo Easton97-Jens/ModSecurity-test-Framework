@@ -873,3 +873,29 @@ automatic approval rejection; it is not retried or bypassed. Native CPU scaling,
 native heap accounting, reload/hard-hang and complete original profile/migration
 acceptance remain open. No Parent source, gitlink/revision pin, MRTS, old case
 expectation or private C finding is changed by this increment.
+
+### Standalone CI catalogue guard context, 2026-12-24
+
+Framework41524acc and Parenta7bef1f6 were separately committed/pushed normally
+(1420–1423), protected pointers unchanged. New Framework test-common51498307101
+retains FAIL103/104 at an existing CLI guard: standalone Framework CI has no
+Parent context, so the real admission correctly rejects that missing context
+before reaching the unsupported-evidence case the unit intended to exercise.
+The reviewed hash-locked dependency installer passed. Exact local1424 with
+empty Parent settings reproduces the same failed message assertion.
+
+Only that unit's Framework context is made explicit. Its original unobservable-
+expectation rejection and no-lane/no-build assertions remain. A separate added
+unit uses the real context provider and verifies missing Parent input still
+fails before execution.1425 passes105 guards in the exact seven CI modules with
+empty Parent environment. The existing generator now records9399 available
+definitions/739 sources;80 default selectors/100 cases and all original YAML,
+rules, requests and expectations remain unchanged.
+
+This four-file Framework follow-up owns the existing catalogue guard file,
+generated archive and this same EN/DE CR pair. Runtime Python remainsc21599f2,
+Parent Rust remainsbc36454f; the qualified50 HTTP/50 TX/192 original events and
+both805-test workspace proofs retain their exact source/artifacts. No runtime,
+validator, dependency, workflow selector, skip, timeout or test condition is
+weakened. New-head CI and exact published-pair execution remain required;
+51498307101/1424 failures remain retained. Full migration remains0/10.
