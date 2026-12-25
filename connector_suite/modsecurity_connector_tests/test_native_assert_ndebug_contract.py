@@ -24,18 +24,13 @@ INCLUDE = re.compile(r"^\s*#\s*include\b", re.MULTILINE)
 BUDGET_TEST = "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c"
 
 
-def is_i12_scoped(relative: str) -> bool:
-    """I12 harness sources stay frozen under the I12 work stop."""
-    return "/i12/" in relative or "_i12_" in Path(relative).name
-
-
 def native_assert_sources() -> list[str]:
     listed = subprocess.run(
         ["git", "-C", str(FRAMEWORK), "ls-files", "-z", "--", "connector_suite"],
         capture_output=True, check=True).stdout.decode().split("\0")
     selected = []
     for relative in listed:
-        if not relative.endswith((".c", ".cc", ".cpp", ".h")) or is_i12_scoped(relative):
+        if not relative.endswith((".c", ".cc", ".cpp", ".h")):
             continue
         if ASSERT_INCLUDE.search((FRAMEWORK / relative).read_text(encoding="utf-8")):
             selected.append(relative)

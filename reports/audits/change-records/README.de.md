@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [I12-Archiv entfernen (2026-12-25)](20261225-04-remove-i12-archive.de.md)
 - [Aktuelle Testprogramme für NGINX und die Runtime (2026-12-25)](20261225-03-current-nginx-fixtures.de.md)
 - [Optionaler Response-Companion in den Connector-Tests (2026-12-25)](20261225-02-optional-response-companion.de.md)
 - [Gemeinsames Zurückhalten in Phase 4 in den Connector-Prüfungen (2026-12-25)](20261225-01-common-phase4-hold.de.md)

@@ -47,37 +47,6 @@ class RepositoryPathFixturePolicyTests(unittest.TestCase):
         self.assertEqual(len(lines), count)
         return lines[0]
 
-    def test_only_two_exact_historical_data_files_are_recognized(self):
-        self.assertEqual(len(CHECKER.HISTORICAL_DATA_SHA256), 2)
-        for relative, digest in CHECKER.HISTORICAL_DATA_SHA256.items():
-            with self.subTest(path=relative):
-                raw = (ROOT / relative).read_bytes()
-                self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
-                self.assertEqual(self.scan(relative, raw), [])
-
-    def test_changed_or_non_utf8_historical_data_fails_closed(self):
-        for relative in CHECKER.HISTORICAL_DATA_SHA256:
-            raw = (ROOT / relative).read_bytes()
-            for mutation in (raw + b"\n", raw + b"\xff"):
-                with self.subTest(path=relative, non_utf8=mutation.endswith(b"\xff")):
-                    self.assertIn(
-                        "immutable historical data SHA256 differs",
-                        "\n".join(self.scan(relative, mutation)),
-                    )
-
-    def test_historical_bytes_at_another_path_are_not_exempt(self):
-        for index, relative in enumerate(CHECKER.HISTORICAL_DATA_SHA256):
-            with self.subTest(path=relative):
-                self.assertIn(
-                    "contains a local developer path",
-                    "\n".join(
-                        self.scan(
-                            f"fixtures/foreign-{index}.json",
-                            (ROOT / relative).read_bytes(),
-                        )
-                    ),
-                )
-
     def test_exact_negative_fixture_lines_remain_visible_as_test_inputs(self):
         self.assertEqual(len(CHECKER.NEGATIVE_FIXTURE_LINE_SHA256), 2)
         for relative in CHECKER.NEGATIVE_FIXTURE_LINE_SHA256:
@@ -125,51 +94,38 @@ class RepositoryPathFixturePolicyTests(unittest.TestCase):
                         "\n".join(self.scan(foreign, line)),
                     )
 
-    def test_obsolete_flat_ci_paths_remain_checked_for_both_exception_kinds(self):
+    def test_obsolete_flat_ci_paths_remain_checked_in_reviewed_fixtures(self):
         obsolete = ("ci/" + sorted(CHECKER.OLD_CI_FILENAMES)[0]).encode()
-        for relative in CHECKER.HISTORICAL_DATA_SHA256:
-            with self.subTest(path=relative):
-                errors = self.scan(relative, (ROOT / relative).read_bytes() + obsolete)
-                self.assertIn("obsolete flat CI path", "\n".join(errors))
         for relative in CHECKER.NEGATIVE_FIXTURE_LINE_SHA256:
             with self.subTest(path=relative):
                 errors = self.scan(relative, self.negative_line(relative) + obsolete)
                 self.assertIn("obsolete flat CI path", "\n".join(errors))
 
     def test_missing_or_symlinked_reviewed_inputs_fail_closed(self):
-        kinds = (
-            ("HISTORICAL_DATA_SHA256", CHECKER.HISTORICAL_DATA_SHA256),
-            ("NEGATIVE_FIXTURE_LINE_SHA256", CHECKER.NEGATIVE_FIXTURE_LINE_SHA256),
-        )
-        for kind, entries in kinds:
-            for relative, policy in entries.items():
-                with self.subTest(kind=kind, path=relative):
-                    raw = (ROOT / relative).read_bytes()
-                    path = self.root / relative
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(raw)
-                    with (
-                        patch.dict(CHECKER.HISTORICAL_DATA_SHA256, {}, clear=True),
-                        patch.dict(
-                            CHECKER.NEGATIVE_FIXTURE_LINE_SHA256, {}, clear=True
-                        ),
-                    ):
-                        getattr(CHECKER, kind)[relative] = policy
-                        self.assertEqual(CHECKER.fixture_policy_path_errors(), [])
-                        path.unlink()
-                        self.assertIn(
-                            "regular non-symlink file",
-                            "\n".join(CHECKER.fixture_policy_path_errors()),
-                        )
-                        foreign = path.with_name(path.name + ".foreign")
-                        foreign.write_bytes(raw)
-                        path.symlink_to(foreign)
-                        self.assertIn(
-                            "regular non-symlink file",
-                            "\n".join(CHECKER.fixture_policy_path_errors()),
-                        )
-                        path.unlink()
-                        foreign.unlink()
+        for relative, policy in CHECKER.NEGATIVE_FIXTURE_LINE_SHA256.items():
+            with self.subTest(path=relative):
+                raw = (ROOT / relative).read_bytes()
+                path = self.root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(raw)
+                with patch.object(
+                    CHECKER, "NEGATIVE_FIXTURE_LINE_SHA256", {relative: policy}
+                ):
+                    self.assertEqual(CHECKER.fixture_policy_path_errors(), [])
+                    path.unlink()
+                    self.assertIn(
+                        "regular non-symlink file",
+                        "\n".join(CHECKER.fixture_policy_path_errors()),
+                    )
+                    foreign = path.with_name(path.name + ".foreign")
+                    foreign.write_bytes(raw)
+                    path.symlink_to(foreign)
+                    self.assertIn(
+                        "regular non-symlink file",
+                        "\n".join(CHECKER.fixture_policy_path_errors()),
+                    )
+                    path.unlink()
+                    foreign.unlink()
 
 
 # New controls are explicit on demand; moving files does not expand selection.

@@ -136,10 +136,9 @@ Folgestream auf der ursprünglichen TLS-Verbindung sowie unabhängiges natives C
 Diese neuen Fälle benötigen eine frische Hostqualifikation. Der progressive
 Apache-Pfad hat keine unterstützte Fixture, die Originalausgabe bis zum P4-EOS
 zurückhält; ein Precommit-P4-Deny bleibt deshalb unqualifiziert. Ein echter API-Fault
-ist eine eigene offene H2-Pflicht: `apache-i12/acceptance/fault_boundary.c` und
-`build_observed_module.py` bieten dafür ein instrumentiertes Testmodul mit eigenen
-Quell-/Build-/Capture-Receipts. Dieses Modul darf das native Component-Record-Modul
-dieses Adapters nicht ersetzen. Upstreamreset, native Limitablehnung und Regel-Deny
+ist eine eigene offene H2-Pflicht: Ein instrumentiertes Modul dafür gibt es in
+diesem Repository nicht, und es könnte das native Component-Record-Modul dieses
+Adapters auch nicht ersetzen. Upstreamreset, native Limitablehnung und Regel-Deny
 behalten getrennte Ursachen.
 
 | Präfix | Ausgewähltes Profil | Ausführbarer Framework-Adapter |

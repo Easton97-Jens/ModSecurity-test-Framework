@@ -129,10 +129,9 @@ on the original TLS connection and independent native cleanup.
 These new cases require fresh host qualification. The progressive Apache path
 has no supported fixture that withholds original output until P4 EOS, so a
 precommit P4 deny remains unqualified. A real API fault is a separate outstanding
-H2 obligation: the existing `apache-i12/acceptance/fault_boundary.c` and
-`build_observed_module.py` provide an instrumented test-module path with its own
-source/build/capture receipts. Such a module cannot be substituted for the
-native component-record module used by this adapter. Upstream reset, native
+H2 obligation: no instrumented module for it exists in this repository, and such
+a module could not replace the native component-record module used by this
+adapter. Upstream reset, native
 limit rejection and a rule deny retain distinct causes.
 
 | Prefix | Selected profile | Executable Framework adapter |

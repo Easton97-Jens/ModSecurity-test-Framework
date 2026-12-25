@@ -1,6 +1,6 @@
-"""Eight host-free native unit inputs; no Apache/lighttpd process or campaign.
+"""Six host-free native unit inputs; no lighttpd process or campaign.
 
-Productive helper bodies are extracted unchanged. Host/runtime and real-APR
+Productive helper bodies are extracted unchanged. Host and runtime
 callbacks are explicit controlled seams, not evidence of native SDK operation.
 These core tests compile/run local unit executables and cannot use the separate
 Python-only offline exception's process-denial guard.
@@ -8,7 +8,6 @@ Python-only offline exception's process-denial guard.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 
-import json
 import os
 from pathlib import Path
 import shlex
@@ -20,7 +19,6 @@ from modsecurity_connector_tests.c_source_contract import function_definition, o
 
 ROOT = connector_root()
 LIGHTTPD = "connectors/lighttpd/module/mod_msconnector.c"
-APR = "ci/runtime/lifecycle/apache-i12/apr_sink_fault.c"
 COMMON = ("decision.c", "decision_action.c", "intervention.c", "block_statuses.c",
           "error.c", "status.c", "late_intervention.c", "http_status.c",
           "event.c", "json_escape.c", "transaction_state.c")
@@ -125,53 +123,6 @@ int msconnector_runtime_transaction_record_host_action(msconnector_runtime_trans
 }
 '''
 
-APR_SEAMS = r'''
-#define _GNU_SOURCE
-#include <assert.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <pthread.h>
-#include <stdatomic.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <sys/syscall.h>
-#include <unistd.h>
-typedef int apr_status_t;
-typedef int apr_os_file_t;
-typedef size_t apr_size_t;
-typedef struct { int fd; } apr_file_t;
-#define APR_SUCCESS 0
-typedef apr_status_t (*apr_file_write_full_function)(apr_file_t *,const void *,apr_size_t,apr_size_t *);
-typedef apr_status_t (*apr_os_file_get_function)(apr_os_file_t *,apr_file_t *);
-static _Atomic unsigned fired;
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static struct { apr_file_t *file; int fd; } tracked[256];
-static int real_calls, mode_reads, drop_mode;
-static const void *expected_buffer;
-static char *controlled_getenv(const char *name) {
-    if (strcmp(name,"I12_SINK_FAULT") == 0) {
-        ++mode_reads;
-        if (drop_mode && mode_reads > 2) return NULL;
-    }
-    return getenv(name);
-}
-static apr_status_t real_get(apr_os_file_t *fd,apr_file_t *file) {
-    assert(file != NULL); *fd=file->fd; return APR_SUCCESS;
-}
-static apr_status_t real_write(apr_file_t *file,const void *buffer,apr_size_t size,apr_size_t *written) {
-    assert(file != NULL && buffer == expected_buffer && size == 7U && written != NULL);
-    ++real_calls; *written=3U; errno=EACCES; return 37;
-}
-static void *symbol(const char *name) {
-    if (strcmp(name,"apr_file_write_full") == 0) return (void *)&real_write;
-    assert(strcmp(name,"apr_os_file_get") == 0); return (void *)&real_get;
-}
-#define getenv controlled_getenv
-'''
-
-
 class NativeSonarNullGuardTests(unittest.TestCase):
     def setUp(self):
         from modsecurity_connector_ci.lib.active_test_inventory import validate_output_root
@@ -255,67 +206,6 @@ int main(int argc, char **argv) {
         self._lighttpd("finish-response", False,
                       "assert(result == PLUGIN_BODY_HOOK_CONTINUE && native_calls == 1 && commits == 1 && decision_calls == 0);"
                       "assert(ctx.response_body_finished == 1);")
-
-    def _apr(self, *, missing_root):
-        root = self.directory / "apr-files"
-        root.mkdir(mode=0o700)
-        target = root / "events"
-        target.write_bytes(b"controlled unit bytes")
-        target.chmod(0o600)
-        marker = root / "marker"
-        marker.write_text("I12_APACHE_SINK_FAULT_V1\n")
-        marker.chmod(0o600)
-        source = source_path(APR, root=ROOT).read_text()
-        names = ("safe_root", "private_path", "admitted", "exact_path", "exact_fd", "remember", "observe",
-                 "apply_fault", "apr_file_write_full")
-        start = source.index("struct observation {")
-        observation = source[start:source.index("};", start) + 2]
-        definitions = "\n\n".join(function_definition(source, name) for name in names)
-        main = r'''
-#undef getenv
-int main(int argc,char **argv) {
-    assert(argc == 4);
-    assert(setenv("I12_SINK_ROOT",argv[1],1) == 0);
-    assert(setenv("I12_SINK_PATH",argv[2],1) == 0);
-    assert(setenv("I12_SINK_MARKER",argv[3],1) == 0);
-    assert(setenv("I12_SINK_FAULT","closed-descriptor",1) == 0);
-    __ENVIRONMENT__
-    apr_file_t file={.fd=open(argv[2],O_WRONLY|O_CLOEXEC)};
-    assert(file.fd >= 0);
-    const char payload[]="payload";
-    expected_buffer=payload;
-    apr_size_t written=0;
-    errno=0;
-    apr_status_t status=apr_file_write_full(&file,payload,7U,&written);
-    assert(status == 37 && errno == EACCES && written == 3U && real_calls == 1);
-    assert(atomic_load(&fired) == 0U && fcntl(file.fd,F_GETFD) >= 0);
-    __READ_ASSERTION__
-    assert(close(file.fd) == 0);
-    puts("controlled-native-unit:pass"); return 0;
-}
-'''
-        environment = 'assert(unsetenv("I12_SINK_ROOT") == 0);' if missing_root else "drop_mode=1;"
-        read_assertion = "assert(mode_reads == 1);" if missing_root else "assert(mode_reads == 3);"
-        result = self._compile_and_run(APR_SEAMS + observation + definitions + main.replace(
-            "__ENVIRONMENT__", environment).replace("__READ_ASSERTION__", read_assertion),
-            arguments=(str(root), str(target), str(marker)))
-        observations = [json.loads(line.removeprefix("I12_APACHE_APR "))
-                        for line in result.stderr.splitlines() if line.startswith("I12_APACHE_APR ")]
-        if missing_root:
-            self.assertEqual(observations, [])
-        else:
-            self.assertEqual(len(observations), 1)
-            self.assertEqual(observations[0]["stage"], "apr_file_write_full")
-            self.assertEqual(observations[0]["action"], "none")
-            self.assertEqual(observations[0]["result"], 37)
-            self.assertEqual(observations[0]["written_bytes"], 3)
-            self.assertEqual(observations[0]["fd_valid_after"], 1)
-
-    def test_apr_missing_root_preserves_real_write_passthrough(self):
-        self._apr(missing_root=True)
-
-    def test_apr_missing_mode_after_admission_preserves_real_write_passthrough(self):
-        self._apr(missing_root=False)
 
 
 if os.environ.get("ON_DEMAND_TESTS") != "1":
