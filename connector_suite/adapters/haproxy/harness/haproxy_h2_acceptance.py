@@ -21,7 +21,7 @@ from modsecurity_test_framework.storage import storage_root
 from modsecurity_test_framework.haproxy_h2_bundle import CASES, EXTRA_CASES, LIMIT_CASES, phase4_mode, rendered_rules, expected_response_entity, case_evidence_hashes, produce_bundle, validate_run_id, validate_response_wire, validate_runtime_cleanup
 from modsecurity_connector_ci.lib.runtime_path_utils import verified_runtime_artifact_root
 from tests.runners.native_h2_probe import WireClient, frame
-from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
+from connector_suite.adapters.haproxy.harness.h2_evidence import load_json, read_text
 
 LIFECYCLE = Path(__file__).resolve().parents[3] / "modsecurity_connector_ci/runtime/lifecycle"
 STREAM = load_source(LIFECYCLE / "run-protocol-acceptance.py")
@@ -37,6 +37,7 @@ COMMON_EVIDENCE = 'common.jsonl'
 BENIGN_REQUEST_BODY = b'benign-request-body'
 BLOCKED_REQUEST_BODY = b'no-crs-request-body-marker'
 BENIGN_RESPONSE_RULE = '1100302'
+INTEGRATION_MODE = 'native-htx'
 SCENARIOS = {"allow": "streaming", "phase1": "multiplex", "phase2": "phase2", "phase3": "phase3",
              "phase4_safe": "safe", "phase4_strict": "strict", "client_cancel": "client-cancel",
              "upstream_reset": "upstream-reset", "phase4_off": "phase4-off",
@@ -62,12 +63,10 @@ def write(path, value):
 
 def read(path):
     # Use the already bounded, no-follow, duplicate-key-rejecting evidence API.
-    from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import read_text
     return read_text(path)
 
 
 def rows(path):
-    from connector_suite.adapters.envoy.harness.envoy_h2_acceptance import load_json
     text = read(path)
     require(text.endswith("\n") and text.strip(), "complete nonempty JSONL required")
     result = [load_json(line) for line in text.splitlines()]

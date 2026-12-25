@@ -3,7 +3,7 @@
 **Sprache:** [English](protocol-acceptance-preparation.md) | Deutsch
 
 Diese separat auswählbaren Adapter ergänzen native NGINX-Pfade für H2/H3/h2c
-sowie separate H2-Pfade für Apache und die HAProxy-HTX/SPOP-Profile.
+sowie separate H2-Pfade für Apache und das HAProxy-HTX-Profil.
 Die 100 Standardfälle bleiben unverändert.
 Die Gesamtabnahme bleibt **NOT_RUN**. Dieses Dokument erklärt weder
 `READY_FOR_FULL_ACCEPTANCE` noch eine Connector-Capability als erreicht.
@@ -145,13 +145,11 @@ behalten getrennte Ursachen.
 | --- | --- | --- |
 | `apache_h2_` | Natives Apache-Modul | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Lokaler nativer HTX-Filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
-| `haproxy_spop_htx_h2_` | SPOP-Requestphasen plus nativer HTX-Response-Companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
 
-Die HAProxy-Buildhelfer
-`ci/provisioning/prepare-haproxy-h2-test-build.py` und
-`ci/provisioning/prepare-haproxy-spop-h2-test-build.py` bauen rein protokollierende
-native Observer aus verifizierten Quellkopien. Produktquellbytes bleiben
-unverändert. Die Manifeste erhalten historische Buildidentitäten, exakte
+Der HAProxy-Buildhelfer
+`ci/provisioning/prepare-haproxy-h2-test-build.py` baut einen rein protokollierenden
+nativen Observer aus einer verifizierten Quellkopie. Produktquellbytes bleiben
+unverändert. Das Manifest erhält die historische Buildidentität, exakte
 Transformation und Quell-/Archiv-/Bibliotheks-/Binärhashes; wiederverwendete
 Ausgaben benötigen eine frische Quellenzulassung.
 
@@ -164,12 +162,7 @@ Phasenentscheidungen und profilbezogenes Transaktionscleanup bleiben getrennte
 Beobachtungen. Das Target muss bei offener TLS-Verbindung und weiter gehaltenem
 Peer bereinigt sein; Hostshutdown kann diesen Nachweis nicht liefern. Apaches
 Testmodul beobachtet die tatsächliche Freigabe des mod_security-Requestkontexts
-in einem APR-Pool-Cleanup. HTX beobachtet seinen tatsächlichen Detach; SPOP
-verknüpft zusätzlich nativen Handoff/Claim/Close über einen SHA-256-Handlezeugen,
-ohne den rohen Responsehandle auszugeben. Frühe SPOP-P1/P2-Denys verlangen null
-Phantomclaims. Die SPOP-Fixture sendet für leere H2-Requests explizit
-`Content-Length: 0`, weil die aktuelle NOTIFY-ABI H2 END_STREAM nicht transportiert.
-Dies ist eine sichtbare Produktgrenze, kein Nachweis sämtlicher H2-Bodyframings.
+in einem APR-Pool-Cleanup. HTX beobachtet seinen tatsächlichen Detach.
 
 Jeder Fall prüft Allow/Block, anwendbare Request-/Responsephase und exakte Regel,
 clientseitiges Targetergebnis, aktive Peer-Isolation, erfolgreichen Folgezugriff,

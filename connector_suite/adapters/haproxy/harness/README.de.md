@@ -2,6 +2,11 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+> Der Connector enthält die SPOA/SPOP-Laufzeit und den Response-Companion nicht
+> mehr. Der einzige aktuelle HAProxy-Weg ist der HTX-Filter im Prozess
+> (`full-lifecycle-haproxy-htx`). Die SPOA/SPOP-Befehle, Zähler und Receipts
+> unten sind historisch und mit dem aktuellen Connector nicht wiederholbar.
+
 Status: Framework-Live-YAML-Laufzeit-Einstiegspunkt
 Laufzeitstatus: Live-Anfrage-seitige YAML-Ausführung über HAProxy, SPOA/SPOP,
 und libmodsecurity. Aktuelle Beweise:
@@ -30,11 +35,10 @@ Beförderungsnachweise.
 
 ## Explizite H2-Spezialabnahme
 
-Die getrennten Adapter [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)
-(`haproxy_htx_h2`) und
-[`haproxy_spop_h2_acceptance.py`](haproxy_spop_h2_acceptance.py)
-(`haproxy_spop_htx_h2`) prüfen jede Route mit eigenen vorbereiteten Binaries,
-Originalbeobachtungen von Host und Client sowie Quellidentitäten. Ihre explizite
+Der separate Adapter [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)
+(`haproxy_htx_h2`) prüft seine Route mit eigenen vorbereiteten Binaries,
+Originalbeobachtungen von Host und Client sowie Quellidentitäten. Der frühere
+SPOP-Adapter (`haproxy_spop_htx_h2`) ist entfernt. Die explizite
 H2-Kampagne ohne `--case` wählt zwölf Fälle aus: `allow`, `phase1`, `phase2`,
 `phase3`, `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`,
 `phase4_off`, `limit_reject`, `limit_high_control` und `limit_mime_control`.
