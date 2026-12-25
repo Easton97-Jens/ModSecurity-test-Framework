@@ -171,6 +171,23 @@ class RendererTest(unittest.TestCase):
         self.assertIn("listen 127.0.0.1:9003 ssl;", conf)
         self.assertEqual(conf.count("modsecurity_phase4_mode strict;"), 4)
 
+    def test_apache_log_switch_and_protocols(self):
+        setup = self.setup_for("own")
+        setup = hosts.HostSetup(**{**setup.__dict__, "ports": {"h1": 9001, "h2c": 9002, "h2": 9003}})
+        conf = hosts.render_apache(setup, Path("/m.so"))["httpd.conf"]
+        self.assertIn("modsecurity_use_error_log off", conf)
+        self.assertIn("modsecurity_phase4_log", conf)
+        self.assertIn("H2Direct on", conf)
+        self.assertIn("SSLEngine on", conf)
+        self.assertEqual(conf.count("modsecurity_phase4_mode strict"), 1)
+
+    def test_apache_refuses_native_http3(self):
+        with self.assertRaises(ValueError):
+            hosts.render_apache(self.setup_for("both"), Path("/m.so"))
+        self.assertNotIn("h3", hosts.HOSTS["apache"].protocols)
+        self.assertTrue(hosts.HOSTS["apache"].worker_opens_log)
+        self.assertFalse(hosts.HOSTS["nginx"].worker_opens_log)
+
     def test_unsafe_values_are_refused(self):
         with self.assertRaises(ValueError):
             hosts._quote('x"; include /etc/passwd')

@@ -61,5 +61,11 @@ einem Eintrag pro Anfrage und `summary.json`.
 
 ## Hosts
 
-NGINX wird jetzt unterstützt. Apache, HAProxy und lighttpd folgen; bis dahin
-lehnt der Runner sie als unbekannte Connectoren ab.
+| Host | Protokolle | Hinweise |
+| --- | --- | --- |
+| NGINX | `h1`, `h2c`, `h2`, `h3` | Der Master öffnet das eigene Phase-4-Log. |
+| Apache | `h1`, `h2c`, `h2` | `--modules-dir` mit den Host-Modulen übergeben (`mod_http2`, `mod_ssl`, `mod_proxy`). Der Worker öffnet das eigene Phase-4-Log, daher gehört sein Verzeichnis dem Worker-Benutzer. Kein veröffentlichtes HTTP/3. |
+
+HAProxy und lighttpd folgen; bis dahin lehnt der Runner sie als unbekannte
+Connectoren ab. Ein Protokoll, das ein Host nicht nativ unterstützt, beendet
+den Lauf mit Exit-Status `77`.

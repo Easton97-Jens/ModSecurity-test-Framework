@@ -53,13 +53,14 @@ Host kreuzt.
 
 Die Matrix ist Daten: Regeln, Anfragen und erwartete Ergebnisse stehen in
 `live_matrix.py`. Ein Renderer pro Host schreibt dessen Konfiguration; NGINX
-ist der erste. Der Client ist curl; HTTP/3 braucht ein curl mit HTTP/3, das mit
+und Apache sind die ersten. Apache läuft nur über HTTP/1.1, h2c und HTTP/2,
+weil es kein veröffentlichtes HTTP/3 hat. Der Client ist curl; HTTP/3 braucht ein curl mit HTTP/3, das mit
 `--h3-curl` übergeben wird. Jeder Modus läuft mit dem Log-Ziel `both`, und drei
 Anfragen im Modus `safe` prüfen die anderen Ziele.
 
 ## Geänderte Dateien und Tests
 
-- Neue Runner-Dateien und `tests/runners/test_live_matrix.py` (23 Unit-Tests,
+- Neue Runner-Dateien und `tests/runners/test_live_matrix.py` (25 Unit-Tests,
   darunter Grenzfälle an der 64-KiB-Grenze, leere Eingaben, fehlende Logs und
   fehlerhafte Log-Zeilen).
 - `Makefile`: Targets `test-live-matrix-contract`, Teil von `lint`, und
@@ -72,7 +73,8 @@ Anfragen im Modus `safe` prüfen die anderen Ziele.
 
 | Befehl | Exit-Code | Kurzes Ergebnis | Run-ID oder zulässiger Evidenzpfad |
 | --- | --- | --- | --- |
-| `make test-live-matrix-contract` | 0 | 23 Tests bestanden | Keine |
+| `make test-live-matrix-contract` | 0 | 25 Tests bestanden | Keine |
+| `live_matrix_run --connector apache`, HTTP/1.1, h2c, HTTP/2, alle Modi und Log-Ziele, Parent-Revision mit Pull Request 618 | 0 | 144 von 144 Anfragen bestanden; 48 von 144 vor dem Parent-Fix | Keine, lokaler Lauf |
 | `live_matrix_run --connector nginx`, alle Modi, Protokolle und Log-Ziele, Parent-Revision mit Pull Request 618 | 0 | 189 von 189 Anfragen bestanden | Keine, lokaler Lauf |
 | Derselbe Lauf gegen das NGINX-Modul ohne den Parent-Fix | 1 | 181 von 189; im Modus `off` fehlt die Phase-4-Regel im eigenen Log | Keine, lokaler Lauf |
 | `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` mit `ON_DEMAND_TESTS=1` gegen den Parent-Fix | 0 | 16 und 14 Tests bestanden | Keine |
@@ -93,7 +95,7 @@ aufgezeichneter Nachweislauf, und hebt keine Fähigkeit an.
 
 ## Nicht ausgeführte Prüfungen
 
-- Apache, HAProxy und lighttpd: noch kein Renderer.
+- HAProxy und lighttpd: noch kein Renderer.
 - Die vollständige Kette `make lint`: Das neue Target lief einzeln.
 - Noch kein CI-Job ruft `live-matrix` auf; er braucht gebaute Hosts und ein
   curl mit HTTP/3.

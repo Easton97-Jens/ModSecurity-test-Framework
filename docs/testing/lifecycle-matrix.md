@@ -61,5 +61,11 @@ and `summary.json`.
 
 ## Hosts
 
-NGINX is supported now. Apache, HAProxy, and lighttpd follow; until then the
-runner refuses them as unknown connectors.
+| Host | Protocols | Notes |
+| --- | --- | --- |
+| NGINX | `h1`, `h2c`, `h2`, `h3` | The master opens the own Phase 4 log. |
+| Apache | `h1`, `h2c`, `h2` | Pass `--modules-dir` with the host modules (`mod_http2`, `mod_ssl`, `mod_proxy`). The worker opens the own Phase 4 log, so its directory belongs to the worker user. No released HTTP/3. |
+
+HAProxy and lighttpd follow; until then the runner refuses them as unknown
+connectors. A protocol that a host does not support natively ends the run with
+exit status `77`.

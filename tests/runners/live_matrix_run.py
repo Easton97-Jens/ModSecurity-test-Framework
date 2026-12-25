@@ -14,7 +14,6 @@ import argparse
 import json
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -184,7 +183,9 @@ class Host:
         work = self.setup.work
         for sub in ("logs", "tmp"):
             (work / sub).mkdir(parents=True, exist_ok=True)
-        files = hosts.RENDERERS[self.connector](self.setup, self.module)
+        self.setup.phase4_log.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        kind = hosts.HOSTS[self.connector]
+        files = kind.render(self.setup, self.module)
         for name, text in files.items():
             (work / name).write_text(text)
         if self.setup.run_user:
@@ -192,14 +193,12 @@ class Host:
             # The Phase 4 log directory stays with the master's user: the
             # connector refuses a log directory that another user owns.
             shutil.chown(work / "tmp", user=user)
-        conf = work / "nginx.conf"
-        base = [str(self.binary), "-p", str(work), "-e", str(self.setup.error_log), "-c", str(conf)]
-        check = subprocess.run(
-            base + ["-t"],
-            capture_output=True, text=True,
-        )
+            if kind.worker_opens_log:
+                shutil.chown(self.setup.phase4_log.parent, user=user)
+        base = kind.command(self.binary, self.setup, work / kind.config)
+        check = subprocess.run(base + list(kind.check), capture_output=True, text=True)
         if check.returncode != 0:
-            return check.stderr.strip()[-800:]
+            return (check.stderr or check.stdout).strip()[-800:]
         self.process = subprocess.Popen(
             base,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -218,7 +217,7 @@ class Host:
     def stop(self) -> None:
         if self.process is None or self.process.poll() is not None:
             return
-        self.process.send_signal(signal.SIGQUIT)
+        self.process.send_signal(hosts.HOSTS[self.connector].stop_signal)
         try:
             self.process.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -247,9 +246,10 @@ def run_block(args, label: str, mode: str, log_target: str, cases: list[matrix.C
     rules.write_text(matrix.RULES)
     setup = hosts.HostSetup(
         work=work, mode=mode, log_target=log_target, backend_port=backend_port, ports=ports,
-        rules_file=rules, phase4_log=work / "logs" / "phase4.jsonl",
+        rules_file=rules, phase4_log=work / "phase4-log" / "phase4.jsonl",
         tls_cert=tls[0] if tls else None, tls_key=tls[1] if tls else None,
         run_user="nobody nogroup" if os.geteuid() == 0 else None,
+        extra={"modules_dir": str(args.modules_dir)} if args.modules_dir else {},
     )
     host = Host(args.connector, args.host_binary, args.module, setup)
     failure = host.start()
@@ -283,24 +283,33 @@ def run_block(args, label: str, mode: str, log_target: str, cases: list[matrix.C
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--connector", choices=sorted(hosts.RENDERERS), required=True)
+    parser.add_argument("--connector", choices=sorted(hosts.HOSTS), required=True)
     parser.add_argument("--host-binary", type=Path, required=True)
     parser.add_argument("--module", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--modes", default=",".join(matrix.MODES))
-    parser.add_argument("--protocols", default=",".join(matrix.PROTOCOLS))
+    parser.add_argument("--protocols", default=None,
+                        help="default: every protocol the host supports natively")
     parser.add_argument("--log-targets", default=",".join(hosts.LOG_TARGETS))
     parser.add_argument("--curl", default="curl")
     parser.add_argument("--h3-curl", default=None)
     parser.add_argument("--timeout", type=int, default=15)
+    parser.add_argument("--modules-dir", type=Path, default=None,
+                        help="Apache: directory with the host modules")
     args = parser.parse_args(argv)
 
     modes = [m for m in args.modes.split(",") if m]
-    protocols = [p for p in args.protocols.split(",") if p]
+    supported = hosts.HOSTS[args.connector].protocols
+    protocols = [p for p in (args.protocols or ",".join(supported)).split(",") if p]
     targets = [t for t in args.log_targets.split(",") if t]
     if not set(modes) <= set(matrix.MODES) or not set(protocols) <= set(matrix.PROTOCOLS) \
             or not set(targets) <= set(hosts.LOG_TARGETS):
         parser.error("unknown mode, protocol, or log target")
+    unsupported = [p for p in protocols if p not in supported]
+    if unsupported:
+        print(f"live-matrix: {args.connector} has no native {', '.join(unsupported)}",
+              file=sys.stderr)
+        return EXIT_PREREQ
     args.output = args.output.resolve()
     if args.output == FRAMEWORK_ROOT or FRAMEWORK_ROOT in args.output.parents:
         parser.error("--output must lie outside the Framework checkout")

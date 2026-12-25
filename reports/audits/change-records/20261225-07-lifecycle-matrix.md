@@ -50,14 +50,15 @@ cases for parts of it, but no runner that crosses all of it against one host.
 ## Implementation decision
 
 The matrix is data: rules, requests, and expected results live in
-`live_matrix.py`. A renderer per host writes its configuration; NGINX is the
-first. The client is curl; HTTP/3 needs a curl with HTTP/3, passed with
+`live_matrix.py`. A renderer per host writes its configuration; NGINX and Apache
+are the first. Apache runs over HTTP/1.1, h2c, and HTTP/2 only, because it has
+no released HTTP/3. The client is curl; HTTP/3 needs a curl with HTTP/3, passed with
 `--h3-curl`. Each mode runs with the log target `both`, and three requests in
 mode `safe` check the other targets.
 
 ## Changed files and tests
 
-- New runner files and `tests/runners/test_live_matrix.py` (23 unit tests,
+- New runner files and `tests/runners/test_live_matrix.py` (25 unit tests,
   including boundary cases at the 64 KiB hold, empty input, missing logs, and
   malformed log lines).
 - `Makefile`: targets `test-live-matrix-contract`, part of `lint`, and
@@ -70,7 +71,8 @@ mode `safe` check the other targets.
 
 | Command | Exit code | Concise result | Run ID or approved evidence path |
 | --- | --- | --- | --- |
-| `make test-live-matrix-contract` | 0 | 23 tests pass | None |
+| `make test-live-matrix-contract` | 0 | 25 tests pass | None |
+| `live_matrix_run --connector apache`, HTTP/1.1, h2c, HTTP/2, all modes and log targets, Parent revision with pull request 618 | 0 | 144 of 144 requests pass; 48 of 144 before the Parent fix | None, local run |
 | `live_matrix_run --connector nginx`, all modes, protocols, and log targets, Parent revision with pull request 618 | 0 | 189 of 189 requests pass | None, local run |
 | Same run against the NGINX module without the Parent fix | 1 | 181 of 189; mode `off` misses the Phase 4 rule in the own log | None, local run |
 | `test_nginx_late_error_results`, `test_nginx_native_intervention_chain` with `ON_DEMAND_TESTS=1` against the Parent fix | 0 | 16 and 14 tests pass | None |
@@ -91,7 +93,7 @@ evidence run, and promotes no capability.
 
 ## Checks not run
 
-- Apache, HAProxy, and lighttpd: no renderer yet.
+- HAProxy and lighttpd: no renderer yet.
 - The full `make lint` chain: the new target was run on its own.
 - No CI job calls `live-matrix` yet; it needs built hosts and an HTTP/3 curl.
 
