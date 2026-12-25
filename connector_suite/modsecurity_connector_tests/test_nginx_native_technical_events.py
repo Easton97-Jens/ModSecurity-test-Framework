@@ -23,20 +23,21 @@ PREAMBLE = r'''
 typedef long ngx_int_t;
 typedef struct { void *log; } connection_t;
 typedef struct { unsigned status; } headers_t;
-typedef struct { connection_t *connection; int header_sent; headers_t headers_out; } ngx_http_request_t;
+typedef struct { int unused; } ngx_pool_t;
+typedef struct { connection_t *connection; int header_sent; headers_t headers_out; ngx_pool_t *pool; } ngx_http_request_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { ngx_open_file_t *phase4_log_file; } ngx_http_modsecurity_conf_t;
 typedef struct { unsigned len; unsigned char *data; } ngx_str_t;
-typedef struct { ngx_str_t event_transaction_id; } ngx_http_modsecurity_ctx_t;
+typedef struct {
+    struct { const ngx_http_modsecurity_conf_t *conf; const char *cleanup_method, *cleanup_uri; } lifetime;
+    ngx_str_t event_transaction_id;
+} ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method,*uri,*content_type; } ngx_http_modsecurity_event_request_metadata_t;
 enum { NGX_OK=0,NGX_ERROR=-1,NGX_INVALID_FILE=-1 };
-static int ngx_http_modsecurity_module;
 static ngx_http_modsecurity_conf_t config;
-static ngx_http_modsecurity_conf_t *ngx_http_get_module_loc_conf(ngx_http_request_t *r,int module) {
-    (void)r;(void)module;return &config;
-}
 static ngx_http_modsecurity_event_request_metadata_t ngx_http_modsecurity_event_request_metadata(ngx_http_request_t *r) {
-    (void)r;return (ngx_http_modsecurity_event_request_metadata_t){"GET","/actual-fault", ""};
+    if (r->pool == NULL) abort();
+    return (ngx_http_modsecurity_event_request_metadata_t){"GET","/actual-fault", ""};
 }
 static ngx_int_t ngx_http_modsecurity_write_phase_event_jsonl(ngx_http_request_t *r,
     const ngx_http_modsecurity_conf_t *conf,const msconnector_event *event,const char *phase) {
@@ -50,8 +51,9 @@ static ngx_int_t ngx_http_modsecurity_write_phase_event_jsonl(ngx_http_request_t
 MAIN = r'''
 int main(int argc,char **argv) {
     connection_t connection={0};static ngx_open_file_t file={7};
-    ngx_http_request_t request={&connection,0,{0}};
-    ngx_http_modsecurity_ctx_t context={{9,(unsigned char *)"actual-tx"}};
+    ngx_pool_t pool={0};
+    ngx_http_request_t request={&connection,0,{0},&pool};
+    ngx_http_modsecurity_ctx_t context={{&config,"POST","/retained"},{9,(unsigned char *)"actual-tx"}};
     if (argc != 2) return 2;
     config.phase4_log_file=&file;
     switch (atoi(argv[1])) {
@@ -84,6 +86,11 @@ int main(int argc,char **argv) {
         return ngx_http_modsecurity_log_technical_failure(&request,&context,
             MSCONNECTOR_PHASE_LOGGING,contract.error_class,0) != NGX_OK;
     }
+    case 5:
+        /* NGINX clears the pool before the cleanup handler logs. */
+        request.header_sent=1;request.headers_out.status=200;request.pool=NULL;
+        return ngx_http_modsecurity_log_technical_failure(&request,&context,
+            MSCONNECTOR_PHASE_LOGGING,MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR,0) != NGX_OK;
     default:return 3;
     }
 }
@@ -150,6 +157,12 @@ class NativeTechnicalEventsTests(unittest.TestCase):
         self.assertEqual(event["http_status"], 0)
         self.assertEqual(event["visible_http_status"], 200)
         self.assertEqual(event["rule_id"], "")
+
+    def test_failure_after_pool_release_uses_the_retained_request_metadata(self):
+        event = self.observe(5)
+        self.assertEqual(event["event"], "connector_error")
+        self.assertEqual(event["method"], "POST")
+        self.assertEqual(event["uri"], "/retained")
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":

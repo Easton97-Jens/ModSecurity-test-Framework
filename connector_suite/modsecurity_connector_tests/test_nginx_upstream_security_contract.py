@@ -45,7 +45,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("if (ctx->modsec_transaction == NULL)", create_ctx)
         self.assertLess(
             create_ctx.index("if (ctx->modsec_transaction == NULL)"),
-            create_ctx.index("ngx_http_set_ctx(r, ctx, ngx_http_modsecurity_module);"),
+            create_ctx.index("ngx_http_set_ctx(r, ctx, ngx_http_modsecurity_module)"),
         )
         self.assertIn("ngx_pool_cleanup_add(r->pool, 0)", create_ctx)
         self.assertIn("return ctx;", create_ctx)
@@ -99,7 +99,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         intervention_guard = header_filter.index("if (ctx->intervention_triggered)")
         processed_guard = header_filter.index("if (ctx && ctx->processed)")
         native_call = header_filter.index(
-            "ret = msc_process_response_headers(ctx->modsec_transaction, status, http_response_ver);"
+            "ret = msc_process_response_headers(ctx->modsec_transaction, (int)status, http_response_ver);"
         )
         native_failure = conditional_block(header_filter, "if (ret != 1)", native_call)
         completion = header_filter.index(
@@ -170,12 +170,16 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("common_return = msconnector_transaction_contract_cleanup(&ctx->contract, 0U);", common)
         self.assertLess(common.index("msconnector_transaction_contract_cleanup"),
                         common.index("ctx->contract_initialized = 0;"))
-        native = conditional_block(cleanup, "if (ctx->modsec_transaction != NULL)")
+        native = conditional_block(cleanup, "if (ctx->modsec_transaction != NULL)",
+                                   cleanup.index(common))
         self.assertIn("msc_transaction_cleanup(ctx->modsec_transaction);", native)
         self.assertLess(native.index("msc_transaction_cleanup"),
                         native.index("ctx->modsec_transaction = NULL;"))
         self.assertLess(native.index("ctx->modsec_transaction = NULL;"),
                         native.index("native_cleanup_completed = 1;"))
+        # Every created transaction gets its one audit attempt first.
+        self.assertLess(cleanup.index("ngx_http_modsecurity_log_context(ctx);"),
+                        cleanup.index(common))
         self.assertLess(cleanup.index(common), cleanup.index(native))
         self.assertLess(cleanup.index(native), cleanup.index("ngx_http_modsecurity_cleanup_log_event"))
 
@@ -357,10 +361,10 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE", failed_append)
         self.assertIn("return NGX_ERROR;", failed_append)
         self.assertNotIn("return NGX_OK;", failed_append)
-        self.assertNotIn("bytes_inspected +=", failed_append)
+        self.assertNotIn("response_body_bytes_inspected", failed_append)
         self.assertLess(
             response_append.index("if (!msconnector_native_body_append_can_continue"),
-            response_append.index("ctx->response_body_bytes_inspected += bytes;"),
+            response_append.index("ctx->response_body_bytes_inspected = msconnector_transaction_counter_add("),
         )
         self.assertNotRegex(
             response_append,
@@ -374,8 +378,10 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn(guard, append)
         between = append[append.index(call) + len(call):append.index(guard)]
         self.assertEqual(between.strip(), "ctx->native_event_phase_active = 0;")
-        self.assertLess(append.index(guard), append.index("ctx->response_body_bytes_inspected += bytes;"))
-        self.assertLess(append.index(guard), append.index("ctx->response_body_append_calls++;"))
+        self.assertLess(append.index(guard), append.index(
+            "ctx->response_body_bytes_inspected = msconnector_transaction_counter_add("))
+        self.assertLess(append.index(guard), append.index(
+            "ctx->response_body_append_calls = msconnector_transaction_counter_add("))
 
     def test_response_append_guard_rejects_ignored_overwritten_or_unchecked_results(self) -> None:
         append = function_definition(self.body, "ngx_http_modsecurity_append_response_body_chunk")
@@ -526,7 +532,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             header_intervention,
             "if (disposition == MSCONNECTOR_NGINX_INTERVENTION_ALLOW)",
         )
-        self.assertIn("return ngx_http_next_header_filter(r);", normal_intervention)
+        self.assertIn("return ngx_http_modsecurity_allow_response_headers(r, ctx);", normal_intervention)
         positive_intervention = header_intervention[
             header_intervention.index("mcf = ngx_http_get_module_loc_conf") :
         ]
@@ -535,6 +541,8 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             "if (ctx->intervention_redirect_location_installed &&",
         )
         self.assertIn("r->headers_out.location != NULL", redirect_branch)
+        self.assertIn("return ngx_http_modsecurity_send_redirect(r, ctx, ret);", redirect_branch)
+        send_redirect = function_definition(self.header, "ngx_http_modsecurity_send_redirect")
         for required in (
             "ctx->response_replaced = 1;",
             "r->headers_out.content_length_n = 0;",
@@ -542,7 +550,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             "return ngx_http_next_header_filter(r);",
         ):
             with self.subTest(required=required):
-                self.assertIn(required, redirect_branch)
+                self.assertIn(required, send_redirect)
         self.assertIn("ctx->intervention_triggered = 1;", positive_intervention)
         self.assertLess(
             positive_intervention.index("ctx->intervention_triggered = 1;"),
@@ -551,12 +559,9 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             ),
         )
         self.assertNotIn("return ngx_http_filter_finalize_request", redirect_branch)
-        self.assertRegex(
+        self.assertIn(
+            "return ngx_http_modsecurity_finalize_response_block(r, ctx, ret);",
             positive_intervention,
-            re.compile(
-                r"return ngx_http_filter_finalize_request\(r,\s*"
-                r"&ngx_http_modsecurity_module,\s*ret\);"
-            ),
         )
         self.assertNotIn(
             "if (r->headers_out.location != NULL)", positive_intervention
@@ -573,15 +578,14 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             prepare.index("if (ctx->response_replaced)"),
             prepare.index("if (ctx->intervention_triggered || ctx->phase4_processed)"),
         )
-        self.assertRegex(
-            replacement_drain,
-            re.compile(r"\w+->buf->pos\s*=\s*\w+->buf->last;"),
-        )
-        self.assertIn(
-            "ngx_http_modsecurity_discard_replaced_response_body(in);",
-            response_replaced,
-        )
+        self.assertIn("source->pos = source->last;", replacement_drain)
+        self.assertIn("source->file_pos = source->file_last;", replacement_drain)
+        self.assertIn("return NGX_DONE;", response_replaced)
         body_filter = function_definition(self.body, "ngx_http_modsecurity_body_filter")
+        self.assertIn(
+            "return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);",
+            conditional_block(body_filter, "if (status == NGX_DONE)"),
+        )
         self.assertIn(
             "return ngx_http_next_body_filter(r, in);",
             conditional_block(body_filter, "if (status == NGX_DECLINED)"),
@@ -617,7 +621,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("return 1;", h2_transfer_guard)
         self.assertLess(
             transfer_encoding.index("if (r->stream)"),
-            transfer_encoding.index("if (r->chunked)"),
+            transfer_encoding.index("if (ngx_http_modsecurity_chunked_outcome(r) == 1)"),
         )
         h3_transfer_guard = conditional_block(
             transfer_encoding, "if (r->http_version == NGX_HTTP_VERSION_30)"
@@ -625,12 +629,12 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("return 1;", h3_transfer_guard)
         self.assertLess(
             transfer_encoding.index("if (r->http_version == NGX_HTTP_VERSION_30)"),
-            transfer_encoding.index("if (r->chunked)"),
+            transfer_encoding.index("if (ngx_http_modsecurity_chunked_outcome(r) == 1)"),
         )
 
         header_filter = function_definition(self.header, "ngx_http_modsecurity_header_filter")
         self.assertIn("NGX_HTTP_VERSION_30", header_filter)
-        self.assertIn('http_response_ver = "HTTP 3.0";', header_filter)
+        self.assertIn('http_response_ver = "HTTP/3.0";', header_filter)
 
         directive = self.module[
             self.module.index("ngx_string(MSCONNECTOR_DIRECTIVE_TRANSACTION_ID)") : self.module.index(
@@ -678,7 +682,8 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         already_finalized = prepare.index(
             "if (ctx->intervention_triggered || ctx->phase4_processed)"
         )
-        self.assertLess(already_finalized, prepare.index("*context = ctx;"))
+        # Only a replaced response publishes its context before this check.
+        self.assertLess(already_finalized, prepare.rindex("*context = ctx;"))
         self.assertIn(
             "return ngx_http_next_body_filter(r, in);",
             conditional_block(body_filter, "if (status == NGX_DECLINED)"),
@@ -720,8 +725,8 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertNotIn("msconnector_body_limit_plan_chunk", plan)
         self.assertNotIn("MSCONNECTOR_BODY_LIMIT_ACTION_REJECT", plan)
         self.assertNotIn("MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT", plan)
-        self.assertIn("SIZE_MAX - ctx->response_body_bytes_seen", plan)
-        self.assertIn("ctx->response_body_bytes_seen += len;", plan)
+        self.assertIn(
+            "ctx->response_body_bytes_seen = msconnector_transaction_counter_add(", plan)
         self.assertIn("MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR", plan)
 
         phase4 = function_definition(
@@ -784,14 +789,16 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertIn("ngx_http_modsecurity_append_response_body_buffer", append_chain)
         self.assertIn("if (ngx_buf_in_memory(buffer))", buffer_append)
         self.assertIn("if (buffer->in_file)", buffer_append)
+        encoded = conditional_block(buffer_append, "if (ctx->response_body_encoded)")
+        self.assertNotIn("ngx_http_modsecurity_append", encoded)
         memory_append = conditional_block(
-            buffer_append, "if (ngx_buf_in_memory(buffer))"
+            buffer_append, "if (ngx_buf_in_memory(buffer))",
+            buffer_append.index(encoded) + len(encoded),
         )
-        self.assertIn("u_char *data = buffer->pos;", memory_append)
-        self.assertIn("buffer->last >= buffer->pos", memory_append)
-        self.assertNotIn(
-            "u_char *data = buffer->pos;",
-            buffer_append[: buffer_append.index("if (ngx_buf_in_memory(buffer))")],
+        self.assertIn("(uintptr_t)buffer->last < (uintptr_t)buffer->pos", memory_append)
+        self.assertLess(
+            memory_append.index("(uintptr_t)buffer->last < (uintptr_t)buffer->pos"),
+            memory_append.index("ngx_http_modsecurity_append_accounted_response_body("),
         )
         file_call = body_chain.index("ngx_http_modsecurity_append_response_chain_buffer(")
         self.assertLess(
@@ -804,7 +811,7 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
             "buffer->file == NULL",
             "ngx_read_file(buffer->file, ctx->scratch_buffers.phase4_file_scratch",
             "NGX_HTTP_MODSECURITY_PHASE4_FILE_READ_CHUNK",
-            "ngx_http_modsecurity_append_response_body_chunk",
+            "ngx_http_modsecurity_append_accounted_response_body",
             "MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR",
         ):
             with self.subTest(required=required):
@@ -813,7 +820,6 @@ class NginxUpstreamSecurityContractTests(unittest.TestCase):
         self.assertNotIn("buffer->file_pos =", file_append)
         self.assertNotIn("buffer->file_last =", file_append)
         self.assertNotIn("MSCONNECTOR_BODY_LIMIT_ACTION_REJECT", plan)
-        self.assertIn("ctx->response_body_bytes_seen += len", plan)
         self.assertNotIn("ctx->response_body_truncated = 1", plan)
 
 

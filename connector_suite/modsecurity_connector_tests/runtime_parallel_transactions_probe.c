@@ -3,6 +3,7 @@
 #include RUNTIME_SOURCE
 #include "connectors/profile_registry.h"
 #include "transaction_phase_test_support.h"
+#include "parent_features.h"
 #include <pthread.h>
 
 #define WORKERS 4U
@@ -159,6 +160,7 @@ static int concurrent_ids(void) {
     return 1;
 }
 
+#if PARENT_HAS_COMPANION
 static int claim_lease(void) {
     msconnector_runtime_response_companion_registry registry;
     msconnector_runtime_response_companion_session duplicate;
@@ -195,15 +197,19 @@ static int claim_lease(void) {
         !entry->occupied && entry->transaction == NULL;
     return rejected && retained && usable && expired;
 }
+#else
+/* Only the response companion hands out leases. */
+static int claim_lease(void) { return 1; }
+#endif
 
 int main(int argc, char **argv) {
     char error[512];
     if (argc != 2) return 2;
-    if (!msconnector_runtime_create("traefik", argv[1], &shared, error, sizeof(error))) {
+    if (!msconnector_runtime_create("apache", argv[1], &shared, error, sizeof(error))) {
         msconnector_test_print_diagnostic("runtime create", error); return 2;
     }
-    if (!msconnector_runtime_set_event_integration_mode(shared, "native-traefik-middleware") ||
-        !msconnector_runtime_set_transaction_profile(shared, msconnector_profile_registry_find("traefik-native-uds"))) return 2;
+    if (!msconnector_runtime_set_event_integration_mode(shared, "native-httpd-module") ||
+        !msconnector_runtime_set_transaction_profile(shared, msconnector_profile_registry_find("apache"))) return 2;
     original_connection = shared->engine.ops.process_connection;
     shared->engine.ops.process_connection = connection;
     int independent = overlap();

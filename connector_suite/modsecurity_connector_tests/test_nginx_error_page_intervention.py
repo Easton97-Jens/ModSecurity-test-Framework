@@ -49,10 +49,12 @@ typedef struct {
     const void *rules_identity;
     int enable, use_error_log;
     void *transaction_id;
-    unsigned phase4_mode, engine_call_budget_ms;
+    unsigned phase4_mode, engine_call_budget_ms, early_hints;
+    int phase4_streaming_only;
     void *phase4_log_file;
 } ngx_http_modsecurity_conf_t;
 typedef struct request_s {
+    struct request_s *main;
     ngx_pool_t *pool;
     ngx_http_modsecurity_conf_t *conf;
     ngx_http_core_loc_conf_t *core;
@@ -119,6 +121,10 @@ RECOVERY_ACCESS_STUBS = r"""
 static ngx_int_t ngx_http_modsecurity_request_terminal_status(ngx_http_request_t *r, ngx_int_t status) {
     (void)r; return status;
 }
+/* "satisfy any" has its own regression with the actual function. */
+static ngx_int_t ngx_http_modsecurity_access_result(ngx_http_request_t *r, ngx_int_t result) {
+    (void)r; return result;
+}
 static ngx_int_t ngx_http_modsecurity_initialize_request(ngx_http_request_t *r,
     const ngx_http_modsecurity_conf_t *mcf) {
     (void)r; (void)mcf; ++initializations; return NGX_OK;
@@ -153,6 +159,8 @@ int main(int argc, char **argv) {
     source.rules_identity = &identity1;
     source.enable = 1;
     target = source;
+    request.main = &request;
+    foreign.main = &request;
     request.pool = &pool;
     request.conf = &source;
     request.core = &original_core;
@@ -175,10 +183,13 @@ int main(int argc, char **argv) {
     request.core = &target_core;
     if (strcmp(argv[1], "rules") == 0) target.rules_identity = &identity2;
     if (strcmp(argv[1], "mode") == 0) target.phase4_mode = 1;
+    if (strcmp(argv[1], "streaming") == 0) target.phase4_streaming_only = 1;
+    if (strcmp(argv[1], "early-hints") == 0) target.early_hints = 1;
     if (strcmp(argv[1], "disabled") == 0) target.enable = 0;
     if (strcmp(argv[1], "foreign") == 0) ctx.r = &foreign;
     if (strcmp(argv[1], "same") == 0 || strcmp(argv[1], "rules") == 0 ||
         strcmp(argv[1], "mode") == 0 || strcmp(argv[1], "disabled") == 0 ||
+        strcmp(argv[1], "streaming") == 0 || strcmp(argv[1], "early-hints") == 0 ||
         strcmp(argv[1], "foreign") == 0 || strcmp(argv[1], "access-same") == 0) {
         ctx.contract.engine_decision = MSCONNECTOR_TRANSACTION_DECISION_ALLOW;
     }
@@ -226,6 +237,10 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "access-same") == 0 || strcmp(argv[1], "access-error-page") == 0)
         (void)ngx_http_modsecurity_access_handler(&request);
+    if (strcmp(argv[1], "access-subrequest") == 0) {
+        foreign.pool = &pool; foreign.conf = &target; foreign.core = &target_core;
+        if (ngx_http_modsecurity_access_handler(&foreign) != NGX_DECLINED || foreign.ctx != NULL) return 3;
+    }
     found = ngx_http_modsecurity_get_module_ctx(&request) == &ctx;
     printf("%d %d %d %d %ld %d\n", found, request.ctx == &ctx,
         audits, foreign_audits, (long)ctx.error_page.status, initializations);
@@ -277,7 +292,7 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
         self.assertEqual(self.observe_context("same"), (1, 1, 0, 0, 403, 0))
 
     def test_different_rules_or_mode_cannot_recover_source_policy(self) -> None:
-        for scenario in ("rules", "mode"):
+        for scenario in ("rules", "mode", "streaming", "early-hints"):
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.observe_context(scenario)[:2], (0, 0))
 
@@ -310,6 +325,9 @@ class NginxErrorPageContextContractTests(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 self.assertEqual(self.observe_context(scenario)[5], 0)
 
+    def test_subrequest_gets_no_transaction_of_its_own(self) -> None:
+        self.assertEqual(self.observe_context("access-subrequest")[5], 0)
+
     def test_log_iteration_visits_each_owned_transaction_and_excludes_subrequests(self) -> None:
         self.assertEqual(self.observe_context("audit-all")[2:4], (2, 0))
 
@@ -323,6 +341,7 @@ MODE_PREAMBLE = r"""
 #include "msconnector/config_parser.h"
 typedef long ngx_int_t;
 typedef unsigned long ngx_uint_t;
+typedef unsigned char u_char;
 typedef struct { size_t len; unsigned char *data; } ngx_str_t;
 typedef struct { void *elts; } ngx_array_t;
 typedef struct { ngx_array_t *args; void *pool; } ngx_conf_t;
@@ -335,7 +354,8 @@ typedef struct {
     msconnector_config common_config;
     ngx_int_t enable, use_error_log;
     void *transaction_id, *phase4_log_file, *rules_set;
-    ngx_uint_t phase4_mode, engine_call_budget_ms;
+    ngx_uint_t phase4_mode, engine_call_budget_ms, early_hints;
+    ngx_int_t phase4_streaming_only;
     ngx_str_t phase4_log_path;
     const void *rules_identity;
     int rules_configured;
@@ -349,6 +369,21 @@ typedef struct {
 #define ngx_conf_merge_uint_value(c,p,d) if ((c) == NGX_CONF_UNSET_UINT) (c) = ((p) == NGX_CONF_UNSET_UINT ? (d) : (p))
 #define ngx_conf_merge_ptr_value(c,p,d) if ((c) == NGX_CONF_UNSET_PTR) (c) = ((p) == NGX_CONF_UNSET_PTR ? (d) : (p))
 #define dd(...) ((void)0)
+#define NGX_HTTP_MODSECURITY_EARLY_HINTS_DROP 0
+#define ngx_strlen strlen
+#define ngx_memcpy memcpy
+static int merge_result, pool_exhausted, freed_errors;
+static const char engine_error[] = "Rule id: 1 is duplicated";
+static void *ngx_pnalloc(void *pool, size_t size) {
+    static char storage[64];
+    (void)pool;
+    if (size > sizeof(storage)) abort();
+    return pool_exhausted ? NULL : storage;
+}
+static void ngx_http_modsecurity_rules_error_free(const char *error) {
+    if (error != engine_error) abort();
+    ++freed_errors;
+}
 static char *ngx_str_to_char(ngx_str_t input, void *pool) {
     static char text[32];
     (void)pool;
@@ -373,7 +408,9 @@ static int msconnector_config_validate(const msconnector_config *config, void *o
         config->phase4_mode <= MSCONNECTOR_PHASE4_MODE_STRICT;
 }
 static int msc_rules_merge(void *child, void *parent, const char **error) {
-    (void)child; (void)parent; (void)error; return 0;
+    (void)child; (void)parent;
+    if (merge_result < 0) *error = merge_result == -1 ? engine_error : NULL;
+    return merge_result;
 }
 """
 MODE_MAIN = r"""
@@ -384,7 +421,8 @@ static void init(ngx_http_modsecurity_conf_t *config) {
     config->enable = config->use_error_log = NGX_CONF_UNSET;
     config->transaction_id = config->phase4_log_file = NGX_CONF_UNSET_PTR;
     config->rules_identity = config;
-    config->engine_call_budget_ms = NGX_CONF_UNSET_UINT;
+    config->engine_call_budget_ms = config->early_hints = NGX_CONF_UNSET_UINT;
+    config->phase4_streaming_only = NGX_CONF_UNSET;
 }
 static char *set(ngx_http_modsecurity_conf_t *config, char *value) {
     ngx_str_t args[2] = {{0, NULL}, {strlen(value), (unsigned char *)value}};
@@ -398,6 +436,24 @@ int main(int argc, char **argv) {
     char *first, *second = NULL, *merged;
     if (argc != 4) return 2;
     init(&parent); init(&child);
+    if (strcmp(argv[1], "merge-error") == 0) {
+        const char *kind = argv[2];
+        merge_result = strcmp(kind, "silent") == 0 ? -2 : -1;
+        pool_exhausted = strcmp(kind, "no-memory") == 0;
+        merged = ngx_http_modsecurity_merge_conf(&cf, &parent, &child);
+        printf("%d %d %d\n", merged == NGX_CONF_ERROR,
+            merged != NGX_CONF_ERROR && merged != engine_error &&
+                merged != NULL && strcmp(merged, engine_error) == 0, freed_errors);
+        return 0;
+    }
+    if (strcmp(argv[1], "inherit") == 0) {
+        parent.phase4_streaming_only = 1; parent.early_hints = 1U;
+        if (strcmp(argv[2], "override") == 0) { child.phase4_streaming_only = 0; child.early_hints = 0U; }
+        if (strcmp(argv[2], "unset") == 0) init(&parent);
+        if (ngx_http_modsecurity_merge_conf(&cf, &parent, &child) != NGX_CONF_OK) return 3;
+        printf("%ld %lu\n", child.phase4_streaming_only, child.early_hints);
+        return 0;
+    }
     first = set(&parent, argv[1]);
     if (strcmp(argv[2], "-") != 0) second = set(&parent, argv[2]);
     if (strcmp(argv[3], "-") != 0 && set(&child, argv[3]) != NGX_CONF_OK) return 3;
@@ -426,6 +482,7 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
         fixture.write_text(MODE_PREAMBLE + "\n" + function_definition(parser, "token_equals") +
             "\n" + function_definition(parser, "msconnector_parse_phase4_mode") +
             "\nchar *\n" + function_definition(module, "ngx_conf_set_phase4_mode") +
+            "\nstatic char *\n" + function_definition(module, "ngx_http_modsecurity_rules_error") +
             "\nchar *\n" + function_definition(module, "ngx_http_modsecurity_merge_conf") +
             MODE_MAIN, encoding="utf-8")
         cls.binary = directory / "mode"
@@ -464,6 +521,18 @@ class NginxPhase4ModeSetterTests(unittest.TestCase):
                 self.assertNotEqual(observed[3], observed[4])
                 self.assertEqual(observed[4], observed[6])
         self.assertEqual(inherited[3], inherited[4])
+
+
+    def test_engine_rule_error_text_is_copied_to_the_pool_and_freed(self) -> None:
+        """The engine owns its message; NGINX prints it after the merge."""
+        for kind, expected in (("text", (0, 1, 1)), ("no-memory", (1, 0, 1)), ("silent", (1, 0, 0))):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.observe_mode("merge-error", kind), expected)
+
+    def test_response_hold_and_early_hint_settings_inherit(self) -> None:
+        self.assertEqual(self.observe_mode("inherit", "-"), (1, 1))
+        self.assertEqual(self.observe_mode("inherit", "override"), (0, 0))
+        self.assertEqual(self.observe_mode("inherit", "unset"), (0, 0))
 
 
 class NginxErrorPageInterventionTests(unittest.TestCase):

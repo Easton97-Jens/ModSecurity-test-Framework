@@ -30,6 +30,8 @@ PREAMBLE = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include "msconnector/config.h"
+#include "msconnector/transaction_contract.h"
 
 typedef unsigned char u_char;
 typedef unsigned int ngx_uint_t;
@@ -52,19 +54,23 @@ typedef struct {
 } ngx_http_headers_out_t;
 typedef struct { void *log; } ngx_connection_t;
 typedef struct {
-    int header_sent;
+    int header_sent, error_page;
     void *pool;
     ngx_connection_t *connection;
     ngx_http_headers_out_t headers_out;
 } ngx_http_request_t;
+typedef struct { struct { int use_error_log; } common_config; } ngx_http_modsecurity_conf_t;
 typedef struct {
+    struct { const ngx_http_modsecurity_conf_t *conf; } lifetime;
+    struct { int error_class; } contract;
+    unsigned intervention_triggered:1;
     unsigned intervention_redirect_location_installed:1;
     unsigned logged:1;
     void *modsec_transaction;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { char *url; int status; } ModSecurityIntervention;
 
-enum { NGX_HTTP_BAD_REQUEST = 400, NGX_HTTP_INTERNAL_SERVER_ERROR = 500 };
+enum { NGX_HTTP_INTERNAL_SERVER_ERROR = 500 };
 #define NGX_LOG_ERR 4
 #define NGX_MAX_SIZE_T_VALUE SIZE_MAX
 #define ngx_strlen(value) strlen(value)
@@ -109,8 +115,16 @@ static void *ngx_list_push(ngx_list_t *list) {
     }
     return &((ngx_table_elt_t *)part->elts)[part->nelts++];
 }
+static int engine_status, captured_error_page;
 static void msc_update_status_code(void *transaction, int status) {
-    (void)transaction; (void)status;
+    (void)transaction; engine_status = status;
+}
+#define msconnector_transaction_contract_fail(contract, cause, now) \
+    ((contract)->error_class = (int)(cause), (void)(now), 0)
+/* The configured error page is exercised by its own fixture. */
+static void ngx_http_modsecurity_capture_error_page(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status) {
+    (void)r; (void)ctx; captured_error_page = status;
 }
 static ngx_int_t ngx_http_modsecurity_log_handler(ngx_http_request_t *r) {
     (void)r; return 0;
@@ -134,7 +148,8 @@ static ngx_table_elt_t *add_header(ngx_http_request_t *r,
 int main(int argc, char **argv) {
     ngx_connection_t connection = {NULL};
     ngx_http_request_t request = {0};
-    ngx_http_modsecurity_ctx_t ctx = {0};
+    const ngx_http_modsecurity_conf_t configuration = {{MSCONNECTOR_BOOL_ON}};
+    ngx_http_modsecurity_ctx_t ctx = {.lifetime = {&configuration}};
     ModSecurityIntervention intervention = {
         "https://no-crs.invalid/phase3-redirect", 302
     };
@@ -211,10 +226,12 @@ int main(int argc, char **argv) {
     active_other = other->hash;
     printf("{\"status\":%d,\"location_count\":%u,\"location\":\"%s\","
         "\"upstream_active\":%u,\"other_active\":%u,\"connector_owned\":%u,"
-        "\"first_redirect_active\":%u}\n",
+        "\"first_redirect_active\":%u,\"engine_status\":%d,\"error_class\":%d,"
+        "\"error_page\":%d,\"captured_error_page\":%d}\n",
         result, count, visible, upstream == NULL ? 0U : upstream->hash,
         active_other, ctx.intervention_redirect_location_installed,
-        first_redirect == NULL ? 0U : first_redirect->hash);
+        first_redirect == NULL ? 0U : first_redirect->hash, engine_status,
+        ctx.contract.error_class, request.error_page, captured_error_page);
     return 0;
 }
 '''
@@ -234,6 +251,7 @@ class NginxRedirectLocationTests(unittest.TestCase):
         cls.binary = directory / "redirect-location"
         source = MODULE.read_text(encoding="utf-8")
         functions = (
+            "ngx_http_modsecurity_redirect_failed",
             "ngx_http_modsecurity_process_redirect_intervention",
             "ngx_http_modsecurity_process_status_intervention",
         )
@@ -246,7 +264,9 @@ class NginxRedirectLocationTests(unittest.TestCase):
             encoding="utf-8",
         )
         compiled = subprocess.run(
-            compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", str(fixture), "-o", str(cls.binary)],
+            compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-I",
+                        str(source_path("common/include", root=ROOT)),
+                        str(fixture), "-o", str(cls.binary)],
             capture_output=True,
             text=True,
             timeout=30,
@@ -285,6 +305,7 @@ class NginxRedirectLocationTests(unittest.TestCase):
         result = self.case("status-only")
         self.assertEqual((result["status"], result["location_count"]), (403, 1))
         self.assertEqual((result["upstream_active"], result["connector_owned"]), (1, 0))
+        self.assertEqual((result["engine_status"], result["captured_error_page"]), (403, 403))
 
     def test_repeated_redirect_clears_first_connector_location(self) -> None:
         result = self.case("repeat")
@@ -305,12 +326,20 @@ class NginxRedirectLocationTests(unittest.TestCase):
                 self.assertEqual(result["location"], "https://no-crs.invalid/phase3-redirect")
 
     def test_invalid_url_and_committed_response_cannot_replace_headers(self) -> None:
-        for scenario, status in (("malformed", 400), ("committed", -1)):
+        for scenario, status in (("malformed", 500), ("committed", -1)):
             with self.subTest(scenario=scenario):
                 result = self.case(scenario)
                 self.assertEqual((result["status"], result["location_count"]), (status, 1))
                 self.assertEqual((result["upstream_active"], result["connector_owned"]), (1, 0))
                 self.assertEqual(result["other_active"], 1)
+
+    def test_invalid_url_is_an_engine_failure_that_no_error_page_can_hide(self) -> None:
+        result = self.case("malformed")
+        self.assertNotEqual(result["error_class"], 0)
+        self.assertEqual((result["engine_status"], result["error_page"]), (500, 1))
+        valid = self.case("none")
+        self.assertEqual((valid["error_class"], valid["engine_status"], valid["error_page"]),
+                         (0, 302, 0))
 
 
 

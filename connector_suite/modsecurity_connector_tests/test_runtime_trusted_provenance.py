@@ -23,6 +23,7 @@ from modsecurity_connector_tests.test_runtime_event_sink_failures import (
 ROOT = connector_root()
 EXTRA = (
     "handle_decision", "msconnector_runtime_transaction_cancel",
+    "msconnector_runtime_error_http_status",
     "valid_trusted_provenance_text", "transaction_begin_internal",
     "msconnector_runtime_transaction_begin",
     "msconnector_runtime_transaction_begin_request_stream",
@@ -48,8 +49,8 @@ static msconnector_runtime_transaction *create_runtime_transaction(
     strcpy(tx->metadata.transaction_id, "trusted-p1");
     msconnector_flow_guard_init(&tx->flow, tx->metadata.transaction_id);
     if (msconnector_transaction_contract_init(&tx->contract,
-            msconnector_profile_registry_find("traefik-forwardauth"),
-            tx->metadata.transaction_id, "traefik", "test",
+            msconnector_profile_registry_find("apache"),
+            tx->metadata.transaction_id, "apache", "test",
             MSCONNECTOR_TRANSACTION_MODE_SAFE, 1U) != 0) abort();
     return tx;
 }
@@ -84,9 +85,6 @@ static int begin_native_transaction(msconnector_runtime_transaction *tx,
     decision->phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
     return emit_decision_event(tx, decision, NULL, error);
 }
-static int abort_transaction_begin(msconnector_runtime_transaction **out) {
-    msconnector_runtime_transaction_destroy(out); return 0;
-}
 '''
 MAIN = r'''
 int main(int argc, char **argv) {
@@ -104,8 +102,8 @@ int main(int argc, char **argv) {
     fixture_mode = argv[1];
     msconnector_resource_limits_init(&runtime.limits);
     runtime.config.phase4_mode = MSCONNECTOR_PHASE4_MODE_SAFE;
-    strcpy(runtime.connector_name, "traefik");
-    strcpy(runtime.integration_mode, "forwardAuth");
+    strcpy(runtime.connector_name, "apache");
+    strcpy(runtime.integration_mode, "native-httpd-module");
     if (fixture_runtime_lock_init(&runtime) != 0) return 3;
     runtime.event_file = open_memstream(&events, &events_size);
     if (runtime.event_file == NULL) return 3;

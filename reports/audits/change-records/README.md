@@ -13,6 +13,8 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Current NGINX and runtime test fixtures (2026-12-25)](20261225-03-current-nginx-fixtures.md)
+- [Optional response companion in the connector tests (2026-12-25)](20261225-02-optional-response-companion.md)
 - [Common Phase 4 hold in the connector checks (2026-12-25)](20261225-01-common-phase4-hold.md)
 - [Sonar findings in native test fixtures (2026-12-24)](20261224-02-native-fixture-findings.md)
 - [Remove retired connector paths and archive old reports (2026-12-24)](20261224-01-remove-retired-paths.md)

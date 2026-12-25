@@ -100,7 +100,7 @@ typedef struct {
     ngx_int_t last_intervention_status;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
     int phase4_processed, phase4_headers_checked, phase4_intervention, phase4_strict_abort;
-    int phase4_terminal_error_started, phase4_terminal_error_emitting;
+    int phase4_terminal_error_started, phase4_terminal_error_emitting, phase4_precommit_active;
     int response_committed, response_body_seen;
     int request_intervention_pending;
     ModSecurityIntervention pending_request_intervention;

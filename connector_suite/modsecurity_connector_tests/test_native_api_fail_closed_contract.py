@@ -36,6 +36,10 @@ def requires_success(source: str, operation: str) -> bool:
         suffix = source[closing + 1:]
         delegated = re.search(rf"!{helper}\s*\(\s*(?:[A-Za-z_]\w*\s*=\s*)?$", prefix) is not None
         direct = re.match(r"\s*!=\s*1\b", suffix) is not None
+        stored = re.search(r"[;{}]\s*([A-Za-z_]\w*)\s*=\s*$", prefix)
+        if stored is not None and re.match(
+                rf"\s*;\s*if\s*\(\s*!{helper}\s*\(\s*{re.escape(stored[1])}\s*\)\s*\)", suffix):
+            delegated = True
         if "append" in operation:
             if not delegated:
                 return False
@@ -68,6 +72,12 @@ class NativeAPIFailClosedContractTests(unittest.TestCase):
         self.assertTrue(requires_success(assigned, append))
         self.assertFalse(requires_success(assigned.replace("!msconnector", "msconnector"), append))
         self.assertFalse(requires_success(assigned + f" result = {append}(tx, data, size);", append))
+        stored = f"{{ result = {append}(tx, data, size); if (!msconnector_native_body_append_can_continue(result)) return 0; }}"
+        self.assertTrue(requires_success(stored, append))
+        self.assertFalse(requires_success(stored.replace("continue(result)", "continue(other)"), append))
+        self.assertFalse(requires_success(stored.replace("!msconnector", "msconnector"), append))
+        self.assertFalse(requires_success(stored.replace("; if", "; log(result); if"), append))
+        self.assertFalse(requires_success(stored.replace("body_append_can_continue", "phase_succeeded"), append))
 
     def test_common_runtime_rejects_every_boolean_native_failure(self) -> None:
         for operation in ("msc_process_connection", "msc_process_uri", "msc_set_request_hostname", "msc_add_n_request_header", "msc_process_request_headers", "msc_append_request_body", "msc_process_request_body", "msc_add_n_response_header", "msc_process_response_headers", "msc_append_response_body", "msc_process_response_body"):
