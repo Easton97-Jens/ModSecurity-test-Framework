@@ -39,7 +39,7 @@ evidence contract with a developer check.
 ## Implementation decision
 
 - `connector-parity-contract.json` contains 19 cases for `off`, `safe`, and `strict`, and
-  the exceptions of `envoy-ext-authz`.
+  the exceptions of `envoy-ext-authz` and `traefik-forwardauth`.
 - `connector_parity.py` starts a small backend, sends the requests with Curl, and compares
   status, redirect target, completeness, and the number of requests at the backend.
 - The rules are the existing `tests/rules/no-crs-baseline.conf`.

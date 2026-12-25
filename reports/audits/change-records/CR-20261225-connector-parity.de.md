@@ -40,7 +40,7 @@ parallele Anfragen und abgebrochene Übertragungen nicht abdecken. Eine Erweiter
 ## Implementierungsentscheidung
 
 - `connector-parity-contract.json` enthält 19 Fälle für `off`, `safe` und `strict` sowie die
-  Ausnahmen von `envoy-ext-authz`.
+  Ausnahmen von `envoy-ext-authz` und `traefik-forwardauth`.
 - `connector_parity.py` startet ein kleines Backend, sendet die Anfragen mit Curl und
   vergleicht Status, Redirect-Ziel, Vollständigkeit und die Zahl der Anfragen am Backend.
 - Die Regeln sind die vorhandenen aus `tests/rules/no-crs-baseline.conf`.

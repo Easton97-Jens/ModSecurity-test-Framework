@@ -21,6 +21,18 @@
         }
       }
     },
+    "traefik-forwardauth": {
+      "limited": {
+        "modes": {"strict": "The authorization service has no late abort and does not start in strict mode."},
+        "cases": {
+          "p4-deny-small-length": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-small-chunked": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-at-hold-limit": "Without a response hold the response has already started, so the match is only logged.",
+          "p4-late-length": {"off": "The authorization service has no late abort."},
+          "p4-late-chunked": {"off": "The authorization service has no late abort."}
+        }
+      }
+    },
     "traefik-native-uds": {},
     "lighttpd-patched": {"h3": "host_unsupported"},
     "lighttpd-stock": {"h3": "host_unsupported"}

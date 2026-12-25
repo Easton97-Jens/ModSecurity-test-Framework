@@ -141,12 +141,14 @@ class ModelHostTest(unittest.TestCase):
         self.assertEqual(code, parity.EXIT_FAIL)
 
     def test_limited_profile_is_reported_as_limited_and_not_as_pass(self) -> None:
-        code, results = run_against_model("safe", hold=False, profile="envoy-ext-authz")
-        self.assertEqual(results["p4-deny-small-length"], "LIMITED")
-        self.assertEqual(code, 0)
-        code, results = run_against_model("strict", profile="envoy-ext-authz")
-        self.assertEqual(set(results.values()), {"LIMITED"})
-        self.assertEqual(code, parity.EXIT_BLOCKED)
+        for profile in ("envoy-ext-authz", "traefik-forwardauth"):
+            with self.subTest(profile=profile):
+                code, results = run_against_model("safe", hold=False, profile=profile)
+                self.assertEqual(results["p4-deny-small-length"], "LIMITED")
+                self.assertEqual(code, 0)
+                code, results = run_against_model("strict", profile=profile)
+                self.assertEqual(set(results.values()), {"LIMITED"})
+                self.assertEqual(code, parity.EXIT_BLOCKED)
 
 
 class ComparisonTest(unittest.TestCase):
