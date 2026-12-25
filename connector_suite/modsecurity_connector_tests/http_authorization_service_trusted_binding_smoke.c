@@ -265,20 +265,18 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime) {
     model_runtime_destroy(runtime);
 }
 
-static int companion_handoff(const msconnector_runtime *runtime,
-    msconnector_runtime_transaction *transaction, void *userdata,
-    char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE], msconnector_error *error) {
-    (void)runtime; (void)userdata;
+static int companion_handoff(
+    const msconnector_runtime_response_companion_handoff *handoff) {
     ++observed.calls.handoff;
-    if (transaction != observed.owned || observed.retained != NULL || observed.calls.finish != 0)
+    if (handoff->transaction != observed.owned || observed.retained != NULL || observed.calls.finish != 0)
         observed.violation = 1;
     if (mode_is("handoff-failure")) {
-        msconnector_error_set(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
+        msconnector_error_set(handoff->error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
             "fixture handoff failure", "fixture");
         return 0;
     }
-    observed.retained = transaction;
-    memcpy(handle, companion_handle, sizeof(companion_handle));
+    observed.retained = handoff->transaction;
+    memcpy(handoff->response_handle, companion_handle, sizeof(companion_handle));
     return 1;
 }
 
@@ -310,25 +308,26 @@ static int companion_shutdown(void *userdata, msconnector_error *error) {
     return 1;
 }
 
-static int trusted_complete(void *userdata, const msconnector_request *request,
-    int status, const char *handle, msconnector_error *error) {
-    (void)userdata;
+static int trusted_complete(
+    const msconnector_http_authorization_completion *completion) {
+    const char *handle = completion->response_handle;
+
     ++observed.calls.complete;
     if (!observed.claimed) {
         observed.violation = 1;
-        msconnector_error_set(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+        msconnector_error_set(completion->error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "complete without successful claim", "trusted-binding-smoke");
         return 0;
     }
-    if (!request_has_private_capability(request)) observed.violation = 1;
+    if (!request_has_private_capability(completion->request)) observed.violation = 1;
     observed.headers_restored = 1;
-    if (status != observed.test->status && !mode_is("complete-failure") &&
+    if (completion->reply_status != observed.test->status && !mode_is("complete-failure") &&
         !mode_is("complete-failure-deny") && !mode_is("complete-revoke-failure")) observed.violation = 1;
     if (handle != NULL && (strcmp(handle, companion_handle) != 0 ||
         observed.retained == NULL || observed.calls.finish != 0)) observed.violation = 1;
     if (mode_is("complete-failure") || mode_is("complete-failure-deny") ||
         mode_is("complete-revoke-failure")) {
-        msconnector_error_set(error, MSCONNECTOR_ERROR_IO, "fixture complete failure", "fixture");
+        msconnector_error_set(completion->error, MSCONNECTOR_ERROR_IO, "fixture complete failure", "fixture");
         return 0;
     }
     observed.completed = 1;

@@ -33,8 +33,12 @@ extern void __gcov_dump(void);
 #define TEST_RESPONSE_TIMEOUT_MS 1500L
 #define TEST_CHILD_TIMEOUT_MS 5000L
 #define TEST_STALLED_PEER_SETTLE_MS 25L
+#define TEST_STALLED_PEERS_SETTLE_MS 150L
 #define TEST_PARALLEL_RESPONSE_MAX_MS 200L
+/* The check script passes the default of the service under test. */
+#ifndef TEST_DEFAULT_CONNECTION_COUNT
 #define TEST_DEFAULT_CONNECTION_COUNT 8U
+#endif
 #define TEST_SEQUENTIAL_REQUEST_COUNT 64U
 #define TEST_PARALLEL_REQUEST_COUNT 4U
 
@@ -965,15 +969,17 @@ static int run_default_capacity_recovery_case(void) {
     }
     for (size_t index = 0U; index < TEST_DEFAULT_CONNECTION_COUNT; ++index) {
         stalled_fds[index] = connect_loopback(port, TEST_START_TIMEOUT_MS);
-        if (stalled_fds[index] < 0 || !send_all(stalled_fds[index], stall_request) ||
-            !sleep_milliseconds(TEST_STALLED_PEER_SETTLE_MS)) {
+        if (stalled_fds[index] < 0 || !send_all(stalled_fds[index], stall_request)) {
             (void)fprintf(stderr, "default_capacity: could not establish stalled peer\n");
             goto done;
         }
     }
+    if (!sleep_milliseconds(TEST_STALLED_PEERS_SETTLE_MS)) {
+        goto done;
+    }
     rejected_fd = connect_loopback(port, TEST_RESPONSE_TIMEOUT_MS);
     if (rejected_fd < 0 || !peer_is_rejected_promptly(rejected_fd)) {
-        (void)fprintf(stderr, "default_capacity: ninth peer was not rejected promptly\n");
+        (void)fprintf(stderr, "default_capacity: excess peer was not rejected promptly\n");
         goto done;
     }
     for (size_t index = 0U; index < TEST_DEFAULT_CONNECTION_COUNT; ++index) {
@@ -1428,7 +1434,7 @@ static int rejects_unknown_or_invalid_option_values(void) {
         "--listen",
         "127.0.0.1:18000",
         "--max-connections",
-        "65",
+        "1025",
         NULL,
     };
     return msconnector_http_authorization_service_main(7, unknown_option,

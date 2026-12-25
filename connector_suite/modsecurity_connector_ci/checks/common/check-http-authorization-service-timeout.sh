@@ -44,8 +44,16 @@ command -v "$CC_BIN" >/dev/null 2>&1 || {
     exit 77
 }
 
+SERVICE_SOURCE="$REPO_ROOT/common/runtime/http_authorization_service.c"
+DEFAULT_CONNECTIONS=$(sed -n 's/^#define AUTH_MAX_CONNECTIONS_DEFAULT \([1-9][0-9]*\)UL$/\1/p' "$SERVICE_SOURCE")
+[ -n "$DEFAULT_CONNECTIONS" ] || {
+    echo "http_authorization_service_timeout_smoke: default connection limit not found" >&2
+    exit 1
+}
+
 mkdir -p "$OUT_DIR"
 "$CC_BIN" $MSCONNECTOR_CFLAGS -pthread \
+    -DTEST_DEFAULT_CONNECTION_COUNT="${DEFAULT_CONNECTIONS}U" \
     -I "$REPO_ROOT" \
     -I "$REPO_ROOT/common/include" \
     -I "$REPO_ROOT/common/runtime" \
@@ -68,6 +76,7 @@ mkdir -p "$OUT_DIR"
     -I "$REPO_ROOT" \
     -I "$REPO_ROOT/common/include" \
     -I "$REPO_ROOT/common/runtime" \
+    -I "$TEST_ROOT/connector_suite" \
     "$TRUSTED_SOURCE" \
     "$REPO_ROOT/common/runtime/http_authorization_service.c" \
     "$REPO_ROOT"/common/src/*.c \

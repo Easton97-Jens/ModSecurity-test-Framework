@@ -113,14 +113,10 @@ static void permit_companion_shutdown(void)
 }
 
 static int companion_handoff(
-    const msconnector_runtime *runtime,
-    msconnector_runtime_transaction *transaction,
-    void *userdata,
-    char response_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE],
-    msconnector_error *error)
+    const msconnector_runtime_response_companion_handoff *handoff)
 {
-    (void)userdata;
-    if (runtime != &fake_runtime || transaction == NULL || response_handle == NULL) {
+    if (handoff == NULL || handoff->runtime != &fake_runtime ||
+        handoff->transaction == NULL || handoff->response_handle == NULL) {
         return 0;
     }
     TEST_REQUIRE(pthread_mutex_lock(&companion_lock) == 0);
@@ -128,15 +124,15 @@ static int companion_handoff(
         TEST_REQUIRE(pthread_mutex_unlock(&companion_lock) == 0);
         return 0;
     }
-    companion_transaction = transaction;
+    companion_transaction = handoff->transaction;
     ++companion_handoff_calls;
     TEST_REQUIRE(pthread_cond_broadcast(&companion_changed) == 0);
     TEST_REQUIRE(pthread_mutex_unlock(&companion_lock) == 0);
-    (void)snprintf(response_handle,
+    (void)snprintf(handoff->response_handle,
         MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE, "%s",
         "companion-fixture-handle");
-    if (error != NULL) {
-        msconnector_error_init(error);
+    if (handoff->error != NULL) {
+        msconnector_error_init(handoff->error);
     }
     return 1;
 }

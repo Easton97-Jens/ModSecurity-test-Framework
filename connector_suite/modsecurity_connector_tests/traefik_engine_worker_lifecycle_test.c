@@ -242,7 +242,7 @@ static void test_cli_max_workers_boundaries(void)
     };
     char *overflow_workers[] = {
         "traefik-engine-service", "--serve", "--config", "engine.conf",
-        "--socket", "engine.sock", "--max-workers", "257"
+        "--socket", "engine.sock", "--max-workers", "1025"
     };
 
     assert(traefik_engine_parse_cli(8, valid, &options) == 1);
