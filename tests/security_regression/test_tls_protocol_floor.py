@@ -1,17 +1,12 @@
-"""Exercise the four native TLS contexts with real in-memory TLS peers."""
+"""Exercise the TLS contexts of the HAProxy HTX smoke with real in-memory TLS peers."""
 
 from pathlib import Path
 import ssl
 import subprocess
-import sys
 import tempfile
 import unittest
 
-from connector_suite.adapters.haproxy.harness import i12_companion_host, i12_native_sequences
-from modsecurity_connector_tests import (
-    test_haproxy_htx_transaction_id as htx,
-    test_haproxy_i12_companion_host as companion,
-)
+from modsecurity_connector_tests import test_haproxy_htx_transaction_id as htx
 
 
 def handshake(client_context, server_context, hostname="localhost"):
@@ -71,10 +66,9 @@ class TLSProtocolFloorTests(unittest.TestCase):
 
     def contexts(self):
         return (
-            ("haproxy-companion-client", True, i12_companion_host.client_tls_context(self.root)),
-            ("haproxy-native-client", True, i12_native_sequences.client_tls_context(self.root)),
+            ("haproxy-htx-client", True,
+             htx.HELPER.trusted_loopback_tls_context(self.root, str(self.certificate))),
             ("haproxy-htx-test-server", False, htx.loopback_tls_context(self.certificate, self.private_key)),
-            ("haproxy-companion-test-server", False, companion.component_tls_context(self.root)),
         )
 
     def peer_context(self, client, version, *, other_authority=False):
@@ -150,20 +144,6 @@ class TLSProtocolFloorTests(unittest.TestCase):
                 peer = self.peer_context(False, ssl.TLSVersion.TLSv1_2, other_authority=True)
                 with self.assertRaises(ssl.SSLCertVerificationError):
                     handshake(context, peer)
-
-    def test_native_client_copy_keeps_a_standalone_verified_context(self):
-        copied = self.root / "client.py"
-        copied.write_bytes(Path(i12_native_sequences.__file__).read_bytes())
-        program = "\n".join((
-            "import pathlib, runpy, ssl, sys",
-            "module = runpy.run_path(sys.argv[1])",
-            "context = module['client_tls_context'](pathlib.Path(sys.argv[2]))",
-            "assert context.minimum_version == ssl.TLSVersion.TLSv1_2",
-            "assert context.maximum_version == ssl.TLSVersion.MAXIMUM_SUPPORTED",
-            "assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname",
-        ))
-        subprocess.run([sys.executable, "-I", "-c", program, str(copied), str(self.root)],
-                       check=True, capture_output=True, timeout=20)
 
 
 if __name__ == "__main__":

@@ -1289,7 +1289,6 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
     if offline or _migration_integration(execution):
         fixture = _output_directory(inventory.root, output)
         environment.update(I12_TEST_ROOT=str(fixture), CODEX_PROJECT_STATE=str(fixture),
-                           I12_NGINX_LEDGER_TEST_ROOT=str(fixture),
                            CODEX_TEST_TMP_ROOT=str(fixture), CODEX_TEMP_ROOT=str(fixture),
                            TMPDIR=str(fixture), RUNNER_TEMP=str(fixture))
     if offline:

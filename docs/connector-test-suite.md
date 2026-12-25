@@ -175,7 +175,7 @@ directories. Each test is sorted into:
 | Category | Meaning | Next step |
 | --- | --- | --- |
 | `passed` | The test ran and succeeded. | None. |
-| `environment_missing` | Skipped, `BLOCKED`/`NOT_EXECUTABLE`, or a tool, privilege, historical I12 evidence root or path outside both checkouts is absent on this host. | Provide the prerequisite where the test matters. |
+| `environment_missing` | Skipped, `BLOCKED`/`NOT_EXECUTABLE`, or a tool, privilege, private evidence root or path outside both checkouts is absent on this host. | Provide the prerequisite where the test matters. |
 | `stale` | An import, a name, a source string or a file inside one of the checkouts no longer exists. | Repair the test against the current source or delete it. |
 | `failed` | Any other error, an assertion failure, a timeout or a crashed child. | Investigate; this can be a real regression. |
 

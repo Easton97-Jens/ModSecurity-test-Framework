@@ -57,14 +57,13 @@ STALE_EXCEPTIONS = frozenset({
 ENVIRONMENT_EXCEPTIONS = frozenset({"PermissionError", "SkipTest"})
 # ``str.index`` on a source text: the expected code no longer exists.
 STALE_MESSAGES = ("substring not found",)
-# Historical I12 evidence and private storage exist only on hosts that produced
-# them; without them a test cannot run, which is not a defect of the test.
+# Private evidence storage exists only on hosts that configured it; without it
+# a test cannot run, which is not a defect of the test.
 ENVIRONMENT_PATTERNS = (
     re.compile(r"CODEX_PROJECT_STATE must (?:be configured|name the configured evidence root)"),
     re.compile(r"configured external evidence storage is required"),
     re.compile(r"Evidence is not a physical absolute regular file"),
     re.compile(r"outside approved (?:storage|evidence|runtime)\S* roots"),
-    re.compile(r"Set I12_TEST_ROOT to an existing private evidence directory"),
     re.compile(r"AF_UNIX path too long"),
 )
 MESSAGE_LIMIT = 240
