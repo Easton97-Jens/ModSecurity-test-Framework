@@ -120,6 +120,37 @@ may omit content length, including in the supported legacy field format.
 These admission checks do not authenticate externally supplied observations
 or prove connector runtime support on their own.
 
+## Connector parity check
+
+`make check-connector-parity` compares one running host with the common behavior
+of all connectors. The contract is
+`ci/checks/protocol/connector-parity-contract.json`; it covers the four phases,
+the 64 KiB response hold, late aborts, `HEAD`, request size, headers, and 120
+parallel requests.
+
+1. Configure the host with `tests/rules/no-crs-baseline.conf`, the mode to check,
+   and a free loopback port as its upstream. Do not start an application there: the
+   tool runs its own on that port.
+2. Start the host on a loopback address.
+3. Run the check:
+
+```sh
+make check-connector-parity PARITY_PROFILE=nginx PARITY_MODE=strict \
+  PARITY_URL=http://127.0.0.1:8080 PARITY_BACKEND_PORT=8081
+```
+
+Set `PARITY_EVENT_LOG` to the event log (JSON lines) that the connector writes. The
+check then also requires an entry with the rule ID for every Phase 4 match.
+
+`PARITY_PROTOCOL` selects `h1`, `h2`, `h2-cleartext`, or `h3`. Curl must support
+the selected protocol. `PASS` means that the case meets the contract, `FAIL` that
+it differs, and `LIMITED` that the contract exempts the profile and nothing was
+run. The command exits `0` without a difference, `1` with one, `2` for wrong
+arguments, and `77` if the check could not run.
+
+The result describes one local run. It is not canonical evidence and promotes no
+capability. `make test-protocol-client` tests the tool against a model host.
+
 ## CRS source provenance contract
 
 `make test-crs-provenance-contract`, which is also part of `make lint`, runs

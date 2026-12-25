@@ -126,6 +126,40 @@ auslassen, auch im unterstützten älteren Feldformat. Diese Eingangsprüfungen
 authentifizieren keine extern gelieferten Beobachtungen und beweisen allein
 keine Connector-Runtime-Unterstützung.
 
+## Connector-Vergleich
+
+`make check-connector-parity` vergleicht einen laufenden Host mit dem gemeinsamen
+Verhalten aller Connectoren. Der Vertrag steht in
+`ci/checks/protocol/connector-parity-contract.json`. Er umfasst die vier Phasen, das
+Zurückhalten von Antworten bis 64 KiB, späte Abbrüche, `HEAD`, Request-Größe,
+Header und 120 parallele Anfragen.
+
+1. Den Host mit `tests/rules/no-crs-baseline.conf`, dem zu prüfenden Modus und
+   einem freien Loopback-Port als Upstream konfigurieren. Dort keine Anwendung starten: Das
+   Werkzeug betreibt auf diesem Port eine eigene.
+2. Den Host auf einer Loopback-Adresse starten.
+3. Die Prüfung ausführen:
+
+```sh
+make check-connector-parity PARITY_PROFILE=nginx PARITY_MODE=strict \
+  PARITY_URL=http://127.0.0.1:8080 PARITY_BACKEND_PORT=8081
+```
+
+`PARITY_EVENT_LOG` auf das Ereignislog (JSON-Zeilen) setzen, das der Connector
+schreibt. Die Prüfung verlangt dann für jeden Treffer in Phase 4 auch einen Eintrag mit
+der Regel-ID.
+
+`PARITY_PROTOCOL` wählt `h1`, `h2`, `h2-cleartext` oder `h3`. Curl muss das gewählte
+Protokoll unterstützen. `PASS` heißt, dass der Fall den Vertrag erfüllt, `FAIL`, dass
+er abweicht, und `LIMITED`, dass der Vertrag das Profil ausnimmt und nichts
+ausgeführt wurde. Der Befehl endet mit `0` ohne Abweichung, mit `1` bei einer
+Abweichung, mit `2` bei falschen Argumenten und mit `77`, wenn die Prüfung nicht
+laufen konnte.
+
+Das Ergebnis beschreibt einen lokalen Lauf. Es ist kein kanonischer Nachweis und
+stuft keine Capability hoch. `make test-protocol-client` testet das Werkzeug gegen
+einen Modell-Host.
+
 ## CRS-Quellherkunftsvertrag
 
 `make test-crs-provenance-contract`, das ebenfalls Bestandteil von `make lint`
