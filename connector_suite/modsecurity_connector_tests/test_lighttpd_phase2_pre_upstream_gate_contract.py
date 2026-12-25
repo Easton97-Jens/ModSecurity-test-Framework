@@ -1,11 +1,11 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 import errno
 import json
 import os
-import re
 import socket
 import subprocess
 import tempfile
@@ -19,6 +19,10 @@ ROOT = connector_root()
 MODULE_SOURCE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
 GATE_HARNESS = source_path('connectors/lighttpd/harness/run_phase2_pre_upstream_gate.py', root=ROOT)
 RUNTIME_SOURCE = read_common_runtime(root=ROOT)
+GATE_REJECTED_FINISH = (
+    "const int finish_result = ctx->request_body_gate_rejected\n"
+    "                ? msconnector_runtime_transaction_finish_host_rejected_request_body("
+)
 RUNTIME_HEADER = source_path('common/runtime/msconnector_runtime.h', root=ROOT)
 
 
@@ -30,16 +34,6 @@ def load_gate_harness() -> object:
 GATE_RUNNER = load_gate_harness()
 
 
-def function_body(source: str, name: str, next_name: str) -> str:
-    match = re.search(
-        rf"static handler_t {name}\([\s\S]*?\n}}\n\nstatic [\s\S]*? {next_name}\(",
-        source,
-    )
-    if match is None:
-        raise AssertionError(f"could not locate {name}")
-    return match.group(0)
-
-
 class LighttpdPhase2PreUpstreamGateContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -47,15 +41,11 @@ class LighttpdPhase2PreUpstreamGateContractTest(unittest.TestCase):
         cls.harness = GATE_HARNESS.read_text(encoding="utf-8")
         cls.runtime_source = RUNTIME_SOURCE
         cls.runtime_header = RUNTIME_HEADER.read_text(encoding="utf-8")
-        cls.prepare = function_body(
-            cls.source,
-            "mod_msconnector_prepare_request_body",
-            "mod_msconnector_handle_request_body",
+        cls.prepare = function_definition(
+            cls.source, "mod_msconnector_prepare_request_body"
         )
-        cls.request_body_hook = function_body(
-            cls.source,
-            "mod_msconnector_handle_request_body",
-            "mod_msconnector_response_body_committed",
+        cls.request_body_hook = function_definition(
+            cls.source, "mod_msconnector_handle_request_body"
         )
 
     def test_prepare_keeps_active_request_streaming_disabled_before_body_read(self) -> None:
@@ -119,7 +109,7 @@ class LighttpdPhase2PreUpstreamGateContractTest(unittest.TestCase):
         self.assertIn("INT64_MAX - (uintmax_t)stream_offset", self.request_body_hook)
         self.assertIn("MSCONNECTOR_ERROR_HOST_API_FAILURE", self.request_body_hook)
         self.assertIn("msconnector_runtime_transaction_begin_request_stream(", self.source)
-        self.assertIn("if (ctx->request_body_gate_rejected) {", self.source)
+        self.assertIn(GATE_REJECTED_FINISH, self.source)
         self.assertIn("msconnector_runtime_transaction_finish_host_rejected_request_body(", self.source)
 
     def test_gate_rejection_logs_without_synthesizing_request_body_eos(self) -> None:
@@ -153,7 +143,7 @@ class LighttpdPhase2PreUpstreamGateContractTest(unittest.TestCase):
         )
         reset_start = self.source.index("REQUEST_FUNC(mod_msconnector_handle_request_reset)")
         reset = self.source[reset_start:]
-        self.assertIn("if (ctx->request_body_gate_rejected) {", reset)
+        self.assertIn(GATE_REJECTED_FINISH, reset)
         self.assertIn(
             "msconnector_runtime_transaction_finish_host_rejected_request_body(",
             reset,

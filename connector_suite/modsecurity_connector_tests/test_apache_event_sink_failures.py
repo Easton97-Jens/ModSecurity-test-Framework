@@ -119,6 +119,7 @@ apr_status_t __wrap_apr_file_close(apr_file_t *file) {
      * write on a private regular file. Preserve actual cleanup, return fault. */
     return fault == 3 ? APR_EGENERAL : status;
 }
+const char *msc_apache_request_target(request_rec *r) { return r->unparsed_uri; }
 void ap_remove_input_filter(ap_filter_t *filter) { (void)filter; }
 static apr_status_t apache_input_filter_terminal_error(msc_t *msr, request_rec *r, int status) {
     (void)msr; (void)r; (void)status; return APR_EGENERAL;

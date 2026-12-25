@@ -26,6 +26,8 @@ def load(_name, path):
 HOST = load("phase4_owned_host", HERE / "run-nginx-valid-rules.py")
 from modsecurity_connector_ci.runtime.common.nginx_phase4_upstream import BoundedPhase4Upstream
 CLIENT_STDOUT = "client.stdout"
+# A response above the connector's 64 KiB hold and its append events.
+RAW_CAPTURE_LIMIT = 128 * 1024
 LOCAL_PRECOMMIT_CASES = frozenset({"deny_response_body_marker_403", "phase4_deny_before_commit",
                                   "phase4_deny_before_commit_if_supported"})
 LOCAL_PRECOMMIT_MARKER = b"no-crs-response-body-marker"
@@ -262,12 +264,12 @@ def run_operation(args, spec, *, input_path,
     finally:
         cleanup = HOST.stop_owned_master(process, roles, args.port, args.run_id, handles)
     events_path = output / "phase4-events.jsonl"
-    raw = HOST.bounded_capture(events_path) if events_path.exists() else b""
+    raw = HOST.bounded_capture(events_path, limit=RAW_CAPTURE_LIMIT) if events_path.exists() else b""
     observations["native_events"] = observation_factory(raw, spec["request_path"])
     leaves = ("rules.conf", "nginx.conf", "configtest.stdout", "configtest.stderr",
               "startup.stdout", "startup.stderr", CLIENT_STDOUT, "client.stderr",
               "response.bin", "response.headers", "phase4-events.jsonl", "nginx-error.log", "local-response.bin")
-    captures = {name: HOST.BASE.digest(HOST.bounded_capture(output / name))
+    captures = {name: HOST.BASE.digest(HOST.bounded_capture(output / name, limit=RAW_CAPTURE_LIMIT))
                 for name in leaves if (output / name).exists()}
     observations.update({"case_id": args.case_id, "run_id": args.run_id,
         "operation": spec["operation"], "source_record_id": spec["source_record_id"],

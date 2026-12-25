@@ -615,7 +615,7 @@ class HAProxyHTXSmokeHelperTest(unittest.TestCase):
                     self.read_count += 1
                     if self.read_count == 1:
                         return b"x"
-                    if self.read_count <= 9:
+                    if self.read_count <= 1 + HELPER.MAX_HARNESS_RESPONSE_BODY_BYTES // 8192:
                         assert amount == 8192
                         return b"x" * 8192
                     return b""
@@ -954,7 +954,7 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
         if case == "reject":
             event.update(message_id="MSCONN_EVENT_BODY_LIMIT", reason="response_body_limit_exceeded", rule_id="")
             native = "modsecurity-htx: fail-closed postcommit native response body failure; transaction_id=haproxy-htx-1\n"
-        if case == "strict":
+        if case == "strict" or case == "off" and not HELPER.P4_MODE_OFF_FORWARDS:
             native = ("modsecurity-htx: response-body late intervention observed; transaction_id=haproxy-htx-1 "
                       "phase=4 status=403 rule_id=1100301 requested_action=deny "
                       "resolved_policy_action=abort_connection host_action=abort_connection\n")
@@ -982,9 +982,45 @@ class HAProxyHTXP4ModeProbeTest(unittest.TestCase):
                 self.assertEqual(HELPER.re.findall(r"(?m)^SecResponseBodyMimeType (.+)$", rules),
                                  [HELPER.P4_MODE_CASES[case][2]])
                 self.assertNotEqual(proof["target_transaction_id"], proof["followup_transaction_id"])
-        self.assertEqual(len(HELPER.p4_mode_body("strict")), 44)
-        self.assertEqual(len(HELPER.p4_mode_body("reject")), 44)
+        self.assertEqual(len(HELPER.p4_mode_body("strict")), HELPER.P4_MODE_FILL_BYTES + 44)
+        self.assertEqual(len(HELPER.p4_mode_body("reject")), HELPER.P4_MODE_FILL_BYTES + 44)
         self.assertNotIn(HELPER.P4_MODE_MARKER, HELPER.p4_mode_body("reject"))
+
+    def process_scoped_fixture(self, directory: str, case: str) -> tuple[Path, Path]:
+        """Use native IDs with the process start time and request completions."""
+        root = self.fixture(Path(directory), case)
+        case_root = root / "p4-modes" / case
+        for name in ("common.jsonl", "haproxy.stderr.log"):
+            path = case_root / name
+            path.write_text(path.read_text().replace("haproxy-htx-1", "haproxy-htx-1798132954913933-1"))
+        completions = [
+            {"event": "phase_complete", "transaction_id": f"haproxy-htx-1798132954913933-{counter}",
+             "phase": "request_body", "status": "ok", "action": "allow"} for counter in (1, 2)]
+        events = case_root / "common.jsonl"
+        events.write_text(events.read_text() + "".join(json.dumps(row) + "\n" for row in completions))
+        return root, events
+
+    def test_process_scoped_transactions_and_request_completions(self):
+        for case in HELPER.P4_MODE_CASES:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root, _ = self.process_scoped_fixture(directory, case)
+                proof = HELPER.validate_p4_mode_case(str(root), case, "unit")
+                self.assertEqual(proof["target_transaction_id"], "haproxy-htx-1798132954913933-1")
+                self.assertEqual(proof["followup_transaction_id"], "haproxy-htx-1798132954913933-2")
+
+    def test_foreign_or_repeated_request_completion_rejected(self):
+        row = {"event": "phase_complete", "transaction_id": "haproxy-htx-1798132954913933-1",
+               "phase": "request_body", "status": "ok", "action": "allow"}
+        for fields, message in (
+                ({}, "unexpected native phase completion"),
+                ({"transaction_id": "haproxy-htx-1798132954913933-3"}, "foreign Common event"),
+                ({"transaction_id": "haproxy-htx-1798132954913999-1"}, "ambiguous native transaction"),
+                ({"transaction_id": "haproxy-htx-2", "status": "error"}, "ambiguous native transaction")):
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as directory:
+                root, events = self.process_scoped_fixture(directory, "strict")
+                events.write_text(events.read_text() + json.dumps({**row, **fields}) + "\n")
+                with self.assertRaisesRegex(ValueError, message):
+                    HELPER.validate_p4_mode_case(str(root), "strict", "unit")
 
     def test_wrong_mode_and_off_parent_metadata_defect_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+from modsecurity_connector_tests.c_source_contract import optional_functions
 
 ROOT = connector_root()
 MODULE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
@@ -79,8 +80,12 @@ class TerminalResponseResetTests(unittest.TestCase):
             prefix="lighttpd-terminal-reset-", dir=os.environ.get("RUNNER_TEMP"))
         self.addCleanup(self.directory.cleanup)
         self.work = Path(self.directory.name)
-        self.hook = MODULE.read_text().rsplit("REQUEST_FUNC(mod_msconnector_handle_request_reset)", 1)[1]
-        self.hook = "REQUEST_FUNC(mod_msconnector_handle_request_reset)" + self.hook.split(
+        module = MODULE.read_text()
+        self.hook = module.rsplit("REQUEST_FUNC(mod_msconnector_handle_request_reset)", 1)[1]
+        self.hook = optional_functions(module, "mod_msconnector_response_started") + (
+            optional_functions(module, "mod_msconnector_response_body_committed")
+            if "mod_msconnector_response_body_committed(" in self.hook else ""
+        ) + "REQUEST_FUNC(mod_msconnector_handle_request_reset)" + self.hook.split(
             "int mod_msconnector_plugin_init", 1)[0]
 
     def compile_hook(self, patched, *, mutation=False):

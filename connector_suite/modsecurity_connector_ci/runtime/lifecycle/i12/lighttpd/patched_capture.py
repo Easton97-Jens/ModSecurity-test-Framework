@@ -196,8 +196,8 @@ def prepare(args: argparse.Namespace) -> tuple[Path, Path]:
     modules = build / "module/modules"
     shutil.copyfile(regular(args.proxy_module), modules / "mod_proxy.so")
     plugin = regular(args.core / "src/plugin.h")
-    if "#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 2" not in plugin.read_text():
-        raise ValueError("exact patched stream hook ABI 2 required")
+    if re.search(r"#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION [23]$", plugin.read_text(), re.MULTILINE) is None:
+        raise ValueError("exact patched stream hook ABI 2 or 3 required")
     write_json(root / "build-provenance.json", {
         "host": str(args.host), "host_sha256": sha(args.host),
         "host_build_info": str(args.host_build_info), "host_build_info_sha256": sha(args.host_build_info),

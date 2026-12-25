@@ -379,6 +379,51 @@ phase4_release_helper = source_section(
     "apr_status_t phase4_terminal_guard_filter",
 )
 output_filter_c = filters_c.split("apr_status_t output_filter", 1)[1]
+phase4_hold_condition = function_section(filters_c, "apache_phase4_holds_response")
+phase4_hold_helper = function_section(filters_c, "apache_phase4_hold_brigade")
+
+
+def phase4_splits_at_eos(text: str) -> bool:
+    """Forward every brigade before EOS and decide with the EOS fragment."""
+    return (
+        "if (eos_bucket == NULL)\n    {\n        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);\n    }" in text
+        and "apr_brigade_split_ex(bb_in, eos_bucket, NULL)" in text
+        and "APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in)" in text
+        and "apache_output_filter_finish_response(msr, conf, f," in text
+    )
+
+
+def phase4_holds_until_eos(text: str) -> bool:
+    """Hold up to 64 KiB and never forward data that arrives with EOS early."""
+    return (
+        tokens_in_order(
+            text,
+            "if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))",
+            "rc = apache_phase4_hold_brigade(msr, r, bb_in);",
+            "return rc == APR_SUCCESS ? APR_SUCCESS",
+            ": apache_phase4_fail_closed(msr, f, bb_in,",
+            "apache_phase4_take_held_brigade(msr, bb_in);",
+            "if (eos_bucket == NULL)",
+            "if (apache_phase4_backend_body_complete(msr, r))",
+            "rc = apache_phase4_decide(msr, conf, f, bb_in);",
+            RC_NOT_SUCCESS,
+            "return apache_phase4_release_response_brigade(msr, f, bb_in, 0);",
+            "return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);",
+        )
+        and text.count("apache_phase4_release_response_brigade(") == 1
+        and "apr_brigade_split_ex(" not in text
+        and tokens_in_order(
+            phase4_hold_condition,
+            "apache_phase4_response_committed(msr, r)",
+            "msr->response_body_bytes_seen > MSCONNECTOR_RESPONSE_HOLD_LIMIT",
+            "r->method_number == M_CONNECT",
+            "msconnector_response_hold_exempt_type(type,",
+            "return 0;",
+            "return apache_response_announced_length(r) <=",
+            "(apr_off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT;",
+        )
+        and "ap_pass_brigade(" not in phase4_hold_helper
+    )
 intervention_action_mapper = source_section(
     module_c,
     "static msconnector_transaction_decision_kind apache_intervention_decision_kind",
@@ -475,10 +520,7 @@ checks.extend([
         and "apache_phase4_release_response_brigade" in filters_c
         and "apache_phase4_normalize_response_brigade" in filters_c
         and "APR_BUCKET_IS_FLUSH(bucket)" in filters_c
-        and "if (eos_bucket == NULL)\n    {\n        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);\n    }" in output_filter_c
-        and "apr_brigade_split_ex(bb_in, eos_bucket, NULL)" in output_filter_c
-        and "APR_BRIGADE_FIRST(bb_in) != APR_BRIGADE_SENTINEL(bb_in)" in output_filter_c
-        and "apache_output_filter_finish_response(msr, conf, f," in output_filter_c
+        and (phase4_splits_at_eos(output_filter_c) or phase4_holds_until_eos(output_filter_c))
         and "ap_save_brigade(" not in filters_c
         and DISCARD_RESPONSE_BRIGADE_CALL in filters_c
         and DISCARD_RESPONSE_BRIGADE_CALL in utils_c
@@ -516,7 +558,7 @@ checks.extend([
         and "mandatory Phase 4 content filter; aborting request" in module_c
         and "ap_bucket_eoc_create" not in filters_c
         and "ap_flush_conn(r->connection)" not in filters_c,
-        "Apache Phase4 splits at EOS, releases pre-EOS buckets progressively, fails closed at the native boundary, and seals terminal output",
+        "Apache Phase4 decides at EOS before the last data, fails closed at the native boundary, and seals terminal output",
     ),
     (
         "if (msr->request_body_processed)" in request_body_finalizer

@@ -13,11 +13,10 @@ portable: false
 connector: nginx
 status: imported
 former_xfail: true
-former_xfail_reason: "Strict mode may abort the connection after headers are sent; current smoke schema asserts stable HTTP status and keeps this as NGINX-only former expected-failure evidence."
+former_xfail_reason: "Strict mode aborts the connection after the headers are sent; the smoke schema asserts the abort with transport: connection_aborted."
 promoted_from_xfail_date: "2026-06-07"
 known_limitations:
-  - The current smoke harness expects stable HTTP status codes; strict mode may abort after headers are sent.
-  - Normal runtime evidence now decides PASS/FAIL/BLOCKED/NOT_EXECUTABLE; strict abort still needs a dedicated empty-reply assertion.
+  - Only a response above the 64 KiB hold is committed before the Phase 4 decision; a smaller response ends with HTTP 403.
 
 rules: |
   SecRuleEngine On
@@ -38,9 +37,10 @@ request:
 response:
   body: |
     Hello strict
+  fill_bytes: 70000
 
 expect:
-  status: 403
+  status: 200
   transport: connection_aborted
   intervention: deny
   rule_id: 910003
@@ -48,4 +48,4 @@ expect:
     required: true
     contains:
       - '"event":"phase4_intervention"'
-      - '"actual_action":"connection_abort"'
+      - '"actual_action":"abort_connection"'

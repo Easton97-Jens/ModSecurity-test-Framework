@@ -118,6 +118,7 @@ def configuration(root, port, upstream, strict, *, phase4_mode=None):
     user nobody
     group nogroup
     nbthread 1
+    tune.bufsize 81920
 defaults
     mode http
     log global

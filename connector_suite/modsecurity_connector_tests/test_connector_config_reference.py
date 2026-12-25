@@ -122,7 +122,7 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         )
 
     @staticmethod
-    def apache_output_fixture(*, precommit: bool) -> str:
+    def apache_output_fixture(*, precommit: bool, hold: bool = False) -> str:
         prepare = """
     rc = apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,
         &eos_bucket);
@@ -170,6 +170,32 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
     return apache_output_filter_finish_response(msr, conf, f,
         terminal_brigade, terminal_brigade);
 """
+        held = """
+    if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))
+    {
+        rc = apache_phase4_hold_brigade(msr, r, bb_in);
+        return rc == APR_SUCCESS ? APR_SUCCESS
+            : apache_phase4_fail_closed(msr, f, bb_in,
+                "response could not be held for the Phase 4 decision");
+    }
+    apache_phase4_take_held_brigade(msr, bb_in);
+    if (eos_bucket == NULL)
+    {
+        if (apache_phase4_backend_body_complete(msr, r))
+        {
+            rc = apache_phase4_decide(msr, conf, f, bb_in);
+            if (rc != APR_SUCCESS)
+            {
+                return rc;
+            }
+        }
+        return apache_phase4_release_response_brigade(msr, f, bb_in, 0);
+    }
+    return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);
+"""
+        if hold:
+            return ("apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n"
+                    + prepare + empty + held + "}\n")
         body = prepare + (empty if precommit else "") + nonterminal
         body += (uncommitted if precommit else "") + terminal
         return "apr_status_t output_filter(ap_filter_t *f, apr_bucket_brigade *bb_in)\n{\n" + body + "}\n"
@@ -238,6 +264,43 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "output-filter source contract"):
                     REFERENCE.apache_phase4_runtime_effect(ROOT)
 
+    def test_apache_phase4_hold_path_is_exact(self) -> None:
+        held = self.apache_output_fixture(precommit=True, hold=True)
+        with patch.object(REFERENCE, "_read", return_value=held):
+            self.assertEqual(
+                REFERENCE.apache_phase4_runtime_effect(ROOT), REFERENCE.PHASE4_HOLD_EFFECTS["apache"])
+        malformed = {
+            "held data dropped": held.replace("    apache_phase4_take_held_brigade(msr, bb_in);\n", ""),
+            "hold failure forwarded": held.replace(": apache_phase4_fail_closed(msr, f, bb_in,", ": forward(msr, f, bb_in,"),
+            "complete body undecided": held.replace("apache_phase4_backend_body_complete(msr, r)", "0"),
+            "decision result ignored": held.replace("            if (rc != APR_SUCCESS)\n            {\n                return rc;\n            }\n", ""),
+        }
+        for label, source in malformed.items():
+            with self.subTest(case=label), patch.object(REFERENCE, "_read", return_value=source):
+                self.assertNotEqual(source, held)
+                with self.assertRaisesRegex(ValueError, "output-filter source contract"):
+                    REFERENCE.apache_phase4_runtime_effect(ROOT)
+
+    def test_response_hold_text_requires_the_reviewed_bound_and_its_consumer(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.assertEqual(REFERENCE.phase4_hold_details(root, "nginx"), {})
+            header = root / REFERENCE.RESPONSE_HOLD_HEADER
+            consumer = root / REFERENCE.RESPONSE_HOLD_CONSUMERS["nginx"]
+            for path in (header, consumer):
+                path.parent.mkdir(parents=True)
+            header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 65536U\n", encoding="utf-8")
+            consumer.write_text("limit = MSCONNECTOR_RESPONSE_HOLD_LIMIT;\n", encoding="utf-8")
+            details = REFERENCE.phase4_hold_details(root, "nginx")
+            self.assertIn("up to 64 KiB until P4 has decided", details["runtime_effect"])
+            self.assertIn("X-Accel-Buffering: no", details["security_relevance"])
+            consumer.write_text("limit = 4096;\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not apply the Common response hold"):
+                REFERENCE.phase4_hold_details(root, "nginx")
+            header.write_text("#define MSCONNECTOR_RESPONSE_HOLD_LIMIT 32768U\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "64 KiB response hold"):
+                REFERENCE.phase4_hold_details(root, "nginx")
+
     def test_haproxy_native_htx_inventory_is_closed(self) -> None:
         options = {
             option["name"]: option
@@ -255,7 +318,10 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
             self.assertEqual(option["selected_integration_mode"], "native-htx-filter")
         self.assertIn("rules-file <path>", options["filter modsecurity-htx"]["syntax"])
         self.assertEqual(options["phase4-mode"]["allowed_values"], "off | safe | strict")
-        self.assertIn("not an abort guarantee", options["phase4-mode"]["security_relevance"])
+        self.assertIn(
+            "Set tune.bufsize to at least 81920" if REFERENCE.holds_responses(ROOT) else "not an abort guarantee",
+            options["phase4-mode"]["security_relevance"],
+        )
 
     def test_generator_preserves_disabled_remote_and_secure_nginx_file_contracts(self) -> None:
         # Header and event bounds remain source-backed independently of body

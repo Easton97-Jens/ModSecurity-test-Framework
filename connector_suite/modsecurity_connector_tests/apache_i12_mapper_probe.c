@@ -2,6 +2,7 @@
  * httpd, parse wire bytes, or execute the native ModSecurity engine. */
 #include "msc_apache_mapper.h"
 #include <apr_general.h>
+#include <apr_strings.h>
 #include <apr_tables.h>
 #include <apr_version.h>
 #include <ap_release.h>
@@ -20,6 +21,37 @@ static void print_headers(const char *stage, const msconnector_header *headers,
     }
 }
 
+#if __has_include("msconnector/response_hold.h")
+/* Prints what the rules get for one request target and one connection. */
+static int print_request_line(request_rec *request, const char *target)
+{
+    apr_sockaddr_t local = {0};
+    msconnector_request mapped;
+    msconnector_request_mapper_contract contract;
+    char error[256] = {0};
+
+    request->unparsed_uri = apr_pstrdup(request->pool, target);
+    /* httpd sets the scheme only for a target in absolute form. */
+    request->parsed_uri.scheme = strncmp(target, "http://", 7) == 0 ? "http" : NULL;
+    local.port = 18443;
+    request->connection->local_ip = "192.0.2.7";
+    request->connection->local_addr = &local;
+    msconnector_request_mapper_contract_init(&contract);
+    if (!msc_apache_map_request(request, &contract, &mapped, error,
+            sizeof(error))) {
+        fprintf(stderr, "%s\n", error);
+        return 0;
+    }
+    printf("uri=%s\nserver=%s:%d\n", mapped.uri, mapped.server.address,
+        mapped.server.port);
+    request->connection->local_ip = NULL;
+    request->connection->local_addr = NULL;
+    printf("fallback=%s:%d\n", msc_apache_local_address(request),
+        msc_apache_local_port(request));
+    return 1;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     apr_pool_t *pool = NULL;
@@ -32,8 +64,9 @@ int main(int argc, char **argv)
     msconnector_response_mapper_contract response_contract;
     char error[256] = {0};
     int result = 1;
-    if (argc < 2 || (argc - 2) % 2 != 0 ||
-        (strcmp(argv[1], "raw") != 0 && strcmp(argv[1], "merge") != 0)) return 2;
+    const int target_mode = argc == 3 && strcmp(argv[1], "target") == 0;
+    if (!target_mode && (argc < 2 || (argc - 2) % 2 != 0 ||
+        (strcmp(argv[1], "raw") != 0 && strcmp(argv[1], "merge") != 0))) return 2;
     if (apr_initialize() != APR_SUCCESS) return 3;
     if (apr_pool_create(&pool, NULL) != APR_SUCCESS) goto cleanup;
     request.pool = pool;
@@ -51,6 +84,12 @@ int main(int argc, char **argv)
     if (request.headers_in == NULL || request.headers_out == NULL ||
         request.err_headers_out == NULL) goto cleanup;
     apr_table_add(request.headers_in, "Host", "localhost");
+#if __has_include("msconnector/response_hold.h")
+    if (target_mode) {
+        result = print_request_line(&request, argv[2]) ? 0 : 1;
+        goto cleanup;
+    }
+#endif
     for (int i = 2; i < argc; i += 2) {
         apr_table_add(request.headers_in, argv[i], argv[i + 1]);
         apr_table_add(request.headers_out, argv[i], argv[i + 1]);

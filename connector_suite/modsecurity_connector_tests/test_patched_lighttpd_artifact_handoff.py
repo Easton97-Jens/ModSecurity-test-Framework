@@ -17,6 +17,8 @@ from modsecurity_connector_ci.runtime.lifecycle import prepare_patched_artifact_
 
 
 class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
+    HOOK_ABI = "3"
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -44,20 +46,24 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
         self.proxy = self.write(self.build / "stage/modules/mod_proxy.so", b"\x7fELF proxy module\n")
         self.write(self.sdk, b"\x7fELF selected sdk\n")
         patch_digest = self.digest(self.parent / "connectors/lighttpd/patches/0001-lighttpd-msconnector-stream-hooks.patch")
+        contract = {"plugin_hook_abi": self.HOOK_ABI, **handoff.CONTRACTS[self.HOOK_ABI]}
         self.core_values = {
-            **handoff.CONTRACT, "lighttpd_version": "1.4.85", "patch_sha256": patch_digest,
+            **contract, "lighttpd_version": "1.4.85", "patch_sha256": patch_digest,
             "patched_source_dir": str(self.build / "lighttpd-1.4.85"),
             "core_build_dir": str(self.build / "build-1.4.85"),
             "stage_root": str(self.build / "stage"), "binary": str(self.binary),
             "binary_sha256": self.digest(self.binary),
         }
         self.host_values = {
-            **handoff.CONTRACT, "lighttpd_version": "1.4.85", "patch_sha256": patch_digest,
+            **contract, "lighttpd_version": "1.4.85", "patch_sha256": patch_digest,
             "modsecurity_lib_dir": str(self.sdk.parent), "phase4_runtime_evidence": "not_executed",
             "core_binary": str(self.binary), "core_binary_sha256": self.digest(self.binary),
             "module": str(self.module), "module_sha256": self.digest(self.module),
             "proxy_module": str(self.proxy), "proxy_module_sha256": self.digest(self.proxy),
         }
+        if self.HOOK_ABI == handoff.HTTP2_MODULE_ABI:
+            self.http2 = self.write(self.build / "stage/modules/mod_h2.so", b"\x7fELF http2 module\n")
+            self.host_values.update(h2_module=str(self.http2), h2_module_sha256=self.digest(self.http2))
         self.write_manifests()
         self.inputs = handoff.HandoffInputs(self.parent, self.framework, self.parent_revision,
                                             self.framework_revision, self.build, self.sdk, self.digest(self.sdk))
@@ -100,7 +106,11 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
         for name in ("canonical_qualification", "host_started", "immutable_seal_verified",
                      "independent_live_rules_provenance", "runtime_eligible"):
             self.assertIs(result[name], False)
-        self.assertEqual(set(result["artifacts"]), {"core", "module", "proxy", "sdk_library"})
+        expected = {"core", "module", "proxy", "sdk_library"}
+        if self.HOOK_ABI == handoff.HTTP2_MODULE_ABI:
+            expected.add("h2")
+        self.assertEqual(set(result["artifacts"]), expected)
+        self.assertEqual(result["contract"]["plugin_hook_abi"], self.HOOK_ABI)
         destination = self.output / "handoff.json"
         handoff.write_handoff(destination, result, self.inputs)
         self.assertEqual(json.loads(destination.read_text()), result)
@@ -173,7 +183,7 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
     def test_manifest_duplicate_missing_and_abi_changes_are_rejected(self) -> None:
         host_path = self.build / "patched-host-build-info.txt"
         with host_path.open("a") as stream:
-            stream.write("plugin_hook_abi=2\n")
+            stream.write(f"plugin_hook_abi={self.HOOK_ABI}\n")
         with self.assertRaisesRegex(handoff.HandoffError, "repeats"):
             handoff.prepare_handoff(self.inputs)
         self.host_values.pop("module_sha256")
@@ -247,6 +257,24 @@ class PatchedLighttpdArtifactHandoffTest(unittest.TestCase):
                 handoff.write_handoff(destination, result, self.inputs)
         self.assertFalse(destination.exists())
         self.assertFalse((other / "new.json").exists())
+
+    def test_abi3_binds_the_http2_module_and_rejects_a_mixed_contract(self) -> None:
+        if self.HOOK_ABI != handoff.HTTP2_MODULE_ABI:
+            self.skipTest("hook ABI 2 stages no HTTP/2 module")
+        self.write(self.http2, b"tampered module")
+        with self.assertRaisesRegex(handoff.HandoffError, "h2_module_sha256"):
+            handoff.prepare_handoff(self.inputs)
+        self.write(self.http2, b"\x7fELF http2 module\n")
+        self.host_values.update(handoff.CONTRACTS["2"])
+        self.write_manifests()
+        with self.assertRaisesRegex(handoff.HandoffError, "response_hook_contract"):
+            handoff.prepare_handoff(self.inputs)
+
+
+class PatchedLighttpdHookAbi2HandoffTest(PatchedLighttpdArtifactHandoffTest):
+    """The same boundaries for the contract before the response hold."""
+
+    HOOK_ABI = "2"
 
 
 if __name__ == "__main__":

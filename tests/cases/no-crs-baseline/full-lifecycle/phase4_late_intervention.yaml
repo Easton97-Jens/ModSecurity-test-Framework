@@ -16,6 +16,7 @@ request:
   path: /no-crs/full-lifecycle/late-intervention
 response:
   body: prefix no-crs-response-body-marker
+  fill_bytes: 70000
   content_type: text/plain
 expect:
   status: 200

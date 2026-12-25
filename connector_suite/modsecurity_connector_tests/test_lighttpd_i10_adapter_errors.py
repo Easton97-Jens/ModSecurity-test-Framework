@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import tempfile
 import unittest
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
 MATERIALIZER = runpy.run_path(str(test_root() / "ci/checks/analysis/native-cfamily-recipes.py"))
 ROOT = connector_root()
 NATIVE = source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)
@@ -31,10 +31,13 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
         fixture = (source_path('tests/fixtures/lighttpd_i10_native.c', root=ROOT)).read_text()
         fixture = fixture.replace('#include "native-lighttpd-definitions.inc"', parts["native-lighttpd-definitions.inc"])
         cls.binaries = {}
+        started, never = "if (r->write_queue.bytes_out > 0", "if (r->write_queue.bytes_out < 0"
+        if holds_responses(ROOT):
+            started, never = "if (mod_msconnector_response_started(r)", "if (r->write_queue.bytes_out < 0"
         variants = {"current": fixture,
                     "swallow-error": fixture.replace("return PLUGIN_BODY_HOOK_ERROR;", "return PLUGIN_BODY_HOOK_CONTINUE;"),
                     "retry-native": fixture.replace("if (ctx != NULL && (ctx->technical_failed || ctx->api_failed)) return PLUGIN_BODY_HOOK_ERROR;", "if (ctx != NULL && ctx->technical_failed) ctx->technical_failed = 0;"),
-                    "second-response": fixture.replace("if (r->write_queue.bytes_out > 0 ||", "if (r->write_queue.bytes_out < 0 ||")}
+                    "second-response": fixture.replace(started + " ||", never + " ||")}
         for name, guard in (("downgrade-native-reject", "msconnector_decision_is_body_limit(&decision)"),
                             ("downgrade-native-error", "decision.status == MSCONNECTOR_STATUS_ERROR")):
             anchor = "if (" + guard + ") {"
@@ -43,6 +46,8 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
             variants[name] = fixture.replace(anchor, "if (0) {", 1)
         variants["reset-success"] = fixture.replace("handler_ctx_destroy(ctx_slot);\n    return result;", "handler_ctx_destroy(ctx_slot);\n    (void)result;\n    return HANDLER_GO_ON;")
         for variant, text in variants.items():
+            if variant != "current" and text == fixture:
+                raise AssertionError(variant + " mutation did not alter productive extraction")
             path = cls.directory / (variant + ".c")
             path.write_text(text)
             if variant == "current":

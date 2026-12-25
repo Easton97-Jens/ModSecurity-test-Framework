@@ -25,12 +25,14 @@ request:
   path: /no-crs/full-lifecycle/phase4-deny-after-commit-log-only-minimal
 response:
   body: no-crs-response-body-marker
+  fill_bytes: 70000
   content_type: text/plain
 expect:
   status: 200
   intervention: none
 full_lifecycle:
   requires_real_host_chunk_driver: true
+  first_chunk_fill_bytes: 70000
   response_chunks:
     - no-crs-response-
     - body-marker

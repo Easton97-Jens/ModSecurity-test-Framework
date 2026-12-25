@@ -30,6 +30,7 @@ typedef struct { void *log; } fixture_connection;
 struct request { ngx_pool_t *pool; fixture_connection *connection; };
 typedef struct { int unused; } ngx_file_t;
 typedef struct { off_t file_pos, file_last; ngx_file_t *file; } ngx_buf_t;
+typedef struct ngx_chain_s ngx_chain_t;
 #define NGX_HTTP_MODSECURITY_PHASE4_FILE_READ_CHUNK 32768U
 #define NGX_LOG_ERR 4
 #define ngx_errno 0

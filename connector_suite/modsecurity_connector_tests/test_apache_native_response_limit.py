@@ -38,6 +38,8 @@ FILTER_FUNCTIONS = (
     "apache_phase4_normalize_response_brigade", "apache_phase4_error_bucket_status",
     "apache_output_filter_prepare_response_brigade",
 )
+if "apache_phase4_decide(" in FILTERS.read_text(encoding="utf-8"):
+    FILTER_FUNCTIONS += ("apache_phase4_decide",)
 MODULE_FUNCTIONS = (
     "msc_apache_contract_begin", "msc_apache_contract_complete", "msc_apache_contract_record_body",
     "msc_apache_contract_fail", "msc_apache_contract_finish",

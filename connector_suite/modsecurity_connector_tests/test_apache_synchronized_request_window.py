@@ -96,6 +96,7 @@ printf 200
                 "SYNCHRONIZED_PAUSED_FILE": str(root / "paused"),
                 "SYNCHRONIZED_RELEASE_FILE": str(root / "release"),
                 "PHASE4_FIRST_BYTE_PREFIX": "first-byte-prefix",
+                "PHASE4_FIRST_CHUNK_FILL_BYTES": "0",
                 "PHASE4_EXEC_SENTINEL_MARKER": "no-crs-phase4-exec-sentinel",
                 "PHASE4_RESPONSE_BODY_MARKER": "no-crs-response-body-marker",
                 "DOCROOT": str(root), "CURL_HTTP_STATUS_FORMAT": "%{http_code}",

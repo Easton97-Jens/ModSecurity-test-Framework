@@ -483,15 +483,17 @@ run_phase4_safe_barrier() {
     # The upstream sends its first HTTP/1.1 body chunk, publishes that EOS is
     # still absent, and waits for this runner to release it.  That makes the
     # client-first-byte observation a real host boundary rather than a
-    # post-response fixture check.
+    # post-response fixture check.  The connector holds a response up to
+    # 64 KiB, so the first chunk is larger.
     "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
+        --first-chunk-fill-bytes 70000 \
         --control-root "$case_root" \
         --ready-file "$ready_file" --paused-file "$paused_file" \
         --release-file "$release_file" --server-evidence-file "$server_evidence_file" \
-        --timeout 10 >"$case_root/synchronized-upstream.stdout.log" \
+        --timeout 30 >"$case_root/synchronized-upstream.stdout.log" \
         2>"$case_root/synchronized-upstream.stderr.log" &
     sync_upstream_pid=$!
-    if ! helper wait-file --path "$ready_file" --timeout 10; then
+    if ! helper wait-file --path "$ready_file" --timeout 30; then
         echo "haproxy_htx_runtime: FAIL - $case_name synchronized upstream did not become ready" >&2
         sed -n "$HAPROXY_HTX_DIAGNOSTIC_RANGE" "$case_root/synchronized-upstream.stderr.log" >&2 || true
         exit 1
@@ -546,12 +548,12 @@ run_phase4_safe_barrier() {
     helper streaming-probe \
         --url "https://127.0.0.1:$listener_port/no-crs/response-body" \
         --release-path "$release_file" --first-byte-path "$client_first_byte_file" \
-        --evidence-path "$client_probe_file" --tls-certificate "$TLS_CA_CERTIFICATE_PATH" --timeout 10 \
+        --evidence-path "$client_probe_file" --tls-certificate "$TLS_CA_CERTIFICATE_PATH" --timeout 30 \
         >"$case_root/streaming-client.stdout.log" \
         2>"$case_root/streaming-client.stderr.log" &
     streaming_client_pid=$!
-    if ! helper wait-file --path "$paused_file" --timeout 10 || \
-        ! helper wait-file --path "$client_first_byte_file" --timeout 10; then
+    if ! helper wait-file --path "$paused_file" --timeout 30 || \
+        ! helper wait-file --path "$client_first_byte_file" --timeout 30; then
         echo "haproxy_htx_runtime: FAIL - $case_name did not observe a client first byte before upstream EOS" >&2
         sed -n "$HAPROXY_HTX_DIAGNOSTIC_RANGE" "$case_root/streaming-client.stderr.log" >&2 || true
         sed -n "$HAPROXY_HTX_DIAGNOSTIC_RANGE" "$case_root/synchronized-upstream.stderr.log" >&2 || true

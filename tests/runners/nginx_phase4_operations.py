@@ -117,6 +117,22 @@ def _wire(receipt, artifacts, status, expected_body, aborted=False):
         _require(fields.get(b"content-type") == b"text/plain", "actual MIME header mismatch")
 
 
+def _observed_append_sizes(events, body_size):
+    """Return the append sizes when they need not match the upstream chunks.
+
+    NGINX splits a large chunk into proxy buffers, and the connector passes a
+    held response to the Engine in its own blocks.
+    """
+    sizes = []
+    for event in events:
+        if event.get("event") == "phase4_append":
+            match = APPEND_REASON.fullmatch(event.get("reason", ""))
+            _require(match is not None, "native append metadata malformed")
+            sizes.append(int(match.group(2)))
+    _require(sum(sizes) == body_size, "native appends do not cover the complete fixture")
+    return sizes
+
+
 def _appends(events, sizes, retained, partial=False):
     appends = [event for event in events if event.get("event") == "phase4_append"]
     _require(len(appends) == len(sizes), "actual append count does not match exact fixture boundaries")
@@ -174,7 +190,8 @@ def _reject(events, artifacts):
                              "http_status": 403, "visible_http_status": 200 if committed else 0, "rule_id": "",
                              "status": "blocked", "action": "abort_connection" if committed else "deny",
                              "requested_action": "deny",
-                             "actual_action": "abort_connection" if committed else "deny",
+                             # The event precedes the denial page, so it claims no host action yet.
+                             "actual_action": "abort_connection" if committed else "",
                              "transport_result": "connection_aborted" if committed else "not_observable",
                              "headers_sent": committed, "connection_aborted": committed,
                              "body_bytes_seen": 65, "body_bytes_inspected": 65,
@@ -183,6 +200,34 @@ def _reject(events, artifacts):
     _require(not any(event.get("event") in {"phase4_completion", "phase4_intervention"} for event in events),
              "immediate append Reject must not become late/EOS rule evaluation")
     return committed
+
+
+def _is_held(events):
+    """Return whether the connector decided before it committed the response."""
+    matches = [event for event in events if event.get("event") == "phase4_intervention"]
+    _require(len(matches) == 1, "one actual phase4 marker intervention required")
+    committed = matches[0].get("response_committed")
+    _require(type(committed) is bool, "marker response commit observation absent")
+    return not committed
+
+
+def _precommit_rule(receipt, artifacts, events, body):
+    _wire(receipt, artifacts, 403, None)
+    _require(body not in artifacts[RESPONSE_BODY_LEAF], "original marker leaked into the denial response")
+    _require(re.search(rb"(?im)^Content-Length: [1-9]\d*\r$", artifacts["response.headers"]),
+             "complete denial response must retain a positive Content-Length")
+    interventions = [event for event in events if event["event"] == "phase4_intervention"]
+    _require(len(interventions) == 1, "one actual precommit P4 rule decision required")
+    _equal_fields(interventions[0], {
+        "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
+        "status": "blocked", "action": "deny", "requested_action": "deny", "actual_action": "deny",
+        "http_status": 403, "original_http_status": 200, "visible_http_status": 403,
+        "headers_sent": False, "response_committed": False, "response_started": False,
+        "connection_aborted": False, "eos_seen": True,
+    }, "native precommit rule decision")
+    completion = next(event for event in events if event["event"] == "phase4_completion")
+    _require(events.index(completion) < events.index(interventions[0]),
+             "precommit intervention must follow native P4 completion")
 
 
 def _precommit(receipt, artifacts, spec, events, body):
@@ -204,22 +249,20 @@ def _precommit(receipt, artifacts, spec, events, body):
     alias = f'alias "{projection}/{leaf}";'.encode()
     _require(location in config and alias in config and b"proxy_pass" not in config,
              "local static response must come from the sealed projection")
-    _wire(receipt, artifacts, 403, None)
-    _require(body not in artifacts[RESPONSE_BODY_LEAF], "original marker leaked into the denial response")
-    _require(re.search(rb"(?im)^Content-Length: [1-9]\d*\r$", artifacts["response.headers"]),
-             "complete denial response must retain a positive Content-Length")
-    interventions = [event for event in events if event["event"] == "phase4_intervention"]
-    _require(len(interventions) == 1, "one actual precommit P4 rule decision required")
-    _equal_fields(interventions[0], {
-        "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
-        "status": "blocked", "action": "deny", "requested_action": "deny", "actual_action": "deny",
-        "http_status": 403, "original_http_status": 200, "visible_http_status": 403,
-        "headers_sent": False, "response_committed": False, "response_started": False,
-        "connection_aborted": False, "eos_seen": True,
-    }, "native precommit rule decision")
-    completion = next(event for event in events if event["event"] == "phase4_completion")
-    _require(events.index(completion) < events.index(interventions[0]),
-             "precommit intervention must follow native P4 completion")
+    _precommit_rule(receipt, artifacts, events, body)
+
+
+def _upstream_response(receipt, artifacts, spec, events, body, held):
+    """A held response is replaced by the denial; a released one stays complete."""
+    if held:
+        _precommit_rule(receipt, artifacts, events, contracts.MARKER.encode())
+    else:
+        _wire(receipt, artifacts, 200, body)
+        _safe_rule(events)
+    sent = [len(chunk.encode()) for chunk in spec["response_chunks"]]
+    _equal_fields(receipt.get("upstream", {}), {"chunk_sizes_sent": sent, "eos_sent": True, "error_class": "none"}, "actual upstream")
+    if spec["pause_between_chunks"]:
+        _equal_fields(receipt, {"first_body_byte_before_upstream_eos": not held}, "streaming split")
 
 
 def validate_phase4_operation(record_id, receipt, raw_artifacts):
@@ -240,7 +283,14 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
         reject = record_id == "phase4_body_reject"
         allowed_events = {"phase4_append", "body_limit"} if reject else {"phase4_append", "phase4_completion", "phase4_intervention"}
         _require(all(event.get("event") in allowed_events for event in events), "unexpected native error/operation event")
-        retained = 0 if reject else min(len(body), spec.get("engine_limit_bytes", len(body)))
+        # libModSecurity 3.0.18 keeps the bytes up to its limit on Reject, too.
+        retained = min(len(body), spec.get("engine_limit_bytes", len(body)))
+        # A Parent with the 64 KiB response hold denies the small fixtures
+        # before the commit; only the filled one still reaches the client.
+        may_hold = not reject and record_id not in contracts.LOCAL_PRECOMMIT_IDS | {contracts.LEGACY_SAFE_ID}
+        held = may_hold and _is_held(events)
+        if held or record_id == contracts.LEGACY_SAFE_ID:
+            sizes = _observed_append_sizes(events, len(body))
         _appends(events, sizes, retained, partial=not reject and retained < len(body))
         if reject:
             committed = _reject(events, raw_artifacts)
@@ -249,12 +299,8 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
             _complete(events, sizes, retained)
             _precommit(receipt, raw_artifacts, spec, events, body)
         else:
-            _wire(receipt, raw_artifacts, 200, body)
             _complete(events, sizes, retained)
-            _safe_rule(events)
-            _equal_fields(receipt.get("upstream", {}), {"chunk_sizes_sent": sizes, "eos_sent": True, "error_class": "none"}, "actual upstream")
-            if spec["pause_between_chunks"]:
-                _equal_fields(receipt, {"first_body_byte_before_upstream_eos": True}, "streaming split")
+            _upstream_response(receipt, raw_artifacts, spec, events, body, held)
         if record_id == "full_lifecycle_event_metadata_bounded":
             _require(contracts.MARKER.encode() not in raw_artifacts[PHASE4_EVENTS_LEAF], "native metadata contains response payload")
         return []

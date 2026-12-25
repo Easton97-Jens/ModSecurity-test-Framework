@@ -13,6 +13,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+/* The Parent that holds up to 64 KiB for Phase 4 also stops a committed
+ * response in mode Off and answers a backend abort with 502. The older one
+ * reports both as a connector failure. */
+#if __has_include("msconnector/response_hold.h")
+#define FIXTURE_HOLDS_RESPONSES 1
+#else
+#define FIXTURE_HOLDS_RESPONSES 0
+#endif
 /* Controlled fixture seams preserve real headers above. Read-only mocks
  * accept const arguments; separate native builds verify the actual ABI. */
 #define lighttpd_modsecurity_map_request                                       \
@@ -47,6 +55,9 @@
   fixture_msconnector_runtime_transaction_set_response_commit_state_checked
 #define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 2
 #define HTTP_VERSION_1_1 1
+#define HTTP_VERSION_2 2
+#define HTTP_HEADER_LOCATION 1
+#define CONST_STR_LEN(text) (text), (uint32_t)(sizeof(text) - 1U)
 #define FDEVENT_STREAM_REQUEST 1
 #define FDEVENT_STREAM_REQUEST_BUFMIN 2
 #define REQUEST_FUNC(n) handler_t n(request_st *r, void *p_d)
@@ -74,6 +85,7 @@ struct request_st {
   int http_status;
   int http_version;
   int resp_body_finished;
+  const void *handler_module;
 };
 typedef struct {
   unsigned id;
@@ -256,6 +268,18 @@ static int http_chunk_msconnector_abort_response(const request_st *r) {
   assert(r->write_queue.bytes_out > 0);
   ++abort_calls;
   return fault == 15 ? 0 : 1;
+}
+static int inspect_calls;
+void http_response_msconnector_inspect(const request_st *r) {
+  assert(r->write_queue.bytes_out == 0 || r->resp_header_len > 0U);
+  ++inspect_calls;
+}
+void http_header_response_set(const request_st *r, int id, const char *name,
+                              uint32_t name_length, const char *value,
+                              uint32_t value_length) {
+  assert(r->write_queue.bytes_out == 0 && id == HTTP_HEADER_LOCATION);
+  assert(name_length == 8U && memcmp(name, "Location", 8U) == 0);
+  assert(value != NULL && value_length > 0U);
 }
 static handler_t http_status_set_err(request_st *r, int status) {
   ++status_calls;
@@ -478,6 +502,10 @@ static void fixture_reenter(int operation, request_st *r, plugin_data *p,
 static int fixture_expected_status(int operation) {
   if (operation == 4)
     return 500;
+#if FIXTURE_HOLDS_RESPONSES
+  if (operation == 3)
+    return 502;
+#endif
   switch (fault) {
   case 5:
     return 504;
@@ -498,11 +526,18 @@ typedef struct {
   int acks;
 } fixture_verification_snapshot;
 
+static int fixture_stops_committed_response(const plugin_data *p) {
+#if FIXTURE_HOLDS_RESPONSES
+  if (p->runtime->mode == MSCONNECTOR_PHASE4_MODE_OFF)
+    return 1;
+#endif
+  return p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
+}
+
 static int fixture_expects_native_abort_failure(
     const fixture_verification_snapshot *snapshot, const plugin_data *p) {
   return snapshot->commit && snapshot->operation != 14 &&
-         (snapshot->operation == 12 ||
-          p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
+         (snapshot->operation == 12 || fixture_stops_committed_response(p)) &&
          (fault == 15 || fault == 11);
 }
 
@@ -527,13 +562,14 @@ static void fixture_verify_native_response(
     assert(status_calls == 0 && ack_calls == 1 && abort_calls == 1 && r->http_status == 200);
     return;
   }
-  if (snapshot->commit && p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF) {
-    const int strict = p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
-    assert(snapshot->result == (strict ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
+  if (snapshot->commit && (FIXTURE_HOLDS_RESPONSES ||
+                           p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF)) {
+    const int stopped = fixture_stops_committed_response(p);
+    assert(snapshot->result == (stopped ? PLUGIN_BODY_HOOK_ABORT : PLUGIN_BODY_HOOK_CONTINUE));
     assert(!ctx->technical_failed);
     assert(status_calls == 0 && r->http_status == 200);
     assert(ack_calls == 1);
-    assert(abort_calls == strict);
+    assert(abort_calls == stopped);
     return;
   }
   if (snapshot->commit) {

@@ -177,6 +177,14 @@ LIGHTTPD_NATIVE_FUNCTIONS = (
     "mod_msconnector_reject_request_body_gate_conflict",
     "mod_msconnector_handle_request_body",
 )
+# Helpers of the 64 KiB response hold. A Parent without the hold has none of
+# them; a call without its definition still fails closed.
+LIGHTTPD_NATIVE_HOLD_FUNCTIONS = (
+    "mod_msconnector_response_started",
+    "mod_msconnector_redirect_location",
+    "mod_msconnector_set_location",
+    "mod_msconnector_host_rejected_request_body",
+)
 LIGHTTPD_SIDECAR_FUNCTIONS = (
     "sidecar_shutdown_owned_socket",
     "sidecar_now_ms",
@@ -214,7 +222,13 @@ def lighttpd_parts(
     definition, matching = helper["function_definition"], helper["matching_delimiter"]
     result = {}
     if native is not None:
-        definitions = [definition(native, name) for name in LIGHTTPD_NATIVE_FUNCTIONS]
+        names = LIGHTTPD_NATIVE_FUNCTIONS + tuple(
+            name
+            for name in LIGHTTPD_NATIVE_HOLD_FUNCTIONS
+            if re.search(r"\b" + name + r"\s*\(", native)
+        )
+        # Source order keeps every static helper ahead of its first caller.
+        definitions = sorted((definition(native, name) for name in names), key=native.index)
         for name in (
             "mod_msconnector_handle_uri_clean",
             "mod_msconnector_handle_response_start",

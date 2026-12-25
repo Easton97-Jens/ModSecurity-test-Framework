@@ -6,7 +6,9 @@ import json
 import re
 from pathlib import Path
 
-PREFIX = b"first-byte-prefix"
+# The upstream sends more than the 64 KiB response hold before it pauses, so the
+# client sees the prefix of a committed response.
+PREFIX = b"first-byte-prefix" + b"x" * 70000
 BODY = PREFIX + b"no-crs-phase4-exec-sentinel"
 DENY_BODY = PREFIX + b"no-crs-response-body-marker"
 # tests.runners.runner_core.READY_BODY, written by the native materializer.

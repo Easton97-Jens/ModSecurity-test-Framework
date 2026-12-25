@@ -41,7 +41,7 @@ class ApacheEngineLimitProofTests(unittest.TestCase):
     def test_partial_requires_real_prefix_and_normal_full_client_completion(self):
         args = self.arguments()
         self.assertEqual(PROOF.verify("partial", **args)["engine_inspected_prefix_bytes"], 8)
-        mutations = [("debug", b""), ("body", b"first-byte-prefix"), ("client_exit", 18),
+        mutations = [("debug", b""), ("body", PROOF.PARTIAL_PREFIX), ("client_exit", 18),
                      ("debug", args["debug"].replace(b'"first-by"', b'"first-byte-prefix"')),
                      ("debug", args["debug"].replace(b"Rule returned 0.", b"Rule returned 1.")),
                      ("debug", args["debug"].replace(b"engine-tx", b"other", 1)),
@@ -77,9 +77,10 @@ class ApacheEngineLimitProofTests(unittest.TestCase):
 
     def test_partial_timing_requires_prefix_before_release_and_paused_upstream(self):
         paused = json.dumps({"upstream_paused": True, "upstream_eos_sent": False}).encode()
-        PROOF.verify_timing(b"first-byte-prefix", paused, 1, 2)
-        for prefix, state, first, release in ((b"wrong", paused, 1, 2), (b"first-byte-prefix", paused, 2, 2),
-                                            (b"first-byte-prefix", paused.replace(b"false", b"true"), 1, 2)):
+        PROOF.verify_timing(PROOF.PARTIAL_PREFIX, paused, 1, 2)
+        for prefix, state, first, release in ((b"wrong", paused, 1, 2), (b"first-byte-prefix", paused, 1, 2),
+                                            (PROOF.PARTIAL_PREFIX, paused, 2, 2),
+                                            (PROOF.PARTIAL_PREFIX, paused.replace(b"false", b"true"), 1, 2)):
             with self.assertRaises(ValueError):
                 PROOF.verify_timing(prefix, state, first, release)
 

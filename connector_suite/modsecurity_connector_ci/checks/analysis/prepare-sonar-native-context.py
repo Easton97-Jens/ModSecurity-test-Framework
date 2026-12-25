@@ -406,8 +406,8 @@ def prepare(output: Path, pins: dict[str, dict[str, str]], archives_root: Path |
         raise ValueError("patched lighttpd source stamp disagrees with the current patch")
     hosts["lighttpd"]["patch_stamp"] = str(stamp)
     plugin = (patched / "src/plugin.h").read_text()
-    if not re.search(r"^#define\s+LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION\s+2\s*$", plugin, re.MULTILINE):
-        raise ValueError("patched lighttpd header does not declare stream hook ABI 2")
+    if not re.search(r"^#define\s+LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION\s+[23]\s*$", plugin, re.MULTILINE):
+        raise ValueError("patched lighttpd header does not declare stream hook ABI 2 or 3")
     build, stage = output / "lighttpd-build", output / "lighttpd-stage"
     build.mkdir()
     configure = patched / "configure"

@@ -191,6 +191,8 @@ def serve_with_control_files(args: argparse.Namespace) -> None:
     with ContentTypedSynchronizedStreamingUpstream(
         content_type=args.content_type, host=args.listen_host,
         port=args.listen_port, timeout=timeout,
+        first_chunk=(FRAMEWORK_HELPER.FIRST_CHUNK_PREFIX
+                     + b"x" * args.first_chunk_fill_bytes),
         later_chunk=args.body_marker.encode("utf-8"),
     ) as upstream:
         address = upstream.address
@@ -249,6 +251,13 @@ def main(argv: list[str] | None = None) -> int:
         "--body-marker",
         choices=("no-crs-response-body-marker", "no-crs-phase4-exec-sentinel"),
         default="no-crs-response-body-marker",
+    )
+    parser.add_argument(
+        "--first-chunk-fill-bytes",
+        type=int,
+        choices=range(FRAMEWORK_HELPER.MAXIMUM_FIRST_CHUNK_FILL_BYTES + 1),
+        metavar="BYTES",
+        default=0,
     )
     parser.add_argument("--content-type", default=os.environ.get(
         "APACHE_PHASE4_SYNC_CONTENT_TYPE", "application/vnd.apache-phase4+json"

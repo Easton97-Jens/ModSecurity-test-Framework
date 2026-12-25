@@ -35,6 +35,8 @@ EVIDENCE_OUTPUT_PATH_LABEL = "evidence output path"
 EVIDENCE_ORIGINS = frozenset({"synthetic_harness", "real_host"})
 LOOPBACK_HOST = "127.0.0.1"
 MAXIMUM_TCP_PORT = 65535
+FIRST_CHUNK_PREFIX = b"first-byte-prefix"
+MAXIMUM_FIRST_CHUNK_FILL_BYTES = 1048576
 HOST_METADATA_FIELDS = frozenset(
     {
         "response_committed",
@@ -381,7 +383,7 @@ class SynchronizedStreamingUpstream:
         *,
         host: str = "127.0.0.1",
         port: int = 0,
-        first_chunk: bytes = b"first-byte-prefix",
+        first_chunk: bytes = FIRST_CHUNK_PREFIX,
         # The canonical P4 rule (1100301) sees this only after the client has
         # received the first chunk and the harness releases the barrier.
         # It is deliberately never copied into JSON/log evidence.
@@ -834,6 +836,7 @@ def serve_with_control_files(
     port: int = 0,
     timeout: float = 30.0,
     body_marker: str = "no-crs-response-body-marker",
+    first_chunk_fill_bytes: int = 0,
 ) -> None:
     """Run an upstream daemon controlled by ready/paused/release files.
 
@@ -856,8 +859,13 @@ def serve_with_control_files(
     )
     _require_fresh_control_files(paths)
     deadline = time.monotonic() + timeout
-    with SynchronizedStreamingUpstream(host=host, port=port, timeout=timeout,
-                                       later_chunk=body_marker.encode("utf-8")) as upstream:
+    with SynchronizedStreamingUpstream(
+        host=host,
+        port=port,
+        timeout=timeout,
+        first_chunk=FIRST_CHUNK_PREFIX + b"x" * first_chunk_fill_bytes,
+        later_chunk=body_marker.encode("utf-8"),
+    ) as upstream:
         _write_control_json(
             paths.ready_file,
             _ready_control_payload(upstream.address),
@@ -955,6 +963,18 @@ def _parse_target_port(value: str) -> int:
     return _parse_tcp_port_argument(value, field="target_port", allow_zero=False)
 
 
+def _parse_first_chunk_fill_bytes(value: str) -> int:
+    try:
+        size = int(value, 10)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("first_chunk_fill_bytes must be an integer") from exc
+    if not 0 <= size <= MAXIMUM_FIRST_CHUNK_FILL_BYTES:
+        raise argparse.ArgumentTypeError(
+            f"first_chunk_fill_bytes must be from 0 to {MAXIMUM_FIRST_CHUNK_FILL_BYTES}"
+        )
+    return size
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -981,6 +1001,15 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--server-evidence-file")
     parser.add_argument("--body-marker", choices=("no-crs-response-body-marker", "no-crs-phase4-exec-sentinel"),
                         default="no-crs-response-body-marker")
+    parser.add_argument(
+        "--first-chunk-fill-bytes",
+        type=_parse_first_chunk_fill_bytes,
+        default=0,
+        help=(
+            "filler bytes in the first chunk; connectors hold a response up to "
+            "64 KiB, so an early first byte needs a larger first chunk"
+        ),
+    )
     parser.add_argument("--target-host", choices=(LOOPBACK_HOST,), default=LOOPBACK_HOST)
     parser.add_argument("--target-port", type=_parse_target_port)
     parser.add_argument("--request-path", default="/")
@@ -1047,6 +1076,7 @@ def _run_serve_mode(
         release_file=args.release_file,
         server_evidence_file=args.server_evidence_file,
         body_marker=args.body_marker,
+        first_chunk_fill_bytes=args.first_chunk_fill_bytes,
         host=args.listen_host,
         port=args.listen_port,
         timeout=args.timeout,

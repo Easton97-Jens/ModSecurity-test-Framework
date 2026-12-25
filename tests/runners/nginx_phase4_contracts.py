@@ -21,6 +21,9 @@ RECORD_IDS = LOCAL_PRECOMMIT_IDS | frozenset({
 SPLIT_ID = "phase4_marker_split_across_chunks"
 LEGACY_SAFE_ID = "phase4_deny_after_commit_log_only_minimal"
 OVER_LIMIT_ID = "phase4_body_over_limit"
+# The connector holds a response up to 64 KiB until its Phase-4 decision, so a
+# decision after the commit needs a larger first chunk.
+COMMITTED_FILL_BYTES = 70000
 SOURCES = {
     "phase4_end_of_stream_evaluation": SPLIT_ID,
     "full_lifecycle_event_metadata_bounded": OVER_LIMIT_ID,
@@ -58,7 +61,8 @@ def operation(record_id: str) -> dict:
             pause_between_chunks=False,
         )
     elif source in {SPLIT_ID, LEGACY_SAFE_ID}:
-        result["response_chunks"] = ["no-crs-response-", "body-marker"]
+        fill = "x" * COMMITTED_FILL_BYTES if source == LEGACY_SAFE_ID else ""
+        result["response_chunks"] = [fill + "no-crs-response-", "body-marker"]
         result["pause_between_chunks"] = True
     else:
         size, action, outcome = LIMIT_VARIANTS[source]

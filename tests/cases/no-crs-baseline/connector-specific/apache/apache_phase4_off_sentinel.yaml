@@ -20,6 +20,7 @@ request:
   path: /apache-phase4/off-sentinel
 response:
   body: first-byte-prefixno-crs-phase4-exec-sentinel
+  fill_bytes: 70000
   content_type: text/plain
 expect:
   status: 200

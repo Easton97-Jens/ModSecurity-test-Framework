@@ -29,7 +29,7 @@ def target_fragment(patch, filename):
 
 
 def function(fragment, name):
-    matched = re.search(r"(?:static )?int\s+" + re.escape(name) + r"\s*\(", fragment)
+    matched = re.search(r"(?:static )?(?:int|plugin_body_hook_result)\s+" + re.escape(name) + r"\s*\(", fragment)
     if matched is None:
         raise ValueError("Actual core bridge function missing: " + name)
     start = fragment.index("{", matched.start())
@@ -39,6 +39,31 @@ def function(fragment, name):
         depth += (fragment[end] == "{") - (fragment[end] == "}")
         end += 1
     return fragment[matched.start():end]
+
+
+# Queue bytes that no append callback has seen are visited through this seam;
+# its own file and queue walk needs lighttpd's chunkqueue and runs hosted only.
+ENTITY_QUEUE_STUB = r"""
+static int queue_calls;
+static off_t queue_length;
+__attribute__((unused)) static off_t chunkqueue_length(const chunkqueue *cq) { (void)cq; return queue_length; }
+__attribute__((unused)) static plugin_body_hook_result http_chunk_msconnector_entity_queue(
+        request_st *r, const chunkqueue *cq, off_t offset, off_t len) {
+    (void)cq;
+    if (offset != r->resp_body_entity_hook_next_offset || len <= 0) return -1;
+    r->resp_body_entity_hook_next_offset += len;
+    ++queue_calls;
+    return PLUGIN_BODY_HOOK_CONTINUE;
+}
+"""
+
+
+def entity_bridge(chunk):
+    """Return the entity callbacks of either patch generation in source order."""
+    names = ["body", "close"]
+    if "http_chunk_msconnector_entity_visit" in chunk:
+        names = ["visit", "ignored", "backlog", *names]
+    return "\n".join(function(chunk, "http_chunk_msconnector_entity_" + name) for name in names)
 
 
 def empty_branch(patch):
@@ -65,8 +90,7 @@ class EmptyResponseEosTest(unittest.TestCase):
         self.assertIsNotNone(compiler, "The native core regression requires the configured C compiler")
         patch = PATCH.read_text()
         chunk = target_fragment(patch, "src/http_chunk.c")
-        bridge = function(chunk, "http_chunk_msconnector_entity_body")
-        close = function(chunk, "http_chunk_msconnector_entity_close")
+        bridge = entity_bridge(chunk)
         branch = empty_branch(patch)
         source = r"""
 #include <stddef.h>
@@ -75,8 +99,13 @@ class EmptyResponseEosTest(unittest.TestCase):
 #include <sys/types.h>
 typedef int plugin_body_hook_result;
 enum { HTTP_VERSION_1_1 = 11, PLUGIN_BODY_HOOK_CONTINUE = 0,
+       PLUGIN_BODY_HOOK_ERROR = -1, HTTP_METHOD_GET = 0, HTTP_METHOD_HEAD = 1,
        HANDLER_GO_ON = 0, HANDLER_ERROR = -1 };
+typedef struct { int unused; } chunkqueue;
 typedef struct {
+    int http_status, http_method, resp_body_entity_hook_wanted;
+    size_t resp_header_len;
+    chunkqueue write_queue;
     int http_version, resp_body_entity_hook_eos_sent;
     int resp_body_entity_hook_suppressed, resp_body_finished;
     off_t resp_body_entity_hook_next_offset, resp_body_scratchpad;
@@ -89,14 +118,14 @@ static plugin_body_hook_result plugins_call_handle_response_body(
     append_calls += length != 0;
     return callback_result;
 }
+QUEUE
 BRIDGE
-CLOSE
 static int complete_headers(request_st *r) {
     BRANCH
     return HANDLER_GO_ON;
 }
 int main(void) {
-    request_st zero = {.http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 0};
+    request_st zero = {.http_status = 200, .http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 0};
     if (complete_headers(&zero) != HANDLER_GO_ON) return 10;
     if (eos_calls != 1 || append_calls != 0 || !zero.resp_body_entity_hook_eos_sent) {
         fprintf(stderr, "CL0 expected EOS1/append0/accepted1; got %d/%d/%d\n",
@@ -104,16 +133,28 @@ int main(void) {
         return 11;
     }
     if (complete_headers(&zero) != HANDLER_GO_ON || eos_calls != 1) return 12;
-    request_st incomplete = {.http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 5};
+    request_st incomplete = {.http_status = 200, .http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 5};
     if (complete_headers(&incomplete) != HANDLER_GO_ON || eos_calls != 1
             || incomplete.resp_body_entity_hook_eos_sent || incomplete.resp_body_finished) return 13;
-    request_st failed = {.http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 0};
+    request_st failed = {.http_status = 200, .http_version = HTTP_VERSION_1_1, .resp_body_scratchpad = 0};
     callback_result = -1;
     if (complete_headers(&failed) != HANDLER_ERROR || eos_calls != 2
             || failed.resp_body_entity_hook_eos_sent || append_calls != 0) return 14;
+#if VISITS_QUEUE
+    /* A local file reaches the queue without an append callback. */
+    request_st local = {.http_status = 200, .http_version = HTTP_VERSION_1_1,
+        .resp_body_entity_hook_wanted = 1};
+    callback_result = 0;
+    queue_length = 7;
+    if (complete_headers(&local) != HANDLER_GO_ON || queue_calls != 1 || eos_calls != 3
+            || local.resp_body_entity_hook_next_offset != 7) return 15;
+    request_st framed = {.http_status = 200, .http_version = HTTP_VERSION_1_1,
+        .resp_body_entity_hook_wanted = 1, .resp_header_len = 90};
+    if (complete_headers(&framed) != HANDLER_GO_ON || queue_calls != 1 || eos_calls != 4) return 16;
+#endif
     return 0;
 }
-""".replace("BRIDGE", bridge).replace("CLOSE", close).replace("BRANCH", branch)
+""".replace("QUEUE\n", ENTITY_QUEUE_STUB, 1).replace("BRIDGE", bridge).replace("BRANCH", branch)
         temporary_root = Path(os.environ.get("TMP_ROOT") or os.environ.get("RUNNER_TEMP")
             or str(storage_root("tmp")))
         temporary_root.mkdir(parents=True, exist_ok=True)
@@ -121,7 +162,9 @@ int main(void) {
             root = Path(temporary)
             program = root / "regression.c"
             program.write_text(source)
+            visits_queue = int("http_chunk_msconnector_entity_backlog" in bridge)
             built = subprocess.run([compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
+                f"-DVISITS_QUEUE={visits_queue}",
                 str(program), "-o", str(root / "regression")], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             executed = subprocess.run([str(root / "regression")], capture_output=True, text=True)

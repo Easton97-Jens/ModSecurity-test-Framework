@@ -25,11 +25,18 @@ MAX_MANIFEST_BYTES = 64 * 1024
 MAX_ARTIFACT_BYTES = 128 * 1024 * 1024
 SHA_RE = re.compile(r"[0-9a-f]{40}", re.ASCII)
 SHA256_RE = re.compile(r"[0-9a-f]{64}", re.ASCII)
-CONTRACT = {
-    "plugin_hook_abi": "2",
-    "response_hook_contract": "http1_entity_body_before_transfer_encoding",
-    "strict_post_commit_action": "abort_connection",
+# Reviewed host contracts by hook ABI. ABI 3 also covers HTTP/2 and local files.
+CONTRACTS = {
+    "2": {
+        "response_hook_contract": "http1_entity_body_before_transfer_encoding",
+        "strict_post_commit_action": "abort_connection",
+    },
+    "3": {
+        "response_hook_contract": "entity_body_before_protocol_framing",
+        "strict_post_commit_action": "http1_abort_connection_http2_stream_reset",
+    },
 }
+HTTP2_MODULE_ABI = "3"
 CORE_MANIFEST_LABEL = "core manifest"
 HOST_MANIFEST_LABEL = "host manifest"
 PARENT_PATH_LABEL = "parent path"
@@ -259,6 +266,28 @@ def nonoverlapping(left: Path, right: Path, label: str) -> None:
         fail(f"{label} roots must not overlap")
 
 
+def native_contract(core: dict[str, str]) -> dict[str, str]:
+    """Return the closed contract of the hook ABI that the core manifest names."""
+
+    abi = core.get("plugin_hook_abi", "")
+    if abi not in CONTRACTS:
+        fail(f"{CORE_MANIFEST_LABEL} does not match plugin_hook_abi")
+    return {"plugin_hook_abi": abi, **CONTRACTS[abi]}
+
+
+def staged_artifacts(abi: str) -> list[tuple[str, str, str]]:
+    """Return label, staged path, and host manifest key of every binary."""
+
+    staged = [
+        ("core", "stage/bin/lighttpd", "core_binary"),
+        ("module", "stage/modules/mod_msconnector.so", "module"),
+        ("proxy", "stage/modules/mod_proxy.so", "proxy_module"),
+    ]
+    if abi == HTTP2_MODULE_ABI:
+        staged.append(("h2", "stage/modules/mod_h2.so", "h2_module"))
+    return staged
+
+
 def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
     """Verify native manifest identities and return diagnostic handoff data."""
 
@@ -270,7 +299,8 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
     nonoverlapping(inputs.patched_root, inputs.sdk_library.parent, "patched build and SDK")
     core, core_snapshot = read_manifest(inputs.patched_root / "patched-core-build-info.txt", CORE_MANIFEST_LABEL)
     host, host_snapshot = read_manifest(inputs.patched_root / "patched-host-build-info.txt", HOST_MANIFEST_LABEL)
-    for key, value in CONTRACT.items():
+    contract = native_contract(core)
+    for key, value in contract.items():
         require_value(core, key, value, CORE_MANIFEST_LABEL)
         require_value(host, key, value, HOST_MANIFEST_LABEL)
     version, version_snapshot = source_version(inputs.connector_root)
@@ -285,11 +315,7 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
     require_value(host, "modsecurity_lib_dir", str(inputs.sdk_library.parent), HOST_MANIFEST_LABEL)
     require_value(host, "phase4_runtime_evidence", "not_executed", HOST_MANIFEST_LABEL)
     artifacts: dict[str, Any] = {}
-    for label, relative, host_key in (
-        ("core", "stage/bin/lighttpd", "core_binary"),
-        ("module", "stage/modules/mod_msconnector.so", "module"),
-        ("proxy", "stage/modules/mod_proxy.so", "proxy_module"),
-    ):
+    for label, relative, host_key in staged_artifacts(contract["plugin_hook_abi"]):
         artifact = file_snapshot(inputs.patched_root / relative, label)
         require_value(host, host_key, artifact["path"], HOST_MANIFEST_LABEL)
         require_value(host, f"{host_key}_sha256", artifact["sha256"], HOST_MANIFEST_LABEL)
@@ -324,7 +350,7 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
         "native_manifests": {"core": core_snapshot, "host": host_snapshot},
         "source_patch": patch,
         "source_version_contract": version_snapshot,
-        "contract": CONTRACT,
+        "contract": contract,
         "limits": [
             "Native manifests declare build identities; this snapshot is not independent build provenance.",
             "Files remain mutable by their owner; a protected immutable artifact handoff is still required.",

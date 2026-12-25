@@ -165,7 +165,8 @@ class HAProxyHTXFilterSecurityContractTest(unittest.TestCase):
         self.assertIn("int fail_closed;", source)
         self.assertRegex(
             request_headers,
-            r"(?s)if \(haproxy_modsecurity_htx_capture_request_headers\(filter, msg\) != 0 \|\|\s*"
+            r"(?s)if \(haproxy_modsecurity_htx_set_transaction_id\(s, ctx\) != 0 \|\|\s*"
+            r"haproxy_modsecurity_htx_capture_request_headers\(filter, msg\) != 0 \|\|\s*"
             r"haproxy_modsecurity_htx_begin_request\(s, filter\) != 0\) \{\s*"
             r"haproxy_modsecurity_htx_fail_closed_request_phase\(s, ctx,\s*\"request headers\"\);",
         )

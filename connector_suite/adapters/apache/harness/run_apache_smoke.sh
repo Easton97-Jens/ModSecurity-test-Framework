@@ -118,7 +118,16 @@ prepare_runtime_directory() {
 
 prepare_runtime_directory "$LOG_DIR" "$APACHE_LOG_DIR_LABEL" 1
 prepare_runtime_directory "$APACHE_CASE_OUTPUT_ROOT" "APACHE_CASE_OUTPUT_ROOT" 0
-readonly PHASE4_FIRST_BYTE_PREFIX='first-byte-prefix'
+# The connector holds a response up to 64 KiB until its Phase-4 decision. An
+# expectation that needs a committed response gets a larger first chunk.
+case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
+    first_byte|late_safe|late_strict|off_sentinel|off_deny|bypass|custom_mime_deny|engine_process_partial)
+        PHASE4_FIRST_CHUNK_FILL_BYTES=70000 ;;
+    *) PHASE4_FIRST_CHUNK_FILL_BYTES=0 ;;
+esac
+readonly PHASE4_FIRST_CHUNK_FILL_BYTES
+PHASE4_FIRST_BYTE_PREFIX=first-byte-prefix$(printf '%*s' "$PHASE4_FIRST_CHUNK_FILL_BYTES" '' | tr ' ' 'x')
+readonly PHASE4_FIRST_BYTE_PREFIX
 readonly PHASE4_TRANSACTION_REBIND_REFUSAL='request transaction cannot be safely rebound to the target URI'
 readonly PHASE4_RESPONSE_BODY_MARKER='no-crs-response-body-marker'
 readonly PHASE4_EXEC_SENTINEL_MARKER='no-crs-phase4-exec-sentinel'
@@ -1035,6 +1044,7 @@ start_synchronized_upstream() {
     fi
     "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
         --body-marker "$synchronized_body_marker" \
+        --first-chunk-fill-bytes "$PHASE4_FIRST_CHUNK_FILL_BYTES" \
         --control-root "$SYNCHRONIZED_UPSTREAM_CONTROL_ROOT" \
         --ready-file "$SYNCHRONIZED_READY_FILE" \
         --paused-file "$SYNCHRONIZED_PAUSED_FILE" \
@@ -1123,7 +1133,10 @@ send_synchronized_first_byte_request() {
     while [ "$i" -lt 300 ]; do
         if [ -f "$SYNCHRONIZED_PAUSED_FILE" ]; then
             upstream_paused=1
-            if [ -s "$RESPONSE_BODY" ]; then
+            # Later checks bind the complete prefix, not only its first byte.
+            if [ "$PHASE4_FIRST_CHUNK_FILL_BYTES" -gt 0 ]; then
+                [ "$(wc -c < "$RESPONSE_BODY")" -lt "${#PHASE4_FIRST_BYTE_PREFIX}" ] || observed_first_byte=1
+            elif [ -s "$RESPONSE_BODY" ]; then
                 observed_first_byte=1
             fi
             case "$MSCONNECTOR_PHASE4_SYNC_EXPECTATION" in
@@ -1383,7 +1396,7 @@ PY
             [ "$http_status" = "200" ] || \
                 fail "in-scope allow expected status 200, observed $http_status"
             assert_text_response_headers 200 44
-            expected_body="first-byte-prefix$PHASE4_RESPONSE_BODY_MARKER"
+            expected_body="$PHASE4_FIRST_BYTE_PREFIX$PHASE4_RESPONSE_BODY_MARKER"
             actual_body=$(cat "$RESPONSE_BODY")
             [ "$actual_body" = "$expected_body" ] || \
                 fail "in-scope allow body was lost, reordered, or emitted more than once"
@@ -1398,7 +1411,7 @@ PY
             [ "$http_status" = "200" ] || \
                 fail "Phase-4 log-only expected status 200, observed $http_status"
             assert_text_response_headers 200 44
-            expected_body="first-byte-prefix$PHASE4_RESPONSE_BODY_MARKER"
+            expected_body="$PHASE4_FIRST_BYTE_PREFIX$PHASE4_RESPONSE_BODY_MARKER"
             actual_body=$(cat "$RESPONSE_BODY")
             [ "$actual_body" = "$expected_body" ] || \
                 fail "Phase-4 log-only body was lost, reordered, or emitted more than once"

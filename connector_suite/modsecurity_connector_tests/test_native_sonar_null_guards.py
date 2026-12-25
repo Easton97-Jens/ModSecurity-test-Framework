@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, optional_functions
 
 ROOT = connector_root()
 LIGHTTPD = "connectors/lighttpd/module/mod_msconnector.c"
@@ -198,7 +198,8 @@ class NativeSonarNullGuardTests(unittest.TestCase):
 
     def _lighttpd(self, operation, null_context, assertion):
         source = (ROOT / LIGHTTPD).read_text()
-        definitions = "\n\n".join(function_definition(source, name) for name in LIGHTTPD_FUNCTIONS)
+        definitions = optional_functions(source, "mod_msconnector_response_started")
+        definitions += "\n\n".join(function_definition(source, name) for name in LIGHTTPD_FUNCTIONS)
         main = r'''
 int main(int argc, char **argv) {
     assert(argc == 3);

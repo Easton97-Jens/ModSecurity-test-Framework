@@ -8,7 +8,13 @@ import unittest
 
 ROOT = connector_root()
 
-from modsecurity_connector_tests.c_source_contract import function_definition, matching_delimiter
+from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses, matching_delimiter
+
+
+def with_called_helpers(source, functions, *names):
+    """Prepend those named module helpers that the extracted functions call."""
+    called = [function_definition(source, name) for name in names if name + "(" in functions]
+    return "\n".join((*called, functions))
 
 
 class PatchedAPIResults(unittest.TestCase):
@@ -69,6 +75,8 @@ int main(void) {
         body = source[opening:matching_delimiter(source, opening, "{", "}") + 1]
         helpers = "\n".join(function_definition(source, name) for name in (
             "mod_msconnector_error_response", "mod_msconnector_fail_request"))
+        helpers = with_called_helpers(source, helpers, "mod_msconnector_response_started",
+            "mod_msconnector_response_body_committed")
         harness = r'''
 #include <assert.h>
 #include <stdlib.h>
@@ -79,7 +87,7 @@ typedef int handler_t;
 enum {HANDLER_GO_ON=0,HANDLER_ERROR=-1,HANDLER_FINISHED=1};
 typedef struct {void *plugin_ctx[1];struct {void *errh;} conf;struct {off_t bytes_out;} write_queue;size_t resp_header_len;int http_status;} request_st;
 typedef struct {int id;struct {int enabled;} defaults;msconnector_runtime *runtime;size_t header_count_limit,total_header_limit;} plugin_data;
-typedef struct {msconnector_runtime_transaction *transaction;msconnector_request request;int request_storage;char host_request_id[96];int request_intervened,api_failed,technical_failed,failure_response_selected,request_body_gate_rejected,host_response_attempted;} handler_ctx;
+typedef struct {msconnector_runtime_transaction *transaction;msconnector_request request;int request_storage;char host_request_id[96];int request_intervened,api_failed,technical_failed,failure_response_selected,request_body_gate_rejected,host_response_attempted,response_body_aborted;} handler_ctx;
 static handler_ctx mod_msconnector_failed_context={.technical_failed=1};
 static int begins,cleanups;
 #define log_error(...) ((void)0)
@@ -168,7 +176,10 @@ int main(void) {
     def test_checked_commit_stops_append_eos_and_reentry(self):
         source = (source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)).read_text()
         functions = "\n".join(function_definition(source, name) for name in (
-            "mod_msconnector_record_api_failure", "mod_msconnector_error_response", "mod_msconnector_fail_request", "mod_msconnector_apply_decision", "mod_msconnector_finish_response_body", "mod_msconnector_handle_response_body", "mod_msconnector_handle_response_abort"))
+            "mod_msconnector_record_api_failure", "mod_msconnector_error_response", "mod_msconnector_fail_request", "mod_msconnector_apply_decision", "mod_msconnector_abort_committed_response", "mod_msconnector_finish_response_body", "mod_msconnector_handle_response_body", "mod_msconnector_handle_response_abort"))
+        functions = with_called_helpers(source, functions, "mod_msconnector_response_started",
+            "mod_msconnector_response_headers_committed", "mod_msconnector_response_body_committed",
+            "mod_msconnector_redirect_location", "mod_msconnector_set_location")
         harness = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -181,15 +192,20 @@ typedef int handler_t;
 typedef int plugin_body_hook_result;
 typedef int plugin_response_abort_reason;
 enum {PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF=1};
+enum {HTTP_VERSION_2=2,HTTP_HEADER_LOCATION=1};
+#define CONST_STR_LEN(text) (text),(uint32_t)(sizeof(text)-1U)
 enum {HANDLER_GO_ON=0,HANDLER_ERROR=-1,PLUGIN_BODY_HOOK_CONTINUE=0,PLUGIN_BODY_HOOK_ERROR=-1,PLUGIN_BODY_HOOK_ABORT=1};
-typedef struct { void *plugin_ctx[1]; struct {void *errh;} conf; int http_status;struct {off_t bytes_out;} write_queue;size_t resp_header_len; } request_st;
+typedef struct { void *plugin_ctx[1]; struct {void *errh;} conf; int http_status;struct {off_t bytes_out;} write_queue;size_t resp_header_len;int http_version; } request_st;
 typedef struct {int id,response_body_hooks_enabled; msconnector_runtime *runtime;} plugin_data;
-typedef struct {msconnector_runtime_transaction *transaction; int request_intervened,response_body_finished,response_processed,api_failed,response_body_aborted,technical_failed,failure_response_selected,host_response_attempted; off_t response_body_next_offset;} handler_ctx;
-static int commit_result=1,appends,finishes,commits,failures,disruptive,outcome_result=1,cancellations;
+typedef struct {msconnector_runtime_transaction *transaction; int request_intervened,response_body_finished,response_processed,api_failed,response_body_aborted,technical_failed,failure_response_selected,host_response_attempted,request_body_gate_rejected; off_t response_body_next_offset;} handler_ctx;
+static int commit_result=1,appends,finishes,commits,failures,disruptive,outcome_result=1,cancellations,expected_failure=500;
 int msconnector_runtime_error_http_status(const msconnector_runtime *r,msconnector_error_code c) {(void)r;(void)c;return 500;}
-int msconnector_runtime_transaction_record_failure_host_action(msconnector_runtime_transaction *t,int h,int b,msconnector_error *e) {(void)t;(void)e;assert(h==500 && b==0);return 1;}
-static int mod_msconnector_response_headers_committed(const request_st *r) {(void)r;return 0;}
-static int mod_msconnector_response_body_committed(const request_st *r) {(void)r;return 0;}
+int msconnector_runtime_transaction_record_failure_host_action(msconnector_runtime_transaction *t,int h,int b,msconnector_error *e) {(void)t;(void)e;assert(h==expected_failure && b==0);return 1;}
+int msconnector_decision_is_body_limit(const msconnector_decision *d) {(void)d;return 0;}
+int msconnector_decision_is_redirect(const msconnector_decision *d) {(void)d;return 0;}
+int msconnector_intervention_has_redirect_url(const char *url) {(void)url;return 0;}
+int http_chunk_msconnector_abort_response(const request_st *r) {(void)r;assert(!"a response without output has nothing to abort");return 0;}
+void http_header_response_set(const request_st *r,int id,const char *k,uint32_t kn,const char *v,uint32_t vn) {(void)r;(void)id;(void)k;(void)kn;(void)v;(void)vn;assert(!"a denial has no redirect target");}
 static handler_t mod_msconnector_handle_response_start(request_st *r,plugin_data *p) {(void)r;(void)p;return HANDLER_GO_ON;}
 #define log_error(...) ((void)0)
 void msconnector_error_init(msconnector_error *e) {memset(e,0,sizeof(*e));}
@@ -226,8 +242,10 @@ int main(void) {
  memset(&ctx,0,sizeof(ctx));ctx.transaction=(void*)1;disruptive=1;outcome_result=0;
  msconnector_decision d={0};assert(mod_msconnector_apply_decision(&r,&p,&ctx,&d)==HANDLER_ERROR);assert(ctx.technical_failed || ctx.api_failed);
  memset(&ctx,0,sizeof(ctx));ctx.transaction=(void*)1;
+ expected_failure=__BACKEND_ABORT_STATUS__;
  assert(mod_msconnector_handle_response_abort(&r,PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF,&p)==PLUGIN_BODY_HOOK_ERROR);assert(cancellations==1);assert(ctx.technical_failed || ctx.api_failed);
  assert(mod_msconnector_handle_response_abort(&r,PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF,&p)==PLUGIN_BODY_HOOK_ERROR);assert(cancellations==1);
+ expected_failure=500;
  memset(&ctx,0,sizeof(ctx));ctx.transaction=(void*)1;ctx.response_processed=1;ctx.response_body_next_offset=INT64_MAX;
  before=appends;int commits_before=commits;
  assert(mod_msconnector_handle_response_body(&r,bytes,1,INT64_MAX,0,&p)==PLUGIN_BODY_HOOK_ERROR);
@@ -238,7 +256,9 @@ int main(void) {
  assert(appends==before);assert(commits==commits_before+1);
  return 0;
 }
-'''.replace("__FUNCTIONS__", functions)
+'''.replace("__FUNCTIONS__", functions).replace(
+            # A backend abort while the response is held is a gateway failure.
+            "__BACKEND_ABORT_STATUS__", "502" if holds_responses(ROOT) else "500")
         self.compile_and_run(harness)
 
 

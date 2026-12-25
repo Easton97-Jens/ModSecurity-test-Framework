@@ -31,7 +31,7 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 SYNCHRONIZED_UPSTREAM=str(upstream), RUNTIME_ROOT=str(root / "runtime"),
                 LOG_DIR=str(root), SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="",
                 APACHE_PHASE4_SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="0",
-                MSCONNECTOR_FULL_LIFECYCLE_SYNC="1",
+                MSCONNECTOR_FULL_LIFECYCLE_SYNC="1", PHASE4_FIRST_CHUNK_FILL_BYTES="0",
             )
             script = (
                 "set -eu\n"
@@ -109,6 +109,7 @@ class ApacheSynchronizedControlRootTests(unittest.TestCase):
                 MSCONNECTOR_FULL_LIFECYCLE_SYNC="1",
                 MSCONNECTOR_PHASE4_SYNC_EXPECTATION="first_byte",
                 PHASE4_RESPONSE_BODY_MARKER="no-crs-response-body-marker",
+                PHASE4_FIRST_CHUNK_FILL_BYTES="0",
                 FULL_LIFECYCLE_EVIDENCE_OUTPUT=str(root / "result.json"),
                 RESPONSE_BODY=str(logs / "body.txt"), RESPONSE_HEADERS=str(logs / "headers.txt"),
                 APACHE_PHASE4_LOG_FILE=str(phase4_log), CURL_BIN=str(curl),

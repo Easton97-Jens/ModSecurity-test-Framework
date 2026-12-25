@@ -10542,7 +10542,7 @@
         "conditions": [
           {
             "action": "deny",
-            "http_status": 403,
+            "http_status": 200,
             "kind": "intervention",
             "rule_ids": [
               910003

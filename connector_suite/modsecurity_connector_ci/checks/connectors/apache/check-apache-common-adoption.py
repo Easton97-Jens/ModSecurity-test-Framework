@@ -14,6 +14,7 @@ RC_NOT_SUCCESS = "if (rc != APR_SUCCESS)"
 RETURN_APR_SUCCESS = "return APR_SUCCESS;"
 RETURN_APR_EGENERAL = "return APR_EGENERAL;"
 RETURN_VOID = "return;"
+RETURN_RC = "return rc;"
 INTERVENTION_SENTINEL = "N_INTERVENTION_STATUS"
 TERMINAL_EMITTING = "MSC_PHASE4_TERMINAL_OUTPUT_EMITTING"
 TERMINAL_SEALED = "MSC_PHASE4_TERMINAL_OUTPUT_SEALED"
@@ -165,6 +166,10 @@ finish_response_handler = base.source_section(
     "static apr_status_t apache_output_filter_finish_response",
     "apr_status_t output_filter",
 )
+# The decision is either part of the terminal release or its own helper, which
+# the terminal release has to call first.
+phase4_decision_helper = base.function_section(base.filters_c, "apache_phase4_decide")
+phase4_decision_code = phase4_decision_helper or finish_response_handler
 redirect_terminal_emission = base.source_section(
     base.module_c,
     "static int apache_phase4_redirect_is_terminal_error_emission",
@@ -319,7 +324,22 @@ review_guards: list[tuple[bool, str]] = [
         "Apache Phase4 fails closed on engine finalization errors and completes before collecting intervention",
     ),
     (
-        base.tokens_in_order(
+        (base.tokens_in_order(
+            phase4_decision_code,
+            "if (msr->response_body_processed)",
+            RETURN_APR_SUCCESS,
+            "rc = apache_phase4_finish_response_body(msr, f, bb_in, &intervention);",
+            f"if (rc != APR_SUCCESS || intervention == {INTERVENTION_SENTINEL})",
+            RETURN_RC,
+            "return apache_phase4_handle_intervention(msr, conf, f, bb_in,",
+            "intervention);",
+        ) and base.tokens_in_order(
+            finish_response_handler,
+            "rc = apache_phase4_decide(msr, conf, f, bb_in);",
+            RC_NOT_SUCCESS,
+            RETURN_RC,
+            "return apache_phase4_release_response_brigade(msr, f, terminal_brigade,",
+        )) if phase4_decision_helper else base.tokens_in_order(
             finish_response_handler,
             "if (!msr->response_body_processed)",
             "rc = apache_phase4_finish_response_body(msr, f, bb_in,",
@@ -566,7 +586,7 @@ review_guards: list[tuple[bool, str]] = [
             "if (apache_phase4_response_committed(msr, r))",
             "rc = apache_phase4_abort_response_connection(f);",
             "apache_emit_contract_failure_event_with_action(msr, r,",
-            "return rc;",
+            RETURN_RC,
             '"ModSecurity: Phase 4 response gate failed before response commit: %s"',
             REMOVE_OUTPUT_FILTER,
             "return apache_send_precommit_terminal_error(msr, f, NULL,",
@@ -611,7 +631,7 @@ review_guards: list[tuple[bool, str]] = [
             release_after_pass,
             RC_NOT_SUCCESS,
             terminal_success_seal,
-            "return rc;",
+            RETURN_RC,
         ),
         "Apache progressive release restores the Phase3 snapshot, commits before output, and seals the successful terminal path afterward",
     ),

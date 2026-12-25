@@ -28,6 +28,9 @@ from modsecurity_test_framework.support.runtime_path_safety import (  # noqa: E4
 )
 
 DEFAULT_RESPONSE_BODY = "TEST-OK-IF-YOU-SEE-THIS\n"
+# Connectors hold a response up to 64 KiB until the Phase 4 decision. A case that
+# needs a committed response asks for filler bytes above that bound.
+MAX_RESPONSE_FILL_BYTES = 1048576
 READY_BODY = "ready\n"
 
 CAPABILITY_ALIASES = {
@@ -564,6 +567,11 @@ def _validate_response(case: Mapping[str, Any], where: str) -> None:
         raise ValueError(f"case response must be a mapping{where}")
     if "body" in response and response.get("body") is not None and not isinstance(response.get("body"), str):
         raise ValueError(f"case response.body must be a string{where}")
+    fill_bytes = response.get("fill_bytes", 0)
+    if type(fill_bytes) is not int or not 0 <= fill_bytes <= MAX_RESPONSE_FILL_BYTES:
+        raise ValueError(
+            f"case response.fill_bytes must be an integer from 0 to {MAX_RESPONSE_FILL_BYTES}{where}"
+        )
 
 
 def _validate_nginx(case: Mapping[str, Any], where: str) -> None:
@@ -968,7 +976,9 @@ def response_body(case: Mapping[str, Any]) -> str:
     if not isinstance(response, Mapping):
         raise ValueError("response must be a mapping")
     body = response.get("body", DEFAULT_RESPONSE_BODY)
-    return str(body)
+    # The filler follows the body, so a marker also stays inside a small
+    # engine inspection limit.
+    return str(body) + "x" * int(response.get("fill_bytes", 0))
 
 
 def nginx_metadata(case: Mapping[str, Any]) -> Mapping[str, Any]:
