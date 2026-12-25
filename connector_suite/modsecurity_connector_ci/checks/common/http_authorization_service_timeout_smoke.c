@@ -944,9 +944,31 @@ done:
     return result;
 }
 
-static int run_default_capacity_recovery_case(void) {
+static int open_stalled_peers(unsigned short port, int *peers, size_t count) {
     const char stall_request[] = "GET /stall HTTP/1.1\r\nHost: slow.example\r\n";
-    char stalled_response[1024];
+
+    for (size_t index = 0U; index < count; ++index) {
+        peers[index] = connect_loopback(port, TEST_START_TIMEOUT_MS);
+        if (peers[index] < 0 || !send_all(peers[index], stall_request)) {
+            return 0;
+        }
+    }
+    return sleep_milliseconds(TEST_STALLED_PEERS_SETTLE_MS);
+}
+
+static int stalled_peers_receive_timeout(const int *peers, size_t count) {
+    char response[1024];
+
+    for (size_t index = 0U; index < count; ++index) {
+        if (!read_response(peers[index], response, sizeof(response)) ||
+            !response_has_status(response, "HTTP/1.1 408")) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int run_default_capacity_recovery_case(void) {
     unsigned short port;
     int stalled_fds[TEST_DEFAULT_CONNECTION_COUNT];
     int rejected_fd = -1;
@@ -967,14 +989,8 @@ static int run_default_capacity_recovery_case(void) {
         (void)fprintf(stderr, "default_capacity: could not fork service\n");
         return 0;
     }
-    for (size_t index = 0U; index < TEST_DEFAULT_CONNECTION_COUNT; ++index) {
-        stalled_fds[index] = connect_loopback(port, TEST_START_TIMEOUT_MS);
-        if (stalled_fds[index] < 0 || !send_all(stalled_fds[index], stall_request)) {
-            (void)fprintf(stderr, "default_capacity: could not establish stalled peer\n");
-            goto done;
-        }
-    }
-    if (!sleep_milliseconds(TEST_STALLED_PEERS_SETTLE_MS)) {
+    if (!open_stalled_peers(port, stalled_fds, TEST_DEFAULT_CONNECTION_COUNT)) {
+        (void)fprintf(stderr, "default_capacity: could not establish stalled peer\n");
         goto done;
     }
     rejected_fd = connect_loopback(port, TEST_RESPONSE_TIMEOUT_MS);
@@ -982,13 +998,9 @@ static int run_default_capacity_recovery_case(void) {
         (void)fprintf(stderr, "default_capacity: excess peer was not rejected promptly\n");
         goto done;
     }
-    for (size_t index = 0U; index < TEST_DEFAULT_CONNECTION_COUNT; ++index) {
-        if (!read_response(stalled_fds[index], stalled_response,
-                sizeof(stalled_response)) ||
-            !response_has_status(stalled_response, "HTTP/1.1 408")) {
-            (void)fprintf(stderr, "default_capacity: stalled peer did not receive 408\n");
-            goto done;
-        }
+    if (!stalled_peers_receive_timeout(stalled_fds, TEST_DEFAULT_CONNECTION_COUNT)) {
+        (void)fprintf(stderr, "default_capacity: stalled peer did not receive 408\n");
+        goto done;
     }
     if (!valid_request_is_served(port)) {
         (void)fprintf(stderr, "default_capacity: capacity did not recover\n");

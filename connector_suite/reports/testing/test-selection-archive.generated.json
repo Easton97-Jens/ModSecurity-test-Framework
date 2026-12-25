@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "1d2b4c8ac8832a20675c063fa6463e55ebc257374bdf1a1066e167beaf25142e",
+  "inventory_sha256": "01d2a94e1ffa3823306ad00f107a8901c1d37ab9029a505abe4ec329ddbf2321",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1039,7 +1039,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/common/http_authorization_service_timeout_smoke.c",
       "source": "ci/checks/common/http_authorization_service_timeout_smoke.c",
-      "source_sha256": "373d7528b1113ad00270b50528b2564f56a78b2d169299c4b44a632e58256a94"
+      "source_sha256": "a8e198a4fb63a2c4bccc26c1d12e2863bb3639a1fa949b232348110a5eb8370b"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_request_transaction_cleanup.c",
