@@ -31,7 +31,8 @@ class HAProxyI10HostCallers(unittest.TestCase):
         api_source = os.environ.get("HAPROXY_I10_API_SOURCE")
         if api_source:
             api_root = Path(api_source)
-            self.assertEqual((api_root / "VERSION").read_text().strip(), "3.2.25")
+            contract = json.loads(OVERLAY.with_name("version-contract.json").read_text())
+            self.assertEqual((api_root / "VERSION").read_text().strip(), contract["version"])
             definitions = []
             for header, names in (
                 ("connection.h", ("conn_xprt_ready", "conn_get_mux_name", "conn_xprt_shutw", "conn_xprt_shutw_hard")),
@@ -86,69 +87,69 @@ class HAProxyI10HostCallers(unittest.TestCase):
         result = self.compile_and_run(OVERLAY.read_text())
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_redirect_boundary_negative_controls(self):
+    def assert_mutations_are_detected(self, mutations):
         source = OVERLAY.read_text()
-        mutations = {
-            "wrong-location": ("rule.rdr_str = location;", "location[0]='X'; rule.rdr_str = location;"),
-            "redirect-coerced-to-deny": ("rule.code = decision->status;", "rule.code = 403;"),
-            "skipped-reply-accepted": ("http_apply_redirect_rule(&rule, s, s->txn) == 1", "http_apply_redirect_rule(&rule, s, s->txn) != 0"),
-            "redirect-native-finish-ignored": ("if (haproxy_modsecurity_htx_finish_context(ctx) != 0) { return 0; }", "(void)ctx;"),
-            "redirect-result-lifetime-copy-omitted": ("memcpy(host_decision.redirect_url, result.redirect_url, length + 1U);", "host_decision.redirect_url[0]=0;"),
-            "redirect-outcome-coerced-to-deny": ("host_action = MSCONNECTOR_DECISION_ACTION_REDIRECT;", "host_action = MSCONNECTOR_DECISION_ACTION_DENY;"),
-            "earlier-error-ignored": ("ctx != NULL && !ctx->lifecycle.fail_closed &&", "ctx != NULL &&"),
-        }
-        for name, (old,new) in mutations.items():
-            with self.subTest(mutation=name):
-                self.assertIn(old,source)
-                result=self.compile_and_run(source.replace(old,new,1))
-                self.assertNotEqual(result.returncode,0,name + " unexpectedly survived")
-
-    def test_strict_transport_negative_controls(self):
-        source = OVERLAY.read_text()
-        mutations = {
-            "hard-shutdown-omitted": ("conn_xprt_shutw_hard(connection);", "(void)connection;"),
-            "hard-replaced-with-clean": ("conn_xprt_shutw_hard(connection);", "conn_xprt_shutw(connection);"),
-            "hard-after-mux-clean": ("conn_xprt_shutw_hard(connection);", "sc_shutdown(s->scf); conn_xprt_shutw_hard(connection);"),
-            "h2-transport-closed": ('mux != NULL && strcmp(mux, "H1") == 0', 'mux != NULL && (strcmp(mux, "H1") == 0 || strcmp(mux, "H2") == 0)'),
-            "not-ready-transport-used": ("connection != NULL && conn_xprt_ready(connection) &&", "connection != NULL &&"),
-            "null-endpoint-dereferenced": ("s->scf != NULL && s->scf->sedesc != NULL", "s->scf != NULL"),
-        }
-        for name, (old, new) in mutations.items():
-            with self.subTest(mutation=name):
-                self.assertIn(old, source)
-                result = self.compile_and_run(source.replace(old, new, 1))
-                self.assertNotEqual(result.returncode, 0, name + " unexpectedly survived")
-
-    def test_negative_controls_detect_actual_boundary_regressions(self):
-        source = OVERLAY.read_text()
-        mutations = {
-            "queued-response-not-purged": ("channel_htx_erase(&s->res, htxbuf(&s->res.buf));", "(void)s->res;"),
-            "stream-not-aborted": ("stream_abort(s);", "(void)s;"),
-            "frontend-not-shutdown": ("sc_shutdown(s->scf);", "(void)s->scf;"),
-            "strict-terminal-success": ("haproxy_modsecurity_htx_abort_response_stream(s);\n            unregister_data_filter(s, msg->chn, filter);\n            return -1;", "haproxy_modsecurity_htx_abort_response_stream(s);\n            unregister_data_filter(s, msg->chn, filter);\n            return 1;"),
-            "normal-deny-fabricates-cancel": (
-                "if (ok == 1) {\n        memset(&result, 0, sizeof(result));",
-                "if (0) {\n        memset(&result, 0, sizeof(result));"),
-            "invalid-nested-success-ignored": ("|| result.success != 1", "|| result.success == 123"),
-            "invalid-result-success-accepted": ("result->success == 1 &&", "result->success != 0 &&"),
-            "invalid-release-accepted": ("if (ok != 1) {\n        haproxy_modsecurity_htx_companion_cancel_and_close(ctx, &error);\n        return 0;", "if (ok == 0) {\n        haproxy_modsecurity_htx_companion_cancel_and_close(ctx, &error);\n        return 0;"),
-            "invalid-open-accepted": ("if (ok == 1) {\n        ok = msconnector_response_companion_client_claim(", "if (ok != 0) {\n        ok = msconnector_response_companion_client_claim("),
-            "invalid-claim-accepted": ("return ok == 1;\n}\n\nstatic int haproxy_modsecurity_htx_companion_commit", "return ok != 0;\n}\n\nstatic int haproxy_modsecurity_htx_companion_commit"),
-            "ignored-cleanup-ack": ("return ok == 1 && cleanup_ok == 1;", "return ok == 1 || cleanup_ok == 1;"),
-            "duplicate-host-action": ("if (ctx->lifecycle.host_failure_applied)", "if (0)"),
-            "terminal-request-success": ("if (ctx->lifecycle.fail_closed) {\n        return -1;", "if (0) {\n        return -1;"),
-            "ignored-commit": ("ctx->transaction, 1, 0) != 0", "ctx->transaction, 1, 0) == 123"),
-            "invalid-common-eos-success": ("&ctx->companion.client, &result, &error) != 1", "&ctx->companion.client, &result, &error) == 0"),
-            "duplicate-response-reply": ("if (ctx->response.headers_committed) {", "if (0) {"),
-            "ignored-outcome-ack": ("if (!haproxy_modsecurity_htx_companion_record_precommit_outcome(ctx,", "if (0 && !haproxy_modsecurity_htx_companion_record_precommit_outcome(ctx,"),
-            "ignored-terminal-finish": ("if (haproxy_modsecurity_htx_finish_context(ctx) != 0)", "if (haproxy_modsecurity_htx_finish_context(ctx) == 123)"),
-            "false-abort-observation": ("if (connection_aborted) {", "if (connection_aborted && 0) {"),
-        }
         for name, (old, new) in mutations.items():
             with self.subTest(mutation=name):
                 self.assertIn(old, source)
                 result = self.compile_and_run(source.replace(old, new))
                 self.assertNotEqual(result.returncode, 0, name + " unexpectedly survived")
+
+    def test_redirect_boundary_negative_controls(self):
+        self.assert_mutations_are_detected({
+            "wrong-location": ("rule.rdr_str = location;", "location[0]='X'; rule.rdr_str = location;"),
+            "location-copy-omitted": ("memcpy(location, decision->redirect_url, length + 1U);", "memset(location, 0, sizeof(location));"),
+            "redirect-coerced-to-deny": ("rule.code = decision->status;", "rule.code = 403;"),
+            "skipped-reply-accepted": ("http_apply_redirect_rule(&rule, s, s->txn) == 1", "http_apply_redirect_rule(&rule, s, s->txn) != 0"),
+            "redirect-native-finish-ignored": ("if (haproxy_modsecurity_htx_finish_context(ctx) != 0) { return 0; }", "(void)haproxy_modsecurity_htx_finish_context(ctx);"),
+            "earlier-error-ignored": ("ctx != NULL && !ctx->lifecycle.fail_closed &&", "ctx != NULL &&"),
+        })
+
+    def test_response_hold_negative_controls(self):
+        self.assert_mutations_are_detected({
+            "headers-released-while-waiting": ("ctx->response.holding = 1;\n        channel_dont_close(msg->chn);\n        return 0;", "break;"),
+            "phase-3-repeated": ("ctx->response.holding = 1;", "ctx->response.holding = 0;"),
+            "client-side-close-while-waiting": ("channel_dont_close(msg->chn);", "(void)msg->chn;"),
+            "limit-of-present-body-ignored": ("body > MSCONNECTOR_RESPONSE_HOLD_LIMIT ||", "body > MSCONNECTOR_RESPONSE_HOLD_LIMIT + 1U ||"),
+            "limit-reached-too-early": ("body > MSCONNECTOR_RESPONSE_HOLD_LIMIT ||", "body >= MSCONNECTOR_RESPONSE_HOLD_LIMIT ||"),
+            "announced-length-ignored": ("htx->extra != HTX_UNKOWN_PAYLOAD_LENGTH &&", "htx->extra == HTX_UNKOWN_PAYLOAD_LENGTH &&"),
+            "streaming-type-held": ("return msconnector_response_hold_exempt_type(type.value.ptr,\n        type.value.len);", "return 0;"),
+            "incomplete-backend-response-accepted": ("return !(msg->flags & HTTP_MSGF_XFER_LEN) &&", "return"),
+            "backend-abort-reported-as-500": ("ctx->lifecycle.error.error_class =\n            MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT;", "(void)ctx;"),
+            "held-append-failure-ignored": ("filter, msg, body, htx->data - body) != 0) {", "filter, msg, body, htx->data - body) == 123) {"),
+            "headers-inspected-as-body": ("co_data(msg->chn) +\n        http_get_hdrs_size(htx)", "co_data(msg->chn)"),
+            "held-decision-only-reported": ("} else if (decision->disruptive) {\n        (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(", "} else if (0) {\n        (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed("),
+        })
+
+    def test_transport_abort_negative_controls(self):
+        self.assert_mutations_are_detected({
+            "hard-shutdown-omitted": ("conn_xprt_shutw_hard(connection);", "(void)connection;"),
+            "hard-replaced-with-clean": ("conn_xprt_shutw_hard(connection);", "conn_xprt_shutw(connection);"),
+            "hard-after-mux-clean": ("conn_xprt_shutw_hard(connection);", "sc_shutdown(s->scf); conn_xprt_shutw_hard(connection);"),
+            "h2-transport-closed": ('mux != NULL && strcmp(mux, "H1") == 0', 'mux != NULL && (strcmp(mux, "H1") == 0 || strcmp(mux, "H2") == 0)'),
+            "not-ready-transport-used": ("connection != NULL && conn_xprt_ready(connection) &&", "connection != NULL &&"),
+            "null-endpoint-dereferenced": ("if (s->scf != NULL && s->scf->sedesc != NULL)", "if (s->scf != NULL)"),
+            "reset-without-length-omitted": ("HA_ATOMIC_OR(&fdtab[fd].state, FD_LINGER_RISK);", "(void)fd;"),
+            "reset-with-announced-length": ("!(s->txn->rsp.flags & HTTP_MSGF_XFER_LEN)", "s->txn->status != 0"),
+            "quic-end-omitted": ("htx->flags |= HTX_FL_EOM;", "(void)htx;"),
+            "quic-end-on-other-transports": ('strcmp(conn_get_mux_name(connection), "QUIC") != 0 ||', ""),
+        })
+
+    def test_negative_controls_detect_actual_boundary_regressions(self):
+        self.assert_mutations_are_detected({
+            "queued-response-not-purged": ("channel_htx_erase(&s->res, htxbuf(&s->res.buf));", "(void)s->res;"),
+            "stream-not-aborted": ("stream_abort(s);", "(void)s;"),
+            "frontend-not-shutdown": ("sc_shutdown(s->scf);", "(void)s->scf;"),
+            "late-decision-returns-success": ("haproxy_modsecurity_htx_abort_response_stream(s);\n            unregister_data_filter(s, msg->chn, filter);\n            return -1;", "haproxy_modsecurity_htx_abort_response_stream(s);\n            unregister_data_filter(s, msg->chn, filter);\n            return 1;"),
+            "off-downgraded-to-safe": ("config->common_config.phase4_mode != MSCONNECTOR_PHASE4_MODE_SAFE;", "config->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT;"),
+            "safe-aborts": ("config->common_config.phase4_mode != MSCONNECTOR_PHASE4_MODE_SAFE;", "config->common_config.phase4_mode != MSCONNECTOR_PHASE4_MODE_UNSET;"),
+            "duplicate-host-action": ("if (ctx->lifecycle.host_failure_applied)", "if (0)"),
+            "terminal-request-success": ("if (ctx->lifecycle.fail_closed) {\n        return -1;", "if (0) {\n        return -1;"),
+            "ignored-commit": ("ctx->transaction, 1, 0) != 0", "ctx->transaction, 1, 0) == 123"),
+            "duplicate-response-reply": ("if (ctx->response.headers_committed) {", "if (0) {"),
+            "ignored-terminal-finish": ("if (haproxy_modsecurity_htx_finish_context(ctx) != 0)", "if (haproxy_modsecurity_htx_finish_context(ctx) == 123)"),
+            "truncated-request-admitted": ("event.body.bytes_inspected != ctx->request.payload_bytes_seen ||\n            event.body.bytes_seen != ctx->request.payload_bytes_seen", "event.body.bytes_seen == 123U"),
+        })
 
 
 # Parent default discovery uses the one admitted active-case inventory.

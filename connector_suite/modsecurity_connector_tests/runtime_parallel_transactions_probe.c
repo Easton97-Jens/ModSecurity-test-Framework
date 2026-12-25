@@ -1,9 +1,8 @@
 /* Compile the actual runtime into this translation unit to place a bounded
- * rendezvous at the native connection callback and inspect registry leases. */
+ * rendezvous at the native connection callback. */
 #include RUNTIME_SOURCE
 #include "connectors/profile_registry.h"
 #include "transaction_phase_test_support.h"
-#include "parent_features.h"
 #include <pthread.h>
 
 #define WORKERS 4U
@@ -160,48 +159,6 @@ static int concurrent_ids(void) {
     return 1;
 }
 
-#if PARENT_HAS_COMPANION
-static int claim_lease(void) {
-    msconnector_runtime_response_companion_registry registry;
-    msconnector_runtime_response_companion_session duplicate;
-    msconnector_runtime_transaction *tx = NULL;
-    msconnector_decision decision;
-    msconnector_error error;
-    char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
-    if (!begin("/lease", &tx, &decision, &error) || decision.disruptive ||
-        !msconnector_runtime_transaction_finish_request_body(tx, &decision, &error)) {
-        msconnector_runtime_transaction_destroy(&tx); return 0;
-    }
-    memset(handle, 'a', sizeof(handle) - 1U); handle[sizeof(handle) - 1U] = '\0';
-    msconnector_runtime_response_companion_registry_init(&registry);
-    msconnector_runtime_response_companion_entry *entry = &registry.entries[0];
-    entry->occupied = 1; entry->in_use = 1; entry->transport_claimed = 1;
-    entry->transaction = tx; entry->expires_at_ms = 1; entry->ttl_ms = 1000;
-    memcpy(entry->response_handle, handle, sizeof(handle));
-    int rejected = !msconnector_runtime_response_companion_claim_handle(
-        &registry, handle, &duplicate, &error);
-    int retained = entry->occupied && entry->in_use && entry->transport_claimed &&
-        entry->transaction == tx && !duplicate.active;
-    if (!retained) {
-        /* A broken runtime already destroyed the native transaction. */
-        return 0;
-    }
-    msconnector_response response = {.status=200,.http_version="HTTP/1.1"};
-    int usable = msconnector_runtime_transaction_process_response_headers(tx, &response, &decision, &error) &&
-        msconnector_runtime_transaction_finish_response_body(tx, &decision, &error) &&
-        msconnector_runtime_transaction_finish(tx, &error);
-    /* Ordinary expiry must still reclaim the same real transaction after its
-     * owner releases the lease. No retained pointer is dereferenced afterwards. */
-    entry->in_use = 0; entry->transport_claimed = 0;
-    int expired = msconnector_runtime_response_companion_expire(&registry, transaction_now_ms()) == 1U &&
-        !entry->occupied && entry->transaction == NULL;
-    return rejected && retained && usable && expired;
-}
-#else
-/* Only the response companion hands out leases. */
-static int claim_lease(void) { return 1; }
-#endif
-
 int main(int argc, char **argv) {
     char error[512];
     if (argc != 2) return 2;
@@ -215,10 +172,9 @@ int main(int argc, char **argv) {
     int independent = overlap();
     int controls = lifecycle("/allowed", 0, NULL) && lifecycle("/blocked", 1, NULL);
     int ids = concurrent_ids();
-    int lease = claim_lease();
     msconnector_runtime_destroy(&shared);
     printf("{\"independent_overlap\":%d,\"allow_block_lifecycle\":%d,"
-        "\"unique_ids\":%d,\"expired_duplicate_lease\":%d,\"concurrent_transactions\":%u}\n",
-        independent, controls, ids, lease, WORKERS * PER_WORKER);
-    return !(independent && controls && ids && lease);
+        "\"unique_ids\":%d,\"concurrent_transactions\":%u}\n",
+        independent, controls, ids, WORKERS * PER_WORKER);
+    return !(independent && controls && ids);
 }

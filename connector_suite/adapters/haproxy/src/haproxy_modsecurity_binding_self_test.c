@@ -191,7 +191,7 @@ struct body_wrapper_lifecycle_test_context {
 };
 
 static int prepare_terminal_body_case(struct body_wrapper_lifecycle_test_context *test,
-        const char *profile, int failure_kind)
+        int failure_kind)
 {
     int rc;
     if (failure_kind == 0) {
@@ -200,16 +200,6 @@ static int prepare_terminal_body_case(struct body_wrapper_lifecycle_test_context
     rc = test->request_phase->finish(*test->transaction, test->observed);
     if (rc != 0 || failure_kind < 3) {
         return rc;
-    }
-    if (strcmp(profile, "haproxy-spoe-spop") == 0) {
-        rc = haproxy_modsecurity_transaction_handoff_response_companion(*test->transaction);
-        if (rc != 0) {
-            return rc;
-        }
-        rc = haproxy_modsecurity_transaction_claim_response_companion(*test->transaction);
-        if (rc != 0) {
-            return rc;
-        }
     }
     if (failure_kind == 3) {
         return 0;
@@ -223,7 +213,7 @@ static int prepare_terminal_body_case(struct body_wrapper_lifecycle_test_context
 }
 
 static int run_terminal_body_case(struct body_wrapper_lifecycle_test_context *test,
-        const char *profile, int failure_kind)
+        int failure_kind)
 {
     const struct body_wrapper_lifecycle *phase = failure_kind < 3 ?
         test->request_phase : test->response_phase;
@@ -232,12 +222,12 @@ static int run_terminal_body_case(struct body_wrapper_lifecycle_test_context *te
     int rc;
 
     rc = haproxy_modsecurity_transaction_begin_request_with_profile(test->engine,
-        test->request, profile, test->observed, test->transaction);
+        test->request, "haproxy-htx", test->observed, test->transaction);
     if (expect_non_disruptive(rc, test->observed, 1, "negative request begin",
             test->decision) != 0 || *test->transaction == NULL) {
         return 1;
     }
-    rc = prepare_terminal_body_case(test, profile, failure_kind);
+    rc = prepare_terminal_body_case(test, failure_kind);
     if (rc != 0) {
         return lifecycle_failure(test->decision, "negative lifecycle preparation");
     }
@@ -278,29 +268,20 @@ static int run_terminal_body_case(struct body_wrapper_lifecycle_test_context *te
     return 0;
 }
 
-static int begin_body_lifecycle(struct body_wrapper_lifecycle_test_context *test,
-        const char *profile, const char *begin_label, const char *owner_label)
-{
-    int rc = haproxy_modsecurity_transaction_begin_request_with_profile(
-        test->engine, test->request, profile, test->observed, test->transaction);
-    if (expect_non_disruptive(rc, test->observed, 1, begin_label,
-            test->decision) != 0 || *test->transaction == NULL) {
-        return lifecycle_failure(test->decision, owner_label);
-    }
-    return 0;
-}
-
 static int run_direct_body_lifecycle(
         struct body_wrapper_lifecycle_test_context *test) {
     int rc;
     for (int kind = 0; kind < 7; ++kind) {
-        if (run_terminal_body_case(test, "haproxy-htx", kind) != 0) {
+        if (run_terminal_body_case(test, kind) != 0) {
             return 1;
         }
     }
-    if (begin_body_lifecycle(test, "haproxy-htx", "request begin",
-            "request begin transaction") != 0) {
-        return 1;
+    rc = haproxy_modsecurity_transaction_begin_request_with_profile(
+        test->engine, test->request, "haproxy-htx", test->observed,
+        test->transaction);
+    if (expect_non_disruptive(rc, test->observed, 1, "request begin",
+            test->decision) != 0 || *test->transaction == NULL) {
+        return lifecycle_failure(test->decision, "request begin transaction");
     }
     if (run_body_lifecycle(test->request_phase, *test->transaction,
             test->observed, test->decision) != 0) {
@@ -316,45 +297,6 @@ static int run_direct_body_lifecycle(
     }
     if (haproxy_modsecurity_transaction_finish(*test->transaction) != 0) {
         lifecycle_failure(test->decision, "direct transaction completion");
-        *test->transaction = 0;
-        return 1;
-    }
-    *test->transaction = 0;
-    return 0;
-}
-
-static int run_spop_body_lifecycle(
-        struct body_wrapper_lifecycle_test_context *test) {
-    int rc;
-    for (int kind = 0; kind < 7; ++kind) {
-        if (run_terminal_body_case(test, "haproxy-spoe-spop", kind) != 0) {
-            return 1;
-        }
-    }
-    if (begin_body_lifecycle(test, "haproxy-spoe-spop", "SPOP request begin",
-            "SPOP request transaction") != 0) {
-        return 1;
-    }
-    if (run_body_lifecycle(test->request_phase, *test->transaction,
-            test->observed, test->decision) != 0 ||
-        haproxy_modsecurity_transaction_handoff_response_companion(
-            *test->transaction) != 0 ||
-        haproxy_modsecurity_transaction_claim_response_companion(
-            *test->transaction) != 0) {
-        lifecycle_failure(test->decision, "SPOP response companion handoff/claim");
-        return 1;
-    }
-    rc = haproxy_modsecurity_transaction_process_response_headers(
-        *test->transaction, test->response, test->observed);
-    if (expect_non_disruptive(rc, test->observed, 3,
-            "SPOP companion response headers", test->decision) != 0 ||
-        run_body_lifecycle(test->response_phase, *test->transaction,
-            test->observed, test->decision) != 0) {
-        return 1;
-    }
-    if (haproxy_modsecurity_transaction_finish(*test->transaction) != 0) {
-        lifecycle_failure(test->decision,
-            "SPOP companion transaction completion");
         *test->transaction = 0;
         return 1;
     }
@@ -486,18 +428,6 @@ static int run_body_wrapper_lifecycle_self_test(
         }
     }
 
-    /* The SPOP profile deliberately cannot consume direct P3/P4 callbacks.
-     * Exercise the owner-preserving handoff/claim sequence here without
-     * pretending that this binding-only test is a HAProxy UDS bridge. */
-    {
-        struct body_wrapper_lifecycle_test_context test = {
-            engine, &transaction, &request, &response, &request_phase,
-            &response_phase, &observed, decision
-        };
-        if (run_spop_body_lifecycle(&test) != 0) {
-            goto cleanup;
-        }
-    }
     result = 0;
 
 cleanup:
@@ -514,7 +444,7 @@ int main(int argc, char **argv) {
 
     if (argc == 2 && strcmp(argv[1], "--describe") == 0) {
         printf("%s\n", haproxy_modsecurity_binding_scope());
-        printf("limitations: self-test only; live enforcement requires make smoke-haproxy; no RESPONSE_BODY verification\n");
+        printf("limitations: self-test only; live enforcement requires make runtime-smoke-haproxy-htx; no RESPONSE_BODY verification\n");
         return 0;
     }
     if (argc == 3 && strcmp(argv[1], "--self-test-crs") == 0) {

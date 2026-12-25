@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Contracts for HAProxy request/response validation before libmodsecurity sinks."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_index, read_runtime_source
 
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 ROOT = connector_root()
@@ -17,7 +15,6 @@ MAPPER = (source_path('connectors/haproxy/src/haproxy_modsecurity_mapper.c', roo
 BINDING = (source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)).read_text(
     encoding="utf-8"
 )
-SPOP_RUNTIME = read_runtime_source(ROOT)
 
 
 class HaproxyHeaderValidationContractTests(unittest.TestCase):
@@ -267,48 +264,6 @@ int main(void) {
         self.assertIn("request->server_ip, request->server_port", connection)
         self.assertNotIn('"127.0.0.1"', connection)
         self.assertNotIn("49152", connection)
-
-    def test_spop_rejects_oversized_endpoint_ports_before_int_conversion(self) -> None:
-        parse_start = SPOP_RUNTIME.index("static int parse_notify_uint_argument(")
-        parse_end = SPOP_RUNTIME.index(
-            "static int parse_notify_response_header_argument(", parse_start
-        )
-        parse_uint = SPOP_RUNTIME[parse_start:parse_end]
-        build_start = definition_index(SPOP_RUNTIME, "void build_modsecurity_request_from_notify(")
-        build_end = definition_index(SPOP_RUNTIME, "int process_production_notify(", build_start)
-        build_request = SPOP_RUNTIME[build_start:build_end]
-
-        self.assertIn("*arguments[index].value > 65535U", parse_uint)
-        self.assertIn('KEY_EQUALS_LITERAL(arg_name, arg_name_len, "client_port")', parse_uint)
-        self.assertIn('KEY_EQUALS_LITERAL(arg_name, arg_name_len, "server_port")', parse_uint)
-        self.assertIn("(int)request->client_port", build_request)
-        self.assertIn("(int)request->server_port", build_request)
-        self.assertIn(
-            "static int self_test_rejects_oversized_endpoint_port(void)", SPOP_RUNTIME
-        )
-        self.assertIn("append_typed_uint32(&payload, 65536U)", SPOP_RUNTIME)
-        self.assertIn("run_spop_protocol_self_tests()",
-            function_definition(SPOP_RUNTIME, "run_self_test"))
-        self.assertIn("self_test_rejects_oversized_endpoint_port() != 0",
-            function_definition(SPOP_RUNTIME, "run_spop_protocol_self_tests"))
-
-    def test_spop_requires_fin_before_payload_parsing(self) -> None:
-        parser_start = definition_index(SPOP_RUNTIME, "int recv_frame(")
-        parser_end = SPOP_RUNTIME.index(
-            "static int self_test_rejects_fin_unset_frame(", parser_start
-        )
-        parser = SPOP_RUNTIME[parser_start:parser_end]
-        self.assertIn("if ((frame->flags & SPOP_FIN_FLAG) == 0U)", parser)
-        self.assertLess(
-            parser.index("if ((frame->flags & SPOP_FIN_FLAG) == 0U)"),
-            parser.index("read_varint(data, len, &pos, &frame->stream_id)"),
-        )
-        self.assertIn("static int self_test_rejects_fin_unset_frame(void)", SPOP_RUNTIME)
-        self.assertIn("send_frame_with_flags(sockets[0], SPOP_FRM_NOTIFY, 0U", SPOP_RUNTIME)
-        self.assertIn("run_spop_protocol_self_tests()",
-            function_definition(SPOP_RUNTIME, "run_self_test"))
-        self.assertIn("self_test_rejects_fin_unset_frame() != 0",
-            function_definition(SPOP_RUNTIME, "run_spop_protocol_self_tests"))
 
     def test_response_mapper_failure_precedes_raw_response_header_loop(self) -> None:
         mapper_start = BINDING.index("static int map_response_for_transaction(")

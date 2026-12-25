@@ -244,7 +244,6 @@ RETIREMENT_PREAMBLE = r"""
 #include <string.h>
 #include "msconnector/native_result.h"
 #include "msconnector/transaction_contract.h"
-#include "parent_features.h"
 typedef int ngx_int_t;
 typedef struct { int unused; } ngx_pool_t;
 typedef struct ngx_http_modsecurity_conf_s ngx_http_modsecurity_conf_t;
@@ -299,13 +298,9 @@ int main(int argc, char **argv) {
     ngx_http_request_t request = {&connection, NULL};
     int retirement = 99, equal, audit_result, cleanup_result;
     if (argc != 2) return 2;
-    if (strcmp(argv[1], "companion") == 0) {
+    if (strcmp(argv[1], "request-only") == 0) {
         profile.direct_phase_mask = MSCONNECTOR_TRANSACTION_PHASE_MASK_P1 |
             MSCONNECTOR_TRANSACTION_PHASE_MASK_P2;
-#if PARENT_HAS_COMPANION
-        profile.companion_phase_mask = MSCONNECTOR_TRANSACTION_PHASE_MASK_P3 |
-            MSCONNECTOR_TRANSACTION_PHASE_MASK_P4;
-#endif
     }
     if (msconnector_transaction_contract_init(&ctx.contract, &profile,
         "retirement", "nginx", "nginx", MSCONNECTOR_TRANSACTION_MODE_SAFE, 1U) != 0) return 3;
@@ -390,8 +385,8 @@ class NativeSupersededScopeTests(unittest.TestCase):
         self.assertNotEqual(observed[5], 0)
         self.assertEqual(observed[6:8], (1, 1))
 
-    def test_active_committed_partial_companion_and_blocked_owners_cannot_be_superseded(self) -> None:
-        for scenario in ("active", "committed", "incomplete", "companion", "blocked"):
+    def test_active_committed_partial_request_only_and_blocked_owners_cannot_be_superseded(self) -> None:
+        for scenario in ("active", "committed", "incomplete", "request-only", "blocked"):
             with self.subTest(scenario=scenario):
                 observed = self.observe(scenario)
                 self.assertEqual(observed[:2], (-1, 1))

@@ -54,34 +54,31 @@ NATIVE_UNITS = (
     "connector_suite/modsecurity_connector_tests/nginx_p3_header_observer_fixture/ngx_http_p3_header_observer_fixture_module.c",
     "connector_suite/modsecurity_connector_tests/private_event_file_smoke.c",
     "connector_suite/modsecurity_connector_tests/request_body_telemetry_test.c",
-    "connector_suite/modsecurity_connector_tests/response_companion_client_test.c",
-    "connector_suite/modsecurity_connector_tests/response_companion_transport_test.c",
     "connector_suite/modsecurity_connector_tests/runtime_parallel_transactions_probe.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_cleanup_observation.c",
     "connector_suite/modsecurity_connector_tests/test_nginx_engine_call_budget.c",
     "connector_suite/modsecurity_connector_tests/test_resource_limits_hard_caps.c",
     "connector_suite/modsecurity_connector_tests/transaction_phase_contract_test.c",
-    "connector_suite/modsecurity_connector_tests/transaction_phase_runtime_companion_test.c",
+    "connector_suite/modsecurity_connector_tests/transaction_runtime_events_test.c",
     "src/v3-api-smoke/v3_api_smoke.c",
     "tests/runners/protocol_acceptance_client.c",
 )
 
-# Tracked historical sources stay snapshotted but are outside native capture.
-RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
-
 HOST_FUNCTIONS = (
-    "request_version",
     "observed_error_phase",
     "event_reason",
     "event_eos",
+    "phase4_mode_name",
     "prepare_event",
     "event_sink_failed",
     "write_optional_late_event",
     "is_optional_late_event",
     "record_event_failure",
+    "prepare_request_body_event",
     "write_event",
-    "companion_cancel_cause_from_error",
-    "companion_cancel_and_close",
+    "report_decision",
+    "enforces_late_decision",
+    "report_late_decision",
     "abort_context",
     "finish_context",
     "error_phase",
@@ -94,22 +91,22 @@ HOST_FUNCTIONS = (
     "fail_closed_postcommit",
     "fail_closed_request_phase",
     "apply_precommit_decision_or_fail_closed",
-    "companion_result_is_forwardable",
-    "companion_record_precommit_outcome",
-    "companion_record_terminal_outcome",
-    "companion_open_and_claim",
-    "companion_commit",
-    "process_companion_response_headers",
-    "send_companion_response_chunk",
-    "finish_companion_response",
+    "request_version",
+    "apply_held_decision",
+    "mark_quic_response_end",
+    "finish_response",
+    "response_streams",
+    "response_exceeds_hold",
+    "response_hold_state",
+    "decide_held_response",
+    "hold_response",
     "handle_response_headers",
+    "finish_request",
+    "filter_http_headers",
     "filter_request_payload",
     "filter_response_payload",
     "filter_http_payload",
-    "finish_request",
-    "finish_response",
     "filter_http_end",
-    "filter_http_headers",
 )
 
 
@@ -129,6 +126,8 @@ def materialize_host_includes(source: str, output: Path) -> dict[str, str]:
             "typedef int (*haproxy_modsecurity_htx_append_body_chunk)"
         )
     ]
+    hold_state = source.index("enum haproxy_modsecurity_htx_hold_state {")
+    structs += source[hold_state : source.index("};", hold_state) + 2]
     bodies = []
     for suffix in HOST_FUNCTIONS:
         body = definition(source, "haproxy_modsecurity_htx_" + suffix)
@@ -175,114 +174,37 @@ LIGHTTPD_NATIVE_HOLD_FUNCTIONS = (
     "mod_msconnector_set_location",
     "mod_msconnector_host_rejected_request_body",
 )
-LIGHTTPD_SIDECAR_FUNCTIONS = (
-    "sidecar_shutdown_owned_socket",
-    "sidecar_now_ms",
-    "sidecar_remaining",
-    "sidecar_wait",
-    "sidecar_send_all_observed",
-    "sidecar_send_all",
-    "sidecar_recv_some_with_flags",
-    "sidecar_recv_some",
-    "sidecar_recv_some_or_eof",
-    "sidecar_headers_release",
-    "sidecar_write_error",
-    "sidecar_record_failure_action",
-    "sidecar_failure_error_class",
-    "sidecar_exchange_state_init",
-    "sidecar_release_request_spool",
-    "sidecar_read_response_body",
-    "sidecar_phase4_action",
-    "sidecar_finish_strict_response",
-    "sidecar_exchange_response",
-    "sidecar_exchange_error",
-    "sidecar_exchange",
-)
-LIGHTTPD_SIDECAR_CHUNKED_PREFIX = "sidecar_chunked_"
 
 
-def lighttpd_parts(
-    native: str | None = None, sidecar: str | None = None
-) -> dict[str, str]:
+def lighttpd_parts(native: str) -> dict[str, str]:
     """Preserve the existing exact productive lighttpd test extraction."""
     root = Path(__file__).resolve().parents[3]
     helper = runpy.run_path(
         str(root / _C_SOURCE_CONTRACT_PATH)
     )
     definition, matching = helper["function_definition"], helper["matching_delimiter"]
-    result = {}
-    if native is not None:
-        names = LIGHTTPD_NATIVE_FUNCTIONS + tuple(
-            name
-            for name in LIGHTTPD_NATIVE_HOLD_FUNCTIONS
-            if re.search(r"\b" + name + r"\s*\(", native)
-        )
-        # Source order keeps every static helper ahead of its first caller.
-        definitions = sorted((definition(native, name) for name in names), key=native.index)
-        for name in (
-            "mod_msconnector_handle_uri_clean",
-            "mod_msconnector_handle_response_start",
-            "mod_msconnector_handle_request_reset",
-        ):
-            start = native.index("REQUEST_FUNC(" + name + ") {")
-            opening = native.index("{", start)
-            end = matching(native, opening, "{", "}")
-            definitions.append(native[start : end + 1])
-        result["native-lighttpd-definitions.inc"] = "\n".join(definitions)
-    if sidecar is not None:
-        types = sidecar[
-            sidecar.index("typedef struct sidecar_options") : sidecar.index(
-                "typedef struct sidecar_runtime_context"
-            )
-        ]
-        types += sidecar[
-            sidecar.index("typedef enum sidecar_failure_origin") : sidecar.index(
-                "static uint64_t sidecar_now_ms"
-            )
-        ]
-        types += sidecar[
-            sidecar.index("typedef struct sidecar_exchange_payload") : sidecar.index(
-                "static int sidecar_capture_request_endpoints"
-            )
-        ]
-        result["native-lighttpd-sidecar-types.inc"] = types
-        names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
-        # The immutable analysis fixture predates this additive refactor.
-        # Include the exact productive helper only where its definition exists;
-        # a call/prototype without its definition must still fail closed.
-        optional = "sidecar_receive_response_chunk"
-        try:
-            definition(sidecar, optional)
-        except AssertionError:
-            if re.search(r"\b" + optional + r"\s*\(", sidecar):
-                raise
-        else:
-            names.insert(names.index("sidecar_read_response_body"), optional)
-        # Chunked transfer coding helpers (B7) exist only in newer Products.
-        # They precede their callers in source order and are extracted the
-        # same way: every referenced helper must have its definition.
-        chunked = sorted(
-            set(re.findall(r"\b(" + LIGHTTPD_SIDECAR_CHUNKED_PREFIX + r"\w+)\s*\(", sidecar)),
-            key=lambda name: sidecar.index(definition(sidecar, name)),
-        )
-        anchor = optional if optional in names else "sidecar_read_response_body"
-        position = names.index(anchor)
-        names[position:position] = chunked
-        result["native-lighttpd-sidecar-definitions.inc"] = "\n".join(
-            definition(sidecar, name) for name in names
-        )
-    return result
+    names = LIGHTTPD_NATIVE_FUNCTIONS + tuple(
+        name
+        for name in LIGHTTPD_NATIVE_HOLD_FUNCTIONS
+        if re.search(r"\b" + name + r"\s*\(", native)
+    )
+    # Source order keeps every static helper ahead of its first caller.
+    definitions = sorted((definition(native, name) for name in names), key=native.index)
+    for name in (
+        "mod_msconnector_handle_uri_clean",
+        "mod_msconnector_handle_response_start",
+        "mod_msconnector_handle_request_reset",
+    ):
+        start = native.index("REQUEST_FUNC(" + name + ") {")
+        opening = native.index("{", start)
+        end = matching(native, opening, "{", "}")
+        definitions.append(native[start : end + 1])
+    return {"native-lighttpd-definitions.inc": "\n".join(definitions)}
 
 
 def write_lighttpd_includes(parts: dict[str, str], output: Path) -> dict[str, str]:
-    allowed = {
-        "native-lighttpd-definitions.inc",
-        "native-lighttpd-sidecar-types.inc",
-        "native-lighttpd-sidecar-definitions.inc",
-    }
     if (
-        not parts
-        or not set(parts) <= allowed
+        set(parts) != {"native-lighttpd-definitions.inc"}
         or any(parent.is_symlink() for parent in (output, *output.parents))
         or not output.is_dir()
     ):

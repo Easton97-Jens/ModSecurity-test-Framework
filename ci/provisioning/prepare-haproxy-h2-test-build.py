@@ -52,45 +52,15 @@ def observe_filter(source: str) -> str:
     free(ctx);
     filter->ctx = NULL;'''
     detach_observer = '''    haproxy_modsecurity_htx_abort_context(ctx);
-    ha_warning("modsecurity-htx-test: cleanup transaction_id=%s native_released=%d companion_closed=%d\\n",
-        ctx->lifecycle.transaction_id, ctx->transaction == NULL,
-        !ctx->companion.mode || ctx->companion.terminal_result);
-    ha_warning("modsecurity-htx-test: context_detached host_stream_id=%u handle_present=%d native_released=%d companion_closed=%d\\n",
-        s->uniq_id, ctx->response.handle_present, ctx->transaction == NULL,
-        !ctx->companion.mode || ctx->companion.terminal_result);
+    ha_warning("modsecurity-htx-test: cleanup transaction_id=%s native_released=%d\\n",
+        ctx->lifecycle.transaction_id, ctx->transaction == NULL);
+    ha_warning("modsecurity-htx-test: context_detached host_stream_id=%u native_released=%d\\n",
+        s->uniq_id, ctx->transaction == NULL);
     free(ctx);
     filter->ctx = NULL;'''
-    claim = '''    haproxy_modsecurity_htx_companion_result_reset(&result);
-    if (ok != 1) {
-        haproxy_modsecurity_htx_companion_cancel_and_close(ctx, &error);
-    }
-    return ok == 1;'''
-    claim_observer = '''    haproxy_modsecurity_htx_companion_result_reset(&result);
-    if (ok != 1) {
-        haproxy_modsecurity_htx_companion_cancel_and_close(ctx, &error);
-    } else {
-        unsigned char hash[SHA256_DIGEST_LENGTH];
-        char hex[SHA256_DIGEST_LENGTH * 2 + 1];
-        size_t index;
-        if (SHA256((const unsigned char *)ctx->response.handle,
-                strlen(ctx->response.handle), hash) == NULL) {
-            ha_warning("modsecurity-htx-test: claim observer hash failed\\n");
-        } else {
-            for (index = 0; index < SHA256_DIGEST_LENGTH; ++index) {
-                (void)snprintf(hex + index * 2, 3, "%02x", hash[index]);
-            }
-            ha_warning("modsecurity-htx-test: claim transaction_id=%s handle_sha256=%s\\n",
-                ctx->lifecycle.transaction_id, hex);
-        }
-    }
-    return ok == 1;'''
-    claim_start = source.index("static int haproxy_modsecurity_htx_companion_open_and_claim(")
-    claim_end = source.index("\nstatic int haproxy_modsecurity_htx_companion_commit(", claim_start)
-    claim_function = source[claim_start:claim_end]
-    if source.count(admission) != 1 or source.count(detach) != 1 or claim_function.count(claim) != 1:
+    if source.count(admission) != 1 or source.count(detach) != 1:
         raise ValueError("native observer anchors changed; manual review required")
-    return ("#include <openssl/sha.h>\n" + source.replace(claim_function, claim_function.replace(claim, claim_observer))
-            .replace(admission, admission_observer).replace(detach, detach_observer))
+    return source.replace(admission, admission_observer).replace(detach, detach_observer)
 
 
 def verify_source_member(bundle, member, source: Path, relative: Path) -> str:

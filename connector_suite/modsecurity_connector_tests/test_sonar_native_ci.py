@@ -22,7 +22,7 @@ from unittest.mock import patch
 ROOT = connector_root()
 CI = load_source(source_path('ci/checks/analysis/prepare-sonar-native-ci.py', root=ROOT))
 REVISION = "a" * 40
-TARGET = "traefik-engine-service"
+TARGET = "apache-native-module"
 CONTRACT = {"commit": "b" * 40, "source_url": "https://github.com/owasp-modsecurity/ModSecurity.git",
             "release_tag": "v3.0.17", "version": "3.0.17", "framework_sha": "c" * 40}
 
@@ -212,8 +212,7 @@ class SonarNativeCiTests(unittest.TestCase):
         targets = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                        and any(isinstance(name, ast.Name) and name.id == "TARGETS" for name in node.targets))
         self.assertEqual(set(CI.TARGETS), {ast.literal_eval(key) for key in targets.keys})
-        self.assertEqual(CI.TARGETS[:2], ("traefik-engine-service", "haproxy-spoa-runtime"))
-        self.assertEqual(len({CI.PROJECT_PREFIX + target.replace("-", "_") for target in CI.TARGETS}), 12)
+        self.assertEqual(len({CI.PROJECT_PREFIX + target.replace("-", "_") for target in CI.TARGETS}), 5)
 
     def test_settings_preserve_parent_headers_and_full_security_depth(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, GITHUB_EVENT_NAME="push"):
@@ -229,7 +228,7 @@ class SonarNativeCiTests(unittest.TestCase):
             self.assertEqual(values["sonar.coverage.exclusions"], "**")
             self.assertNotIn("sonar.projectBaseDir", values)
             self.assertNotIn("sonar.exclusions", values)
-            self.assertEqual(values["sonar.projectKey"], CI.PROJECT_PREFIX + "traefik_engine_service")
+            self.assertEqual(values["sonar.projectKey"], CI.PROJECT_PREFIX + "apache_native_module")
 
     def test_settings_reject_missing_parent_header(self):
         manifest = scope_manifest()

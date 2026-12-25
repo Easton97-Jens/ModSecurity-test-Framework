@@ -3,7 +3,7 @@
 **Language:** English | [Deutsch](protocol-acceptance-preparation.de.md)
 
 These opt-in preparation adapters cover native NGINX H2/H3/h2c and separate
-Apache and HAProxy HTX/SPOP H2 paths without changing
+Apache and HAProxy HTX H2 paths without changing
 the 100-case standard selection. Comprehensive
 acceptance remains **NOT_RUN**. This document does not declare
 `READY_FOR_FULL_ACCEPTANCE` or promote a connector capability.
@@ -138,13 +138,11 @@ limit rejection and a rule deny retain distinct causes.
 | --- | --- | --- |
 | `apache_h2_` | Apache native module | `connector_suite/adapters/apache/harness/apache_h2_acceptance.py` |
 | `haproxy_htx_h2_` | Local native HTX filter | `connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py` |
-| `haproxy_spop_htx_h2_` | SPOP request phases plus native HTX response companion | `connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py` |
 
-The HAProxy build helpers
-`ci/provisioning/prepare-haproxy-h2-test-build.py` and
-`ci/provisioning/prepare-haproxy-spop-h2-test-build.py` build logging-only native
-observers from verified source copies. Production source bytes remain unchanged.
-Their manifests retain historical build identities, exact transformation and
+The HAProxy build helper
+`ci/provisioning/prepare-haproxy-h2-test-build.py` builds a logging-only native
+observer from a verified source copy. Production source bytes remain unchanged.
+Its manifest retains the historical build identity, exact transformation and
 source/archive/library/binary hashes; reused outputs need fresh source admission.
 
 A verified TLS 1.3/ALPN-h2 raw-frame client holds peer stream 1 while target
@@ -155,12 +153,7 @@ Native access, Common rule/phase decisions and profile-specific transaction
 cleanup remain separate observations. A target must finish cleanup while the
 TLS connection is open and the peer is still held; host shutdown cannot supply
 that proof. Apache's test module observes actual mod_security request-context
-release from an APR pool cleanup. HTX observes its actual detach; SPOP additionally
-joins native handoff/claim/close using a SHA-256 handle witness without exporting
-the raw response handle. Early SPOP P1/P2 denies require zero phantom claims.
-The SPOP fixture sends explicit `Content-Length: 0` for empty H2 requests because
-its current NOTIFY ABI does not carry H2 END_STREAM; this is a visible product
-boundary, not proof of every possible H2 request-body framing.
+release from an APR pool cleanup. HTX observes its actual detach.
 
 Each case checks Allow/Block, applicable request/response phase and exact rule,
 client-visible target outcome, active peer isolation, successful follow-up,

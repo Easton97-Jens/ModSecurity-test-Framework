@@ -458,11 +458,7 @@ def snapshot_capture_inputs(capture: argparse.Namespace) -> None:
     capture.units = {
         capture.root / name for name in capture.recipes["NATIVE_UNITS"]
     }
-    retired = {
-        capture.root / name for name in capture.recipes["RETIRED_NATIVE_UNITS"]
-    }
-    capture.retired_units = inventory & retired
-    if capture.units & retired or inventory != capture.units | capture.retired_units:
+    if inventory != capture.units:
         raise ValueError(
             "native source inventory differs from the closed reviewed recipes"
         )
@@ -639,7 +635,7 @@ def compile_unit(
 def verify_capture(capture: argparse.Namespace, records: list[dict]) -> None:
     validated_records(capture.root, capture.units, records)
     if (
-        native_inventory(capture.root) != capture.units | capture.retired_units
+        native_inventory(capture.root) != capture.units
         or git(capture.root, "rev-parse", "HEAD") != capture.framework_revision
     ):
         raise ValueError(

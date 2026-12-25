@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Capture one product target through a verified native producer seam.
 
-Original-source builds and the bounded lighttpd split producer have separate
-contracts. No functional tests or scanner run.
+Every producer has its own contract. No functional tests or scanner run.
 Each selected binary/module owns its database; broad Parent analysis is separate.
 """
 from modsecurity_test_framework.connector_context import source_path, load_tool
@@ -51,17 +50,6 @@ TARGETS = {
         "script": "connectors/nginx/config",
         "nginx": True,
     },
-    "lighttpd-stock-sidecar": {
-        "script": "connectors/lighttpd/build/build_stock_sidecar.sh",
-        "producer_sha256": "6a298c54388fe81291e0dfd593bd05a0c1ca2c693f03c4dc6d37181c812d513d",
-        "artifact": "lighttpd-stock-sidecar/lighttpd-stock-sidecar",
-        "split": True,
-    },
-    "haproxy-spoa-runtime": {
-        "script": "connectors/haproxy/Makefile",
-        "artifact": "haproxy-spoa-runtime/haproxy-modsecurity-spoa",
-        "make_target": "build-spoa-runtime",
-    },
 }
 
 
@@ -70,47 +58,6 @@ def runtime_source_names(checkout):
     helper = runpy.run_path(str(Path(__file__).resolve().parents[3]
         / "lib" / "common_runtime_source.py"))
     return helper["runtime_source_names"](checkout)
-
-
-def spop_runtime_sources(text):
-    """Return the SPOP runtime sources named by the HAProxy Makefile.
-
-    The runtime is one file or, with SPOP_RUNTIME_SOURCES, the main file and
-    its separately compiled modules.
-    """
-    runtime = re.findall(r"^SPOP_RUNTIME_SOURCES := (.+)$", text, re.MULTILINE)
-    if not runtime:
-        return ["src/haproxy_spop_diagnostic_runtime.c"]
-    names = runtime[0].split()
-    if len(runtime) > 1 or not names or not all(
-            re.fullmatch(r"src/haproxy_spop_[a-z0-9_]+\.c", name) for name in names):
-        raise ValueError("native HAProxy SPOP runtime source contract changed")
-    return names
-
-
-def haproxy_sources(checkout):
-    """Read the native recipe's explicit source lists without evaluating Make."""
-    text = (checkout / "connectors/haproxy/Makefile").read_text()
-    result = ["connectors/haproxy/src/haproxy_modsecurity_binding.c",
-              *("connectors/haproxy/" + name for name in spop_runtime_sources(text)),
-              "connectors/haproxy/src/haproxy_modsecurity_mapper.c"]
-    replacements = {"$(COMMON_SRC)": COMMON_SOURCE_DIRECTORY, "$(REPO_ROOT)/": "",
-                    "$(PROFILE_REGISTRY_SOURCE)": PROFILE_REGISTRY_SOURCE}
-    for variable in ("COMMON_SDK_SRCS", "RESPONSE_COMPANION_SRCS"):
-        matches = re.findall(r"^" + variable + r" := (.+)$", text, re.MULTILINE)
-        if len(matches) != 1:
-            raise ValueError("native HAProxy source contract changed")
-        for name in matches[0].split():
-            for token, replacement in replacements.items():
-                name = name.replace(token, replacement)
-            if "$" in name:
-                raise ValueError("unsupported dynamic HAProxy source contract")
-            if name.startswith("src/"):
-                name = "connectors/haproxy/" + name
-            result.append(name)
-    if len(result) != len(set(result)):
-        raise ValueError("duplicate HAProxy target source")
-    return result
 
 
 def digest(path):
@@ -281,13 +228,6 @@ def build_haproxy_htx(checkout, root, environment, archive, log):
     pairs += [(worktree / "src/msconnector_profile_registry.c", checkout / PROFILE_REGISTRY_SOURCE),
               (worktree / "src/connectors/profile_registry.h", checkout / PROFILE_REGISTRY_HEADER),
               (worktree / "src/header_validation_internal.h", checkout / "common/src/header_validation_internal.h")]
-    # The producer staged the response companion until the Connector removed it.
-    if "response_companion_client.c" in text:
-        pairs.append((worktree / "src/msconnector_response_companion_client.c",
-                      checkout / "common/runtime/response_companion_client.c"))
-        for name in ("response_companion_client.h", "response_companion_protocol.h",
-                     "response_companion_transport.h", "msconnector_runtime.h"):
-            pairs.append((worktree / "src" / name, checkout / "common/runtime" / name))
     for path in (checkout / "common/include/msconnector").rglob("*"):
         if path.is_file():
             pairs.append((worktree / "include/msconnector" / path.relative_to(checkout / "common/include/msconnector"), path))
@@ -461,45 +401,6 @@ def build_lighttpd_patched(checkout, root, environment, archive, log):
     return sources, root / "build/lighttpd-connector/modules/mod_msconnector.so", context
 
 
-def build_lighttpd_split(checkout, root, sdk, environment, log):
-    """Explicit mirrored native command: fail closed on any producer change.
-
-    The native producer combines compilation and linking. This adapter executes
-    original sources separately with identical flags, then compares its product
-    bytes with a real canonical native-script build. Neither resulting
-    sidecar executable is executed by this compilation-only comparison.
-    """
-    # Match the canonical shell glob's lexical translation-unit link order.
-    sources = ["connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-               *sorted(runtime_source_names(checkout)), PROFILE_REGISTRY_SOURCE]
-    sources += sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
-    flags = ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
-             "-DMSCONNECTOR_STOCK_SIDECAR_MAIN"]
-    for directory in (checkout, checkout / COMMON_INCLUDE_DIRECTORY, checkout / "common/runtime",
-                      checkout / "connectors/lighttpd/stock_sidecar", sdk / "include"):
-        flags += ["-I", str(directory)]
-    output = root / "build/lighttpd-stock-sidecar"
-    output.mkdir(parents=True)
-    objects = []
-    for index, source in enumerate(sources):
-        obj = output / f"{index}.o"
-        command = [environment["CC"], *flags, "-c", str(checkout / source), "-o", str(obj)]
-        subprocess.run(command, cwd=checkout, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
-        objects.append(str(obj))
-    command = [environment["CC"], *flags, *objects, "-L", str(sdk / "lib"),
-               "-Wl,-rpath," + str(sdk / "lib"), "-lmodsecurity", "-lcrypto", "-lyajl",
-               "-o", str(output / "lighttpd-stock-sidecar")]
-    subprocess.run(command, cwd=checkout, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
-    baseline_environment = dict(environment, BUILD_ROOT=str(root / "canonical-build"), MSCONNECTOR_C_STD="c17")
-    baseline_environment.pop("LIGHTTPD_STOCK_SIDECAR_OUT_DIR", None)
-    subprocess.run(["sh", str(checkout / TARGETS["lighttpd-stock-sidecar"]["script"])],
-                   cwd=checkout, env=baseline_environment, stdout=log, stderr=subprocess.STDOUT, check=True)
-    canonical = root / "canonical-build/lighttpd-stock-sidecar/lighttpd-stock-sidecar"
-    if digest(canonical) != digest(output / "lighttpd-stock-sidecar"):
-        raise ValueError("split lighttpd artifact differs from canonical native producer; parity unverified")
-    return sources, digest(canonical)
-
-
 def build_targeted_evaluator(checkout, root, sdk, environment, cxx, log):
     """Mirror the SHA-bound C++17 producer with durable selected-SDK context.
 
@@ -600,30 +501,9 @@ def native_build_environment(checkout, root, sdk, captures, shims):
     return environment
 
 
-        # The native producer also builds the independent Go response observer.
-        # Its native subprocesses cannot enter the ext_authz selected graph.
-
-
-def native_target_command(checkout, spec):
-    """Prepare the selected native command before opening its build log."""
-    command, sources = None, None
-    if "make_target" in spec:
-        command = ["make", "-C", str(checkout / "connectors/haproxy"),
-                   "REPO_ROOT=" + str(checkout), "CFLAGS=-std=c17 -Wall -Wextra -Werror",
-                   spec["make_target"]]
-        sources = haproxy_sources(checkout)
-    elif not any(spec.get(name) for name in ("split", "nginx", "lighttpd_patched", "haproxy_htx", "apache", "evaluator")):
-        command = ["sh", str(checkout / spec["script"]), "build"]
-        sources = sorted(str(path.relative_to(checkout))
-                         for pattern in (COMMON_SOURCE_PATTERN, "common/runtime/*.c")
-                         for path in checkout.glob(pattern)) + spec["sources"]
-    return command, sources
-
-
-def execute_native_target(checkout, root, sdk, spec, environment, cxx, host_archive, command, sources, log):
+def execute_native_target(checkout, root, sdk, spec, environment, cxx, host_archive, log):
     """Run the selected producer and return its target-specific receipt data."""
     details = {}
-    artifact = None
     if spec.get("evaluator"):
         sources, artifact, details["evaluator_receipt"] = build_targeted_evaluator(
             checkout, root, sdk, environment, cxx, log)
@@ -638,11 +518,8 @@ def execute_native_target(checkout, root, sdk, spec, environment, cxx, host_arch
             checkout, root, environment, host_archive, log)
     elif spec.get("apache"):
         sources, artifact, details["installed_context"] = build_apache(checkout, root, sdk, environment, log)
-    elif spec.get("split"):
-        sources, details["canonical_hash"] = build_lighttpd_split(checkout, root, sdk, environment, log)
     else:
-        subprocess.run(command, cwd=checkout,
-                       env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
+        raise ValueError("native target has no producer")
     return sources, artifact, details
 
 
@@ -650,9 +527,6 @@ def add_native_target_context(contract, spec, details):
     """Attach native receipt data in the established contract field order."""
     if spec.get("evaluator"):
         contract["producer"].update(details["evaluator_receipt"])
-    if spec.get("split"):
-        contract["producer"]["canonical_artifact_sha256"] = details["canonical_hash"]
-        contract["producer"]["split_command_mirror"] = True
     if spec.get("nginx") or spec.get("haproxy_htx"):
         contract["external_sources"] = details["external_sources"]
         contract["external_context"] = details["external_context"]
@@ -688,12 +562,9 @@ def build(checkout, root, sdk, target, cc, cxx, host_archive=None,
         shim.chmod(0o700)
         shims[name] = str(shim)
     environment = native_build_environment(checkout, root, sdk, captures, shims)
-    command, sources = native_target_command(checkout, spec)
     with (root / "build.log").open("x") as log:
         sources, artifact, details = execute_native_target(
-            checkout, root, sdk, spec, environment, cxx, host_archive, command, sources, log)
-    if not any(spec.get(name) for name in ("nginx", "lighttpd_patched", "haproxy_htx", "apache", "evaluator")):
-        artifact = root / "build" / spec["artifact"]
+            checkout, root, sdk, spec, environment, cxx, host_archive, log)
     if not artifact.is_file():
         raise ValueError("native script did not produce its declared target artifact")
     revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()

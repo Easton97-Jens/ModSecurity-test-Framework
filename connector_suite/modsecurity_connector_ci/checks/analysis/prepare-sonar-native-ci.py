@@ -37,7 +37,7 @@ ROOT = connector_root()
 
 verify_trusted_directory = load_tool('ci/checks/analysis/sonar-native-security/source_mapping.py').verify_trusted_directory
 
-TARGETS = ("haproxy-spoa-runtime", "apache-native-module", "haproxy-htx", "lighttpd-patched-module", "nginx-dynamic-module", "lighttpd-stock-sidecar", "common-targeted-evaluator")
+TARGETS = ("apache-native-module", "haproxy-htx", "lighttpd-patched-module", "nginx-dynamic-module", "common-targeted-evaluator")
 NATIVE_STORAGE_ROOT = storage_root()
 PROJECT_PREFIX = "Easton97-Jens_ModSecurity-conector_native_"
 PROJECT_BASE_DIR = "sonar.projectBaseDir"

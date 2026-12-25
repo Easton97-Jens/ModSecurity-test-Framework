@@ -18,56 +18,6 @@ def with_called_helpers(source, functions, *names):
 
 
 class PatchedAPIResults(unittest.TestCase):
-    def test_stock_strict_abort_requires_successful_shutdown(self):
-        source = (source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)).read_text()
-        start = source.index("if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION)", source.index("static int sidecar_exchange_response"))
-        opening = source.index("{", start)
-        branch = source[start:matching_delimiter(source, opening, "{", "}") + 1]
-        helper = "\n".join(function_definition(source, name) for name in ("sidecar_shutdown_owned_socket", "sidecar_record_decision_delivery_failure", "sidecar_finish_strict_response"))
-        harness = r'''
-#include <assert.h>
-#include <sys/socket.h>
-#include "common/runtime/msconnector_runtime.h"
-#include "msconnector/late_intervention.h"
-typedef struct {int attempted,succeeded;} sidecar_owned_socket_stop;
-typedef struct {sidecar_owned_socket_stop client_stop;int client,handled;msconnector_runtime_transaction *transaction;msconnector_decision decision;msconnector_error error;} state_t;
-typedef state_t sidecar_exchange_state;
-static int shutdown_result,actions,failures;
-int shutdown(int fd,int how) {(void)fd;assert(how==SHUT_RDWR);return shutdown_result;}
-int msconnector_runtime_transaction_record_host_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_decision_action a,int h,const char *s,int b,msconnector_error *e) {(void)t;(void)d;(void)h;(void)s;(void)e;assert(a==MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION);assert(b==1);++actions;return 1;}
-int msconnector_runtime_transaction_fail(msconnector_runtime_transaction *t,msconnector_transaction_error_class c,msconnector_error *e) {(void)t;(void)e;assert(c==MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);++failures;return 1;}
-__HELPER__
-int msconnector_runtime_transaction_record_failure_host_action(msconnector_runtime_transaction *t,int h,int b,msconnector_error *e) {(void)t;(void)h;(void)b;(void)e;++actions;return 1;}
-int msconnector_runtime_transaction_finish(msconnector_runtime_transaction *t,msconnector_error *e) {(void)t;(void)e;return 1;}
-static int exercise(state_t *state,msconnector_late_intervention_action action) {__BRANCH__;return 1;}
-int main(void) {state_t state={.transaction=(void*)1};assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION)==0);assert(actions==1);assert(failures==0);shutdown_result=-1;state.client_stop=(sidecar_owned_socket_stop){0};assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION)==0);assert(actions==1);assert(failures==1);return 0;}
-'''.replace("__BRANCH__", branch).replace("__HELPER__", helper)
-        self.compile_and_run(harness)
-
-    def test_stock_failed_delivery_does_not_fabricate_abort(self):
-        source = (source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)).read_text()
-        functions = "\n".join(function_definition(source, name) for name in (
-            "sidecar_shutdown_owned_socket", "sidecar_record_decision_delivery_failure", "sidecar_record_failure_action"))
-        harness = r'''
-#include <assert.h>
-#include "common/runtime/msconnector_runtime.h"
-#include <sys/socket.h>
-typedef struct {int attempted,succeeded;} sidecar_owned_socket_stop;
-static int actions,failures,shutdown_result=-1;
-int shutdown(int fd,int how) {(void)fd;assert(how==SHUT_RDWR);return shutdown_result;}
-int msconnector_runtime_transaction_record_host_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_decision_action a,int h,const char *s,int b,msconnector_error *e) {(void)t;(void)d;(void)a;(void)h;(void)s;(void)b;(void)e;++actions;return 1;}
-int msconnector_runtime_transaction_record_failure_host_action(msconnector_runtime_transaction *t,int h,int b,msconnector_error *e) {(void)t;(void)e;assert(h==500);assert(b==0);++actions;return 1;}
-int msconnector_runtime_transaction_fail(msconnector_runtime_transaction *t,msconnector_transaction_error_class c,msconnector_error *e) {(void)t;(void)e;assert(c==MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);++failures;return 1;}
-__FUNCTIONS__
-int main(void) {
- msconnector_runtime_transaction *t=(void*)1;msconnector_error e={0};msconnector_decision d={0};sidecar_owned_socket_stop stop={0};
- sidecar_record_failure_action(7,&stop,t,500,0,&e);assert(actions==0);
- sidecar_record_decision_delivery_failure(7,&stop,t,&d,&e);assert(actions==0);assert(failures==1);
- sidecar_record_failure_action(7,&stop,t,500,1,&e);assert(actions==1);return 0;
-}
-'''.replace("__FUNCTIONS__", functions)
-        self.compile_and_run(harness)
-
     def test_stock_native_failed_begin_is_not_reopened_by_uri_reentry(self):
         source = (source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)).read_text()
         start = source.index("REQUEST_FUNC(mod_msconnector_handle_uri_clean) {")
@@ -115,50 +65,6 @@ int main(void) {
  handler_ctx_destroy((handler_ctx**)&r.plugin_ctx[0]);handler_ctx_destroy((handler_ctx**)&r.plugin_ctx[0]);assert(cleanups==1);return 0;
 }
 '''.replace("__BODY__", body).replace("__HELPERS__", helpers)
-        self.compile_and_run(harness)
-
-    def test_stock_safe_outcome_return_is_propagated(self):
-        source = (source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)).read_text()
-        start = source.index("if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)", source.index("static int sidecar_exchange_response"))
-        branch = source[start:source.index("\n    }\n    return 1;", start)]
-        harness = r'''
-#include <assert.h>
-#include "common/runtime/msconnector_runtime.h"
-#include "msconnector/late_intervention.h"
-typedef struct {msconnector_runtime_transaction *transaction;msconnector_decision decision;msconnector_error error;struct {struct {int status_code;} response_headers;} payload;} state_t;
-static int result=1,calls;
-int msconnector_runtime_transaction_record_host_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_decision_action a,int h,const char *s,int b,msconnector_error *e) {(void)t;(void)d;(void)a;(void)h;(void)s;(void)b;(void)e;++calls;return result;}
-static void sidecar_record_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_error *e) {(void)t;(void)d;(void)e;}
-static int exercise(state_t *state,msconnector_late_intervention_action action) {__BRANCH__;return 1;}
-int main(void) {state_t state={0};assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)==1);result=0;assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)==0);assert(calls==2);return 0;}
-'''
-        self.compile_and_run(harness.replace("__BRANCH__", branch))
-        mutation = branch.replace("&state->error) != 1) return 0;", "&state->error) == 123) return 0;")
-        self.assertNotEqual(mutation, branch)
-        self.compile_and_run(harness.replace("__BRANCH__", mutation), should_fail=True)
-
-    def test_stock_declared_length_checks_representation_without_body_policy(self):
-        source = (source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)).read_text()
-        self.assertNotIn("phase4_effective_body_limit", source)
-        self.assertNotIn("phase4_budget.h", source)
-        self.assertNotIn("request_body_limit", source)
-        parser = function_definition(source, "sidecar_decimal")
-        harness = r'''
-#include <assert.h>
-#include <errno.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-__PARSER__
-int main(void) {
- char largest[32];size_t value=0;
- assert(snprintf(largest,sizeof(largest),"%zu",SIZE_MAX)>0);
- assert(sidecar_decimal(largest,&value));assert(value==SIZE_MAX);
- assert(!sidecar_decimal("18446744073709551616",&value));
- assert(!sidecar_decimal("42trailing",&value));
- return 0;
-}
-'''.replace("__PARSER__", parser)
         self.compile_and_run(harness)
 
     def compile_and_run(self, harness, should_fail=False):

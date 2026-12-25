@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
-from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import os
 import json
@@ -271,21 +270,6 @@ class HAProxyModSecurityResolverTests(unittest.TestCase):
 
         self.assertEqual(blocked_causes, expected_causes)
         self.assertEqual(emitted_causes, expected_causes)
-
-    def test_spoa_common_sources_receive_the_resolved_modsecurity_include_dir(self) -> None:
-        makefile = (source_path('connectors/haproxy/Makefile', root=ROOT)).read_text(encoding="utf-8")
-        runtime = read_common_runtime(root=ROOT)
-        spoa_rule = makefile[
-            makefile.index("$(SPOA_RUNTIME_BIN):") : makefile.index("$(MODSECURITY_BINDING_BIN):")
-        ]
-
-        self.assertIn("$(RESPONSE_COMPANION_SRCS)", spoa_rule)
-        self.assertIn('#include "modsecurity/modsecurity.h"', runtime)
-        self.assertIn(
-            '$(CC) $(CPPFLAGS) $(COMMON_CPPFLAGS) $(CFLAGS) -I"$$MODSECURITY_INCLUDE_DIR" '
-            '-I"$(REPO_ROOT)/common/runtime" -Isrc -c "$$src" -o "$$obj"',
-            spoa_rule,
-        )
 
     def test_version_contract_accepts_the_repository_contract(self) -> None:
         contract = CONTRACT_MODULE.load_contract(CONTRACT)

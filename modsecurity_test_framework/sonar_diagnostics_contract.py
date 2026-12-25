@@ -7,12 +7,11 @@ import re
 
 REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 ACTION_PATH = ".github/actions/sonar-private"
-COMMIT = "4113b27fe30121cd7adf7c14d560cddb5e5ed3b1"
+COMMIT = "7bf0b2b47e077ea47459ce87828508c637b1269e"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
-# Transition: the Parent keeps calling the previous reviewed revision until its
-# own pin moves. Both revisions carry the same frozen action.yml and main.cjs.
-# MAIN_SHA256 names the main.cjs of this checkout: it is ahead of COMMIT while a
-# new Connector fixture is prepared, and the workflow pin follows in its own PR.
+# The Parent calls its own earlier reviewed revision until its pin moves. The
+# two main.cjs files differ only in the Connector fixture of the Framework mode.
+# MAIN_SHA256 names the main.cjs of this checkout.
 PREVIOUS_COMMIT = "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
 PARENT_REFERENCES = (REFERENCE, f"{REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}")
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"

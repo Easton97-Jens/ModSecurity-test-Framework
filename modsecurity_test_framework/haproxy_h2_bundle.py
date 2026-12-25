@@ -38,7 +38,7 @@ def phase4_mode(case):
     return "safe"
 
 
-def rendered_rules(framework, case, *, companion=False):
+def rendered_rules(framework, case):
     require(case in CASES, "unknown H2 rules case")
     rules = (framework / "tests/rules/protocol-acceptance.conf").read_text()
     if case in LIMIT_CASES:
@@ -49,24 +49,20 @@ def rendered_rules(framework, case, *, companion=False):
         limit = 64 if case == "limit_high_control" else 32
         rules += f"\nSecResponseBodyLimit {limit}\nSecResponseBodyLimitAction Reject\n"
     rules += '\nSecRule RESPONSE_BODY "@contains acceptance-prefix-" "id:1100302,phase:4,pass,log,t:none"\n'
-    if companion:
-        rules += '\nSecRule REQUEST_HEADERS:X-Modsec-Smoke "@streq block" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-    elif case == "phase1":
+    if case == "phase1":
         rules += '\nSecRule REQUEST_URI "@endsWith /target" "id:1100001,phase:1,deny,status:403,log,t:none"\n'
-    if companion or case == "phase2":
+    if case == "phase2":
         rules += '\nSecRule REQUEST_BODY "@contains no-crs-request-body-marker" "id:1100101,phase:2,deny,status:403,log,t:none"\n'
     return rules
 
 PROFILES = {
     "haproxy_htx_h2": "native-htx-filter",
-    "haproxy_spop_htx_h2": "spoe-spop-response-companion",
 }
 COMMON_LEAVES = frozenset(("wire.json", "access.log", "native.log", UPSTREAM_EVIDENCE, "roles.json", "cleanup.json", "haproxy.cfg", "rules.conf", "preflight/status.json"))
 LEAVES = {
     "haproxy_htx_h2": COMMON_LEAVES | {"configtest.stdout", "configtest.stderr"},
-    "haproxy_spop_htx_h2": COMMON_LEAVES | {"agent.log", "decision.jsonl", "spoe.cfg", "agent.conf", "config-check.log"},
 }
-SOURCE_PATHS = frozenset(("modsecurity_test_framework/haproxy_h2_bundle.py", "tests/schemas/haproxy-h2-bundle.schema.json", "ci/provisioning/prepare-haproxy-h2-test-build.py", "ci/provisioning/prepare-haproxy-spop-h2-test-build.py", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py", "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-valid-rules.py", "tests/runners/native_h2_probe.py", "tests/rules/protocol-acceptance.conf"))
+SOURCE_PATHS = frozenset(("modsecurity_test_framework/haproxy_h2_bundle.py", "tests/schemas/haproxy-h2-bundle.schema.json", "ci/provisioning/prepare-haproxy-h2-test-build.py", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-protocol-acceptance.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-valid-rules.py", "tests/runners/native_h2_probe.py", "tests/rules/protocol-acceptance.conf"))
 IDENTITY_KEYS = frozenset(("parent_sha", "framework_sha", "mrts_sha", "parent_framework_gitlink"))
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -130,28 +126,23 @@ def validate_run_id(run_id):
     return run_id
 
 
-def validate_runtime_cleanup(cleanup, *, companion=False):
+def validate_runtime_cleanup(cleanup):
     """Require the original cleanup facts, not a contradictory PASS label."""
-    common = {"verified", "tls_removed", "process_returncodes", "forced_kill", "upstream_stopped", "listeners_closed"}
-    expected = common | ({"socket_removed"} if companion else {"master_stopped", "bound_workers_running"})
+    expected = {"verified", "tls_removed", "process_returncodes", "forced_kill", "upstream_stopped", "listeners_closed",
+                "master_stopped", "bound_workers_running"}
     require(isinstance(cleanup, dict) and set(cleanup) == expected, "closed real cleanup fields required")
     require(all(cleanup.get(name) is True for name in ("verified", "tls_removed", "upstream_stopped", "listeners_closed"))
             and cleanup.get("forced_kill") is False, "cleanup fact contradicts successful shutdown")
     codes = cleanup.get("process_returncodes")
-    require(isinstance(codes, dict) and set(codes) == ({"haproxy", "agent"} if companion else {"haproxy"})
+    require(isinstance(codes, dict) and set(codes) == {"haproxy"}
             and all(type(value) is int for value in codes.values())
             and codes["haproxy"] in (0, -15), "native process returncode missing or failed")
-    if companion:
-        require(codes["agent"] == 0 and cleanup.get("socket_removed") is True, "SPOP owner/socket cleanup failed")
-    else:
-        require(cleanup.get("master_stopped") is True and cleanup.get("bound_workers_running") is False,
-                "native master/worker cleanup incomplete")
+    require(cleanup.get("master_stopped") is True and cleanup.get("bound_workers_running") is False,
+            "native master/worker cleanup incomplete")
 
 
-def expected_response_entity(case, *, companion=False):
+def expected_response_entity(case):
     prefix = b"acceptance-prefix-"
-    if case in ("phase1", "phase2") and companion:
-        return b""
     if case in ("phase1", "phase2", "phase3"):
         # Pinned HAProxy 3.2.26 default 403 entity (src/http.c HTTP_ERR_403).
         return b"<html><body><h1>403 Forbidden</h1>\nRequest forbidden by administrative rules.\n</body></html>\n"
@@ -203,9 +194,9 @@ def _wire_stream_terminal(wire, stream, frames, *, reset=False, cancelled=False,
     require(not any(row.get("type") in (0, 1, 3) for row in frames[end + 1:]), "response frames follow its terminal")
 
 
-def _validate_response_streams(case, wire, *, companion):
+def _validate_response_streams(case, wire):
     for stream in (1, 3, 5):
-        entity = expected_response_entity(case, companion=companion) if stream == 3 else b"acceptance-prefix-complete"
+        entity = expected_response_entity(case) if stream == 3 else b"acceptance-prefix-complete"
         if stream == 3 and case == "limit_reject":
             size = wire["body_bytes"].get("3")
             require(type(size) is int and 0 < size <= 32 and size < len(entity),
@@ -218,7 +209,7 @@ def _validate_response_streams(case, wire, *, companion):
                               observed_reset=stream == 3 and case == "limit_reject")
 
 
-def validate_response_wire(case, wire, *, companion=False):
+def validate_response_wire(case, wire):
     """Bind complete fixture entities and terminals to original H2 frames."""
     require(case in CASES, "unknown H2 wire case")
     for key in ("body_bytes", "body_sha256", "terminal"):
@@ -227,7 +218,7 @@ def validate_response_wire(case, wire, *, companion=False):
             and all(isinstance(row, dict) and (type(row.get("type")) is int or row.get("type") == "client_rst_stream")
                     and type(row.get("stream_id")) is int
                     and row["stream_id"] in (0, 1, 3, 5) for row in wire["frames"]), "foreign/malformed wire frame stream")
-    _validate_response_streams(case, wire, companion=companion)
+    _validate_response_streams(case, wire)
     if case == "client_cancel":
         cancellations = [row for row in wire["frames"] if row.get("type") == "client_rst_stream"]
         require(len(cancellations) == 1 and cancellations[0].get("stream_id") == 3
@@ -280,114 +271,78 @@ def source_hashes(framework):
 
 def case_evidence_hashes(root, profile):
     require(profile in PROFILES, "unknown H2 profile")
-    names = LEAVES[profile] | ({COMMON_EVENTS} if profile == "haproxy_htx_h2" and (root / COMMON_EVENTS).exists() else set())
+    names = LEAVES[profile] | ({COMMON_EVENTS} if (root / COMMON_EVENTS).exists() else set())
     return {name: digest(_regular_bytes(root / name)) for name in sorted(names)}
 
 
-def _adapter(profile):
-    suffix = "haproxy_h2_acceptance" if profile == "haproxy_htx_h2" else "haproxy_spop_h2_acceptance"
-    return importlib.import_module("connector_suite.adapters.haproxy.harness." + suffix)
+def _adapter():
+    return importlib.import_module("connector_suite.adapters.haproxy.harness.haproxy_h2_acceptance")
 
 
 def _admit_artifacts(manifests, parent, framework, identities):
-    shared = _adapter("haproxy_htx_h2")
-    names = {"haproxy"} | ({"spoa"} if "spoa" in manifests else set())
-    require(set(manifests) == names, "unknown build manifest identity")
-    result = {}
-    for name in sorted(names):
-        entry = manifests[name]
-        require(set(entry) == {"path", "sha256"} and HEX64.fullmatch(str(entry["sha256"])), "invalid build manifest declaration")
-        path = Path(entry["path"])
-        _root(path.parent)
-        raw = _regular_bytes(path)
-        require(digest(raw) == entry["sha256"], "build manifest hash mismatch")
-        manifest = _json(raw)
-        require(manifest.get("parent_sha") == identities["parent_sha"]
-                and manifest.get("framework_sha") == identities["framework_sha"], "build source revision mismatch")
-        if name == "haproxy":
-            binary = shared.admit_manifest(manifest, parent, framework, path)
-        else:
-            require(manifest.get("observer_source_sha256") == digest(_regular_bytes(framework / "ci/provisioning/prepare-haproxy-spop-h2-test-build.py")),
-                    "SPOP observer builder identity changed")
-            binary = _adapter("haproxy_spop_htx_h2").admit_spoa_manifest(manifest, parent, framework, path)
-        require(digest(_regular_bytes(binary, limit=128 * 1024 * 1024)) == manifest["binary_sha256"], "artifact hash mismatch")
-        require(digest(_regular_bytes(Path(manifest["modsecurity_library"]), limit=128 * 1024 * 1024)) == manifest["modsecurity_library_sha256"], "library hash mismatch")
-        result[name] = manifest
-    return result
+    require(set(manifests) == {"haproxy"}, "unknown build manifest identity")
+    entry = manifests["haproxy"]
+    require(set(entry) == {"path", "sha256"} and HEX64.fullmatch(str(entry["sha256"])), "invalid build manifest declaration")
+    path = Path(entry["path"])
+    _root(path.parent)
+    raw = _regular_bytes(path)
+    require(digest(raw) == entry["sha256"], "build manifest hash mismatch")
+    manifest = _json(raw)
+    require(manifest.get("parent_sha") == identities["parent_sha"]
+            and manifest.get("framework_sha") == identities["framework_sha"], "build source revision mismatch")
+    binary = _adapter().admit_manifest(manifest, parent, framework, path)
+    require(digest(_regular_bytes(binary, limit=128 * 1024 * 1024)) == manifest["binary_sha256"], "artifact hash mismatch")
+    require(digest(_regular_bytes(Path(manifest["modsecurity_library"]), limit=128 * 1024 * 1024)) == manifest["modsecurity_library_sha256"], "library hash mismatch")
+    return {"haproxy": manifest}
 
 
-def _effective_inputs(raws, root, profile, case, framework, socket_root):
-    adapter = _adapter(profile)
+def _effective_inputs(raws, root, case, framework):
     configuration = raws["haproxy.cfg"].decode()
     listener = re.findall(r"bind 127\.0\.0\.1:(\d+) ssl", configuration)
     upstream = re.findall(r"server (?:upstream|app) 127\.0\.0\.1:(\d+)", configuration)
     require(len(listener) == len(upstream) == 1, "ambiguous H2 endpoint configuration")
     ports = (int(listener[0]), int(upstream[0]))
     require(all(1024 <= value <= 65535 for value in ports) and len(set(ports)) == 2, "invalid H2 ports")
-    rules = rendered_rules(framework, case, companion=profile != "haproxy_htx_h2")
-    if profile == "haproxy_htx_h2":
-        expected = adapter.configuration(root, *ports, case == "phase4_strict", phase4_mode=phase4_mode(case))
-    else:
-        agent = re.findall(r"server agent 127\.0\.0\.1:(\d+)", configuration)
-        require(len(agent) == 1 and socket_root is not None, "missing SPOP endpoint identity")
-        agent_port = int(agent[0]); socket_path = Path(socket_root) / case / "m.sock"
-        require(1024 <= agent_port <= 65535 and agent_port not in ports and len(os.fsencode(socket_path)) < 100,
-                "invalid SPOP endpoint")
-        expected = adapter.configuration(root, *ports, agent_port, socket_path, case == "phase4_strict", phase4_mode=phase4_mode(case))
-        require(raws["spoe.cfg"].decode() == adapter.spoe_configuration()
-                and raws["agent.conf"].decode() == adapter.agent_configuration(root, agent_port, socket_path),
-                "SPOP effective configuration mismatch")
+    rules = rendered_rules(framework, case)
+    expected = _adapter().configuration(root, *ports, case == "phase4_strict", phase4_mode=phase4_mode(case))
     require(configuration == expected and raws["rules.conf"].decode() == rules, "effective H2 rules/listener mismatch")
 
 
-def _case_proof(root, profile, case, run_id, framework, hashes, socket_root):
-    require(set(hashes) in (LEAVES[profile], LEAVES[profile] | {COMMON_EVENTS})
-            and (profile == "haproxy_htx_h2" or COMMON_EVENTS not in hashes), "closed case evidence map required")
+def _case_proof(root, profile, case, run_id, framework, hashes):
+    require(set(hashes) in (LEAVES[profile], LEAVES[profile] | {COMMON_EVENTS}), "closed case evidence map required")
     raws = {name: _regular_bytes(root / name) for name in hashes}
     require(sum(len(value) for value in raws.values()) <= TOTAL_LIMIT, "case evidence total bound exceeded")
     require(all(HEX64.fullmatch(str(hashes[name])) and digest(value) == hashes[name] for name, value in raws.items()), "case evidence hash mismatch")
     preflight = _json(raws["preflight/status.json"])
     require(preflight.get("status") == "PASS" and preflight.get("connector") == "haproxy"
             and preflight.get("evidence_kind") == "preflight"
-            and preflight.get("profile") == ("haproxy-htx" if profile == "haproxy_htx_h2" else "haproxy-spoe-spop-h2"),
+            and preflight.get("profile") == "haproxy-htx",
             "host context preflight missing")
     wire = _json(raws["wire.json"]); cleanup = _json(raws["cleanup.json"]); roles = _json(raws["roles.json"])
     require(wire.get("tls_version") == "TLSv1.3", "TLS1.3 witness required")
     require(roles.get("run_id") == run_id and roles.get("case") == case and roles.get("profile") == profile,
             "process role run/profile/case identity mismatch")
-    if profile == "haproxy_htx_h2":
-        require(type(roles.get("master_uid")) is int and type(roles.get("worker_uid")) is int
-                and roles["master_uid"] == 0 and roles["worker_uid"] == 65534
-                and type(roles.get("master_pid")) is int and type(roles.get("worker_pid")) is int
-                and roles["master_pid"] > 1 and roles["worker_pid"] > 1
-                and roles["master_pid"] != roles["worker_pid"]
-                and all(_positive_process_starttime(roles.get(name)) for name in ("master_starttime", "worker_starttime")),
-                "native HTX process roles mismatch")
-    else:
-        processes = roles.get("processes", {})
-        require(set(processes) == {"haproxy", "agent"}, "SPOP process roles missing")
-        require(len({item.get("pid") for item in processes.values()}) == 2, "duplicated SPOP process owner")
-        require(all(type(item.get("pid")) is int and item["pid"] > 1 and type(item.get("uid")) is int and item["uid"] == os.geteuid()
-                    and _positive_process_starttime(item.get("starttime")) and item.get("state") != "Z" for item in processes.values()),
-                "observed SPOP process identity mismatch")
-    _effective_inputs(raws, root, profile, case, framework, socket_root)
-    adapter = _adapter(profile)
+    require(type(roles.get("master_uid")) is int and type(roles.get("worker_uid")) is int
+            and roles["master_uid"] == 0 and roles["worker_uid"] == 65534
+            and type(roles.get("master_pid")) is int and type(roles.get("worker_pid")) is int
+            and roles["master_pid"] > 1 and roles["worker_pid"] > 1
+            and roles["master_pid"] != roles["worker_pid"]
+            and all(_positive_process_starttime(roles.get(name)) for name in ("master_starttime", "worker_starttime")),
+            "native HTX process roles mismatch")
+    _effective_inputs(raws, root, case, framework)
     wire_requests = wire.get("requests", [])
     expected_paths = {f"/acceptance/{run_id}-{case}/{role}" for role in ("peer", "target", "followup")}
     require({item.get("path") for item in wire_requests} == expected_paths and len(wire_requests) == 3,
             "wire request run/case identity mismatch")
     values = (case, wire, _rows(raws["access.log"], access_log=True), raws["native.log"].decode())
-    if profile == "haproxy_htx_h2":
-        proof = adapter.validate_case(*values, (_rows(raws[COMMON_EVENTS]) if raws.get(COMMON_EVENTS, b"").strip() else []), _json(raws[UPSTREAM_EVIDENCE]), cleanup, run_id)
-    else:
-        proof = adapter.validate_case(*values, raws["agent.log"].decode(), _rows(raws["decision.jsonl"]), _json(raws[UPSTREAM_EVIDENCE]), cleanup)
-        proof["run_id"] = run_id
+    events = _rows(raws[COMMON_EVENTS]) if raws.get(COMMON_EVENTS, b"").strip() else []
+    proof = _adapter().validate_case(*values, events, _json(raws[UPSTREAM_EVIDENCE]), cleanup, run_id)
     proof["sha256"] = hashes
     return proof
 
 
 def _admit_receipt_context(receipt, root, profile, run_id, parent, framework):
-    keys = {"schema_version", "profile", "integration_mode", "run_id", "runtime_root", "socket_root", "identities", "framework_source_sha256", "build_manifests", "report_sha256", "cases", "catalog_promotion"}
+    keys = {"schema_version", "profile", "integration_mode", "run_id", "runtime_root", "identities", "framework_source_sha256", "build_manifests", "report_sha256", "cases", "catalog_promotion"}
     require(set(receipt) == keys and type(receipt["schema_version"]) is int
             and receipt["schema_version"] == SCHEMA_VERSION, "closed H2 receipt required")
     require(profile in PROFILES and receipt["profile"] == profile and receipt["integration_mode"] == PROFILES[profile]
@@ -399,31 +354,19 @@ def _admit_receipt_context(receipt, root, profile, run_id, parent, framework):
             and identities == source_identities(parent, framework), "H2 source tuple mismatch")
     require(receipt["framework_source_sha256"] == source_hashes(framework), "H2 Framework source changed")
     manifests = receipt["build_manifests"]
-    require(set(manifests) == ({"haproxy"} if profile == "haproxy_htx_h2" else {"haproxy", "spoa"}), "profile build selection mismatch")
+    require(set(manifests) == {"haproxy"}, "profile build selection mismatch")
     admitted = _admit_artifacts(manifests, parent, framework, identities)
-    socket_root = receipt["socket_root"]
-    if profile == "haproxy_spop_htx_h2":
-        require(isinstance(socket_root, str) and Path(socket_root).is_absolute() and ".." not in Path(socket_root).parts
-                and not any(path.is_symlink() for path in (Path(socket_root), *Path(socket_root).parents)), "unsafe SPOP socket identity")
-    else:
-        require(socket_root is None, "native HTX has no companion socket")
-    return identities, manifests, admitted, socket_root
+    return identities, manifests, admitted
 
 
 def _admit_report(receipt, root, profile, run_id, identities, manifests, admitted):
     raw_report = _regular_bytes(root / "report.json")
     require(digest(raw_report) == receipt["report_sha256"], "H2 report hash mismatch")
     report = _json(raw_report)
-    if profile == "haproxy_htx_h2":
-        require(report.get("profile") == "haproxy-native-htx"
-                and all(report.get(key) == identities[key] for key in ("parent_sha", "framework_sha", "mrts_sha"))
-                and report.get("binary_sha256") == admitted["haproxy"]["binary_sha256"]
-                and report.get("build_manifest_sha256") == manifests["haproxy"]["sha256"], "native HTX report source/artifact mismatch")
-    else:
-        require(report.get("profile") == "haproxy-spop-htx-h2"
-                and report.get("source_revisions") == {"parent": identities["parent_sha"], "framework": identities["framework_sha"]}
-                and report.get("driver_sha256") == receipt["framework_source_sha256"]["connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py"],
-                "SPOP report source mismatch")
+    require(report.get("profile") == "haproxy-native-htx"
+            and all(report.get(key) == identities[key] for key in ("parent_sha", "framework_sha", "mrts_sha"))
+            and report.get("binary_sha256") == admitted["haproxy"]["binary_sha256"]
+            and report.get("build_manifest_sha256") == manifests["haproxy"]["sha256"], "native HTX report source/artifact mismatch")
     entries = receipt["cases"]
     require(isinstance(entries, dict) and entries and set(entries) <= set(CASES), "invalid H2 case selection")
     expected_ids = {profile + "_" + case for case in entries}
@@ -434,7 +377,7 @@ def _admit_report(receipt, root, profile, run_id, identities, manifests, admitte
     return report, entries
 
 
-def _reopen_case_entries(root, profile, run_id, framework, socket_root, report, entries):
+def _reopen_case_entries(root, profile, run_id, framework, report, entries):
     proofs = []
     for case, entry in entries.items():
         require(set(entry) == {"result_sha256", "evidence_sha256"}, "closed H2 case entry required")
@@ -442,7 +385,7 @@ def _reopen_case_entries(root, profile, run_id, framework, socket_root, report, 
         original = _regular_bytes(case_root / "result.json")
         require(digest(original) == entry["result_sha256"], "case result hash mismatch")
         record = _json(original)
-        proof = _case_proof(case_root, profile, case, run_id, framework, entry["evidence_sha256"], socket_root)
+        proof = _case_proof(case_root, profile, case, run_id, framework, entry["evidence_sha256"])
         require(record == proof and report["results"].count(record) == 1, "case label differs from reopened host facts")
         proofs.append(proof)
     return proofs
@@ -458,14 +401,14 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
         require(HEX64.fullmatch(expected_receipt_sha256) and digest(raw) == expected_receipt_sha256,
                 "external H2 receipt seal mismatch")
     receipt = _json(raw)
-    identities, manifests, admitted, socket_root = _admit_receipt_context(
+    identities, manifests, admitted = _admit_receipt_context(
         receipt, root, profile, run_id, parent, framework)
     report, entries = _admit_report(receipt, root, profile, run_id, identities, manifests, admitted)
     require(isinstance(required_cases, (tuple, list, set, frozenset))
             and set(required_cases) <= set(CASES) and len(required_cases) == len(set(required_cases)),
             "invalid required H2 case selection")
     require(set(required_cases) <= set(entries), "required H2 profile cases are incomplete")
-    proofs = _reopen_case_entries(root, profile, run_id, framework, socket_root, report, entries)
+    proofs = _reopen_case_entries(root, profile, run_id, framework, report, entries)
     require(receipt["framework_source_sha256"] == source_hashes(framework)
             and identities == source_identities(parent, framework), "source changed during H2 validation")
     return {"status": "PASS", "profile": profile, "run_id": run_id, "identities": identities,
@@ -474,8 +417,7 @@ def validate_bundle(root, *, profile, run_id, parent, framework, expected_receip
             "receipt_sha256": digest(raw), "results": proofs}
 
 
-def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests, socket_root=None,
-                   required_cases=()):
+def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests, required_cases=()):
     """Seal only terminal original host files, then validate the sealed bundle."""
     _root(root)
     validate_run_id(run_id)
@@ -493,7 +435,7 @@ def produce_bundle(root, *, profile, run_id, parent, framework, build_manifests,
         cases[case] = {"result_sha256": digest(_regular_bytes(root / case / "result.json")),
                        "evidence_sha256": case_evidence_hashes(root / case, profile)}
     receipt = {"schema_version": SCHEMA_VERSION, "profile": profile, "integration_mode": PROFILES[profile],
-               "run_id": run_id, "runtime_root": str(root), "socket_root": str(socket_root) if socket_root is not None else None,
+               "run_id": run_id, "runtime_root": str(root),
                "identities": source_identities(parent, framework), "framework_source_sha256": source_hashes(framework),
                "build_manifests": {name: {"path": str(path), "sha256": digest(_regular_bytes(path))} for name, path in build_manifests.items()},
                "report_sha256": digest(report_raw), "cases": cases, "catalog_promotion": "not_performed"}
