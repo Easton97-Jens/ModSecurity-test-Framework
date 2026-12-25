@@ -92,9 +92,10 @@ class ApacheAdoptionCheckBatchingTests(unittest.TestCase):
         # Phase4 mutations below prove the replacement fails closed.
         # The import cleanup of c5b95396 changed no predicate (cc52e61f). The
         # one delta since then replaces the ban on ap_save_brigade with
-        # phase4_hold_contract and its two PHASE4_HOLD_ specifications.
+        # phase4_hold_contract and its two PHASE4_HOLD_ specifications. The
+        # strict-end body no longer casts the uint64_t response counter.
         digest = hashlib.sha256(reviewed_ast_dump(tree).encode()).hexdigest()
-        self.assertEqual(digest, "7279c6815ee8ba55ffcb182f562626aa851aed269961a77480294bc73fc420f3")
+        self.assertEqual(digest, "21cdb8c77b9e0fbd38b3ecba626d7e5f54e3e0540afee1158f60f9afa7319836")
 
     def test_reviewed_dump_retains_every_semantic_change(self) -> None:
         source = "checks.append((predicate == 1, 'first'))\nchecks.append((other, 'second'))"
@@ -292,7 +293,7 @@ class ApacheCommonAdoptionCheckerTests(unittest.TestCase):
             ("transient buckets", "return ap_save_brigade(f, &msr->response_brigade, &bb_in, f->r->pool);", "return APR_SUCCESS;"),
             ("held bytes are lost", "        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);\n", "        apr_brigade_cleanup(msr->response_brigade);\n"),
             ("ignored hold failure", "        return rc == APR_SUCCESS ? rc : apache_phase4_fail_closed(msr, f,\n            bb_in, \"could not hold response brigade\");", "        return APR_SUCCESS;"),
-            ("strict end", "(uint64_t)msr->response_body_bytes_seen == (uint64_t)content_length", "0"),
+            ("strict end", "msr->response_body_bytes_seen == (uint64_t)content_length", "0"),
             ("strict decision", "        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)\n    {\n        return apache_output", "        0)\n    {\n        return apache_output"),
         )
         for label, old, new in mutations:

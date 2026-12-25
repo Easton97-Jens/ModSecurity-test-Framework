@@ -141,6 +141,18 @@ static int companion_handoff(
     return 1;
 }
 
+#ifdef MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY
+/* Connectors that define this limit pass the callback arguments as one structure. */
+static int companion_handoff_callback(
+    const msconnector_runtime_response_companion_handoff *handoff)
+{
+    return companion_handoff(handoff->runtime, handoff->transaction,
+        handoff->userdata, handoff->response_handle, handoff->error);
+}
+#else
+#define companion_handoff_callback companion_handoff
+#endif
+
 static int companion_shutdown(void *userdata, msconnector_error *error)
 {
     msconnector_runtime_transaction *transaction;
@@ -300,7 +312,7 @@ static int run_successful_companion_lifecycle(void)
     int server_started = 0;
     int result = 0;
 
-    companion_profile.handoff_response_companion = companion_handoff;
+    companion_profile.handoff_response_companion = companion_handoff_callback;
     companion_profile.shutdown_response_companion = companion_shutdown;
     reset_fake_runtime();
     reset_companion(0);
@@ -352,7 +364,7 @@ static int run_failed_companion_lifecycle_child(void)
     int server_started = 0;
     int result;
 
-    companion_profile.handoff_response_companion = companion_handoff;
+    companion_profile.handoff_response_companion = companion_handoff_callback;
     companion_profile.shutdown_response_companion = companion_shutdown;
     reset_fake_runtime();
     reset_companion(1);
@@ -461,7 +473,7 @@ static int test_concurrent_owner_worker_release(void)
     int result;
 
     reset_fake_runtime();
-    companion_profile.handoff_response_companion = companion_handoff;
+    companion_profile.handoff_response_companion = companion_handoff_callback;
     companion_profile.shutdown_response_companion = companion_shutdown;
     service = new_service(&companion_profile);
     worker = install_worker(service);

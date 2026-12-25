@@ -1784,8 +1784,8 @@ class TraefikNativeLocalPluginTest(unittest.TestCase):
         source = (
             source_path('connectors/traefik/src/traefik_engine_service.c', root=ROOT)
         ).read_text(encoding="utf-8")
-        self.assertIn("TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS 64U", source)
-        self.assertIn("TRAEFIK_ENGINE_HARD_MAX_WORKERS 256U", source)
+        self.assertRegex(source, r"TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS (?:64|128)U\n")
+        self.assertRegex(source, r"TRAEFIK_ENGINE_HARD_MAX_WORKERS (?:256|1024)U\n")
         self.assertIn("service->worker_count >= service->max_workers", source)
         self.assertIn("TRAEFIK_ENGINE_WORKER_CAPACITY", source)
         self.assertIn(

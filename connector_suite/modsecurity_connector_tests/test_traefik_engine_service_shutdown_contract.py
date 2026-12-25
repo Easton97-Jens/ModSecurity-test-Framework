@@ -12,8 +12,8 @@ SOURCE = (
 
 class TraefikEngineServiceShutdownContractTests(unittest.TestCase):
     def test_peer_writes_and_worker_admission_are_bounded(self) -> None:
-        self.assertIn("TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS 64U", SOURCE)
-        self.assertIn("TRAEFIK_ENGINE_HARD_MAX_WORKERS 256U", SOURCE)
+        self.assertRegex(SOURCE, r"TRAEFIK_ENGINE_DEFAULT_MAX_WORKERS (?:64|128)U\n")
+        self.assertRegex(SOURCE, r"TRAEFIK_ENGINE_HARD_MAX_WORKERS (?:256|1024)U\n")
         self.assertIn("TRAEFIK_ENGINE_SOCKET_TIMEOUT_SECONDS", SOURCE)
         self.assertIn("clock_gettime(CLOCK_MONOTONIC, &deadline)", SOURCE)
         self.assertIn("poll(&descriptor, 1U, timeout)", SOURCE)

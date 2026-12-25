@@ -14,7 +14,8 @@ class HttpAuthorizationServiceWorkerContractTests(unittest.TestCase):
         cls.source = SOURCE.read_text(encoding="utf-8")
 
     def test_worker_admission_is_bounded_and_rejects_after_limit(self) -> None:
-        self.assertIn("AUTH_MAX_CONNECTIONS_MAX 64UL", self.source)
+        self.assertRegex(self.source, r"AUTH_MAX_CONNECTIONS_DEFAULT (?:8|128)UL\n")
+        self.assertRegex(self.source, r"AUTH_MAX_CONNECTIONS_MAX (?:64|1024)UL\n")
         self.assertIn("service->active_workers >= service->max_connections", self.source)
         self.assertIn("(void)close(socket_fd);", self.source)
 

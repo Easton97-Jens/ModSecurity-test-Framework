@@ -282,6 +282,18 @@ static int companion_handoff(const msconnector_runtime *runtime,
     return 1;
 }
 
+#ifdef MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY
+/* Connectors that define this limit pass the callback arguments as one structure. */
+static int companion_handoff_callback(
+    const msconnector_runtime_response_companion_handoff *handoff)
+{
+    return companion_handoff(handoff->runtime, handoff->transaction,
+        handoff->userdata, handoff->response_handle, handoff->error);
+}
+#else
+#define companion_handoff_callback companion_handoff
+#endif
+
 static int companion_revoke(void *userdata, const char *handle, msconnector_error *error) {
     (void)userdata;
     ++observed.calls.revoke;
@@ -335,6 +347,17 @@ static int trusted_complete(void *userdata, const msconnector_request *request,
     return 1;
 }
 
+#ifdef MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY
+static int trusted_complete_callback(
+    const msconnector_http_authorization_completion *completion)
+{
+    return trusted_complete(completion->userdata, completion->request,
+        completion->reply_status, completion->response_handle, completion->error);
+}
+#else
+#define trusted_complete_callback trusted_complete
+#endif
+
 static int validate_observations(void) {
     const trusted_case *expected = observed.test;
     const int expected_destroy = (expected->handoff && !mode_is("handoff-failure")) ||
@@ -370,12 +393,12 @@ static pid_t start_trusted_service(unsigned short port, const trusted_case *test
     msconnector_http_authorization_profile profile = smoke_profile;
     profile.map_request = trusted_map_request;
     if (test->handoff) {
-        profile.handoff_response_companion = companion_handoff;
+        profile.handoff_response_companion = companion_handoff_callback;
         profile.revoke_response_companion = companion_revoke;
         profile.shutdown_response_companion = companion_shutdown;
     }
     msconnector_http_authorization_trusted_binding binding = {
-        trusted_claim, NULL, PRIVATE_HEADER, trusted_complete};
+        trusted_claim, NULL, PRIVATE_HEADER, trusted_complete_callback};
     char listen[64];
     snprintf(listen, sizeof(listen), "127.0.0.1:%u", (unsigned int)port);
     char *argv[] = {"trusted-binding-smoke", "--serve", "--config", "fixture.conf",

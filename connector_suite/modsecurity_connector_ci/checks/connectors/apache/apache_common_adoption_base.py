@@ -318,7 +318,7 @@ PHASE4_HOLD_BODIES = {
 
     return conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
         content_length > 0 &&
-        (uint64_t)msr->response_body_bytes_seen == (uint64_t)content_length;
+        msr->response_body_bytes_seen == (uint64_t)content_length;
 }""",
     "apache_phase4_hold_applies": r"""
     const char *type = apache_response_content_type(r);
