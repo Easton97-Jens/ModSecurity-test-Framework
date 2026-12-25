@@ -16,7 +16,6 @@ _COMMON_RUNTIME = 'common/runtime/msconnector_runtime.c'
 NATIVE_UNITS = (
     "connector_suite/adapters/apache/harness/apache_h2_observer.c",
     "connector_suite/adapters/apache/harness/mod_phase4_terminal_rogue.c",
-    "connector_suite/adapters/haproxy/harness/i12_request_scope_observer.c",
     "connector_suite/adapters/haproxy/src/haproxy_modsecurity_binding_self_test.c",
     "connector_suite/common/scripts/modsecurity_targeted_eval.cc",
     "connector_suite/common/src/test_result.c",
@@ -24,15 +23,6 @@ NATIVE_UNITS = (
     "connector_suite/fuzz/common_http_headers_fuzz.c",
     "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_request_transaction_cleanup.c",
     "connector_suite/modsecurity_connector_ci/checks/connectors/apache/apache_rules_set_cleanup.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/common_sink_boundary.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/fault_boundary.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/host_bucket.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/host_io.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/acceptance/multipart_observer.cpp",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/apache-i12/apr_sink_fault.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/patched_sdk_observation.cpp",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/patched_transport_observation.c",
-    "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/nginx/invalid_return.c",
     "connector_suite/modsecurity_connector_ci/runtime/lifecycle/native-lifecycle-observer.c",
     "connector_suite/modsecurity_connector_ci/runtime/lifecycle/native-lifecycle-sdk.cpp",
     "connector_suite/modsecurity_connector_ci/tools/native_modsecurity_oracle.c",
@@ -77,7 +67,7 @@ NATIVE_UNITS = (
 )
 
 # Tracked historical sources stay snapshotted but are outside native capture.
-RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_sink_faults.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_spool_floor.c", "connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/lighttpd/stock_transport_observation.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
+RETIRED_NATIVE_UNITS = ("connector_suite/adapters/lighttpd/stock_sidecar/runtime_begin_smoke.c", "connector_suite/modsecurity_connector_tests/fixtures/lighttpd_i10_sidecar.c", "connector_suite/modsecurity_connector_tests/haproxy_i10_spop_caller_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c", "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_lifetime_test.c")
 
 HOST_FUNCTIONS = (
     "request_version",

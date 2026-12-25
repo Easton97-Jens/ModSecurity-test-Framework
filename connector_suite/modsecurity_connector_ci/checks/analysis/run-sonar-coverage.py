@@ -28,7 +28,7 @@ ACTIVE_INVENTORY_SOURCE = "ci/lib/active_test_inventory.py"
 GO_PACKAGE_PATTERN = "./..."
 # Explicit requirements: analysis scope, revision provenance, private artifacts,
 # report input classification, and engine inventory. No discovery of unrelated
-# runtime/I12 suites. Subprocess patching also measures invoked Parent writers.
+# runtime suites. Subprocess patching also measures invoked Parent writers.
 PYTHON_TESTS = (
     "modsecurity_connector_tests.test_sonar_scope",
     "modsecurity_connector_tests.test_sonar_coverage",

@@ -186,7 +186,7 @@ temporäre Testverzeichnisse. Jeder Test wird so eingeordnet:
 | Kategorie | Bedeutung | Nächster Schritt |
 | --- | --- | --- |
 | `passed` | Der Test lief und war erfolgreich. | Keiner. |
-| `environment_missing` | Übersprungen, `BLOCKED`/`NOT_EXECUTABLE`, oder auf diesem Host fehlt ein Werkzeug, ein Recht, eine historische I12-Evidenzwurzel oder ein Pfad außerhalb beider Checkouts. | Voraussetzung bereitstellen, wo der Test zählt. |
+| `environment_missing` | Übersprungen, `BLOCKED`/`NOT_EXECUTABLE`, oder auf diesem Host fehlt ein Werkzeug, ein Recht, eine private Evidenzwurzel oder ein Pfad außerhalb beider Checkouts. | Voraussetzung bereitstellen, wo der Test zählt. |
 | `stale` | Ein Import, ein Name, ein Quelltext oder eine Datei in einem der Checkouts existiert nicht mehr. | Test gegen die aktuelle Quelle reparieren oder löschen. |
 | `failed` | Jeder andere Fehler, ein Assertion-Fehler, ein Timeout oder ein abgestürzter Kindprozess. | Untersuchen; das kann eine echte Regression sein. |
 
