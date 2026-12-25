@@ -6,7 +6,6 @@ from modsecurity_connector_tests.c_source_contract import function_definition
 import errno
 import json
 import os
-import re
 import socket
 import subprocess
 import tempfile
