@@ -28,7 +28,7 @@ Upstream-Test oder Starter-Check als Ersatz für beobachtete Connector-Evidence.
 | `rules` | Für den Fall materialisierte lokale ModSecurity-Regeln |
 | `runtime_materializable: false` | Kennzeichnet explizit einen connector-neutralen Deskriptor ohne sicher ausführbare Regel; er muss `former_xfail: true` und `capabilities.runtime_verified: false` beibehalten |
 | `request` | Methode, Pfad, Header, Body, Multipart-Daten und Fixtures |
-| `response` | Optionale Response-Fixture für Host-Harnesses |
+| `response` | Optionale Response-Fixture für Host-Harnesses; `padding_bytes` (0 bis 262144) setzt Füllbytes vor `body`, für Fälle, die mehr als die 64 KiB brauchen, die ein Connector für Phase 4 zurückhält |
 | `expect` | Erwarteter Status sowie begrenzte Response- oder Audit-Assertions |
 | `requires_crs` | Beschränkt einen Fall bei gesetztem Wert auf die With-CRS-Variante |
 

@@ -31,6 +31,8 @@ request:
   path: /no-crs/response-body
 
 response:
+  # Longer than the 64 KiB that wait for Phase 4, so the decision comes late.
+  padding_bytes: 67584
   body: no-crs-response-body-marker
   content_type: text/html
 

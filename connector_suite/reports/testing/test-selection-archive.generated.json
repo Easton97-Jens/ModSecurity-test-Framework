@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "fa8525511f4c6dce7c9c83e081772a76c0ab610ec3845ae362f94c4ee8ffd5c2",
+  "inventory_sha256": "7e22db49a5c38de99c68a5f0df6226d829544496ccf475b463ffde2c64790af2",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "0e59c41f53c8d1113d19be2ba65d527a802fbf2677a33349dceabf83614af6a5"
     }
   ],
-  "on_demand_definition_count": 9809,
+  "on_demand_definition_count": 9812,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -16453,6 +16453,17 @@
       ],
       "source": "framework/tests/security_regression/test_import_mrts_cases_sonar.py",
       "source_sha256": "d50aaa468d29befb515fd47333cc744158ca4441a60510d0447b13f94a2fcf3a"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_late_phase4_case_contract.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_late_phase4_case_contract.LatePhase4CaseContractTests.test_late_cases_send_more_than_the_hold_before_the_marker",
+        "modsecurity_test_framework.selftests.security_regression.test_late_phase4_case_contract.LatePhase4CaseContractTests.test_body_is_unchanged_without_padding",
+        "modsecurity_test_framework.selftests.security_regression.test_late_phase4_case_contract.LatePhase4CaseContractTests.test_padding_outside_the_reviewed_range_is_rejected"
+      ],
+      "source": "framework/tests/security_regression/test_late_phase4_case_contract.py",
+      "source_sha256": "28a29261ec001ca78dda061be43873071001c4d6f6ef9c3a302071e22e469b53"
     },
     {
       "contains_selected_definitions": [],

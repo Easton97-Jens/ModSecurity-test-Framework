@@ -30,6 +30,8 @@ request:
   path: /
 
 response:
+  # Longer than the 64 KiB that wait for Phase 4, so the decision comes late.
+  padding_bytes: 67584
   body: |
     Hello safe
 
