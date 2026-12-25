@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
 
 
@@ -20,6 +21,20 @@ def modsecurity_link_flags() -> list[str]:
     """Return the library directory that belongs to the selected headers."""
     library = os.environ.get("MODSECURITY_LIB_DIR", "")
     return ["-L", library, f"-Wl,-rpath,{library}"] if library else []
+
+
+def optional_functions(source: str, *names: str) -> str:
+    """Return the definitions of those helpers that the bound Parent has."""
+    return "".join(
+        function_definition(source, name) + "\n"
+        for name in names
+        if re.search(rf"^\w[^;\n]*\b{re.escape(name)}\s*\(", source, re.MULTILINE)
+    )
+
+
+def holds_responses(root: Path) -> bool:
+    """Whether the bound Parent holds up to 64 KiB of a response for Phase 4."""
+    return (root / "common/include/msconnector/response_hold.h").is_file()
 
 
 def matching_delimiter(source: str, opening: int, left: str, right: str) -> int:

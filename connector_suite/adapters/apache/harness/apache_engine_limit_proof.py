@@ -9,7 +9,9 @@ import os
 import re
 from pathlib import Path
 
-PARTIAL_BODY = b"first-byte-prefixno-crs-response-body-marker"
+# The upstream sends more than the 64 KiB response hold before it pauses.
+PARTIAL_PREFIX = b"first-byte-prefix" + b"x" * 70000
+PARTIAL_BODY = PARTIAL_PREFIX + b"no-crs-response-body-marker"
 REJECT_BODY = (b'<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">\n'
                b'<html><head>\n<title>403 Forbidden</title>\n</head><body>\n<h1>Forbidden</h1>\n'
                b"<p>You don't have permission to access this resource.</p>\n</body></html>\n")
@@ -21,7 +23,7 @@ URI = {"reject": "/apache-phase4/limit-reject", "partial": "/apache-phase4/engin
 
 def verify_timing(prefix: bytes, paused: bytes, prefix_ns: int, release_ns: int) -> None:
     state = json.loads(paused)
-    if (prefix != b"first-byte-prefix" or prefix_ns >= release_ns
+    if (prefix != PARTIAL_PREFIX or prefix_ns >= release_ns
             or state.get("upstream_paused") is not True
             or state.get("upstream_eos_sent") is not False):
         raise ValueError("partial prefix was not received before upstream EOS release")

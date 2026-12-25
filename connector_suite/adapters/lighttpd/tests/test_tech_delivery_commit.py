@@ -7,7 +7,7 @@ import unittest
 ROOT = connector_root()
 
 from modsecurity_connector_tests import test_lighttpd_i10_adapter_errors as i10
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
 
 
 MAIN = r'''
@@ -28,7 +28,7 @@ int main(int argc,char **argv) {
  }
  if(operation==3) {
    assert(msconnector_transaction_contract_fail(&transaction.contract,MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT,101U)==0);
-   fault=4;r.write_queue.bytes_out=1;
+   fault=4;r.resp_header_len=100;r.write_queue.bytes_out=1;
    assert(mod_msconnector_handle_request_reset(&r,&p)==HANDLER_ERROR);
    assert(transaction.contract.error_class==MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT);
    assert(native_calls==0 && ctx.api_failed && cleanup_calls==1);
@@ -88,6 +88,8 @@ class TechnicalDeliveryCommitTests(unittest.TestCase):
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
         if result.returncode:
             raise AssertionError(result.stderr)
+        started = ("mod_msconnector_response_started(r)" if holds_responses(ROOT)
+                   else "r->write_queue.bytes_out > 0")
         prefix, reset = cls.source.rsplit("REQUEST_FUNC(mod_msconnector_handle_request_reset) {", 1)
         variants = {
             "abort-own-error": cls.source.replace("ctx->failure_response_selected ? HANDLER_GO_ON : HANDLER_ERROR;",
@@ -95,7 +97,7 @@ class TechnicalDeliveryCommitTests(unittest.TestCase):
             "abort-api-error": cls.source.replace("return ctx->technical_failed &&\n            ctx->failure_response_selected",
                                                    "return ctx->technical_failed && !ctx->api_failed &&\n            ctx->failure_response_selected"),
             "omit-real-commit": prefix + "REQUEST_FUNC(mod_msconnector_handle_request_reset) {" +
-                reset.replace("ctx->transaction, r->write_queue.bytes_out > 0,", "ctx->transaction, r->write_queue.bytes_out < 0,", 1),
+                reset.replace("ctx->transaction, " + started + ",", "ctx->transaction, r->write_queue.bytes_out < 0,", 1),
             "ignore-commit-return": prefix + "REQUEST_FUNC(mod_msconnector_handle_request_reset) {" +
                 reset.replace("&runtime_error) != 1)", "&runtime_error) == 123)", 1),
         }

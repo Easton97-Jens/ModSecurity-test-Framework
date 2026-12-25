@@ -53,6 +53,7 @@ static void diagnostic(const char *file, ...) { (void)file; }
 #define ap_get_module_config(vector, module) (vector)
 static const char *apache_request_content_type(const request_rec *r) { (void)r; return "text/plain"; }
 static const char *apache_response_content_type(const request_rec *r) { (void)r; return "text/plain"; }
+const char *msc_apache_request_target(request_rec *r) { return r->unparsed_uri; }
 static const char *apache_response_protocol(const request_rec *r) { (void)r; return "HTTP 1.1"; }
 static const char *apache_phase4_mode_name(enum msconnector_phase4_mode mode) { (void)mode; return "abort"; }
 static apr_status_t apache_open_event_file(apr_file_t **file, const char *path, apr_pool_t *pool) {

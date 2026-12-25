@@ -1,9 +1,11 @@
 """Focused static contracts for HTX/MRC1 correlation and fail-closed paths."""
-from modsecurity_test_framework.connector_context import source_path
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import unittest
 
+from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
 
+HOLDS_RESPONSES = holds_responses(connector_root())
 SOURCE = source_path("connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c")
 HARNESS = source_path("connectors/haproxy/harness/run_haproxy_smoke.sh")
 
@@ -95,7 +97,7 @@ class ResponseHandleContractTest(unittest.TestCase):
         self.assertIn('"request headers"', source)
         self.assertIn('"request body"', source)
         self.assertIn('"response body"', source)
-        self.assertIn("http_reply_and_close(s, 503", source)
+        self.assertIn("http_reply_and_close(s, (short)status", source)
         self.assertIn("stream_shutdown(s, SF_ERR_KILLED)", source)
 
     def test_missing_phase_endings_and_direct_p3_fail_closed(self) -> None:
@@ -120,7 +122,7 @@ class ResponseHandleContractTest(unittest.TestCase):
         self.assertIn('"request-body disruptive decision"', source)
         self.assertIn('"response-header disruptive decision"', source)
         self.assertIn(
-            "every other disruptive precommit decision to the deterministic 503 path",
+            "every other case receives the deterministic 500 path",
             source,
         )
 
@@ -145,7 +147,8 @@ class ResponseHandleContractTest(unittest.TestCase):
     def test_request_phase_is_single_and_uses_host_generated_identity(self) -> None:
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('"duplicate request headers"', source)
-        self.assertIn('"haproxy-htx-%u"', source)
+        self.assertIn(
+            '"haproxy-htx-%llu-%u"' if HOLDS_RESPONSES else '"haproxy-htx-%u"', source)
         self.assertNotIn('strcasecmp(header->name, "x-request-id")', source)
 
     def test_companion_request_callbacks_require_one_local_p1_then_p2(self) -> None:
@@ -198,7 +201,11 @@ class ResponseHandleContractTest(unittest.TestCase):
         self.assertIn("haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx,", companion_finish)
         start = source.index("static void haproxy_modsecurity_htx_fail_closed_postcommit(")
         end = source.index("\n}\n", start) + 3
-        self.assertIn("stream_shutdown(s, SF_ERR_KILLED)", source[start:end])
+        # The postcommit path closes through the shared abort helper.
+        self.assertIn("haproxy_modsecurity_htx_abort_response_stream(s);", source[start:end])
+        self.assertIn(
+            "stream_shutdown(s, SF_ERR_KILLED)",
+            function_definition(source, "haproxy_modsecurity_htx_abort_response_stream"))
 
 
     def test_spop_ack_registers_response_handle(self) -> None:

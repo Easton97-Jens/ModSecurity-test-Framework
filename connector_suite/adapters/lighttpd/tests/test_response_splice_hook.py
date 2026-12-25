@@ -22,13 +22,14 @@ PREAMBLE = r'''
 #include <stdint.h>
 #include <stddef.h>
 #include <sys/types.h>
-enum {HTTP_VERSION_1_1=11,PLUGIN_BODY_HOOK_CONTINUE=0,S_IFSOCK=1,PLUGIN_FUNC_HANDLE_RESPONSE_BODY=0};
+enum {HTTP_VERSION_1_1=11,PLUGIN_BODY_HOOK_CONTINUE=0,PLUGIN_BODY_HOOK_ERROR=-1,HTTP_METHOD_HEAD=1,S_IFSOCK=1,PLUGIN_FUNC_HANDLE_RESPONSE_BODY=0};
 typedef int plugin_body_hook_result;
 typedef struct {int is_temp;} file_info;
 typedef struct {file_info file;} chunk;
 typedef struct {chunk *last;} chunkqueue;
 typedef struct {void *plugin_slots;} connection;
 typedef struct {connection *con;chunkqueue write_queue;struct {void *errh;} conf;
+ int http_status,http_method,resp_body_entity_hook_wanted;size_t resp_header_len;
  int http_version,resp_body_entity_hook_eos_sent,resp_body_entity_hook_suppressed,resp_body_finished;
  off_t resp_body_entity_hook_next_offset,resp_body_scratchpad;} request_st;
 typedef struct {int fdfmt;} http_response_opts;
@@ -47,7 +48,7 @@ static plugin_body_hook_result plugins_call_handle_response_body(request_st *r,c
 MAIN = r'''
 int main(int argc,char **argv){
  assert(argc==2);int mode=argv[1][0]-'0';uint16_t slots[]={mode==1?0:16};connection con={.plugin_slots=slots};
- request_st r={.con=&con,.http_version=11,.resp_body_scratchpad=65536};http_response_opts opts={.fdfmt=S_IFSOCK};buffer b={.blank=1};
+ request_st r={.con=&con,.http_status=200,.http_version=11,.resp_body_scratchpad=65536};http_response_opts opts={.fdfmt=S_IFSOCK};buffer b={.blank=1};
  int result=http_response_append_splice(&r,&opts,&b,3,65536);
  if(mode==1){assert(result==1 && splices==1 && r.resp_body_finished && body_calls==0);return 0;}
  assert(result==0 && splices==0 && !r.resp_body_finished);
@@ -62,20 +63,34 @@ int main(int argc,char **argv){
 }
 '''
 
+
+def patched_splice(patch):
+    """Apply the patch's leading additions to the pinned upstream function."""
+    signature, upstream = UPSTREAM_SPLICE.split("\n", 1)
+    hunk = patch.split("\n " + signature + "\n", 1)[1]
+    added = []
+    for line in hunk.splitlines():
+        if not line.startswith("+"):
+            break
+        added.append(line[1:])
+    if not added or line[1:] != upstream.split("\n", 1)[0]:
+        raise ValueError("The splice guard is not the first statement")
+    return "\n".join([signature, *added, upstream])
+
+
 class ResponseSpliceHookTests(unittest.TestCase):
     def compile_case(self, root, mutation=False):
         patch = PATCH.read_text()
         glue = FRAGMENTS.target_fragment(patch, "src/http-header-glue.c")
-        splice = FRAGMENTS.function(glue, "http_response_append_splice") if "http_response_append_splice" in glue else UPSTREAM_SPLICE
+        splice = patched_splice(patch) if "http_response_append_splice" in glue else UPSTREAM_SPLICE
         plugin = FRAGMENTS.target_fragment(patch, "src/plugin.c")
         query = FRAGMENTS.function(plugin, "plugins_response_body_hook_registered") if "plugins_response_body_hook_registered" in plugin else "int plugins_response_body_hook_registered(const request_st *r){return ((const uint16_t *)r->con->plugin_slots)[PLUGIN_FUNC_HANDLE_RESPONSE_BODY]!=0;}"
         if mutation:
             splice = splice.replace("if (plugins_response_body_hook_registered(r))", "if (0)")
         chunks = FRAGMENTS.target_fragment(patch, "src/http_chunk.c")
-        body = FRAGMENTS.function(chunks, "http_chunk_msconnector_entity_body")
-        close = FRAGMENTS.function(chunks, "http_chunk_msconnector_entity_close")
+        bridge = FRAGMENTS.ENTITY_QUEUE_STUB + FRAGMENTS.entity_bridge(chunks)
         program = root / ("mutant.c" if mutation else "actual.c")
-        program.write_text(PREAMBLE + query + splice + body + close + MAIN)
+        program.write_text(PREAMBLE + query + splice + bridge + MAIN)
         binary = program.with_suffix("")
         result = subprocess.run(["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", str(program), "-o", str(binary)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

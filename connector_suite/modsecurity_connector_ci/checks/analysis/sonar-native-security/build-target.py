@@ -160,6 +160,8 @@ def build_apache(checkout, root, sdk, environment, log):
             raise ValueError("Apache native Common source list is not explicit")
         common.append(item.removeprefix("$MSCONNECTOR_COMMON_SRC/"))
     source_names = ["mod_security3.c", "msc_config.c", "msc_filters.c", "msc_utils.c", "msc_apache_mapper.c"]
+    if (checkout / "connectors/apache/src/msc_request_hold.c").is_file():
+        source_names.append("msc_request_hold.c")
     pairs = [(stage / "src" / path.name, path) for path in (checkout / "connectors/apache/src").iterdir()
              if path.is_file() and path.suffix in {".c", ".h"}]
     common_root = root / "common-src"

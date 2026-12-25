@@ -48,7 +48,8 @@ UPSTREAM_PHASE4_BODY = b"no-crs-response-body-marker\n"
 HTX_TRANSACTION_ID_MAX_LENGTH = 127
 MAX_HARNESS_HEADER_BYTES = 8 * 1024
 MAX_HARNESS_REQUEST_BODY_BYTES = 64 * 1024
-MAX_HARNESS_RESPONSE_BODY_BYTES = 64 * 1024
+# Room for a response above the 64 KiB response hold of the filter.
+MAX_HARNESS_RESPONSE_BODY_BYTES = 128 * 1024
 MAX_HARNESS_EVIDENCE_BYTES = 64 * 1024
 MAX_HARNESS_LOG_BYTES = 256 * 1024
 UPSTREAM_REQUEST_LOG_LABEL = "upstream request log"
@@ -786,12 +787,13 @@ def configuration_content(rules: str, certificate: str, listen_port: int, upstre
         followup_backend = f"\nbackend htx_followup\n    server followup 127.0.0.1:{followup_port}\n"
     return f"""global
     log stdout format raw local0
+    tune.bufsize 81920
 
 defaults
     mode http
 {global_logging}    timeout connect 2s
-    timeout client 5s
-    timeout server 5s
+    timeout client 30s
+    timeout server 30s
 
 frontend htx_in
     bind 127.0.0.1:{listen_port} ssl crt {certificate}
@@ -1220,14 +1222,19 @@ def write_host_evidence(
 
 # These deliberately additional operations never enter the compact active suite
 # or the canonical Safe summary. Their original per-case files remain separate.
+# The filter holds a response up to 64 KiB, so each case commits a larger first
+# chunk. A Parent without that hold still forwards a late denial in off mode.
+P4_MODE_FILL_BYTES = 70000
+P4_MODE_OFF_FORWARDS = not (
+    connector_root() / "common/include/msconnector/response_hold.h").is_file()
 P4_MODE_CASES = {
     "strict": ("strict", 1048576, MIME_TEXT_PLAIN, True, False),
-    "off": ("off", 1048576, MIME_TEXT_PLAIN, True, True),
-    "reject": ("safe", 32, MIME_TEXT_PLAIN, False, False),
-    "reject_high_limit": ("safe", 64, MIME_TEXT_PLAIN, False, True),
-    "reject_mime_excluded": ("safe", 32, MIME_APPLICATION_JSON, False, True),
+    "off": ("off", 1048576, MIME_TEXT_PLAIN, True, P4_MODE_OFF_FORWARDS),
+    "reject": ("safe", P4_MODE_FILL_BYTES + 32, MIME_TEXT_PLAIN, False, False),
+    "reject_high_limit": ("safe", P4_MODE_FILL_BYTES + 64, MIME_TEXT_PLAIN, False, True),
+    "reject_mime_excluded": ("safe", P4_MODE_FILL_BYTES + 32, MIME_APPLICATION_JSON, False, True),
 }
-P4_MODE_FIRST = b"first-byte-prefix"
+P4_MODE_FIRST = b"first-byte-prefix" + b"x" * P4_MODE_FILL_BYTES
 P4_MODE_MARKER = b"no-crs-response-body-marker"
 P4_MODE_PLAIN = b"bounded-response-tail-00000"
 
@@ -1296,6 +1303,35 @@ def _p4_validate_barrier(root: Path, case_root: Path, run_id: str, case: str,
     expected = {**first_byte_evidence(root, str(paused_path), str(first_path)),
                 "run_id": run_id, "case": case, "request_path": request_path}
     _p4_require(barrier == expected, "P4 barrier differs from original first-byte observations")
+
+
+def _p4_native_transaction(access_id: str, native_ids: set[str]) -> str:
+    """Return the connector's ID for one access log row.
+
+    The access log only knows the stream counter. The connector may put the
+    start time of the process in front of it.
+    """
+
+    prefix, _, counter = access_id.rpartition("-")
+    matches = [value for value in native_ids if value == access_id
+               or re.fullmatch(re.escape(prefix) + r"-\d+-" + re.escape(counter), value)]
+    _p4_require(len(matches) <= 1, "ambiguous native transaction")
+    return matches[0] if matches else access_id
+
+
+def _p4_split_decisions(events: list[dict], transaction: str, control: str) -> list[dict]:
+    """Return the decisions of the target; check the request-body completions."""
+
+    decisions = [row for row in events if row.get("event") != "phase_complete"]
+    completed = [row for row in events if row.get("event") == "phase_complete"]
+    _p4_require(all(row.get("transaction_id") == transaction for row in decisions)
+                and all(row.get("transaction_id") in {transaction, control} for row in completed),
+                "foreign Common event transaction")
+    _p4_require(len({row.get("transaction_id") for row in completed}) == len(completed)
+                and all(row.get("phase") == "request_body" and row.get("status") == "ok"
+                        and row.get("action") == "allow" for row in completed),
+                "unexpected native phase completion")
+    return decisions
 
 
 def _p4_reject_native_errors(root: Path, case_root: Path, transaction: str) -> None:
@@ -1402,10 +1438,10 @@ def _p4_validate_decision(events: list[dict], native: str, case: str,
                         "rule intervention lacks original EOS/rule witness")
             _p4_require(decision.get("late_intervention_mode") == mode,
                         "Parent native event mode label contradicts effective " + mode)
-            if case == "strict":
+            if case == "strict" or not P4_MODE_OFF_FORWARDS:
                 expected = (f"transaction_id={transaction} phase=4 status=403 rule_id=1100301 "
                             "requested_action=deny resolved_policy_action=abort_connection host_action=abort_connection")
-                _p4_require(native.count(expected) == 1, "Strict lacks one native host abort action")
+                _p4_require(native.count(expected) == 1, mode.capitalize() + " lacks one native host abort action")
                 host_action = "abort_connection_requested"
             else:
                 _p4_require("response-body late intervention observed" not in native,
@@ -1445,18 +1481,19 @@ def validate_p4_mode_case(runtime_root: str, case: str, run_id: str) -> dict:
     control = [row for row in access if row.get("uri") == request_path + FOLLOWUP_SUFFIX]
     _p4_require(len(access) == 2 and len(target) == 1 and len(control) == 1,
                 "missing, duplicate or foreign native access transaction")
-    transaction = safe_htx_transaction_id(target[0].get("transaction_id"))
-    control_transaction = safe_htx_transaction_id(control[0].get("transaction_id"))
+    events = _p4_json_rows(root, case_root / COMMON_EVENTS_FILE, "native Common event")
+    native_ids = {safe_htx_transaction_id(row.get("transaction_id")) for row in events}
+    transaction, control_transaction = (
+        _p4_native_transaction(safe_htx_transaction_id(row.get("transaction_id")), native_ids)
+        for row in (target[0], control[0]))
     _p4_require(transaction != control_transaction and target[0].get("status") == 200
                 and control[0].get("status") == 200, "target/followup transaction conflict")
-    events = _p4_json_rows(root, case_root / COMMON_EVENTS_FILE, "native Common event")
     native = bounded_artifact_text(root, case_root / HAPROXY_STDERR_FILE, "native host log", MAX_HARNESS_LOG_BYTES)
-    _p4_require(all(row.get("transaction_id") == transaction for row in events),
-                "foreign Common event transaction")
+    decisions = _p4_split_decisions(events, transaction, control_transaction)
     _p4_reject_native_errors(root, case_root, transaction)
     expected_events = 1 if has_rule or case == "reject" else 0
-    _p4_require(len(events) == expected_events, "missing or duplicate native decision")
-    host_action = _p4_validate_decision(events, native, case, transaction, mode)
+    _p4_require(len(decisions) == expected_events, "missing or duplicate native decision")
+    host_action = _p4_validate_decision(decisions, native, case, transaction, mode)
     return {"status": "PASS", "scope": "opt_in_native_h1_p4", "run_id": run_id,
             "case": case, "effective_mode": mode, "effective_response_body_limit": limit,
             "effective_mime_selection": mime, "target_transaction_id": transaction,

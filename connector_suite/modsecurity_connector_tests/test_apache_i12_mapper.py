@@ -6,6 +6,7 @@ I12_APACHE_MAPPER_EVIDENCE_DIR.
 """
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_tests.c_source_contract import holds_responses
 
 import hashlib
 import json
@@ -141,6 +142,26 @@ class ApacheI12RealMapperTests(unittest.TestCase):
         content_types = [row[1] for row in explicit["response_header"]
                          if row[0].lower() == "content-type"]
         self.assertEqual(content_types, ["application/json; charset=us-ascii"])
+
+    @unittest.skipUnless(holds_responses(ROOT), "this Connector passes the raw request target")
+    def test_rules_get_path_and_accepting_socket(self):
+        for target, expected in (
+                ("/a/b?c=d", "/a/b?c=d"),
+                ("http://localhost/a/b?c=d", "/a/b?c=d"),
+                ("http://localhost:8080/", "/"),
+                ("http://localhost", "/"),
+                ("http://localhost?c=d", "/?c=d"),
+                # The text must stay encoded, or the engine decodes it twice.
+                ("http://localhost/%2541%2f?c=%2525", "/%2541%2f?c=%2525"),
+                # A URL inside the query does not make the target absolute.
+                ("/go?to=http://other.test/x", "/go?to=http://other.test/x"),
+                ("*", "*")):
+            with self.subTest(target=target):
+                completed = subprocess.run([str(self.binary), "target", target],
+                                           capture_output=True, text=True, timeout=10)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(completed.stdout.splitlines(), [
+                    f"uri={expected}", "server=192.0.2.7:18443", "fallback=localhost:8080"])
 
 
 

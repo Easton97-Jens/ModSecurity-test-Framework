@@ -119,6 +119,25 @@ class FallbackYamlParserHardeningTests(unittest.TestCase):
         self.assertLess(time.perf_counter() - started, 0.5)
 
 
+class ResponseFillBytesTests(unittest.TestCase):
+    """The filler keeps a case response above the connectors' 64 KiB hold."""
+
+    def test_filler_follows_the_configured_body(self) -> None:
+        case = {"response": {"body": "marker\n", "fill_bytes": 70000}}
+        runner_core._validate_response(case, "")
+        self.assertEqual(runner_core.response_body(case), "marker\n" + "x" * 70000)
+
+    def test_a_case_without_filler_keeps_its_body(self) -> None:
+        self.assertEqual(runner_core.response_body({"response": {"body": "marker\n"}}), "marker\n")
+        self.assertEqual(runner_core.response_body({}), runner_core.DEFAULT_RESPONSE_BODY)
+
+    def test_rejects_an_unbounded_or_untyped_filler(self) -> None:
+        for value in (-1, runner_core.MAX_RESPONSE_FILL_BYTES + 1, True, "70000", 1.5, None):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "fill_bytes must be an integer"):
+                    runner_core._validate_response({"response": {"fill_bytes": value}}, "")
+
+
 class MarkdownHeadingHardeningTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

@@ -361,6 +361,69 @@ class SynchronizedUpstreamSecurityBoundaryTests(unittest.TestCase):
                 )
         connect.assert_not_called()
 
+    def test_first_chunk_filler_is_sent_before_the_barrier(self) -> None:
+        # Connectors hold a response up to 64 KiB, so an early first byte needs
+        # a first chunk above that bound.
+        module = self.upstream_module
+        fill_bytes = 70000
+        with tempfile.TemporaryDirectory(prefix="synchronized-upstream-fill-") as temporary_directory:
+            root = Path(temporary_directory)
+            ready, paused, release = (root / name for name in ("ready", "paused", "release"))
+            errors: list[BaseException] = []
+
+            def serve() -> None:
+                try:
+                    module.serve_with_control_files(
+                        ready_file=ready,
+                        paused_file=paused,
+                        release_file=release,
+                        control_root=root,
+                        timeout=10.0,
+                        first_chunk_fill_bytes=fill_bytes,
+                    )
+                except (OSError, ValueError, module.StreamingProbeError) as exc:
+                    errors.append(exc)
+
+            server = threading.Thread(target=serve, daemon=True)
+            server.start()
+            self._wait_until(ready.exists)
+            port = json.loads(ready.read_text(encoding="utf-8"))["upstream_port"]
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10.0)
+            self.addCleanup(connection.close)
+            connection.request("GET", "/")
+            response = connection.getresponse()
+            expected = module.FIRST_CHUNK_PREFIX + b"x" * fill_bytes
+            self.assertEqual(response.read(len(expected)), expected)
+            self._wait_until(paused.exists)
+            record = json.loads(paused.read_text(encoding="utf-8"))
+            self.assertEqual(record["first_chunk_size"], len(expected))
+            self.assertFalse(record["upstream_eos_sent"])
+            release.touch()
+            self.assertEqual(response.read(), b"no-crs-response-body-marker")
+            server.join(10.0)
+        self.assertFalse(server.is_alive())
+        self.assertEqual(errors, [])
+
+    def _wait_until(self, condition) -> None:
+        deadline = time.monotonic() + 10.0
+        while not condition():
+            if time.monotonic() > deadline:
+                self.fail("the synchronized upstream did not reach the expected state")
+            time.sleep(0.01)
+
+    def test_first_chunk_filler_is_bounded(self) -> None:
+        module = self.upstream_module
+        parse = module._parse_first_chunk_fill_bytes
+        self.assertEqual(parse("0"), 0)
+        self.assertEqual(
+            parse(str(module.MAXIMUM_FIRST_CHUNK_FILL_BYTES)),
+            module.MAXIMUM_FIRST_CHUNK_FILL_BYTES,
+        )
+        for value in ("-1", str(module.MAXIMUM_FIRST_CHUNK_FILL_BYTES + 1), "64k", ""):
+            with self.subTest(value=value):
+                with self.assertRaises(module.argparse.ArgumentTypeError):
+                    parse(value)
+
 
 if __name__ == "__main__":
     unittest.main()

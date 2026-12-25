@@ -51,6 +51,57 @@ LIGHTTPD_VERSION = contract_value("LIGHTTPD_VERSION")
 PATCH = CONNECTOR / "patches" / contract_value("LIGHTTPD_PATCH_FILENAME")
 
 
+def declared_hook_abi() -> str:
+    match = re.search(
+        r"^\+#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION (\d+)$",
+        PATCH.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if match is None:
+        raise ValueError("lighttpd patch declares no stream hook ABI")
+    return match.group(1)
+
+
+# The reviewed contract of each hook ABI: its name in the build scripts, the
+# entity hook position and the host symbols a build must prove.
+HOOK_ABI = declared_hook_abi()
+HOOK_ABI_NAME, HOOK_POSITION, HOOK_SYMBOLS = {
+    "2": (
+        "response-abort hook ABI v2",
+        "http1_entity_body_before_transfer_encoding",
+        (
+            "plugins_call_handle_request_body",
+            "plugins_call_handle_response_body",
+            "plugins_call_handle_response_abort",
+            "http_chunk_msconnector_abort_response",
+        ),
+    ),
+    "3": (
+        "response-inspection hook ABI v3",
+        "entity_body_before_protocol_framing",
+        (
+            "plugins_call_handle_request_body",
+            "plugins_call_handle_response_body",
+            "plugins_call_handle_response_abort",
+            "http_chunk_msconnector_abort_response",
+            "http_response_msconnector_inspect",
+        ),
+    ),
+}[HOOK_ABI]
+
+
+def patch_hunk(marker: str) -> str:
+    """Return the one patch hunk that contains the marker."""
+    hunks = [
+        hunk
+        for hunk in re.split(r"(?m)^(?=@@ |--- a/)", PATCH.read_text(encoding="utf-8"))
+        if hunk.startswith("@@ ") and marker in hunk
+    ]
+    if len(hunks) != 1:
+        raise AssertionError(f"{marker!r} is in {len(hunks)} patch hunks")
+    return hunks[0]
+
+
 def _load_no_crs_namespace_tests():
     """Load the namespace integration tests without importing test packages."""
 
@@ -119,7 +170,7 @@ class PatchedCoreBootstrapTest(unittest.TestCase):
             "    esac\n"
             "done\n"
             "[ -n \"$target\" ]\n"
-            "printf '%s\\n' '#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION 2' > \"$target/src/plugin.h\"\n"
+            f"printf '%s\\n' '#define LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION {HOOK_ABI}' > \"$target/src/plugin.h\"\n"
             "printf '%s\\n' '#define LIGHTTPD_MSCONNECTOR_PLUGIN_ABI_VERSION 2' >> \"$target/src/plugin.h\"\n",
         )
         self._write_script(
@@ -144,9 +195,7 @@ class PatchedCoreBootstrapTest(unittest.TestCase):
         self._write_script(
             tools / "nm",
             "#!/bin/sh\n"
-            "printf '%s\\n' '00000000 T plugins_call_handle_request_body'\n"
-            "printf '%s\\n' '00000000 T plugins_call_handle_response_body'\n"
-            "printf '%s\\n' '00000000 T plugins_call_handle_response_abort'\n",
+            + "".join(f"printf '%s\\n' '00000000 T {symbol}'\n" for symbol in HOOK_SYMBOLS),
         )
 
         if configure:
@@ -403,9 +452,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("+            http_response_backend_error(r);", patch)
         self.assertIn("+            gw_connection_close(hctx, r);", patch)
         self.assertIn("+            return HANDLER_FINISHED;", patch)
-        guard = patch.split("@@ -2433,4 +2433,18 @@", 1)[1].split(
-            "--- a/src/plugin.h", 1
-        )[0]
+        guard = patch_hunk("if (hctx->gw_mode == GW_AUTHORIZER")
         self.assertLess(
             guard.index("http_response_backend_error(r);"),
             guard.index("gw_connection_close(hctx, r);")
@@ -418,7 +465,7 @@ class PatchedHostContractTest(unittest.TestCase):
     def test_patch_advances_response_hook_step_by_record_size(self) -> None:
         patch = PATCH.read_text(encoding="utf-8")
         self.assertIn("--- a/src/response.c\n+++ b/src/response.c\n", patch)
-        self.assertIn("@@ -490,5 +490,5 @@", patch)
+        self.assertRegex(patch, r"@@ -(489,7|490,5) \+\1 @@")
         self.assertIn(
             "for (; (rc = plfd->fn(r, plfd->data)) == HANDLER_GO_ON; ++plfd)\n"
             "-        ++r->resp_fn_step;\n"
@@ -464,7 +511,13 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("module_sha256", check)
         self.assertIn("core_binary_sha256", check)
         self.assertIn("PROXY_MODULE_PATH", host)
-        self.assertIn("mod_proxy_plugin_init", host)
+        if HOOK_ABI == "2":
+            self.assertIn("mod_proxy_plugin_init", host)
+        else:
+            self.assertIn('stage_core_module mod_proxy "$PROXY_MODULE_PATH"', host)
+            self.assertIn('stage_core_module mod_h2 "$H2_MODULE_PATH"', host)
+            self.assertIn("${module_name}_plugin_init$", host)
+            self.assertIn("h2_module_sha256", host)
         self.assertIn("proxy_module_sha256", host)
         self.assertIn("proxy_module_sha256", check)
         self.assertIn("hook_abi_from_header", core)
@@ -473,15 +526,17 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertNotIn("plugin_hook_abi=1", core)
         self.assertNotIn("plugin_hook_abi=1", host)
 
-    def test_patched_build_contract_requires_exact_v2_and_abort_export(self) -> None:
+    def test_patched_build_contract_requires_exact_abi_and_abort_export(self) -> None:
         core = (CONNECTOR / "build" / "build_patched_core.sh").read_text(encoding="utf-8")
         host = (CONNECTOR / "build" / "build_patched_host.sh").read_text(encoding="utf-8")
         patcher = (CONNECTOR / "build" / "apply_core_patch.sh").read_text(encoding="utf-8")
-        for script in (core, host, patcher):
-            self.assertIn("response-abort hook ABI v2", script) if script is not patcher else self.assertIn("exactly ABI v2", script)
+        self.assertIn(HOOK_ABI_NAME, core)
+        self.assertIn(HOOK_ABI_NAME, host)
+        self.assertIn(f"exactly ABI v{HOOK_ABI}", patcher)
+        for symbol in HOOK_SYMBOLS:
+            self.assertIn(symbol, host)
         self.assertIn("plugins_call_handle_response_abort", core)
-        self.assertIn("plugins_call_handle_response_abort", host)
-        self.assertIn("plugin_hook_abi=2", core)
+        self.assertIn(f"plugin_hook_abi={HOOK_ABI}", core)
 
     def test_patched_config_allows_only_identity_entity_body_input(self) -> None:
         preparer = HARNESS / "prepare_patched_lifecycle_smoke.sh"
@@ -616,7 +671,14 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("if (!http_chunk_msconnector_abort_response(r))", abort)
         self.assertIn("MSCONNECTOR_ERROR_HOST_API_FAILURE", abort)
         self.assertIn("MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION", abort)
-        self.assertIn('"connection_aborted", 1, &runtime_error)', abort)
+        if HOOK_ABI == "2":
+            self.assertIn('"connection_aborted", 1, &runtime_error)', abort)
+        else:
+            # Only this stream ends on HTTP/2; other streams keep the connection.
+            self.assertIn("const int stream_reset = r->http_version >= HTTP_VERSION_2;", abort)
+            self.assertIn("stream_reset ? MSCONNECTOR_DECISION_ACTION_STREAM_RESET", abort)
+            self.assertIn('stream_reset ? "stream_reset" : "connection_aborted",', abort)
+            self.assertIn("!stream_reset, &runtime_error)", abort)
         self.assertIn("return PLUGIN_BODY_HOOK_ABORT;", abort)
         self.assertLess(
             abort.index("http_chunk_msconnector_abort_response(r)"),
@@ -648,7 +710,7 @@ class PatchedHostContractTest(unittest.TestCase):
         self.assertIn("if (r->gw_dechunk->done) {", patch)
         self.assertIn("return http_chunk_msconnector_entity_close(r);", patch)
         self.assertNotIn("msconnector-eos-debug", patch)
-        self.assertIn("http1_entity_body_before_transfer_encoding", (
+        self.assertIn(HOOK_POSITION, (
             CONNECTOR / "build" / "build_patched_core.sh"
         ).read_text(encoding="utf-8"))
         self.assertNotIn("--- a/src/connections.c", patch)
@@ -862,18 +924,22 @@ class PatchedHostContractTest(unittest.TestCase):
             "static int mod_msconnector_response_headers_committed"
         )
         emitter = module.index("static int mod_msconnector_emit_host_transaction_id")
-        response_body_committed = module.index(
-            "static int mod_msconnector_response_body_committed"
-        )
         response_start = module.rindex("REQUEST_FUNC(mod_msconnector_handle_response_start)")
         request_reset = module.rindex("REQUEST_FUNC(mod_msconnector_handle_request_reset)")
 
         self.assertLess(headers_committed, guard)
         self.assertLess(emitter, guard)
-        self.assertGreater(response_body_committed, guard)
         self.assertGreater(response_start, guard)
         self.assertIn("http_header_response_set", module[:guard])
-        self.assertNotIn("mod_msconnector_response_body_committed", module[:guard])
+        # Every failure path reports the commit state, so a Parent that names
+        # it once shares the helper with the stock path.
+        if HOOK_ABI == "2":
+            self.assertNotIn("mod_msconnector_response_body_committed", module[:guard])
+        else:
+            self.assertLess(
+                module.index("static int mod_msconnector_response_body_committed"),
+                module.index("static handler_t mod_msconnector_fail_request"),
+            )
 
         response_hook = module[response_start:request_reset]
         self.assertNotIn("#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION", response_hook)
@@ -1312,7 +1378,8 @@ class PatchedHostContractTest(unittest.TestCase):
             lifecycle,
         )
         self.assertIn(
-            'if [ "$connector" = lighttpd ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]; then',
+            'if [ "$connector" = lighttpd ] && { [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecycle ]'
+            ' || [ "$five_connector_profile_enabled" -eq 1 ]; }; then',
             lifecycle,
         )
         self.assertIn(

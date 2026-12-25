@@ -97,7 +97,7 @@ static char *ngx_str_to_char(ngx_str_t value, ngx_pool_t *pool) { (void)pool; re
 static ngx_pool_t *ngx_http_modsecurity_pcre_malloc_init(ngx_pool_t *pool) { return pool; }
 static void ngx_http_modsecurity_pcre_malloc_done(ngx_pool_t *pool) { (void)pool; }
 static int msc_process_response_headers(void *tx, unsigned status, const char *version) {
-    if (tx != &context || status != 200 || strcmp(version,"HTTP 1.1")) abort();
+    if (tx != &context || status != 200 || (strcmp(version,"HTTP/1.1") && strcmp(version,"HTTP 1.1"))) abort();
     ++native_calls; return native_return;
 }
 static int ngx_http_modsecurity_process_intervention(void *tx, ngx_http_request_t *r, int early) { (void)r; (void)early; if (tx != &context) abort(); ++intervention_calls; return 0; }

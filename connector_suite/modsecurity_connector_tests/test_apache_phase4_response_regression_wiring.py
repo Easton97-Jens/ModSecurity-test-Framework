@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard the Parent-owned Apache Phase-4 response regression seam."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_connector_tests.c_source_contract import holds_responses
 
 from pathlib import Path
 import json
@@ -163,10 +164,13 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         harness = HARNESS.read_text(encoding="utf-8")
 
         self.assertEqual(
-            harness.count("readonly PHASE4_FIRST_BYTE_PREFIX='first-byte-prefix'"),
+            harness.count(
+                "PHASE4_FIRST_BYTE_PREFIX=first-byte-prefix"
+                "$(printf '%*s' \"$PHASE4_FIRST_CHUNK_FILL_BYTES\" '' | tr ' ' 'x')"
+            ),
             1,
         )
-        self.assertEqual(harness.count("first-byte-prefix"), 3)
+        self.assertEqual(harness.count("first-byte-prefix"), 1)
         self.assertNotIn("grep -F 'first-byte-prefix'", harness)
         self.assertNotIn("grep -F $PHASE4_FIRST_BYTE_PREFIX", harness)
         self.assertEqual(harness.count('grep -F "$PHASE4_FIRST_BYTE_PREFIX"'), 3)
@@ -179,7 +183,7 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         )
         self.assertEqual(harness.count(PHASE4_RESPONSE_BODY_MARKER), 1)
         self.assertEqual(
-            harness.count('expected_body="first-byte-prefix$PHASE4_RESPONSE_BODY_MARKER"'),
+            harness.count('expected_body="$PHASE4_FIRST_BYTE_PREFIX$PHASE4_RESPONSE_BODY_MARKER"'),
             2,
         )
         self.assertNotIn(f"grep -F '{PHASE4_RESPONSE_BODY_MARKER}'", harness)
@@ -410,24 +414,28 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
                 for marker in markers:
                     self.assertIn(marker, source)
 
-    def test_all_mime_phase4_path_decides_uncommitted_terminal_brigade_before_forwarding(self) -> None:
-        filters = FILTERS.read_text(encoding="utf-8")
-        utils = UTILS.read_text(encoding="utf-8")
-        self.assertIn("apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,", filters)
+    def _assert_response_is_held_until_eos(self, output: str) -> None:
+        """Up to 64 KiB wait for EOS; data that comes with EOS never leaves early."""
+        steps = (
+            "if (eos_bucket == NULL && apache_phase4_holds_response(msr, r))",
+            "rc = apache_phase4_hold_brigade(msr, r, bb_in);",
+            "apache_phase4_take_held_brigade(msr, bb_in);",
+            "if (eos_bucket == NULL)\n",
+            "rc = apache_phase4_decide(msr, conf, f, bb_in);",
+            "return apache_phase4_release_response_brigade(msr, f, bb_in, 0);",
+            "return apache_output_filter_finish_response(msr, conf, f, bb_in, bb_in);",
+        )
+        positions = [output.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("apr_brigade_split_ex(", output)
+
+    def _assert_uncommitted_brigade_is_decided_before_the_split(self, filters: str, output: str) -> None:
         self.assertIn("apr_brigade_split_ex(bb_in, eos_bucket, NULL)", filters)
-        self.assertIn("apache_phase4_release_response_brigade", filters)
-        self.assertIn("apache_phase4_normalize_response_brigade", filters)
-        self.assertIn("APR_BUCKET_IS_FLUSH(bucket)", filters)
-        self.assertNotIn("ap_save_brigade(", filters)
-        self.assertNotIn("MSCONNECTOR_PHASE4_MAX_HELD_BUCKETS", filters)
-        self.assertNotIn("response_brigade_bucket_count", filters)
         self.assertIn("Forward nonterminal brigades at once", filters)
         self.assertIn("No body data", filters)
         self.assertIn("is retained across output-filter calls", filters)
-        self.assertIn("if (APR_BRIGADE_EMPTY(bb_in))", filters)
         self.assertIn("if (!apache_phase4_response_committed(msr, r))", filters)
         self.assertIn("return apache_output_filter_finish_response(msr, conf, f,\n            bb_in, bb_in);", filters)
-        output = filters[filters.index("apr_status_t output_filter("):]
         self.assertLess(
             output.index("if (eos_bucket == NULL)"),
             output.index("if (!apache_phase4_response_committed(msr, r))"),
@@ -436,6 +444,23 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
             output.index("if (!apache_phase4_response_committed(msr, r))"),
             output.index("apr_brigade_split_ex(bb_in, eos_bucket, NULL)"),
         )
+
+    def test_all_mime_phase4_path_decides_uncommitted_terminal_brigade_before_forwarding(self) -> None:
+        filters = FILTERS.read_text(encoding="utf-8")
+        utils = UTILS.read_text(encoding="utf-8")
+        self.assertIn("apache_output_filter_prepare_response_brigade(msr, conf, f, &bb_in,", filters)
+        self.assertIn("apache_phase4_release_response_brigade", filters)
+        self.assertIn("apache_phase4_normalize_response_brigade", filters)
+        self.assertIn("APR_BUCKET_IS_FLUSH(bucket)", filters)
+        self.assertNotIn("ap_save_brigade(", filters)
+        self.assertNotIn("MSCONNECTOR_PHASE4_MAX_HELD_BUCKETS", filters)
+        self.assertNotIn("response_brigade_bucket_count", filters)
+        self.assertIn("if (APR_BRIGADE_EMPTY(bb_in))", filters)
+        output = filters[filters.index("apr_status_t output_filter("):]
+        if "apache_phase4_holds_response(" in filters:
+            self._assert_response_is_held_until_eos(output)
+        else:
+            self._assert_uncommitted_brigade_is_decided_before_the_split(filters, output)
         self.assertIn("next-filter invocation is the Apache commitment boundary", filters)
         self.assertIn("(starts_response || terminal) && !msr->response.committed", filters)
         self.assertIn("A progressive downstream failure may already have exposed a body", filters)
@@ -509,9 +534,29 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertIn('strcmp(connection_protocol, AP_PROTOCOL_HTTP1)', helper)
         self.assertIn("HTTP_VERSION(1, 0)", helper)
         self.assertIn("HTTP_VERSION(1, 1)", helper)
-        self.assertIn('return "HTTP 2.0"', helper)
-        self.assertIn('return "HTTP 3.0"', helper)
+        # RESPONSE_PROTOCOL has the form of the status line, "HTTP/2.0". The
+        # Parent before the response hold wrote "HTTP 2.0".
+        separator = "/" if holds_responses(ROOT) else " "
+        self.assertIn(f'return "HTTP{separator}2.0"', helper)
+        self.assertIn(f'return "HTTP{separator}3.0"', helper)
         self.assertNotIn("r->protocol", helper)
+
+    def _assert_hold_guidance(self, english: str, german: str, safe: str,
+                              reference: str, reference_de: str) -> None:
+        self.assertIn("It holds a response of up to 64 KiB until P4 has decided, so a denial "
+                      "replaces it completely.", english)
+        self.assertIn("Eine Response bis 64 KiB hält Apache zurück, bis P4 entschieden hat; "
+                      "eine Ablehnung ersetzt sie dann vollständig.", german)
+        self.assertIn("Safe records it as `log_only` and continues.", english)
+        self.assertIn("Safe zeichnet es als `log_only` auf und setzt fort.", german)
+        self.assertIn("It holds a response of\n# up to 64 KiB until Phase 4 has decided", safe)
+        self.assertIn("Apache holds a response of up to 64 KiB until P4 has decided", reference)
+        self.assertIn("Apache hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat", reference_de)
+        for text in (english, safe, reference):
+            self.assertNotIn("without waiting for EOS", text)
+            self.assertNotIn("retains no response brigades", text)
+        for text in (german, reference_de):
+            self.assertNotIn("ohne Warten auf EOS", text)
 
     def test_example_guidance_matches_the_progressive_phase4_contract(self) -> None:
         english = APACHE_EXAMPLE_README.read_text(encoding="utf-8")
@@ -526,6 +571,9 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertIn("[Konfigurationsreferenz](configuration-reference.de.md)", german)
         english_text = " ".join(english.split())
         german_text = " ".join(german.split())
+        if holds_responses(ROOT):
+            self._assert_hold_guidance(english_text, german_text, safe, reference, reference_de)
+            return
         self.assertIn("Apache appends each data bucket to the engine and forwards "
                       "nonterminal brigades immediately.", english_text)
         self.assertIn("If the current brigade contains EOS before commitment, "

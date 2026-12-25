@@ -276,7 +276,7 @@ class ApacheCommonAdoptionCheckerTests(unittest.TestCase):
                 "msr->response_body_bytes_seen = msconnector_transaction_counter_add(\n"
                 "            msr->response_body_bytes_seen, len);",
                 "msr->response_body_bytes_seen += len;")
-        self._assert_rejected(mutate, "Apache Phase4 splits at EOS")
+        self._assert_rejected(mutate, "Apache Phase4 decides at EOS before the last data")
 
     def test_current_helper_based_input_filter_is_accepted(self) -> None:
         result = self._run_checker()

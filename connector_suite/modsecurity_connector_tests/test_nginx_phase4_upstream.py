@@ -1,9 +1,9 @@
 """Actual loopback wire checks for the bounded split response fixture."""
-from modsecurity_test_framework.connector_context import connector_root, load_source
+from modsecurity_test_framework.connector_context import load_source, test_root
 import socket
 import unittest
 
-PATH = connector_root() / "ci/runtime/common/nginx_phase4_upstream.py"
+PATH = test_root() / "connector_suite/modsecurity_connector_ci/runtime/common/nginx_phase4_upstream.py"
 upstream = load_source(PATH)
 
 
@@ -30,7 +30,7 @@ class Phase4UpstreamTest(unittest.TestCase):
             self.assertNotIn("body", observations)
 
     def test_unknown_network_address_or_unbounded_input_rejected(self):
-        for chunks in ((), (b"",), (b"x" * 4097,), (b"x",) * 9, ("text",)):
+        for chunks in ((), (b"",), (b"x" * (upstream.MAX_BODY_BYTES + 1),), (b"x",) * 9, ("text",)):
             with self.subTest(chunks=tuple(len(c) for c in chunks)), self.assertRaises(ValueError):
                 upstream.BoundedPhase4Upstream(chunks)
 

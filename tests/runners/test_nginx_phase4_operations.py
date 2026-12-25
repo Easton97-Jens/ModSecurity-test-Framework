@@ -11,7 +11,7 @@ from modsecurity_test_framework.runners import nginx_phase4_contracts as contrac
 def fixture(record):
     spec = contracts.operation(record)
     body = "".join(spec["response_chunks"]).encode()
-    partial = len(body) > 64
+    partial = "engine_limit_bytes" in spec and len(body) > 64
     retained = min(len(body), 64) if "engine_limit_bytes" in spec else len(body)
     event = {"connector": "nginx", "integration_mode": "native-nginx-http-module",
              "transaction_id": "unit-run-2-1", "phase": "response_body", "method": "GET",
@@ -63,13 +63,13 @@ def rejection_fixture(committed=True):
     record = "phase4_body_reject"
     receipt, raw = fixture(record)
     append = receipt["native_events"][0]
-    append["reason"] = "native_return=1;append_size=65;append_index=1;engine_retained_bytes=0"
+    append["reason"] = "native_return=1;append_size=65;append_index=1;engine_retained_bytes=64"
     event = {**append, "event": "body_limit", "message_id": "MSCONN_EVENT_BODY_LIMIT",
              "reason": "response_body_limit_exceeded", "body_limit_outcome": "reject", "http_status": 403,
              "visible_http_status": 200 if committed else 0, "rule_id": "",
              "status": "blocked", "action": "abort_connection" if committed else "deny",
              "requested_action": "deny",
-             "actual_action": "abort_connection" if committed else "deny",
+             "actual_action": "abort_connection" if committed else "",
              "transport_result": "connection_aborted" if committed else "not_observable",
              "response_committed": committed, "headers_sent": committed,
              "connection_aborted": committed, "body_truncated": True, "eos_seen": False}
@@ -92,9 +92,42 @@ class Phase4OperationsTest(unittest.TestCase):
         return helper.validate_phase4_operation(record, receipt, raw)
 
     def test_closed_nonreject_operations_accept_complete_observed_inputs(self):
-        for record in sorted(contracts.RECORD_IDS - {"phase4_body_reject"}):
+        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_PRECOMMIT_IDS - {"phase4_body_reject"}):
             with self.subTest(record=record):
                 self.assertEqual(self.validate(record, *fixture(record)), [])
+
+    def held_fixture(self, record):
+        receipt, raw = fixture(record)
+        denial = next(item for item in receipt["native_events"] if item["event"] == "phase4_intervention")
+        receipt["native_events"].remove(denial)
+        denial.update(message_id="MSCONN_EVENT_RESPONSE_BLOCKED", status="blocked", action="deny",
+                      actual_action="deny", original_http_status=200, visible_http_status=403,
+                      headers_sent=False, response_committed=False, response_started=False)
+        receipt["native_events"].append(denial)
+        raw.update({"response.bin": b"denied", "client.stdout": b"403",
+                    "response.headers": b"HTTP/1.1 403 Forbidden\r\nContent-Length: 6\r\n\r\n"})
+        receipt.update(observed_http_status=403, response_bytes_received=6,
+                       first_body_byte_before_upstream_eos=False)
+        rebind(receipt, raw)
+        return receipt, raw
+
+    def test_held_small_response_is_denied_before_the_commit(self):
+        for record in sorted(contracts.RECORD_IDS - contracts.LOCAL_PRECOMMIT_IDS
+                             - {"phase4_body_reject", contracts.LEGACY_SAFE_ID}):
+            with self.subTest(record=record):
+                self.assertEqual(self.validate(record, *self.held_fixture(record)), [])
+                receipt, raw = self.held_fixture(record)
+                raw["response.bin"] = contracts.MARKER.encode()
+                rebind(receipt, raw)
+                self.assertTrue(self.validate(record, receipt, raw))
+                receipt, raw = self.held_fixture(record)
+                receipt["native_events"][-1]["response_committed"] = True
+                rebind(receipt, raw)
+                self.assertTrue(self.validate(record, receipt, raw))
+
+    def test_after_commit_record_rejects_a_decision_before_the_commit(self):
+        record = contracts.LEGACY_SAFE_ID
+        self.assertTrue(self.validate(record, *self.held_fixture(record)))
 
     def test_receipt_mismatch_controls(self):
         record = contracts.SPLIT_ID

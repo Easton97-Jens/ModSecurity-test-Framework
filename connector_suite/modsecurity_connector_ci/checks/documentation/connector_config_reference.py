@@ -352,6 +352,80 @@ APACHE_LEGACY_PHASE4_EFFECT = (
 APACHE_PHASE4_SOURCE_CONTRACT_ERROR = "Apache Phase-4 output-filter source contract is unknown"
 
 
+# One Common header bounds the response that every connector keeps back until
+# P4 has decided. A Parent without that header documents its older behavior.
+RESPONSE_HOLD_HEADER = "common/include/msconnector/response_hold.h"
+RESPONSE_HOLD_CONSUMERS = {
+    "apache": "connectors/apache/src/msc_filters.c",
+    "nginx": "connectors/nginx/src/ngx_http_modsecurity_body_filter.c",
+    "haproxy": "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
+}
+PHASE4_HOLD_RESULT = (
+    "holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely "
+    "in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it "
+    "and records log_only; strict and off end it"
+)
+PHASE4_HOLD_RESULT_GERMAN = (
+    "hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung "
+    "ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes "
+    "schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie"
+)
+PHASE4_HOLD_EFFECTS = {
+    "apache": f"Apache {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 stream reset.",
+    "nginx": f"NGINX {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
+    "haproxy": f"The HTX filter {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
+}
+PHASE4_HOLD_SECURITY = {
+    "apache": (
+        "A larger response can already have sent matching data, and its status can no longer change. Event streams, "
+        "gRPC, multipart/x-mixed-replace and upgraded connections are never held."
+    ),
+    "nginx": (
+        "A larger response can already have sent matching data, and its status can no longer change. Event streams, "
+        "gRPC, multipart/x-mixed-replace, upgraded connections and backend responses with X-Accel-Buffering: no are "
+        "never held."
+    ),
+    "haproxy": (
+        "A larger response can already have sent matching data, and its status can no longer change. Event streams, "
+        "gRPC, multipart/x-mixed-replace and upgraded connections are never held. Set tune.bufsize to at least 81920; "
+        "a smaller buffer releases a response before 64 KiB, and HAProxy warns about it at startup."
+    ),
+}
+PHASE4_HOLD_PHASE = (
+    "P4 only. The mode neither turns response inspection off nor changes the result of a held response. "
+    "SecResponseBodyMimeType selects the inspected media types."
+)
+PHASE4_HOLD_COMMON_EFFECT = (
+    "Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 "
+    "has decided, so the mode does not change its result. Common alone owns no host abort primitive."
+)
+
+
+def holds_responses(root: Path) -> bool:
+    """Whether the Parent holds up to 64 KiB, rejecting a changed bound."""
+    if not (root / RESPONSE_HOLD_HEADER).is_file():
+        return False
+    header = _read(root, RESPONSE_HOLD_HEADER)
+    if re.search(r"^#define\s+MSCONNECTOR_RESPONSE_HOLD_LIMIT\s+65536U$", header, re.MULTILINE) is None:
+        raise ValueError("the documented 64 KiB response hold does not match its Common header")
+    return True
+
+
+def phase4_hold_details(root: Path, connector: str) -> dict[str, str]:
+    """Return the mode description of a connector that holds responses."""
+    if not holds_responses(root):
+        return {}
+    if "MSCONNECTOR_RESPONSE_HOLD_LIMIT" not in _read(root, RESPONSE_HOLD_CONSUMERS[connector]):
+        raise ValueError(f"{connector} does not apply the Common response hold")
+    effect = PHASE4_HOLD_EFFECTS[connector]
+    return {
+        "runtime_effect": effect,
+        "description": effect,
+        "phase_relevance": PHASE4_HOLD_PHASE,
+        "security_relevance": PHASE4_HOLD_SECURITY[connector],
+    }
+
+
 def apache_phase4_runtime_effect(root: Path) -> str:
     """Select documentation only for a complete recognized Parent output path."""
     source = _read(root, "connectors/apache/src/msc_filters.c")
@@ -394,6 +468,17 @@ def apache_phase4_runtime_effect(root: Path) -> str:
         "if(!apache_phase4_response_committed(msr,r)){"
         "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);}"
     )
+    held = (
+        "if(eos_bucket==NULL&&apache_phase4_holds_response(msr,r)){"
+        "rc=apache_phase4_hold_brigade(msr,r,bb_in);"
+        "returnrc==APR_SUCCESS?APR_SUCCESS:apache_phase4_fail_closed(msr,f,bb_in,"
+        '\"responsecouldnotbeheldforthePhase4decision\");}'
+        "apache_phase4_take_held_brigade(msr,bb_in);"
+        "if(eos_bucket==NULL){if(apache_phase4_backend_body_complete(msr,r)){"
+        "rc=apache_phase4_decide(msr,conf,f,bb_in);if(rc!=APR_SUCCESS){returnrc;}}"
+        "returnapache_phase4_release_response_brigade(msr,f,bb_in,0);}"
+        "returnapache_output_filter_finish_response(msr,conf,f,bb_in,bb_in);"
+    )
     if body.count(prepare) != 1:
         raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
     tail = body[body.index(prepare):]
@@ -402,6 +487,8 @@ def apache_phase4_runtime_effect(root: Path) -> str:
     if tail == (prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}"
                 + nonterminal + uncommitted + terminal):
         return APACHE_DIRECTIVE_DETAILS["modsecurity_phase4_mode"]["effect"]
+    if tail == prepare + "if(APR_BRIGADE_EMPTY(bb_in)){returnAPR_SUCCESS;}" + held:
+        return PHASE4_HOLD_EFFECTS["apache"]
     raise ValueError(APACHE_PHASE4_SOURCE_CONTRACT_ERROR)
 
 
@@ -486,6 +573,8 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
         )
         if name == "modsecurity_phase4_mode":
             option.update(runtime_effect=phase4_effect, description=phase4_effect)
+            if phase4_effect == PHASE4_HOLD_EFFECTS["apache"]:
+                option.update(phase4_hold_details(root, "apache"))
         if name == "modsecurity_rules_remote":
             option.update(
                 inheritance=REMOTE_RULE_INHERITANCE,
@@ -594,6 +683,7 @@ def extract_nginx(root: Path) -> list[dict[str, Any]]:
                     "and strict may terminate an already-started response through the native abort path."
                 ),
             )
+            option.update(phase4_hold_details(root, "nginx"))
         elif name == "modsecurity_phase4_log":
             effect = (
                 "Opens a connector-owned native NGINX event sink through the Common Runtime's secure "
@@ -722,6 +812,7 @@ def extract_haproxy(root: Path) -> list[dict[str, Any]]:
                 security_relevance="strict records an abort policy request but the native HTX path currently records host action not_attempted; it is not an abort guarantee.",
                 runtime_effect="Initialises common_config.phase4_mode for the filter.", example_file=common["example"], description="Native HTX late-P4 policy argument."),
     ]
+    result[-1].update(phase4_hold_details(root, "haproxy"))
     return result
 
 
@@ -1102,6 +1193,9 @@ def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
     options = []
     for name in keys:
         option = common_runtime_option(name, "common/runtime/msconnector_runtime.c")
+        if name == "phase4_mode" and holds_responses(root):
+            option.update(runtime_effect=PHASE4_HOLD_COMMON_EFFECT, description=PHASE4_HOLD_COMMON_EFFECT,
+                          security_relevance="Limits bound resource use. " + PHASE4_HOLD_COMMON_EFFECT)
         if name in limits:
             cap = limits[name]
             # Keep the explicit unit/security wording from the shared
@@ -2265,6 +2359,15 @@ GERMAN_TEXT: dict[str, str] = {
     "one readable legacy file with MIME tokens": "eine lesbare Legacy-Datei mit MIME-Token",
     "none; deprecated Apache compatibility input": "kein Wert; veraltete Apache-Kompatibilitätseingabe",
     "Apache compatibility parser; deprecated": "Apache-Kompatibilitätsparser; veraltet",
+    PHASE4_HOLD_EFFECTS["apache"]: f"Apache {PHASE4_HOLD_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 mit einem Stream-Reset.",
+    PHASE4_HOLD_EFFECTS["nginx"]: f"NGINX {PHASE4_HOLD_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.",
+    PHASE4_HOLD_EFFECTS["haproxy"]: f"Der HTX-Filter {PHASE4_HOLD_RESULT_GERMAN}, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.",
+    PHASE4_HOLD_SECURITY["apache"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten.",
+    PHASE4_HOLD_SECURITY["nginx"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace, Verbindungen nach einem Upgrade und Backend-Responses mit X-Accel-Buffering: no werden nie zurückgehalten.",
+    PHASE4_HOLD_SECURITY["haproxy"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten. tune.bufsize muss mindestens 81920 sein; ein kleinerer Puffer gibt eine Response schon vor 64 KiB frei, und HAProxy warnt beim Start davor.",
+    PHASE4_HOLD_PHASE: "Nur P4. Der Modus schaltet die Response-Inspektion nicht ab und ändert das Ergebnis einer zurückgehaltenen Response nicht. SecResponseBodyMimeType wählt die geprüften Medientypen.",
+    PHASE4_HOLD_COMMON_EFFECT: "Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation.",
+    "Limits bound resource use. " + PHASE4_HOLD_COMMON_EFFECT: "Limits begrenzen den Ressourcenverbrauch. Dieser Wert speichert die P4-Policy für eine Response über 64 KiB; er ändert das Ergebnis einer kleineren Response nicht. Common allein besitzt keine Host-Abbruchoperation.",
     APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",

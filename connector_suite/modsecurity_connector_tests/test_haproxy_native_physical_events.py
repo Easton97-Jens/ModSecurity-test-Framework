@@ -22,6 +22,8 @@ class NativePhysicalEvents(unittest.TestCase):
             "haproxy_modsecurity_htx_event_reason",
             "haproxy_modsecurity_htx_event_eos",
             "haproxy_modsecurity_htx_prepare_event",
+            "haproxy_modsecurity_htx_phase4_mode_name",
+            "haproxy_modsecurity_htx_prepare_request_body_event",
             "haproxy_modsecurity_htx_event_sink_failed",
             "haproxy_modsecurity_htx_write_optional_late_event",
             "haproxy_modsecurity_htx_is_optional_late_event",
@@ -60,6 +62,12 @@ class NativePhysicalEvents(unittest.TestCase):
 #include <stdlib.h>
 #include <string.h>
 #define HAPROXY_MODSECURITY_HTX_RESPONSE_HANDLE_LENGTH 64U
+/* An internal failure answers 500; a Parent without the response hold, 503. */
+#if __has_include("msconnector/response_hold.h")
+#define INTERNAL_FAILURE_STATUS 500
+#else
+#define INTERNAL_FAILURE_STATUS 503
+#endif
 static void ha_warning(const char *format, ...) { (void)format; }
 /* Product technical rendering is covered by existing binding tests. */
 int haproxy_modsecurity_error_event_write_checked(const haproxy_modsecurity_decision *d,
@@ -80,6 +88,20 @@ int haproxy_modsecurity_transaction_append_response_body_chunk(
  haproxy_modsecurity_transaction *tx, const unsigned char *body, unsigned int size,
  haproxy_modsecurity_decision *decision) {
  (void)tx; (void)body; (void)size; (void)decision; ++append_calls; return 0;
+}
+/* Real construction of the completed-P2 event is covered by the binding tests. */
+static int request_body_events;
+int haproxy_modsecurity_transaction_request_body_event(
+ const haproxy_modsecurity_transaction *tx, msconnector_event *event,
+ msconnector_error *error) {
+ (void)tx; (void)error; ++request_body_events; msconnector_event_init(event);
+ event->meta.connector = "haproxy"; event->meta.integration_mode = "native-htx";
+ event->meta.transaction_id = "recovered"; event->meta.event = "phase_complete";
+ event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+ event->decision.phase = MSCONNECTOR_PHASE_REQUEST_BODY;
+ event->decision.status = MSCONNECTOR_STATUS_OK;
+ event->decision.action = "allow"; event->decision.requested_action = "allow";
+ return 1;
 }
 /* STRUCTS */
 /* FUNCTIONS */
@@ -209,7 +231,8 @@ int main(void) {
      assert(failed.lifecycle.error.error_class == (cause == 1 ?
        MSCONNECTOR_TRANSACTION_ERROR_ENGINE_TIMEOUT : cause == 2 ?
        MSCONNECTOR_TRANSACTION_ERROR_ENGINE_UNAVAILABLE : MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR));
-     assert(failed.lifecycle.error.status == (cause == 1 ? 504 : 503));
+     assert(failed.lifecycle.error.status ==
+       (cause == 1 ? 504 : cause == 2 ? 503 : INTERNAL_FAILURE_STATUS));
      assert(!msconnector_event_file_close(&cfg.events_file, &cfg.events_error));
    }
  }
@@ -235,12 +258,14 @@ int main(void) {
      sink_recovered = 1;
      struct haproxy_modsecurity_htx_filter_context recovered = {0};
      recovered.config = &cfg;
+     strcpy(recovered.lifecycle.transaction_id, "recovered");
      haproxy_modsecurity_decision mandatory = rule; mandatory.phase = 2;
      assert(haproxy_modsecurity_htx_write_event(&recovered, &mandatory));
      assert(!recovered.lifecycle.fail_closed && cfg.events_error.code == MSCONNECTOR_ERROR_NONE);
      mandatory.disruptive = 0; mandatory.rule_id = 0;
      assert(haproxy_modsecurity_htx_write_event(&recovered, &mandatory));
      assert(!recovered.lifecycle.fail_closed && !ferror(cfg.events_file));
+     assert(request_body_events == 1);
      sink_recovered = 0;
    } else {
      assert(late.lifecycle.fail_closed && cfg.events_error.code == MSCONNECTOR_ERROR_IO);

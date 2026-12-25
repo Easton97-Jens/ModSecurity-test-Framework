@@ -32,6 +32,7 @@ request:
 response:
   body: |
     Hello safe
+  fill_bytes: 70000
 
 expect:
   status: 200

@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, holds_responses
 
 ROOT = connector_root()
 PREAMBLE = r'''
@@ -171,10 +171,15 @@ struct haproxy_modsecurity_htx_filter_context {
  haproxy_modsecurity_transaction *transaction;
  struct { int mode; } companion;
  struct { int disabled, fail_closed; haproxy_modsecurity_decision error; } lifecycle;
- struct { int headers_seen, finished; } response;
+ struct { int headers_seen, headers_committed, finished; } response;
 };
 static haproxy_modsecurity_decision requested;
 static int native_calls, aborted, logged, finished;
+/* Only a Parent that holds responses has a decision before the commitment. */
+static int held;
+__attribute__((unused)) static void haproxy_modsecurity_htx_apply_held_decision(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const haproxy_modsecurity_decision *d) {(void)s;assert(!ctx->response.headers_committed && d->disruptive);++held;}
+__attribute__((unused)) static void haproxy_modsecurity_htx_fail_closed_request_phase(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const char *why) {(void)s;(void)why;ctx->lifecycle.fail_closed=1;++aborted;}
+__attribute__((unused)) static void haproxy_modsecurity_htx_mark_quic_response_end(const struct stream *s,const struct http_msg *m) {(void)s;(void)m;}
 static void unregister_data_filter(struct stream *s,void *c,struct filter *f) {(void)s;(void)c;(void)f;}
 static int haproxy_modsecurity_htx_finish_companion_response(struct stream *s,struct filter *f,struct http_msg *m,struct haproxy_modsecurity_htx_filter_context *c) {(void)s;(void)f;(void)m;(void)c;return -1;}
 static void haproxy_modsecurity_htx_fail_closed_postcommit(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const char *why) {(void)s;(void)why;ctx->lifecycle.fail_closed=1;++aborted;}
@@ -192,7 +197,7 @@ int main(void) {
    struct haproxy_modsecurity_htx_filter_context ctx={0};
    struct filter filter={&cfg};struct stream stream={0};struct http_msg msg={0};
    cfg.common_config.phase4_mode=(enum msconnector_phase4_mode)mode;
-   ctx.transaction=(void *)1;ctx.response.headers_seen=1;
+   ctx.transaction=(void *)1;ctx.response.headers_seen=1;ctx.response.headers_committed=1;
    requested=(haproxy_modsecurity_decision){0};requested.phase=4;
    requested.disruptive=1;requested.status=403;
    requested.body_limit=cause==0;
@@ -201,18 +206,31 @@ int main(void) {
    native_calls=aborted=logged=finished=0;
    int result=haproxy_modsecurity_htx_finish_response(&stream,&filter,&msg,&ctx);
    assert(native_calls==1 && ctx.response.finished);
-   if (cause!=1 || mode==MSCONNECTOR_PHASE4_MODE_STRICT) {
+   if (cause!=1 || mode==MSCONNECTOR_PHASE4_MODE_STRICT ||
+       (OFF_ENFORCES && mode==MSCONNECTOR_PHASE4_MODE_OFF)) {
     assert(result==-1 && aborted==1 && ctx.lifecycle.fail_closed);
     if(cause!=1) assert(logged==0);
    } else {
     assert(result==1 && aborted==0 && !ctx.lifecycle.fail_closed);
     assert(logged==1 && finished==1);
    }
+   if (OFF_ENFORCES) {
+    /* Nothing is committed yet: every mode applies the decision itself. */
+    ctx=(struct haproxy_modsecurity_htx_filter_context){0};
+    ctx.transaction=(void *)1;ctx.response.headers_seen=1;
+    native_calls=aborted=logged=held=0;
+    assert(haproxy_modsecurity_htx_finish_response(&stream,&filter,&msg,&ctx)==1);
+    assert(native_calls==1 && held==1 && aborted==0 && logged==0);
+   }
   }
  }
  return 0;
 }
 '''
+        off_enforces = holds_responses(ROOT)
+        if off_enforces:
+            eos = function_definition(source, "haproxy_modsecurity_htx_enforces_late_decision") + "\n" + eos
+        program = program.replace("/* ACTUAL EOS */", f"#define OFF_ENFORCES {int(off_enforces)}\n/* ACTUAL EOS */")
         parent = Path(os.environ.get("TMPDIR") or os.environ["RUNNER_TEMP"])
         with tempfile.TemporaryDirectory(prefix="htx-eos-native-limit-", dir=parent) as temporary:
             directory = Path(temporary)

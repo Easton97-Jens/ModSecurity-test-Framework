@@ -9,11 +9,15 @@ import socket
 import threading
 
 
+# Room for one first chunk above the connector's 64 KiB response hold.
+MAX_BODY_BYTES = 96 * 1024
+
+
 class BoundedPhase4Upstream:
     def __init__(self, chunks, *, pause=False, barrier_timeout=5):
         if (not isinstance(chunks, (list, tuple)) or not 1 <= len(chunks) <= 8
-                or any(not isinstance(chunk, bytes) or not 1 <= len(chunk) <= 4096 for chunk in chunks)
-                or sum(map(len, chunks)) > 8192):
+                or any(not isinstance(chunk, bytes) or not chunk for chunk in chunks)
+                or sum(map(len, chunks)) > MAX_BODY_BYTES):
             raise ValueError("chunks must be one to eight bounded nonempty byte strings")
         if not isinstance(pause, bool) or not 0 < barrier_timeout <= 10:
             raise ValueError("pause must be Boolean and barrier timeout bounded")

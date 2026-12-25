@@ -19,6 +19,7 @@ request:
   path: /apache-phase4/off-deny
 response:
   body: first-byte-prefixno-crs-response-body-marker
+  fill_bytes: 70000
   content_type: text/plain
 expect:
   status: 200

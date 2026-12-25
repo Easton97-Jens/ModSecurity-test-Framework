@@ -641,7 +641,9 @@ FIXTURE_PORT=$(fixture_no_crs_io wait-ready \
     blocked "HTTP/1.1 entity fixture ready record has no valid port"
 
 BARRIER_RELEASE_FILE=$FIRST_BYTE_DIR/upstream-release
+# The connector holds a response up to 64 KiB, so the first chunk is larger.
 "$PYTHON_BIN" "$SYNCHRONIZED_UPSTREAM" --serve \
+    --first-chunk-fill-bytes 70000 \
     --control-root "$SMOKE_DIR" \
     --ready-file "$FIRST_BYTE_DIR/upstream-ready.json" \
     --paused-file "$FIRST_BYTE_DIR/upstream-paused.json" \

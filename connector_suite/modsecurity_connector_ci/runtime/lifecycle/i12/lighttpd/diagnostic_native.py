@@ -337,6 +337,10 @@ def prepare(args):
     text = text.replace(needle, added, 1)
     deltas.append((needle, added))
     needle = "    result = mod_msconnector_error_response(r, runtime, code);"
+    if needle not in text:
+        # This product passes the cause of a held response on to the status.
+        needle = ("    result = mod_msconnector_error_response(r, runtime, code,\n"
+                  "        ctx != NULL && ctx->response_body_aborted);")
     added = needle + '\n    i12_diagnostic_host(r, ctx, "technical_error_response_selected");'
     text = text.replace(needle, added, 1)
     deltas.append((needle, added))

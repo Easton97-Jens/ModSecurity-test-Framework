@@ -88,6 +88,9 @@ connectors/apache/src/msc_config.c
 connectors/apache/src/msc_filters.c
 connectors/apache/src/msc_utils.c
 "
+if [ -f "$REPO_ROOT/connectors/apache/src/msc_request_hold.c" ]; then
+    APACHE_SOURCES="$APACHE_SOURCES connectors/apache/src/msc_request_hold.c"
+fi
 PROFILE_REGISTRY_SOURCE="connectors/profile_registry.c"
 COMMON_SOURCES="
 common/src/config.c
