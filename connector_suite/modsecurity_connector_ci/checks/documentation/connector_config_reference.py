@@ -539,7 +539,7 @@ def _directive_option(
 
 APACHE_ARGUMENTS = {
     "modsecurity": "On | Off",
-    "modsecurity_phase4_mode": "off | safe | strict",
+    "modsecurity_phase4_mode": ALLOWED_VALUES_PHASE4_MODE,
     "modsecurity_transaction_id_expr": "<apache-string-expression>",
 }
 
@@ -669,7 +669,7 @@ def extract_nginx(root: Path) -> list[dict[str, Any]]:
                 "belongs to ModSecurity through SecResponseBodyMimeType."
             )
             option.update(
-                allowed_values="off | safe | strict",
+                allowed_values=ALLOWED_VALUES_PHASE4_MODE,
                 phase_relevance=(
                     "P4 only. Response bytes continue to be offered to ModSecurity subject to engine "
                     "configuration; independent technical safeguards remain. The mode controls intervention handling, "
