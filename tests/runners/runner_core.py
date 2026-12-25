@@ -28,6 +28,9 @@ from modsecurity_test_framework.support.runtime_path_safety import (  # noqa: E4
 )
 
 DEFAULT_RESPONSE_BODY = "TEST-OK-IF-YOU-SEE-THIS\n"
+# Connectors hold up to 64 KiB of a response until Phase 4 has decided.  A case
+# that needs a late decision puts padding in front of the body.
+MAX_RESPONSE_PADDING_BYTES = 262144
 READY_BODY = "ready\n"
 
 CAPABILITY_ALIASES = {
@@ -564,6 +567,11 @@ def _validate_response(case: Mapping[str, Any], where: str) -> None:
         raise ValueError(f"case response must be a mapping{where}")
     if "body" in response and response.get("body") is not None and not isinstance(response.get("body"), str):
         raise ValueError(f"case response.body must be a string{where}")
+    padding = response.get("padding_bytes", 0)
+    if isinstance(padding, bool) or not isinstance(padding, int) or not 0 <= padding <= MAX_RESPONSE_PADDING_BYTES:
+        raise ValueError(
+            f"case response.padding_bytes must be an integer from 0 to {MAX_RESPONSE_PADDING_BYTES}{where}"
+        )
 
 
 def _validate_nginx(case: Mapping[str, Any], where: str) -> None:
@@ -968,7 +976,7 @@ def response_body(case: Mapping[str, Any]) -> str:
     if not isinstance(response, Mapping):
         raise ValueError("response must be a mapping")
     body = response.get("body", DEFAULT_RESPONSE_BODY)
-    return str(body)
+    return "x" * int(response.get("padding_bytes", 0)) + str(body)
 
 
 def nginx_metadata(case: Mapping[str, Any]) -> Mapping[str, Any]:

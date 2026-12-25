@@ -28,7 +28,7 @@ starter check as a replacement for observed connector evidence.
 | `rules` | Local ModSecurity rules materialized for the case |
 | `runtime_materializable: false` | Explicitly records a connector-neutral descriptor without a safe executable rule; it must retain `former_xfail: true` and `capabilities.runtime_verified: false` |
 | `request` | Method, path, headers, body, multipart data, and fixtures |
-| `response` | Optional response fixture used by host harnesses |
+| `response` | Optional response fixture used by host harnesses; `padding_bytes` (0 to 262144) puts filler before `body`, for cases that need more than the 64 KiB a Connector holds back for Phase 4 |
 | `expect` | Expected status and bounded response or audit assertions |
 | `requires_crs` | Limits a case to the With-CRS variant when set |
 
