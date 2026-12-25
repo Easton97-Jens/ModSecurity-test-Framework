@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -170,6 +171,14 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(parity.differences(parity.expected_for(case, "strict"), case["request"], seen), [])
         self.assertTrue(parity.differences(parity.expected_for(case, "safe"), case["request"], seen))
 
+    def test_hanging_client_is_reported_as_a_failure(self) -> None:
+        expired = parity.subprocess.TimeoutExpired("curl", 30)
+        backend = mock.Mock(hits=mock.Mock(return_value=0))
+        with mock.patch.object(parity.subprocess, "run", side_effect=expired):
+            seen = parity.observe(backend, "curl", "h1", "http://127.0.0.1", {}, Path("."), None)
+        case = CASES["p4-late-length"]
+        self.assertTrue(parity.differences(parity.expected_for(case, "strict"), case["request"], seen))
+
     def test_one_failed_parallel_request_fails_the_case(self) -> None:
         case = CASES["parallel-120"]
         ok = parity.Transfer(200, 1024, "")
@@ -193,6 +202,10 @@ class EventLogTest(unittest.TestCase):
                 stream.write('{"rule_id":"1100301","phase":"response_body"}\n')
             self.assertEqual(log.missing(1100301, 0), [])
             self.assertTrue(log.missing(1100301, 1))
+
+    def test_unreadable_log_blocks_the_check_instead_of_counting_as_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(parity.ParityError):
+            parity.EventLog(Path(directory)).matches(1100301)
 
     def test_missing_entry_fails_only_the_phase_4_cases(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

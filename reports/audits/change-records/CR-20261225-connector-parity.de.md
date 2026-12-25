@@ -58,7 +58,7 @@ parallele Anfragen und abgebrochene Übertragungen nicht abdecken. Eine Erweiter
 
 | Befehl | Exit | Ergebnis |
 | --- | --- | --- |
-| `test_connector_parity` (14 Tests) | 0 | Bestanden; ein Modell-Host erfüllt den Vertrag, und ein Host ohne Zurückhalten scheitert genau an den drei zugehörigen Fällen |
+| `test_connector_parity` (16 Tests) | 0 | Bestanden; ein Modell-Host erfüllt den Vertrag, und ein Host ohne Zurückhalten scheitert genau an den drei zugehörigen Fällen |
 | `make check-documentation` | 0 | Bestanden |
 | Die Make-Targets, die `make lint` aufruft, einzeln | siehe unten | Bestanden außer `test-runtime-component-download` |
 | `test-runtime-component-download` | 2 | Fünf von 20 Tests scheitern; dieselben fünf scheitern in dieser Umgebung auf der Basis-Revision |

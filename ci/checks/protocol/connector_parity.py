@@ -38,6 +38,7 @@ EXIT_BLOCKED = 77
 MAX_BACKEND_BYTES = 8 * 1024 * 1024
 CHUNK = 16384
 CURL_TIMEOUT_SECONDS = 20
+CURL_EXIT_TIMEOUT = 28
 WRITE_OUT = "%{http_code}\\t%{size_download}\\t%{redirect_url}\\n"
 PROTOCOL_OPTIONS = {
     "h1": ("--http1.1",),
@@ -197,10 +198,14 @@ class EventLog:
         self._path = path
 
     def matches(self, rule_id: int) -> int:
-        if not self._path.exists():
+        try:
+            text = self._path.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
             return 0
+        except OSError as error:
+            raise ParityError(f"log of the connector is not readable: {error.strerror}") from error
         count = 0
-        for line in self._path.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in text.splitlines():
             try:
                 event = json.loads(line)
             except ValueError:
@@ -279,9 +284,12 @@ def observe(
 ) -> Observation:
     token = uuid.uuid4().hex
     command = curl_command(curl, protocol, case_url(base, token, request), request, work / "request-body", cacert)
-    completed = subprocess.run(
-        command, capture_output=True, text=True, timeout=CURL_TIMEOUT_SECONDS + 10, check=False
-    )
+    try:
+        completed = subprocess.run(
+            command, capture_output=True, text=True, timeout=CURL_TIMEOUT_SECONDS + 10, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return Observation((), CURL_EXIT_TIMEOUT, backend.hits(token))
     return Observation(parse_transfers(completed.stdout), completed.returncode, backend.hits(token))
 
 
@@ -434,6 +442,9 @@ def main(arguments: list[str] | None = None) -> int:
             event_log = EventLog(options.event_log) if options.event_log else None
             selected = set(options.case or ()) or None
             results = run_cases(contract, options.profile, options.mode, observer, selected, event_log)
+    except ParityError as error:
+        print(f"BLOCKED: {error}", file=sys.stderr)
+        return EXIT_BLOCKED
     finally:
         backend.shutdown()
         backend.server_close()

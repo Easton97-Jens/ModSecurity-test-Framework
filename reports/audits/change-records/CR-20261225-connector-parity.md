@@ -57,7 +57,7 @@ evidence contract with a developer check.
 
 | Command | Exit | Result |
 | --- | --- | --- |
-| `test_connector_parity` (14 tests) | 0 | Pass; a model host meets the contract, and a host without the response hold fails exactly the three hold cases |
+| `test_connector_parity` (16 tests) | 0 | Pass; a model host meets the contract, and a host without the response hold fails exactly the three hold cases |
 | `make check-documentation` | 0 | Pass |
 | The make targets that `make lint` calls, one by one | see below | Pass except `test-runtime-component-download` |
 | `test-runtime-component-download` | 2 | Five of 20 tests fail; the same five fail on the base revision in this environment |
