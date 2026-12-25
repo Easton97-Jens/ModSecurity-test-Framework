@@ -281,6 +281,99 @@ def defines_helper(definition, source: str, name: str) -> bool:
     return True
 
 
+def lighttpd_hold_helpers(definition, native: str, following: str) -> list[str]:
+    """Extract the hold helpers that the Product defines before one function."""
+    definitions = []
+    for name in LIGHTTPD_NATIVE_HOLD_HELPERS.get(following, ()):
+        if not defines_helper(definition, native, name):
+            continue
+        exact = definition(native, name)
+        if name in LIGHTTPD_NATIVE_STREAM_HOOK_HELPERS:
+            exact = (
+                "#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION\n"
+                + exact + "\n#endif"
+            )
+        definitions.append(exact)
+    return definitions
+
+
+def lighttpd_native_definitions(definition, matching, native: str) -> str:
+    definitions = []
+    if defines_helper(definition, native, "mod_msconnector_process_response_headers"):
+        definitions.append(
+            "static handler_t mod_msconnector_process_response_headers("
+            "request_st *r, void *p_d);"
+        )
+    for name in LIGHTTPD_NATIVE_FUNCTIONS:
+        definitions += lighttpd_hold_helpers(definition, native, name)
+        definitions.append(definition(native, name))
+    for name in (
+        "mod_msconnector_handle_uri_clean",
+        "mod_msconnector_handle_response_start",
+        "mod_msconnector_handle_request_reset",
+    ):
+        definitions += lighttpd_hold_helpers(definition, native, name)
+        start = native.index("REQUEST_FUNC(" + name + ") {")
+        opening = native.index("{", start)
+        end = matching(native, opening, "{", "}")
+        definitions.append(native[start : end + 1])
+    return "\n".join(definitions)
+
+
+def lighttpd_sidecar_types(definition, sidecar: str) -> str:
+    types = sidecar[
+        sidecar.index("typedef struct sidecar_options") : sidecar.index(
+            "typedef struct sidecar_runtime_context"
+        )
+    ]
+    types += sidecar[
+        sidecar.index("typedef enum sidecar_failure_origin") : sidecar.index(
+            "static uint64_t sidecar_now_ms"
+        )
+    ]
+    types += sidecar[
+        sidecar.index("typedef struct sidecar_exchange_payload") : sidecar.index(
+            "static int sidecar_capture_request_endpoints"
+        )
+    ]
+    # Newer Products pass the client progress to sidecar_exchange.
+    if "sidecar_client_progress *progress" in definition(sidecar, "sidecar_exchange"):
+        types += "#define SIDECAR_EXCHANGE_TAKES_PROGRESS 1\n"
+        types += re.search(
+            r"^#define SIDECAR_SLOW_CLIENT_BYTES_PER_MS .+\n", sidecar, re.MULTILINE
+        )[0]
+    return types
+
+
+def lighttpd_sidecar_definitions(definition, sidecar: str) -> str:
+    names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
+
+    def insert_defined(following: str, helpers: tuple[str, ...]) -> None:
+        position = names.index(following)
+        names[position:position] = [
+            name for name in helpers if defines_helper(definition, sidecar, name)
+        ]
+
+    insert_defined("sidecar_wait", LIGHTTPD_SIDECAR_WAIT_HELPERS)
+    # The immutable analysis fixture predates this additive refactor.
+    # Include the exact productive helper only where its definition exists;
+    # a call/prototype without its definition must still fail closed.
+    optional = "sidecar_receive_response_chunk"
+    insert_defined("sidecar_read_response_body", (optional,))
+    # Chunked transfer coding helpers (B7) exist only in newer Products.
+    # They precede their callers in source order and are extracted the
+    # same way: every referenced helper must have its definition.
+    chunked = sorted(
+        set(re.findall(r"\b(" + LIGHTTPD_SIDECAR_CHUNKED_PREFIX + r"\w+)\s*\(", sidecar)),
+        key=lambda name: sidecar.index(definition(sidecar, name)),
+    )
+    anchor = optional if optional in names else "sidecar_read_response_body"
+    position = names.index(anchor)
+    names[position:position] = chunked
+    insert_defined("sidecar_read_response_body", LIGHTTPD_SIDECAR_HOLD_HELPERS)
+    return "\n".join(definition(sidecar, name) for name in names)
+
+
 def lighttpd_parts(
     native: str | None = None, sidecar: str | None = None
 ) -> dict[str, str]:
@@ -292,91 +385,15 @@ def lighttpd_parts(
     definition, matching = helper["function_definition"], helper["matching_delimiter"]
     result = {}
     if native is not None:
-        definitions = []
-
-        def add_hold_helpers(following: str) -> None:
-            for name in LIGHTTPD_NATIVE_HOLD_HELPERS.get(following, ()):
-                if not defines_helper(definition, native, name):
-                    continue
-                exact = definition(native, name)
-                if name in LIGHTTPD_NATIVE_STREAM_HOOK_HELPERS:
-                    exact = (
-                        "#ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION\n"
-                        + exact + "\n#endif"
-                    )
-                definitions.append(exact)
-
-        if defines_helper(definition, native, "mod_msconnector_process_response_headers"):
-            definitions.append(
-                "static handler_t mod_msconnector_process_response_headers("
-                "request_st *r, void *p_d);"
-            )
-        for name in LIGHTTPD_NATIVE_FUNCTIONS:
-            add_hold_helpers(name)
-            definitions.append(definition(native, name))
-        for name in (
-            "mod_msconnector_handle_uri_clean",
-            "mod_msconnector_handle_response_start",
-            "mod_msconnector_handle_request_reset",
-        ):
-            add_hold_helpers(name)
-            start = native.index("REQUEST_FUNC(" + name + ") {")
-            opening = native.index("{", start)
-            end = matching(native, opening, "{", "}")
-            definitions.append(native[start : end + 1])
-        result["native-lighttpd-definitions.inc"] = "\n".join(definitions)
-    if sidecar is not None:
-        types = sidecar[
-            sidecar.index("typedef struct sidecar_options") : sidecar.index(
-                "typedef struct sidecar_runtime_context"
-            )
-        ]
-        types += sidecar[
-            sidecar.index("typedef enum sidecar_failure_origin") : sidecar.index(
-                "static uint64_t sidecar_now_ms"
-            )
-        ]
-        types += sidecar[
-            sidecar.index("typedef struct sidecar_exchange_payload") : sidecar.index(
-                "static int sidecar_capture_request_endpoints"
-            )
-        ]
-        # Newer Products pass the client progress to sidecar_exchange.
-        if "sidecar_client_progress *progress" in definition(sidecar, "sidecar_exchange"):
-            types += "#define SIDECAR_EXCHANGE_TAKES_PROGRESS 1\n"
-            types += re.search(
-                r"^#define SIDECAR_SLOW_CLIENT_BYTES_PER_MS .+\n", sidecar, re.MULTILINE
-            )[0]
-        result["native-lighttpd-sidecar-types.inc"] = types
-        names = list(LIGHTTPD_SIDECAR_FUNCTIONS)
-        position = names.index("sidecar_wait")
-        names[position:position] = [
-            name for name in LIGHTTPD_SIDECAR_WAIT_HELPERS
-            if defines_helper(definition, sidecar, name)
-        ]
-        # The immutable analysis fixture predates this additive refactor.
-        # Include the exact productive helper only where its definition exists;
-        # a call/prototype without its definition must still fail closed.
-        optional = "sidecar_receive_response_chunk"
-        if defines_helper(definition, sidecar, optional):
-            names.insert(names.index("sidecar_read_response_body"), optional)
-        # Chunked transfer coding helpers (B7) exist only in newer Products.
-        # They precede their callers in source order and are extracted the
-        # same way: every referenced helper must have its definition.
-        chunked = sorted(
-            set(re.findall(r"\b(" + LIGHTTPD_SIDECAR_CHUNKED_PREFIX + r"\w+)\s*\(", sidecar)),
-            key=lambda name: sidecar.index(definition(sidecar, name)),
+        result["native-lighttpd-definitions.inc"] = lighttpd_native_definitions(
+            definition, matching, native
         )
-        anchor = optional if optional in names else "sidecar_read_response_body"
-        position = names.index(anchor)
-        names[position:position] = chunked
-        position = names.index("sidecar_read_response_body")
-        names[position:position] = [
-            name for name in LIGHTTPD_SIDECAR_HOLD_HELPERS
-            if defines_helper(definition, sidecar, name)
-        ]
-        result["native-lighttpd-sidecar-definitions.inc"] = "\n".join(
-            definition(sidecar, name) for name in names
+    if sidecar is not None:
+        result["native-lighttpd-sidecar-types.inc"] = lighttpd_sidecar_types(
+            definition, sidecar
+        )
+        result["native-lighttpd-sidecar-definitions.inc"] = lighttpd_sidecar_definitions(
+            definition, sidecar
         )
     return result
 
