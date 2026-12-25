@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "description": "Common client-visible behavior of every connector profile. Rule IDs refer to tests/rules/no-crs-baseline.conf.",
+  "hold_bytes": 65536,
+  "modes": ["off", "safe", "strict"],
+  "protocols": ["h1", "h2", "h3"],
+  "profiles": {
+    "apache": {"h3": "host_unsupported"},
+    "nginx": {},
+    "haproxy-htx": {},
+    "envoy-ext-proc": {},
+    "envoy-ext-authz": {
+      "limited": {
+        "modes": {"strict": "The authorization service has no late abort and does not start in strict mode."},
+        "cases": {
+          "p4-deny-small-length": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-small-chunked": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-at-hold-limit": "Without a response hold the response has already started, so the match is only logged.",
+          "p4-late-length": {"off": "The authorization service has no late abort."},
+          "p4-late-chunked": {"off": "The authorization service has no late abort."}
+        }
+      }
+    },
+    "traefik-forwardauth": {
+      "limited": {
+        "modes": {"strict": "The authorization service has no late abort and does not start in strict mode."},
+        "cases": {
+          "p4-deny-small-length": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-small-chunked": "Without a response hold a small response has already started, so the match is only logged.",
+          "p4-deny-at-hold-limit": "Without a response hold the response has already started, so the match is only logged.",
+          "p4-late-length": {"off": "The authorization service has no late abort."},
+          "p4-late-chunked": {"off": "The authorization service has no late abort."}
+        }
+      }
+    },
+    "traefik-native-uds": {},
+    "lighttpd-patched": {"h3": "host_unsupported"},
+    "lighttpd-stock": {"h3": "host_unsupported"}
+  },
+  "cases": [
+    {"id": "allow", "request": {}, "expect": {"status": 200, "complete": true, "backend": 1}},
+    {"id": "allow-large-response", "request": {"response_size": 307200}, "expect": {"status": 200, "complete": true, "backend": 1}},
+    {"id": "allow-head", "request": {"method": "HEAD"}, "expect": {"status": 200, "complete": true, "backend": 1}},
+    {"id": "allow-90-headers", "request": {"extra_headers": 90}, "expect": {"status": 200, "complete": true, "backend": 1}},
+    {"id": "allow-1mib-request", "request": {"method": "POST", "request_size": 1048576}, "expect": {"status": 200, "complete": true, "backend": 1}},
+    {"id": "p1-deny", "rule_id": 1100001, "request": {"headers": {"X-Modsec-Smoke": "block"}}, "expect": {"status": 403, "backend": 0}},
+    {"id": "p1-other-status", "rule_id": 1100002, "request": {"headers": {"X-Modsec-Smoke": "alternative-status"}}, "expect": {"status": 429, "backend": 0}},
+    {"id": "p1-redirect", "rule_id": 1100401, "request": {"headers": {"X-Modsec-Smoke": "redirect"}}, "expect": {"status": 302, "location": "https://no-crs.invalid/redirect", "backend": 0}},
+    {"id": "p2-deny-length", "rule_id": 1100101, "request": {"method": "POST", "request_marker": true}, "expect": {"status": 403, "backend": 0}},
+    {"id": "p2-deny-streamed", "rule_id": 1100101, "request": {"method": "POST", "request_marker": true, "request_streamed": true}, "expect": {"status": 403, "backend": 0}},
+    {"id": "p3-deny", "rule_id": 1100201, "request": {"upstream_header": "block"}, "expect": {"status": 403, "backend": 1}},
+    {"id": "p3-redirect", "rule_id": 1100202, "request": {"upstream_header": "redirect"}, "expect": {"status": 302, "location": "https://no-crs.invalid/phase3-redirect", "backend": 1}},
+    {"id": "p4-deny-small-length", "rule_id": 1100301, "request": {"response_marker": true}, "expect": {"status": 403, "backend": 1}},
+    {"id": "p4-deny-small-chunked", "rule_id": 1100301, "request": {"response_marker": true, "response_chunked": true}, "expect": {"status": 403, "backend": 1}},
+    {"id": "p4-deny-at-hold-limit", "rule_id": 1100301, "request": {"response_marker": true, "response_size": 65536}, "expect": {"status": 403, "backend": 1}},
+    {"id": "p4-late-length", "rule_id": 1100301, "request": {"response_marker": true, "response_size": 307200}, "expect": {"off": {"complete": false, "or_status": 403, "backend": 1}, "safe": {"status": 200, "complete": true, "backend": 1}, "strict": {"complete": false, "or_status": 403, "backend": 1}}},
+    {"id": "p4-late-chunked", "rule_id": 1100301, "request": {"response_marker": true, "response_size": 307200, "response_chunked": true}, "expect": {"off": {"complete": false, "or_status": 403, "backend": 1}, "safe": {"status": 200, "complete": true, "backend": 1}, "strict": {"complete": false, "or_status": 403, "backend": 1}}},
+    {"id": "upstream-abort-held", "request": {"upstream_abort": true}, "expect": {"status_class": 5, "backend": 1}},
+    {"id": "parallel-120", "request": {"parallel": 120, "delay_ms": 1000}, "expect": {"status": 200, "complete": true, "backend": 120}}
+  ]
+}

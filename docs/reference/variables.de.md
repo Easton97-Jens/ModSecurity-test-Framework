@@ -24,6 +24,7 @@ Namen.
 | [`PYTHON`](#werkzeuge-statuswerte-und-sensible-daten) | Werkzeuge | Nein | `.venv/bin/python` oder `python3` | Pfad zu ausführbarem Programm | Interpreter für Make |
 | [`PYTHONSAFEPATH`](#werkzeuge-statuswerte-und-sensible-daten) | Werkzeuge | Nein | nicht gesetzt | `1` aktiviert sichere Modulsuche | Schließt implizite Arbeits-/Skriptpfade aus; MRTS nutzt einen isolierten Kindprozess mit seinem exakten vertrauenswürdigen Skriptverzeichnis |
 | [`PROTOCOL_URL`](#protocol_url) | Protokoll | `protocol-client` | keiner | `http(s)://`-URL | explizites Client-Ziel |
+| [`PARITY_URL`](#parity_url) | Protokoll | `check-connector-parity` | keiner | Loopback-`http(s)://`-URL | laufender Host für den Vergleich |
 | `<fresh-source-root>` | Fünf-Connector-CRS-Fixture | `verify-fixture` und `validate` | keines | absolutes Verzeichnis | Frische CRS-Source-Wurzel mit `coreruleset/` |
 | `<private-root>` | Fünf-Connector-Evidenz | `validate` und `aggregate` | keines | privates absolutes Verzeichnis | Extern erzeugte Evidenz und Validator-Ausgaben |
 
@@ -195,6 +196,25 @@ den Standard nicht. Moderne kanonische Fälle verwenden den nativen
 Protokollexecutor mit unabhängig geprüfter Client-/Access-/QUIC-Evidence;
 nicht unterstützte Streamfähigkeiten bleiben unausgeführt. Siehe
 [native Protokollausführung](../nginx-native-protocol-execution.de.md).
+
+### `PARITY_URL`
+
+| Eigenschaft | Bedeutung |
+|---|---|
+| Zweck | Laufender Host für `make check-connector-parity`. |
+| Format | `http://`- oder `https://`-URL mit Loopback-Adresse. |
+| Pflicht | Ja, zusammen mit `PARITY_PROFILE` und `PARITY_BACKEND_PORT`. |
+| Standard | Kein Standard. |
+| Gesetzt durch | Aufrufer. |
+| Gültigkeit | Ein Vergleichslauf. |
+| Beispiel | `http://127.0.0.1:8080` |
+| Auswirkung | Erhält die Anfragen des Vergleichsvertrags. |
+| Sicherheit | Andere Adressen werden abgelehnt. |
+
+`PARITY_PROFILE` nennt das Connector-Profil. `PARITY_BACKEND_PORT` ist der
+Loopback-Port, den der Host als Upstream nutzt. `PARITY_MODE` hat den Standard `safe`,
+`PARITY_PROTOCOL` den Standard `h1`. `PARITY_CACERT` (Zertifikatspfad),
+`PARITY_EVENT_LOG` (Log des Connectors), `PARITY_OUTPUT` (JSON-Ergebnis) und `CONNECTOR_PARITY_TOOL` sind optional.
 
 ### `PROTOCOL_URL`
 

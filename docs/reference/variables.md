@@ -23,6 +23,7 @@ reference for repeated names.
 | [`PYTHON`](#tooling-status-values-and-sensitive-data) | tooling | No | `.venv/bin/python` or `python3` | executable path | Interpreter used by Make |
 | [`PYTHONSAFEPATH`](#tooling-status-values-and-sensitive-data) | tooling | No | unset | `1` enables safe module search | Excludes implicit working/script paths; MRTS uses an isolated child with its exact trusted script directory |
 | [`PROTOCOL_URL`](#protocol_url) | protocol | `protocol-client` | none | `http(s)://` URL | Explicit client target |
+| [`PARITY_URL`](#parity_url) | protocol | `check-connector-parity` | none | loopback `http(s)://` URL | Running host to compare |
 | `<fresh-source-root>` | five-connector CRS fixture | `verify-fixture` and `validate` | none | absolute directory | Fresh CRS source root containing `coreruleset/` |
 | `<private-root>` | five-connector evidence | `validate` and `aggregate` | none | private absolute directory | Externally produced evidence and validator outputs |
 
@@ -190,6 +191,25 @@ requires `h1-h2-h3-quic`. A build profile alone does not change the default.
 Modern canonical cases use the native protocol executor and independently
 verified client/access/QUIC evidence; unsupported stream features remain
 unexecuted. See [native protocol execution](../nginx-native-protocol-execution.md).
+
+### `PARITY_URL`
+
+| Property | Meaning |
+|---|---|
+| Purpose | Running host for `make check-connector-parity`. |
+| Format | `http://` or `https://` URL with a loopback address. |
+| Required | Yes, together with `PARITY_PROFILE` and `PARITY_BACKEND_PORT`. |
+| Default | No default. |
+| Set by | Caller. |
+| Scope | One comparison run. |
+| Example | `http://127.0.0.1:8080` |
+| Effect | Receives the requests of the parity contract. |
+| Security | Other addresses are rejected. |
+
+`PARITY_PROFILE` names the connector profile. `PARITY_BACKEND_PORT` is the loopback
+port that the host uses as upstream. `PARITY_MODE` defaults to `safe` and
+`PARITY_PROTOCOL` to `h1`. `PARITY_CACERT` (certificate path),
+`PARITY_EVENT_LOG` (log of the connector), `PARITY_OUTPUT` (JSON result), and `CONNECTOR_PARITY_TOOL` are optional.
 
 ### `PROTOCOL_URL`
 
