@@ -11,10 +11,12 @@ COMMIT = "4113b27fe30121cd7adf7c14d560cddb5e5ed3b1"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
 # Transition: the Parent keeps calling the previous reviewed revision until its
 # own pin moves. Both revisions carry the same frozen action.yml and main.cjs.
+# MAIN_SHA256 names the main.cjs of this checkout: it is ahead of COMMIT while a
+# new Connector fixture is prepared, and the workflow pin follows in its own PR.
 PREVIOUS_COMMIT = "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
 PARENT_REFERENCES = (REFERENCE, f"{REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}")
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"
-MAIN_SHA256 = "bb91a504ad285daf1f17aabdc74e4f290006ba9be419cf64742bd1d984391129"
+MAIN_SHA256 = "59c88436771deb205c422352ed5001c9da9f0d6e2963cde4406c9d9e8d2a9c07"
 UPSTREAM = "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65"
 SCANNER_VERSION = "8.2.0.6438"
 REVISION = "${{ github.event.pull_request.head.sha || github.sha }}"
