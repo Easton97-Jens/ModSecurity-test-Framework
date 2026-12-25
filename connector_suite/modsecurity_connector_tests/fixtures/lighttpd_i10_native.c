@@ -17,9 +17,9 @@
  * response in mode Off and answers a backend abort with 502. The older one
  * reports both as a connector failure. */
 #if __has_include("msconnector/response_hold.h")
-enum { FIXTURE_HOLDS_RESPONSES = 1 };
+#define FIXTURE_HOLDS_RESPONSES 1
 #else
-enum { FIXTURE_HOLDS_RESPONSES = 0 };
+#define FIXTURE_HOLDS_RESPONSES 0
 #endif
 /* Controlled fixture seams preserve real headers above. Read-only mocks
  * accept const arguments; separate native builds verify the actual ABI. */
@@ -502,8 +502,10 @@ static void fixture_reenter(int operation, request_st *r, plugin_data *p,
 static int fixture_expected_status(int operation) {
   if (operation == 4)
     return 500;
-  if (operation == 3 && FIXTURE_HOLDS_RESPONSES)
+#if FIXTURE_HOLDS_RESPONSES
+  if (operation == 3)
     return 502;
+#endif
   switch (fault) {
   case 5:
     return 504;
@@ -525,9 +527,11 @@ typedef struct {
 } fixture_verification_snapshot;
 
 static int fixture_stops_committed_response(const plugin_data *p) {
-  return p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT ||
-         (FIXTURE_HOLDS_RESPONSES &&
-          p->runtime->mode == MSCONNECTOR_PHASE4_MODE_OFF);
+#if FIXTURE_HOLDS_RESPONSES
+  if (p->runtime->mode == MSCONNECTOR_PHASE4_MODE_OFF)
+    return 1;
+#endif
+  return p->runtime->mode == MSCONNECTOR_PHASE4_MODE_STRICT;
 }
 
 static int fixture_expects_native_abort_failure(

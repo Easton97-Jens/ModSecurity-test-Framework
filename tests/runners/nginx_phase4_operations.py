@@ -252,6 +252,19 @@ def _precommit(receipt, artifacts, spec, events, body):
     _precommit_rule(receipt, artifacts, events, body)
 
 
+def _upstream_response(receipt, artifacts, spec, events, body, held):
+    """A held response is replaced by the denial; a released one stays complete."""
+    if held:
+        _precommit_rule(receipt, artifacts, events, contracts.MARKER.encode())
+    else:
+        _wire(receipt, artifacts, 200, body)
+        _safe_rule(events)
+    sent = [len(chunk.encode()) for chunk in spec["response_chunks"]]
+    _equal_fields(receipt.get("upstream", {}), {"chunk_sizes_sent": sent, "eos_sent": True, "error_class": "none"}, "actual upstream")
+    if spec["pause_between_chunks"]:
+        _equal_fields(receipt, {"first_body_byte_before_upstream_eos": not held}, "streaming split")
+
+
 def validate_phase4_operation(record_id, receipt, raw_artifacts):
     """Return errors; empty means this operation layer passed, never global PASS."""
     try:
@@ -272,7 +285,6 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
         _require(all(event.get("event") in allowed_events for event in events), "unexpected native error/operation event")
         # libModSecurity 3.0.18 keeps the bytes up to its limit on Reject, too.
         retained = min(len(body), spec.get("engine_limit_bytes", len(body)))
-        upstream_sizes = sizes
         # A Parent with the 64 KiB response hold denies the small fixtures
         # before the commit; only the filled one still reaches the client.
         may_hold = not reject and record_id not in contracts.LOCAL_PRECOMMIT_IDS | {contracts.LEGACY_SAFE_ID}
@@ -288,14 +300,7 @@ def validate_phase4_operation(record_id, receipt, raw_artifacts):
             _precommit(receipt, raw_artifacts, spec, events, body)
         else:
             _complete(events, sizes, retained)
-            if held:
-                _precommit_rule(receipt, raw_artifacts, events, contracts.MARKER.encode())
-            else:
-                _wire(receipt, raw_artifacts, 200, body)
-                _safe_rule(events)
-            _equal_fields(receipt.get("upstream", {}), {"chunk_sizes_sent": upstream_sizes, "eos_sent": True, "error_class": "none"}, "actual upstream")
-            if spec["pause_between_chunks"]:
-                _equal_fields(receipt, {"first_body_byte_before_upstream_eos": not held}, "streaming split")
+            _upstream_response(receipt, raw_artifacts, spec, events, body, held)
         if record_id == "full_lifecycle_event_metadata_bounded":
             _require(contracts.MARKER.encode() not in raw_artifacts[PHASE4_EVENTS_LEAF], "native metadata contains response payload")
         return []

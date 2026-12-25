@@ -370,6 +370,7 @@ PHASE4_HOLD_RESULT_GERMAN = (
     "ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes "
     "schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie"
 )
+RESOURCE_LIMIT_SECURITY = "Limits bound resource use. "
 PHASE4_HOLD_EFFECTS = {
     "apache": f"Apache {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 stream reset.",
     "nginx": f"NGINX {PHASE4_HOLD_RESULT} with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
@@ -536,6 +537,13 @@ def _directive_option(
     )
 
 
+APACHE_ARGUMENTS = {
+    "modsecurity": "On | Off",
+    "modsecurity_phase4_mode": "off | safe | strict",
+    "modsecurity_transaction_id_expr": "<apache-string-expression>",
+}
+
+
 def extract_apache(root: Path) -> list[dict[str, Any]]:
     source = "connectors/apache/src/msc_config.c"
     text = _read(root, source)
@@ -553,13 +561,8 @@ def extract_apache(root: Path) -> list[dict[str, Any]]:
         name = macros[macro]
         if name not in DIRECTIVE_DETAILS:
             raise ValueError(f"Apache directive lacks reference metadata: {name}")
-        syntax = f"{name} " + ({"TAKE1": "<value>", "TAKE2": "<key> <url>"}[take])
-        if name == "modsecurity":
-            syntax = "modsecurity On | Off"
-        elif name == "modsecurity_phase4_mode":
-            syntax = "modsecurity_phase4_mode off | safe | strict"
-        elif name == "modsecurity_transaction_id_expr":
-            syntax = "modsecurity_transaction_id_expr <apache-string-expression>"
+        syntax = f"{name} " + APACHE_ARGUMENTS.get(
+            name, {"TAKE1": "<value>", "TAKE2": "<key> <url>"}[take])
         example = "examples/apache/safe/httpd.conf"
         if name in {"modsecurity", "modsecurity_rules_file", "modsecurity_use_error_log"}:
             example = "examples/apache/off/httpd.conf"
@@ -1159,7 +1162,7 @@ def common_runtime_option(name: str, source: str) -> dict[str, Any]:
         merge_behavior="When a host uses msconnector_config, scalar child values override parent values; runtime files are parsed as one concrete configuration.",
         validation="Unknown keys, empty values, malformed assignments, and key-specific invalid values fail the runtime configuration check.",
         phase_relevance="See runtime effect; body modes affect P2 and P4, header limits affect P1 and P3.",
-        security_relevance=("Limits bound resource use. " + effect), runtime_effect=effect,
+        security_relevance=(RESOURCE_LIMIT_SECURITY + effect), runtime_effect=effect,
         example_file="examples/lighttpd/patched/safe/msconnector-runtime.conf", description=effect,
     )
     option.update(COMMON_OPTION_OVERRIDES.get(name, {}))
@@ -1195,7 +1198,7 @@ def extract_common_runtime(root: Path) -> list[dict[str, Any]]:
         option = common_runtime_option(name, "common/runtime/msconnector_runtime.c")
         if name == "phase4_mode" and holds_responses(root):
             option.update(runtime_effect=PHASE4_HOLD_COMMON_EFFECT, description=PHASE4_HOLD_COMMON_EFFECT,
-                          security_relevance="Limits bound resource use. " + PHASE4_HOLD_COMMON_EFFECT)
+                          security_relevance=RESOURCE_LIMIT_SECURITY + PHASE4_HOLD_COMMON_EFFECT)
         if name in limits:
             cap = limits[name]
             # Keep the explicit unit/security wording from the shared
@@ -2367,7 +2370,7 @@ GERMAN_TEXT: dict[str, str] = {
     PHASE4_HOLD_SECURITY["haproxy"]: "Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten. tune.bufsize muss mindestens 81920 sein; ein kleinerer Puffer gibt eine Response schon vor 64 KiB frei, und HAProxy warnt beim Start davor.",
     PHASE4_HOLD_PHASE: "Nur P4. Der Modus schaltet die Response-Inspektion nicht ab und ändert das Ergebnis einer zurückgehaltenen Response nicht. SecResponseBodyMimeType wählt die geprüften Medientypen.",
     PHASE4_HOLD_COMMON_EFFECT: "Speichert die P4-Policy für eine Response über 64 KiB. Das native lighttpd-Plugin hält eine kleinere Response zurück, bis P4 entschieden hat; der Modus ändert ihr Ergebnis daher nicht. Common allein besitzt keine Host-Abbruchoperation.",
-    "Limits bound resource use. " + PHASE4_HOLD_COMMON_EFFECT: "Limits begrenzen den Ressourcenverbrauch. Dieser Wert speichert die P4-Policy für eine Response über 64 KiB; er ändert das Ergebnis einer kleineren Response nicht. Common allein besitzt keine Host-Abbruchoperation.",
+    RESOURCE_LIMIT_SECURITY + PHASE4_HOLD_COMMON_EFFECT: "Limits begrenzen den Ressourcenverbrauch. Dieser Wert speichert die P4-Policy für eine Response über 64 KiB; er ändert das Ergebnis einer kleineren Response nicht. Common allein besitzt keine Host-Abbruchoperation.",
     APACHE_LEGACY_PHASE4_EFFECT: "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Es hält nur das terminale EOS-Fragment für den Phasenabschluss zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Apache appends each normalized response bucket exactly once and forwards non-terminal output to the next filter without waiting for EOS. Before commitment, it finishes P4 on the current EOS-containing brigade before forwarding any of its data. It retains no response brigades across filter calls. It finishes P4 exactly once at actual EOS. With policy off the connector keeps its native intervention path. After the next-filter commitment boundary, safe records log_only and strict requests abort_connection instead of a late status rewrite.": "Apache hängt jeden normalisierten Response-Bucket genau einmal an und leitet nichtterminale Ausgabe ohne Warten auf EOS an den nächsten Filter weiter. Vor dem Commit beendet es P4 für die aktuelle EOS enthaltende Brigade, bevor es deren Daten weiterleitet. Es hält keine Response-Brigaden über Filteraufrufe hinweg zurück. Es beendet P4 genau einmal am tatsächlichen EOS. Mit Policy off bewahrt der Connector seinen nativen Interventionspfad. Nach der Commit-Grenze des nächsten Filters zeichnet safe log_only auf und strict fordert abort_connection statt einer späten Statusumschreibung an.",
     "Already forwarded response bytes cannot be rewritten. Safe records a post-commit disruptive decision as log_only; strict requests the configured host abort action rather than synthesizing a later 403.": "Bereits weitergeleitete Response-Bytes können nicht umgeschrieben werden. Safe zeichnet eine disruptive Entscheidung nach Commit als log_only auf; strict fordert die konfigurierte Host-Abort-Action an, statt eine spätere 403 zu synthetisieren.",

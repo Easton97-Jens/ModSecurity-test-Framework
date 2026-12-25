@@ -1106,10 +1106,12 @@ ngx_http_modsecurity_send_redirect(ngx_http_request_t *r,
     return ngx_http_next_header_filter(r);
 }
 """
+PROCESS_RESPONSE_BODY_CHAIN = (
+    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
 RESPONSE_HOLD_BODY_FUNCTIONS = (
     'static ngx_int_t\nngx_http_modsecurity_forward_response_body_prefix',
     'static ngx_uint_t\nngx_http_modsecurity_response_length_reached',
-    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain',
+    PROCESS_RESPONSE_BODY_CHAIN,
     'static ngx_buf_t *\nngx_http_modsecurity_held_response_room',
     'static ngx_int_t\nngx_http_modsecurity_hold_response_buffer',
     'static ngx_int_t\nngx_http_modsecurity_hold_response(',
@@ -2517,13 +2519,13 @@ body_response_chain_append, _ = c_checked_function(body_c,
 body_response_chain_append_all_branches = c_all_branch_function(body_c,
     'static ngx_int_t\nngx_http_modsecurity_append_response_chain_buffer')
 body_response_chain, _ = c_checked_function(body_c,
-    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
+    PROCESS_RESPONSE_BODY_CHAIN)
 body_response_chain_all_branches = c_all_branch_function(body_c,
-    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
+    PROCESS_RESPONSE_BODY_CHAIN)
 body_precommit_complete, _ = c_checked_function(body_c,
     'static int\nngx_http_modsecurity_complete_first_response_chain')
 body_precommit_chain, _ = c_checked_function(body_c,
-    'static ngx_int_t\nngx_http_modsecurity_process_response_body_chain')
+    PROCESS_RESPONSE_BODY_CHAIN)
 header_precommit_allow, _ = c_checked_function(header_c,
     'static ngx_int_t\nngx_http_modsecurity_allow_response_headers')
 header_precommit_release, _ = c_checked_function(header_c,

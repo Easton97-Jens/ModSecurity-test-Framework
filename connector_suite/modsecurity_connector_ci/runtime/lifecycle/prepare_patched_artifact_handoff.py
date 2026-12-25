@@ -275,6 +275,19 @@ def native_contract(core: dict[str, str]) -> dict[str, str]:
     return {"plugin_hook_abi": abi, **CONTRACTS[abi]}
 
 
+def staged_artifacts(abi: str) -> list[tuple[str, str, str]]:
+    """Return label, staged path, and host manifest key of every binary."""
+
+    staged = [
+        ("core", "stage/bin/lighttpd", "core_binary"),
+        ("module", "stage/modules/mod_msconnector.so", "module"),
+        ("proxy", "stage/modules/mod_proxy.so", "proxy_module"),
+    ]
+    if abi == HTTP2_MODULE_ABI:
+        staged.append(("h2", "stage/modules/mod_h2.so", "h2_module"))
+    return staged
+
+
 def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
     """Verify native manifest identities and return diagnostic handoff data."""
 
@@ -302,14 +315,7 @@ def prepare_handoff(inputs: HandoffInputs) -> dict[str, Any]:
     require_value(host, "modsecurity_lib_dir", str(inputs.sdk_library.parent), HOST_MANIFEST_LABEL)
     require_value(host, "phase4_runtime_evidence", "not_executed", HOST_MANIFEST_LABEL)
     artifacts: dict[str, Any] = {}
-    staged = [
-        ("core", "stage/bin/lighttpd", "core_binary"),
-        ("module", "stage/modules/mod_msconnector.so", "module"),
-        ("proxy", "stage/modules/mod_proxy.so", "proxy_module"),
-    ]
-    if contract["plugin_hook_abi"] == HTTP2_MODULE_ABI:
-        staged.append(("h2", "stage/modules/mod_h2.so", "h2_module"))
-    for label, relative, host_key in staged:
+    for label, relative, host_key in staged_artifacts(contract["plugin_hook_abi"]):
         artifact = file_snapshot(inputs.patched_root / relative, label)
         require_value(host, host_key, artifact["path"], HOST_MANIFEST_LABEL)
         require_value(host, f"{host_key}_sha256", artifact["sha256"], HOST_MANIFEST_LABEL)
