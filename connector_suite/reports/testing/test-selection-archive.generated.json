@@ -1279,12 +1279,12 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/http_authorization_service_response_companion_lifecycle_smoke.c",
       "source": "tests/http_authorization_service_response_companion_lifecycle_smoke.c",
-      "source_sha256": "9d10976c6d65f1a1e56c2fee5437567ef2ba05d56dfaece381a342b8af2ad2bc"
+      "source_sha256": "86e88130cf39c5e41ae65b4c8ea068a3ccce8a9229b02666a59bc8434c905613"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/http_authorization_service_trusted_binding_smoke.c",
       "source": "tests/http_authorization_service_trusted_binding_smoke.c",
-      "source_sha256": "623adefc690cdfac49eeea8a517f39b4c585c5692debdcf86bc7e39c2c8c6c0f"
+      "source_sha256": "993091e2191c731a9d1368c2af8b03814a767077a18b6ab42ba0ff40fb3e346e"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/intervention_normalization_test.c",

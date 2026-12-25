@@ -52,8 +52,9 @@ that no connector revision needs. A looser comparison would weaken the review of
   1025, which exceeds the old and the new maximum.
 - The check reads the default limit from the service source and passes it to the smoke
   program, which fills exactly that many connections and expects the next one to be refused.
-- The two outdated programs use the current callback structures. Their assertions are
-  unchanged.
+- The two outdated programs get a short adapter for the current callback structures. Their
+  callbacks and assertions are unchanged. The adapter is only compiled for connectors that
+  have these structures, because the SonarCloud job compiles against an older fixed revision.
 
 ## Changed files and tests
 
@@ -76,6 +77,7 @@ that no connector revision needs. A looser comparison would weaken the review of
 | Apache adoption check and `test_apache_common_adoption` (28 tests) with the next connector revision | 0 | Pass, including the eight mutations |
 | The same with the current connector | 0 | Pass; the mutation test is skipped, because the connector has no hold |
 | `check-http-authorization-service-timeout.sh` on both connector revisions | 0 | Passes; on the base revision it did not compile |
+| Native analysis capture (89 programs) against the fixed connector revision of the SonarCloud job | 0 | All programs compile |
 | Three limit test modules on both connector revisions | 0 | Pass |
 | `test_traefik_native_local_plugin` (68 tests) on both connector revisions | 1 | The limit test passes. The same two tests fail as on the base revision |
 | Active inventory check and the groups `apache`, `common`, `envoy`, and `traefik` on both connector revisions | 0 | Pass |

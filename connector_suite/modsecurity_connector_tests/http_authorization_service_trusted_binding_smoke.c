@@ -265,20 +265,34 @@ void msconnector_runtime_destroy(msconnector_runtime **runtime) {
     model_runtime_destroy(runtime);
 }
 
-static int companion_handoff(
-    const msconnector_runtime_response_companion_handoff *handoff) {
+static int companion_handoff(const msconnector_runtime *runtime,
+    msconnector_runtime_transaction *transaction, void *userdata,
+    char handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE], msconnector_error *error) {
+    (void)runtime; (void)userdata;
     ++observed.calls.handoff;
-    if (handoff->transaction != observed.owned || observed.retained != NULL || observed.calls.finish != 0)
+    if (transaction != observed.owned || observed.retained != NULL || observed.calls.finish != 0)
         observed.violation = 1;
     if (mode_is("handoff-failure")) {
-        msconnector_error_set(handoff->error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
+        msconnector_error_set(error, MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE,
             "fixture handoff failure", "fixture");
         return 0;
     }
-    observed.retained = handoff->transaction;
-    memcpy(handoff->response_handle, companion_handle, sizeof(companion_handle));
+    observed.retained = transaction;
+    memcpy(handle, companion_handle, sizeof(companion_handle));
     return 1;
 }
+
+#ifdef MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY
+/* Connectors that define this limit pass the callback arguments as one structure. */
+static int companion_handoff_callback(
+    const msconnector_runtime_response_companion_handoff *handoff)
+{
+    return companion_handoff(handoff->runtime, handoff->transaction,
+        handoff->userdata, handoff->response_handle, handoff->error);
+}
+#else
+#define companion_handoff_callback companion_handoff
+#endif
 
 static int companion_revoke(void *userdata, const char *handle, msconnector_error *error) {
     (void)userdata;
@@ -308,31 +322,41 @@ static int companion_shutdown(void *userdata, msconnector_error *error) {
     return 1;
 }
 
-static int trusted_complete(
-    const msconnector_http_authorization_completion *completion) {
-    const char *handle = completion->response_handle;
-
+static int trusted_complete(void *userdata, const msconnector_request *request,
+    int status, const char *handle, msconnector_error *error) {
+    (void)userdata;
     ++observed.calls.complete;
     if (!observed.claimed) {
         observed.violation = 1;
-        msconnector_error_set(completion->error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
+        msconnector_error_set(error, MSCONNECTOR_ERROR_HOST_API_FAILURE,
             "complete without successful claim", "trusted-binding-smoke");
         return 0;
     }
-    if (!request_has_private_capability(completion->request)) observed.violation = 1;
+    if (!request_has_private_capability(request)) observed.violation = 1;
     observed.headers_restored = 1;
-    if (completion->reply_status != observed.test->status && !mode_is("complete-failure") &&
+    if (status != observed.test->status && !mode_is("complete-failure") &&
         !mode_is("complete-failure-deny") && !mode_is("complete-revoke-failure")) observed.violation = 1;
     if (handle != NULL && (strcmp(handle, companion_handle) != 0 ||
         observed.retained == NULL || observed.calls.finish != 0)) observed.violation = 1;
     if (mode_is("complete-failure") || mode_is("complete-failure-deny") ||
         mode_is("complete-revoke-failure")) {
-        msconnector_error_set(completion->error, MSCONNECTOR_ERROR_IO, "fixture complete failure", "fixture");
+        msconnector_error_set(error, MSCONNECTOR_ERROR_IO, "fixture complete failure", "fixture");
         return 0;
     }
     observed.completed = 1;
     return 1;
 }
+
+#ifdef MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_MAX_CAPACITY
+static int trusted_complete_callback(
+    const msconnector_http_authorization_completion *completion)
+{
+    return trusted_complete(completion->userdata, completion->request,
+        completion->reply_status, completion->response_handle, completion->error);
+}
+#else
+#define trusted_complete_callback trusted_complete
+#endif
 
 static int validate_observations(void) {
     const trusted_case *expected = observed.test;
@@ -369,12 +393,12 @@ static pid_t start_trusted_service(unsigned short port, const trusted_case *test
     msconnector_http_authorization_profile profile = smoke_profile;
     profile.map_request = trusted_map_request;
     if (test->handoff) {
-        profile.handoff_response_companion = companion_handoff;
+        profile.handoff_response_companion = companion_handoff_callback;
         profile.revoke_response_companion = companion_revoke;
         profile.shutdown_response_companion = companion_shutdown;
     }
     msconnector_http_authorization_trusted_binding binding = {
-        trusted_claim, NULL, PRIVATE_HEADER, trusted_complete};
+        trusted_claim, NULL, PRIVATE_HEADER, trusted_complete_callback};
     char listen[64];
     snprintf(listen, sizeof(listen), "127.0.0.1:%u", (unsigned int)port);
     char *argv[] = {"trusted-binding-smoke", "--serve", "--config", "fixture.conf",

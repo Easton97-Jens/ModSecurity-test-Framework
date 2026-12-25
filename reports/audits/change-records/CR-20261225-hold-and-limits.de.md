@@ -56,7 +56,9 @@ Prüfung des Rückhalts schwächen.
 - Die Prüfung liest die Standardgrenze aus dem Quelltext des Dienstes und übergibt sie dem
   Smoke-Programm. Es belegt genau so viele Verbindungen und erwartet, dass die nächste
   abgewiesen wird.
-- Die beiden veralteten Programme verwenden die aktuellen Callback-Strukturen. Ihre
+- Die beiden veralteten Programme erhalten einen kurzen Adapter für die aktuellen
+  Callback-Strukturen. Der Adapter wird nur für Connectoren mit diesen Strukturen übersetzt,
+  weil der SonarCloud-Job gegen einen älteren, festen Stand übersetzt. Ihre Callbacks und
   Prüfbedingungen sind unverändert.
 
 ## Geänderte Dateien und Tests
@@ -80,6 +82,7 @@ Prüfung des Rückhalts schwächen.
 | Apache-Prüfung und `test_apache_common_adoption` (28 Tests) mit der nächsten Connector-Revision | 0 | Bestehen, einschließlich der acht Mutationen |
 | Dasselbe mit dem aktuellen Connector | 0 | Bestehen; der Mutationstest wird übersprungen, weil der Connector keinen Rückhalt hat |
 | `check-http-authorization-service-timeout.sh` auf beiden Connector-Ständen | 0 | Besteht; auf der Basisrevision ließ sie sich nicht kompilieren |
+| Native Analyse (89 Programme) gegen den festen Connector-Stand des SonarCloud-Jobs | 0 | Alle Programme lassen sich übersetzen |
 | Drei Module mit Grenztests auf beiden Connector-Ständen | 0 | Bestehen |
 | `test_traefik_native_local_plugin` (68 Tests) auf beiden Connector-Ständen | 1 | Der Grenztest besteht. Dieselben zwei Tests scheitern wie auf der Basisrevision |
 | Prüfung des aktiven Inventars und die Gruppen `apache`, `common`, `envoy` und `traefik` auf beiden Connector-Ständen | 0 | Bestehen |
