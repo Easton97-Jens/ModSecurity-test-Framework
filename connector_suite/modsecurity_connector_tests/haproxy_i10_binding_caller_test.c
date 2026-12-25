@@ -17,7 +17,7 @@ static haproxy_modsecurity_header response_headers[] = {
     {"Content-Type", "text/plain"}};
 static haproxy_modsecurity_request request;
 static haproxy_modsecurity_response response;
-static haproxy_modsecurity_transaction *start(int companion, int mode) {
+static haproxy_modsecurity_transaction *start(int mode) {
   haproxy_modsecurity_transaction *t = NULL;
   haproxy_modsecurity_decision d;
   memset(&engine, 0, sizeof(engine));
@@ -46,18 +46,13 @@ static haproxy_modsecurity_transaction *start(int companion, int mode) {
   native_failure_result = 0;
   native_intervention = 0;
   assert(haproxy_modsecurity_transaction_begin_request_with_profile(
-             &engine, &request, companion ? "haproxy-spoe-spop" : "haproxy-htx",
-             &d, &t) == 0);
+             &engine, &request, "haproxy-htx", &d, &t) == 0);
   assert(t && haproxy_modsecurity_transaction_finish_request_body(t, &d) == 0);
-  if (companion) {
-    assert(haproxy_modsecurity_transaction_handoff_response_companion(t) == 0);
-    assert(haproxy_modsecurity_transaction_claim_response_companion(t) == 0);
-  }
   return t;
 }
-static void check_header_failure(int mode, int companion) {
+static void check_header_failure(int mode) {
   haproxy_modsecurity_decision d;
-  haproxy_modsecurity_transaction *t = start(companion, mode);
+  haproxy_modsecurity_transaction *t = start(mode);
   native_failure = "msc_add_response_header";
   native_failure_result = -1;
   assert(haproxy_modsecurity_transaction_process_response_headers(t, &response,
@@ -70,10 +65,10 @@ static void check_header_failure(int mode, int companion) {
   assert(native_calls == before);
   haproxy_modsecurity_transaction_abort(t);
 }
-static void check_terminal(int mode, int companion, int commitment,
+static void check_terminal(int mode, int commitment,
                            msconnector_transaction_error_class error) {
   haproxy_modsecurity_decision d;
-  haproxy_modsecurity_transaction *t = start(companion, mode);
+  haproxy_modsecurity_transaction *t = start(mode);
   assert(haproxy_modsecurity_transaction_process_response_headers(t, &response,
                                                                   &d) == 0);
   assert(haproxy_modsecurity_transaction_set_response_commit_state(
@@ -90,12 +85,6 @@ static void check_terminal(int mode, int companion, int commitment,
   assert(native_calls == before);
   assert(t->contract.error_class == error);
   assert(haproxy_modsecurity_transaction_error_class(t) == error);
-  if (companion) {
-    assert(haproxy_modsecurity_transaction_record_response_companion_outcome(
-               t, MSCONNECTOR_DECISION_ACTION_ALLOW, "complete", 200, 0) != 0);
-    assert(t->response_companion.response_companion_transport_result[0] == '\0');
-    assert(t->contract.error_class == error);
-  }
   assert(msconnector_transaction_contract_fail(
              &t->contract, MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR, 0) != 123);
   assert(t->contract.error_class == error);
@@ -104,9 +93,9 @@ static void check_terminal(int mode, int companion, int commitment,
   haproxy_modsecurity_transaction_abort(t);
   assert(native_cleanups == cleanups + 1);
 }
-static void check_eos_failure(int mode, int companion) {
+static void check_eos_failure(int mode) {
   haproxy_modsecurity_decision d;
-  haproxy_modsecurity_transaction *t = start(companion, mode);
+  haproxy_modsecurity_transaction *t = start(mode);
   assert(haproxy_modsecurity_transaction_process_response_headers(t, &response,
                                                                   &d) == 0);
   assert(haproxy_modsecurity_transaction_set_response_commit_state(t, 1, 0) ==
@@ -121,7 +110,7 @@ static void check_eos_failure(int mode, int companion) {
   assert(native_calls == before);
   haproxy_modsecurity_transaction_abort(t);
 }
-static void check_route(int mode, int companion) {
+static void check_route(int mode) {
   const msconnector_transaction_error_class errors[] = {
       MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE,
       MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR,
@@ -130,16 +119,16 @@ static void check_route(int mode, int companion) {
       MSCONNECTOR_TRANSACTION_ERROR_ENGINE_UNAVAILABLE,
       MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL,
       MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT};
-  check_header_failure(mode, companion);
+  check_header_failure(mode);
   for (int commitment = 0; commitment < 3; commitment++) {
     for (size_t error = 0; error < 7; error++)
-      check_terminal(mode, companion, commitment, errors[error]);
+      check_terminal(mode, commitment, errors[error]);
   }
-  check_eos_failure(mode, companion);
+  check_eos_failure(mode);
 }
-static void check_companion_native_outcome(int phase, int body_limit, int logging_failure) {
+static void check_native_outcome(int phase, int body_limit, int logging_failure) {
   haproxy_modsecurity_decision d;
-  haproxy_modsecurity_transaction *t = start(1, MSCONNECTOR_PHASE4_MODE_SAFE);
+  haproxy_modsecurity_transaction *t = start(MSCONNECTOR_PHASE4_MODE_SAFE);
   if (phase == 4) {
     assert(haproxy_modsecurity_transaction_process_response_headers(t, &response, &d) == 0);
     assert(haproxy_modsecurity_transaction_set_response_commit_state(t, 1, 1) == 0);
@@ -147,32 +136,24 @@ static void check_companion_native_outcome(int phase, int body_limit, int loggin
                t, (const unsigned char *)"x", 1, &d) == 0);
   }
   native_intervention = body_limit ? 2 : 1;
-  assert((phase == 3 ?
-      haproxy_modsecurity_transaction_process_response_headers(t, &response, &d) :
-      haproxy_modsecurity_transaction_finish_response_body(t, &d)) == 0);
+  if (phase == 3) {
+    assert(haproxy_modsecurity_transaction_process_response_headers(t, &response, &d) == 0);
+  } else {
+    if (body_limit) {
+      /* The engine reports its limit while a chunk is appended. The binding
+       * keeps that decision until the end of the response. */
+      assert(haproxy_modsecurity_transaction_append_response_body_chunk(
+                 t, (const unsigned char *)"x", 1, &d) == 0);
+      native_intervention = 0;
+    }
+    assert(haproxy_modsecurity_transaction_finish_response_body(t, &d) == 0);
+  }
   assert(d.disruptive && d.rule_id == (body_limit ? 0 : 123));
   assert(d.body_limit == body_limit);
   assert(t->contract.status == MSCONNECTOR_TRANSACTION_STATUS_TERMINAL);
   const msconnector_transaction_error_class expected_error = body_limit ?
       MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT : MSCONNECTOR_TRANSACTION_ERROR_NONE;
   assert(t->contract.error_class == expected_error);
-  const msconnector_decision_action actual = phase == 3 ?
-      MSCONNECTOR_DECISION_ACTION_DENY : MSCONNECTOR_DECISION_ACTION_LOG_ONLY;
-  const msconnector_decision_action engine_action = t->contract.action;
-  const unsigned int before = native_calls;
-  assert(haproxy_modsecurity_transaction_record_response_companion_outcome(
-             t, actual, NULL, 200, 0) != 0);
-  assert(haproxy_modsecurity_transaction_record_response_companion_outcome(
-             t, actual, "complete", 1000, 0) != 0);
-  assert(t->response_companion.response_companion_transport_result[0] == '\0');
-  assert(haproxy_modsecurity_transaction_record_response_companion_outcome(
-             t, actual, "complete", phase == 3 ? 403 : 200, 0) == 0);
-  assert(native_calls == before);
-  assert(t->contract.error_class == expected_error);
-  assert(t->contract.action == engine_action);
-  assert(t->response_companion.response_companion_action == actual);
-  assert(t->response_companion.response_companion_visible_status == (phase == 3 ? 403 : 200));
-  assert(strcmp(t->response_companion.response_companion_transport_result, "complete") == 0);
   native_intervention = 0;
   if (logging_failure) {
     native_failure = "msc_process_logging";
@@ -190,21 +171,19 @@ int main(int argc, char **argv) {
     const int logging_failure = strcmp(argv[1], "body-limit-logging-failure") == 0;
     const int body_limit = logging_failure || strcmp(argv[1], "body-limit") == 0;
     assert(body_limit || strcmp(argv[1], "3") == 0 || strcmp(argv[1], "4") == 0);
-    check_companion_native_outcome(body_limit ? 4 : atoi(argv[1]), body_limit, logging_failure);
+    check_native_outcome(body_limit ? 4 : atoi(argv[1]), body_limit, logging_failure);
     return 0;
   }
-  check_companion_native_outcome(3, 0, 0);
-  check_companion_native_outcome(4, 0, 0);
-  check_companion_native_outcome(4, 1, 0);
-  check_companion_native_outcome(4, 1, 1);
+  check_native_outcome(3, 0, 0);
+  check_native_outcome(4, 0, 0);
+  check_native_outcome(4, 1, 0);
+  check_native_outcome(4, 1, 1);
   const int modes[] = {MSCONNECTOR_PHASE4_MODE_OFF,
                        MSCONNECTOR_PHASE4_MODE_SAFE,
                        MSCONNECTOR_PHASE4_MODE_STRICT};
-  for (size_t mode = 0; mode < 3; mode++) {
-    for (int companion = 0; companion < 2; companion++)
-      check_route(modes[mode], companion);
-  }
-  puts("real HAProxy binding/Common: 7 causes x 2 routes x 3 config modes x 3 "
+  for (size_t mode = 0; mode < 3; mode++)
+    check_route(modes[mode]);
+  puts("real HAProxy binding/Common: 7 causes x 3 config modes x 3 "
        "commitment states + terminal phases and cleanup");
   return 0;
 }

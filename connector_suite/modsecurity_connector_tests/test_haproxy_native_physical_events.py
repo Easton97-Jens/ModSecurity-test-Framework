@@ -53,7 +53,9 @@ class NativePhysicalEvents(unittest.TestCase):
 #include "msconnector/event_protocol.h"
 #include "msconnector/decision.h"
 #include "msconnector/decision_action.h"
+#if __has_include("response_companion_client.h")
 #include "response_companion_client.h"
+#endif
 #include <assert.h>
 #include <errno.h>
 #include <limits.h>

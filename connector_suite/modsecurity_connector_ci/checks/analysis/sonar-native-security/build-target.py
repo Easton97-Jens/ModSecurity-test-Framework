@@ -280,11 +280,14 @@ def build_haproxy_htx(checkout, root, environment, archive, log):
         pairs.append((worktree / "src" / name, checkout / "connectors/haproxy/src" / name))
     pairs += [(worktree / "src/msconnector_profile_registry.c", checkout / PROFILE_REGISTRY_SOURCE),
               (worktree / "src/connectors/profile_registry.h", checkout / PROFILE_REGISTRY_HEADER),
-              (worktree / "src/header_validation_internal.h", checkout / "common/src/header_validation_internal.h"),
-              (worktree / "src/msconnector_response_companion_client.c", checkout / "common/runtime/response_companion_client.c")]
-    for name in ("response_companion_client.h", "response_companion_protocol.h",
-                 "response_companion_transport.h", "msconnector_runtime.h"):
-        pairs.append((worktree / "src" / name, checkout / "common/runtime" / name))
+              (worktree / "src/header_validation_internal.h", checkout / "common/src/header_validation_internal.h")]
+    # The producer staged the response companion until the Connector removed it.
+    if "response_companion_client.c" in text:
+        pairs.append((worktree / "src/msconnector_response_companion_client.c",
+                      checkout / "common/runtime/response_companion_client.c"))
+        for name in ("response_companion_client.h", "response_companion_protocol.h",
+                     "response_companion_transport.h", "msconnector_runtime.h"):
+            pairs.append((worktree / "src" / name, checkout / "common/runtime" / name))
     for path in (checkout / "common/include/msconnector").rglob("*"):
         if path.is_file():
             pairs.append((worktree / "include/msconnector" / path.relative_to(checkout / "common/include/msconnector"), path))

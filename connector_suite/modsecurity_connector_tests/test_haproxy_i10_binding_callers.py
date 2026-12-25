@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from modsecurity_connector_tests import test_haproxy_libmodsecurity_compat as compat
+from modsecurity_connector_tests.c_source_contract import has_response_companion
 
 MATERIALIZER = runpy.run_path(str(test_root() / "ci/checks/analysis/native-cfamily-recipes.py"))
 ROOT = connector_root()
@@ -29,12 +30,16 @@ class HAProxyI10BindingCallers(unittest.TestCase):
             native_path = temp / "native/fake_modsecurity.c"
             native = "#include <stdio.h>\n" + native_path.read_text()
             control = """
+#define NATIVE_RULE_LOG "[file \\"rules.conf\\"] [line \\"1\\"] [id \\"123\\"] [rev \\"\\"] " \\
+    "[msg \\"m\\"] [data \\"\\"] [severity \\"2\\"] [ver \\"\\"] [maturity \\"0\\"] [accuracy \\"0\\"] " \\
+    "[hostname \\"h\\"] [uri \\"/\\"] [unique_id \\"u\\"] [ref \\"\\"]"
 const char *native_failure;
 int native_failure_result;
 unsigned int native_calls, native_cleanups;
 size_t native_request_body_limit = (size_t)-1;
 char native_http_version[16];
 int native_intervention;
+static char native_rule_log[] = "rule " NATIVE_RULE_LOG;
 static int test_native(const char *name) {
     native_calls++;
     return native_failure != 0 && strcmp(name, native_failure) == 0 ? native_failure_result : 1;
@@ -46,7 +51,7 @@ static int test_native(const char *name) {
                 'if (intervention != 0) { memset(intervention, 0, sizeof(*intervention)); '
                 'if (native_intervention) { intervention->status = 403; intervention->disruptive = 1; '
                 'intervention->log = native_intervention == 2 ? '
-                '"Response body limit is marked to reject the request" : "[id \\\"123\\\"]"; '
+                '"Response body limit is marked to reject the request" : native_rule_log; '
                 'return 1; } } return 0;')
             native = native.replace('(void)version; return 1;',
                 'snprintf(native_http_version, sizeof(native_http_version), "%s", version); return 1;')
@@ -206,7 +211,7 @@ int verify_native_request_body_fixture(void) {
                 result = self.run_caller(modified_binding, spop=True, runtime_source=modified_runtime, arguments=("owner-events",))
                 self.assertNotEqual(result.returncode, 0, "owner event boundary mutation survived")
 
-    def test_native_response_decisions_accept_host_outcome(self):
+    def test_native_response_decisions_stay_terminal_until_finish(self):
         for phase in ("3", "4", "body-limit", "body-limit-logging-failure"):
             with self.subTest(phase=phase):
                 result = self.run_caller(BINDING.read_text(), arguments=(phase,))
@@ -220,21 +225,6 @@ int verify_native_request_body_fixture(void) {
             '(void)process_transaction_logging(transaction, decision); int result = 0;'),
             arguments=("body-limit-logging-failure",))
         self.assertNotEqual(result.returncode, 0, "native logging failure was ignored")
-
-    def test_terminal_decision_outcome_negative_control(self):
-        source = BINDING.read_text()
-        guard = '''(msconnector_transaction_contract_is_terminal(&transaction->contract) &&
-                ((transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_TERMINAL &&
-                  transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_COMPLETED) ||
-                 (transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-                  transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT)))'''
-        self.assertIn(guard, source)
-        source = source.replace(guard,
-            'msconnector_transaction_contract_is_terminal(&transaction->contract)')
-        for phase in ("3", "4", "body-limit"):
-            with self.subTest(phase=phase):
-                result = self.run_caller(source, arguments=(phase,))
-                self.assertNotEqual(result.returncode, 0, "terminal outcome rejection survived")
 
     def test_full_spop_request_caller_and_ack_fail_closed(self):
         result = self.run_caller(BINDING.read_text(), spop=True)
@@ -294,14 +284,13 @@ int verify_native_request_body_fixture(void) {
     def test_terminal_reentry_and_commit_negative_controls(self):
         source = BINDING.read_text()
         mutations = {
-            "technical-outcome-admitted": (
-                "transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE &&",
-                "0 &&"),
-            "direct-commit-rejected": ("(transaction->response_companion.response_phases_require_companion &&\n                !transaction->response_companion.response_companion_claimed)",
-                "!transaction->response_companion.response_companion_claimed"),
             "header-failure-not-terminal": ("MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE, \"msc_add_response_header failed\");",
                 "MSCONNECTOR_TRANSACTION_ERROR_NONE, \"msc_add_response_header failed\");"),
         }
+        if has_response_companion(ROOT):
+            mutations["direct-commit-rejected"] = (
+                "(transaction->response_companion.response_phases_require_companion &&\n                !transaction->response_companion.response_companion_claimed)",
+                "!transaction->response_companion.response_companion_claimed")
         for name, (old, new) in mutations.items():
             with self.subTest(mutation=name):
                 self.assertIn(old,source)

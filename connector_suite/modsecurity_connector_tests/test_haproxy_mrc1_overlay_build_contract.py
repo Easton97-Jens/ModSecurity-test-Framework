@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from modsecurity_connector_tests.c_source_contract import has_response_companion
+
 
 ROOT = connector_root()
 OVERLAY = source_path('connectors/haproxy/htx-overlay', root=ROOT)
@@ -28,7 +30,11 @@ def haproxy_makefile_anchor() -> str:
     return "".join(lines)
 
 
+COMPANION_REMOVED = "the bound Parent no longer has the response companion"
+
+
 class HaproxyMrc1OverlayBuildContractTests(unittest.TestCase):
+    @unittest.skipUnless(has_response_companion(ROOT), COMPANION_REMOVED)
     def test_build_stages_common_client_and_only_its_object(self) -> None:
         script = (OVERLAY / "build-overlay.sh").read_text(encoding="utf-8")
         patch = (OVERLAY / "haproxy-makefile.patch").read_text(encoding="utf-8")
@@ -44,6 +50,7 @@ class HaproxyMrc1OverlayBuildContractTests(unittest.TestCase):
         self.assertIn("src/msconnector_response_companion_client.o", patch)
         self.assertNotIn("src/msconnector_response_companion_transport.o", patch)
 
+    @unittest.skipUnless(has_response_companion(ROOT), COMPANION_REMOVED)
     def test_overlay_does_not_define_a_second_mrc1_framer(self) -> None:
         script = (OVERLAY / "build-overlay.sh").read_text(encoding="utf-8")
         filter_source = (OVERLAY / "haproxy_modsecurity_htx_filter.c").read_text(
@@ -54,12 +61,21 @@ class HaproxyMrc1OverlayBuildContractTests(unittest.TestCase):
         self.assertNotIn("MRC1_MAGIC", filter_source)
         self.assertNotIn("enum mrc1_opcode", filter_source)
 
+    @unittest.skipUnless(has_response_companion(ROOT), COMPANION_REMOVED)
     def test_client_header_dependencies_are_staged_under_overlay_src(self) -> None:
         script = (OVERLAY / "build-overlay.sh").read_text(encoding="utf-8")
 
         self.assertIn('"$WORKTREE/src/response_companion_client.h"', script)
         self.assertIn('"$WORKTREE/src/response_companion_transport.h"', script)
         self.assertIn('"$WORKTREE/src/msconnector_runtime.h"', script)
+
+    @unittest.skipIf(has_response_companion(ROOT), "the bound Parent still has the response companion")
+    def test_overlay_no_longer_stages_the_companion(self) -> None:
+        for name in ("build-overlay.sh", "haproxy-makefile.patch",
+                     "haproxy_modsecurity_htx_filter.c"):
+            text = (OVERLAY / name).read_text(encoding="utf-8").lower()
+            self.assertNotIn("response_companion", text, name)
+            self.assertNotIn("response-companion", text, name)
 
     def test_overlay_stages_and_links_the_connector_profile_registry(self) -> None:
         script = (OVERLAY / "build-overlay.sh").read_text(encoding="utf-8")
