@@ -16,6 +16,7 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Lebenszyklus-Matrix P1 bis P4 (2026-12-25)](20261225-07-lifecycle-matrix.de.md)
 - [I12-Archiv entfernen (2026-12-25)](20261225-04-remove-i12-archive.de.md)
 - [Aktuelle Testprogramme für NGINX und die Runtime (2026-12-25)](20261225-03-current-nginx-fixtures.de.md)
 - [Optionaler Response-Companion in den Connector-Tests (2026-12-25)](20261225-02-optional-response-companion.de.md)

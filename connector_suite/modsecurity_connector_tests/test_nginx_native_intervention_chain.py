@@ -413,7 +413,9 @@ class NativeInterventionChainTests(unittest.TestCase):
         result = self.case(mode="off")
         self.assertEqual(result["result"], -1)
         self.assertEqual(result["status_updates"], 1)
-        self.assertEqual(result["events"], 0)
+        # The native path still cuts the committed response off; the own
+        # Phase-4 log names the rule once before the failure is recorded.
+        self.assertEqual(result["events"], 1)
         self.assertEqual(result["forwards"], 0)
 
     def test_before_commit_preserves_real_status_and_redirect(self):
