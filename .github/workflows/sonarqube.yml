@@ -28,7 +28,7 @@ jobs:
       FRAMEWORK_ROOT: ${{ github.workspace }}
       TEST_ROOT: ${{ github.workspace }}
       PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
-      CONNECTOR_REVISION: 1985ee990150e25d638ac3bb05c1249c47d3f0d8
+      CONNECTOR_REVISION: e35695dd826a294123a4d02a0d98241082f6f26a
       PYTHONSAFEPATH: "1"
       PYTHONNOUSERSITE: "1"
       PYTHONDONTWRITEBYTECODE: "1"
@@ -125,7 +125,7 @@ jobs:
             --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"
 
       - name: Analyze maintained languages and wait for the Quality Gate
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@4113b27fe30121cd7adf7c14d560cddb5e5ed3b1
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/sonar-private@7bf0b2b47e077ea47459ce87828508c637b1269e
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_USER_HOME: ${{ runner.temp }}/framework-sonar-cache
