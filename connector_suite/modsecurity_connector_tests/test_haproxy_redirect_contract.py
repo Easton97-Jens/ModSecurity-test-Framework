@@ -19,6 +19,7 @@ PREAMBLE = r'''
 #include "msconnector/decision.h"
 #include "msconnector/intervention.h"
 #include "msconnector/log_sanitize.h"
+#include "msconnector/rule_id.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +43,7 @@ static void capture_log_rule_id(haproxy_modsecurity_decision *d,const char *log)
 MAIN = r'''
 static void run(const char *url,int valid) {
  input=url;haproxy_modsecurity_decision d;unsigned int before=cleaned;
- int result=capture_intervention((Transaction *)1,3,&d);
+ int result=capture_intervention((Transaction *)1,3,&d,0,0);
  assert(cleaned==before+1);
  if(valid) {
    assert(result==0 && d.disruptive && d.status==302 && d.phase==3);
@@ -67,7 +68,7 @@ int main(void) {
 
 class HAProxyRedirectCapture(unittest.TestCase):
     def run_capture(self, source, sanitizers=False, header_source=None):
-        names = ("copy_message", "init_decision", "native_error_decision", "init_intervention", "capture_intervention_action", "capture_intervention")
+        names = ("copy_message", "init_decision", "native_error_decision", "init_intervention", "capture_intervention_action", "capture_intervention_details", "capture_intervention")
         program = PREAMBLE + "\n".join(function_definition(source, name) for name in names) + MAIN
         parent = Path(os.environ.get("TMPDIR") or str(storage_root("tmp")))
         parent.mkdir(parents=True, exist_ok=True)
@@ -78,7 +79,7 @@ class HAProxyRedirectCapture(unittest.TestCase):
             binary = directory / "redirect"
             command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-ffunction-sections", "-Wl,--gc-sections",
                 "-I", str(source_path('connectors/haproxy/src', root=ROOT)), "-I", str(source_path('common/include', root=ROOT)), str(fixture),
-                *(str(source_path('common/src', root=ROOT) / f) for f in ("decision.c", "intervention.c", "log_sanitize.c", "block_statuses.c")), "-o", str(binary)]
+                *(str(source_path('common/src', root=ROOT) / f) for f in ("decision.c", "intervention.c", "log_sanitize.c", "block_statuses.c", "rule_id.c")), "-o", str(binary)]
             if sanitizers: command[1:1] = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
             compiled = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
@@ -105,11 +106,10 @@ class HAProxyRedirectCapture(unittest.TestCase):
                 self.assertIn(old,header)
                 observed=self.run_capture(source,header_source=header.replace(old,new,1))
                 self.assertNotEqual(observed.returncode,0,"unsafe URL mutation survived")
-        cleanup = ('if (capture_intervention_action(&intervention, body_limit, decision) != 0) {\n'
-                   '            msc_intervention_cleanup(&intervention);')
-        self.assertIn(cleanup,source)
-        observed=self.run_capture(source.replace(cleanup,
-            'if (capture_intervention_action(&intervention, body_limit, decision) != 0) {',1))
+        failed = 'response_append_active, response_body_eos) != 0) {\n'
+        cleanup = failed + '        msc_intervention_cleanup(&intervention);\n'
+        self.assertEqual(source.count(cleanup), 1)
+        observed=self.run_capture(source.replace(cleanup, failed))
         self.assertNotEqual(observed.returncode,0,"lost native cleanup mutation survived")
 
     def test_capture_asan_ubsan(self):
@@ -119,14 +119,12 @@ class HAProxyRedirectCapture(unittest.TestCase):
 
 NATIVE_PROGRAM = r"""
 #include "haproxy_modsecurity_binding.h"
-#include "msconnector/decision.h"
-#include "msconnector/event.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 int main(int argc,char **argv) {
- assert(argc==4);int phase=atoi(argv[2]),companion=atoi(argv[3]);
+ assert(argc==3);int phase=atoi(argv[2]);
  haproxy_modsecurity_engine_config cfg={0};cfg.rules_file=argv[1];
  msconnector_config_init(&cfg.common_config);msconnector_config_apply_defaults(&cfg.common_config);
  haproxy_modsecurity_engine *engine=NULL;haproxy_modsecurity_transaction *tx=NULL;
@@ -136,15 +134,8 @@ int main(int argc,char **argv) {
  request.client_ip="192.0.2.1";request.client_port=12345;request.server_ip="198.51.100.1";request.server_port=80;
  request.headers=&header;request.header_count=1;request.request_id="native-redirect";
  assert(haproxy_modsecurity_engine_create(&cfg,&engine,&decision)==0);
- if(companion) {
-   assert(phase==3);
-   assert(haproxy_modsecurity_transaction_begin(engine,&request,&decision,&tx)==0);
-   assert(haproxy_modsecurity_transaction_handoff_response_companion(tx)==0);
-   assert(haproxy_modsecurity_transaction_claim_response_companion(tx)==0);
- } else {
-   assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine,&request,"haproxy-htx",&decision,&tx)==0);
-   if(phase>=2)assert(haproxy_modsecurity_transaction_finish_request_body(tx,&decision)==0);
- }
+ assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine,&request,"haproxy-htx",&decision,&tx)==0);
+ if(phase>=2)assert(haproxy_modsecurity_transaction_finish_request_body(tx,&decision)==0);
  if(phase==3) {
    haproxy_modsecurity_response response={0};haproxy_modsecurity_header rh={"Content-Type","text/plain"};
    response.status=200;response.protocol="HTTP/1.1";response.headers=&rh;response.header_count=1;
@@ -155,22 +146,10 @@ int main(int argc,char **argv) {
  assert(strcmp(decision.redirect_url,"https://no-crs.invalid/phase3-redirect")==0);
  assert(decision.rule_id==(phase==3?1100202:1250940+phase));
  haproxy_modsecurity_decision captured=decision;
- if(companion) {
-   msconnector_decision requested;msconnector_decision_set_redirect(&requested,302,captured.redirect_url,NULL,"native redirect");
-   requested.phase=MSCONNECTOR_PHASE_RESPONSE_HEADERS;
-   msconnector_event event;msconnector_error error;msconnector_error_init(&error);
-   assert(!haproxy_modsecurity_transaction_response_event(tx,&requested,&event,&error));
-   assert(haproxy_modsecurity_transaction_record_response_companion_outcome(tx,
-     MSCONNECTOR_DECISION_ACTION_REDIRECT,"http_status",302,0)==0);
-   msconnector_error_init(&error);
-   assert(haproxy_modsecurity_transaction_response_event(tx,&requested,&event,&error)==1);
-   assert(strcmp(event.decision.actual_action,"redirect")==0 && event.http.visible_http_status==302);
-   assert(strcmp(event.decision.rule_id,"1100202")==0 && !event.flags.eos_seen && !event.flags.response_committed);
- }
  int finish=haproxy_modsecurity_transaction_finish_with_decision(tx,&decision);assert(finish==0);
  assert(strcmp(captured.redirect_url,"https://no-crs.invalid/phase3-redirect")==0);
- printf("{\"phase\":%d,\"rule_id\":%d,\"status\":%d,\"action\":\"%s\",\"location\":\"%s\",\"companion\":%d,\"finish_exit\":%d}\n",
-   phase,captured.rule_id,captured.status,captured.action,captured.redirect_url,companion,finish);
+ printf("{\"phase\":%d,\"rule_id\":%d,\"status\":%d,\"action\":\"%s\",\"location\":\"%s\",\"finish_exit\":%d}\n",
+   phase,captured.rule_id,captured.status,captured.action,captured.redirect_url,finish);
  haproxy_modsecurity_engine_destroy(engine);return 0;
 }
 """
@@ -198,15 +177,15 @@ class HAProxyNativeRedirect(unittest.TestCase):
         if result.returncode: raise AssertionError(result.stdout + result.stderr)
 
     def test_real_native_p1_p2_and_canonical_p3_redirect(self):
-        for phase, companion in ((1,0),(2,0),(3,0),(3,1)):
+        for phase in (1, 2, 3):
             rule_id = 1100202 if phase == 3 else 1250940 + phase
             rules = self.runroot / "redirect.conf"
             rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
                 f'SecAction "id:{rule_id},phase:{phase},redirect:https://no-crs.invalid/phase3-redirect,status:302,log"\n')
-            command = ["rtk", "proxy", str(self.binary), str(rules), str(phase), str(companion)]
+            command = ["rtk", "proxy", str(self.binary), str(rules), str(phase)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             if self.receipt:
-                key = f"native-p{phase}-companion{companion}"
+                key = f"native-p{phase}"
                 (self.receipt / (key + ".json")).write_text(json.dumps(dict(argv=command,exit=result.returncode,stdout=result.stdout,stderr=result.stderr),indent=2)+"\n")
                 (self.receipt / (key + ".conf")).write_text(rules.read_text())
             self.assertEqual(result.returncode,0,result.stdout + result.stderr)

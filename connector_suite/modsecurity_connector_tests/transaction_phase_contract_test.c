@@ -93,6 +93,7 @@ static msconnector_transaction_contract make_contract(const char *solution_id,
     return contract;
 }
 
+#if PARENT_HAS_COMPANION
 static msconnector_transaction_contract make_contract_on_host(
     const char *solution_id, const char *transaction_id, const char *host_id) {
     msconnector_transaction_contract contract;
@@ -105,6 +106,7 @@ static msconnector_transaction_contract make_contract_on_host(
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     return contract;
 }
+#endif
 
 static void complete_direct_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase, uint64_t now) {
@@ -114,6 +116,7 @@ static void complete_direct_phase(msconnector_transaction_contract *contract,
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
 }
 
+#if PARENT_HAS_COMPANION
 static void complete_companion_phase(msconnector_transaction_contract *contract,
     enum msconnector_phase phase, uint64_t now) {
     CHECK(msconnector_transaction_contract_begin_companion_phase(contract, phase, now) ==
@@ -121,6 +124,7 @@ static void complete_companion_phase(msconnector_transaction_contract *contract,
     CHECK(msconnector_transaction_contract_complete_phase(contract, phase, now + 1U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
 }
+#endif
 
 static void complete_all_direct(msconnector_transaction_contract *contract) {
     complete_direct_phase(contract, MSCONNECTOR_PHASE_REQUEST_HEADERS, 110U);
@@ -168,6 +172,7 @@ static void test_profiles_and_semantics(void) {
                 MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT);
         }
     }
+#if PARENT_HAS_COMPANION
     {
         const msconnector_transaction_profile *companion =
             companion_test_profile_find("test-companion");
@@ -185,6 +190,7 @@ static void test_profiles_and_semantics(void) {
             MSCONNECTOR_PHASE_RESPONSE_BODY) ==
             MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED);
     }
+#endif
     {
         const msconnector_transaction_profile *headers_only =
             companion_test_profile_find("test-headers-only");
@@ -270,10 +276,12 @@ static void test_profile_lifecycle_routes(void) {
         "haproxy-htx",
         "lighttpd-patched"
     };
+#if PARENT_HAS_COMPANION
     static const char *const companion_profiles[] = {
         "test-companion",
         "test-companion-other"
     };
+#endif
     msconnector_transaction_contract contract;
 
     for (size_t index = 0U; index < sizeof(direct_profiles) / sizeof(direct_profiles[0]);
@@ -286,6 +294,7 @@ static void test_profile_lifecycle_routes(void) {
             MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     }
 
+#if PARENT_HAS_COMPANION
     for (size_t index = 0U;
          index < sizeof(companion_profiles) / sizeof(companion_profiles[0]); ++index) {
         contract = make_contract(companion_profiles[index], "tx-companion-profile");
@@ -304,6 +313,7 @@ static void test_profile_lifecycle_routes(void) {
         CHECK(msconnector_transaction_contract_cleanup(&contract, 440U + index) ==
             MSCONNECTOR_TRANSACTION_TRANSITION_OK);
     }
+#endif
 
     {
         const msconnector_transaction_profile *headers_only =
@@ -531,6 +541,7 @@ static void test_sequence_failures(void) {
         CHECK(contract.status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED);
     }
 
+#if PARENT_HAS_COMPANION
     contract = make_contract("test-companion", "tx-handoff-cleanup");
     complete_direct_phase(&contract, MSCONNECTOR_PHASE_REQUEST_HEADERS, 5U);
     complete_direct_phase(&contract, MSCONNECTOR_PHASE_REQUEST_BODY, 7U);
@@ -542,6 +553,7 @@ static void test_sequence_failures(void) {
     CHECK(contract.engine_decision == MSCONNECTOR_TRANSACTION_DECISION_CONNECTOR_ERROR);
     CHECK(contract.action == MSCONNECTOR_DECISION_ACTION_DENY);
     CHECK(contract.status == MSCONNECTOR_TRANSACTION_STATUS_CLEANED);
+#endif
 }
 
 static void test_limits_and_decisions(void) {
@@ -1021,6 +1033,7 @@ static void test_header_and_event_limits(void) {
     CHECK(strchr(small_line, '\n') == NULL);
 }
 
+#if PARENT_HAS_COMPANION
 static void prepare_companion_request(msconnector_transaction_contract *contract) {
     complete_direct_phase(contract, MSCONNECTOR_PHASE_REQUEST_HEADERS, 101U);
     complete_direct_phase(contract, MSCONNECTOR_PHASE_REQUEST_BODY, 102U);
@@ -1174,6 +1187,7 @@ static void test_live_companion_claim(void) {
     CHECK(msconnector_transaction_contract_cleanup(&contract, 16U) ==
         MSCONNECTOR_TRANSACTION_TRANSITION_OK);
 }
+#endif
 
 static void test_missing_timestamps_are_normalized(void) {
     msconnector_transaction_contract contract;
@@ -1322,10 +1336,12 @@ int main(void) {
     test_business_phase_rule_decisions_stop_later_phases();
     test_decision_policy_matrix();
     test_header_and_event_limits();
+#if PARENT_HAS_COMPANION
     test_correlation_registry();
     test_parallel_and_stream_reuse();
     test_companion_handoff_and_copy_isolation();
     test_live_companion_claim();
+#endif
     test_missing_timestamps_are_normalized();
     test_invalid_legacy_admission_never_reaches_native_engine();
     if (failures != 0) {

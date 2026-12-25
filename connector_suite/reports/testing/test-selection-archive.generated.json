@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "ebb6fbc29cb6604cd46da167b761d02f7c675083c317b763e5cf4b7f0ecedbe7",
+  "inventory_sha256": "a13303333dbc9020f527ad0c2130db41787b0b4466505ce14be5125ad4a115dc",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -500,7 +500,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_i10_binding_caller_test.c",
       "source": "tests/haproxy_i10_binding_caller_test.c",
-      "source_sha256": "79be0664730de2983bf3ab5bf283a1c6b62a9e5c65a723eb8d8fdf8aa7be56c0"
+      "source_sha256": "26cbc203b41667a2e36f123e91dce1d7e87f61d5b79a6943b37ac720448573cf"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_i10_host_caller_test.c",
@@ -515,7 +515,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_request_authorization_contract_test.c",
       "source": "tests/haproxy_request_authorization_contract_test.c",
-      "source_sha256": "5d11c509b65e19b33f6c32160dd38daeefd854e35bb4282df24328d19d88af92"
+      "source_sha256": "d53c1b400c8f6402328b15ba8257bb8661d64d3a3f1419c5fe62fd268d53bf26"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/haproxy_spop_response_companion_backend_test.c",
@@ -590,7 +590,7 @@
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_phase_contract_test.c",
       "source": "tests/transaction_phase_contract_test.c",
-      "source_sha256": "06fca1ae59f45f3a6bbc0c26bb9e63dafa0ff5c1a5cc07ea4766c01ca90bfea5"
+      "source_sha256": "0061b0f440f407632757aa4dff92327d91b2b690623b70ff99a556f70963a8d8"
     },
     {
       "framework_path": "connector_suite/modsecurity_connector_tests/transaction_phase_runtime_companion_test.c",
@@ -4042,7 +4042,7 @@
         "modsecurity_connector_tests.test_haproxy_host_native_results.HaproxyHostNativeResultsTests.test_host_error_reentry_and_bridge_error_classification"
       ],
       "source": "tests/test_haproxy_host_native_results.py",
-      "source_sha256": "0ac4d66afbb4f426a94329eb3c7c141721c9a903bcb4a891d3045818ab213991"
+      "source_sha256": "1fbcef170f0033bca87870e6df04ad9125865cbef6cc2299f49740738a3be5e0"
     },
     {
       "contains_selected_definitions": [],
@@ -4065,7 +4065,7 @@
         "modsecurity_connector_tests.test_haproxy_htx_filter_security_contract.HAProxyNativeOwnerDecisionTest.test_native_reject_type_survives_owner_conversion_and_queue_copy"
       ],
       "source": "tests/test_haproxy_htx_filter_security_contract.py",
-      "source_sha256": "a483dc969df9a8903f0b8f7a9d4e0d6a383278bb1418395300a8f120ce7871a0"
+      "source_sha256": "fd8cd91ff19a4973141021e88879dcc78797e3db91e8420992acbdab58a61351"
     },
     {
       "contains_selected_definitions": [],
@@ -4099,9 +4099,8 @@
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_owner_outcome_writes_physical_common_before_release",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_snapshot_rejects_nondisruptive_nonallow_negative_control",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_owner_event_boundary_mutations_are_detected",
-        "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_native_response_decisions_accept_host_outcome",
+        "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_native_response_decisions_stay_terminal_until_finish",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_body_limit_logging_failure_negative_control",
-        "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_terminal_decision_outcome_negative_control",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_full_spop_request_caller_and_ack_fail_closed",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_spop_native_response_phase_conversion_negative_controls",
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_spop_failure_reason_negative_control",
@@ -4110,7 +4109,7 @@
         "modsecurity_connector_tests.test_haproxy_i10_binding_callers.HAProxyI10BindingCallers.test_terminal_reentry_and_commit_negative_controls"
       ],
       "source": "tests/test_haproxy_i10_binding_callers.py",
-      "source_sha256": "a81be85ae850f045484f0b09449b2c24e67b882b6ced79ebda98ddb57aaccdef"
+      "source_sha256": "4f4e66cb71a8eb737adf25147844825828a22061619ca3ca1d1f34b24913e7cd"
     },
     {
       "contains_selected_definitions": [],
@@ -4432,12 +4431,13 @@
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_build_stages_common_client_and_only_its_object",
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_overlay_does_not_define_a_second_mrc1_framer",
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_client_header_dependencies_are_staged_under_overlay_src",
+        "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_overlay_no_longer_stages_the_companion",
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_overlay_stages_and_links_the_connector_profile_registry",
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_makefile_patch_applies_without_offset_or_fuzz",
         "modsecurity_connector_tests.test_haproxy_mrc1_overlay_build_contract.HaproxyMrc1OverlayBuildContractTests.test_context_checker_rejects_a_shifted_anchor"
       ],
       "source": "tests/test_haproxy_mrc1_overlay_build_contract.py",
-      "source_sha256": "218eb97add95999e89dfffdd096ab8d083db28ea1dfbc3ff2ee10e4ce3149a49"
+      "source_sha256": "d09b5250c83b3f9cbb04f826fb4438b2935e76ee9a0ddb949fc38f9c3d1f372d"
     },
     {
       "contains_selected_definitions": [],
@@ -4449,7 +4449,7 @@
         "modsecurity_connector_tests.test_haproxy_native_companion_events.NativeRequestBodyEvents.test_native_request_body_getter_out_of_range_is_rejected"
       ],
       "source": "tests/test_haproxy_native_companion_events.py",
-      "source_sha256": "b4b918a450d4d5312c3a3bfd3459600609a7b87064343f63cae173389a619b1a"
+      "source_sha256": "59040d1b1ae17e8ba489901e895ac59a141a822e94d3138493cc535c2360440e"
     },
     {
       "contains_selected_definitions": [],
@@ -4471,7 +4471,7 @@
         "modsecurity_connector_tests.test_haproxy_native_physical_events.NativePhysicalEvents.test_omitted_physical_write_mutation_is_detected"
       ],
       "source": "tests/test_haproxy_native_physical_events.py",
-      "source_sha256": "05979431fe3653688cdaae64726334ee0a32a0dec5e4115557d46c7d79112772"
+      "source_sha256": "15085798a4af6451a9329371e676264bd676c377781da43d5c34e5c495510f41"
     },
     {
       "contains_selected_definitions": [],
@@ -4513,7 +4513,7 @@
         "modsecurity_connector_tests.test_haproxy_redirect_contract.HAProxyNativeRedirect.test_real_native_p1_p2_and_canonical_p3_redirect"
       ],
       "source": "tests/test_haproxy_redirect_contract.py",
-      "source_sha256": "7f80c39398874b6f5402877291c4076a8f650346d5a7cc9e9fab14ecfcb34f8e"
+      "source_sha256": "e4cf616aa4e14f44069eab8924c5958f1415b1f395b0e10b1211fc5e26f4cc4a"
     },
     {
       "contains_selected_definitions": [],
@@ -4872,7 +4872,7 @@
         "modsecurity_connector_tests.test_i09_common_routes.CommonRouteErrorTests.test_engine_callback_results_and_logging_reentry"
       ],
       "source": "tests/test_i09_common_routes.py",
-      "source_sha256": "0879303577f414dec33188b0147a0570cf0d759f3e7c6035da8a26d46c618f19"
+      "source_sha256": "8693283b8fed6638eb8011550a8aa3099265bc0037a2eaaa0eb1cf1cfc7d093f"
     },
     {
       "contains_selected_definitions": [],
@@ -4893,7 +4893,7 @@
         "modsecurity_connector_tests.test_i10_service_callers.ServiceCallerTests.test_mutations_cannot_convert_errors_into_success"
       ],
       "source": "tests/test_i10_service_callers.py",
-      "source_sha256": "d671205cddc7452e146d7afbf46fc00d659235ee6bddca141cbdbc25fb7ff989"
+      "source_sha256": "6d9526664648da8b3981d99c2cd11395af03af2240ca3cfc74661545df41fea9"
     },
     {
       "contains_selected_definitions": [],
@@ -8662,7 +8662,7 @@
         "modsecurity_connector_tests.test_response_companion_counters.ResponseCompanionCounterTests.test_reintroduced_cumulative_guard_reproduces_the_delivery_failure"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_response_companion_counters.py",
-      "source_sha256": "9dd7ed35c8fdf22fea062cf0332a7d5269c057a7e59899511e542b0824aec799"
+      "source_sha256": "3e998207dc957e92395efdcdd2bee4e40ff9fa0eee8de233d42c59188b76e2da"
     },
     {
       "contains_selected_definitions": [],
@@ -9230,7 +9230,7 @@
       "framework_path": "connector_suite/modsecurity_connector_tests/test_runtime_response_observation_policy.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_real_write_short_flush_serialization_and_allocation_failures_do_not_abort_safe",
-        "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_same_shared_policy_uses_actual_direct_and_companion_profile_contracts",
+        "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_same_shared_policy_uses_the_contract_of_every_profile",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_header_only_and_body_commit_are_already_late",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_host_and_cleanup_sink_failure_do_not_cancel_prior_native_audit",
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_strict_limits_errors_nonlate_or_uncorrelated_rules_remain_mandatory",
@@ -9247,7 +9247,7 @@
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeNativeResponseLimitContextTests.test_genuine_eos_failure_cannot_replay_pending_reject_as_success"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_runtime_response_observation_policy.py",
-      "source_sha256": "83a981fd589b63ce7f6b7acccbc485d8fe56a2720f5d53f7e5ae4c94aebd3f90"
+      "source_sha256": "26db8ee629f9d434d618cd2a55d3dc0926225089987f6c59e73de7f007700de8"
     },
     {
       "contains_selected_definitions": [],

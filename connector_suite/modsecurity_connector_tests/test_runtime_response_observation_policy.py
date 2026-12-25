@@ -17,6 +17,7 @@ import unittest
 from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_tests import test_runtime_event_sink_failures as BASE
+from modsecurity_connector_tests.c_source_contract import has_response_companion
 
 ROOT = connector_root()
 RUNTIME = read_common_runtime(root=ROOT)
@@ -24,8 +25,7 @@ SOURCES = ("transaction_state.c", "decision.c", "decision_action.c", "interventi
            "block_statuses.c", "http_status.c", "error.c", "status.c", "event.c",
            "event_jsonl.c", "integrity_event.c", "json_escape.c", "memory.c",
            "body_policy.c", "flow_guard.c", "dos_guard.c", "resource_limits.c", "rule_id.c")
-PROFILES = ("haproxy-htx", "haproxy-spoe-spop", "envoy-ext-proc", "envoy-ext-authz",
-            "traefik-native-uds", "traefik-forwardauth", "lighttpd-stock", "lighttpd-patched")
+PROFILES = ("apache", "nginx", "haproxy-htx", "lighttpd-patched")
 
 
 def build(cls, functions, includes, main, variants=None, extra_flags=(), model32=False):
@@ -122,16 +122,7 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
         return 0;
     for (enum msconnector_phase phase = MSCONNECTOR_PHASE_REQUEST_HEADERS;
          phase <= MSCONNECTOR_PHASE_RESPONSE_BODY; ++phase) {
-        unsigned int bit = 1U << (unsigned int)(phase - MSCONNECTOR_PHASE_REQUEST_HEADERS);
-        int companion = (profile->companion_phase_mask & bit) != 0;
-        if (phase == MSCONNECTOR_PHASE_RESPONSE_HEADERS && companion) {
-            if (msconnector_transaction_contract_handoff_response_companion(&tx->contract, 2U) != 0 ||
-                msconnector_transaction_contract_claim_response_companion(&tx->contract, 3U) != 0)
-                return 0;
-            tx->completion.response_companion_handed_off = 1;
-        }
-        if ((companion ? msconnector_transaction_contract_begin_companion_phase(&tx->contract, phase, 4U)
-                       : msconnector_transaction_contract_begin_phase(&tx->contract, phase, 4U)) != 0 ||
+        if (msconnector_transaction_contract_begin_phase(&tx->contract, phase, 4U) != 0 ||
             msconnector_transaction_contract_complete_phase(&tx->contract, phase, 5U) != 0) return 0;
         if (phase == MSCONNECTOR_PHASE_RESPONSE_HEADERS && committed &&
             msconnector_transaction_contract_set_response_committed(&tx->contract, 1) != 0) return 0;
@@ -255,7 +246,7 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
               {"current": lambda value: value, "old-sticky": old_sticky_policy},
               ("-Wl,--wrap=msconnector_alloc_checked",))
 
-    def case(self, scenario="safe", failure="write", profile="lighttpd-stock", variant="current"):
+    def case(self, scenario="safe", failure="write", profile="lighttpd-patched", variant="current"):
         result = subprocess.run([str(self.binaries[variant]), scenario, failure, profile],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr[-3000:])
@@ -279,7 +270,7 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
                 self.assertEqual(value["first_calls"], value["calls"])
                 self.assertEqual((value["hash_kept"], value["warnings"]), (1, 1))
 
-    def test_same_shared_policy_uses_actual_direct_and_companion_profile_contracts(self):
+    def test_same_shared_policy_uses_the_contract_of_every_profile(self):
         for profile in PROFILES:
             with self.subTest(profile=profile):
                 self.assert_safe_finished(self.case(profile=profile))
@@ -340,6 +331,12 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
         self.assertEqual(value["audit"], 0)
 
 
+HAS_COMPANION = has_response_companion(ROOT)
+COMPANION_APPEND = r"""int msconnector_modsecurity_append_response_body_companion(msconnector_modsecurity_transaction *tx,
+    const unsigned char *data, size_t bytes, msconnector_error *error) {
+    return msconnector_modsecurity_append_response_body(tx, data, bytes, error);
+}
+"""
 COUNTER_INCLUDES = BASE.INCLUDES + r"""
 #include <inttypes.h>
 #include "msconnector/native_result.h"
@@ -356,19 +353,17 @@ int msconnector_modsecurity_append_response_body(msconnector_modsecurity_transac
     }
     return 1;
 }
-int msconnector_modsecurity_append_response_body_companion(msconnector_modsecurity_transaction *tx,
-    const unsigned char *data, size_t bytes, msconnector_error *error) {
-    return msconnector_modsecurity_append_response_body(tx, data, bytes, error);
-}
-static int append_request_body_to_engine(msconnector_runtime_transaction *tx,
+@COMPANION@static int append_request_body_to_engine(msconnector_runtime_transaction *tx,
     const unsigned char *data, size_t bytes, msconnector_error *error) {
     (void)tx; (void)data; (void)bytes; (void)error; return 1;
 }
-"""
+""".replace("@COMPANION@", COMPANION_APPEND if HAS_COMPANION else "")
 COUNTER_FUNCTIONS = ("runtime_error", "contract_error", "transaction_now_ms",
     "transaction_mutable_runtime",
-    "begin_contract_phase", "begin_companion_contract_phase", "begin_or_resume_streaming_body_phase",
-    "validate_response_body_append", "append_response_body_to_engine", "append_response_body_chunk_internal",
+    "begin_contract_phase", *(("begin_companion_contract_phase",) if HAS_COMPANION else ()),
+    "begin_or_resume_streaming_body_phase",
+    "validate_response_body_append", "append_response_body_to_engine",
+    *(("append_response_body_chunk_internal",) if HAS_COMPANION else ()),
     "msconnector_runtime_transaction_append_response_body_chunk",
     "msconnector_runtime_transaction_append_request_body_chunk",
     "msconnector_runtime_transaction_request_body_progress", "msconnector_runtime_transaction_response_body_progress")
@@ -377,7 +372,7 @@ _Static_assert(sizeof(((msconnector_runtime_body_progress *)0)->bytes_seen) >= 8
 _Static_assert(sizeof(((msconnector_runtime_body_progress *)0)->bytes_inspected) >= 8, "supplied width");
 _Static_assert(sizeof(((msconnector_runtime_body_progress *)0)->bytes_retained) >= 8, "retained width");
 static int prepare_counter(msconnector_runtime *runtime, msconnector_runtime_transaction *tx, int response) {
-    const msconnector_transaction_profile *profile = msconnector_profile_registry_find("lighttpd-stock");
+    const msconnector_transaction_profile *profile = msconnector_profile_registry_find("lighttpd-patched");
     tx->runtime = runtime;
     runtime->config.enable = response ? MSCONNECTOR_BOOL_ON : MSCONNECTOR_BOOL_OFF;
     runtime->body_policy.request_body_mode = MSCONNECTOR_BODY_MODE_STREAMING;

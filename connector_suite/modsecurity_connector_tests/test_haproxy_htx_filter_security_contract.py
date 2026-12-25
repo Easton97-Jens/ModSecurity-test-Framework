@@ -3,6 +3,7 @@
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import RUNTIME, runtime_file_defining
+from modsecurity_connector_tests.c_source_contract import has_response_companion
 
 import os
 import re
@@ -400,6 +401,7 @@ int main(void) {
 }
 """
 
+@unittest.skipUnless(has_response_companion(ROOT), "the Connector has no response companion")
 class HAProxyCompanionTerminalCleanupTest(unittest.TestCase):
     def test_strict_and_native_reject_require_successful_release(self) -> None:
         compiler = shutil.which(os.environ.get("CC", "cc"))

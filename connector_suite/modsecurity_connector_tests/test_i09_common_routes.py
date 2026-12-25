@@ -12,12 +12,13 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.c_source_contract import function_definition, has_response_companion
 from modsecurity_connector_tests.test_runtime_event_sink_failures import (
     FUNCTIONS, INCLUDES, runtime_fixture_definitions, runtime_fixture_lock_macros,
 )
 
 ROOT = connector_root()
+PROFILES = ("apache", "nginx", "haproxy-htx", "lighttpd-patched")
 SOURCES = (
     "transaction_state.c", "decision.c", "decision_action.c", "intervention.c",
     "block_statuses.c", "http_status.c", "error.c", "status.c", "event.c",
@@ -44,15 +45,8 @@ static int prepare(msconnector_runtime *runtime, msconnector_runtime_transaction
     if (msconnector_transaction_contract_init(&tx->contract, profile, tx->metadata.transaction_id,
             "common", "fixture", MSCONNECTOR_TRANSACTION_MODE_SAFE, 100U) != 0) return 0;
     for (int p = MSCONNECTOR_PHASE_REQUEST_HEADERS; p <= phase; ++p) {
-        int companion = msconnector_transaction_profile_phase_route(profile, (enum msconnector_phase)p) ==
-            MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-        if (p == MSCONNECTOR_PHASE_RESPONSE_HEADERS && companion) {
-            if (msconnector_transaction_contract_handoff_response_companion(&tx->contract, 101U) != 0 ||
-                msconnector_transaction_contract_claim_response_companion(&tx->contract, 102U) != 0) return 0;
-        }
-        if ((companion ? msconnector_transaction_contract_begin_companion_phase(&tx->contract,
-                (enum msconnector_phase)p, 103U) : msconnector_transaction_contract_begin_phase(
-                &tx->contract, (enum msconnector_phase)p, 103U)) != 0) return 0;
+        if (msconnector_transaction_contract_begin_phase(
+                &tx->contract, (enum msconnector_phase)p, 103U) != 0) return 0;
         if (p < phase || phase == MSCONNECTOR_PHASE_RESPONSE_BODY + 1) {
             if (msconnector_transaction_contract_complete_phase(&tx->contract,
                     (enum msconnector_phase)p, 104U) != 0) return 0;
@@ -160,8 +154,7 @@ class CommonRouteErrorTests(unittest.TestCase):
         return [json.loads(line) for line in result.stdout.splitlines()]
 
     def test_native_first_error_still_emits_once_at_original_phase(self) -> None:
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
-                        "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
+        for profile in PROFILES:
             for phase in (2, 3, 4, 5):
                 with self.subTest(profile=profile, phase=phase):
                     records = self.run_case(profile, "native-first", phase, 1)
@@ -178,8 +171,7 @@ class CommonRouteErrorTests(unittest.TestCase):
                     self.assertEqual(state["finished"], 0)
 
     def test_logging_failure_is_typed_sticky_and_cleanup_runs_once(self) -> None:
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "traefik-native-uds",
-                        "lighttpd-stock", "lighttpd-patched"):
+        for profile in PROFILES:
             with self.subTest(profile=profile):
                 records = self.run_case(profile, "logging", 6, 1)
                 self.assertEqual(len(records), 2)
@@ -201,8 +193,7 @@ class CommonRouteErrorTests(unittest.TestCase):
             6: "INVALID_ENGINE_RESPONSE", 7: "CONNECTOR_ERROR", 8: "PROTOCOL_ERROR",
             9: "CLIENT_CANCEL", 10: "UPSTREAM_DISCONNECT",
         }
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
-                        "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
+        for profile in PROFILES:
             for cause, event_id in causes.items():
                 with self.subTest(profile=profile, cause=event_id):
                     records = self.run_case(profile, "explicit", 3, cause)
@@ -217,6 +208,7 @@ class CommonRouteErrorTests(unittest.TestCase):
                     self.assertEqual(state["cause"], cause)
                     self.assertEqual(state["cleanup"], 1)
 
+    @unittest.skipUnless(has_response_companion(ROOT), "the Connector has no response companion")
     def test_companion_native_failure_classifier(self) -> None:
         source = (source_path('common/runtime/response_companion_transport.c', root=ROOT)).read_text()
         function = function_definition(source, "response_companion_error_class_from_error")
@@ -287,7 +279,7 @@ int main(int argc, char **argv) {
     msconnector_error *error_out;
     msconnector_request req = {0};
     msconnector_response res = {0};
-    int phase, first, again, before, companion;
+    int phase, first, again, before;
     const msconnector_transaction_profile *profile;
     if (argc != 6) return 2;
     error_out = strcmp(argv[5], "null") == 0 ? NULL : &error;
@@ -302,27 +294,13 @@ int main(int argc, char **argv) {
             MSCONNECTOR_TRANSACTION_MODE_SAFE, 100U) != 0) return 5;
     msconnector_modsecurity_transaction_bind_contract(&tx, &owner);
     for (int p = MSCONNECTOR_PHASE_REQUEST_HEADERS; p < phase && p <= MSCONNECTOR_PHASE_RESPONSE_BODY; ++p) {
-        int c = msconnector_transaction_profile_phase_route(profile, (enum msconnector_phase)p) ==
-            MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-        if (p == MSCONNECTOR_PHASE_RESPONSE_HEADERS && c) {
-            if (msconnector_transaction_contract_handoff_response_companion(&owner, 101U) != 0 ||
-                msconnector_transaction_contract_claim_response_companion(&owner, 102U) != 0) return 6;
-        }
-        if ((c ? msconnector_transaction_contract_begin_companion_phase(&owner, (enum msconnector_phase)p, 103U) :
-                msconnector_transaction_contract_begin_phase(&owner, (enum msconnector_phase)p, 103U)) != 0 ||
+        if (msconnector_transaction_contract_begin_phase(&owner, (enum msconnector_phase)p, 103U) != 0 ||
                 msconnector_transaction_contract_complete_phase(&owner, (enum msconnector_phase)p, 104U) != 0) return 7;
-    }
-    companion = msconnector_transaction_profile_phase_route(profile, (enum msconnector_phase)phase) ==
-        MSCONNECTOR_TRANSACTION_PHASE_ROUTE_COMPANION_REQUIRED;
-    if (phase == MSCONNECTOR_PHASE_RESPONSE_HEADERS && companion) {
-        if (msconnector_transaction_contract_handoff_response_companion(&owner, 105U) != 0 ||
-            msconnector_transaction_contract_claim_response_companion(&owner, 106U) != 0) return 8;
     }
     msconnector_decision_set_allow(&decision);
     if (strcmp(argv[4], "terminal-error") == 0) {
-        if ((companion ? msconnector_transaction_contract_begin_companion_phase(&owner,
-                (enum msconnector_phase)phase, 107U) : msconnector_transaction_contract_begin_phase(
-                &owner, (enum msconnector_phase)phase, 107U)) != 0) return 13;
+        if (msconnector_transaction_contract_begin_phase(
+                &owner, (enum msconnector_phase)phase, 107U) != 0) return 13;
         if (msconnector_transaction_contract_record_decision(&owner,
                 MSCONNECTOR_TRANSACTION_DECISION_BLOCK, NULL, 108U) !=
             MSCONNECTOR_TRANSACTION_TRANSITION_INVALID) return 14;
@@ -331,12 +309,9 @@ int main(int argc, char **argv) {
     phase == 2 ? msconnector_modsecurity_process_request_headers(&tx,&req,&decision,error_out) : \
     phase == 3 ? (strcmp(argv[4],"append")==0 ? msconnector_modsecurity_append_request_body(&tx,(const unsigned char*)"x",1,error_out) : \
         msconnector_modsecurity_finish_request_body(&tx,&decision,error_out)) : \
-    phase == 4 ? (companion ? msconnector_modsecurity_process_response_headers_companion(&tx,&res,&decision,error_out) : \
-        msconnector_modsecurity_process_response_headers(&tx,&res,&decision,error_out)) : \
-    phase == 5 ? (strcmp(argv[4],"append")==0 ? (companion ? msconnector_modsecurity_append_response_body_companion(&tx,(const unsigned char*)"x",1,error_out) : \
-        msconnector_modsecurity_append_response_body(&tx,(const unsigned char*)"x",1,error_out)) : \
-        (companion ? msconnector_modsecurity_finish_response_body_companion(&tx,&decision,error_out) : \
-        msconnector_modsecurity_finish_response_body(&tx,&decision,error_out))) : msconnector_modsecurity_process_logging(&tx,error_out))
+    phase == 4 ? msconnector_modsecurity_process_response_headers(&tx,&res,&decision,error_out) : \
+    phase == 5 ? (strcmp(argv[4],"append")==0 ? msconnector_modsecurity_append_response_body(&tx,(const unsigned char*)"x",1,error_out) : \
+        msconnector_modsecurity_finish_response_body(&tx,&decision,error_out)) : msconnector_modsecurity_process_logging(&tx,error_out))
     first = CALL(); before = calls;
     if (strcmp(argv[4], "terminal-error") == 0) {
         if (first != 0 || calls != 0 || owner.active_phase != -1 || owner.rule_id[0] ||
@@ -358,8 +333,7 @@ int main(int argc, char **argv) {
                    "intervention.c", "block_statuses.c", "http_status.c", "error.c", "status.c",
                    "event.c", "rule_id.c", "json_escape.c")
         binary = self.compile("engine-results", fixture, sources)
-        for profile in ("envoy-ext-authz", "traefik-forwardauth", "haproxy-spoe-spop",
-                        "traefik-native-uds", "lighttpd-stock", "lighttpd-patched"):
+        for profile in PROFILES:
             for phase, operation in ((0,"connection"),(2,"phase"),(3,"append"),(3,"phase"),(4,"phase"),
                                      (5,"append"),(5,"phase"),(6,"logging")):
                 for value in (-1, 0, 1, 2, 17):

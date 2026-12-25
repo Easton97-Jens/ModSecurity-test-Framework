@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+from modsecurity_connector_tests.c_source_contract import has_response_companion
 from modsecurity_test_framework.connector_context import connector_root
 
 ROOT = connector_root()
@@ -163,6 +164,8 @@ int main(void)
 '''
 
 
+@unittest.skipUnless(has_response_companion(ROOT),
+                     "the bound Parent no longer has the response companion")
 class ResponseCompanionCounterTests(unittest.TestCase):
     def compile_and_run(self, model_32, *, restore_cumulative_limit=False):
         source = (ROOT / 'common/runtime/response_companion_transport.c').read_text()

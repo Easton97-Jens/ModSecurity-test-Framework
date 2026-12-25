@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import unittest
 
+from modsecurity_connector_tests.c_source_contract import has_response_companion
+
 ROOT = connector_root()
 
 TRANSPORT = r'''
@@ -125,6 +127,8 @@ int main(int argc, char **argv) {
 '''
 
 
+@unittest.skipUnless(has_response_companion(ROOT),
+                     "the bound Parent no longer has the response companion")
 class ServiceCallerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

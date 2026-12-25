@@ -9,11 +9,18 @@
 #include "companion_test_profiles.h"
 
 static msconnector_transaction_contract request_contract(int request_only) {
+#if PARENT_HAS_COMPANION
+    const char *const other_scope = "test-companion";
+#else
+    const char *const other_scope = "haproxy-htx";
+#endif
     const msconnector_transaction_profile *registered =
-        companion_test_profile_find("test-companion");
+        companion_test_profile_find(request_only ? "test-companion" : other_scope);
     assert(registered != NULL);
     msconnector_transaction_profile declared = *registered;
+#if PARENT_HAS_COMPANION
     if (request_only) declared.companion_phase_mask = 0U;
+#endif
     msconnector_transaction_contract c;
     assert(msconnector_transaction_contract_init(&c, &declared, "finite-auth",
         declared.connector_id, declared.host_adapter_id,
@@ -35,9 +42,11 @@ int main(void) {
     assert(msconnector_transaction_contract_finish_request_authorization(&c, 4U) == 0);
     assert(c.completed_phase_mask == 3U && c.status == MSCONNECTOR_TRANSACTION_STATUS_COMPLETED);
     assert(msconnector_transaction_contract_begin_phase(&c, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 5U) != 0);
+#if PARENT_HAS_COMPANION
     assert(msconnector_transaction_contract_begin_companion_phase(&c, MSCONNECTOR_PHASE_RESPONSE_HEADERS, 5U) != 0);
     assert(msconnector_transaction_contract_handoff_response_companion(&c, 5U) != 0);
     assert(msconnector_transaction_contract_claim_response_companion(&c, 5U) != 0);
+#endif
     assert(msconnector_transaction_contract_cleanup(&c, 6U) == 0);
     assert(c.completed_phase_mask == 3U && c.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE);
     assert(msconnector_transaction_contract_cleanup(&c, 7U) == MSCONNECTOR_TRANSACTION_TRANSITION_AFTER_CLEANUP);

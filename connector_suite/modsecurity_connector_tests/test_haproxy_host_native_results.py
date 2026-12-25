@@ -181,7 +181,7 @@ __attribute__((unused)) static void haproxy_modsecurity_htx_apply_held_decision(
 __attribute__((unused)) static void haproxy_modsecurity_htx_fail_closed_request_phase(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const char *why) {(void)s;(void)why;ctx->lifecycle.fail_closed=1;++aborted;}
 __attribute__((unused)) static void haproxy_modsecurity_htx_mark_quic_response_end(const struct stream *s,const struct http_msg *m) {(void)s;(void)m;}
 static void unregister_data_filter(struct stream *s,void *c,struct filter *f) {(void)s;(void)c;(void)f;}
-static int haproxy_modsecurity_htx_finish_companion_response(struct stream *s,struct filter *f,struct http_msg *m,struct haproxy_modsecurity_htx_filter_context *c) {(void)s;(void)f;(void)m;(void)c;return -1;}
+__attribute__((unused)) static int haproxy_modsecurity_htx_finish_companion_response(struct stream *s,struct filter *f,struct http_msg *m,struct haproxy_modsecurity_htx_filter_context *c) {(void)s;(void)f;(void)m;(void)c;return -1;}
 static void haproxy_modsecurity_htx_fail_closed_postcommit(struct stream *s,struct haproxy_modsecurity_htx_filter_context *ctx,const char *why) {(void)s;(void)why;ctx->lifecycle.fail_closed=1;++aborted;}
 int haproxy_modsecurity_transaction_finish_response_body(haproxy_modsecurity_transaction *tx,haproxy_modsecurity_decision *out) {(void)tx;++native_calls;*out=requested;return 0;}
 static void haproxy_modsecurity_htx_report_late_decision(const struct haproxy_modsecurity_htx_filter_config *cfg,struct haproxy_modsecurity_htx_filter_context *ctx,const haproxy_modsecurity_decision *d) {(void)cfg;(void)ctx;(void)d;++logged;}

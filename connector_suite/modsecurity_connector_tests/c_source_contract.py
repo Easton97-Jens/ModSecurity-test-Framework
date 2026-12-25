@@ -37,6 +37,11 @@ def holds_responses(root: Path) -> bool:
     return (root / "common/include/msconnector/response_hold.h").is_file()
 
 
+def has_response_companion(root: Path) -> bool:
+    """Whether the bound Parent still contains the retired response companion."""
+    return (root / "common/runtime/response_companion_client.h").is_file()
+
+
 def matching_delimiter(source: str, opening: int, left: str, right: str) -> int:
     """Return the matching delimiter index or raise a precise test failure."""
     depth = 0

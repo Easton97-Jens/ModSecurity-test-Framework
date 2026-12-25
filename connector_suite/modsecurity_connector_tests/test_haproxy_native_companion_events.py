@@ -5,6 +5,7 @@ import os
 import subprocess
 import unittest
 from modsecurity_connector_tests import test_haproxy_engine_response_limits as native
+from modsecurity_connector_tests.c_source_contract import has_response_companion
 
 PROGRAM = r'''
 #include "haproxy_modsecurity_binding.h"
@@ -77,6 +78,7 @@ int main(int argc, char **argv) {
 '''
 
 
+@unittest.skipUnless(has_response_companion(native.ROOT), "the Connector has no response companion")
 class NativeCompanionEvents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -133,8 +135,8 @@ REQUEST_BODY_PROGRAM = r'''
 #include <stdlib.h>
 #include <string.h>
 int main(int argc, char **argv) {
- assert(argc == 4); const char *profile = argv[2];
- int scenario = atoi(argv[3]); int deny = scenario == 1; int partial = scenario == 2;
+ assert(argc == 3);
+ int scenario = atoi(argv[2]); int deny = scenario == 1; int partial = scenario == 2;
  haproxy_modsecurity_engine_config cfg = {0};
  msconnector_config_init(&cfg.common_config); msconnector_config_apply_defaults(&cfg.common_config);
  cfg.rules_file = argv[1];
@@ -148,23 +150,7 @@ int main(int argc, char **argv) {
  r.server_ip = "198.51.100.1"; r.server_port = 8080;
  r.headers = h; r.header_count = 2; r.request_id = "native-p2-original";
  assert(haproxy_modsecurity_engine_create(&cfg, &engine, &d) == 0);
- if (strcmp(profile, "request-authorization") == 0) {
-   r.body = (const unsigned char *)"0123456789012345678901234567890"; r.body_len = 31;
-   assert(haproxy_modsecurity_transaction_begin_request_authorization(engine, &r, &d, &tx) == 0);
-   msconnector_event atomic_event; msconnector_error atomic_error; msconnector_error_init(&atomic_error);
-   if (deny) {
-     assert(!haproxy_modsecurity_transaction_request_body_event(tx, &atomic_event, &atomic_error));
-     haproxy_modsecurity_transaction_abort(tx);
-   } else {
-     assert(haproxy_modsecurity_transaction_request_body_event(tx, &atomic_event, &atomic_error));
-     char json[8192]; int truncated = 0;
-     assert(msconnector_event_write_jsonl_line(&atomic_event, json, sizeof(json), &truncated) && !truncated);
-     puts(json);
-     assert(haproxy_modsecurity_transaction_finish_with_decision(tx, &d) == 0);
-   }
-   haproxy_modsecurity_engine_destroy(engine); return 0;
- }
- assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine, &r, profile, &d, &tx) == 0);
+ assert(haproxy_modsecurity_transaction_begin_request_with_profile(engine, &r, "haproxy-htx", &d, &tx) == 0);
  msconnector_event event; msconnector_error error; msconnector_error_init(&error);
  assert(!haproxy_modsecurity_transaction_request_body_event(NULL, &event, &error));
  assert(!haproxy_modsecurity_transaction_request_body_event(tx, NULL, &error));
@@ -183,21 +169,16 @@ int main(int argc, char **argv) {
    msconnector_error_init(&error);
    assert(haproxy_modsecurity_transaction_request_body_event(tx, &event, &error));
    assert(strcmp(event.meta.transaction_id, "native-p2-original") == 0);
-   assert(strcmp(event.meta.integration_mode, strcmp(profile, "haproxy-htx") == 0 ?
-       "native-htx" : "spoe-spop-agent") == 0);
+   assert(strcmp(event.meta.integration_mode, "native-htx") == 0);
    assert(event.flags.eos_seen && event.body.bytes_seen == 31U &&
        event.body.bytes_inspected == (partial ? 8U : 31U));
    assert(event.flags.body_truncated == partial);
    char json[8192]; int truncated = 0;
    assert(msconnector_event_write_jsonl_line(&event, json, sizeof(json), &truncated) && !truncated);
    puts(json);
-   if (strcmp(profile, "haproxy-htx") == 0) {
-     haproxy_modsecurity_response response = {0};
-     response.status = 200; response.protocol = "HTTP/2";
-     assert(haproxy_modsecurity_transaction_process_response_headers(tx, &response, &d) == 0);
-   } else {
-     assert(haproxy_modsecurity_transaction_handoff_response_companion(tx) == 0);
-   }
+   haproxy_modsecurity_response response = {0};
+   response.status = 200; response.protocol = "HTTP/2";
+   assert(haproxy_modsecurity_transaction_process_response_headers(tx, &response, &d) == 0);
    assert(!haproxy_modsecurity_transaction_request_body_event(tx, &event, &error));
  }
  haproxy_modsecurity_transaction_abort(tx);
@@ -225,48 +206,46 @@ class NativeRequestBodyEvents(unittest.TestCase):
             raise AssertionError(result.stdout + result.stderr)
 
     def test_native_p2_eos_counters_and_owner_are_retained_only_after_allow(self):
-        for profile in ("haproxy-htx", "haproxy-spoe-spop", "request-authorization"):
-            for deny in (False, True):
-                with self.subTest(profile=profile, deny=deny):
-                    rules = self.runroot / "p2.conf"
-                    rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
-                        + ('SecRule REQUEST_BODY "@contains 012345" "id:1250932,phase:2,deny,status:403,log"\n' if deny else ''))
-                    result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), profile, str(int(deny))],
-                                            capture_output=True, text=True, timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    if deny:
-                        self.assertEqual(result.stdout.strip(), "")
-                    else:
-                        event = json.loads(result.stdout)
-                        self.assertEqual((event["phase"], event["status"], event["eos_seen"]),
-                                         ("request_body", "ok", True))
-                        self.assertEqual((event["body_bytes_seen"], event["body_bytes_inspected"]), (31, 31))
-                        self.assertEqual(event["transaction_id"], "native-p2-original")
-                        self.assertEqual(event["integration_mode"], "native-htx" if profile == "haproxy-htx" else "spoe-spop-agent")
+        for deny in (False, True):
+            with self.subTest(deny=deny):
+                rules = self.runroot / "p2.conf"
+                rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
+                    + ('SecRule REQUEST_BODY "@contains 012345" "id:1250932,phase:2,deny,status:403,log"\n' if deny else ''))
+                result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), str(int(deny))],
+                                        capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                if deny:
+                    self.assertEqual(result.stdout.strip(), "")
+                else:
+                    event = json.loads(result.stdout)
+                    self.assertEqual((event["phase"], event["status"], event["eos_seen"]),
+                                     ("request_body", "ok", True))
+                    self.assertEqual((event["body_bytes_seen"], event["body_bytes_inspected"]), (31, 31))
+                    self.assertEqual(event["transaction_id"], "native-p2-original")
+                    self.assertEqual(event["integration_mode"], "native-htx")
 
     def test_native_request_body_partial_limit_preserves_allow_without_full_inspection_claim(self):
-        for profile in ("haproxy-htx", "haproxy-spoe-spop", "request-authorization"):
-            for limit, action, marker, scenario in (
-                (8, "ProcessPartial", "5678901234567890", 2),
-                (64, "ProcessPartial", "5678901234567890", 1),
-                (8, "Reject", "5678901234567890", 1),
-                (8, "ProcessPartial", "012345", 1),
-            ):
-                with self.subTest(profile=profile, limit=limit, action=action, marker=marker):
-                    rules = self.runroot / "p2-partial.conf"
-                    rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
-                        + f'SecRequestBodyLimit {limit}\nSecRequestBodyNoFilesLimit {limit}\nSecRequestBodyLimitAction {action}\n'
-                        + f'SecRule REQUEST_BODY "@contains {marker}" "id:1250933,phase:2,deny,status:403,log"\n')
-                    result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), profile, str(scenario)],
-                                            capture_output=True, text=True, timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    if scenario == 1:
-                        self.assertEqual(result.stdout.strip(), "")
-                    else:
-                        event = json.loads(result.stdout)
-                        self.assertEqual((event["status"], event["eos_seen"], event["body_truncated"]), ("ok", True, True))
-                        self.assertEqual((event["body_bytes_seen"], event["body_bytes_inspected"]), (31, 8))
-                        self.assertEqual(event["reason"], "native_request_body_partial")
+        for limit, action, marker, scenario in (
+            (8, "ProcessPartial", "5678901234567890", 2),
+            (64, "ProcessPartial", "5678901234567890", 1),
+            (8, "Reject", "5678901234567890", 1),
+            (8, "ProcessPartial", "012345", 1),
+        ):
+            with self.subTest(limit=limit, action=action, marker=marker):
+                rules = self.runroot / "p2-partial.conf"
+                rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
+                    + f'SecRequestBodyLimit {limit}\nSecRequestBodyNoFilesLimit {limit}\nSecRequestBodyLimitAction {action}\n'
+                    + f'SecRule REQUEST_BODY "@contains {marker}" "id:1250933,phase:2,deny,status:403,log"\n')
+                result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), str(scenario)],
+                                        capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                if scenario == 1:
+                    self.assertEqual(result.stdout.strip(), "")
+                else:
+                    event = json.loads(result.stdout)
+                    self.assertEqual((event["status"], event["eos_seen"], event["body_truncated"]), ("ok", True, True))
+                    self.assertEqual((event["body_bytes_seen"], event["body_bytes_inspected"]), (31, 8))
+                    self.assertEqual(event["reason"], "native_request_body_partial")
 
     def test_native_request_body_getter_out_of_range_is_rejected(self):
         # Compile the actual binding against one controlled invalid Getter.
@@ -299,6 +278,6 @@ class NativeRequestBodyEvents(unittest.TestCase):
         self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
         rules = self.runroot / "invalid-native-length.conf"
         rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n')
-        result = subprocess.run(["rtk", "bypass", str(binary), str(rules), "haproxy-htx", "0"],
+        result = subprocess.run(["rtk", "bypass", str(binary), str(rules), "0"],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
