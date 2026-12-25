@@ -15,6 +15,8 @@ log_c = (nginx/'ngx_http_modsecurity_log.c').read_text()
 nginx_config = (source_path('connectors/nginx/config', root=ROOT)).read_text()
 ddebug_h = (nginx/'ddebug.h').read_text()
 transaction_contract_h = source_path('common/include/msconnector/transaction_contract.h', root=ROOT).read_text()
+phase4_hold_path = ROOT / 'common/include/msconnector/phase4_hold.h'
+phase4_hold_h = phase4_hold_path.read_text() if phase4_hold_path.is_file() else ''
 transaction_state_c = source_path('common/src/transaction_state.c', root=ROOT).read_text()
 EVENT_BODY_BYTES_SEEN = 'event.body.bytes_seen'
 EVENT_BODY_BYTES_INSPECTED = 'event.body.bytes_inspected'
@@ -1077,6 +1079,349 @@ ngx_http_modsecurity_discard_replaced_response_body(ngx_http_request_t *r,
 BODY_RESPONSE_REPLACED_CONTRACT_PATTERN = c_reviewed_contract_pattern(BODY_RESPONSE_REPLACED_CONTRACT)
 
 
+# Reviewed bounded hold: headers and at most MSCONNECTOR_PHASE4_HOLD_BYTES of
+# body wait for Phase 4, and Strict keeps the last declared byte of a longer
+# response back until Phase 4 has decided. The connector owns the held copies.
+BODY_RESPONSE_HOLD_CONTRACTS = (
+    ('static int\nngx_http_modsecurity_response_hold_ends', c_reviewed_contract_pattern(r"""
+static int
+ngx_http_modsecurity_response_hold_ends(const ngx_http_modsecurity_ctx_t *ctx,
+    const ngx_chain_t *in)
+{
+    size_t total = ctx->held_response_body == NULL ? 0U
+        : (size_t)ngx_buf_size(ctx->held_response_body->buf);
+
+    for (const ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
+        off_t length;
+
+        if (chain->buf == NULL) {
+            return 1;
+        }
+        length = ngx_buf_size(chain->buf);
+        if (chain->buf->last_buf || length < 0 ||
+            length > (off_t)(MSCONNECTOR_PHASE4_HOLD_BYTES - total) ||
+            (length > 0 && !ngx_buf_in_memory(chain->buf) &&
+             (chain->buf->file == NULL || chain->buf->file_pos < 0))) {
+            return 1;
+        }
+        total += (size_t)length;
+    }
+    return 0;
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_hold_response_buffer', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_hold_response_buffer(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_buf_t *source)
+{
+    size_t length = (size_t)ngx_buf_size(source);
+    ngx_buf_t *held;
+
+    if (length == 0U) {
+        return NGX_OK;
+    }
+    if (ctx->held_response_body == NULL) {
+        ctx->held_response_body = ngx_alloc_chain_link(r->pool);
+        if (ctx->held_response_body == NULL) {
+            return NGX_ERROR;
+        }
+        ctx->held_response_body->next = NULL;
+        ctx->held_response_body->buf = ngx_create_temp_buf(r->pool,
+            MSCONNECTOR_PHASE4_HOLD_BYTES);
+        if (ctx->held_response_body->buf == NULL) {
+            ctx->held_response_body = NULL;
+            return NGX_ERROR;
+        }
+    }
+    held = ctx->held_response_body->buf;
+    if (ngx_buf_in_memory(source)) {
+        held->last = ngx_cpymem(held->last, source->pos, length);
+        source->pos = source->last;
+        if (source->in_file) {
+            source->file_pos = source->file_last;
+        }
+        return NGX_OK;
+    }
+    if (ngx_read_file(source->file, held->last, length, source->file_pos) !=
+        (ssize_t)length) {
+        return NGX_ERROR;
+    }
+    held->last += length;
+    source->file_pos = source->file_last;
+    return NGX_OK;
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_fail_held_upstream_response', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_fail_held_upstream_response(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    (void)msconnector_transaction_contract_fail(&ctx->contract,
+        MSCONNECTOR_TRANSACTION_ERROR_UPSTREAM_DISCONNECT, 0U);
+    ctx->response_headers_pending = 0;
+    ctx->held_response_body = NULL;
+    ctx->phase4_processed = 1;
+    ctx->intervention_triggered = 1;
+    (void)ngx_http_modsecurity_phase4_log_failure(r, ctx->lifetime.conf, ctx);
+    return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,
+        NGX_HTTP_BAD_GATEWAY);
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_hold_response_chain', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_hold_response_chain(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_chain_t **in)
+{
+    if (ngx_http_modsecurity_response_hold_ends(ctx, *in)) {
+        if (ctx->held_response_body != NULL) {
+            ctx->held_response_body->next = *in;
+            *in = ctx->held_response_body;
+            ctx->held_response_body = NULL;
+        }
+        return NGX_DECLINED;
+    }
+    if (*in != NULL && (*in)->next == NULL && (*in)->buf->flush &&
+        ngx_buf_size((*in)->buf) == 0 && r->upstream != NULL &&
+        r->upstream->peer.connection == NULL) {
+        return ngx_http_modsecurity_fail_held_upstream_response(r, ctx);
+    }
+    for (ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        if (ngx_http_modsecurity_hold_response_buffer(r, ctx, chain->buf) !=
+            NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r,
+                ctx->lifetime.conf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+    }
+    return NGX_OK;
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_take_last_response_byte', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_take_last_response_byte(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_buf_t *source)
+{
+    ngx_chain_t *held = ngx_alloc_chain_link(r->pool);
+
+    if (held == NULL) {
+        return NGX_ERROR;
+    }
+    held->next = NULL;
+    held->buf = ngx_create_temp_buf(r->pool, 1U);
+    if (held->buf == NULL) {
+        return NGX_ERROR;
+    }
+    if (ngx_buf_in_memory(source)) {
+        *held->buf->last = source->last[-1];
+        source->last--;
+        if (source->in_file) {
+            source->file_last--;
+        }
+    } else {
+        if (source->file == NULL ||
+            ngx_read_file(source->file, held->buf->last, 1U,
+                source->file_last - 1) != 1) {
+            return NGX_ERROR;
+        }
+        source->file_last--;
+    }
+    held->buf->last++;
+    ctx->held_response_body = held;
+    return NGX_OK;
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_hold_response_end', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_hold_response_end(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_chain_t **in)
+{
+    off_t total = 0;
+    ngx_chain_t *last = NULL;
+    ngx_chain_t *forwarded = NULL;
+    ngx_chain_t **tail = &forwarded;
+
+    if (ctx->held_response_body != NULL) {
+        ctx->held_response_body->next = *in;
+        *in = ctx->held_response_body;
+        ctx->held_response_body = NULL;
+    }
+    if (r->headers_out.content_length_n <= 0) {
+        return NGX_OK;
+    }
+    for (ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        off_t length;
+
+        if (chain->buf == NULL || chain->buf->last_buf) {
+            return NGX_OK;
+        }
+        length = ngx_buf_size(chain->buf);
+        if (length < 0) {
+            return NGX_OK;
+        }
+        if (length > 0) {
+            last = chain;
+            total += length;
+        }
+    }
+    if (last == NULL || ctx->response_body_bytes_seen + (uint64_t)total <
+            (uint64_t)r->headers_out.content_length_n) {
+        return NGX_OK;
+    }
+    if (ngx_http_modsecurity_take_last_response_byte(r, ctx, last->buf) !=
+        NGX_OK) {
+        return NGX_ERROR;
+    }
+    for (const ngx_chain_t *chain = *in; chain != NULL; chain = chain->next) {
+        if (chain == last && ngx_buf_size(chain->buf) == 0) {
+            continue;
+        }
+        *tail = ngx_alloc_chain_link(r->pool);
+        if (*tail == NULL) {
+            return NGX_ERROR;
+        }
+        (*tail)->buf = chain->buf;
+        (*tail)->next = NULL;
+        tail = &(*tail)->next;
+    }
+    *in = forwarded;
+    return NGX_OK;
+}
+""")),
+    ('static int\nngx_http_modsecurity_strict_response_end_applies', c_reviewed_contract_pattern(r"""
+static int
+ngx_http_modsecurity_strict_response_end_applies(const ngx_http_request_t *r,
+    const ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf =
+        ngx_http_get_module_loc_conf(r, ngx_http_modsecurity_module);
+
+    return r == r->main && mcf != NULL &&
+        mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT &&
+        !ctx->phase4_processed && !ctx->intervention_triggered &&
+        !ctx->response_replaced;
+}
+""")),
+    ('static ngx_int_t\nngx_http_modsecurity_release_main_response', c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_release_main_response(ngx_http_request_t *r)
+{
+    ngx_http_modsecurity_ctx_t *ctx = ngx_http_modsecurity_get_module_ctx(r);
+    ngx_chain_t *held;
+    ngx_int_t status;
+
+    if (ctx == NULL || !ctx->response_headers_pending) {
+        return NGX_OK;
+    }
+    held = ctx->held_response_body;
+    ctx->held_response_body = NULL;
+    if (held == NULL) {
+        return ngx_http_modsecurity_release_response_headers(r, ctx);
+    }
+    ctx->phase4_precommit_active = 1;
+    status = ngx_http_modsecurity_process_response_body_chain(r, held, ctx);
+    ctx->phase4_precommit_active = 0;
+    return status;
+}
+""")),
+    ('ngx_int_t\nngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)',
+     c_reviewed_contract_pattern(r"""
+ngx_int_t
+ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t status;
+
+    if (r != r->main && in != NULL) {
+        status = ngx_http_modsecurity_release_main_response(r->main);
+        if (status == NGX_ERROR || status > NGX_OK) {
+            return status;
+        }
+    }
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    if (ctx != NULL && ctx->response_headers_pending) {
+        status = ngx_http_modsecurity_hold_response_chain(r, ctx, &in);
+        if (status != NGX_DECLINED) {
+            return status;
+        }
+        ctx->phase4_precommit_active = 1;
+    }
+    if (ctx != NULL && in != NULL &&
+        ngx_http_modsecurity_strict_response_end_applies(r, ctx)) {
+        if (ngx_http_modsecurity_hold_response_end(r, ctx, &in) != NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r,
+                ctx->lifetime.conf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
+        if (in == NULL) {
+            return NGX_OK;
+        }
+        ctx->phase4_precommit_active = 1;
+    }
+    status = ngx_http_modsecurity_prepare_response_body_filter(r, in, &ctx);
+    if (status == NGX_DONE) {
+        return ngx_http_modsecurity_discard_replaced_response_body(r, ctx, in);
+    }
+    if (status == NGX_DECLINED) {
+        return ngx_http_next_body_filter(r, in);
+    }
+    if (status != NGX_OK) {
+        return status;
+    }
+    status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    if (ctx->phase4_precommit_active) {
+        ctx->phase4_precommit_active = 0;
+        if (status >= NGX_HTTP_SPECIAL_RESPONSE && !r->header_sent) {
+            ctx->response_headers_pending = 0;
+            return ngx_http_modsecurity_phase4_send_terminal_error(r, ctx,
+                status);
+        }
+    }
+    return status;
+}
+""")),
+)
+HEADER_RESPONSE_HOLD_ALLOW_CONTRACT_PATTERN = c_reviewed_contract_pattern(r"""
+static ngx_int_t
+ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx)
+{
+    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
+
+    if (!ctx->response_body_encoded && r == r->main &&
+        r->method != NGX_HTTP_HEAD && !r->header_only &&
+        !r->header_sent && !r->error_page &&
+        r->headers_out.status >= NGX_HTTP_OK &&
+        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
+        r->headers_out.status != NGX_HTTP_NOT_MODIFIED && mcf != NULL &&
+        !mcf->phase4_streaming_only &&
+        msconnector_phase4_hold_applies(
+            (enum msconnector_phase4_mode)mcf->phase4_mode,
+            (const char *)r->headers_out.content_type.data,
+            r->headers_out.content_type.len,
+            (int64_t)r->headers_out.content_length_n)) {
+        ctx->response_headers_pending = 1;
+        return NGX_OK;
+    }
+    return ngx_http_modsecurity_forward_headers(r, ctx);
+}
+""")
+COMMON_PHASE4_HOLD_BYTES_PATTERN = re.compile(
+    r'^[ \t]*#[ \t]*define[ \t]+MSCONNECTOR_PHASE4_HOLD_BYTES[ \t]+\(\(size_t\)65536U\)[ \t]*$',
+    re.MULTILINE)
+COMMON_PHASE4_HOLD_APPLIES_PATTERN = c_reviewed_contract_pattern(r"""
+static inline int msconnector_phase4_hold_applies(
+    enum msconnector_phase4_mode mode,
+    const char *content_type,
+    size_t content_type_size,
+    int64_t content_length) {
+    return (mode == MSCONNECTOR_PHASE4_MODE_SAFE ||
+            mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
+        content_length <= (int64_t)MSCONNECTOR_PHASE4_HOLD_BYTES &&
+        !msconnector_phase4_hold_is_endless_type(content_type, content_type_size);
+}
+""")
+
+
 # v1.0.5: main EOS cannot be inferred from a subrequest's last_in_chain.
 BODY_PRECOMMIT_MAIN_EOS_CONTRACT_PATTERN = c_reviewed_contract_pattern(
     BODY_PRECOMMIT_CHAIN_CONTRACT.replace(
@@ -1609,6 +1954,15 @@ SECURITY_CRITICAL_MACRO_SYMBOLS = frozenset((
     'ngx_http_modsecurity_contains_compression_coding',
     'ngx_http_modsecurity_is_compression_coding',
     'ngx_http_modsecurity_complete_first_response_chain',
+    'ngx_http_modsecurity_response_hold_ends',
+    'ngx_http_modsecurity_hold_response_buffer',
+    'ngx_http_modsecurity_fail_held_upstream_response',
+    'ngx_http_modsecurity_hold_response_chain',
+    'ngx_http_modsecurity_take_last_response_byte',
+    'ngx_http_modsecurity_hold_response_end',
+    'ngx_http_modsecurity_strict_response_end_applies',
+    'ngx_http_modsecurity_release_main_response',
+    'msconnector_phase4_hold_applies', 'held_response_body',
     'ngx_http_modsecurity_release_response_headers',
     'ngx_http_modsecurity_allow_response_headers',
     'ngx_http_modsecurity_phase4_send_terminal_error',
@@ -2709,15 +3063,33 @@ filter_callers_delegate_to_mapper = (
         ),
     )
 )
-body_filter_precommit_is_bounded = (
+body_filter_first_chain_is_bounded = (
     BODY_FILTER_PRECOMMIT_CONTRACT_PATTERN.fullmatch(body_filter) is not None
     and (BODY_PRECOMMIT_COMPLETE_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None
          or BODY_PRECOMMIT_COMPLETE_CONST_CONTRACT_PATTERN.fullmatch(body_precommit_complete) is not None)
+)
+# The hold replaces the first-chain decision as a whole. A mixture of both, or
+# one changed step of the hold, matches neither reviewed form.
+body_filter_hold_is_bounded = (
+    header_encoding_is_reviewed and header_forwarding_is_reviewed
+    and all(pattern.fullmatch(c_checked_function(body_c, signature)[0]) is not None
+            for signature, pattern in BODY_RESPONSE_HOLD_CONTRACTS)
+    and HEADER_RESPONSE_HOLD_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+    and len(COMMON_PHASE4_HOLD_BYTES_PATTERN.findall(phase4_hold_h)) == 1
+    and len(re.findall(r'#[ \t]*(?:define|undef)[ \t]+MSCONNECTOR_PHASE4_HOLD_BYTES\b',
+                       ''.join(source for _, source in critical_macro_source_inputs))) == 1
+    and COMMON_PHASE4_HOLD_APPLIES_PATTERN.fullmatch(c_checked_function(
+        phase4_hold_h, 'static inline int msconnector_phase4_hold_applies',
+        allow_outer_include_guard=True)[0]) is not None
+)
+body_filter_precommit_is_bounded = (
+    (body_filter_first_chain_is_bounded or body_filter_hold_is_bounded)
     and ((not header_encoding_is_reviewed and
           BODY_PRECOMMIT_CHAIN_CONTRACT_PATTERN.fullmatch(body_precommit_chain) is not None)
          or BODY_PRECOMMIT_MAIN_EOS_CONTRACT_PATTERN.fullmatch(body_precommit_chain) is not None)
     and (
-        HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
+        body_filter_hold_is_bounded
+        or HEADER_PRECOMMIT_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
         or HEADER_PRECOMMIT_OPT_IN_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None
         or (header_encoding_is_reviewed and header_forwarding_is_reviewed
             and HEADER_PRECOMMIT_ENCODED_ALLOW_CONTRACT_PATTERN.fullmatch(header_precommit_allow) is not None)

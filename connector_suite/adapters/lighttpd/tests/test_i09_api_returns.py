@@ -62,6 +62,11 @@ int main(void) {
 '''.replace("__FUNCTIONS__", functions)
         self.compile_and_run(harness)
 
+    @staticmethod
+    def hold_helpers(source, *names):
+        """Exact helpers of Products that hold a response for Phase 4."""
+        return "\n".join(function_definition(source, name) for name in names if name + "(" in source)
+
     def test_stock_native_failed_begin_is_not_reopened_by_uri_reentry(self):
         source = (source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)).read_text()
         start = source.index("REQUEST_FUNC(mod_msconnector_handle_uri_clean) {")
@@ -69,6 +74,7 @@ int main(void) {
         body = source[opening:matching_delimiter(source, opening, "{", "}") + 1]
         helpers = "\n".join(function_definition(source, name) for name in (
             "mod_msconnector_error_response", "mod_msconnector_fail_request"))
+        helpers += "\n" + self.hold_helpers(source, "mod_msconnector_headers_exceed_limit")
         harness = r'''
 #include <assert.h>
 #include <stdlib.h>
@@ -77,7 +83,11 @@ int main(void) {
 #include "common/runtime/msconnector_runtime.h"
 typedef int handler_t;
 enum {HANDLER_GO_ON=0,HANDLER_ERROR=-1,HANDLER_FINISHED=1};
-typedef struct {void *plugin_ctx[1];struct {void *errh;} conf;struct {off_t bytes_out;} write_queue;size_t resp_header_len;int http_status;} request_st;
+typedef struct {const char *ptr;} buffer;
+typedef struct {buffer key,value;} data_string;
+typedef struct {data_string **data;uint32_t used;} array;
+#define buffer_clen(b) ((uint32_t)strlen((b)->ptr))
+typedef struct {void *plugin_ctx[1];struct {void *errh;} conf;struct {off_t bytes_out;} write_queue;size_t resp_header_len;int http_status;array rqst_headers;} request_st;
 typedef struct {int id;struct {int enabled;} defaults;msconnector_runtime *runtime;size_t header_count_limit,total_header_limit;} plugin_data;
 typedef struct {msconnector_runtime_transaction *transaction;msconnector_request request;int request_storage;char host_request_id[96];int request_intervened,api_failed,technical_failed,failure_response_selected,request_body_gate_rejected,host_response_attempted;} handler_ctx;
 static handler_ctx mod_msconnector_failed_context={.technical_failed=1};
@@ -111,19 +121,32 @@ int main(void) {
 
     def test_stock_safe_outcome_return_is_propagated(self):
         source = (source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c', root=ROOT)).read_text()
-        start = source.index("if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)", source.index("static int sidecar_exchange_response"))
-        branch = source[start:source.index("\n    }\n    return 1;", start)]
+        response = function_definition(source, "sidecar_exchange_response")
+        anchor = "if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)"
+        if anchor in response:
+            start = response.index(anchor)
+            branch = response[start:response.index("\n    }\n    return 1;", start)]
+        else:
+            # Newer Products return early for every other action.
+            start = response.index("if (action != MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)")
+            branch = response[start:response.index("\n    }\n    return sidecar_release_held_response(state);", start)]
         harness = r'''
 #include <assert.h>
 #include "common/runtime/msconnector_runtime.h"
 #include "msconnector/late_intervention.h"
-typedef struct {msconnector_runtime_transaction *transaction;msconnector_decision decision;msconnector_error error;struct {struct {int status_code;} response_headers;} payload;} state_t;
+typedef struct {msconnector_runtime_transaction *transaction;msconnector_decision decision;msconnector_error error;int commit_state_final;struct {struct {int status_code;} response_headers;} payload;} state_t;
 static int result=1,calls;
 int msconnector_runtime_transaction_record_host_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_decision_action a,int h,const char *s,int b,msconnector_error *e) {(void)t;(void)d;(void)a;(void)h;(void)s;(void)b;(void)e;++calls;return result;}
-static void sidecar_record_action(msconnector_runtime_transaction *t,const msconnector_decision *d,msconnector_error *e) {(void)t;(void)d;(void)e;}
+__DECISION__
 static int exercise(state_t *state,msconnector_late_intervention_action action) {__BRANCH__;return 1;}
 int main(void) {state_t state={0};assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)==1);result=0;assert(exercise(&state,MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)==0);assert(calls==2);return 0;}
 '''
+        # Every other action only needs a target for its call.
+        harness = harness.replace(
+            "__DECISION__", "static void sidecar_finish_decision(state_t *state) {(void)state;}"
+            if "sidecar_finish_decision(" in branch else
+            "static void sidecar_record_action(msconnector_runtime_transaction *t,const msconnector_decision *d,"
+            "msconnector_error *e) {(void)t;(void)d;(void)e;}")
         self.compile_and_run(harness.replace("__BRANCH__", branch))
         mutation = branch.replace("&state->error) != 1) return 0;", "&state->error) == 123) return 0;")
         self.assertNotEqual(mutation, branch)
@@ -167,8 +190,18 @@ int main(void) {
 
     def test_checked_commit_stops_append_eos_and_reentry(self):
         source = (source_path('connectors/lighttpd/module/mod_msconnector.c', root=ROOT)).read_text()
-        functions = "\n".join(function_definition(source, name) for name in (
-            "mod_msconnector_record_api_failure", "mod_msconnector_error_response", "mod_msconnector_fail_request", "mod_msconnector_apply_decision", "mod_msconnector_finish_response_body", "mod_msconnector_handle_response_body", "mod_msconnector_handle_response_abort"))
+        functions = "\n".join((
+            *(function_definition(source, name) for name in (
+                "mod_msconnector_record_api_failure", "mod_msconnector_error_response", "mod_msconnector_fail_request")),
+            self.hold_helpers(source, "mod_msconnector_select_decision_status"),
+            *(function_definition(source, name) for name in (
+                "mod_msconnector_apply_decision", "mod_msconnector_abort_committed_response", "mod_msconnector_finish_response_body")),
+            self.hold_helpers(source, "mod_msconnector_hold_response", "mod_msconnector_release_response"),
+            *(function_definition(source, name) for name in (
+                "mod_msconnector_handle_response_body", "mod_msconnector_handle_response_abort"))))
+        # Newer Products process the headers in a function of their own.
+        start_hook = ("mod_msconnector_process_response_headers"
+                      if "mod_msconnector_process_response_headers(" in source else "mod_msconnector_handle_response_start")
         harness = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -177,20 +210,39 @@ int main(void) {
 #include <sys/types.h>
 #include "common/runtime/msconnector_runtime.h"
 #include "msconnector/late_intervention.h"
+#if __has_include("msconnector/phase4_hold.h")
+#include "msconnector/phase4_hold.h"
+#define PRODUCT_HOLDS_RESPONSES 1
+#endif
 typedef int handler_t;
 typedef int plugin_body_hook_result;
 typedef int plugin_response_abort_reason;
 enum {PLUGIN_RESPONSE_ABORT_UPSTREAM_EOF=1};
 enum {HANDLER_GO_ON=0,HANDLER_ERROR=-1,PLUGIN_BODY_HOOK_CONTINUE=0,PLUGIN_BODY_HOOK_ERROR=-1,PLUGIN_BODY_HOOK_ABORT=1};
-typedef struct { void *plugin_ctx[1]; struct {void *errh;} conf; int http_status;struct {off_t bytes_out;} write_queue;size_t resp_header_len; } request_st;
+typedef struct { void *plugin_ctx[1]; struct {void *errh;unsigned short stream_response_body;} conf; int http_status;off_t resp_body_scratchpad;struct {off_t bytes_out;} write_queue;size_t resp_header_len; } request_st;
 typedef struct {int id,response_body_hooks_enabled; msconnector_runtime *runtime;} plugin_data;
-typedef struct {msconnector_runtime_transaction *transaction; int request_intervened,response_body_finished,response_processed,api_failed,response_body_aborted,technical_failed,failure_response_selected,host_response_attempted; off_t response_body_next_offset;} handler_ctx;
+typedef struct {msconnector_runtime_transaction *transaction; int request_intervened,response_body_finished,response_processed,api_failed,response_body_aborted,technical_failed,failure_response_selected,host_response_attempted; off_t response_body_next_offset;unsigned short held_stream_flags;} handler_ctx;
+#ifdef PRODUCT_HOLDS_RESPONSES
+typedef struct {const char *ptr;} buffer;
+#define FDEVENT_STREAM_RESPONSE 1
+#define FDEVENT_STREAM_RESPONSE_BUFMIN 2
+#define HTTP_HEADER_CONTENT_TYPE 1
+#define HTTP_HEADER_LOCATION 2
+#define CONST_STR_LEN(s) (s),(uint32_t)(sizeof(s)-1U)
+#define buffer_clen(b) ((uint32_t)strlen((b)->ptr))
+static const buffer *http_header_response_get(const request_st *r,int id,const char *n,uint32_t l) {(void)r;(void)id;(void)n;(void)l;return NULL;}
+static void http_header_response_set(const request_st *r,int id,const char *n,uint32_t l,const char *v,uint32_t s) {(void)r;(void)id;(void)n;(void)l;(void)v;(void)s;}
+int msconnector_decision_is_redirect(const msconnector_decision *d) {(void)d;return 0;}
+int msconnector_runtime_transaction_response_body_rejected(const msconnector_runtime_transaction *t) {(void)t;return 0;}
+#endif
+static int http_chunk_msconnector_abort_response(const request_st *r) {(void)r;return 1;}
+int msconnector_decision_is_body_limit(const msconnector_decision *d) {(void)d;return 0;}
 static int commit_result=1,appends,finishes,commits,failures,disruptive,outcome_result=1,cancellations;
 int msconnector_runtime_error_http_status(const msconnector_runtime *r,msconnector_error_code c) {(void)r;(void)c;return 500;}
 int msconnector_runtime_transaction_record_failure_host_action(msconnector_runtime_transaction *t,int h,int b,msconnector_error *e) {(void)t;(void)e;assert(h==500 && b==0);return 1;}
 static int mod_msconnector_response_headers_committed(const request_st *r) {(void)r;return 0;}
 static int mod_msconnector_response_body_committed(const request_st *r) {(void)r;return 0;}
-static handler_t mod_msconnector_handle_response_start(request_st *r,plugin_data *p) {(void)r;(void)p;return HANDLER_GO_ON;}
+static handler_t __START_HOOK__(request_st *r,plugin_data *p) {(void)r;(void)p;return HANDLER_GO_ON;}
 #define log_error(...) ((void)0)
 void msconnector_error_init(msconnector_error *e) {memset(e,0,sizeof(*e));}
 void msconnector_decision_init(msconnector_decision *d) {memset(d,0,sizeof(*d));}
@@ -238,7 +290,7 @@ int main(void) {
  assert(appends==before);assert(commits==commits_before+1);
  return 0;
 }
-'''.replace("__FUNCTIONS__", functions)
+'''.replace("__FUNCTIONS__", functions).replace("__START_HOOK__", start_hook)
         self.compile_and_run(harness)
 
 

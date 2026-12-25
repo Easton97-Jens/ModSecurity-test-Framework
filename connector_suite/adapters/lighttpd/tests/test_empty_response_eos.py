@@ -43,9 +43,14 @@ def function(fragment, name):
 
 def empty_branch(patch):
     fragment = target_fragment(patch, "src/http-header-glue.c")
-    needle = "if (0 == r->resp_body_scratchpad)"
-    if needle not in fragment:
+    # Newer Products also finish a HEAD response in this branch.
+    needles = [candidate for candidate in (
+        "if (0 == r->resp_body_scratchpad)",
+        "if (0 == r->resp_body_scratchpad || r->http_method == HTTP_METHOD_HEAD)",
+    ) if candidate in fragment]
+    if not needles:
         return UPSTREAM_EMPTY_BRANCH
+    needle = needles[0]
     start = fragment.index(needle)
     following = fragment[start + len(needle):].lstrip()
     if not following.startswith("{"):
@@ -75,9 +80,9 @@ class EmptyResponseEosTest(unittest.TestCase):
 #include <sys/types.h>
 typedef int plugin_body_hook_result;
 enum { HTTP_VERSION_1_1 = 11, PLUGIN_BODY_HOOK_CONTINUE = 0,
-       HANDLER_GO_ON = 0, HANDLER_ERROR = -1 };
+       HANDLER_GO_ON = 0, HANDLER_ERROR = -1, HTTP_METHOD_GET = 0, HTTP_METHOD_HEAD = 1 };
 typedef struct {
-    int http_version, resp_body_entity_hook_eos_sent;
+    int http_version, http_method, resp_body_entity_hook_eos_sent;
     int resp_body_entity_hook_suppressed, resp_body_finished;
     off_t resp_body_entity_hook_next_offset, resp_body_scratchpad;
 } request_st;
@@ -111,6 +116,12 @@ int main(void) {
     callback_result = -1;
     if (complete_headers(&failed) != HANDLER_ERROR || eos_calls != 2
             || failed.resp_body_entity_hook_eos_sent || append_calls != 0) return 14;
+#if HEAD_ENDS_WITH_HEADERS
+    request_st head = {.http_version = HTTP_VERSION_1_1, .http_method = HTTP_METHOD_HEAD, .resp_body_scratchpad = 5};
+    callback_result = PLUGIN_BODY_HOOK_CONTINUE;
+    if (complete_headers(&head) != HANDLER_GO_ON || eos_calls != 3 || append_calls != 0
+            || !head.resp_body_entity_hook_eos_sent || !head.resp_body_finished) return 15;
+#endif
     return 0;
 }
 """.replace("BRIDGE", bridge).replace("CLOSE", close).replace("BRANCH", branch)
@@ -122,6 +133,7 @@ int main(void) {
             program = root / "regression.c"
             program.write_text(source)
             built = subprocess.run([compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
+                f"-DHEAD_ENDS_WITH_HEADERS={int('HTTP_METHOD_HEAD' in branch)}",
                 str(program), "-o", str(root / "regression")], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             executed = subprocess.run([str(root / "regression")], capture_output=True, text=True)

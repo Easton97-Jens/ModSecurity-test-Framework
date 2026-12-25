@@ -90,8 +90,11 @@ class ApacheAdoptionCheckBatchingTests(unittest.TestCase):
         # and replacement of the response SIZE_MAX token by that strict helper.
         # All other predicates/messages/order remain unchanged; the dedicated
         # Phase4 mutations below prove the replacement fails closed.
+        # The import cleanup of c5b95396 changed no predicate (cc52e61f). The
+        # one delta since then replaces the ban on ap_save_brigade with
+        # phase4_hold_contract and its two PHASE4_HOLD_ specifications.
         digest = hashlib.sha256(reviewed_ast_dump(tree).encode()).hexdigest()
-        self.assertEqual(digest, "c02478e7b50b10f7c3ce509217aeec9c069975c15bd73521e0ea998170ff3ae7")
+        self.assertEqual(digest, "7279c6815ee8ba55ffcb182f562626aa851aed269961a77480294bc73fc420f3")
 
     def test_reviewed_dump_retains_every_semantic_change(self) -> None:
         source = "checks.append((predicate == 1, 'first'))\nchecks.append((other, 'second'))"
@@ -277,6 +280,26 @@ class ApacheCommonAdoptionCheckerTests(unittest.TestCase):
                 "            msr->response_body_bytes_seen, len);",
                 "msr->response_body_bytes_seen += len;")
         self._assert_rejected(mutate, "Apache Phase4 splits at EOS")
+
+    def test_phase4_hold_is_accepted_only_in_its_reviewed_form(self) -> None:
+        source = (APACHE_DIRECTORY / "src/msc_filters.c").read_text(encoding="utf-8")
+        if "apache_phase4_hold_response_brigade" not in source:
+            self.skipTest("bound Parent forwards every nonterminal brigade at once")
+        mutations = (
+            ("unbounded hold", "msr->response_body_bytes_seen <= MSCONNECTOR_PHASE4_HOLD_BYTES &&", "1 &&"),
+            ("hold after the commit", "return !apache_phase4_response_committed(msr, r) &&\n        msr->response_body", "return msr->response_body"),
+            ("shared mode and type policy", "msconnector_phase4_hold_applies(", "(int)sizeof("),
+            ("transient buckets", "return ap_save_brigade(f, &msr->response_brigade, &bb_in, f->r->pool);", "return APR_SUCCESS;"),
+            ("held bytes are lost", "        APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);\n", "        apr_brigade_cleanup(msr->response_brigade);\n"),
+            ("ignored hold failure", "        return rc == APR_SUCCESS ? rc : apache_phase4_fail_closed(msr, f,\n            bb_in, \"could not hold response brigade\");", "        return APR_SUCCESS;"),
+            ("strict end", "(uint64_t)msr->response_body_bytes_seen == (uint64_t)content_length", "0"),
+            ("strict decision", "        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)\n    {\n        return apache_output", "        0)\n    {\n        return apache_output"),
+        )
+        for label, old, new in mutations:
+            with self.subTest(boundary=label):
+                self._assert_rejected(
+                    lambda filters, old=old, new=new: replace_once(filters, old, new),
+                    "FAIL: Apache Phase4 splits at EOS")
 
     def test_current_helper_based_input_filter_is_accepted(self) -> None:
         result = self._run_checker()

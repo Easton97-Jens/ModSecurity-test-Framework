@@ -83,7 +83,7 @@ class LighttpdI10AdapterErrors(unittest.TestCase):
                 path = source_path('tests/fixtures/lighttpd_i10_sidecar.c', root=ROOT)
             binary = cls.directory / variant
             command = shlex.split(os.environ.get("CC", "cc")) + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", str(cls.directory), "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), str(path)]
-            command += [str(source_path('common/src', root=ROOT) / name) for name in ("error.c", "event.c", "http_status.c", "json_escape.c", "transaction_state.c", "decision.c", "decision_action.c", "intervention.c", "block_statuses.c", "status.c", "late_intervention.c")]
+            command += [str(source_path('common/src', root=ROOT) / name) for name in ("error.c", "event.c", "http_status.c", "json_escape.c", "transaction_state.c", "decision.c", "decision_action.c", "intervention.c", "block_statuses.c", "status.c", "late_intervention.c", "headers.c")]
             command += [str(source_path('connectors/profile_registry.c', root=ROOT)), "-o", str(binary)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=60)
             if result.returncode: raise AssertionError(result.stderr)
@@ -287,6 +287,15 @@ int main(void) {
             for commitment in (0, 1, 2):
                 for operation in range(3):
                     result = self.call(mode, commitment, operation, 0)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_native_hold_flags_immediate_reject_and_host_responses(self):
+        if not (source_path('common/include', root=ROOT) / "msconnector/phase4_hold.h").is_file():
+            self.skipTest("bound Parent does not hold responses for Phase 4")
+        for mode in (0, 1, 2):
+            for operation in (15, 16, 17, 18):
+                with self.subTest(mode=mode, operation=operation):
+                    result = self.call(mode, 0, operation, 0)
                     self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_native_mutations_are_red(self):

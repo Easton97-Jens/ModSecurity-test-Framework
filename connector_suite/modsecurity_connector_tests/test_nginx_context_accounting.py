@@ -67,6 +67,7 @@ typedef struct intervention {
     int disruptive;
 } ModSecurityIntervention;
 typedef struct array ngx_array_t;
+typedef struct chain ngx_chain_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 '''
 APPEND_STUB = r'''

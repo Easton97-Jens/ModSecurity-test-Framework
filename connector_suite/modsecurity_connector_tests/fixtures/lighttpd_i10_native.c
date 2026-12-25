@@ -8,6 +8,12 @@
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "connectors/profile_registry.h"
 #include "msconnector/late_intervention.h"
+/* Newer Products hold a response for Phase 4. The host seams of that code are
+ * only needed, and only defined, where the Product has it. */
+#if __has_include("msconnector/phase4_hold.h")
+#include "msconnector/phase4_hold.h"
+#define FIXTURE_PRODUCT_HOLDS_RESPONSES 1
+#endif
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +41,8 @@
   fixture_msconnector_runtime_transaction_finish_host_rejected_request_body
 #define msconnector_runtime_transaction_finish_request_body                    \
   fixture_msconnector_runtime_transaction_finish_request_body
+#define msconnector_runtime_transaction_response_body_rejected                 \
+  fixture_msconnector_runtime_transaction_response_body_rejected
 #define msconnector_runtime_transaction_finish_response_body                   \
   fixture_msconnector_runtime_transaction_finish_response_body
 #define msconnector_runtime_transaction_process_response_headers               \
@@ -49,6 +57,11 @@
 #define HTTP_VERSION_1_1 1
 #define FDEVENT_STREAM_REQUEST 1
 #define FDEVENT_STREAM_REQUEST_BUFMIN 2
+#define FDEVENT_STREAM_RESPONSE 1
+#define FDEVENT_STREAM_RESPONSE_BUFMIN 2
+#define HTTP_HEADER_CONTENT_TYPE 1
+#define HTTP_HEADER_LOCATION 2
+#define CONST_STR_LEN(s) (s), (uint32_t)(sizeof(s) - 1U)
 #define REQUEST_FUNC(n) handler_t n(request_st *r, void *p_d)
 typedef enum { HANDLER_GO_ON, HANDLER_FINISHED, HANDLER_ERROR } handler_t;
 typedef enum {
@@ -63,13 +76,27 @@ struct chunkqueue {
   off_t bytes_in;
   off_t bytes_out;
 };
+typedef struct {
+  const char *ptr;
+} buffer;
+typedef struct {
+  buffer key;
+  buffer value;
+} data_string;
+typedef struct {
+  data_string **data;
+  uint32_t used;
+} array;
 struct request_st {
   void *plugin_ctx[1];
   struct {
     void *errh;
     int stream_request_body;
+    unsigned short stream_response_body;
   } conf;
   chunkqueue write_queue;
+  array rqst_headers;
+  off_t resp_body_scratchpad;
   size_t resp_header_len;
   int http_status;
   int http_version;
@@ -113,6 +140,7 @@ typedef struct {
   int response_body_aborted;
   off_t request_body_next_offset;
   off_t response_body_next_offset;
+  unsigned short held_stream_flags;
 } handler_ctx;
 static int fault;
 static int invalid_return;
@@ -208,6 +236,29 @@ int fixture_msconnector_runtime_transaction_record_host_action(
   ++ack_calls;
   return fault == 11 ? 0 : 1;
 }
+#ifdef FIXTURE_PRODUCT_HOLDS_RESPONSES
+static int body_rejected;
+int fixture_msconnector_runtime_transaction_response_body_rejected(
+    const msconnector_runtime_transaction *t) {
+  (void)t;
+  return body_rejected;
+}
+static const buffer *http_header_response_get(const request_st *r, int id,
+                                              const char *name, uint32_t size) {
+  (void)r;
+  assert(id == HTTP_HEADER_CONTENT_TYPE && size == strlen(name));
+  return NULL;
+}
+static void http_header_response_set(const request_st *r, int id,
+                                     const char *name, uint32_t name_size,
+                                     const char *value, uint32_t size) {
+  (void)r;
+  assert(id == HTTP_HEADER_LOCATION && name_size == strlen(name));
+  assert(size == strlen(value));
+}
+static uint32_t buffer_clen(const buffer *b) { return (uint32_t)strlen(b->ptr); }
+#define chunkqueue_length(q) ((q)->bytes_in - (q)->bytes_out)
+#endif
 int fixture_msconnector_runtime_transaction_append_response_body_chunk(
     const msconnector_runtime_transaction *t, const unsigned char *d, size_t n,
     msconnector_error *e) {
@@ -409,6 +460,69 @@ int lighttpd_modsecurity_visit_body_range(
   return c(u, (const unsigned char *)"x", 1, e, l);
 }
 #include "native-lighttpd-definitions.inc"
+#ifdef FIXTURE_PRODUCT_HOLDS_RESPONSES
+/* The streaming flags leave the request while the response is held. They come
+ * back with the first byte beyond the limit, and never in Off. */
+static void fixture_verify_hold(request_st *r, plugin_data *p,
+                                handler_ctx *ctx) {
+  static const unsigned char block[MSCONNECTOR_PHASE4_HOLD_BYTES];
+  const unsigned short flags =
+      FDEVENT_STREAM_RESPONSE | FDEVENT_STREAM_RESPONSE_BUFMIN;
+  const int holds = p->runtime->mode != MSCONNECTOR_PHASE4_MODE_OFF;
+
+  r->conf.stream_response_body = flags;
+  r->resp_body_scratchpad = -1;
+  ctx->response_processed = 0;
+  assert(mod_msconnector_handle_response_body(r, block, sizeof(block), 0, 0,
+                                              p) == PLUGIN_BODY_HOOK_CONTINUE);
+  assert(r->conf.stream_response_body == (holds ? 0 : flags));
+  assert(mod_msconnector_handle_response_body(r, block, 1, sizeof(block), 0,
+                                              p) == PLUGIN_BODY_HOOK_CONTINUE);
+  assert(r->conf.stream_response_body == flags);
+  assert(ctx->held_stream_flags == 0);
+}
+/* The engine rejects the body before its end: the answer is chosen at once. */
+static void fixture_verify_immediate_reject(request_st *r, plugin_data *p) {
+  body_rejected = 1;
+  response_decision_kind = 1;
+  assert(mod_msconnector_handle_response_body(
+             r, (const unsigned char *)"x", 1, 0, 0, p) ==
+         PLUGIN_BODY_HOOK_ABORT);
+  assert(native_calls == 2 && status_calls == 1 && r->http_status == 403);
+}
+/* A response that lighttpd builds itself never reaches the entity hooks. */
+static void fixture_verify_host_response(request_st *r, plugin_data *p,
+                                         handler_ctx *ctx) {
+  r->resp_body_finished = 1;
+  r->write_queue.bytes_in = 5;
+  ctx->response_processed = 0;
+  response_decision_kind = 2;
+  assert(mod_msconnector_handle_response_start(r, p) == HANDLER_GO_ON);
+  assert(ctx->response_body_finished);
+  /* Headers, one body range and the end of the body reach the engine. */
+  assert(native_calls == 3 && status_calls == 1 && r->http_status == 403);
+}
+static void fixture_verify_header_limit(void) {
+  data_string header = {.key = {"name"}, .value = {"value"}};
+  data_string *items[] = {&header, &header};
+  const array headers = {.data = items, .used = 2};
+  assert(!mod_msconnector_headers_exceed_limit(&headers, 2, 18));
+  assert(mod_msconnector_headers_exceed_limit(&headers, 1, 18));
+  assert(mod_msconnector_headers_exceed_limit(&headers, 2, 17));
+  assert(!mod_msconnector_headers_exceed_limit(&headers, 2, 0));
+}
+static void fixture_verify_product_hold(int operation, request_st *r,
+                                        plugin_data *p, handler_ctx *ctx) {
+  if (operation == 15)
+    fixture_verify_hold(r, p, ctx);
+  else if (operation == 16)
+    fixture_verify_immediate_reject(r, p);
+  else if (operation == 17)
+    fixture_verify_host_response(r, p, ctx);
+  else
+    fixture_verify_header_limit();
+}
+#endif
 static int fixture_dispatch(int operation, request_st *r, plugin_data *p,
                             handler_ctx *ctx, const msconnector_runtime *runtime) {
   int result;
@@ -627,6 +741,12 @@ int main(int argc, char **argv) {
   if (commit)
     r.write_queue.bytes_out = commit == 1 ? 20 : 21;
   invalid_return = fault == 2;
+#ifdef FIXTURE_PRODUCT_HOLDS_RESPONSES
+  if (operation >= 15) {
+    fixture_verify_product_hold(operation, &r, &p, &ctx);
+    return 0;
+  }
+#endif
   int result = fixture_dispatch(operation, &r, &p, &ctx, &runtime);
   if (operation == 10 || operation == 11)
     return 0;

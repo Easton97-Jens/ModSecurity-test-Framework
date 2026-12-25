@@ -128,6 +128,24 @@ def _sidecar_decodes_chunked() -> bool:
     return "sidecar_chunked_decode" in SIDECAR_SOURCE.read_text(encoding="utf-8")
 
 
+def _sidecar_holds_responses() -> bool:
+    """Newer Products keep up to 64 KiB of a response back for Phase 4."""
+    return '#include "msconnector/phase4_hold.h"' in SIDECAR_SOURCE.read_text(encoding="utf-8")
+
+
+def _capacity_arguments(connections: int) -> tuple[str, ...]:
+    """Older Products serve a fixed number of 16 clients at the same time."""
+    if '"--max-connections"' in SIDECAR_SOURCE.read_text(encoding="utf-8"):
+        return ("--max-connections", str(connections))
+    if connections != 16:
+        raise AssertionError("this Product has no selectable capacity")
+    return ()
+
+
+# More than any Product holds back, so the response is committed before Phase 4.
+_COMMITTED_PADDING = b"w" * 70000
+
+
 def _chunked(*parts: bytes, extension: bytes = b"") -> bytes:
     """Frames `parts` as chunks with upper-case sizes, then the last chunk."""
     framed = b"".join(f"{len(part):X}".encode("ascii") + extension + b"\r\n" + part + b"\r\n"
@@ -1728,7 +1746,11 @@ int main(void) {
         self.assertIn("sidecar_record_decision_delivery_failure", source)
         self.assertIn("sidecar_record_decision_delivery_failure(state->client, &state->client_stop, state->transaction, &state->decision", source)
         self.assertNotIn("sidecar_exchange_legacy", source)
-        self.assertIn("SIDECAR_MAX_PARALLEL 16U", source)
+        if '"--max-connections"' in source:
+            self.assertIn("#define SIDECAR_DEFAULT_MAX_CONNECTIONS 128U", source)
+            self.assertIn("#define SIDECAR_LIMIT_MAX_CONNECTIONS 1024U", source)
+        else:
+            self.assertIn("SIDECAR_MAX_PARALLEL 16U", source)
         self.assertIn('"127.0.0.1:"', source)
         self.assertNotIn("MSCONNECTOR_ERROR_BODY_TOO_LARGE", source)
         self.assertIn("sidecar_open_request_spool", source)
@@ -2476,7 +2498,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
         self.assertIs(value["opaque_handles_persisted"], False)
 
     def test_safe_p4_receipt_keeps_engine_and_host_outcomes_separate(self) -> None:
-        response_body = b"stock-p4-safe-marker"
+        response_body = b"stock-p4-safe-marker" + _COMMITTED_PADDING
         response = (
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
             + f"Content-Length: {len(response_body)}\r\n".encode("ascii")
@@ -2625,9 +2647,9 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             self.assertEqual(_status(sidecar.exchange(self._request())), 422)
             self.assertEqual(upstream.record_count(), 1)
 
-        # Two bounded sidecar reads exercise a multi-chunk P4 stream while
-        # remaining below the explicitly selected native response-body limit.
-        p4_body = b"p4-marker-" + b"x" * 3000
+        # Many bounded sidecar reads exercise a committed multi-chunk P4 stream
+        # below the explicitly selected native response-body limit.
+        p4_body = b"p4-marker-" + _COMMITTED_PADDING
         p4_response = (
             b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
             + f"Content-Length: {len(p4_body)}\r\n".encode("ascii")
@@ -2706,7 +2728,9 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
 
         oversized_response = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\n12345"
         with self._fixture("", lambda _request: oversized_response, engine_response_limit=4, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (sidecar, upstream, events, _config):
-            self.assertEqual(_status(sidecar.exchange(self._request())), 200)
+            received = sidecar.exchange(self._request())
+            self.assertEqual(_status(received), 403 if _sidecar_holds_responses() else 200)
+            self.assertFalse(_sidecar_holds_responses() and b"1234" in received)
             self.assertEqual(upstream.record_count(), 1)
             self._wait_for_event(events, "MSCONN_EVENT_BODY_LIMIT")
 
@@ -2872,7 +2896,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             self.assertEqual(_dechunk(body), (b"".join(parts), True))
             self.assertNotIn(b";ext", body)
         p4_response = (b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n"
-                       b"Connection: close\r\n\r\n" + _chunked(b"chunked-p4", b"-marker"))
+                       b"Connection: close\r\n\r\n" + _chunked(b"chunked-p4", b"-marker", _COMMITTED_PADDING))
         rule = 'SecRule RESPONSE_BODY "@contains chunked-p4-marker" "id:9801197,phase:4,deny,status:429,log"'
         if not _sidecar_decodes_chunked():
             return
@@ -2880,7 +2904,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                            **self._CHUNKED_OPTIONS) as (sidecar, _upstream, events, _config):
             received = sidecar.exchange(self._request())
             self.assertEqual(_status(received), 200)
-            self.assertEqual(_dechunk(received.split(b"\r\n\r\n", 1)[1]), (b"chunked-p4-marker", True))
+            self.assertEqual(_dechunk(received.split(b"\r\n\r\n", 1)[1]), (b"chunked-p4-marker" + _COMMITTED_PADDING, True))
             text = self._wait_for_event(events, "MSCONN_EVENT_PHASE4_LATE_INTERVENTION")
             self.assertIn('"actual_action":"log_only"', text)
             self.assertNotIn("chunked-p4-marker", text)
@@ -2896,12 +2920,16 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
 
     def test_broken_chunked_responses_never_complete_the_client_message(self) -> None:
         head = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-        committed = {
-            "bad-size": head + b"5\r\nhello\r\nzz\r\n",
-            "missing-data-crlf": head + b"5\r\nhelloX0\r\n\r\n",
-            "trailer": head + b"5\r\nhello\r\n0\r\nX-Trailer: 1\r\n\r\n",
-            "eof-before-last-chunk": head + b"5\r\nhello\r\n",
+        broken = {
+            "bad-size": b"5\r\nhello\r\nzz\r\n",
+            "missing-data-crlf": b"5\r\nhelloX0\r\n\r\n",
+            "trailer": b"5\r\nhello\r\n0\r\nX-Trailer: 1\r\n\r\n",
+            "eof-before-last-chunk": b"5\r\nhello\r\n",
         }
+        filler = f"{len(_COMMITTED_PADDING):X}\r\n".encode("ascii") + _COMMITTED_PADDING + b"\r\n"
+        committed = {name: head + filler + body for name, body in broken.items()}
+        # A held response is still replaceable; older Products commit it at once.
+        short = {f"short-{name}": head + body for name, body in broken.items()}
         precommit = {
             "length-and-coding": (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n"
                                   b"Connection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
@@ -2910,6 +2938,10 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             "no-content-coding": (b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\n"
                                   b"Connection: close\r\n\r\n"),
         }
+        if _sidecar_holds_responses():
+            precommit.update(short)
+        else:
+            committed.update(short)
         for name, response in {**committed, **precommit}.items():
             with self.subTest(case=name), self._fixture(
                 "", lambda _request, response=response: response, timeout_ms=1000, **self._CHUNKED_OPTIONS,
@@ -2938,7 +2970,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             self.assertEqual(body, b"")
 
     def test_close_delimited_response_finishes_p4_and_allows_followup(self) -> None:
-        body = b"close-delimited-p4-marker-" + b"x" * 3000
+        body = b"close-delimited-p4-marker-" + _COMMITTED_PADDING
         response = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n" + body
         normal = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK"
         rule = ('SecRule RESPONSE_BODY "@contains close-delimited-p4-marker" '
@@ -2976,18 +3008,25 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             engine_response_limit=1048576, engine_response_limit_action="Reject",
         ) as (sidecar, upstream, events, _config):
             received = sidecar.exchange(self._request("/empty-close"))
-            self.assertEqual(_status(received), 200)
-            self.assertEqual(received.split(b"\r\n\r\n", 1)[1], b"")
-            text = self._wait_for_event(events, '"actual_action":"log_only"')
+            action = "rate_limit" if _sidecar_holds_responses() else "log_only"
+            self.assertEqual(_status(received), 429 if _sidecar_holds_responses() else 200)
+            self.assertNotIn(b"HTTP/1.1", received[1:])
+            text = self._wait_for_event(events, f'"actual_action":"{action}"')
             actions = [json.loads(line) for line in text.splitlines() if line]
-            actions = [row for row in actions if row.get("actual_action") == "log_only"
+            actions = [row for row in actions if row.get("actual_action") == action
                        and str(row.get("rule_id")) == "9801199"]
             self.assertEqual(len(actions), 1)
             self.assertEqual(actions[0]["body_bytes_seen"], 0)
             self.assertEqual(upstream.record_count(), 1)
 
     def test_close_delimited_timeout_does_not_fabricate_p4_eos(self) -> None:
+        for padding in (b"", _COMMITTED_PADDING):
+            with self.subTest(padding=len(padding)):
+                self._stall_close_delimited_response(padding + b"stalled-prefix")
+
+    def _stall_close_delimited_response(self, prefix: bytes) -> None:
         release = threading.Event()
+        held = _sidecar_holds_responses() and len(prefix) <= 65536
 
         def stalled_backend(handler) -> None:
             handler.request.settimeout(1.0)
@@ -2999,7 +3038,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                 request.extend(piece)
             handler.server.record(bytes(request))
             handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                                    b"Connection: close\r\n\r\nstalled-prefix")
+                                    b"Connection: close\r\n\r\n" + prefix)
             release.wait(2.0)
 
         with mock.patch.object(_RecordingUpstreamHandler, "handle", stalled_backend):
@@ -3010,8 +3049,8 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             ) as (sidecar, upstream, events, _config):
                 try:
                     received = sidecar.exchange(self._request("/stalled-close"))
-                    self.assertEqual(_status(received), 200)
-                    self.assertTrue(received.endswith(b"stalled-prefix"))
+                    self.assertEqual(_status(received), 504 if held else 200)
+                    self.assertEqual(received.endswith(b"stalled-prefix"), not held)
                     text = self._wait_for_event(events, "engine_timeout")
                     self.assertNotIn('"rule_id":"9801200"', text)
                     self.assertNotIn('"actual_action":"log_only"', text)
@@ -3079,7 +3118,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                 request.extend(piece)
             handler.server.record(bytes(request))
             handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                                    b"Connection: close\r\n\r\nreset-prefix")
+                                    b"Connection: close\r\n\r\n" + _COMMITTED_PADDING + b"reset-prefix")
             # Wait until the prefix reached the client, then close abortively.
             # This prevents the RST from discarding the initial response headers.
             if release.wait(2.0):
@@ -3188,8 +3227,9 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
 
     def test_client_reset_during_idle_backend_response_closes_upstream(self) -> None:
         normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-        prefix = b"abort-prefix"
-        rule = 'SecAction "id:9801203,phase:4,deny,status:429,log"'
+        prefix = _COMMITTED_PADDING + b"abort-prefix"
+        # Only the cancelled response matches, so the follow-up stays allowed.
+        rule = 'SecRule REQUEST_URI "@streq /cancel-response" "id:9801203,phase:4,deny,status:429,log"'
 
         for send_prefix in (False, True):
             with self.subTest(send_prefix=send_prefix):
@@ -3218,7 +3258,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                         if send_prefix:
                             handler.request.sendall(
                                 b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                                b"Content-Length: 100\r\nConnection: close\r\n\r\n" + prefix
+                                b"Content-Length: 200000\r\nConnection: close\r\n\r\n" + prefix
                             )
                         backend_ready.set()
                         if handler.request.recv(1) == b"":
@@ -3436,7 +3476,7 @@ ssize_t __wrap_send(int fd, const void *data, size_t size, int flags) {
     def test_parallel_capacity_and_connection_reuse_are_bounded(self) -> None:
         normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
-        with self._fixture("", lambda _request: normal, timeout_ms=2000, engine_response_limit=1048576, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (sidecar, upstream, _events, _config):
+        with self._fixture("", lambda _request: normal, timeout_ms=2000, extra_arguments=_capacity_arguments(16), engine_response_limit=1048576, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (sidecar, upstream, _events, _config):
             held_clients: list[socket.socket] = []
             try:
                 for _ in range(16):
@@ -3474,7 +3514,8 @@ ssize_t __wrap_send(int fd, const void *data, size_t size, int flags) {
 
         for held, disconnected in ((15, 0), (16, 1)):
             with self.subTest(held=held), self._fixture(
-                "", lambda _request: normal, timeout_ms=5000, **self._CHUNKED_OPTIONS,
+                "", lambda _request: normal, timeout_ms=5000,
+                extra_arguments=_capacity_arguments(16), **self._CHUNKED_OPTIONS,
             ) as (sidecar, upstream, _events, _config):
                 held_clients: list[socket.socket] = []
                 try:
@@ -3494,6 +3535,158 @@ ssize_t __wrap_send(int fd, const void *data, size_t size, int flags) {
                     for client in held_clients:
                         client.close()
 
+    def test_selected_capacity_serves_more_clients_and_stays_bounded(self) -> None:
+        if not _sidecar_holds_responses():
+            self.skipTest("this Product has no selectable capacity")
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        with self._fixture("", lambda _request: normal, timeout_ms=5000,
+                           **self._CHUNKED_OPTIONS) as (sidecar, upstream, _events, config):
+            held_clients: list[socket.socket] = []
+            try:
+                for _ in range(100):
+                    client = sidecar.connect()
+                    client.sendall(b"POST /hold HTTP/1.1\r\nHost: example.test\r\nContent-Length: 1\r\n\r\n")
+                    held_clients.append(client)
+                self.assertEqual(_status(sidecar.exchange(self._request())), 200)
+                self.assertEqual(upstream.record_count(), 1)
+                closed, _, _ = select.select(held_clients, [], [], 0.0)
+                self.assertEqual(closed, [])
+            finally:
+                for client in held_clients:
+                    client.close()
+            for invalid in ("0", "1025", "-1", "many"):
+                with self.subTest(connections=invalid):
+                    rejected = _RunningSidecar(self.binary, config, 9, self.library_dir, 1000,
+                                               extra_arguments=("--max-connections", invalid))
+                    with rejected:
+                        self.assertNotEqual(rejected.process.wait(timeout=3.0), 0)
+
+    def _phase4_responses(self, body: bytes) -> dict[str, bytes]:
+        head = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n"
+        middle = len(body) // 2
+        return {
+            "length": head + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body,
+            "chunked": head + b"Transfer-Encoding: chunked\r\n\r\n" + _chunked(body[:middle], body[middle:]),
+            "close": head + b"\r\n" + body,
+        }
+
+    def test_phase4_replaces_a_response_that_fits_the_hold(self) -> None:
+        if not _sidecar_holds_responses():
+            self.skipTest("this Product commits a response before Phase 4")
+        rule = 'SecRule RESPONSE_BODY "@contains held-p4-marker" "id:9801210,phase:4,deny,status:403,log"'
+        for size in (0, 65536 - len(b"held-p4-marker")):
+            for name, response in self._phase4_responses(b"s" * size + b"held-p4-marker").items():
+                for mode in ("safe", "strict"):
+                    with self.subTest(framing=name, size=size, mode=mode), self._fixture(
+                        rule, lambda _request, response=response: response, timeout_ms=3000,
+                        phase4_mode=mode, **self._CHUNKED_OPTIONS,
+                    ) as (sidecar, upstream, events, _config):
+                        received = sidecar.exchange(self._request())
+                        self.assertEqual(_status(received), 403)
+                        self.assertNotIn(b"held-p4-marker", received)
+                        self.assertNotIn(b"HTTP/1.1 200", received)
+                        self.assertEqual(upstream.record_count(), 1)
+                        text = self._wait_for_event(events, '"actual_action":"deny"')
+                        self.assertNotIn('"actual_action":"log_only"', text)
+                        self.assertNotIn('"connection_aborted":true', text)
+
+    def test_hold_boundary_keeps_allowed_responses_byte_exact(self) -> None:
+        pattern = b"".join(b"%07d-" % index for index in range(9000))
+        for size in (0, 1, 65535, 65536, 65537, 72000):
+            for name, response in self._phase4_responses(pattern[:size]).items():
+                if name == "chunked" and (size < 2 or not _sidecar_decodes_chunked()):
+                    continue
+                with self.subTest(framing=name, size=size), self._fixture(
+                    "", lambda _request, response=response: response, timeout_ms=3000,
+                    **self._CHUNKED_OPTIONS,
+                ) as (sidecar, _upstream, _events, _config):
+                    received = sidecar.exchange(self._request())
+                    self.assertEqual(_status(received), 200)
+                    body = received.split(b"\r\n\r\n", 1)[1]
+                    self.assertEqual(_dechunk(body) if name == "chunked" else (body, True),
+                                     (pattern[:size], True))
+
+    def test_strict_keeps_the_end_of_a_long_response_until_phase4(self) -> None:
+        if not _sidecar_holds_responses():
+            self.skipTest("this Product sends a declared body before Phase 4")
+        rule = 'SecRule RESPONSE_BODY "@contains late-p4-marker" "id:9801211,phase:4,deny,status:429,log"'
+        response = self._phase4_responses(_COMMITTED_PADDING + b"late-p4-marker")["length"]
+        with self._fixture(rule, lambda _request: response, timeout_ms=3000,
+                           phase4_mode="strict", **self._CHUNKED_OPTIONS) as (sidecar, _upstream, events, _config):
+            received = sidecar.exchange(self._request())
+            self.assertEqual(_status(received), 200)
+            head, body = received.split(b"\r\n\r\n", 1)
+            self.assertLess(len(body), _content_length(head))
+            self._wait_for_event(events, "MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200")
+
+    def test_log_only_delivery_after_the_decision_is_not_a_failure(self) -> None:
+        """The held end is sent after Phase 4 has already closed the contract."""
+        rule = 'SecRule RESPONSE_BODY "@contains logged-p4-marker" "id:9801212,phase:4,deny,status:429,log"'
+        for mode, body in (("safe", _COMMITTED_PADDING + b"logged-p4-marker"), ("off", b"logged-p4-marker")):
+            response = self._phase4_responses(body)["length"]
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(
+                prefix="stock-sidecar-log-only-", dir=_temporary_root(),
+            ) as temporary:
+                receipt = Path(temporary) / "receipt.json"
+                environment = {"STOCK_SIDECAR_RECEIPT_PATH": str(receipt),
+                               "STOCK_SIDECAR_RECEIPT_BINDING": "d" * 64}
+                with self._fixture(rule, lambda _request, response=response: response, timeout_ms=3000,
+                                   phase4_mode=mode, environment=environment,
+                                   **self._CHUNKED_OPTIONS) as (sidecar, _upstream, events, _config):
+                    received = sidecar.exchange(self._request())
+                    self.assertEqual(_status(received), 200)
+                    self.assertEqual(received.split(b"\r\n\r\n", 1)[1], body)
+                    text = self._wait_for_event(events, '"actual_action":"log_only"')
+                    self.assertNotIn("MSCONN_EVENT_CONNECTOR_ERROR", text)
+                    if mode == "safe":
+                        value = json.loads(receipt.read_text(encoding="utf-8"))
+                        self.assertEqual(value["error_class"], "none")
+
+    def test_event_streams_are_never_held(self) -> None:
+        release = threading.Event()
+
+        def streaming_backend(handler) -> None:
+            handler.request.settimeout(3.0)
+            request = bytearray()
+            while b"\r\n\r\n" not in request:
+                piece = handler.request.recv(4096)
+                if not piece:
+                    return
+                request.extend(piece)
+            handler.server.record(bytes(request))
+            handler.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                                    b"Connection: close\r\n\r\ndata: first\n\n")
+            release.wait(3.0)
+
+        with mock.patch.object(_RecordingUpstreamHandler, "handle", streaming_backend):
+            with self._fixture("", lambda _request: b"", timeout_ms=5000, phase4_mode="safe",
+                               **self._CHUNKED_OPTIONS) as (sidecar, _upstream, _events, _config):
+                try:
+                    with sidecar.connect() as client:
+                        client.sendall(self._request("/events"))
+                        received = bytearray()
+                        while b"data: first" not in received:
+                            part = client.recv(4096)
+                            self.assertTrue(part, "the event was not delivered")
+                            received.extend(part)
+                        self.assertFalse(release.is_set())
+                finally:
+                    release.set()
+
+    def test_oversized_request_header_blocks_get_431(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        expected = 431 if _sidecar_holds_responses() else 400
+        many = b"".join(b"X-Extra-%d: 1\r\n" % index for index in range(40))
+        large = b"".join(b"X-Large-%d: %s\r\n" % (index, b"v" * 5000) for index in range(16))
+        for name, headers in (("count", many), ("bytes", large)):
+            with self.subTest(limit=name), self._fixture(
+                "", lambda _request: normal, timeout_ms=3000, **self._CHUNKED_OPTIONS,
+            ) as (sidecar, upstream, _events, _config):
+                with sidecar.connect() as client:
+                    client.sendall(self._request(extra_headers=headers))
+                    self.assertEqual(_status(client.recv(4096)), expected)
+                self.assertEqual(upstream.record_count(), 0)
+
     def test_nonreading_clients_cannot_hold_all_workers_past_the_exchange_deadline(self) -> None:
         large_body = b"x" * (1024 * 1024)
         large_response = (
@@ -3508,7 +3701,7 @@ ssize_t __wrap_send(int fd, const void *data, size_t size, int flags) {
                 return released_response
             return large_response
 
-        with self._fixture("", responder, engine_response_limit=1048576, timeout_ms=2500, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (
+        with self._fixture("", responder, extra_arguments=_capacity_arguments(16), engine_response_limit=1048576, timeout_ms=2500, engine_response_limit_action="Reject", engine_request_limit=1048576, engine_request_limit_action="Reject") as (
             sidecar, upstream, _events, _config,
         ):
             held_clients: list[socket.socket] = []

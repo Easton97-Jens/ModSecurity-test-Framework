@@ -418,22 +418,34 @@ class ApachePhase4ResponseRegressionWiringTest(unittest.TestCase):
         self.assertIn("apache_phase4_release_response_brigade", filters)
         self.assertIn("apache_phase4_normalize_response_brigade", filters)
         self.assertIn("APR_BUCKET_IS_FLUSH(bucket)", filters)
-        self.assertNotIn("ap_save_brigade(", filters)
+        output = filters[filters.index("apr_status_t output_filter("):]
+        # A Product with the bounded hold keeps the start of a response back.
+        holds = "apache_phase4_hold_response_brigade" in filters
+        self.assertEqual(filters.count("ap_save_brigade("), int(holds))
         self.assertNotIn("MSCONNECTOR_PHASE4_MAX_HELD_BUCKETS", filters)
         self.assertNotIn("response_brigade_bucket_count", filters)
-        self.assertIn("Forward nonterminal brigades at once", filters)
-        self.assertIn("No body data", filters)
-        self.assertIn("is retained across output-filter calls", filters)
+        decision = "if (!apache_phase4_response_committed(msr, r))"
+        if holds:
+            decision = ("if (!apache_phase4_response_committed(msr, r) ||\n"
+                        "        conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT)")
+            self.assertIn("msr->response_body_bytes_seen <= MSCONNECTOR_PHASE4_HOLD_BYTES &&", filters)
+            self.assertLess(output.index("rc = apache_phase4_hold_response_brigade(msr, f, bb_in);"),
+                            output.index("APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);"))
+            self.assertLess(output.index("APR_BRIGADE_PREPEND(bb_in, msr->response_brigade);"),
+                            output.index("if (eos_bucket == NULL)\n"))
+        else:
+            self.assertIn("Forward nonterminal brigades at once", filters)
+            self.assertIn("No body data", filters)
+            self.assertIn("is retained across output-filter calls", filters)
         self.assertIn("if (APR_BRIGADE_EMPTY(bb_in))", filters)
-        self.assertIn("if (!apache_phase4_response_committed(msr, r))", filters)
+        self.assertIn(decision, output)
         self.assertIn("return apache_output_filter_finish_response(msr, conf, f,\n            bb_in, bb_in);", filters)
-        output = filters[filters.index("apr_status_t output_filter("):]
         self.assertLess(
             output.index("if (eos_bucket == NULL)"),
-            output.index("if (!apache_phase4_response_committed(msr, r))"),
+            output.index(decision),
         )
         self.assertLess(
-            output.index("if (!apache_phase4_response_committed(msr, r))"),
+            output.index(decision),
             output.index("apr_brigade_split_ex(bb_in, eos_bucket, NULL)"),
         )
         self.assertIn("next-filter invocation is the Apache commitment boundary", filters)
