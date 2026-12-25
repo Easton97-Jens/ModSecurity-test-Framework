@@ -65,7 +65,7 @@ NEGATIVE_FIXTURE_LINE_SHA256 = {
 }
 
 
-def local_path_policy(path: Path, raw: bytes, text: str) -> tuple[bool, list[str]]:
+def local_path_policy(path: Path, text: str) -> tuple[bool, list[str]]:
     """Recognize only the exact reviewed negative-input lines."""
 
     value = relative(path)
@@ -134,8 +134,7 @@ def scan_path_references(path: Path) -> tuple[bool, list[str]]:
     """Return content findings for one eligible path without stopping the scan."""
 
     try:
-        raw = path.read_bytes()
-        text = raw.decode("utf-8")
+        text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         value = relative(path)
         if value in NEGATIVE_FIXTURE_LINE_SHA256:
@@ -143,7 +142,7 @@ def scan_path_references(path: Path) -> tuple[bool, list[str]]:
         return False, []
 
     value = relative(path)
-    unexpected_local_path, errors = local_path_policy(path, raw, text)
+    unexpected_local_path, errors = local_path_policy(path, text)
     if unexpected_local_path:
         errors.append(f"{value}: contains a local developer path")
     if path.suffix == ".md" and MARKDOWN_LOCAL_PATH_RE.search(text):
