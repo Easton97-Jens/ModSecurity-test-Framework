@@ -30,6 +30,7 @@ FUNCTIONS = (
     ("void", "ngx_http_modsecurity_request_error_log_event"),
     ("ngx_int_t", "ngx_http_modsecurity_request_terminal_status"),
     ("ngx_int_t", "ngx_http_modsecurity_request_result"),
+    ("ngx_int_t", "ngx_http_modsecurity_access_result"),
     ("ngx_int_t", "ngx_http_modsecurity_initialize_request"),
 )
 PREAMBLE = r"""
@@ -44,6 +45,7 @@ PREAMBLE = r"""
 #include "msconnector/transaction_state.h"
 #include "msconnector/transaction_contract.h"
 #include "connectors/nginx/src/ngx_http_modsecurity_event_uri.h"
+#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE 431
 #define ngx_strlen strlen
 #define ngx_errno 5
 typedef unsigned char u_char;
@@ -52,7 +54,12 @@ typedef unsigned long ngx_uint_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { int error; void *log; } connection_t;
-typedef struct { connection_t *connection; int header_sent; } ngx_http_request_t;
+typedef struct ngx_http_request_s {
+    connection_t *connection; int header_sent, error_page; struct ngx_http_request_s *main;
+    ngx_uint_t http_version; ngx_str_t method_name, unparsed_uri;
+    struct { int headers; } headers_in;
+} ngx_http_request_t;
+typedef struct { ngx_uint_t satisfy; } ngx_http_core_loc_conf_t;
 typedef struct {
     int enable;
     ngx_uint_t phase4_mode;
@@ -65,14 +72,18 @@ typedef struct {
     ngx_int_t request_error_status, last_intervention_status;
     ngx_str_t event_transaction_id;
     size_t request_body_bytes_seen;
+    struct { size_t bytes_retained; } request_body_evidence;
     char last_intervention_rule_id[MSCONNECTOR_MAX_RULE_ID_LENGTH + 1U];
 } ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method, *uri, *content_type; }
     ngx_http_modsecurity_event_request_metadata_t;
 enum { NGX_OK = 0, NGX_ERROR = -1, NGX_AGAIN = -2, NGX_DONE = -4,
-    NGX_DECLINED = -5, NGX_INVALID_FILE = -1, NGX_LOG_WARN = 5,
+    NGX_DECLINED = -5, NGX_INVALID_FILE = -1, NGX_LOG_ERR = 4, NGX_LOG_WARN = 5,
+    NGX_HTTP_VERSION_10 = 1000, NGX_HTTP_VERSION_11 = 1001,
+    NGX_MODSECURITY_HEADER_METRICS_OK = 0, NGX_MODSECURITY_HEADER_METRICS_LIMIT = 1,
+    NGX_HTTP_SATISFY_ALL = 0, NGX_HTTP_SATISFY_ANY = 1, NGX_HTTP_SPECIAL_RESPONSE = 300,
     NGX_HTTP_BAD_REQUEST = 400, NGX_HTTP_FORBIDDEN = 403,
-    NGX_HTTP_REQUEST_ENTITY_TOO_LARGE = 413, NGX_HTTP_INTERNAL_SERVER_ERROR = 500,
+    NGX_HTTP_REQUEST_ENTITY_TOO_LARGE = 413, NGX_HTTP_REQUEST_URI_TOO_LARGE = 414, NGX_HTTP_INTERNAL_SERVER_ERROR = 500,
     NGX_HTTP_GATEWAY_TIME_OUT = 504 };
 static ngx_http_modsecurity_ctx_t context;
 static ngx_http_modsecurity_conf_t configuration;
@@ -87,13 +98,25 @@ static void ngx_log_error(int level, void *log, int error, const char *format, .
 }
 static ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_get_module_ctx(
     ngx_http_request_t *r) { (void)r; return present ? &context : NULL; }
-static ngx_http_modsecurity_ctx_t *ngx_http_get_module_ctx(
-    ngx_http_request_t *r, int module) {
-    (void)r; (void)module; return present ? &context : NULL;
-}
-static ngx_http_modsecurity_conf_t *ngx_http_get_module_loc_conf(
-    ngx_http_request_t *r, int module) { (void)r; (void)module; return &configuration; }
+static ngx_http_core_loc_conf_t core_configuration;
+static ngx_int_t finalized, location_result;
+static int header_metrics;
 static const int ngx_http_modsecurity_module = 0;
+static const int ngx_http_core_module = 1;
+static void *ngx_http_get_module_loc_conf(ngx_http_request_t *r, int module) {
+    (void)r; return module == ngx_http_core_module ?
+        (void *)&core_configuration : (void *)&configuration;
+}
+static void ngx_http_finalize_request(ngx_http_request_t *r, ngx_int_t result) {
+    (void)r; if (finalized != 0) { abort(); } finalized = result;
+}
+static int ngx_http_modsecurity_header_metrics_checked(const int *headers,
+    size_t *count, size_t *bytes) {
+    (void)headers; *count = 0U; *bytes = 0U; return header_metrics;
+}
+/* Location ownership is exercised by its own fixture. */
+static ngx_int_t ngx_http_modsecurity_prepare_location(ngx_http_request_t *r,
+    const ngx_http_modsecurity_conf_t *mcf) { (void)r; (void)mcf; return location_result; }
 static ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_create_ctx(ngx_http_request_t *r) {
     (void)r; ++initialization_calls;
     present = !allocation_failure; return present ? &context : NULL;
@@ -152,10 +175,21 @@ MAIN = r"""
 int main(int argc, char **argv) {
     connection_t connection = {0};
     ngx_open_file_t logfile = {3};
-    ngx_http_request_t request = {&connection, 0};
+    ngx_http_request_t request = {0};
     ngx_int_t first, retry;
     size_t content_size;
-    if (argc != 9) { return 2; }
+    if (argc != 10) { return 2; }
+    request.connection = &connection;
+    request.main = &request;
+    request.http_version = NGX_HTTP_VERSION_11;
+    request.method_name = (ngx_str_t){4, (u_char *)"POST"};
+    request.unparsed_uri = (ngx_str_t){5, (u_char *)"/case"};
+    if (strcmp(argv[9], "many-headers") == 0) {
+        header_metrics = NGX_MODSECURITY_HEADER_METRICS_LIMIT;
+    }
+    if (strcmp(argv[9], "no-target") == 0) { request.unparsed_uri.len = 0; }
+    if (strcmp(argv[9], "any") == 0) { core_configuration.satisfy = NGX_HTTP_SATISFY_ANY; }
+    if (strcmp(argv[9], "location") == 0) { location_result = NGX_ERROR; }
     header_case = strcmp(argv[1], "headers") == 0;
     allocation_failure = strcmp(argv[1], "allocation") == 0;
     present = !header_case && !allocation_failure;
@@ -200,13 +234,14 @@ int main(int argc, char **argv) {
     }
     first = ngx_http_modsecurity_access_handler(&request);
     if (strtol(argv[7], NULL, 10) == 2) { request.header_sent = 1; }
-    retry = ngx_http_modsecurity_access_handler(&request);
+    retry = core_configuration.satisfy == NGX_HTTP_SATISFY_ALL
+        ? ngx_http_modsecurity_access_handler(&request) : first;
     printf("{\"first\":%ld,\"retry\":%ld,\"writes\":%d,\"diagnostics\":%d,"
         "\"initializations\":%d,\"body_calls\":%d,\"attempted\":%d,\"cause\":%d,"
-        "\"connection_error\":%d,\"attempted_event\":%s}\n",
+        "\"connection_error\":%d,\"finalized\":%ld,\"error_page\":%d,\"attempted_event\":%s}\n",
         first, retry, writes, diagnostics, initialization_calls, body_calls,
         context.request_error_event_attempted, context.contract.error_class,
-        connection.error, attempted[0] != '\0' ? attempted : "null");
+        connection.error, finalized, request.error_page, attempted[0] != '\0' ? attempted : "null");
     return 0;
 }
 """
@@ -277,11 +312,11 @@ class NginxRequestErrorEventsTests(unittest.TestCase):
 
     def run_case(self, side: str = "body", cause: str = "engine", result: int = 500,
                  mode: int = 0, sink: str = "ok", rule: str = "none",
-                 header_sent: int = 0, last_status: int = 0,
+                 header_sent: int = 0, last_status: int = 0, location: str = "all",
                  *, binary: Path | None = None) -> dict:
         run = subprocess.run(
             [str(binary or self.binary), side, cause, str(result), str(mode),
-             sink, rule, str(header_sent), str(last_status)],
+             sink, rule, str(header_sent), str(last_status), location],
             capture_output=True, text=True, timeout=5, check=True)
         return json.loads(run.stdout)
 
@@ -293,6 +328,8 @@ class NginxRequestErrorEventsTests(unittest.TestCase):
                 self.assertEqual(evidence["writes"], 1)
                 self.assertEqual(evidence["initializations"], 1)
                 self.assertEqual(evidence["body_calls"], 0)
+                # A technical failure must not reach the upstream as error page.
+                self.assertEqual(evidence["error_page"], 1)
                 event = evidence["attempted_event"]
                 self.assertEqual(event["message_id"], "MSCONN_EVENT_INVALID_ENGINE_RESPONSE")
                 self.assertEqual(event["http_status"], 500)
@@ -362,10 +399,37 @@ class NginxRequestErrorEventsTests(unittest.TestCase):
                 self.assertEqual(evidence["first"], status)
                 self.assertEqual(evidence["cause"], 0)
                 self.assertEqual(evidence["attempted"], 0)
+                self.assertEqual(evidence["error_page"], 0)
                 self.assertEqual(evidence["attempted_event"]["message_id"],
                                  "MSCONN_EVENT_ENGINE_DECISION")
                 self.assertEqual(evidence["attempted_event"]["visible_http_status"], 0)
                 self.assertEqual(evidence["attempted_event"]["actual_action"], "")
+
+    def test_satisfy_any_cannot_admit_a_blocked_request(self) -> None:
+        for result, rule, last in ((403, "block", 403), (500, "none", 0)):
+            with self.subTest(result=result):
+                evidence = self.run_case(cause="none", result=result, rule=rule,
+                                         last_status=last, location="any")
+                self.assertEqual(evidence["first"], -4)
+                self.assertEqual(evidence["finalized"], result)
+        admitted = self.run_case(cause="none", result=-5, location="any")
+        self.assertEqual((admitted["first"], admitted["finalized"]), (-5, 0))
+
+    def test_excess_headers_and_a_missing_target_are_protocol_errors(self) -> None:
+        for location, status in (("many-headers", 431), ("no-target", 400)):
+            with self.subTest(location=location):
+                evidence = self.run_case(side="headers", cause="none", result=0,
+                                         location=location)
+                self.assertEqual((evidence["first"], evidence["retry"]), (status, status))
+                self.assertEqual(evidence["body_calls"], 0)
+                self.assertEqual(evidence["attempted_event"]["message_id"],
+                                 "MSCONN_EVENT_PROTOCOL_ERROR")
+                self.assertEqual(evidence["attempted_event"]["rule_id"], "")
+
+    def test_failed_location_setup_is_never_an_admission(self) -> None:
+        evidence = self.run_case(cause="none", result=-5, location="location")
+        self.assertEqual((evidence["first"], evidence["retry"]), (500, 500))
+        self.assertEqual(evidence["body_calls"], 0)
 
     def test_failed_redirect_host_result_cannot_borrow_the_rule_status(self) -> None:
         evidence = self.run_case(cause="none", rule="redirect", result=500, last_status=302)
@@ -374,10 +438,12 @@ class NginxRequestErrorEventsTests(unittest.TestCase):
         self.assertEqual(evidence["attempted_event"]["message_id"], "MSCONN_EVENT_CONNECTOR_ERROR")
 
     def test_nginx_control_values_do_not_use_native_append_semantics(self) -> None:
-        for result in (0, -2, -4, -5):
+        # A finished check hands over to the next access handler.
+        for result, visible in ((0, -5), (-2, -2), (-4, -4), (-5, -5)):
             with self.subTest(result=result):
                 evidence = self.run_case(cause="none", result=result)
-                self.assertEqual((evidence["first"], evidence["retry"]), (result, result))
+                self.assertEqual((evidence["first"], evidence["retry"]), (visible, visible))
+                self.assertEqual(evidence["finalized"], 0)
                 self.assertEqual(evidence["writes"], 0)
                 self.assertIsNone(evidence["attempted_event"])
                 self.assertEqual(evidence["cause"], 0)

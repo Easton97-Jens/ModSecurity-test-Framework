@@ -17,6 +17,7 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.nginx_source_fixtures import original_method_source
 
 ROOT = connector_root()
 ACCESS = source_path('connectors/nginx/src/ngx_http_modsecurity_access.c', root=ROOT)
@@ -34,6 +35,7 @@ typedef struct { void *log, *sockaddr, *local_sockaddr; ngx_str_t addr_text; } n
 typedef struct {
     ngx_connection_t *connection; ngx_pool_t *pool;
     ngx_str_t unparsed_uri, method_name, http_protocol; int http_version;
+    ngx_str_t request_line; const u_char *request_start; unsigned internal:1;
 } ngx_http_request_t;
 typedef struct { int error_class; } contract_t;
 typedef struct {
@@ -45,8 +47,16 @@ enum { NGX_OK=0, NGX_ERROR=-1, NGX_LOG_ERR=4, NGX_HTTP_INTERNAL_SERVER_ERROR=500
        NGX_SOCKADDR_STRLEN=128, MSCONNECTOR_PHASE_REQUEST_HEADERS=2,
        MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE=4 };
 static int phase_result, host_result, native_calls, dispatch_calls, failures;
-static int pool_active, restored, conversion_failed, address_failed;
+static int pool_active, restored, conversion_failed, address_failed, allocation_failed;
+static char engine_uri[32], engine_method[16];
+static void *path_copy;
 static ngx_http_modsecurity_ctx_t *observed;
+#define ngx_memcpy memcpy
+static void *ngx_pnalloc(ngx_pool_t *pool, size_t size) {
+    (void)pool;
+    if (allocation_failed || path_copy != NULL) { return NULL; }
+    path_copy=malloc(size); return path_copy;
+}
 static void dd(const char *format, ...) { (void)format; }
 static void ngx_log_error(int level, void *log, int number, const char *format, ...) {
     (void)level; (void)log; (void)number; (void)format;
@@ -56,7 +66,13 @@ static void msconnector_transaction_contract_fail(contract_t *contract, int caus
     if (contract->error_class == 0) { contract->error_class = cause; }
 }
 static char *ngx_str_to_char(ngx_str_t value, ngx_pool_t *pool) {
-    (void)pool; return conversion_failed ? (char *)-1 : (char *)value.data;
+    static char copies[4][64]; static unsigned used;
+    (void)pool;
+    if (conversion_failed) { return (char *)-1; }
+    if (value.len == 0U) { return NULL; }
+    if (used == 4U || value.len >= sizeof(copies[0])) { abort(); }
+    memcpy(copies[used], value.data, value.len);
+    return copies[used++];
 }
 static int ngx_inet_get_port(const void *address) { (void)address; return 80; }
 static int ngx_connection_local_sockaddr(ngx_connection_t *connection, ngx_str_t *out, int port) {
@@ -77,7 +93,9 @@ static int msc_process_connection(void *transaction, const char *client, int cli
     ++native_calls; return phase_result;
 }
 static int msc_process_uri(void *transaction, const char *uri, const char *method, const char *version) {
-    (void)transaction; (void)uri; (void)method; (void)version;
+    (void)transaction; (void)version;
+    snprintf(engine_uri, sizeof(engine_uri), "%s", uri);
+    snprintf(engine_method, sizeof(engine_method), "%s", method);
     if (pool_active != 1 || observed->native_event_phase_active != 1 ||
         observed->native_event_phase != MSCONNECTOR_PHASE_REQUEST_HEADERS) { abort(); }
     ++native_calls; return phase_result;
@@ -101,19 +119,32 @@ int main(int argc, char **argv) {
     host_result=(int)strtol(argv[3], NULL, 10);
     conversion_failed=strcmp(argv[4], "conversion") == 0;
     address_failed=strcmp(argv[4], "address") == 0;
+    allocation_failed=strcmp(argv[4], "allocation") == 0;
     context.contract.error_class=(int)strtol(argv[5], NULL, 10);
     connection.addr_text=(ngx_str_t){9U, (u_char *)"127.0.0.1"};
     request.connection=&connection; request.pool=&pool; request.http_version=NGX_HTTP_VERSION_11;
     request.unparsed_uri=(ngx_str_t){8U, (u_char *)"/fixture"};
     request.method_name=(ngx_str_t){3U, (u_char *)"GET"};
+    if (allocation_failed || strcmp(argv[4], "empty-path") == 0) {
+        request.unparsed_uri=(ngx_str_t){4U, (u_char *)"?q=1"};
+    }
+    if (strcmp(argv[4], "internal") == 0) {
+        /* The configured error page of a rejected POST is an internal GET. */
+        request.internal=1; request.request_line=(ngx_str_t){22U, (u_char *)"POST /fixture HTTP/1.1"};
+        request.http_protocol=(ngx_str_t){8U, (u_char *)"HTTP/1.1"};
+        request.request_start=request.request_line.data;
+    }
     observed=&context;
     result=strcmp(argv[1], "connection") == 0 ?
         ngx_http_modsecurity_process_connection(&request, &context) :
         ngx_http_modsecurity_process_request_uri(&request, &context);
     printf("{\"result\":%ld,\"native\":%d,\"dispatch\":%d,\"failures\":%d,"
-        "\"cause\":%d,\"triggered\":%d,\"restored\":%d,\"active\":%d}\n",
+        "\"cause\":%d,\"triggered\":%d,\"restored\":%d,\"active\":%d,"
+        "\"uri\":\"%s\",\"method\":\"%s\"}\n",
         result,native_calls,dispatch_calls,failures,context.contract.error_class,
-        context.intervention_triggered,restored,context.native_event_phase_active);
+        context.intervention_triggered,restored,context.native_event_phase_active,
+        engine_uri,engine_method);
+    free(path_copy);
     return 0;
 }
 '''
@@ -133,7 +164,8 @@ class NginxRequestPhaseCompletionTests(unittest.TestCase):
                    ("ngx_int_t", "ngx_http_modsecurity_process_connection"),
                    ("const char *", "ngx_http_modsecurity_request_http_version"),
                    ("ngx_int_t", "ngx_http_modsecurity_process_request_uri"))
-        selected="\n".join("static " + result + "\n" + function_definition(source, name)
+        selected=original_method_source(ROOT)
+        selected+="\n".join("static " + result + "\n" + function_definition(source, name)
                            for result,name in functions)
         fixture=directory / "phase.c"
         fixture.write_text(PREAMBLE+selected+MAIN, encoding="utf-8")
@@ -180,13 +212,20 @@ class NginxRequestPhaseCompletionTests(unittest.TestCase):
                     result=self.case(phase,host=host)
                     self.assertEqual((result["result"],result["dispatch"],result["triggered"]),(500,1,1))
 
+    def test_engine_gets_the_method_and_path_the_client_sent(self):
+        self.assertEqual(self.case("uri")["uri"],"/fixture")
+        self.assertEqual(self.case("uri")["method"],"GET")
+        self.assertEqual(self.case("uri",failure="internal")["method"],"POST")
+        self.assertEqual(self.case("uri",failure="empty-path")["uri"],"/?q=1")
+
     def test_existing_cause_survives_failed_native_result(self):
         result=self.case("uri",native=0,cause=7)
         self.assertEqual(result["cause"],7)
         self.assertEqual(result["dispatch"],0)
 
     def test_conversion_and_local_address_failures_never_enter_native_code(self):
-        cases=(("connection","conversion"),("uri","conversion"),("connection","address"))
+        cases=(("connection","conversion"),("uri","conversion"),("connection","address"),
+               ("uri","allocation"))
         for phase,failure in cases:
             with self.subTest(phase=phase,failure=failure):
                 result=self.case(phase,failure=failure)

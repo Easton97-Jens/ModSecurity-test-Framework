@@ -44,8 +44,10 @@ typedef struct ngx_http_request_s {
     unsigned buffered;
     connection_t *connection;
 } ngx_http_request_t;
-typedef struct { unsigned replacement_body_terminal_sent:1; }
-    ngx_http_modsecurity_ctx_t;
+typedef struct {
+    unsigned replacement_page_pending:1;
+    unsigned replacement_body_terminal_sent:1;
+} ngx_http_modsecurity_ctx_t;
 #define NGX_OK 0
 #define NGX_ERROR -1
 #define NGX_AGAIN -2
@@ -194,6 +196,19 @@ int main(int argc, char **argv) {
     } else if (strcmp(argv[1], "empty-null") == 0) {
         result = ngx_http_modsecurity_discard_replaced_response_body(&request, &ctx, NULL);
         if (result || filter_calls || empty_writer_errors) return 13;
+    } else if (strcmp(argv[1], "page-pending") == 0) {
+        /* The configured error page is still to come and owns the real EOS. */
+        request.main = &request;
+        ctx.replacement_page_pending = 1;
+        result = ngx_http_modsecurity_discard_replaced_response_body(&request, &ctx, &a);
+        if (result || filter_calls || links || allocation_count ||
+            memory.pos != memory.last || file.file_pos != file.file_last ||
+            ctx.replacement_body_terminal_sent) return 17;
+        ctx.replacement_page_pending = 0;
+        late.last_buf = 1; late.last_in_chain = 1;
+        result = ngx_http_modsecurity_discard_replaced_response_body(&request, &ctx, &c);
+        if (result || filter_calls != 1 || terminals != 1 ||
+            !ctx.replacement_body_terminal_sent) return 18;
     } else if (strcmp(argv[1], "allocation") == 0) {
         fail_allocation = 1;
         result = ngx_http_modsecurity_discard_replaced_response_body(&request, &ctx, &b);
@@ -257,6 +272,9 @@ class NginxReplacedBodyTests(unittest.TestCase):
 
     def test_replaced_response_null_callback_without_pending_output_is_noop(self):
         self.invoke("empty-null")
+
+    def test_old_body_does_not_end_the_response_before_its_error_page(self):
+        self.invoke("page-pending")
 
     def test_control_allocation_failure_is_still_a_delivery_failure(self):
         self.invoke("allocation")

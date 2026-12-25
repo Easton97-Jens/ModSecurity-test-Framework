@@ -81,8 +81,8 @@ typedef struct {
     void *modsec_transaction;
     int contract_initialized, intervention_triggered, phase4_processed;
     int phase4_headers_checked, phase4_strict_abort, phase4_intervention;
-    int phase4_terminal_error_started, phase4_terminal_error_emitting;
-    int response_committed, response_body_seen, response_body_truncated;
+    int phase4_terminal_error_started, phase4_terminal_error_emitting, phase4_precommit_active;
+    int response_committed, response_body_seen, response_body_truncated, response_body_encoded;
     int response_replaced;
     int native_response_body_limit_rejection, native_response_body_eos;
     enum msconnector_phase native_event_phase;
@@ -256,6 +256,12 @@ int main(int argc, char **argv) {
     if (strcmp(argv[6], "invalid-retained-no-log") == 0) {
         invalid_retained = 1; config.phase4_log_file = NULL;
     }
+    if (strncmp(argv[6], "encoded", 7U) == 0) { context.response_body_encoded = 1; }
+    if (strcmp(argv[6], "encoded-inspected") == 0) { context.response_body_append_calls = 1U; }
+    if (strcmp(argv[6], "held") == 0 || strcmp(argv[6], "streamed") == 0) {
+        context.response_body_seen = 1;
+        context.phase4_precommit_active = strcmp(argv[6], "held") == 0;
+    }
     if (strcmp(argv[6], "body-limit") == 0) {
         context.contract.error_class = MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
         result = ngx_http_modsecurity_phase4_fail_control(&request, &config,
@@ -403,6 +409,33 @@ class NginxLateErrorResultsTests(unittest.TestCase):
         self.assertEqual(result["error"], 0)
         self.assertEqual(result["actual"], "abort_connection")
         self.assertEqual(result["forwards"], 0)
+
+    def test_complete_held_response_is_denied_in_every_mode(self) -> None:
+        """Body bytes were seen, but nothing has reached the client yet.
+        Off records only the completed phase, not a decision of its own."""
+        for mode, writes, actual in zip(self.modes, (1, 2, 2), ("allow", "deny", "deny")):
+            with self.subTest(mode=mode):
+                result = self.invoke(mode, intervention=403, scenario="held")
+                self.assertEqual(result["result"], 403)
+                self.assertEqual((result["writes"], result["actual"]), (writes, actual))
+                self.assertEqual((result["abort"], result["error"]), (0, 0))
+                self.assertEqual((result["forwards"], result["core"]), (0, 0))
+
+    def test_started_response_follows_the_late_policy(self) -> None:
+        off, safe, strict = (self.invoke(mode, intervention=403, scenario="streamed")
+                             for mode in self.modes)
+        self.assertEqual((safe["result"], safe["actual"], safe["forwards"]), (0, "log_only", 1))
+        self.assertEqual((strict["result"], strict["actual"], strict["abort"]),
+                         (-1, "abort_connection", 1))
+        self.assertEqual(off["abort"], 0)
+
+    def test_encoded_response_claims_no_inspected_body(self) -> None:
+        for mode in self.modes:
+            with self.subTest(mode=mode):
+                result = self.invoke(mode, scenario="encoded")
+                self.assertEqual((result["result"], result["error"]), (0, 0))
+                self.assertEqual((result["completions"], result["writes"]), (1, 0))
+                self.assert_terminal(self.invoke(mode, scenario="encoded-inspected"), 0)
 
     def test_event_only_metadata_allocation_failure_is_diagnosed_without_host_error(self) -> None:
         common = source_path("connectors/nginx/src/ngx_http_modsecurity_common.h", root=ROOT)

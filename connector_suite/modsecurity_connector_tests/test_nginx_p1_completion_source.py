@@ -17,6 +17,7 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.nginx_source_fixtures import original_method_source
 
 ROOT = connector_root()
 PREAMBLE = r'''
@@ -40,7 +41,7 @@ typedef void ngx_pool_t;
 typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 typedef struct { int error; void *log; } connection_t;
-typedef struct { connection_t *connection; int header_sent, error_page; ngx_pool_t *pool; ngx_str_t method_name, unparsed_uri, uri; } ngx_http_request_t;
+typedef struct { connection_t *connection; int header_sent, error_page; ngx_pool_t *pool; ngx_str_t method_name, unparsed_uri, uri, http_protocol, request_line; const u_char *request_start; unsigned internal:1; struct { void *range, *if_range; } headers_in; } ngx_http_request_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef ngx_http_modsecurity_engine_call_budget ngx_http_modsecurity_engine_call_measurement;
 typedef struct { ngx_uint_t engine_call_budget_ms; ngx_open_file_t *phase4_log_file; } ngx_http_modsecurity_conf_t;
@@ -58,13 +59,14 @@ typedef struct {
 } ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method, *uri, *content_type; } ngx_http_modsecurity_event_request_metadata_t;
 typedef enum { MSCONNECTOR_NGINX_INTERVENTION_FAILURE, MSCONNECTOR_NGINX_INTERVENTION_BYPASS, MSCONNECTOR_NGINX_INTERVENTION_ACTIVE, MSCONNECTOR_NGINX_INTERVENTION_ALLOW } msconnector_nginx_intervention_disposition;
-enum { NGX_OK=0, NGX_ERROR=-1, NGX_AGAIN=-2, NGX_DONE=-4, NGX_DECLINED=-5, NGX_LOG_ERR=4, NGX_LOG_WARN=5, NGX_INVALID_FILE=-1, NGX_HTTP_GATEWAY_TIME_OUT=504, NGX_HTTP_INTERNAL_SERVER_ERROR=500, NGX_HTTP_FORBIDDEN=403, NGX_HTTP_BAD_REQUEST=400, NGX_HTTP_REQUEST_ENTITY_TOO_LARGE=413 };
+enum { NGX_OK=0, NGX_ERROR=-1, NGX_AGAIN=-2, NGX_DONE=-4, NGX_DECLINED=-5, NGX_LOG_ERR=4, NGX_LOG_WARN=5, NGX_LOG_INFO=7, NGX_HTTP_REQUEST_URI_TOO_LARGE=414, NGX_INVALID_FILE=-1, NGX_HTTP_GATEWAY_TIME_OUT=504, NGX_HTTP_INTERNAL_SERVER_ERROR=500, NGX_HTTP_FORBIDDEN=403, NGX_HTTP_BAD_REQUEST=400, NGX_HTTP_REQUEST_ENTITY_TOO_LARGE=413 };
 #define NGX_CONF_UNSET_UINT ((ngx_uint_t)-1)
 #define dd(...) ((void)0)
 #define ngx_strlen strlen
 #define ngx_errno 0
 static int ngx_http_modsecurity_module, clock_calls, clock_failure, native_return, native_calls, intervention_return, intervention_calls, writes, sink_failure, callback_failure;
 static uint64_t end_ns;
+static ngx_http_request_t *active_request;
 static ngx_http_modsecurity_ctx_t context;
 static ngx_http_modsecurity_conf_t config;
 static char jsonl[16384];
@@ -92,6 +94,7 @@ static void ngx_http_modsecurity_pcre_malloc_done(ngx_pool_t *pool) { (void)pool
 static int msc_process_request_headers(void *tx) {
     if (tx != &context || !context.native_event_phase_active || context.native_event_phase != MSCONNECTOR_PHASE_REQUEST_HEADERS || context.contract.active_phase != MSCONNECTOR_PHASE_REQUEST_HEADERS || context.contract.cleanup_started) abort();
     ++native_calls;
+    if (active_request->headers_in.range == NULL || active_request->headers_in.if_range == NULL) abort();
     if (callback_failure) (void)msconnector_transaction_contract_fail(&context.contract,MSCONNECTOR_TRANSACTION_ERROR_PROTOCOL,0U);
     return native_return;
 }
@@ -117,8 +120,11 @@ int main(int argc, char **argv) {
     config.engine_call_budget_ms=strtoul(argv[4],NULL,10); end_ns=strtoull(argv[5],NULL,10); prestate=atoi(argv[6]); sink_failure=atoi(argv[7]);
     callback_failure=prestate == 4;
     config.phase4_log_file=sink_failure == 2 ? NULL : &file;
+    /* P1 sees the range; later filters must not select a fragment. */
+    request.headers_in.range=&request; request.headers_in.if_range=&request; active_request=&request;
     request.connection=&connection;
     request.method_name=(ngx_str_t){3,(u_char *)"GET"}; request.unparsed_uri=(ngx_str_t){18,(u_char *)"/p1-source-control"}; request.uri=request.unparsed_uri;
+    if (prestate == 5) request.unparsed_uri.len=MSCONNECTOR_TRANSACTION_CONTRACT_URI_SIZE;
     context.event_transaction_id=(ngx_str_t){9,(u_char *)"actual-tx"}; context.modsec_transaction=&context;
     if (msconnector_transaction_contract_init(&context.contract,msconnector_profile_registry_find("nginx"),"actual-tx","nginx","p1-control",MSCONNECTOR_TRANSACTION_MODE_SAFE,100U) != 0) return 3;
     context.contract_initialized=1;
@@ -129,6 +135,8 @@ int main(int argc, char **argv) {
     }
     first=ngx_http_modsecurity_process_request_headers(&request,&context,&config);
     first=ngx_http_modsecurity_request_result(&request,&config,MSCONNECTOR_PHASE_REQUEST_HEADERS,first);
+    if (native_calls && (request.headers_in.range != NULL || request.headers_in.if_range != NULL)) return 6;
+    request.headers_in.range=&request; request.headers_in.if_range=&request;
     retry=ngx_http_modsecurity_process_request_headers(&request,&context,&config);
     retry=ngx_http_modsecurity_request_result(&request,&config,MSCONNECTOR_PHASE_REQUEST_HEADERS,retry);
     printf("{\"return\":%ld,\"retry\":%ld,\"native_calls\":%d,\"intervention_calls\":%d,\"clock_calls\":%d,\"writes\":%d,\"phase_mask\":%u,\"error_class\":\"%s\"}\n",first,retry,native_calls,intervention_calls,clock_calls,writes,(unsigned)context.contract.completed_phase_mask,msconnector_transaction_error_class_name(context.contract.error_class));
@@ -191,7 +199,7 @@ class P1CompletionSourceTests(unittest.TestCase):
             if re.match(r"#define NGX_HTTP_MODSECURITY_REQUEST_HEADER_FIELDS_TOO_LARGE\s", line)
         )
         fixture = directory / "p1.c"
-        fixture.write_text(PREAMBLE + macros + PROVENANCE_SEAM + include + functions + MAIN)
+        fixture.write_text(PREAMBLE + original_method_source(ROOT) + macros + PROVENANCE_SEAM + include + functions + MAIN)
         cls.binary = directory / "p1"
         command = compiler + ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread", "-I", str(native), "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), str(fixture)]
         command += [str(source_path('common/src', root=ROOT) / name) for name in ("transaction_state.c", "decision_action.c", "intervention.c", "block_statuses.c", "http_status.c", "late_intervention.c", "event.c", "event_jsonl.c", "json_escape.c", "status.c")]
@@ -228,6 +236,12 @@ class P1CompletionSourceTests(unittest.TestCase):
                 self.assertNotEqual(state["return"], 0)
                 self.assertEqual(state["native_calls"], 0 if parameters.get("clock_failure") == 1 or parameters.get("prestate") in (1, 2, 3) else 1)
                 self.assertEqual(state["intervention_calls"], 0)
+
+    def test_target_beyond_the_metadata_limit_is_a_client_error(self):
+        state, events = self.observe(prestate=5)
+        self.assertEqual((state["return"], state["retry"], state["native_calls"]), (414, 414, 0))
+        self.assertEqual([event["event"] for event in events], ["protocol_error"])
+        self.assertEqual(events[0]["rule_id"], "")
 
     def test_denied_or_invalid_intervention_is_not_completion(self):
         for intervention in (403, -1):

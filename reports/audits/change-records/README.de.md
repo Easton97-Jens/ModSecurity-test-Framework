@@ -16,6 +16,8 @@ beschrieben.
 
 ## Aktuelle Records
 
+- [Aktuelle Testprogramme für NGINX und die Runtime (2026-12-25)](20261225-03-current-nginx-fixtures.de.md)
+- [Optionaler Response-Companion in den Connector-Tests (2026-12-25)](20261225-02-optional-response-companion.de.md)
 - [Gemeinsames Zurückhalten in Phase 4 in den Connector-Prüfungen (2026-12-25)](20261225-01-common-phase4-hold.de.md)
 - [Sonar-Befunde in nativen Testhilfen (2026-12-24)](20261224-02-native-fixture-findings.de.md)
 - [Eingestellte Connector-Wege entfernen und alte Berichte archivieren (2026-12-24)](20261224-01-remove-retired-paths.de.md)

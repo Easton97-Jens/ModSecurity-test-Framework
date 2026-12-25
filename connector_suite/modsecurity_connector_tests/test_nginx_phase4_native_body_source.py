@@ -35,9 +35,10 @@ typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef struct { int error; void *log; } connection_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
-typedef struct {
+typedef struct request_s {
     int header_sent, err_status; void *pool; connection_t *connection;
-    struct { int status; ngx_str_t content_type; } headers_out;
+    struct { int status; ngx_str_t content_type; long content_length_n; } headers_out;
+    struct request_s *main; void *upstream;
 } ngx_http_request_t;
 typedef struct { ngx_open_file_t *phase4_log_file; unsigned long phase4_mode; } ngx_http_modsecurity_conf_t;
 typedef struct { int unused; } Transaction;
@@ -48,8 +49,10 @@ typedef struct {
     int native_response_body_eos, response_committed, phase4_intervention;
     enum msconnector_phase native_event_phase;
     int native_event_phase_active;
-    int response_body_seen, response_body_truncated;
-    size_t response_body_bytes_seen, response_body_bytes_inspected, response_body_append_calls;
+    int native_response_body_append_active;
+    int response_body_seen, response_body_truncated, response_body_encoded;
+    int phase4_precommit_active, response_headers_pending;
+    uint64_t response_body_bytes_seen, response_body_bytes_inspected, response_body_append_calls;
     ngx_str_t event_transaction_id;
     int last_intervention_status;
     Transaction *modsec_transaction; ngx_http_request_t *r;
@@ -66,6 +69,7 @@ typedef struct { const char *method, *uri; } ngx_http_modsecurity_event_request_
 #define NGX_HTTP_INTERNAL_SERVER_ERROR 500
 #define NGX_HTTP_GATEWAY_TIME_OUT 504
 #define NGX_LOG_ERR 3
+#define NGX_LOG_WARN 4
 #define ngx_http_modsecurity_module 0
 #define ngx_memcpy memcpy
 #define ngx_strlen strlen
@@ -117,9 +121,10 @@ static int ngx_http_modsecurity_engine_call_finish(ngx_http_request_t *r, enum m
     return NGX_OK;
 }
 static int ngx_http_modsecurity_phase4_send_terminal_error(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx, int status) { (void)r; (void)ctx; terminal_status = status; return status; }
-static int ngx_http_modsecurity_phase4_event_write_result(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx, int result) {
-    if (result != NGX_OK) { ctx->contract.error_class = MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR; ctx->phase4_processed = 1; ctx->intervention_triggered = 1; if (r->header_sent) r->connection->error = 1; }
-    return result;
+static int release_calls, release_result, prefix_calls;
+static ngx_int_t ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx) {
+    if (!ctx->response_headers_pending || forward_calls) abort();
+    ctx->response_headers_pending = 0; r->header_sent = 1; ++release_calls; return release_result;
 }
 static ngx_http_modsecurity_event_request_metadata_t ngx_http_modsecurity_event_request_metadata(ngx_http_request_t *r) { (void)r; return (ngx_http_modsecurity_event_request_metadata_t){"GET", "/unit-native"}; }
 static int ngx_http_modsecurity_phase4_original_status(ngx_http_request_t *r) { return r->headers_out.status; }
@@ -137,7 +142,7 @@ static int ngx_http_modsecurity_append_response_chain_buffer(ngx_http_request_t 
     (void)r; (void)mcf; return ngx_http_modsecurity_append_response_body_chunk(ctx, chain->buf->data, chain->buf->bytes);
 }
 static int ngx_http_modsecurity_forward_response_body_prefix(ngx_http_request_t *r, ngx_chain_t *start, ngx_chain_t *previous, ngx_chain_t *chain, ngx_chain_t **in) {
-    (void)r; (void)start; (void)previous; (void)chain; (void)in; return NGX_OK;
+    (void)r; (void)start; (void)previous; (void)chain; (void)in; ++prefix_calls; return NGX_OK;
 }
 static int ngx_http_modsecurity_finalize_terminal_response_body(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf, ngx_chain_t *in, ngx_uint_t *forwarded, ngx_uint_t *processed) {
     *processed = 1; return ngx_http_modsecurity_process_final_response_body(r, ctx, mcf, in, forwarded);
@@ -152,7 +157,7 @@ int main(int argc, char **argv) {
     ngx_uint_t forwarded = 0;
     u_char data[65] = {0}; int result;
     if (argc != 2) return 2;
-    request.connection = &connection; request.headers_out.status = 200;
+    request.connection = &connection; request.headers_out.status = 200; request.main = &request;
     request.headers_out.content_type = (ngx_str_t){10, (u_char *)"text/plain"};
     ctx.r = &request; ctx.modsec_transaction = &tx; ctx.contract_initialized = 1;
     ctx.contract.active_phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
@@ -185,6 +190,17 @@ int main(int argc, char **argv) {
         request.header_sent = strcmp(argv[1], "reject") == 0;
         buffer.data = data; buffer.bytes = 65; buffer.last_buf = 1; chain.buf = &buffer;
         result = ngx_http_modsecurity_process_response_body_chain(&request, &chain, &ctx);
+    } else if (strncmp(argv[1], "chain", 5) == 0) {
+        /* chain-<what>: one buffer without an end mark, unless stated. */
+        buffer.data = data; buffer.bytes = 16; chain.buf = &buffer;
+        ctx.response_body_bytes_seen = 16; native_retained = 16;
+        request.headers_out.content_length_n = 16;
+        if (strcmp(argv[1], "chain-length") == 0) request.upstream = &request;
+        if (strcmp(argv[1], "chain-longer") == 0) { request.upstream = &request; request.headers_out.content_length_n = 17; }
+        if (strcmp(argv[1], "chain-encoded") == 0) { request.upstream = &request; ctx.response_body_encoded = 1; }
+        if (strcmp(argv[1], "chain-held") == 0) { buffer.last_buf = 1; ctx.phase4_precommit_active = 1; ctx.response_headers_pending = 1; }
+        if (strcmp(argv[1], "chain-release-fail") == 0) { ctx.response_headers_pending = 1; release_result = NGX_ERROR; }
+        result = ngx_http_modsecurity_process_response_body_chain(&request, &chain, &ctx);
     } else if (strcmp(argv[1], "invalid") == 0) {
         ctx.response_body_bytes_seen = 65; append_return = 2;
         result = ngx_http_modsecurity_append_response_body_chunk(&ctx, data, 65);
@@ -192,7 +208,7 @@ int main(int argc, char **argv) {
         ctx.response_body_bytes_seen = 65; native_retained = 66;
         result = ngx_http_modsecurity_append_response_body_chunk(&ctx, data, 65);
     } else if (strcmp(argv[1], "append-count-overflow") == 0) {
-        ctx.response_body_bytes_seen = 65; ctx.response_body_append_calls = SIZE_MAX;
+        ctx.response_body_bytes_seen = 65; ctx.response_body_append_calls = UINT64_MAX;
         result = ngx_http_modsecurity_append_response_body_chunk(&ctx, data, 65);
     } else {
         if (strcmp(argv[1], "timeout") == 0) timeout_failure = 1;
@@ -205,9 +221,9 @@ int main(int argc, char **argv) {
         result = ngx_http_modsecurity_process_final_response_body(&request, &ctx, &conf, &chain, &forwarded);
     }
     if (ctx.native_event_phase_active) return 7;
-    printf("%ld %d %d %d %d %d %d %zu %d %d %d\n", (long)result, append_calls, process_calls, collect_calls,
+    printf("%ld %d %d %d %d %d %d %" PRIu64 " %d %d %d %d %d\n", (long)result, append_calls, process_calls, collect_calls,
            forward_calls, terminal_status, ctx.native_response_body_eos,
-           ctx.response_body_bytes_inspected, pool_balance, connection.error, writes);
+           ctx.response_body_bytes_inspected, pool_balance, connection.error, writes, release_calls, prefix_calls);
     fputs(lines, stdout); return 0;
 }
 '''
@@ -226,8 +242,10 @@ class NativeBodySourceTests(unittest.TestCase):
                  "ngx_http_modsecurity_phase4_log_native_append", "ngx_http_modsecurity_phase4_log_native_completion",
                  "ngx_http_modsecurity_append_response_body_chunk", "ngx_http_modsecurity_phase4_log_failure",
                  "ngx_http_modsecurity_phase4_fail_control", "ngx_http_modsecurity_process_final_response_body",
-                 "ngx_http_modsecurity_process_response_body_chain")
-        functions = "\n".join(("static void\n" if name.endswith("copy_content_type") else "static ngx_int_t\n") + function_definition(source, name) for name in names)
+                 "ngx_http_modsecurity_response_length_reached", "ngx_http_modsecurity_process_response_body_chain")
+        result_types = {"ngx_http_modsecurity_phase4_copy_content_type": "void",
+                        "ngx_http_modsecurity_response_length_reached": "ngx_uint_t"}
+        functions = "\n".join("static " + result_types.get(name, "ngx_int_t") + "\n" + function_definition(source, name) for name in names)
         fixture = Path(temp.name) / "source.c"
         fixture.write_text(PREAMBLE + functions + MAIN)
         cls.binaries = []
@@ -282,12 +300,42 @@ class NativeBodySourceTests(unittest.TestCase):
 
     def test_failure_controls_never_claim_completion(self):
         for binary in self.binaries:
-            for scenario in ("invalid", "retained-invalid", "append-count-overflow", "complete-fail", "process-fail", "begin-fail", "write-fail"):
+            for scenario in ("invalid", "retained-invalid", "complete-fail", "process-fail", "begin-fail"):
                 with self.subTest(scenario=scenario, sanity=binary.name):
                     values, events = self.observe(binary, scenario)
                     self.assertNotEqual(values[0], 0)
                     self.assertEqual(values[4], 0)
                     self.assertFalse(any(event["event"] == "phase4_completion" for event in events))
+
+    def test_append_counter_saturates_instead_of_wrapping(self):
+        for binary in self.binaries:
+            values, events = self.observe(binary, "append-count-overflow")
+            self.assertEqual(values[:2], [0, 1])
+            self.assertIn("append_index=18446744073709551615;", events[0]["reason"])
+
+    def test_unwritable_optional_event_does_not_stop_the_response(self):
+        for binary in self.binaries:
+            values, events = self.observe(binary, "write-fail")
+            self.assertEqual(values[:4], [0, 0, 1, 1])
+            self.assertEqual((values[9], events), (0, []))
+
+    def test_known_backend_length_ends_the_response_without_an_end_mark(self):
+        for binary in self.binaries:
+            values, events = self.observe(binary, "chain-length")
+            self.assertEqual(values[:5], [0, 1, 1, 2, 1])
+            self.assertEqual(events[-1]["event"], "phase4_completion")
+            for scenario in ("chain-static", "chain-longer", "chain-encoded"):
+                with self.subTest(scenario=scenario):
+                    values, _ = self.observe(binary, scenario)
+                    self.assertEqual(values[:5], [0, 1, 0, 1, 1])
+
+    def test_held_response_is_decided_before_anything_is_sent(self):
+        for binary in self.binaries:
+            values, _ = self.observe(binary, "chain-held")
+            self.assertEqual(values[:5], [0, 1, 1, 2, 1])
+            self.assertEqual(values[11:], [1, 0], "headers released once, no early prefix")
+            values, _ = self.observe(binary, "chain-release-fail")
+            self.assertEqual((values[0], values[4], values[11]), (-1, 0, 1))
 
     def test_empty_response_completion_does_not_invent_append_calls(self):
         for binary in self.binaries:

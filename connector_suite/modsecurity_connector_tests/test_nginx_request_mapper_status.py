@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from modsecurity_connector_tests.c_source_contract import function_definition
+from modsecurity_connector_tests.nginx_source_fixtures import original_method_source
 
 ROOT = connector_root()
 MAPPER = source_path('connectors/nginx/src/ngx_http_modsecurity_mapper.c', root=ROOT)
@@ -34,7 +35,8 @@ typedef struct { ngx_str_t addr_text; void *sockaddr, *local_sockaddr, *log; } n
 typedef struct { ngx_pool_t *pool; struct { ngx_list_t headers; ngx_table_elt_t *host; } headers_in;
                  ngx_str_t method_name, unparsed_uri, http_protocol;
                  ngx_connection_t *connection; unsigned http_version;
-                 u_char *host_start, *host_end; } ngx_http_request_t;
+                 u_char *host_start, *host_end;
+                 ngx_str_t request_line; u_char *request_start; unsigned internal:1; } ngx_http_request_t;
 enum { NGX_OK=0, NGX_LOG_ERR=4, NGX_HTTP_BAD_REQUEST=400, NGX_HTTP_INTERNAL_SERVER_ERROR=500,
        NGX_HTTP_VERSION_9=9, NGX_HTTP_VERSION_10=10, NGX_HTTP_VERSION_11=11, NGX_SOCKADDR_STRLEN=64 };
 #define ngx_memcpy memcpy
@@ -48,6 +50,7 @@ enum { NGX_OK=0, NGX_LOG_ERR=4, NGX_HTTP_BAD_REQUEST=400, NGX_HTTP_INTERNAL_SERV
 #endif
 #define NGX_HTTP_VERSION_30 3000
 static int fault_mode, allocation_fail, allocations;
+static char mapped_method[16];
 static size_t selected_header_limit = 1024;
 static void *allocated[32];
 static void *ngx_pnalloc(ngx_pool_t *pool, size_t size) {
@@ -70,6 +73,7 @@ void actual_contract_init(msconnector_request_mapper_contract *);
 int msconnector_request_mapper_validate_output(const msconnector_request_mapper_contract *contract,
         const msconnector_request *request, char *error, size_t size) {
     msconnector_request injected=*request;
+    if (request->method != NULL) snprintf(mapped_method,sizeof(mapped_method),"%s",request->method);
     if (fault_mode==1) { injected.body.size=1; injected.body.data=NULL; }
     if (fault_mode==2) { injected.header_count=1; injected.headers=NULL; }
     return actual_mapper_validate(contract,&injected,error,size);
@@ -80,7 +84,7 @@ void msconnector_request_mapper_contract_init(msconnector_request_mapper_contrac
 '''
 MAIN = r'''
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
+    if (argc != 6) return 2;
     fault_mode=atoi(argv[1]); allocation_fail=atoi(argv[2]);
     unsigned header_count=(unsigned)atoi(argv[3]); selected_header_limit=(size_t)atoi(argv[4]);
     ngx_table_elt_t *headers=calloc(header_count ? header_count : 1,sizeof(*headers));
@@ -91,9 +95,14 @@ int main(int argc, char **argv) {
     }
     ngx_pool_t pool={0}; ngx_connection_t connection={{9,(u_char *)"127.0.0.1"},NULL,NULL,NULL};
     ngx_http_request_t request={&pool,{{{headers,header_count,NULL}},NULL},
-        {4,(u_char *)"POST"},{1,(u_char *)"/"},{8,(u_char *)"HTTP/1.1"},&connection,11,NULL,NULL};
+        {4,(u_char *)"POST"},{1,(u_char *)"/"},{8,(u_char *)"HTTP/1.1"},&connection,11,NULL,NULL,
+        {15,(u_char *)"POST / HTTP/1.1"},NULL,0};
+    if (strcmp(argv[5],"internal") == 0) {
+        /* An error page or index redirect rewrites the method of NGINX. */
+        request.internal=1; request.method_name=(ngx_str_t){3,(u_char *)"GET"};
+    }
     int result=ngx_http_modsecurity_validate_common_request_mapper(&request);
-    printf("{\"result\":%d,\"allocations\":%d}\n",result,allocations);
+    printf("{\"result\":%d,\"allocations\":%d,\"method\":\"%s\"}\n",result,allocations,mapped_method);
     for (int i=0;i<allocations && i<32;++i) free(allocated[i]);
     free(headers); return 0;
 }
@@ -126,6 +135,7 @@ class NginxRequestMapperStatusTests(unittest.TestCase):
         # Extract the real iterator before its HTTP/3 authority caller; retain
         # the caller's conditional branches rather than substituting a stub.
         fragments = [
+            original_method_source(ROOT),
             "static ngx_inline ngx_table_elt_t *\n" + function_definition(
                 common, "ngx_http_modsecurity_next_header"),
             "static ngx_inline ngx_str_t\n" + function_definition(
@@ -149,13 +159,17 @@ class NginxRequestMapperStatusTests(unittest.TestCase):
         if compiled.returncode:
             raise AssertionError(compiled.stderr[-6000:])
 
-    def probe(self, fault=0, allocation=0, headers=1, limit=1024):
-        result = subprocess.run([str(self.binary), *map(str, (fault, allocation, headers, limit))],
+    def probe(self, fault=0, allocation=0, headers=1, limit=1024, route="direct"):
+        result = subprocess.run([str(self.binary), *map(str, (fault, allocation, headers, limit)), route],
                                 check=True, capture_output=True, text=True, timeout=5)
         return json.loads(result.stdout)
 
     def test_valid_mapping_is_accepted(self):
         self.assertEqual(self.probe()["result"], 0)
+
+    def test_internal_redirect_keeps_the_method_of_the_client(self):
+        self.assertEqual(self.probe()["method"], "POST")
+        self.assertEqual(self.probe(route="internal")["method"], "POST")
 
     def test_internal_missing_body_and_header_pointers_are_server_errors(self):
         for fault in (1, 2):
@@ -171,8 +185,11 @@ class NginxRequestMapperStatusTests(unittest.TestCase):
         self.assertEqual(self.probe(headers=1025)["result"], 400)
         self.assertEqual(self.probe(headers=1024)["result"], 0)
 
-    def test_zero_header_limit_preserves_existing_contract(self):
-        self.assertEqual(self.probe(headers=1025, limit=0)["result"], 0)
+    def test_zero_header_limit_admits_no_header_as_in_common(self):
+        self.assertEqual(self.probe(headers=0, limit=0)["result"], 0)
+        for headers in (1, 1025):
+            with self.subTest(headers=headers):
+                self.assertIn(self.probe(headers=headers, limit=0)["result"], (400, 500))
 
 
 

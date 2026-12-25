@@ -27,6 +27,7 @@ PREAMBLE = r'''
 #include <inttypes.h>
 #include <sys/types.h>
 #include "msconnector/event_jsonl.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/transaction_contract.h"
 #include "msconnector/transaction_state.h"
 #include "connectors/profile_registry.h"
@@ -41,23 +42,26 @@ typedef ngx_pool_t *ngx_http_modsecurity_pcre_pool_snapshot_t;
 typedef struct { size_t len; u_char *data; } ngx_str_t;
 typedef struct { int error; void *log; } connection_t;
 typedef struct { unsigned status; ngx_str_t content_type, status_line; void *location; long content_length_n; } headers_t;
-typedef struct { connection_t *connection; int header_sent, err_status, error_page, filter_need_in_memory, header_only; headers_t headers_out; ngx_pool_t *pool; } ngx_http_request_t;
+typedef struct ngx_http_request_s { connection_t *connection; int header_sent, err_status, error_page, filter_need_in_memory, header_only; headers_t headers_out; ngx_pool_t *pool; struct ngx_http_request_s *main; ngx_uint_t method; int accept_ranges_cleared; } ngx_http_request_t;
 typedef struct { int fd; } ngx_open_file_t;
 typedef ngx_http_modsecurity_engine_call_budget ngx_http_modsecurity_engine_call_measurement;
-typedef struct { ngx_uint_t engine_call_budget_ms; ngx_open_file_t *phase4_log_file; int phase4_mode; } ngx_http_modsecurity_conf_t;
+typedef struct { ngx_uint_t engine_call_budget_ms; ngx_open_file_t *phase4_log_file; int phase4_mode, phase4_streaming_only; } ngx_http_modsecurity_conf_t;
 typedef struct {
     msconnector_transaction_contract contract;
     int contract_initialized, native_response_body_eos, native_event_phase_active;
     enum msconnector_phase native_event_phase;
     int response_headers_processing_failed, intervention_triggered, common_response_validated, processed, response_headers_seen;
     int intervention_redirect_location_installed, response_replaced, last_intervention_status;
+    int response_headers_pending, response_body_encoded, response_headers_forwarded, no_response_body;
+    struct { const ngx_http_modsecurity_conf_t *conf; const char *cleanup_method, *cleanup_uri; } lifetime;
     char last_intervention_rule_id[64];
     ngx_str_t event_transaction_id;
     void *modsec_transaction;
 } ngx_http_modsecurity_ctx_t;
 typedef struct { const char *method, *uri, *content_type; } ngx_http_modsecurity_event_request_metadata_t;
 typedef enum { MSCONNECTOR_NGINX_INTERVENTION_FAILURE, MSCONNECTOR_NGINX_INTERVENTION_BYPASS, MSCONNECTOR_NGINX_INTERVENTION_ACTIVE, MSCONNECTOR_NGINX_INTERVENTION_ALLOW } msconnector_nginx_intervention_disposition;
-enum { NGX_OK=0, NGX_ERROR=-1, NGX_LOG_ERR=4, NGX_LOG_WARN=5, NGX_INVALID_FILE=-1, NGX_HTTP_GATEWAY_TIME_OUT=504, NGX_HTTP_INTERNAL_SERVER_ERROR=500, NGX_HTTP_FORBIDDEN=403 };
+enum { NGX_OK=0, NGX_ERROR=-1, NGX_LOG_ERR=4, NGX_LOG_WARN=5, NGX_INVALID_FILE=-1, NGX_HTTP_GATEWAY_TIME_OUT=504, NGX_HTTP_INTERNAL_SERVER_ERROR=500, NGX_HTTP_FORBIDDEN=403,
+    NGX_HTTP_SWITCHING_PROTOCOLS=101, NGX_HTTP_OK=200, NGX_HTTP_NO_CONTENT=204, NGX_HTTP_NOT_MODIFIED=304, NGX_HTTP_GET=2, NGX_HTTP_HEAD=4 };
 #define NGX_CONF_UNSET_UINT ((ngx_uint_t)-1)
 #define NGX_HTTP_MODSECURITY_RESPONSE_MAPPER_DIAGNOSTIC_HEADER 0
 #define dd(...) ((void)0)
@@ -101,22 +105,32 @@ static int msc_process_response_headers(void *tx, unsigned status, const char *v
     ++native_calls; return native_return;
 }
 static int ngx_http_modsecurity_process_intervention(void *tx, ngx_http_request_t *r, int early) { (void)r; (void)early; if (tx != &context) abort(); ++intervention_calls; return 0; }
-static ngx_int_t ngx_http_next_header_filter(ngx_http_request_t *r) { (void)r; ++downstream_calls; return NGX_OK; }
-static ngx_int_t ngx_http_filter_finalize_request(ngx_http_request_t *r, int *module, int status) { (void)r; (void)module; (void)status; abort(); }
+static ngx_int_t ngx_http_next_header_filter(ngx_http_request_t *r) { ++downstream_calls; r->header_sent=1; return NGX_OK; }
+static void ngx_http_clear_accept_ranges(ngx_http_request_t *r) { r->accept_ranges_cleared=1; }
+static void ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r, const ngx_http_modsecurity_ctx_t *ctx) { (void)ctx; r->filter_need_in_memory=1; }
+static int ngx_http_modsecurity_response_streams(ngx_http_request_t *r) { (void)r; return 0; }
+/* No case has a rule decision, a subrequest, or a connector-owned redirect. */
+static ngx_int_t ngx_http_modsecurity_forward_subrequest_headers(ngx_http_request_t *r) { (void)r; abort(); }
+static ngx_int_t ngx_http_modsecurity_finalize_response_block(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status) { (void)r; (void)ctx; (void)status; abort(); }
+static ngx_int_t ngx_http_modsecurity_send_redirect(ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status) { (void)r; (void)ctx; (void)status; abort(); }
 '''
 
 MAIN = r'''
 int main(int argc, char **argv) {
     connection_t connection={0};
+    static ngx_pool_t *pool=&context;
     ngx_http_request_t request={0};
     ngx_open_file_t file={7};
     int first, retry;
-    if (argc != 5) return 2;
+    if (argc != 6) return 2;
     native_return=atoi(argv[1]); clock_failure=atoi(argv[2]);
     config.engine_call_budget_ms=strtoul(argv[3],NULL,10);
     end_ns=strtoull(argv[4],NULL,10);
     config.phase4_log_file=&file;
     request.connection=&connection; request.headers_out.status=200;
+    request.main=&request; request.method=NGX_HTTP_GET; request.pool=pool;
+    request.headers_out.content_length_n=strtol(argv[5],NULL,10);
+    context.lifetime.conf=&config;
     context.event_transaction_id=(ngx_str_t){9,(u_char *)"actual-tx"};
     context.modsec_transaction=&context;
     if (msconnector_transaction_contract_init(&context.contract,
@@ -129,8 +143,8 @@ int main(int argc, char **argv) {
     }
     first=ngx_http_modsecurity_header_filter(&request);
     retry=first == NGX_ERROR ? ngx_http_modsecurity_header_filter(&request) : 99;
-    printf("{\"return\":%d,\"retry\":%d,\"native_calls\":%d,\"downstream_calls\":%d,\"intervention_calls\":%d,\"clock_calls\":%d,\"writes\":%d,\"failed\":%d,\"headers_seen\":%d,\"phase_mask\":%u,\"last_phase\":\"%s\",\"error_class\":\"%s\"}\n",
-        first,retry,native_calls,downstream_calls,intervention_calls,clock_calls,writes,
+    printf("{\"return\":%d,\"retry\":%d,\"native_calls\":%d,\"downstream_calls\":%d,\"intervention_calls\":%d,\"clock_calls\":%d,\"writes\":%d,\"held\":%d,\"failed\":%d,\"headers_seen\":%d,\"phase_mask\":%u,\"last_phase\":\"%s\",\"error_class\":\"%s\"}\n",
+        first,retry,native_calls,downstream_calls,intervention_calls,clock_calls,writes,context.response_headers_pending,
         context.response_headers_processing_failed,context.response_headers_seen,
         (unsigned)context.contract.completed_phase_mask,msconnector_phase_name(context.contract.last_completed_phase),
         msconnector_transaction_error_class_name(context.contract.error_class));
@@ -172,6 +186,8 @@ class P3TechnicalSourceTests(unittest.TestCase):
             (module, "ngx_int_t", "ngx_http_modsecurity_engine_call_finish"),
             (module, "ngx_int_t", "ngx_http_modsecurity_log_technical_failure"),
             (header, "static ngx_int_t", "ngx_http_modsecurity_phase3_log_event"),
+            (header, "static ngx_int_t", "ngx_http_modsecurity_forward_headers"),
+            (header, "static ngx_int_t", "ngx_http_modsecurity_allow_response_headers"),
             (header, "static ngx_int_t", "ngx_http_modsecurity_handle_response_header_intervention"),
             (header, "ngx_int_t", "ngx_http_modsecurity_header_filter"),
         )
@@ -190,8 +206,8 @@ class P3TechnicalSourceTests(unittest.TestCase):
         if result.returncode:
             raise AssertionError(result.stderr[-7000:])
 
-    def observe(self, native=1, clock_failure=0, budget=10, end=1005000000):
-        result = subprocess.run([str(self.binary), str(native), str(clock_failure), str(budget), str(end)],
+    def observe(self, native=1, clock_failure=0, budget=10, end=1005000000, length=0):
+        result = subprocess.run([str(self.binary), str(native), str(clock_failure), str(budget), str(end), str(length)],
                                 capture_output=True, text=True, timeout=5, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = [json.loads(line) for line in result.stdout.splitlines()]
@@ -200,7 +216,7 @@ class P3TechnicalSourceTests(unittest.TestCase):
     def assert_failure(self, state, events, cause, event_name, native_calls, clock_calls, status=500):
         self.assertEqual(state, {"return": -1, "retry": -1, "native_calls": native_calls,
                                 "downstream_calls": 0, "intervention_calls": 0,
-                                "clock_calls": clock_calls, "writes": len(events), "failed": 1,
+                                "clock_calls": clock_calls, "writes": len(events), "held": 0, "failed": 1,
                                 "headers_seen": 0, "phase_mask": 3, "last_phase": "request_body", "error_class": cause})
         technical = [event for event in events if event["event"] == event_name]
         self.assertEqual(len(technical), 1)
@@ -248,8 +264,16 @@ class P3TechnicalSourceTests(unittest.TestCase):
                 self.assertEqual(events, [])
                 self.assertEqual(state, {"return": 0, "retry": 99, "native_calls": 1,
                                         "downstream_calls": 1, "intervention_calls": 1,
-                                        "clock_calls": calls, "writes": 0, "failed": 0,
+                                        "clock_calls": calls, "writes": 0, "held": 0, "failed": 0,
                                         "headers_seen": 1, "phase_mask": 7, "last_phase": "response_headers", "error_class": "none"})
+
+    def test_allowed_headers_wait_for_a_body_that_can_be_held(self):
+        for length, held in ((1, 1), (-1, 1), (65536, 1), (65537, 0)):
+            with self.subTest(length=length):
+                state, events = self.observe(length=length)
+                self.assertEqual(events, [])
+                self.assertEqual((state["return"], state["failed"]), (0, 0))
+                self.assertEqual((state["held"], state["downstream_calls"]), (held, 1 - held))
 
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":

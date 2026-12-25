@@ -94,7 +94,10 @@ class NginxInterventionUrlOwnershipTests(unittest.TestCase):
         crlf_rejection = self.redirect.index(
             "if (redirect_url[i] == '\\r' || redirect_url[i] == '\\n')"
         )
-        self.assertIn("return NGX_HTTP_BAD_REQUEST;", self.redirect[crlf_rejection:])
+        self.assertIn(
+            "return ngx_http_modsecurity_redirect_failed(r, ctx);",
+            self.redirect[crlf_rejection:self.redirect.index("location_value.data = ngx_pnalloc")],
+        )
         self.assertLess(
             crlf_rejection, self.redirect.index("location_value.data = ngx_pnalloc")
         )
@@ -103,21 +106,26 @@ class NginxInterventionUrlOwnershipTests(unittest.TestCase):
         )
 
     def test_redirect_helper_reports_failures_to_the_cleanup_wrapper(self) -> None:
+        failed = "return ngx_http_modsecurity_redirect_failed(r, ctx);"
         expected_returns = {
             "if (r->header_sent)": "return -1;",
-            "if (location_value.len > NGX_MAX_SIZE_T_VALUE - 1U)": (
-                "return NGX_HTTP_INTERNAL_SERVER_ERROR;"
-            ),
-            "if (redirect_url[i] == '\\r' || redirect_url[i] == '\\n')": (
-                "return NGX_HTTP_BAD_REQUEST;"
-            ),
-            "if (location_value.data == NULL)": "return NGX_HTTP_INTERNAL_SERVER_ERROR;",
-            "if (location == NULL)": "return NGX_HTTP_INTERNAL_SERVER_ERROR;",
+            "if (location_value.len > NGX_MAX_SIZE_T_VALUE - 1U)": failed,
+            "if (redirect_url[i] == '\\r' || redirect_url[i] == '\\n')": failed,
+            "if (location_value.data == NULL)": failed,
+            "if (location == NULL)": failed,
         }
         for condition, result in expected_returns.items():
             with self.subTest(condition=condition):
                 start = self.redirect.index(condition)
-                self.assertIn(result, self.redirect[start:])
+                first_return = re.search(r"\breturn\s+[^;]+;", self.redirect[start:])
+                self.assertIsNotNone(first_return)
+                self.assertEqual(first_return[0], result)
+
+        failure = function_definition(
+            MODULE.read_text(encoding="utf-8"), "ngx_http_modsecurity_redirect_failed")
+        self.assertIn("MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE", failure)
+        self.assertIn("r->error_page = 1;", failure)
+        self.assertIn("return NGX_HTTP_INTERNAL_SERVER_ERROR;", failure)
 
         self.assertIn("ngx_http_clear_location(r);", self.redirect)
         self.assertIn("return intervention->status;", self.redirect)
