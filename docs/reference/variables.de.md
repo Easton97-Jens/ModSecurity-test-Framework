@@ -150,7 +150,7 @@ führen kein MRTS aus und begründen keinen Connector-Runtime-PASS.
 | `CAPABILITIES_FILE` | Manifest für Auswahl und Validierung. | Nein | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Vorhandene aufzuzeichnende Stage. | Nein | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Vorhandenes Artefakt-Layoutprofil. | Nein | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Feste Auswahl: `full_catalog`, `apache_h1_v1`, `haproxy_spop_h1_observer_v1`; benannte Hostprofile binden HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
+| `NO_CRS_SELECTION_PROFILE` | Feste Auswahl: `full_catalog`, `apache_h1_v1`; benannte Hostprofile binden HTTP/1. | Nein | `full_catalog` | `apache_h1_v1` |
 
 Aufrufer oder Makefile setzen diese Werte für eine plan/init/finalize-Sequenz.
 Sie verändern Auswahl- und Validierungspfade, niemals Connector-Runtime-Semantik.

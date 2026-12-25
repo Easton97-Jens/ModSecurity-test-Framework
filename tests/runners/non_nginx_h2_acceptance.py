@@ -17,7 +17,6 @@ SCENARIOS = (
 ADAPTERS = {
     "apache_h2": ("apache", "connector_suite/adapters/apache/harness/apache_h2_acceptance.py"),
     "haproxy_htx_h2": ("haproxy-htx", "connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py"),
-    "haproxy_spop_htx_h2": ("haproxy-spoe-spop", "connector_suite/adapters/haproxy/harness/haproxy_spop_h2_acceptance.py"),
 }
 ADAPTER_SCENARIOS = {
     "apache_h2": SCENARIOS + ("phase4_off", "phase1_header", "phase2_allow", "limit_reject", "limit_partial", "limit_at", "limit_under"),

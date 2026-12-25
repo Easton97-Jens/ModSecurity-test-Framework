@@ -149,7 +149,7 @@ connector-runtime PASS.
 | `CAPABILITIES_FILE` | Manifest used by selection and validation. | No | `CONNECTOR_ROOT/connectors/CONNECTOR/capabilities.json` | `/work/ModSecurity-conector/connectors/nginx/capabilities.json` |
 | `EVIDENCE_STAGE` | Existing stage to record. | No | `no_crs_baseline` | `minimal_runtime_smoke` |
 | `NO_CRS_ARTIFACT_PROFILE` | Existing artifact layout profile. | No | `generic` | `full_lifecycle` |
-| `NO_CRS_SELECTION_PROFILE` | Fixed selection: `full_catalog`, `apache_h1_v1`, `haproxy_spop_h1_observer_v1`; named host profiles bind HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
+| `NO_CRS_SELECTION_PROFILE` | Fixed selection: `full_catalog`, `apache_h1_v1`; named host profiles bind HTTP/1. | No | `full_catalog` | `apache_h1_v1` |
 
 The caller or Makefile sets these values for one plan/init/finalize sequence.
 They change selection and validation paths, never connector runtime semantics.
