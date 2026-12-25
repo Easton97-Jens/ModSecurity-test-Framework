@@ -34,7 +34,7 @@ static inline void msconnector_test_print_diagnostic(
     fputc('\n', stderr);
 }
 
-/* Build the canonical request context used by response-companion tests.  The
+/* Build the canonical request context used by the Runtime tests.  The
  * caller supplies the scenario URI so protocol-specific assertions remain
  * visible at the call site while the shared transaction metadata stays in one
  * place. */

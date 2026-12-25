@@ -3,7 +3,6 @@
 These controls qualify the measurement seam, not a hosted connector lifecycle.
 """
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_ci.lib.common_runtime_source import runtime_file_containing
 import json
 import hashlib
 import os
@@ -15,6 +14,7 @@ import unittest
 
 ROOT = connector_root()
 OUTPUT = None
+CLEANED_STATUS = 5  # MSCONNECTOR_TRANSACTION_STATUS_CLEANED
 
 
 def sdk_helper_command(include, output, mismatch=False):
@@ -63,51 +63,6 @@ def constructor_id_type(include, output):
     raise RuntimeError("Selected SDK constructor matches neither supported public C signature")
 
 
-def companion_runtime_source_copy(output):
-    """Add callbacks only at genuine typed boundaries in an external copy.
-
-    The runtime is one file or a main file plus modules. The edited copy
-    replaces exactly the translation unit that holds the companion
-    registration; the remaining units come from the selected Parent.
-    """
-    runtime = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
-    handle = "((msconnector_native_transaction *)transaction->modsecurity.native_transaction)->transaction"
-    registration = "    transaction->completion.response_companion_handed_off = 1;\n"
-    holder = runtime_file_containing(runtime, registration)
-    source = holder.read_text(encoding="utf-8")
-    first_include = re.search(r'^#include "[^"]+"\n', source, re.MULTILINE)
-    assert first_include is not None
-    source = (source[:first_include.end()]
-              + '#include "native-lifecycle-observer.h"\n' + source[first_include.end():])
-    source = source.replace(registration, registration +
-        "    (void)msconnector_lifecycle_companion_registered(&registry->entries[free_index],\n"
-        "        transaction, &transaction->contract, transaction->modsecurity.native_transaction == NULL\n"
-        f"        ? NULL : {handle});\n")
-    claim = "    return 1;\n}\n\nint msconnector_runtime_response_companion_session_process_response_headers("
-    assert source.count(claim) == 1
-    source = source.replace(claim,
-        "    {\n"
-        "        msconnector_runtime_transaction *transaction = session->entry->transaction;\n"
-        "        (void)msconnector_lifecycle_companion_claimed(session, session->entry,\n"
-        "            transaction, &transaction->contract, transaction->modsecurity.native_transaction == NULL\n"
-        f"            ? NULL : {handle});\n"
-        "    }\n" + claim)
-    boundary = "    if (entry->transaction != NULL) {\n        if (timeout) {"
-    assert source.count(boundary) == 1
-    source = source.replace(boundary,
-        "    if (entry->transaction != NULL) {\n"
-        "        msconnector_runtime_transaction *observed_transaction = entry->transaction;\n"
-        "        const msconnector_transaction_contract *observed_common = &entry->transaction->contract;\n"
-        "        const msconnector_native_transaction *observed_native = entry->transaction->modsecurity.native_transaction;\n"
-        "        const Transaction *observed_native_handle = observed_native == NULL ? NULL : observed_native->transaction;\n"
-        "        if (timeout) {")
-    destroyed = "        msconnector_runtime_transaction_destroy(&entry->transaction);\n"
-    assert source.count(destroyed) == 1
-    source = source.replace(destroyed, destroyed +
-        "        (void)msconnector_lifecycle_companion_retired(observed_transaction,\n"
-        "            observed_common, observed_native_handle);\n")
-    output.write_text(source, encoding="utf-8")
-    return output, holder.name
 SYMBOLS = (
     "msconnector_transaction_contract_init", "msconnector_transaction_contract_finish",
     "msconnector_transaction_contract_cleanup", "msconnector_transaction_contract_complete_phase",
@@ -126,17 +81,6 @@ SYMBOLS = (
     "msconnector_runtime_transaction_finish_response_body",
     "msconnector_runtime_transaction_finish", "msconnector_runtime_transaction_destroy",
     "msconnector_runtime_transaction_finalize_and_snapshot",
-    "msconnector_runtime_response_companion_handoff_with_handle",
-    "msconnector_runtime_response_companion_claim_handle",
-    "msconnector_runtime_response_companion_revoke_handle",
-    "msconnector_runtime_response_companion_session_process_response_headers",
-    "msconnector_runtime_response_companion_session_append_response_body_chunk",
-    "msconnector_runtime_response_companion_session_finish_response_body",
-    "msconnector_runtime_response_companion_session_set_response_commit_state",
-    "msconnector_runtime_response_companion_session_record_host_action",
-    "msconnector_runtime_response_companion_session_fail",
-    "msconnector_runtime_response_companion_session_cancel",
-    "msconnector_runtime_response_companion_session_release",
 )
 FIXTURE = r'''
 #include "msconnector/transaction_contract.h"
@@ -367,7 +311,7 @@ class NativeLifecycleObserverTests(unittest.TestCase):
         id_type = constructor_id_type(cls.include, OUTPUT / "constructor-signature.json")
         command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
                    "-DMSCONNECTOR_TEST_ID_CHAR=" + id_type,
-                   "-pthread", "-I", str(source_path('common/include', root=ROOT)), "-I", str(source_path('ci/runtime/lifecycle', root=ROOT)), "-I", str(cls.include),
+                   "-pthread", "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), "-I", str(source_path('ci/runtime/lifecycle', root=ROOT)), "-I", str(cls.include),
                    str(source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=ROOT)), str(fixture), str(native),
                    str(source_path('common/src/transaction_state.c', root=ROOT)),
                    str(source_path('common/src/decision_action.c', root=ROOT)), "-o", str(cls.binary)]
@@ -653,7 +597,7 @@ int main(int argc,char **argv) {
 
     def compile_genuine_control(self, source, binary, helper, extra_sources=()):
         command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
-                   "-pthread", "-I", str(source_path('common/include', root=ROOT)), "-I", str(source_path('common/runtime', root=ROOT)),
+                   "-pthread", "-I", str(ROOT), "-I", str(source_path('common/include', root=ROOT)), "-I", str(source_path('common/runtime', root=ROOT)),
                    "-I", str(source_path('ci/runtime/lifecycle', root=ROOT)), "-I", str(self.include),
                    str(source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=ROOT)), str(source),
                    str(source_path('common/src/transaction_state.c', root=ROOT)), str(source_path('common/src/decision_action.c', root=ROOT)),
@@ -811,11 +755,11 @@ int main(int argc,char **argv) {
     const char *mode=argv[1];
     msconnector_runtime *runtime=NULL;msconnector_runtime_transaction *transaction=NULL;
     char text[512];msconnector_decision decision;msconnector_error error;
-    if(!msconnector_runtime_create("traefik",getenv("OBSERVER_RUNTIME_CONFIG"),&runtime,text,sizeof(text))) {
+    if(!msconnector_runtime_create("haproxy",getenv("OBSERVER_RUNTIME_CONFIG"),&runtime,text,sizeof(text))) {
         fprintf(stderr,"runtime create: %s\n",text);return 3;
     }
     if(!msconnector_runtime_set_transaction_profile(runtime,
-        msconnector_profile_registry_find("traefik-native-uds")))return 4;
+        msconnector_profile_registry_find("haproxy-htx")))return 4;
     msconnector_header request_header={"Content-Type",12U,"text/plain",10U};
     msconnector_request request={0};request.method="POST";request.uri="/observer";
     request.http_version="HTTP/1.1";request.hostname="example.test";
@@ -828,6 +772,10 @@ int main(int argc,char **argv) {
         msconnector_runtime_destroy(&runtime);return 0;
     }
     if(!require(msconnector_runtime_transaction_begin_request_stream(runtime,&request,"same-id",&transaction,&decision,&error),"begin",&error))return 7;
+    errno=EDOM;
+    if(msconnector_lifecycle_runtime_scope_call(transaction)==0U || errno!=EDOM)return 36;
+    if(msconnector_lifecycle_runtime_scope_call(NULL)!=0U || errno!=EDOM)return 37;
+    if(msconnector_lifecycle_runtime_scope_call((const msconnector_runtime_transaction *)(uintptr_t)1)!=0U || errno!=EDOM)return 38;
     if(strcmp(mode,"snapshot-control")==0) {
         msconnector_lifecycle_observer_state state;
         errno=EDOM;
@@ -953,7 +901,7 @@ int main(int argc,char **argv) {
                 self.assertEqual([e["result"] for e in rows], [1, 0] if mode == "finalize-complete" else [0])
                 if mode == "finalize-complete":
                     receipt = rows[0]["runtime_finalize_snapshot"]
-                    self.assertEqual(receipt, {"handle_cleared": 1, "finished": 1, "cleanup_started": 1, "cleanup_complete": 1, "status": 6, "association_retired": 1})
+                    self.assertEqual(receipt, {"handle_cleared": 1, "finished": 1, "cleanup_started": 1, "cleanup_complete": 1, "status": CLEANED_STATUS, "association_retired": 1})
                     self.assertTrue(rows[0]["allocation_join_verified"])
                     self.assertIsNone(rows[1]["runtime_finalize_snapshot"])
                 else:
@@ -1059,171 +1007,6 @@ int main(void) {
         self.assertTrue(all(e["allocation_scope_call"] == begin["call"] for e in allocations))
         self.assertFalse(any(e["allocation_join_verified"] for e in events))
         self.assertEqual(events[-1]["live_mappings"], 0)
-
-    def companion_fixture(self, mode):
-        binary = self.work / "companion-fixture"
-        config = self.work / "companion.conf"
-        if not binary.exists():
-            rules = self.work / "companion.rules"
-            rules.write_text("SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n"
-                             "SecResponseBodyMimeType text/plain\n", encoding="utf-8")
-            config.write_text("enabled=on\nrequest_body_mode=streaming\nresponse_body_mode=streaming\n"
-                              f"rules_file={rules}\n", encoding="utf-8")
-            source = self.work / "companion-fixture.c"
-            source.write_text(r'''
-#include "msconnector_runtime.h"
-#include "native-lifecycle-observer.h"
-#include "connectors/profile_registry.h"
-#include <errno.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-int main(int argc,char **argv) {
-    if(argc!=2)return 2;
-    const char *mode=argv[1];
-    msconnector_runtime *runtime=NULL;msconnector_runtime_transaction *transaction=NULL;
-    msconnector_runtime_response_companion_registry registry;
-    msconnector_runtime_response_companion_session session={0},second={0};
-    msconnector_decision decision;msconnector_error error;char text[512],handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
-    msconnector_runtime_response_companion_registry_init(&registry);
-    if(!msconnector_runtime_create("traefik",getenv("OBSERVER_RUNTIME_CONFIG"),&runtime,text,sizeof(text)))return 3;
-    if(!msconnector_runtime_set_transaction_profile(runtime,msconnector_profile_registry_find("traefik-forwardauth")))return 4;
-    msconnector_header header={"Content-Type",12U,"text/plain",10U};
-    msconnector_request request={0};request.method="POST";request.uri="/companion-control";
-    request.http_version="HTTP/1.1";request.hostname="example.test";
-    request.client.address="127.0.0.1";request.client.port=12345;
-    request.server.address="127.0.0.1";request.server.port=80;request.headers=&header;request.header_count=1U;
-    if(!msconnector_runtime_transaction_begin_request_stream(runtime,&request,"companion-same-id",&transaction,&decision,&error))return 5;
-    if(!msconnector_runtime_transaction_append_request_body_chunk(transaction,(const unsigned char *)"abc",3U,&error))return 6;
-    if(strcmp(mode,"premature")==0) {
-        if(msconnector_runtime_response_companion_handoff_with_handle(&registry,transaction,10000,handle,&error)!=0)return 7;
-        msconnector_runtime_transaction_destroy(&transaction);msconnector_runtime_destroy(&runtime);return 0;
-    }
-    errno=EDOM;
-    if(msconnector_lifecycle_runtime_scope_call(transaction)==0U || errno!=EDOM)return 36;
-    if(msconnector_lifecycle_runtime_scope_call(NULL)!=0U || errno!=EDOM)return 37;
-    if(msconnector_lifecycle_runtime_scope_call((const msconnector_runtime_transaction *)(uintptr_t)1)!=0U || errno!=EDOM)return 38;
-    if(msconnector_lifecycle_authorization_request_eos(NULL,3U,3U,0U)!=0 || errno!=EDOM)return 31;
-    if(msconnector_lifecycle_authorization_request_eos(transaction,3U,3U,1U)!=0 || errno!=EDOM)return 32;
-    if(msconnector_lifecycle_authorization_request_eos(transaction,3U,4U,0U)!=0 || errno!=EDOM)return 33;
-    if(msconnector_lifecycle_authorization_request_eos(transaction,3U,3U,0U)!=1 || errno!=EDOM)return 34;
-    if(!msconnector_runtime_transaction_finish_request_body(transaction,&decision,&error))return 8;
-    errno=ERANGE;
-    if(msconnector_lifecycle_companion_registered((void *)1,transaction,(void *)2,(void *)3)!=0 || errno!=ERANGE)return 9;
-    if(msconnector_lifecycle_companion_claimed(&session,(void *)1,transaction,(void *)2,(void *)3)!=0 || errno!=ERANGE)return 10;
-    if(msconnector_lifecycle_companion_retired(transaction,(void *)2,(void *)3)!=0 || errno!=ERANGE)return 11;
-    unsigned long ttl=strcmp(mode,"expired")==0 ? 1UL : 10000UL;
-    if(!msconnector_runtime_response_companion_handoff_with_handle(&registry,transaction,ttl,handle,&error))return 12;
-    errno=EDOM;
-    if(msconnector_lifecycle_authorization_request_eos((const msconnector_runtime_transaction *)&registry.entries[0],3U,3U,0U)!=0 || errno!=EDOM)return 35;
-    if(msconnector_lifecycle_runtime_scope_call((const msconnector_runtime_transaction *)&registry.entries[0])!=0U || errno!=EDOM)return 39;
-    if(strcmp(mode,"badclaim")==0) {
-        if(msconnector_runtime_response_companion_claim_handle(&registry,NULL,&session,&error)!=0)return 13;
-        if(!msconnector_runtime_response_companion_revoke_handle(&registry,handle,&error))return 14;
-        msconnector_runtime_destroy(&runtime);return 0;
-    }
-    if(strcmp(mode,"expired")==0) {
-        struct timespec delay={0,10000000};if(nanosleep(&delay,NULL)!=0)return 15;
-        if(msconnector_runtime_response_companion_claim_handle(&registry,handle,&session,&error)!=0)return 16;
-        msconnector_runtime_destroy(&runtime);return 0;
-    }
-    if(!msconnector_runtime_response_companion_claim_handle(&registry,handle,&session,&error))return 17;
-    errno=EDOM;
-    if(msconnector_lifecycle_runtime_scope_call((const msconnector_runtime_transaction *)&session)!=0U || errno!=EDOM)return 40;
-    if(strcmp(mode,"duplicateclaim")==0 && msconnector_runtime_response_companion_claim_handle(&registry,handle,&second,&error)!=0)return 18;
-    if(strcmp(mode,"equalids")==0) {
-        msconnector_runtime_response_companion_registry second_registry;
-        msconnector_runtime_transaction *other=NULL;
-        char other_handle[MSCONNECTOR_RUNTIME_RESPONSE_COMPANION_HANDLE_SIZE];
-        msconnector_runtime_response_companion_registry_init(&second_registry);
-        if(!msconnector_runtime_transaction_begin_request_stream(runtime,&request,"companion-same-id",&other,&decision,&error))return 25;
-        if(!msconnector_runtime_transaction_append_request_body_chunk(other,(const unsigned char *)"def",3U,&error))return 26;
-        if(!msconnector_runtime_transaction_finish_request_body(other,&decision,&error))return 27;
-        if(!msconnector_runtime_response_companion_handoff_with_handle(&second_registry,other,10000,other_handle,&error))return 28;
-        if(!msconnector_runtime_response_companion_claim_handle(&second_registry,other_handle,&second,&error))return 29;
-        if(!msconnector_runtime_response_companion_session_cancel(&second,1,&error))return 30;
-    }
-    if(strcmp(mode,"absent")==0) {
-        if(!msconnector_runtime_response_companion_session_cancel(&session,1,&error))return 19;
-        msconnector_runtime_destroy(&runtime);return 0;
-    }
-    msconnector_response response={0};response.status=200;response.http_version="HTTP/1.1";
-    response.headers=&header;response.header_count=1U;
-    if(!msconnector_runtime_response_companion_session_process_response_headers(&session,&response,&decision,&error))return 20;
-    if(!msconnector_runtime_response_companion_session_append_response_body_chunk(&session,(const unsigned char *)"xyz",3U,&error))return 21;
-    if(strcmp(mode,"missing_eos")!=0) {
-        if(!msconnector_runtime_response_companion_session_finish_response_body(&session,&decision,&error))return 22;
-        if(strcmp(mode,"duplicate_eos")==0)(void)msconnector_runtime_response_companion_session_finish_response_body(&session,&decision,&error);
-    }
-    int released=msconnector_runtime_response_companion_session_release(&session,&error);
-    if(strcmp(mode,"missing_eos")==0 ? released!=0 : released!=1)return 23;
-    if(msconnector_runtime_response_companion_session_release(&session,&error)!=0)return 24;
-    errno=EDOM;
-    if(msconnector_lifecycle_runtime_scope_call(transaction)!=0U || errno!=EDOM)return 41;
-    msconnector_runtime_destroy(&runtime);return 0;
-}
-''', encoding="utf-8")
-            copied, replaced = companion_runtime_source_copy(
-                self.work / "runtime-companion-copy.c")
-            sources = sorted((source_path('common/src', root=ROOT)).glob("*.c"))
-            sources.extend(path for path in sorted((source_path('common/runtime', root=ROOT)).glob("*.c"))
-                           if path.name != replaced)
-            sources.extend((copied, source_path('connectors/profile_registry.c', root=ROOT), source,
-                            source_path('ci/runtime/lifecycle/native-lifecycle-observer.c', root=ROOT)))
-            helper = self.compile_sdk_helper("companion-helper")
-            self.compile_observed_fixture(sources, helper, binary, "companion-compile.json")
-        previous = self.binary
-        previous_config = os.environ.get("OBSERVER_RUNTIME_CONFIG")
-        try:
-            self.binary = binary
-            os.environ["OBSERVER_RUNTIME_CONFIG"] = str(config)
-            return self.run_fixture(mode)
-        finally:
-            self.binary = previous
-            if previous_config is None:
-                os.environ.pop("OBSERVER_RUNTIME_CONFIG", None)
-            else:
-                os.environ["OBSERVER_RUNTIME_CONFIG"] = previous_config
-
-    def test_actual_companion_typed_joins_eos_and_failed_ownership_controls(self):
-        for mode in ("complete", "equalids", "duplicateclaim", "duplicate_eos", "missing_eos", "absent",
-                     "premature", "badclaim", "expired"):
-            events, stderr = self.companion_fixture(mode)
-            self.assertEqual(stderr, "", mode)
-            self.assert_pairs(events)
-            returns = [event for event in events if event["edge"] == "return"]
-            allocations = [event for event in returns if event["function"] == "runtime_begin_request_stream"]
-            self.assertTrue(allocations[0]["allocation_join_verified"], mode)
-            claims = [event for event in returns if event["function"] == "companion_claimed"]
-            successful = [event for event in claims if event["result"] == 1]
-            expected = mode not in ("premature", "badclaim", "expired")
-            self.assertEqual(len(successful), 2 if mode == "equalids" else int(expected), mode)
-            if successful:
-                self.assertTrue(successful[0]["allocation_join_verified"], mode)
-                self.assertEqual(successful[0]["allocation_scope_call"], allocations[0]["call"], mode)
-            if mode == "equalids":
-                self.assertNotEqual(successful[0]["allocation_scope_call"], successful[1]["allocation_scope_call"])
-                actual_native = [event for event in returns if event["function"] == "native_new_with_id"]
-                self.assertEqual(len(actual_native), 2)
-                self.assertEqual(actual_native[0]["transaction_id"], actual_native[1]["transaction_id"])
-            phase4 = [event for event in returns if event["function"] == "native_process_response_body"]
-            self.assertEqual(len(phase4), int(mode in ("complete", "equalids", "duplicateclaim", "duplicate_eos")), mode)
-            eos = [event for event in returns if event["runtime_eos_handoff"] == "companion_response_body_finish"]
-            self.assertEqual(len(eos), 2 if mode == "duplicate_eos" else int(bool(phase4)), mode)
-            self.assertFalse(any(event["function"] == "runtime_finish_response_body" for event in events), mode)
-            self.assertEqual(sum(event["function"] == "native_cleanup" for event in returns), 2 if mode == "equalids" else 1, mode)
-            host_eos = [event for event in returns if event["function"] == "authorization_request_eos"]
-            self.assertEqual([event["result"] for event in host_eos], [] if mode == "premature" else [0,0,0,1,0], mode)
-            for event in host_eos:
-                enter = next(row for row in events if row["call"] == event["call"] and row["edge"] == "enter")
-                self.assertEqual(event["sequence"], enter["sequence"] + 1, mode)
-                self.assertIsNone(event["runtime_eos_handoff"], mode)
-                self.assertIsNone(event["host_eos"], mode)
-            if host_eos:
-                self.assertEqual(host_eos[3]["host_framing"], {"content_length":3,"buffered_body_size":3,"remaining":0})
-            self.assertFalse(events[-1]["invalid"], mode)
-            self.assertEqual(events[-1]["pending_calls"], 0, mode)
-            self.assertEqual(events[-1]["live_mappings"], 0, mode)
 
     def test_host_scopes_are_typed_and_require_actual_nested_exact_allocations(self):
         for mode in ("host", "hostnested", "hostfailure", "hostempty", "hostambiguous", "hostwrongcommon"):

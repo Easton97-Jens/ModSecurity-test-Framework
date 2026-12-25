@@ -8,9 +8,10 @@ endpoint or localhost must never silently replace a missing request Host.
 from __future__ import annotations
 from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 import unittest
+
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 
 ROOT = connector_root()
@@ -23,24 +24,15 @@ HAPROXY_MAPPER = (
 HAPROXY_BINDING = (
     source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)
 ).read_text(encoding="utf-8")
-HAPROXY_SPOP = read_runtime_source(ROOT)
 COMMON_RUNTIME = read_common_runtime(root=ROOT)
 MAPPER_CONTRACT = (source_path('common/src/request_mapper_contract.c', root=ROOT)).read_text(
     encoding="utf-8"
 )
 
 
-def source_between(source: str, start: str, end: str) -> str:
-    return source[source.index(start) : source.index(end, source.index(start))]
-
-
 class NativeHostFallbackContractTests(unittest.TestCase):
     def test_apache_mapper_rejects_missing_or_empty_received_host(self) -> None:
-        mapper = source_between(
-            APACHE,
-            "int msc_apache_map_request(",
-            "int msc_apache_map_response(",
-        )
+        mapper = function_definition(APACHE, "msc_apache_map_request")
         self.assertIn(
             "host_header == NULL || host_header->value == NULL ||\n"
             "        host_header->value_size == 0U",
@@ -51,11 +43,7 @@ class NativeHostFallbackContractTests(unittest.TestCase):
         self.assertNotIn("r->hostname", mapper)
 
     def test_haproxy_mapper_rejects_missing_or_empty_received_host(self) -> None:
-        mapper = source_between(
-            HAPROXY_MAPPER,
-            "int haproxy_modsecurity_map_owned_request(",
-            "int haproxy_modsecurity_map_owned_response(",
-        )
+        mapper = function_definition(HAPROXY_MAPPER, "haproxy_modsecurity_map_owned_request")
         self.assertIn(
             "host_header == 0 || host_header->value == 0 ||\n"
             "            host_header->value_size == 0U",
@@ -69,17 +57,11 @@ class NativeHostFallbackContractTests(unittest.TestCase):
     def test_haproxy_binding_propagates_mapper_failure_before_transaction_allocation(
         self,
     ) -> None:
-        validator = source_between(
-            HAPROXY_BINDING,
-            "static int validate_common_mapped_request(",
-            "static int begin_transaction_protocol(",
-        )
-        transaction_begin = source_between(
-            HAPROXY_BINDING,
-            "int haproxy_modsecurity_transaction_begin_request_with_profile(",
-            "int haproxy_modsecurity_transaction_begin_request(",
-        )
+        validator = function_definition(HAPROXY_BINDING, "validate_common_mapped_request")
+        entry = function_definition(HAPROXY_BINDING, "haproxy_modsecurity_transaction_begin_request_with_profile")
+        transaction_begin = function_definition(HAPROXY_BINDING, "begin_request_with_scope")
         self.assertIn("return 1;", validator)
+        self.assertIn("return begin_request_with_scope(engine, request,", entry)
         self.assertIn(
             "if (!validate_common_mapped_request(engine, request, decision)) {\n"
             "        return 1;\n"
@@ -92,55 +74,16 @@ class NativeHostFallbackContractTests(unittest.TestCase):
         )
 
     def test_haproxy_crs_helper_requires_explicit_host(self) -> None:
-        crs = source_between(
-            HAPROXY_BINDING,
-            "int haproxy_modsecurity_crs_sqli_eval(",
-            "int haproxy_modsecurity_crs_sqli_self_test(",
-        )
+        crs = function_definition(HAPROXY_BINDING, "haproxy_modsecurity_crs_sqli_eval")
         self.assertIn("if (host == 0 || host[0] == '\\0') {", crs)
         self.assertIn('"missing or invalid Host header"', crs)
         self.assertIn("headers[0].value = host;", crs)
         self.assertNotIn('"localhost"', crs)
 
-    def test_spop_rejects_missing_host_before_any_request_processing(self) -> None:
-        handler = source_between(
-            HAPROXY_SPOP,
-            "static int handle_notify_frame(",
-            "static int handle_connection(",
-        )
-        self.assertIn(
-            "if (!request.is_response && (!request.has_host ||\n"
-            "            request.host[0] == '\\0'))",
-            handler,
-        )
-        self.assertIn('send_agent_disconnect(fd, 4, "missing request host",', handler)
-        self.assertLess(
-            handler.index("missing request host"),
-            handler.index("process_production_notify"),
-        )
-        self.assertNotIn('return request->has_host ? request->host : "localhost";', HAPROXY_SPOP)
-
     def test_endpoint_metadata_never_silently_becomes_a_loopback_connection(self) -> None:
-        validator = source_between(
-            COMMON_RUNTIME,
-            "static int validate_request_input(",
-            "static int validate_response_input(",
-        )
-        connection = source_between(
-            COMMON_RUNTIME,
-            "static int native_process_connection(",
-            "static int native_process_request_headers(",
-        )
-        binding_connection = source_between(
-            HAPROXY_BINDING,
-            "static int process_request_connection(",
-            "static int process_request_headers(",
-        )
-        spop_builder = definition_span(
-            HAPROXY_SPOP,
-            "void build_modsecurity_request_from_notify(",
-            "void finish_or_store_request_transaction(",
-        )
+        validator = function_definition(COMMON_RUNTIME, "validate_request_input")
+        connection = function_definition(COMMON_RUNTIME, "native_process_connection")
+        binding_connection = function_definition(HAPROXY_BINDING, "process_request_connection")
 
         self.assertIn(
             "contract->client_endpoint = MSCONNECTOR_MAPPER_REQUIRED;",
@@ -164,13 +107,6 @@ class NativeHostFallbackContractTests(unittest.TestCase):
         self.assertIn('"missing client or server endpoint"', binding_connection)
         self.assertNotIn('"127.0.0.1"', binding_connection)
         self.assertNotIn("49152", binding_connection)
-        self.assertIn(
-            "request->has_client_ip ? request->client_ip : NULL", spop_builder
-        )
-        self.assertIn(
-            "request->has_server_ip ? request->server_ip : NULL", spop_builder
-        )
-        self.assertNotIn('"127.0.0.1"', spop_builder)
 
 
 

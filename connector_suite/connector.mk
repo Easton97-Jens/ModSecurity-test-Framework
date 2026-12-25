@@ -1456,7 +1456,7 @@ check-i10-adapter-errors: check-i10-common-callers check-i10-haproxy-callers che
 
 check-i10-common-callers:
 ifeq ($(ON_DEMAND_TESTS),1)
-	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_i10_service_callers modsecurity_connector_tests.test_runtime_rule_delivery_failure
+	PYTHONDONTWRITEBYTECODE=1 "$(PYTHON)" -m unittest -v modsecurity_connector_tests.test_runtime_rule_delivery_failure
 else
 	$(ACTIVE_TEST_RUNNER) --group common
 endif

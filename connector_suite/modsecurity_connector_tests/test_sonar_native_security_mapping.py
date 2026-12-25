@@ -27,11 +27,9 @@ class LighttpdRuntimeSourceNamesTest(unittest.TestCase):
             'ci/checks/analysis/sonar-native-security/validate.py', root=ROOT))
         names = BUILDER.runtime_source_names(ROOT)
         self.assertIn("common/runtime/msconnector_runtime.c", names)
-        for target in ("lighttpd-patched-module", "lighttpd-stock-sidecar"):
-            with self.subTest(target=target):
-                accepted = validator._declared_sources(
-                    {"target": target, "sources": names}, ROOT)
-                self.assertEqual(accepted, {str(ROOT / name) for name in names})
+        accepted = validator._declared_sources(
+            {"target": "lighttpd-patched-module", "sources": names}, ROOT)
+        self.assertEqual(accepted, {str(ROOT / name) for name in names})
 
 
 class NativeSourceMappingTest(unittest.TestCase):

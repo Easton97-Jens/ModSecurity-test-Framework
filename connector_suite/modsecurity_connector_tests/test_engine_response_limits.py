@@ -1,7 +1,6 @@
 """Executable Common runtime policy evidence using genuine libModSecurity."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_ci.lib.common_runtime_source import (
-    runtime_file_containing, runtime_source_names)
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_source_names
 from modsecurity_test_framework.storage import storage_root
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,68 +117,20 @@ class EngineResponseLimits(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             print(result.stdout.strip())
 
-    def test_native_transaction_companion_serialization_and_phase_contracts(self):
+    def test_runtime_events_and_strict_profile_admission(self):
         """Exercise genuine engine/Runtime chaining, lossless bytes and overflow.
 
         This deliberately belongs to the libModSecurity suite; lightweight
         serializer protocol tests keep their existing dependency boundary.
         """
-        binary = self.directory / "transaction-companion"
-        command = native_compile_command("tests/transaction_phase_runtime_companion_test.c", binary,
-            extra_sources=["connectors/traefik/src/traefik_provenance.c"],
-            extra_flags=["-Icommon/runtime"])
+        binary = self.directory / "transaction-runtime-events"
+        command = native_compile_command("tests/transaction_runtime_events_test.c", binary)
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         with tempfile.TemporaryDirectory(dir=self.directory) as directory:
             result = subprocess.run([str(binary)], cwd=directory, capture_output=True,
                                     text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_native_response_transport_precommit_release_and_reuse(self):
-        """Real MRC1 client/server P3 deny cleanup without fabricated CANCEL."""
-        short_root = storage_root("t")
-        short_root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="mrc1-", dir=short_root) as directory:
-            binary = Path(directory) / "transport"
-            command = native_compile_command(
-                "tests/response_companion_transport_test.c", binary,
-                extra_flags=['-DMSCONNECTOR_TEST_TEMPORARY_DIRECTORY="' + directory + '"'],
-                extra_sources=["common/runtime/response_companion_client.c",
-                               "common/runtime/response_companion_transport.c"],
-            )
-            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            result = subprocess.run([str(binary)], cwd=directory,
-                                    capture_output=True, text=True, timeout=90)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_trusted_preclaim_missing_refresh_negative_control(self):
-        """A success-only MTP1 confirmation cannot substitute for registry TTL.
-
-        Omit only the actual expiry update in a compiled negative control;
-        the physical query succeeds but the >5-second trusted claim must fail.
-        """
-        anchor = "entry->expires_at_ms = entry->preclaim_deadline_ms;"
-        holder = runtime_file_containing(
-            source_path('common/runtime/msconnector_runtime.c', root=ROOT), anchor)
-        source = holder.read_text()
-        self.assertEqual(source.count(anchor), 1)
-        candidate = self.directory / "missing-preclaim-refresh.c"
-        candidate.write_text(source.replace(anchor,
-            "(void)entry->preclaim_deadline_ms; /* negative control */", 1))
-        binary = self.directory / "missing-preclaim-refresh"
-        command = native_compile_command("tests/transaction_phase_runtime_companion_test.c", binary,
-            extra_sources=["connectors/traefik/src/traefik_provenance.c"],
-            extra_flags=["-Icommon/runtime"])
-        command[command.index(holder.relative_to(ROOT).as_posix())] = str(candidate)
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        with tempfile.TemporaryDirectory(dir=self.directory) as directory:
-            result = subprocess.run([str(binary)], cwd=directory, capture_output=True,
-                                    text=True, timeout=30)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("test_trusted_preclaim_refresh", result.stderr)
-            self.assertIn("claim_handle(&registry, trusted", result.stderr)
 
     def test_boundaries_actions_chunking_and_modes(self):
         for limit in (128, 1024):

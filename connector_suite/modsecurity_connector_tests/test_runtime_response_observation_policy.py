@@ -17,7 +17,6 @@ import unittest
 from modsecurity_test_framework.connector_context import connector_root, source_path
 from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from modsecurity_connector_tests import test_runtime_event_sink_failures as BASE
-from modsecurity_connector_tests.c_source_contract import has_response_companion
 
 ROOT = connector_root()
 RUNTIME = read_common_runtime(root=ROOT)
@@ -331,12 +330,6 @@ class RuntimeLateSafeEventTests(unittest.TestCase):
         self.assertEqual(value["audit"], 0)
 
 
-HAS_COMPANION = has_response_companion(ROOT)
-COMPANION_APPEND = r"""int msconnector_modsecurity_append_response_body_companion(msconnector_modsecurity_transaction *tx,
-    const unsigned char *data, size_t bytes, msconnector_error *error) {
-    return msconnector_modsecurity_append_response_body(tx, data, bytes, error);
-}
-"""
 COUNTER_INCLUDES = BASE.INCLUDES + r"""
 #include <inttypes.h>
 #include "msconnector/native_result.h"
@@ -353,17 +346,16 @@ int msconnector_modsecurity_append_response_body(msconnector_modsecurity_transac
     }
     return 1;
 }
-@COMPANION@static int append_request_body_to_engine(msconnector_runtime_transaction *tx,
+static int append_request_body_to_engine(msconnector_runtime_transaction *tx,
     const unsigned char *data, size_t bytes, msconnector_error *error) {
     (void)tx; (void)data; (void)bytes; (void)error; return 1;
 }
-""".replace("@COMPANION@", COMPANION_APPEND if HAS_COMPANION else "")
+"""
 COUNTER_FUNCTIONS = ("runtime_error", "contract_error", "transaction_now_ms",
     "transaction_mutable_runtime",
-    "begin_contract_phase", *(("begin_companion_contract_phase",) if HAS_COMPANION else ()),
+    "begin_contract_phase",
     "begin_or_resume_streaming_body_phase",
     "validate_response_body_append", "append_response_body_to_engine",
-    *(("append_response_body_chunk_internal",) if HAS_COMPANION else ()),
     "msconnector_runtime_transaction_append_response_body_chunk",
     "msconnector_runtime_transaction_append_request_body_chunk",
     "msconnector_runtime_transaction_request_body_progress", "msconnector_runtime_transaction_response_body_progress")

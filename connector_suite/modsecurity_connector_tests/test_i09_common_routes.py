@@ -12,7 +12,6 @@ import subprocess
 import tempfile
 import unittest
 
-from modsecurity_connector_tests.c_source_contract import function_definition, has_response_companion
 from modsecurity_connector_tests.test_runtime_event_sink_failures import (
     FUNCTIONS, INCLUDES, runtime_fixture_definitions, runtime_fixture_lock_macros,
 )
@@ -207,28 +206,6 @@ class CommonRouteErrorTests(unittest.TestCase):
                     self.assertEqual(event["rule_id"], "")
                     self.assertEqual(state["cause"], cause)
                     self.assertEqual(state["cleanup"], 1)
-
-    @unittest.skipUnless(has_response_companion(ROOT), "the Connector has no response companion")
-    def test_companion_native_failure_classifier(self) -> None:
-        source = (source_path('common/runtime/response_companion_transport.c', root=ROOT)).read_text()
-        function = function_definition(source, "response_companion_error_class_from_error")
-        fixture = ('#include "common/runtime/msconnector_runtime.h"\n'
-                   'static msconnector_transaction_error_class\n') + function + r'''
-int main(void) {
-    msconnector_error error = {MSCONNECTOR_ERROR_MODSECURITY_FAILURE, "native", "fixture"};
-    if (response_companion_error_class_from_error(&error) !=
-        MSCONNECTOR_TRANSACTION_ERROR_INVALID_ENGINE_RESPONSE) return 1;
-    error.code = MSCONNECTOR_ERROR_BODY_TOO_LARGE;
-    if (response_companion_error_class_from_error(&error) !=
-        MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT) return 2;
-    error.code = MSCONNECTOR_ERROR_HOST_API_FAILURE;
-    return response_companion_error_class_from_error(&error) ==
-        MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR ? 0 : 3;
-}
-'''
-        binary = self.compile("classifier", fixture)
-        result = subprocess.run([str(binary)], timeout=10, check=False)
-        self.assertEqual(result.returncode, 0)
 
     def test_engine_callback_results_and_logging_reentry(self) -> None:
         fixture = r'''

@@ -20,7 +20,7 @@ from modsecurity_connector_ci.lib.common_runtime_source import runtime_unity_hea
 
 
 class RuntimeParallelTransactionTests(unittest.TestCase):
-    def test_native_overlap_ids_event_chain_and_active_lease(self) -> None:
+    def test_native_overlap_ids_and_event_chain(self) -> None:
         root = connector_root()
         compiler = shlex.split(os.environ.get("CC", "cc"))
         linker = shlex.split(os.environ.get("CXX", "c++"))
@@ -78,7 +78,7 @@ class RuntimeParallelTransactionTests(unittest.TestCase):
                                     text=True, timeout=25, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr[-6000:])
             summary = json.loads(result.stdout)
-            for key in ("independent_overlap", "allow_block_lifecycle", "unique_ids", "expired_duplicate_lease"):
+            for key in ("independent_overlap", "allow_block_lifecycle", "unique_ids"):
                 self.assertEqual(summary[key], 1, key)
             records = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()]
             self.assertGreaterEqual(len(records), summary["concurrent_transactions"])

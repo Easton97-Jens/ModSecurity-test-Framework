@@ -36,8 +36,6 @@ struct mapping {
     int allocation_kind;
     const void *joined_common;
     const void *joined_native;
-    const void *joined_runtime;
-    const void *joined_entry;
 };
 /* Associations come from observed nested allocation calls, never from equal
  * looking IDs or the layout of an opaque runtime transaction. */
@@ -80,10 +78,6 @@ struct observed_subject {
     int intervention_known;
     int intervention_status;
     int intervention_disruptive;
-    int framing_known;
-    size_t content_length;
-    size_t buffered_body_size;
-    size_t remaining;
     struct observed_finalization finalize;
 };
 static struct mapping mappings[MAP_CAPACITY];
@@ -253,7 +247,6 @@ struct serialized_subject {
     char intervention_disruptive[32];
     char input_size[32];
     const char *input_kind;
-    char framing[256];
     char finalize[256];
 };
 
@@ -265,7 +258,6 @@ static struct serialized_subject serialize_subject(const struct observed_subject
         .intervention_disruptive = "null",
         .input_size = "null",
         .input_kind = "null",
-        .framing = "null",
         .finalize = "null",
     };
     struct serialized_subject *serialized = &value;
@@ -281,10 +273,6 @@ static struct serialized_subject serialize_subject(const struct observed_subject
         (void)snprintf(serialized->input_size, sizeof(serialized->input_size), "%zu", observed->input_size);
         serialized->input_kind = observed->data_present ? "\"non_null_buffer\"" : "\"null_buffer\"";
     }
-    if (observed->framing_known)
-        (void)snprintf(serialized->framing, sizeof(serialized->framing),
-            "{\"content_length\":%zu,\"buffered_body_size\":%zu,\"remaining\":%zu}",
-            observed->content_length, observed->buffered_body_size, observed->remaining);
     if (observed->finalize.known)
         (void)snprintf(serialized->finalize, sizeof(serialized->finalize),
             "{\"handle_cleared\":%d,\"finished\":%d,\"cleanup_started\":%d,"
@@ -326,7 +314,7 @@ static void event(const char *function, const char *edge, uint64_t call,
         "\"pending_calls\":%u,\"live_mappings\":%u,\"native_mime_selection\":null,\"host_eos\":null,"
         "\"allocation_scope_call\":%s,\"allocation_join_verified\":%s,\"runtime_eos_handoff\":%s,"
         "\"argument_response_status\":%s,\"intervention_status\":%s,\"intervention_disruptive\":%s,"
-        "\"allocation_scope_kind\":%s,\"wall_ns\":%" PRIu64 ",\"wall_sample_end_monotonic_ns\":%" PRIu64 ",\"host_framing\":%s,\"runtime_finalize_snapshot\":%s}\n",
+        "\"allocation_scope_kind\":%s,\"wall_ns\":%" PRIu64 ",\"wall_sample_end_monotonic_ns\":%" PRIu64 ",\"runtime_finalize_snapshot\":%s}\n",
         (long)getpid(), (long)geteuid(), (long)getegid(), ++sequence, clocks.monotonic_ns, call,
         run, profile, fixture, function, edge, identity.id, identity.canonical, observed->phase, result,
         atomic_load(&budget->invalid) ? "true" : "false",
@@ -334,7 +322,7 @@ static void event(const char *function, const char *edge, uint64_t call,
         argument_committed == NULL ? "null" : argument_committed, state,
         serialized.input_size, serialized.input_kind, pending, live, allocation,
         entry != NULL && entry->allocation_join_verified ? "true" : "false", serialized.eos_handoff, serialized.response_status,
-        serialized.intervention_status, serialized.intervention_disruptive, kind, clocks.wall_ns, clocks.wall_sample_end_ns, serialized.framing, serialized.finalize);
+        serialized.intervention_status, serialized.intervention_disruptive, kind, clocks.wall_ns, clocks.wall_sample_end_ns, serialized.finalize);
     if (length <= 0 || (size_t)length >= sizeof(record)) { invalid(); return; }
     unsigned int previous = atomic_load(&budget->bytes);
     do {
@@ -686,107 +674,6 @@ uint64_t msconnector_lifecycle_runtime_scope_call(
     return call;
 }
 
-int msconnector_lifecycle_authorization_request_eos(
-    const msconnector_runtime_transaction *transaction, size_t content_length,
-    size_t buffered_body_size, size_t remaining) {
-    int saved = errno;
-    struct observed_subject observed = subject(transaction, 2, 2);
-    observed.framing_known = 1; observed.content_length = content_length;
-    observed.buffered_body_size = buffered_body_size; observed.remaining = remaining;
-    uint64_t call = enter_subject("authorization_request_eos", &observed, NULL);
-    (void)pthread_mutex_lock(&lock);
-    const struct mapping *runtime = lookup(transaction, 2);
-    int result = runtime != NULL && runtime->allocation_join_verified &&
-        verified_runtime(transaction, runtime->joined_common, runtime->joined_native, 1) != NULL &&
-        remaining == 0U && buffered_body_size <= content_length;
-    (void)pthread_mutex_unlock(&lock);
-    errno = saved;
-    returned_subject("authorization_request_eos", call, &observed, result, 0, NULL);
-    return result;
-}
-
-static int associate_companion(const void *key, int kind,
-    const struct mapping *runtime, const void *transaction, const void *entry_key) {
-    const struct mapping *common = lookup(runtime->joined_common, 0);
-    remember(key, kind, NULL, NULL);
-    struct mapping *joined = lookup(key, kind);
-    if (joined == NULL || common == NULL) return 0;
-    (void)snprintf(joined->id, sizeof(joined->id), "%s", common->id);
-    (void)snprintf(joined->canonical, sizeof(joined->canonical), "%s", common->canonical);
-    joined->id_origin = "observed_common_association";
-    joined->allocation_scope_call = runtime->allocation_scope_call;
-    joined->allocation_kind = runtime->allocation_kind;
-    joined->allocation_join_verified = 1;
-    joined->joined_common = runtime->joined_common;
-    joined->joined_native = runtime->joined_native;
-    joined->joined_runtime = transaction;
-    joined->joined_entry = entry_key;
-    return 1;
-}
-
-int msconnector_lifecycle_companion_registered(const void *entry,
-    const msconnector_runtime_transaction *transaction,
-    const msconnector_transaction_contract *common, const Transaction *native) {
-    int saved = errno;
-    uint64_t call = enter("companion_registered", entry, 4, 0);
-    (void)pthread_mutex_lock(&lock);
-    const struct mapping *runtime = verified_runtime(transaction, common, native, 1);
-    int result = runtime != NULL && entry != NULL && lookup(entry, 4) == NULL;
-    if (result) result = associate_companion(entry, 4, runtime, transaction, entry);
-    (void)pthread_mutex_unlock(&lock);
-    errno = saved;
-    returned("companion_registered", call, entry, 4, 0, result, 0);
-    return result;
-}
-
-int msconnector_lifecycle_companion_claimed(
-    const msconnector_runtime_response_companion_session *session,
-    const void *entry, const msconnector_runtime_transaction *transaction,
-    const msconnector_transaction_contract *common, const Transaction *native) {
-    int saved = errno;
-    uint64_t call = enter("companion_claimed", session, 5, 0);
-    (void)pthread_mutex_lock(&lock);
-    const struct mapping *runtime = verified_runtime(transaction, common, native, 1);
-    const struct mapping *registered = lookup(entry, 4);
-    int result = runtime != NULL && registered != NULL &&
-        registered->allocation_join_verified && registered->joined_runtime == transaction &&
-        registered->joined_common == common && registered->joined_native == native &&
-        session != NULL && lookup(session, 5) == NULL;
-    if (result) result = associate_companion(session, 5, runtime, transaction, entry);
-    (void)pthread_mutex_unlock(&lock);
-    errno = saved;
-    returned("companion_claimed", call, session, 5, 0, result, 0);
-    return result;
-}
-
-int msconnector_lifecycle_companion_retired(
-    const msconnector_runtime_transaction *transaction,
-    const msconnector_transaction_contract *common, const Transaction *native) {
-    int saved = errno;
-    uint64_t call = enter("companion_retired", transaction, 2, 0);
-    (void)pthread_mutex_lock(&lock);
-    const struct mapping *runtime = verified_runtime(transaction, common, native, 0);
-    int result = runtime != NULL && lookup(common, 0) == NULL && lookup(native, 1) == NULL;
-    if (result) {
-        for (size_t index = 0U; index < MAP_CAPACITY; ++index) {
-            struct mapping *entry = &mappings[index];
-            if ((entry->native == 4 || entry->native == 5) &&
-                entry->joined_runtime == transaction && entry->joined_common == common &&
-                entry->joined_native == native) memset(entry, 0, sizeof(*entry));
-        }
-    }
-    (void)pthread_mutex_unlock(&lock);
-    errno = saved;
-    returned("companion_retired", call, transaction, 2, 0, result, 0);
-    if (result) {
-        (void)pthread_mutex_lock(&lock);
-        forget(transaction, 2);
-        (void)pthread_mutex_unlock(&lock);
-    }
-    errno = saved;
-    return result;
-}
-
 uint64_t msconnector_lifecycle_host_begin(void) {
     int saved = errno;
     if (host_scope_depth == HOST_SCOPE_CAPACITY) {
@@ -977,88 +864,4 @@ void __wrap_msconnector_runtime_transaction_destroy(msconnector_runtime_transact
     uint64_t call = enter("runtime_destroy", key, 2, 0);
     __real_msconnector_runtime_transaction_destroy(transaction);
     returned("runtime_destroy", call, key, 2, 0, 0, 1);
-}
-
-/* Companion APIs are genuine external TU calls, separate from ordinary
- * same-runtime-object calls which GNU ld --wrap may not intercept. */
-extern int __real_msconnector_runtime_response_companion_handoff_with_handle(
-    msconnector_runtime_response_companion_registry *, msconnector_runtime_transaction *,
-    uint64_t, char *, msconnector_error *) __attribute__((weak));
-int __wrap_msconnector_runtime_response_companion_handoff_with_handle(
-    msconnector_runtime_response_companion_registry *registry,
-    msconnector_runtime_transaction *transaction, uint64_t ttl_ms,
-    char *handle, msconnector_error *error) {
-    uint64_t call = enter("companion_handoff", transaction, 2, 0);
-    int result = __real_msconnector_runtime_response_companion_handoff_with_handle(
-        registry, transaction, ttl_ms, handle, error);
-    returned("companion_handoff", call, transaction, 2, 0, result, 0);
-    return result;
-}
-extern int __real_msconnector_runtime_response_companion_claim_handle(
-    msconnector_runtime_response_companion_registry *, const char *,
-    msconnector_runtime_response_companion_session *, msconnector_error *) __attribute__((weak));
-int __wrap_msconnector_runtime_response_companion_claim_handle(
-    msconnector_runtime_response_companion_registry *registry, const char *handle,
-    msconnector_runtime_response_companion_session *session, msconnector_error *error) {
-    uint64_t call = enter("companion_claim", session, 5, 0);
-    int result = __real_msconnector_runtime_response_companion_claim_handle(registry, handle, session, error);
-    returned("companion_claim", call, session, 5, 0, result, 0);
-    return result;
-}
-extern int __real_msconnector_runtime_response_companion_revoke_handle(
-    msconnector_runtime_response_companion_registry *, const char *, msconnector_error *) __attribute__((weak));
-int __wrap_msconnector_runtime_response_companion_revoke_handle(
-    msconnector_runtime_response_companion_registry *registry, const char *handle,
-    msconnector_error *error) {
-    uint64_t call = enter("companion_revoke", NULL, 4, 0);
-    int result = __real_msconnector_runtime_response_companion_revoke_handle(registry, handle, error);
-    returned("companion_revoke", call, NULL, 4, 0, result, 0);
-    return result;
-}
-#define COMPANION_SESSION_API(suffix, phase_number, eos, signature, arguments) \
-extern int __real_msconnector_runtime_response_companion_session_##suffix signature __attribute__((weak)); \
-int __wrap_msconnector_runtime_response_companion_session_##suffix signature { \
-    struct observed_subject observed = subject(session, 5, phase_number); \
-    observed.runtime_eos_handoff = eos; \
-    uint64_t call = enter_subject("companion_session_" #suffix, &observed, NULL); \
-    int result = __real_msconnector_runtime_response_companion_session_##suffix arguments; \
-    returned_subject("companion_session_" #suffix, call, &observed, result, 0, NULL); \
-    return result; \
-}
-COMPANION_SESSION_API(process_response_headers, 3, NULL,
-    (msconnector_runtime_response_companion_session *session, const msconnector_response *response,
-     msconnector_decision *decision, msconnector_error *error), (session, response, decision, error))
-COMPANION_SESSION_API(finish_response_body, 4, "companion_response_body_finish",
-    (msconnector_runtime_response_companion_session *session, msconnector_decision *decision,
-     msconnector_error *error), (session, decision, error))
-COMPANION_SESSION_API(set_response_commit_state, 0, NULL,
-    (msconnector_runtime_response_companion_session *session, int headers_sent, int body_started,
-     msconnector_error *error), (session, headers_sent, body_started, error))
-COMPANION_SESSION_API(record_host_action, 0, NULL,
-    (msconnector_runtime_response_companion_session *session, const msconnector_decision *decision,
-     msconnector_decision_action actual_action, int visible_http_status, const char *transport_result,
-     int connection_aborted, msconnector_error *error),
-    (session, decision, actual_action, visible_http_status, transport_result, connection_aborted, error))
-COMPANION_SESSION_API(fail, 0, NULL,
-    (msconnector_runtime_response_companion_session *session, msconnector_transaction_error_class error_class,
-     msconnector_error *error), (session, error_class, error))
-COMPANION_SESSION_API(cancel, 0, NULL,
-    (msconnector_runtime_response_companion_session *session, int upstream_disconnect,
-     msconnector_error *error), (session, upstream_disconnect, error))
-COMPANION_SESSION_API(release, 0, NULL,
-    (msconnector_runtime_response_companion_session *session, msconnector_error *error), (session, error))
-#undef COMPANION_SESSION_API
-extern int __real_msconnector_runtime_response_companion_session_append_response_body_chunk(
-    msconnector_runtime_response_companion_session *, const unsigned char *, size_t,
-    msconnector_error *) __attribute__((weak));
-int __wrap_msconnector_runtime_response_companion_session_append_response_body_chunk(
-    msconnector_runtime_response_companion_session *session, const unsigned char *data,
-    size_t size, msconnector_error *error) {
-    struct observed_subject observed = subject(session, 5, 4);
-    observed.input_known = 1; observed.input_size = size; observed.data_present = data != NULL;
-    uint64_t call = enter_subject("companion_session_append_response_body_chunk", &observed, NULL);
-    int result = __real_msconnector_runtime_response_companion_session_append_response_body_chunk(
-        session, data, size, error);
-    returned_subject("companion_session_append_response_body_chunk", call, &observed, result, 0, NULL);
-    return result;
 }
