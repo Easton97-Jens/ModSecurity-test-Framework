@@ -508,7 +508,7 @@ check-connector-parity:
 	@test -n "$(PARITY_PROFILE)" || { echo "PARITY_PROFILE is required" >&2; exit 2; }
 	@test -n "$(PARITY_URL)" || { echo "PARITY_URL is required" >&2; exit 2; }
 	@test -n "$(PARITY_BACKEND_PORT)" || { echo "PARITY_BACKEND_PORT is required" >&2; exit 2; }
-	$(PYTHON) "$(CONNECTOR_PARITY_TOOL)" --profile "$(PARITY_PROFILE)" --mode "$(PARITY_MODE)" --protocol "$(PARITY_PROTOCOL)" --url "$(PARITY_URL)" --backend-port "$(PARITY_BACKEND_PORT)" $(if $(PARITY_CACERT),--cacert "$(PARITY_CACERT)",) $(if $(PARITY_EVENT_LOG),--event-log "$(PARITY_EVENT_LOG)",) $(if $(PARITY_OUTPUT),--output "$(PARITY_OUTPUT)",)
+	$(PYTHON) "$(CONNECTOR_PARITY_TOOL)" --profile "$(PARITY_PROFILE)" --mode "$(PARITY_MODE)" --protocol "$(PARITY_PROTOCOL)" --url "$(PARITY_URL)" --backend-port "$(PARITY_BACKEND_PORT)" $(if $(PARITY_CACERT),--cacert "$(PARITY_CACERT)",) $(if $(PARITY_EVENT_LOG),--event-log "$(PARITY_EVENT_LOG)",) $(if $(PARITY_OUTPUT),--json > "$(PARITY_OUTPUT)",)
 
 test-protocol-client:
 	PYTHONPYCACHEPREFIX="$(BUILD_ROOT)/pycache" $(PYTHON) -m unittest discover -s tests/protocol_client -v

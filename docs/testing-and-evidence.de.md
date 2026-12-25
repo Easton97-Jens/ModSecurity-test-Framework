@@ -149,8 +149,8 @@ make check-connector-parity PARITY_PROFILE=nginx PARITY_MODE=strict \
 schreibt. Die Prüfung verlangt dann für jeden Treffer in Phase 4 auch einen Eintrag mit
 der Regel-ID.
 
-`PARITY_PROTOCOL` wählt `h1`, `h2`, `h2-cleartext` oder `h3`. Curl muss das gewählte
-Protokoll unterstützen. `PASS` heißt, dass der Fall den Vertrag erfüllt, `FAIL`, dass
+`PARITY_PROTOCOL` wählt `h1`, `h2`, `h2-cleartext` oder `h3`. Das Werkzeug nutzt
+das erste `curl` im `PATH`; es muss das gewählte Protokoll unterstützen. `PASS` heißt, dass der Fall den Vertrag erfüllt, `FAIL`, dass
 er abweicht, und `LIMITED`, dass der Vertrag das Profil ausnimmt und nichts
 ausgeführt wurde. Der Befehl endet mit `0` ohne Abweichung, mit `1` bei einer
 Abweichung, mit `2` bei falschen Argumenten und mit `77`, wenn die Prüfung nicht

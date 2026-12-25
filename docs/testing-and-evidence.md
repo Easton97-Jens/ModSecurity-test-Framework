@@ -142,8 +142,8 @@ make check-connector-parity PARITY_PROFILE=nginx PARITY_MODE=strict \
 Set `PARITY_EVENT_LOG` to the event log (JSON lines) that the connector writes. The
 check then also requires an entry with the rule ID for every Phase 4 match.
 
-`PARITY_PROTOCOL` selects `h1`, `h2`, `h2-cleartext`, or `h3`. Curl must support
-the selected protocol. `PASS` means that the case meets the contract, `FAIL` that
+`PARITY_PROTOCOL` selects `h1`, `h2`, `h2-cleartext`, or `h3`. The tool uses
+the first `curl` in `PATH`, which must support the selected protocol. `PASS` means that the case meets the contract, `FAIL` that
 it differs, and `LIMITED` that the contract exempts the profile and nothing was
 run. The command exits `0` without a difference, `1` with one, `2` for wrong
 arguments, and `77` if the check could not run.

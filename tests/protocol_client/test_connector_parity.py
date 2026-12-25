@@ -108,15 +108,14 @@ def run_against_model(mode: str, *, hold: bool = True, profile: str = "nginx") -
     server = ModelServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
-            output = Path(directory) / "result.json"
+        with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
             code = parity.main(
                 [
                     "--profile", profile, "--mode", mode, "--backend-port", str(port),
-                    "--url", f"http://127.0.0.1:{server.server_port}", "--output", str(output),
+                    "--url", f"http://127.0.0.1:{server.server_port}", "--json",
                 ]
             )
-            document = json.loads(output.read_text(encoding="utf-8"))
+            document = json.loads(output.getvalue())
     finally:
         server.shutdown()
         server.server_close()
@@ -175,7 +174,7 @@ class ComparisonTest(unittest.TestCase):
         expired = parity.subprocess.TimeoutExpired("curl", 30)
         backend = mock.Mock(hits=mock.Mock(return_value=0))
         with mock.patch.object(parity.subprocess, "run", side_effect=expired):
-            seen = parity.observe(backend, "curl", "h1", "http://127.0.0.1", {}, Path("."), None)
+            seen = parity.observe(backend, "h1", "http://127.0.0.1", {}, Path("."), None)
         case = CASES["p4-late-length"]
         self.assertTrue(parity.differences(parity.expected_for(case, "strict"), case["request"], seen))
 
@@ -204,8 +203,10 @@ class EventLogTest(unittest.TestCase):
             self.assertTrue(log.missing(1100301, 1))
 
     def test_unreadable_log_blocks_the_check_instead_of_counting_as_missing(self) -> None:
-        with tempfile.TemporaryDirectory() as directory, self.assertRaises(parity.ParityError):
-            parity.EventLog(Path(directory)).matches(1100301)
+        with tempfile.TemporaryDirectory() as directory:
+            log = parity.EventLog(Path(directory))
+            with self.assertRaises(parity.ParityError):
+                log.matches(1100301)
 
     def test_missing_entry_fails_only_the_phase_4_cases(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

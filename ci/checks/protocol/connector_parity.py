@@ -242,9 +242,9 @@ def case_url(base: str, token: str, request: dict[str, Any]) -> str:
 
 
 def curl_command(
-    curl: str, protocol: str, url: str, request: dict[str, Any], body_file: Path, cacert: str | None
+    protocol: str, url: str, request: dict[str, Any], body_file: Path, cacert: str | None
 ) -> list[str]:
-    command = [curl, "--silent", "--globoff", "--noproxy", "*", "--max-time", str(CURL_TIMEOUT_SECONDS)]
+    command = ["curl", "--silent", "--globoff", "--noproxy", "*", "--max-time", str(CURL_TIMEOUT_SECONDS)]
     command += PROTOCOL_OPTIONS[protocol]
     if cacert:
         command += ["--cacert", cacert]
@@ -280,10 +280,10 @@ def parse_transfers(output: str) -> tuple[Transfer, ...]:
 
 
 def observe(
-    backend: Backend, curl: str, protocol: str, base: str, request: dict[str, Any], work: Path, cacert: str | None
+    backend: Backend, protocol: str, base: str, request: dict[str, Any], work: Path, cacert: str | None
 ) -> Observation:
     token = uuid.uuid4().hex
-    command = curl_command(curl, protocol, case_url(base, token, request), request, work / "request-body", cacert)
+    command = curl_command(protocol, case_url(base, token, request), request, work / "request-body", cacert)
     try:
         completed = subprocess.run(
             command, capture_output=True, text=True, timeout=CURL_TIMEOUT_SECONDS + 10, check=False
@@ -367,10 +367,10 @@ def loopback_url(value: str) -> str:
     return value
 
 
-def curl_blocker(curl: str | None, protocol: str) -> str | None:
-    if curl is None:
+def curl_blocker(protocol: str) -> str | None:
+    if shutil.which("curl") is None:
         return "curl is not installed"
-    features = subprocess.run([curl, "--version"], capture_output=True, text=True, timeout=10, check=False).stdout
+    features = subprocess.run(["curl", "--version"], capture_output=True, text=True, timeout=10, check=False).stdout
     required = {"h2": "HTTP2", "h2-cleartext": "HTTP2", "h3": "HTTP3"}.get(protocol)
     if required and not re.search(rf"\b{required}\b", features):
         return f"curl has no {required} support"
@@ -386,20 +386,21 @@ def parse_arguments(arguments: list[str] | None, contract: dict[str, Any]) -> ar
     parser.add_argument("--backend-port", required=True, type=int, help="loopback port the host forwards to")
     parser.add_argument("--case", action="append", choices=[case["id"] for case in contract["cases"]])
     parser.add_argument("--cacert", help="CA certificate for an https URL")
-    parser.add_argument("--curl", default=shutil.which("curl"))
     parser.add_argument("--event-log", type=Path, help="log that the connector writes; checks Phase 4 matches in it")
-    parser.add_argument("--output", type=Path, help="write the result as JSON")
+    parser.add_argument("--json", action="store_true", help="print the result as JSON; the table goes to stderr")
     return parser.parse_args(arguments)
 
 
 def report(options: argparse.Namespace, results: list[dict[str, Any]]) -> int:
     counts = collections.Counter(item["result"] for item in results)
+    table = sys.stderr if options.json else sys.stdout
     for item in results:
-        print(f"{item['result']:8}{item['case']:26}{'; '.join(item['detail'])}")
+        print(f"{item['result']:8}{item['case']:26}{'; '.join(item['detail'])}", file=table)
     if not options.event_log:
-        print("The log of the connector was not checked (--event-log).")
-    print(f"{options.profile} {options.mode} {options.protocol}: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
-    if options.output:
+        print("The log of the connector was not checked (--event-log).", file=table)
+    summary = ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
+    print(f"{options.profile} {options.mode} {options.protocol}: {summary}", file=table)
+    if options.json:
         document = {
             "schema_version": 1,
             "claim": "developer check of one running host, no canonical evidence",
@@ -409,7 +410,7 @@ def report(options: argparse.Namespace, results: list[dict[str, Any]]) -> int:
             "event_log_checked": options.event_log is not None,
             "results": results,
         }
-        options.output.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(document, indent=2))
     if counts["FAIL"]:
         return EXIT_FAIL
     return 0 if counts["PASS"] else EXIT_BLOCKED
@@ -421,7 +422,7 @@ def main(arguments: list[str] | None = None) -> int:
     if options.protocol == "h3" and contract["profiles"][options.profile].get("h3") == "host_unsupported":
         print("BLOCKED: this host has no HTTP/3", file=sys.stderr)
         return EXIT_BLOCKED
-    blocker = curl_blocker(options.curl, options.protocol)
+    blocker = curl_blocker(options.protocol)
     if blocker:
         print(f"BLOCKED: {blocker}", file=sys.stderr)
         return EXIT_BLOCKED
@@ -435,9 +436,7 @@ def main(arguments: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="connector-parity-") as directory:
 
             def observer(request: dict[str, Any]) -> Observation:
-                return observe(
-                    backend, options.curl, options.protocol, options.url, request, Path(directory), options.cacert
-                )
+                return observe(backend, options.protocol, options.url, request, Path(directory), options.cacert)
 
             event_log = EventLog(options.event_log) if options.event_log else None
             selected = set(options.case or ()) or None
