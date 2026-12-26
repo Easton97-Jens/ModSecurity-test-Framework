@@ -627,6 +627,20 @@ def product_holds_responses() -> bool:
         NGINX / "src/ngx_http_modsecurity_body_filter.c").read_text(encoding="utf-8")
 
 
+# The writer prologue of a Parent whose operators choose the event log.
+EVENT_LOG_CHOICE = '''    if (mcf->phase4_log_file->fd == STDERR_FILENO) {
+        if (msconnector_event_write_general_line(event, line, sizeof(line))) {
+            ngx_log_error(NGX_LOG_WARN, r->connection->log, 0, "%s", line);
+        }
+        return @OK@;
+    }
+    stamped = *event;
+    msconnector_event_timestamp_now(timestamp, sizeof(timestamp));
+    stamped.meta.timestamp = timestamp;
+    event = &stamped;
+'''
+
+
 class NginxCommonAdoptionCheckerTests(unittest.TestCase):
     """Exercise semantic contracts against isolated inactive-branch decoys."""
 
@@ -1182,6 +1196,37 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
                         else:
                             replace_in_function(path, signature, old, new)
                     self._assert_rejected(mutate, "NGINX request JSONL projection and serialization retain the active ordered fail-closed pipeline")
+
+    def test_jsonl_pipelines_accept_the_event_log_choice_and_reject_drift(self) -> None:
+        def with_choice(repository, old="", new=""):
+            path = repository / "connectors/nginx/src/ngx_http_modsecurity_common.h"
+            text = path.read_text()
+            if "STDERR_FILENO" not in text:
+                text = text.replace(
+                    "    char connection_id[32];\n    msconnector_event projected;",
+                    "    char connection_id[32];\n    char timestamp[MSCONNECTOR_EVENT_TIMESTAMP_SIZE];\n"
+                    "    msconnector_event stamped;\n    msconnector_event projected;")
+                head, *bodies = text.split("    ssize_t written;\n\n")
+                self.assertEqual(len(bodies), 2)
+                text = head + "".join(
+                    "    ssize_t written;\n\n" + EVENT_LOG_CHOICE.replace("@OK@", ok) + body
+                    for ok, body in zip(("1", "NGX_OK"), bodies))
+            self.assertEqual(text.count(old), 2 if old else len(text) + 1)
+            path.write_text(text.replace(old, new) if old else text)
+
+        messages = [f"NGINX {caller} JSONL projection and serialization retain the active ordered fail-closed pipeline"
+                    for caller in ("request", "strict")]
+        result = self._run_checker(with_choice)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for old, new in (
+            ("->fd == STDERR_FILENO", "->fd != STDERR_FILENO"),
+            ("msconnector_event_write_general_line(event, line,", "msconnector_event_write_jsonl_line(event, line,"),
+            ("    event = &stamped;\n", ""),
+            ("    stamped = *event;\n", ""),
+        ):
+            for message in messages:
+                with self.subTest(fragment=old, message=message):
+                    self._assert_rejected(lambda repo, old=old, new=new: with_choice(repo, old, new), message)
 
     def test_strict_projected_jsonl_pipeline_rejects_raw_event_and_early_success(self) -> None:
         signature = "static ngx_inline ngx_int_t\nngx_http_modsecurity_write_phase_event_jsonl"

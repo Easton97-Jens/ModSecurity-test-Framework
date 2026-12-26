@@ -1690,12 +1690,31 @@ def c_event_jsonl_pipeline(active, strict=False):
         return False
     log = r'ngx_log_error\([^;{}]*\);\s*'
     failure = 'NGX_ERROR' if strict else '0'
+    success = 'NGX_OK' if strict else '1'
+    # A Parent with the values `general` and `off` first sends the event to the
+    # error log, or else stamps a copy before the unchanged pipeline.
+    general_log = (
+        r'if\s*\(mcf->phase4_log_file->fd\s*==\s*STDERR_FILENO\)\s*\{\s*'
+        r'if\s*\(msconnector_event_write_general_line\(\s*event\s*,\s*line\s*,\s*'
+        r'sizeof\(line\)\s*\)\s*\)\s*\{\s*' + log + r'\}\s*'
+        r'return\s+' + success + r';\s*\}\s*'
+        r'stamped\s*=\s*\*event;\s*'
+        r'msconnector_event_timestamp_now\(\s*timestamp\s*,\s*sizeof\(timestamp\)\s*\);\s*'
+        r'stamped\.meta\.timestamp\s*=\s*timestamp;\s*event\s*=\s*&stamped;\s*'
+    )
+    declarations = (
+        r'char\s+timestamp\[MSCONNECTOR_EVENT_TIMESTAMP_SIZE\];\s*'
+        r'msconnector_event\s+stamped;\s*'
+    )
+    chooses_log = 'STDERR_FILENO' in active
     prefix = (
         r'\{\s*char\s+line\[4096\];\s*'
         r'char\s+uri\[MSCONNECTOR_EVENT_URI_SAFE_BUFFER_SIZE\];\s*'
         r'char\s+connection_id\[32\];\s*'
+        + (declarations if chooses_log else '') +
         r'msconnector_event\s+projected;\s*int\s+json_truncated\s*=\s*0;\s*'
         r'size_t\s+line_length;\s*ssize_t\s+written;\s*'
+        + (general_log if chooses_log else '') +
         r'if\s*\(\s*!ngx_http_modsecurity_bounded_event_uri\(\s*event\s*,\s*'
         r'&projected\s*,\s*uri\s*,\s*sizeof\(uri\)\s*\)\s*\|\|\s*'
         r'!ngx_http_modsecurity_apply_event_provenance\(\s*r\s*,\s*&projected\s*,\s*'

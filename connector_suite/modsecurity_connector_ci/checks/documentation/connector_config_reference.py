@@ -1267,6 +1267,7 @@ ENGINE_DETAILS: dict[str, tuple[str, str, str, str]] = {
     "SecAuditLogType": ("SecAuditLogType Serial", "audit log type", DEFAULT_NO_EXAMPLE, "Sets the selected audit-log write mode."),
     "SecAuditLogParts": ("SecAuditLogParts <parts>", "audit part letters", DEFAULT_NO_EXAMPLE, "Selects audit-log parts."),
     "SecAuditLog": ("SecAuditLog <path>", "path", DEFAULT_NO_EXAMPLE, "Sets the engine audit-log path."),
+    "Include": ("Include <path-or-glob>", "path or glob", DEFAULT_NO_EXAMPLE, "Loads engine configuration/rules; loading fails when the path matches no file."),
     "IncludeOptional": ("IncludeOptional <path-or-glob>", "path or glob", DEFAULT_NO_EXAMPLE, "Loads optional engine configuration/rules if present."),
     "SecRule": ("SecRule VARIABLE \"OPERATOR\" \"id:<id>,phase:<n>,actions\"", "rule expression", DEFAULT_NO_EXAMPLE, "Defines a rule from a variable, operator, and comma-separated actions. The local illustration uses RESPONSE_BODY, @contains, id, phase, deny, log, and status; redirect and transformations are separate action forms whose validity and observable effect remain engine/host- and commit-boundary dependent."),
 }
@@ -1330,10 +1331,12 @@ def extract_engine_directives(root: Path) -> list[dict[str, Any]]:
     seen: dict[str, str] = {}
     for path in sorted((root / "examples").glob("*/rules/*.conf")):
         for line in path.read_text(encoding="utf-8").splitlines():
-            match = re.match(r"\s*(Sec[A-Za-z0-9]+|Include[A-Za-z0-9]+)\b", line)
+            match = re.match(r"\s*(Sec[A-Za-z0-9]+|Include[A-Za-z0-9]*)\b", line)
             if match:
                 seen.setdefault(match.group(1), path.relative_to(root).as_posix())
-    if set(seen) != set(ENGINE_DETAILS):
+    # libModSecurity 3 does not know IncludeOptional, so examples may use Include.
+    unused = set(ENGINE_DETAILS) - set(seen)
+    if not set(seen) <= set(ENGINE_DETAILS) or not unused < {"Include", "IncludeOptional"}:
         raise ValueError(f"ModSecurity directive extractor/schema drift: {sorted(seen)}")
     result: list[dict[str, Any]] = []
     for name in sorted(seen):
@@ -3242,6 +3245,37 @@ def _assert_source_default_contracts(root: Path, options: Iterable[dict[str, Any
     _assert_traefik_defaults(root, by_key)
 
 
+# A Parent that defines both reserved words lets the operator choose the event
+# log; an earlier Parent accepts only a path and keeps its own description.
+EVENT_LOG_HEADER = "common/include/msconnector/event_jsonl.h"
+EVENT_LOG_OPTIONS = frozenset({"modsecurity_phase4_log", "event_path", "phase4_event_log"})
+EVENT_LOG_ALLOWED_VALUES = "a private file path | general | off"
+EVENT_LOG_EFFECT = (
+    "Chooses where the connector logs phase events and Phase 4 matches: a path appends metadata-only JSONL to the "
+    "connector's own private file, general writes one text line per match, decision, or error to the general log of "
+    "the host, and off writes nothing."
+)
+
+
+def _event_log_words_are_defined(root: Path) -> bool:
+    text = _read(root, EVENT_LOG_HEADER)
+    defined = [
+        re.search(rf'^#define[ \t]+MSCONNECTOR_EVENT_LOG_{word.upper()}[ \t]+"{word}"[ \t]*$', text, re.MULTILINE) is not None
+        for word in ("general", "off")
+    ]
+    if any(defined) != all(defined):
+        raise ValueError("event log values must define both general and off")
+    return all(defined)
+
+
+def _apply_event_log_values(root: Path, options: Iterable[dict[str, Any]]) -> None:
+    if not _event_log_words_are_defined(root):
+        return
+    for option in options:
+        if option["name"] in EVENT_LOG_OPTIONS:
+            option.update(allowed_values=EVENT_LOG_ALLOWED_VALUES, runtime_effect=EVENT_LOG_EFFECT, description=EVENT_LOG_EFFECT)
+
+
 def build_inventory(root: Path = ROOT) -> list[dict[str, Any]]:
     """Build the complete source-backed, deterministic inventory."""
     options: list[dict[str, Any]] = []
@@ -3254,6 +3288,7 @@ def build_inventory(root: Path = ROOT) -> list[dict[str, Any]]:
     options.extend(extract_common_runtime(root))
     options.extend(extract_engine_directives(root))
     options.extend(extract_host_example_fields(root, options))
+    _apply_event_log_values(root, options)
     # JSON inventory order is stable and deliberately puts primary/native rows
     # before compatibility rows when names compare equally.
     options = sorted(options, key=lambda option: (option["connector"], option["compatibility_only"], option["name"]))
@@ -3433,6 +3468,8 @@ GERMAN_TEXT: dict[str, str] = {
     "remote key paired with rules_remote_url": "Remote-Schlüssel, der mit rules_remote_url gepaart wird",
     "required for uds; absolute with no NUL or '..' segment": "für uds erforderlich; absolut und ohne NUL- oder '..'-Segment",
     "rule expression": "Regelausdruck",
+    EVENT_LOG_ALLOWED_VALUES: "privater Dateipfad | general | off",
+    EVENT_LOG_EFFECT: "Wählt, wohin der Connector Phasenereignisse und Phase-4-Treffer schreibt: Ein Pfad hängt reine Metadaten als JSONL an die eigene private Datei des Connectors an, general schreibt je Treffer, Entscheidung oder Fehler eine Textzeile in das allgemeine Log des Hosts, und off schreibt nichts.",
     "same grammar as event_path": "gleiche Grammatik wie event_path",
     "see CLI usage; path/host:port where applicable": "siehe CLI-Verwendung; gegebenenfalls Pfad/host:port",
     "the explicit value in the selected checked-in example": "der explizite Wert im ausgewählten eingecheckten Beispiel",
@@ -3750,6 +3787,7 @@ GERMAN_TEXT: dict[str, str] = {
     "Loads a local rule file through libmodsecurity during configuration loading.": "Lädt während des Konfigurationsladens eine lokale Regeldatei über libmodsecurity.",
     "Loads and creates the connector-neutral runtime before requests are served.": "Lädt und erzeugt die connectorneutrale Runtime, bevor Requests bedient werden.",
     "Loads inline content through libmodsecurity during configuration loading.": "Lädt während des Konfigurationsladens Inline-Inhalt über libmodsecurity.",
+    "Loads engine configuration/rules; loading fails when the path matches no file.": "Lädt Engine-Konfiguration/Regeln; das Laden schlägt fehl, wenn der Pfad auf keine Datei passt.",
     "Loads optional engine configuration/rules if present.": "Lädt optionale Engine-Konfiguration/Regeln, sofern vorhanden.",
     "Loads rules from a local file.": "Lädt Regeln aus einer lokalen Datei.",
     "Loads rules with msc_rules_add_file during filter initialisation.": "Lädt bei der Filterinitialisierung Regeln mit msc_rules_add_file.",
