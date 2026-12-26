@@ -87,6 +87,38 @@ class ConnectorConfigReferenceTests(unittest.TestCase):
         self.assertIn("P2", request_gate["phase_relevance"])
         self.assertIn("pre-upstream", request_gate["security_relevance"])
 
+    def test_event_log_values_follow_the_parent_header(self) -> None:
+        def options() -> list[dict[str, str]]:
+            return [{"name": name, "allowed_values": "path", "runtime_effect": "", "description": ""}
+                    for name in ("event_path", "phase4_event_log", "modsecurity_phase4_log", "rules_file")]
+
+        both = '#define MSCONNECTOR_EVENT_LOG_GENERAL "general"\n#define MSCONNECTOR_EVENT_LOG_OFF "off"\n'
+        for text, expected in (("", "path"), (both, REFERENCE.EVENT_LOG_ALLOWED_VALUES)):
+            with self.subTest(text=text), patch.object(REFERENCE, "_read", return_value=text):
+                rows = options()
+                REFERENCE._apply_event_log_values(ROOT, rows)
+                self.assertEqual([row["allowed_values"] for row in rows], [expected] * 3 + ["path"])
+        with patch.object(REFERENCE, "_read", return_value=both.splitlines()[0]), \
+                self.assertRaisesRegex(ValueError, "both general and off"):
+            REFERENCE._apply_event_log_values(ROOT, options())
+        for text in (REFERENCE.EVENT_LOG_ALLOWED_VALUES, REFERENCE.EVENT_LOG_EFFECT):
+            self.assertNotEqual(REFERENCE._german_text(text), text)
+
+    def test_engine_directives_accept_either_include_form(self) -> None:
+        used = [name for name in REFERENCE.ENGINE_DETAILS if not name.startswith("Include")]
+        for includes, valid in ((["Include"], True), (["IncludeOptional"], True),
+                                (["Include", "IncludeOptional"], True), ([], False), (["IncludeOther"], False)):
+            with self.subTest(includes=includes), tempfile.TemporaryDirectory() as temporary:
+                rules = Path(temporary) / "examples/nginx/rules"
+                rules.mkdir(parents=True)
+                (rules / "a.conf").write_text("".join(f"{name} value\n" for name in used + includes), encoding="utf-8")
+                if valid:
+                    names = {row["name"] for row in REFERENCE.extract_engine_directives(Path(temporary))}
+                    self.assertEqual(names, set(used + includes))
+                else:
+                    with self.assertRaisesRegex(ValueError, "schema drift"):
+                        REFERENCE.extract_engine_directives(Path(temporary))
+
     def test_apache_example_file_mapping_is_complete_and_stable(self) -> None:
         example_by_directive = {
             item["name"]: item["example_file"]

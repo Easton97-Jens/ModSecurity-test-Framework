@@ -1382,7 +1382,7 @@
       "source_sha256": "0e59c41f53c8d1113d19be2ba65d527a802fbf2677a33349dceabf83614af6a5"
     }
   ],
-  "on_demand_definition_count": 9812,
+  "on_demand_definition_count": 9815,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -5307,6 +5307,8 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_retired_common_keys_are_rejections_instead_of_accepted_inventory",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_common_runtime_limits_are_extracted_from_enforced_header_caps",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_lighttpd_native_directive_inventory_is_closed_and_documents_opt_in_evidence",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_event_log_values_follow_the_parent_header",
+        "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_engine_directives_accept_either_include_form",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_example_file_mapping_is_complete_and_stable",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_descriptions_follow_each_parent_without_shared_state",
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigReferenceTests.test_apache_phase4_hold_selects_its_own_complete_description",
@@ -5325,7 +5327,7 @@
         "modsecurity_connector_tests.test_connector_config_reference.ConnectorConfigProjectionTests.test_projected_bytes_keep_exact_structural_and_other_output_checks"
       ],
       "source": "tests/test_connector_config_reference.py",
-      "source_sha256": "0eedc8d9607009f0c34005fb00b21a82971a3cf302295270007c09178a2f3fda"
+      "source_sha256": "82e25ea6a533a16772f1cb82929dd9f1009dbb7412a4fe887621ad9c40140a98"
     },
     {
       "contains_selected_definitions": [],
@@ -8797,6 +8799,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_rule_id_delegation_rejects_macro_overrides",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_current_projected_jsonl_pipelines_are_reported_without_traceback",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_projected_jsonl_pipeline_rejects_active_bypasses_and_decoys",
+        "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_jsonl_pipelines_accept_the_event_log_choice_and_reject_drift",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_strict_projected_jsonl_pipeline_rejects_raw_event_and_early_success",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_http1_aggregate_header_limit_classification_is_accepted",
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_header_limit_classification_drift_is_rejected",
@@ -8912,7 +8915,7 @@
         "modsecurity_connector_tests.test_nginx_common_adoption.NginxCommonAdoptionCheckerTests.test_chain_error_dispatch_result_cannot_be_discarded"
       ],
       "source": "tests/test_nginx_common_adoption.py",
-      "source_sha256": "815295ed34c2d320e4d46f2cc9830aeed2b5eabb2673f4e92b461ca55b6ef9a6"
+      "source_sha256": "905ba51c048f0b6b83e4630f87670718720bc9c17fd87f160295795ce88f4873"
     },
     {
       "contains_selected_definitions": [],
