@@ -103,6 +103,14 @@ The explicit Framework override is reported as development with
 revisions. Without an override, the authenticated recorded Framework pin is
 required. Compiler and Python provisioning are disabled in this probe.
 
+The fixed three-case Rust Make invocation composes the existing 600-second
+per-case limits into a bounded 1,800-second Make execution window. Source
+admission and setup inside Make consume this budget; the existing supervisor
+additionally performs bounded cleanup. Individual case/step limits remain enforced.
+Legacy single-probe, admission and interface controller calls retain their
+180-second ceilings. The Rust controller also records physical Make identity
+and owned process supervision, including failed or timed-out invocations.
+
 Complete catalogue/source admission includes every core case and on-demand
 exception before selection. Each invocation retains the exact case output,
 compiler and fixture ELF hashes, source and fixture projection, measured tools,

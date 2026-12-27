@@ -1147,3 +1147,31 @@ Cargo/case execution. The subsequent committed development-combination runs
 retain both recorded and selected Framework commits and cannot promote a
 standard recorded-pin combination. Existing host evidence remains bound to its
 original source; complete profile acceptance remains 0/10.
+
+### Preserve individual bounds in the three-case controller
+
+The first committed development candidate, `868a231ac1e9fcb63a68375862967c3a49e5fd61`,
+actually builds and executes the original valid-length vector on both installed
+Stable1.100.1 and MSRV1.90.0. Independent consumption verifies both six-stage
+case receipts, compiler/fixture ELF, projection, raw output, source state and
+zero native WAF transactions/events. Both aggregate invocations remain FAIL:
+the generic 180-second single-probe controller aborts the new three-case Make
+target. The remaining duplicate/overflow cases are unexecuted in those runs.
+
+The targeted composition regressions first fail for the missing Rust supervisor;
+their test checkpoint is `70cd6137eaae526f381f62eaef4423b1cc44d709`. The narrow fix
+keeps legacy/admission/interface 180-second ceilings, the existing Engine/
+Common600-second case ceilings and all existing step limits. Only the fixed three-case Rust Make
+target uses the existing owned supervisor with a constant3×600 aggregate bound.
+It resolves physical Make from the fixed system search path, records its ELF
+identity, and preserves supervision on errors. Complete three-case receipt and
+unchanged-source checks remain required after Make exits. The 1,800 seconds
+include source admission and setup inside Make and do not guarantee three full
+usable 600-second case windows. The existing supervisor additionally performs
+bounded cleanup. No arbitrary timeout or target is exposed by the CLI.
+
+The new four composition controls and the existing34 Main/29 pure Legacy guards
+pass together, as does focused Ruff. The initial failed aggregates and their
+two bounded case successes remain immutable evidence. A subsequent committed
+candidate must still complete all six compiler/case combinations before the
+development combination can be reported successful.

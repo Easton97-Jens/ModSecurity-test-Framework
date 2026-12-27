@@ -1234,3 +1234,33 @@ Entwicklungskombination halten gespeicherten und ausgewählten Framework-Commit
 fest; sie promoten keine Standardkombination mit gespeichertem Pin.
 Vorhandene Hostnachweise bleiben an ihre ursprünglichen Quellen gebunden.
 Die vollständige Profilabnahme bleibt 0/10.
+
+### Einzelfallgrenzen im Controller mit drei Fällen erhalten
+
+Der erste committete Entwicklungskandidat
+`868a231ac1e9fcb63a68375862967c3a49e5fd61` baut und führt den ursprünglichen
+Valid-Length-Vektor tatsächlich auf installiertem Stable1.100.1 und MSRV1.90.0
+aus. Die unabhängige Auswertung validiert beide Belege mit sechs Stufen,
+Compiler-/Fixture-ELF, Projektion, Rohausgabe, Quellzustand und null nativen
+WAF-Transaktionen/-Events. Beide Gesamtläufe bleiben FAIL: Der generische
+180-Sekunden-Controller für eine Einzelprobe bricht das neue Make-Ziel mit drei
+Fällen ab. Doppelte Header und Überlauf wurden in diesen Läufen nicht ausgeführt.
+
+Die gezielten Kompositionsregressionen scheitern zunächst am fehlenden Rust-
+Supervisor; ihr Testcheckpoint ist `70cd6137eaae526f381f62eaef4423b1cc44d709`.
+Der schmale Fix erhält die 180-Sekunden-Grenzen von Legacy, Zulassung und
+Interface, die bestehenden Engine-/Common600-Sekunden-Fallgrenzen und sämtliche
+bisherigen Stufengrenzen. Nur das feste Rust-Make-Ziel mit drei Fällen nutzt den vorhandenen
+eigenen Supervisor mit konstanter3×600-Gesamtgrenze. Es löst physisches Make aus
+dem festen Systemsuchpfad auf, erfasst dessen ELF-Identität und erhält die
+Aufsichtsbelege bei Fehlern. Vollständige Belege aller drei Fälle und unveränderte
+Quellen bleiben nach Make-Exit erforderlich. Die 1.800 Sekunden umfassen
+Quellzulassung und Einrichtung innerhalb von Make; sie garantieren keine drei
+vollständig nutzbaren 600-Sekunden-Fallfenster. Der vorhandene Supervisor führt
+zusätzlich begrenztes Cleanup aus. Die CLI bietet keine beliebigen Timeouts oder Targets.
+
+Die vier neuen Kompositionskontrollen sowie die vorhandenen34 Main-/29 reinen
+Legacy-Guards bestehen gemeinsam; fokussiertes Ruff ebenfalls. Die ursprünglichen
+Gesamtfehlläufe und ihre zwei begrenzten Fallerfolge bleiben unveränderte Belege.
+Ein nachfolgender committeter Kandidat muss weiterhin alle sechs Compiler-/Fall-
+Kombinationen abschließen, bevor die Entwicklungskombination als erfolgreich gilt.

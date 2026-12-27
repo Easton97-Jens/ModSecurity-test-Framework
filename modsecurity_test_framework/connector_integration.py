@@ -814,7 +814,11 @@ def verify_combination(
             "PYTHON=" + str(python),
         ]
         report["command"] = command
-        run_logged(command, parent, environment, artifacts, "parent-make")
+        if profile == rust.LANE:
+            report["rust_probe_supervision"] = rust.run_parent_probe(command, parent, environment, artifacts)
+            report["command"] = report["rust_probe_supervision"]["stage"]["argv"]
+        else:
+            run_logged(command, parent, environment, artifacts, "parent-make")
         if profile == rust.LANE:
             observed = rust.consume_probe_results(
                 artifacts, expected, capture=capture,

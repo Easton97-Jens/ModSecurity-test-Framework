@@ -12,8 +12,10 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import struct
+import subprocess
 
 from modsecurity_test_framework import connector_integration as integration
 
@@ -506,3 +508,49 @@ def prepare_probe(parent: Path, framework: Path, revision: str, selected: str,
             and identical(capture.get("fixture_projection"), fixture_expectation(parent, framework)),
             "Rust admission capture differs from actual compiler or fixture inputs")
     return expected, capture
+
+
+def _fixed_parent_command(command: list[str], parent: Path) -> tuple[list[str], dict]:
+    require(len(command) == 6 and command[:4] == ["make", "--no-print-directory", "-C", str(parent)]
+            and command[4] == PROBE_TARGET and command[5].startswith("PYTHON="),
+            "Rust composition requires its fixed Parent Make probe")
+    integration.make_safe_python(Path(command[5].removeprefix("PYTHON=")))
+    executable = shutil.which("make", path=os.defpath)
+    require(executable is not None, "installed native Make is required")
+    make = Path(executable).resolve(strict=True)
+    return [str(make), *command[1:]], artifact_record(make)
+
+
+def run_parent_probe(command: list[str], parent: Path, environment: dict,
+                     output: Path) -> dict:
+    """Compose three existing 600-second case limits, with owned supervision.
+
+    Legacy single-case ``run_logged`` retains its 180-second ceiling. Neither
+    the Common case/step limits nor the complete result requirement changes.
+    """
+    from modsecurity_test_framework import common_stage
+
+    actual, make = _fixed_parent_command(command, parent)
+    record = {"schema_version": 1, "status": "failed", "execution_ids": list(EXECUTIONS),
+              "per_execution_timeout_seconds": 600, "timeout_seconds": 600 * len(EXECUTIONS),
+              "make": make, "stage": {"name": "parent-make", "argv": actual}}
+    try:
+        with os.fdopen(os.open(output / "parent-make.stdout.log", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as stdout:
+            with os.fdopen(os.open(output / "parent-make.stderr.log", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as stderr:
+                code = common_stage.run_stage(actual, environment, stdout, stderr,
+                                              timeout=record["timeout_seconds"], observation=record["stage"])
+        require(type(code) is int and code == 0 and record["stage"].get("process_group_gone") is True
+                and record["stage"].get("unexpected_descendants") == []
+                and record["stage"].get("reaped_descendants") == []
+                and identical(artifact_record(Path(make["path"])), make),
+                "Rust Parent Make failed or its execution/cleanup identity differs")
+        record["status"] = "passed"
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        record["error"] = type(error).__name__
+        raise integration.IntegrationError("Rust parent-make failed: " + str(error)) from error
+    finally:
+        descriptor = os.open(output / "parent-make.supervision.json",
+                             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(json.dumps(record, indent=2) + "\n")
+    return record

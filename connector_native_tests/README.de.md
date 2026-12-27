@@ -111,6 +111,15 @@ beide Revisionen. Ohne Override ist der authentifizierte gespeicherte
 Framework-Pin erforderlich. Compiler- und Python-Provisionierung sind in dieser
 Probe deaktiviert.
 
+Der feste Rust-Make-Aufruf mit drei Fällen setzt die bestehenden 600-Sekunden-
+Einzelfallgrenzen zu einem begrenzten Make-Ausführungsfenster von 1.800 Sekunden
+zusammen. Quellzulassung und Einrichtung innerhalb von Make verbrauchen dieses
+Budget; der vorhandene Supervisor führt zusätzlich begrenztes Cleanup aus.
+Einzelne Fall- und Stufengrenzen bleiben durchgesetzt. Legacy-Einzelprobe, Zulassung und
+Interface-Controller behalten ihre 180-Sekunden-Grenzen. Der Rust-Controller
+erfasst zusätzlich die physische Make-Identität und eigene Prozessaufsicht,
+auch bei fehlgeschlagenen oder zeitlich abgebrochenen Aufrufen.
+
 Die vollständige Katalog-/Quellzulassung umfasst vor der Auswahl alle Kernfälle
 und On-Demand-Ausnahmen. Jeder Aufruf erhält exakte Fallausgabe, Compiler- und
 Fixture-ELF-Hashes, Quell- und Fixture-Projektion, gemessene Werkzeuge,
