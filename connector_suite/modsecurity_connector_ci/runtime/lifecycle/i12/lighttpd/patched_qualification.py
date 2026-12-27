@@ -826,6 +826,12 @@ def extend_fault_capture(source, sink_header, native_header):
 
 def find_child(launcher, executable):
     expected = Path(executable).resolve()
+    direct = PROC_ROOT / str(launcher)
+    try:
+        if (direct / 'exe').resolve(strict=True) == expected:
+            return launcher, starttime(launcher)
+    except (OSError, ValueError):
+        pass
     for proc in PROC_ROOT.iterdir():
         if not proc.name.isdecimal():
             continue
@@ -850,7 +856,7 @@ class CaptureActors:
     def launch(self, name, command):
         stdout = (self.root / (name + ".stdout")).open("xb")
         stderr = (self.root / (name + ".stderr")).open("xb"); self.streams.extend((stdout, stderr))
-        argv = ["rtk", "proxy", *map(str, command)]
+        argv = [*map(str, command)]
         process = subprocess.Popen(argv, env=self.env, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr, start_new_session=True)
         self.actors[name] = {"process": process, "argv": argv, "launcher_starttime": starttime(process.pid),
             "executable": str(command[0]), "native_pid": None, "native_starttime": None}
@@ -888,7 +894,7 @@ class CaptureActors:
                 "uid": p.stat().st_uid, "mode": oct(p.stat().st_mode & 0o777)}
         write(folder / SNAPSHOT, row); self.snapshots.append(str(folder / SNAPSHOT))
     def run_client(self, token, port):
-        argv = ["rtk", "proxy", sys.executable, "-B", str(Path(__file__).resolve()), "client",
+        argv = [sys.executable, "-B", str(Path(__file__).resolve()), "client",
             "--spec", str(self.spec_path), "--output", str(self.client_root), "--port", str(port), "--token", token]
         result = subprocess.run(argv, env=self.env, capture_output=True, timeout=30)
         (self.client_root / (token + ".stdout")).write_bytes(result.stdout)
@@ -1027,7 +1033,7 @@ def capture_case(spec, output, host, modules, run_id):
         if spec.get("network_shrink_on_pending"):
             env["MSCONNECTOR_LIGHTTPD_NETWORK_SHRINK_ON_PENDING"] = "1"
         hostconf.chmod(0o600)
-        argv = ["rtk", "proxy", str(host), "-tt", "-m", str(modules), "-f", str(hostconf)]
+        argv = [str(host), "-tt", "-m", str(modules), "-f", str(hostconf)]
         config_env = {**env, "MSCONNECTOR_LIGHTTPD_DIAGNOSTIC_FAULT": "off",
             "MSCONNECTOR_LIGHTTPD_SINK_FAULT": "off", "MSCONNECTOR_LIGHTTPD_POINTER_FAULT": "off"}
         checked = subprocess.run(argv, env=config_env, capture_output=True, timeout=20)

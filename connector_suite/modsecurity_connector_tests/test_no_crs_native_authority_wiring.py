@@ -47,7 +47,7 @@ class NativeAuthorityWiringTests(unittest.TestCase):
 
     def run_control(self, overrides=None):
         env = {**self.env, **(overrides or {})}
-        return subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", self.function + '\nprepare_nginx_native_authority\nprintf "enabled=%s authority=%s\\n" "$NGINX_NATIVE_AUTHORITY_ENABLED" "$NGINX_NATIVE_AUTHORITY"'], env=env, capture_output=True, text=True, timeout=15)
+        return subprocess.run(["sh", "-eu", "-c", self.function + '\nprepare_nginx_native_authority\nprintf "enabled=%s authority=%s\\n" "$NGINX_NATIVE_AUTHORITY_ENABLED" "$NGINX_NATIVE_AUTHORITY"'], env=env, capture_output=True, text=True, timeout=15)
 
     def test_explicit_stage_authority_and_five_original_paths(self):
         result = self.run_control()
@@ -113,7 +113,7 @@ class NativeAuthorityWiringTests(unittest.TestCase):
         guard = self.source[start:end]
         for observed, expected in (("/prepared/original", 0), ("/snapshot/other", 1), ("", 1)):
             with self.subTest(observed=observed):
-                result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", 'stage_rc=0\n' + guard + '\nprintf "stage=%s prefix=%s\\n" "$stage_rc" "$NGINX_NATIVE_AUTHORITY_PREFIX"'], env={**self.env, "NGINX_NATIVE_AUTHORITY_ENABLED": "1", "NGINX_NATIVE_AUTHORITY_PREFIX": "/prepared/original", "NGINX_PREFIX": observed}, capture_output=True, text=True, timeout=10)
+                result = subprocess.run(["sh", "-eu", "-c", 'stage_rc=0\n' + guard + '\nprintf "stage=%s prefix=%s\\n" "$stage_rc" "$NGINX_NATIVE_AUTHORITY_PREFIX"'], env={**self.env, "NGINX_NATIVE_AUTHORITY_ENABLED": "1", "NGINX_NATIVE_AUTHORITY_PREFIX": "/prepared/original", "NGINX_PREFIX": observed}, capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, f"stage={expected} prefix=/prepared/original\n")
 

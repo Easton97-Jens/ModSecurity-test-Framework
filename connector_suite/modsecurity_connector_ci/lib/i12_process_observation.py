@@ -97,7 +97,7 @@ class ProcessObservation:
         handles.append(stdout)
         stderr = self._launch_stream(f'{label}.stderr')
         handles.append(stderr)
-        command = ['rtk', 'proxy', *map(str, argv)]
+        command = [*map(str, argv)]
         process = subprocess.Popen(command, cwd=self.TASK / 'runtime', env=environment,
                                    stdout=stdout, stderr=stderr, pass_fds=pass_fds)
         self.write(f'{label}.launch.json', {'argv': command, 'proxy_pid': process.pid,
@@ -114,7 +114,10 @@ class ProcessObservation:
         descriptors, vanished = _descriptor_inventory(base)
         libraries = sorted({line.split()[-1] for line in maps.splitlines()
                             if 'libmodsecurity.so' in line and line.split()[-1].startswith('/')})
-        record = {'pid': pid, 'proxy_pid': process.pid, 'executable': os.readlink(base / 'exe'),
+        parent_pid = int(next(line.split(':', 1)[1] for line in status.splitlines()
+                              if line.startswith('PPid:')))
+        record = {'pid': pid, 'proxy_pid': process.pid, 'parent_pid': parent_pid,
+                  'launcher_parent_pid': os.getpid(), 'executable': os.readlink(base / 'exe'),
                   'executable_sha256': self.digest(base / 'exe'), 'fd_count': len(descriptors),
                   'fds': descriptors, 'vanished_during_snapshot': vanished,
                   'native_libraries': [{'path': item, 'sha256': self.digest(item)} for item in libraries],

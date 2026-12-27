@@ -46,7 +46,7 @@ def validate_directory(directory):
 
 
 def openssl(directory, *arguments):
-    result = subprocess.run(['rtk', 'proxy', '/usr/bin/openssl', *arguments], cwd=directory,
+    result = subprocess.run(['/usr/bin/openssl', *arguments], cwd=directory,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=False)
     if result.returncode:
         raise RuntimeError('synthetic TLS fixture OpenSSL operation failed')

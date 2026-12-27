@@ -68,7 +68,7 @@ class NativeHTTPVersion(unittest.TestCase):
         objroot = cls.build / "haproxy-modsecurity-binding"
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT / "connectors/haproxy/src"), "-I", str(native.ROOT / "common/include"),
             "-I", resolution["MODSECURITY_INCLUDE_DIR"], str(source), *objects,
             resolution["MODSECURITY_LIBRARY"], f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++",
@@ -92,7 +92,7 @@ class NativeHTTPVersion(unittest.TestCase):
                 expected = version if match else "9.9"
                 rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecAuditEngine Off\n'
                     f'SecRule REQUEST_PROTOCOL "@streq HTTP/{expected}" "id:1250911,phase:1,deny,status:409,log"\n')
-                command = ["rtk", "proxy", str(self.binary), str(rules), version, "409" if match else "200"]
+                command = [str(self.binary), str(rules), version, "409" if match else "200"]
                 result = subprocess.run(command, capture_output=True, text=True, timeout=30)
                 if self.receipt_root:
                     case = version.replace(".", "") + ("-match" if match else "-allow")

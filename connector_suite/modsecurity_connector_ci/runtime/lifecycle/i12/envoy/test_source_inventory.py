@@ -41,7 +41,7 @@ class CompleteSourceControls(unittest.TestCase):
         (self.root / 'native-build/source-archive.stdout').write_bytes(output.getvalue())
         self.proof = {'source_copy': str(self.source), 'actual_source_commit': 'b' * 40,
             'checks': [{'label': 'source-archive', 'exit_code': 0,
-                        'argv': ['rtk', 'proxy', 'git', 'archive', '--format=tar', 'b' * 40],
+                        'argv': ['git', 'archive', '--format=tar', 'b' * 40],
                         'stdout_sha256': inventory.digest(output.getvalue())}],
             'capture_application': {'exact_written_sha256': {}}}
         (self.source / '.i12-disposable-source-copy.json').write_text(json.dumps({

@@ -88,10 +88,10 @@ class ObserverAdapterControls(unittest.TestCase):
         self.proof['source_revision_selection'] = {'requested': revision, 'resolved': revision}
         self.proof['checks'] = [
             {'label': 'source-archive', 'exit_code': 0,
-             'argv': ['rtk', 'proxy', 'git', 'archive', '--format=tar', revision],
+             'argv': ['git', 'archive', '--format=tar', revision],
              'stdout_sha256': inventory.digest(output.getvalue())},
             {'label': 'source-head', 'exit_code': 0,
-             'argv': ['rtk', 'proxy', 'git', 'rev-parse', '--verify', revision + '^{commit}'],
+             'argv': ['git', 'rev-parse', '--verify', revision + '^{commit}'],
              'stdout_sha256': inventory.digest((revision + '\n').encode())}]
         for name in self.profile['capture_files']:
             if name.startswith('source-copy-tests/'):
@@ -128,7 +128,7 @@ class ObserverAdapterControls(unittest.TestCase):
         self.assertEqual(len(self.proof['capture_application']['actual_before_sha256']), 11)
         self.bind_archive()
         self.proof.pop('source_revision_selection')
-        self.proof['checks'][1]['argv'] = ['rtk', 'proxy', 'git', 'rev-parse', 'HEAD']
+        self.proof['checks'][1]['argv'] = ['git', 'rev-parse', 'HEAD']
         expected = inventory.verify(self.source, self.proof)
         for name, (old, _current) in inventory.OBSERVER_HASHES.items():
             self.assertEqual(expected[name], old)

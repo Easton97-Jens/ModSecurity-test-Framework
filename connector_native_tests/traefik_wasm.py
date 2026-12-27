@@ -467,7 +467,7 @@ def run_case(lane, transport, buffered):
         short.chmod(448)
         socket_path = short / 'peer.sock'
         preflight = [sys.executable, '-P', '-m', 'modsecurity_connector_ci.runtime.common.hostruntime_preflight', '--connector', 'traefik', '--profile', 'traefik-native', '--execution-context-only', '--runtime-root', str(directory), '--output-dir', str(directory / 'preflight'), '--uds-root', str(short), '--uds-path', str(short / 'preflight.sock')]
-        check = subprocess.run(['rtk', 'bypass', *preflight], env=lane.environment, cwd=lane.context.tests, capture_output=True, timeout=30)
+        check = subprocess.run([*preflight], env=lane.environment, cwd=lane.context.tests, capture_output=True, timeout=30)
         lane.bindings()
         private_text(directory / 'preflight.stdout', check.stdout.decode())
         private_text(directory / 'preflight.stderr', check.stderr.decode())

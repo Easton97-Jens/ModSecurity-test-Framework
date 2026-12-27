@@ -587,7 +587,7 @@ def add_source_equality(artifacts, fixture, bindings, result):
     source_contract = json.loads((fixture / 'scoped-product-source-a9.json').read_text())
     source_ledger = json.loads(Path(bindings['/mnt/src']['ledger']).read_text())['files']
     native_proof = json.loads((fixture / 'actual-build-provenance-v1.json').read_text())
-    complete_source_bound = source_ledger == source_inventory.expected_inventory(native_proof)
+    complete_source_bound = source_ledger == source_inventory.expected_inventory(native_proof, allow_legacy_commands=True)
     independently_valid = []
     for row in source_proof if isinstance(source_proof, list) else []:
         independently_valid.append(source_row_valid(row, source_contract, source_ledger))

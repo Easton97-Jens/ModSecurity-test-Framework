@@ -1041,3 +1041,37 @@ configuration/fault/fuzz/mutation/version or full-profile acceptance. The source
 qualified6d570be1/b61835bc candidate remains distinct from later publication
 heads and exact-head CI. Normal separate Framework/Parent publication, current
 CI and both maintained PR readbacks are recorded separately. Full acceptance0/10.
+
+### Direct command execution requested on 2026-12-27
+
+Active command invocations, policy checks and maintained examples now use native
+executables. Process receipts bind the actual child and OS signal result. Immutable
+historical capture objects and raw receipts remain unchanged: maintained preparers
+authenticate the original input, derive a direct Python/compiler-wrapper copy, and
+seal its actual final bytes separately. Exact historical receipt grammars remain
+readable only in explicit legacy contexts; new producers require direct commands.
+
+The Envoy Host runner also derives the fixed historical controller/admission pair.
+Before starting it, the runner independently reconstructs both expected final
+files and checks their full bytes, ownership, read-only status and registered run.
+Self-reported matrix hashes are traceability only. Original admission, namespace,
+capability, resource and cleanup checks remain in place. Ordinary task paths with
+apostrophes are encoded as Python path literals.
+
+The seven-module CI selection passes 82 tests with a fresh public Parent rust
+checkout. CI obtains Parent rust read-only outside the Framework workspace, records
+both exact Git revisions and uses private test roots. This is a guard test context,
+not a standard pinned combination or host qualification; dependency revision pins
+and MRTS remain unchanged. The shared transformation helper passes 17 tests with
+149/150 executable lines covered (99.33%); the isolation transformation passes
+eight tests with 40/43 lines covered (93.02%), measured with Python standard-library
+trace. After final source corrections, the full focused suite passes 245 tests
+with no failures, errors or skips and unchanged source inputs. The existing
+Framework CI selection also passes 150 tests without a Parent context.
+
+The wider historical corpus is not accepted; mixed-context and unavailable-input
+nonpasses remain in private evidence. Actual namespace/PID-1/signal/reaping and host
+acceptance remain unverified: the retained controller requires missing Python 3.14
+files and an old configuration path. No replacement installation, dummy config,
+guard relaxation or native qualification is implied. The four Common Rust WIP files
+are preserved for the following migration step. All ten full profiles remain open.

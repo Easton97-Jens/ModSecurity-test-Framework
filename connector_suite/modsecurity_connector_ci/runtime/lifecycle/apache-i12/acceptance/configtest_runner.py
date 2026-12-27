@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Observe the actual Apache config parser below the existing RTK wrapper.
+"""Observe and wait the actual Apache config parser directly.
 
 Runtime source contract: copy this stdlib-only file beside batch.py, include its
 SHA256 in the sealed fixture binding, and launch it solely through the existing
 private batch admission. This helper neither admits an environment nor reviews
-an outcome. Its exclusive receipts describe its own direct child, not RTK.
+an outcome. Its exclusive receipts describe its own direct child.
 """
 import argparse
 import errno
@@ -66,8 +66,7 @@ def capture(owned, config, root, wait_timeout=10):
                "supervisor_parent_pid": os.getppid(), "started_unix_ns": time.time_ns(),
                "executable_sha256": sha(owned), "config_sha256": sha(config),
                "helper_sha256": sha(Path(__file__).resolve()), "timeout": False}
-    # Deliberately direct: the caller already supplies the outer RTK proxy.
-    # Inserting another RTK here would lose the actual child's signal status.
+    # Wait the exact parser child to preserve its native signal status.
     with (root / "configtest.stdout").open("xb") as stdout, \
             (root / "configtest.stderr").open("xb") as stderr:
         os.chmod(stdout.name, 0o600)

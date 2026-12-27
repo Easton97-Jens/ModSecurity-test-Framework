@@ -275,7 +275,7 @@ class Lane(NativeLane):
         self.bindings()
         with rust_invoke._open_log(self.directory/(name+'.stdout')) as out:
             with rust_invoke._open_log(self.directory/(name+'.stderr')) as err:
-                process = subprocess.Popen(['rtk','bypass',*map(str,arguments)],
+                process = subprocess.Popen([*map(str,arguments)],
                     cwd=self.context.connector,env=environment or self.environment,
                     stdout=out,stderr=err,start_new_session=True)
         self.children.append((name,process))

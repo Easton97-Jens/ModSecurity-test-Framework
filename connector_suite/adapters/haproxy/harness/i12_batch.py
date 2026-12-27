@@ -90,7 +90,7 @@ def driver_argv(route, member, fixture=None):
     base = FIXTURES / member
     work = TASK / member
     script = "launch.py" if route == "native" else "i12_" + route + "_host.py"
-    argv = ["rtk", "proxy", PYTHON, "-B", str(base / script)]
+    argv = [PYTHON, "-B", str(base / script)]
     if route == "companion":
         argv += ["--root", str(work / "host"), "--allowed-root", str(TASK),
                  "--host", "/mnt/artifacts/haproxy", "--agent", "/mnt/artifacts/haproxy-spop",
@@ -112,11 +112,13 @@ def source_case(case):
 
 
 def prepare_member(case, destination, member):
+    from modsecurity_test_framework.command_projection import project_python_commands
+
     route = case["route"]
     source = source_case(case)
     target = destination / member
     target.mkdir(mode=0o700)
-    changes = []
+    changes, projections = [], {}
     modified = {"native": {"launch.py", "client.py", "backend.py"},
                 "spop": {"i12_spop_host.py"}, "companion": set()}[route]
     for name, expected in case["files"].items():
@@ -125,6 +127,11 @@ def prepare_member(case, destination, member):
         substitutions = {}
         if name in modified:
             data, substitutions = relocate(data, route, member)
+        if name.endswith('.py'):
+            projection_input = digest(data)
+            data, proof = project_python_commands(data, projection_input)
+            projections[name] = {**proof, 'authenticated_original_sha256': expected,
+                'projection_input_sha256': projection_input}
         out = target / name
         out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         out.write_bytes(data)
@@ -148,6 +155,9 @@ def prepare_member(case, destination, member):
              "data_root": str(TASK / member / "host") if route == "companion" else str(TASK / member),
              "argv": driver_argv(route, member, fixture), "timeout_seconds": 180,
              "source": str(source), "source_files": case["files"], "relocations": changes,
+             "fixture_files": inventory(target),
+             "direct_command_projection": {"files": projections,
+                 "source_copy_only": True, "runtime_qualified": False},
              "fixture": fixture, "full_lifecycle_pass": None}
     return entry
 
@@ -347,7 +357,7 @@ def run_member(entry, workspace):
     timed_out = False
     environment = dict(os.environ)
     for key, suffix in (("TMPDIR", "tmp"),
-                        ("XDG_DATA_HOME", "rtk-data"), ("XDG_CACHE_HOME", "cache")):
+                        ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")):
         directory = workspace / suffix
         directory.mkdir(mode=0o700)
         environment[key] = str(directory)

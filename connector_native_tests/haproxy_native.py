@@ -478,7 +478,7 @@ class Lane(NativeLane):
         self.bindings()
         with rust_invoke._open_log(self.directory / f"{name}.stdout") as out:
             with rust_invoke._open_log(self.directory / f"{name}.stderr") as err:
-                process = subprocess.Popen(["rtk", "bypass", *map(str, command)],
+                process = subprocess.Popen([*map(str, command)],
                     cwd=self.context.connector, env=environment or self.environment,
                     stdout=out, stderr=err, start_new_session=True)
         self.children.append((name, process))
@@ -496,8 +496,8 @@ class Lane(NativeLane):
         return {"name": name, "exit_code": process.returncode, "process_group_gone": True}
 
     def native_pid(self, process, expected):
-        # RTK retains a wrapper process. Observe its actual executable child
-        # without treating the wrapper PID or a claimed filename as the host.
+        # Verify the actual executable within the bounded owned process group;
+        # a claimed filename alone does not establish host identity.
         pending = [process.pid]
         matched = []
         seen = set()

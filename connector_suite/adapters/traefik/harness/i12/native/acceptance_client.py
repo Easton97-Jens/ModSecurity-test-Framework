@@ -347,8 +347,7 @@ if __name__ == '__main__':
     case = next(c for c in manifest['cases'] + manifest.get('supplementary_executions', []) if c['key'] == args.key)
     mode = args.mode
     case = select_client_case(case, mode)
-    # Wait the actual client PID ourselves. The RTK process exit is a different
-    # observation and cannot substitute for a signalled child's wait status.
+    # Wait the actual client PID ourselves to preserve its native signal status.
     child = os.fork()
     if child == 0:
         run(args.port, case, mode.startswith(('neighbor', 'readiness-')))

@@ -803,7 +803,7 @@ def prepare_config_fixtures(plan, root):
 
 
 def observed_configtest(direct, owned, config, root, env):
-    """Keep the RTK/helper transport separate from the actual parser child."""
+    """Keep the helper transport separate from the actual parser child."""
     executable_sha256 = digest(owned)
     helper = Path(__file__).with_name("configtest_runner.py")
     helper_sha256 = digest(helper)
@@ -825,7 +825,7 @@ def observed_configtest(direct, owned, config, root, env):
             or receipt["argv"] != [str(owned), "-t", "-f", str(config)]
             or receipt["cwd"] != str(root)
             or receipt["pid"] != receipt["parser_pid"]
-            or receipt["supervisor_parent_pid"] != wrapper["wrapper_pid"]):
+            or receipt["supervisor_pid"] != wrapper["wrapper_pid"]):
         raise ValueError("physical parser process identity or raw wait binding failed")
     if (wrapper["waited_exit"] != 0 or receipt["timeout"] is not False or receipt["stream_decoding_errors"]
             or receipt["input_identity_unchanged"] is not True

@@ -236,7 +236,10 @@ def validate_file_backend(row, measurement, before, evidence, result):
     snapshot = (before or {}).get('processes', {}).get('file-backend', {})
     if (not listening or not accept or listening != physical.get('listening') or
             pid != listening['pid'] or pid != snapshot.get('pid') or
-            row['process']['ppid'] != snapshot.get('proxy_pid') or
+            pid != snapshot.get('proxy_pid') or
+            type(snapshot.get('parent_pid')) is not int or snapshot['parent_pid'] <= 0 or
+            row['process']['ppid'] != snapshot['parent_pid'] or
+            snapshot['parent_pid'] != snapshot.get('launcher_parent_pid') or
             row.get('independent_backend_accept_count') != 1 or
             any(accept.get(field) != row.get(field) for field in
                 ('key', 'transaction_id', 'pid', 'local', 'peer', 'accepted_ns')) or

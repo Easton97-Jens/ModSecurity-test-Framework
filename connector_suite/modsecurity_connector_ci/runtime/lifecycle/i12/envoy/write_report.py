@@ -33,7 +33,7 @@ def load(path):
 def validate_controls_receipt(path):
     receipt = load(path)
     expected_argv = [
-        'rtk', 'proxy', sys.executable, '-P', '-B',
+        sys.executable, '-P', '-B',
         '-m', 'unittest', '-v', 'modsecurity_connector_tests.test_i12_envoy_evidence'
     ]
     if (receipt.get('schema_version') != 1 or receipt.get('argv') != expected_argv or

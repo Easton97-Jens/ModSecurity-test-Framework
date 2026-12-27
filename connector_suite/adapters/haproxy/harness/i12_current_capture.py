@@ -69,7 +69,7 @@ class Commands:
         self.lock = threading.Lock()
 
     def run(self, argv, label, cwd=None, env=None):
-        actual = ["rtk", "proxy", *map(str, argv)]
+        actual = [*map(str, argv)]
         stdout, stderr = self.output / (label + ".stdout"), self.output / (label + ".stderr")
         with stdout.open("xb") as out, stderr.open("xb") as err:
             result = subprocess.run(actual, cwd=cwd, env=env, stdout=out, stderr=err)

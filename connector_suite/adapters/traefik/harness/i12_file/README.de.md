@@ -111,7 +111,7 @@ HTTP-Rawbytes und Entityhashes bleiben getrennt; der Parent erhält den echten
 Waitstatus. Vollständiges HTTP-Framing wird unabhängig von TCP-EOF und nativem
 EOS dekodiert.
 
-Aufruf über die geprüfte Python-/RTK-Grenze des Controllers. Einmal stagen, dann
+Direkter Aufruf mit dem geprüften Python-Interpreter des Controllers. Einmal stagen, dann
 den tatsächlichen Leser als getrennten Client-/Backendprozess starten und dessen
 Waitstatus erfassen. Ein Requestfile nutzt das vorhandene unabhängige Zielbackend;
 ein Responsefile den vorhandenen benignen Zielclient mit `/no-crs/allow`. Nur die
@@ -142,7 +142,7 @@ API erfinden.
 Fokussierter On-demand-Aufruf mit der obigen expliziten Umgebung:
 
 ```text
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_file_source
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest -v modsecurity_connector_tests.test_traefik_i12_file_source
 ```
 
 Die Tests prüfen echte Child-Dateileserprozesse, physische Negative,

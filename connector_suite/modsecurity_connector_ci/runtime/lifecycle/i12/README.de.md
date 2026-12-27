@@ -109,8 +109,8 @@ wird kein Issue-, Quellen- oder Duplikationsausschluss verwendet.
 Mit der obigen expliziten Quellcheckout-Umgebung:
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" verify
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest discover -s "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12" -p test_capture_sources.py -v
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" verify
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest discover -s "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12" -p test_capture_sources.py -v
 ```
 
 Tests verlangen mit `I12_TEST_ROOT` oder `RUNNER_TEMP` vorhandenen genehmigten
@@ -136,7 +136,7 @@ keine beigepackten Artefakte. In der externen Kopie
 Der Pfad muss die tatsächliche physische Kopie bezeichnen. Danach beispielsweise:
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" apply --profile nginx --source-copy "$CODEX_TEMP_ROOT/disposable-i12-copy"
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" apply --profile nginx --source-copy "$CODEX_TEMP_ROOT/disposable-i12-copy"
 ```
 
 Das Werkzeug prüft vor jedem Schreiben sämtliche Basen und Objekte, wendet

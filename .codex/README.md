@@ -6,4 +6,4 @@ This `.codex` directory is the Framework-local layer under Parent Control Plane 
 - `inheritance-manifest.toml` pins canonical Parent policies by ID and digest.
 - `context/` contains only Framework-specific deltas.
 - Do not copy Parent policy bodies into `context/`.
-- Parent RTK, SonarQube, task workflow, generic Git/PR, resources, subagents, and finding rules remain inherited primary owners.
+- Parent command execution, SonarQube, task workflow, generic Git/PR, resources, subagents, and finding rules remain inherited primary owners.

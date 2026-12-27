@@ -102,7 +102,7 @@ class HaproxyRealEngineResponseLimitTests(unittest.TestCase):
         cls.build = cls.runroot / "build"
         include_dir = os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include")
         lib_dir = os.environ.get("MODSECURITY_LIB_DIR", "/usr/lib/x86_64-linux-gnu")
-        built = subprocess.run(["rtk", "proxy", "make", "-C", str(source_path('connectors/haproxy', root=ROOT)),
+        built = subprocess.run(["make", "-C", str(source_path('connectors/haproxy', root=ROOT)),
             "build-modsecurity-binding", f"BUILD_ROOT={cls.build}",
             f"MODSECURITY_INCLUDE_DIR={include_dir}", f"MODSECURITY_LIB_DIR={lib_dir}"],
             capture_output=True, text=True, timeout=180)

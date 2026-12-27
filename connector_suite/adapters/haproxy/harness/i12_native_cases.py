@@ -254,6 +254,8 @@ def case_contract(case, request, response, diagnostic, selected_id, inspected_re
 
 
 def materialize(capture, output, name, case):
+    from modsecurity_test_framework.command_projection import project_python_commands
+
     original = {}
     for filename, expected in CAPTURE_HASHES.items():
         data = (capture / filename).read_bytes()
@@ -266,13 +268,21 @@ def materialize(capture, output, name, case):
     launch, diagnostic, selected_id, inspected_response = prepare_launch(original[LAUNCH_FILE], name, case, request, response)
     client = prepare_client(original[CLIENT_FILE], case, request)
     backend = prepare_backend(original[BACKEND_FILE], case, response)
+    projections = {}
     for filename, text in {LAUNCH_FILE: launch, CLIENT_FILE: client, BACKEND_FILE: backend}.items():
-        compile(text, filename, "exec")
-        (output / filename).write_text(text)
+        source = text.encode('utf-8')
+        derived, proof = project_python_commands(source, digest(source))
+        projections[filename] = {**proof,
+            'authenticated_original_sha256': CAPTURE_HASHES[filename],
+            'projection_input_sha256': digest(source)}
+        compile(derived, filename, "exec")
+        (output / filename).write_bytes(derived)
     (output / OPENSSL_CONFIG).write_text(original[OPENSSL_CONFIG])
     (output / "request-body.bin").write_bytes(request)
     (output / "response-body.bin").write_bytes(response)
     contract = case_contract(case, request, response, diagnostic, selected_id, inspected_response)
+    contract['direct_command_projection'] = {'files': projections,
+        'source_copy_only': True, 'runtime_qualified': False}
     (output / "case-contract.json").write_text(json.dumps(contract, indent=2) + "\n")
     files = {p.name: digest(p.read_bytes()) for p in output.iterdir()}
     for path in output.iterdir():

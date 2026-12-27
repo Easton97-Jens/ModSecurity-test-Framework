@@ -46,7 +46,7 @@ Unterpfad sein; vorhandene Vorfahren innerhalb dieser Wurzel müssen der
 aufrufenden UID gehören und Schreibzugriff für Gruppe und andere verbieten.
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/native/prepare.py" \
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/adapters/traefik/harness/i12/native/prepare.py" \
   --repo "$CONNECTOR_ROOT" \
   --historical /absolute/approved/historical/source-run \
   --output "$CODEX_TEMP_ROOT/runs/task/native"

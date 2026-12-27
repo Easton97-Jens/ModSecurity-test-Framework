@@ -466,7 +466,7 @@ def wait_for_first_body(root, path, record):
 
 
 def capture_run(root, commands, argv, label):
-    actual = ["rtk", "proxy", *map(str, argv)]
+    actual = [*map(str, argv)]
     result = subprocess.run(actual, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
     (root / (label + ".stdout")).write_bytes(result.stdout)
     (root / (label + ".stderr")).write_bytes(result.stderr)

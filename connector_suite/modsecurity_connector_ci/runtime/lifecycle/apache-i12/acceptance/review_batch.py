@@ -70,7 +70,7 @@ def resolved_metadata_head(bindings, target):
     binding = bindings.get(target)
     if not binding:
         return None
-    process = subprocess.run(['rtk', 'proxy', 'git', '--git-dir=' + binding['source'],
+    process = subprocess.run(['git', '--git-dir=' + binding['source'],
                               'rev-parse', '--verify', 'HEAD^{commit}'],
                              capture_output=True, text=True, check=False)
     value = process.stdout.strip()
@@ -310,7 +310,7 @@ class BatchExtractor(REVIEW.CandidateExtractor):
         if type(code) is int:
             self.put('client_exit', code, proof)
             self.put('client_signal', {'actual_signal': -code if code < 0 else None,
-                'waited_exit_code': code, 'scope': 'actual waited RTK client command'}, proof)
+                'waited_exit_code': code, 'scope': 'actual directly waited client command'}, proof)
 
     def collect_client(self):
         super().collect_client()

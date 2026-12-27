@@ -6,6 +6,9 @@ The existing capture variant remains the source of the native observation seam.
 """
 from modsecurity_test_framework.connector_context import load_source
 import argparse
+import ast
+from modsecurity_test_framework.command_projection import project_python_commands, project_compiler_wrapper
+from modsecurity_test_framework.isolation_projection import derive_isolation_sources
 import ctypes
 import hashlib
 import importlib.util
@@ -80,7 +83,7 @@ def pin_namespace(boot, matcher):
 
 def controller_source(original, old, run):
     """Pin the owned PID namespace until cleanup; inode reuse is not a survivor."""
-    text = replace_once(original, f"RUN = Path('{old}')", f"RUN = Path('{run}')")
+    text = replace_once(original, f"RUN = Path('{old}')", f"RUN = Path({str(run)!r})")
     text = replace_once(text, 'def controller(spec_path):', inspect.getsource(pin_namespace) + '\n\ndef controller(spec_path):')
     text = replace_once(text, '    old_term = signal.getsignal(signal.SIGTERM)',
                         '    namespace_pin = None\n    old_term = signal.getsignal(signal.SIGTERM)')
@@ -278,7 +281,7 @@ def verify_build(source, binaries, proof, parent_sha):
     if (not proof.get('build_ready') or proof.get('actual_source_commit') != parent_sha
             or Path(proof['source_copy']) != source):
         raise ValueError('fresh build/source/Parent correspondence missing')
-    source_inventory.verify(source, proof)
+    source_inventory.verify(source, proof, allow_legacy_commands=True)
     verify_physical_source(source)
     for relative, expected in proof['binaries'].items():
         verify_hashes(binaries, {Path(relative).name: expected},
@@ -318,6 +321,7 @@ def capture_content(parent_sha=None, expected_adapter=None):
     def content(name):
         return registry.content(variant['capture_files'][name]['sha256']).decode()
     content.registry_adapter = metadata
+    content.source_sha256 = {name: entry['sha256'] for name, entry in variant['capture_files'].items()}
     return content
 
 
@@ -328,11 +332,35 @@ def prepare_controller(run, old):
         raise ValueError('unreviewed controller bytes')
     isolated = run / 'isolation'
     isolated.mkdir(mode=0o700)
-    text = controller_source(controller.read_text(), old, run)
+    direct_controller, direct_admission, projection = derive_isolation_sources(
+        controller.read_bytes(), admission.read_bytes())
+    text = controller_source(direct_controller.decode(), old, run)
     (isolated / controller.name).write_text(text)
-    shutil.copyfile(admission, isolated / admission.name)
+    (isolated / admission.name).write_bytes(direct_admission)
+    projection.update(controller_final_sha256=sha(isolated / controller.name),
+        admission_final_sha256=sha(isolated / admission.name), relocated_run_root=str(run),
+        namespace_pin_projection='existing reviewed owned PID namespace FD lifetime pin')
+    write(isolated / 'direct-isolation-projection.json', projection)
     for path in isolated.iterdir(): path.chmod(0o444)
     return isolated, controller
+
+
+def expected_direct_isolation(run):
+    """Independently derive the only approved pair, without trusting matrix hashes."""
+    capture = load_source(HERE.parent / 'capture_sources.py')
+    registry = capture.Registry()
+    original_controller = registry.content(OLD_CONTROLLER_SHA)
+    original_admission = registry.content(ADMISSION_SHA)
+    direct_controller, admission, proof = derive_isolation_sources(original_controller, original_admission)
+    roots = [node.value.args[0].value for node in ast.parse(original_controller).body
+        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'RUN' for target in node.targets)
+        and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
+        and node.value.func.id == 'Path' and len(node.value.args) == 1
+        and isinstance(node.value.args[0], ast.Constant) and isinstance(node.value.args[0].value, str)]
+    if len(roots) != 1:
+        raise ValueError('reviewed original controller run root is not unique')
+    controller = controller_source(direct_controller.decode(), Path(roots[0]), run).encode()
+    return controller, admission, proof
 
 
 def prepare_shared_inputs(run, old, source, binaries):
@@ -439,15 +467,30 @@ def configure_fixture(fixture, route, name):
 
 
 def write_fixture_sources(fixture, content, route, source_proof, build_proof):
-    for filename, value in [(DRIVER_FILE, driver_source(content(DRIVER_FILE))), (CLIENT_FILE, client_source(content(CLIENT_FILE))), (BACKEND_FILE, backend_source(content('backend-extproc.py' if route == 'ext-proc' else BACKEND_FILE))), ('sdk-who.c', content('sdk-who.c')), ('cc-wrapper.sh', content('cc-wrapper.sh')), ('cxx-wrapper.sh', content('cxx-wrapper.sh'))]:
+    original = content(DRIVER_FILE).encode()
+    driver, driver_proof = project_python_commands(original, content.source_sha256[DRIVER_FILE])
+    values = [(DRIVER_FILE, driver_source(driver.decode())),
+        (CLIENT_FILE, client_source(content(CLIENT_FILE))),
+        (BACKEND_FILE, backend_source(content('backend-extproc.py' if route == 'ext-proc' else BACKEND_FILE))),
+        ('sdk-who.c', content('sdk-who.c'))]
+    projections = {DRIVER_FILE: driver_proof}
+    for name in ('cc-wrapper.sh', 'cxx-wrapper.sh'):
+        derived, proof = project_compiler_wrapper(content(name).encode(), content.source_sha256[name])
+        values.append((name, derived.decode()))
+        projections[name] = proof
+    for filename, value in values:
         (fixture / filename).write_text(value)
         if filename.endswith('.sh'): (fixture / filename).chmod(0o700)
+    for name, proof in projections.items():
+        proof['prepared_fixture_sha256'] = sha(fixture / name)
+    write(fixture / 'direct-command-projection.json', {'files': projections,
+        'registry_adapter': content.registry_adapter, 'source_copy_only': True, 'runtime_qualified': False})
     write(fixture / 'scoped-product-source-a9.json', source_proof)
     write(fixture / 'actual-build-provenance-v1.json', build_proof)
 
 
 def generate_tls(fixture):
-    command = ['rtk', 'proxy', 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', str(fixture / 'loopback.key'), '-out', str(fixture / 'loopback.crt')]
+    command = ['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', str(fixture / 'loopback.key'), '-out', str(fixture / 'loopback.crt')]
     result = subprocess.run(command, capture_output=True, timeout=30, check=False)
     if result.returncode: raise RuntimeError('synthetic TLS generation failed')
 
@@ -501,7 +544,9 @@ def prepare(args):
         matrix.append(prepare_fixture(args, context, index, scenario))
     write(run / 'host-scenarios.json', {'parent_sha': args.parent_sha, 'controller': str(isolated / controller.name),
           'controller_original_sha256': OLD_CONTROLLER_SHA, 'controller_sha256': sha(isolated / controller.name),
-          'only_controller_change': 'task run root relocation and verified PID namespace FD lifetime pin until cleanup; all admission, UID, caps, namespaces, containment, budgets and cleanup checks unchanged',
+          'only_controller_change': 'authenticated direct-command source projection, task run root relocation and existing verified PID namespace FD lifetime pin; admission, UID, caps, namespaces, containment, budgets and cleanup checks retained',
+          'isolation_projection': json.loads((isolated / 'direct-isolation-projection.json').read_text()),
+          'admission_sha256': sha(isolated / 'candidate-admission-v5.py'),
           'capture_manifest_sha256': sha(HERE.parent / 'manifest.json'),
           'envoy_registry_adapter': content.registry_adapter, 'scenarios': matrix})
     print(json.dumps({'scenarios': len(matrix), 'matrix': str(run / 'host-scenarios.json')}))

@@ -52,7 +52,7 @@ class ApacheCommonSinkBoundaryTests(unittest.TestCase):
         cls.binaries = {}
         for wrapped in (False, True):
             library = cls.work / ("libwrapped.so" if wrapped else "libcontrol.so")
-            command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC",
+            command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", "-fPIC",
                 "-shared", "-Wl,-Bsymbolic-functions", "-I", str(source_path('common/include', root=ROOT)), str(caller),
                 *[str(source_path('common/src', root=ROOT) / name) for name in sources], "-o", str(library)]
             if wrapped:
@@ -63,7 +63,7 @@ class ApacheCommonSinkBoundaryTests(unittest.TestCase):
             if result.returncode:
                 raise RuntimeError(result.stderr)
             binary = cls.work / ("wrapped" if wrapped else "control")
-            command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror", str(driver),
+            command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror", str(driver),
                 str(library), "-Wl,-rpath," + str(cls.work), "-o", str(binary)]
             result = subprocess.run(command, capture_output=True, text=True)
             cls.commands.append({"command": command, "exit": result.returncode, "stderr": result.stderr})
@@ -105,7 +105,7 @@ class ApacheCommonSinkBoundaryTests(unittest.TestCase):
             I12_SINK_MARKER=str(self.marker), I12_SINK_FAULT="observe")
         if not admitted:
             env.pop("I12_SINK_ROOT", None)
-        command = ["rtk", "proxy", str(self.binaries[wrapped]), str(target)]
+        command = [str(self.binaries[wrapped]), str(target)]
         if null:
             command.append("null")
         process = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)

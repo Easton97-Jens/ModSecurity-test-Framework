@@ -186,7 +186,7 @@ class HAProxyNativeRedirect(unittest.TestCase):
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
         cls.binary = cls.runroot / "native-redirect"
-        command = ["rtk", "proxy", "cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
             "-I", str(source_path('connectors/haproxy/src', root=ROOT)), "-I", str(source_path('common/include', root=ROOT)), str(source), *objects,
             resolution["MODSECURITY_LIBRARY"], f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++", "-o", str(cls.binary)]
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
@@ -203,7 +203,7 @@ class HAProxyNativeRedirect(unittest.TestCase):
             rules = self.runroot / "redirect.conf"
             rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
                 f'SecAction "id:{rule_id},phase:{phase},redirect:https://no-crs.invalid/phase3-redirect,status:302,log"\n')
-            command = ["rtk", "proxy", str(self.binary), str(rules), str(phase), str(companion)]
+            command = [str(self.binary), str(rules), str(phase), str(companion)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             if self.receipt:
                 key = f"native-p{phase}-companion{companion}"

@@ -86,7 +86,7 @@ class NativeCompanionEvents(unittest.TestCase):
         objroot = cls.build / "haproxy-modsecurity-binding"
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        command = ["rtk", "proxy", "cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT / "connectors/haproxy/src"), "-I", str(native.ROOT / "common/include"),
             str(source), *objects, resolution["MODSECURITY_LIBRARY"],
             f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++", "-o", str(cls.binary)]
@@ -105,7 +105,7 @@ class NativeCompanionEvents(unittest.TestCase):
             rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n'
                 'SecResponseBodyMimeType text/plain\nSecAuditEngine Off\n'
                 f'SecAction "id:1250931,phase:{phase},deny,status:403,log"\n')
-            command = ["rtk", "proxy", str(self.binary), str(rules), str(phase), str(self.runroot / f"p{phase}-events.jsonl")]
+            command = [str(self.binary), str(rules), str(phase), str(self.runroot / f"p{phase}-events.jsonl")]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             if self.receipt_root:
                 (self.receipt_root / f"p{phase}.json").write_text(json.dumps(dict(argv=command, exit=result.returncode, stdout=result.stdout, stderr=result.stderr), indent=2))

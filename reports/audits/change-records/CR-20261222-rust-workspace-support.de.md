@@ -1117,3 +1117,40 @@ oder Profilabnahme. Der quellenqualifizierte6d570be1/b61835bc-Kandidat bleibt vo
 späteren Veröffentlichungsständen und deren exakter CI getrennt. Normale
 getrennte Framework-/Parent-Veröffentlichung, aktuelle CI und beide gepflegten
 PR-Rücklesungen werden gesondert erfasst. Vollständige Abnahme0/10.
+
+### Direkte Befehlsausführung auf Nutzerwunsch vom 27.12.2026
+
+Aktive Befehlsaufrufe, Pflichtprüfungen und gepflegte Beispiele verwenden nun native
+Programme. Prozessbelege binden das tatsächliche Kind und den OS-Signalstatus.
+Unveränderliche historische Capture-Objekte und Rohbelege bleiben erhalten:
+Gepflegte Vorbereiter authentifizieren den Originalinput, leiten eine direkte
+Python-/Compilerwrapper-Kopie ab und versiegeln deren tatsächliche Endbytes separat.
+Exakte historische Belegformate bleiben nur im ausdrücklichen Altlesemodus lesbar;
+neue Erzeuger verlangen direkte Befehle.
+
+Der Envoy-Hostrunner leitet zusätzlich das festgelegte alte Controller-/Admission-
+Paar ab. Vor dem Start rekonstruiert er beide erwarteten Enddateien unabhängig
+und prüft vollständige Bytes, Eigentümer, Schreibschutz und registrierten Lauf.
+Matrix-Hashes dienen nur der Nachvollziehbarkeit. Ursprüngliche Admission-,
+Namespace-, Capability-, Ressourcen- und Cleanup-Prüfungen bleiben wirksam.
+Gewöhnliche Taskpfade mit Apostroph werden als Python-Pfadliterale kodiert.
+
+Die CI-Auswahl aus sieben Modulen besteht mit 82 Tests bei einem frisch öffentlich
+geklonten Parent-rust-Checkout. CI holt Parent rust ausschließlich lesend außerhalb des
+Framework-Workspaces, zeichnet beide genauen Git-Revisionen auf und verwendet private
+Testwurzeln. Dies ist ein Guard-Testkontext, keine Standardkombination mit
+aufgezeichnetem Pin und keine Hostabnahme; Abhängigkeitsrevisionen und MRTS bleiben
+unverändert. Der gemeinsame Transformationshelfer besteht 17 Tests mit 149/150
+abgedeckten ausführbaren Zeilen (99.33%); die Isolationstransformation besteht acht
+Tests mit 40/43 Zeilen (93.02%), gemessen mit Python-stdlib-trace. Nach den letzten
+Quellkorrekturen besteht die gesamte fokussierte Suite mit 245 Tests ohne Fehler
+oder Skips und bei unveränderten Quellinputs. Die bisherige Framework-CI-Auswahl
+besteht zusätzlich mit 150 Tests ohne Parent-Kontext.
+
+Der breitere historische Korpus ist nicht abgenommen; Kontext- und fehlende-Input-
+Nichtpässe bleiben in privaten Belegen erhalten. Echte Namespace-/PID-1-/Signal-/
+Reaping- und Hostabnahme bleiben ungeprüft: Dem alten Controller fehlen Python-3.14-
+Dateien und ein früherer Konfigurationspfad. Daraus folgen keine Ersatzinstallation,
+Dummy-Konfiguration, gelockerte Prüfung oder native Freigabe. Die vier begonnenen
+Rust-Common-Dateien bleiben für den folgenden Migrationsschritt erhalten. Alle zehn
+vollständigen Profilabnahmen bleiben offen.

@@ -101,8 +101,8 @@ is used for this storage transition.
 With the explicit source-checkout environment above:
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" verify
-ON_DEMAND_TESTS=1 rtk proxy "$FRAMEWORK_PYTHON" -P -B -m unittest discover -s "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12" -p test_capture_sources.py -v
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" verify
+ON_DEMAND_TESTS=1 "$FRAMEWORK_PYTHON" -P -B -m unittest discover -s "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12" -p test_capture_sources.py -v
 ```
 
 Tests require `I12_TEST_ROOT` or `RUNNER_TEMP` to select existing authorized
@@ -127,7 +127,7 @@ Create `.i12-disposable-source-copy.json` in that external copy with exactly:
 The path must identify the actual physical copy. Then, for example:
 
 ```sh
-rtk proxy "$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" apply --profile nginx --source-copy "$CODEX_TEMP_ROOT/disposable-i12-copy"
+"$FRAMEWORK_PYTHON" -P -B "$TEST_ROOT/connector_suite/modsecurity_connector_ci/runtime/lifecycle/i12/capture_sources.py" apply --profile nginx --source-copy "$CODEX_TEMP_ROOT/disposable-i12-copy"
 ```
 
 The tool verifies all bases and objects before writing, applies exact-context

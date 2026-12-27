@@ -68,7 +68,7 @@ revision, Framework-owned Python, external Cargo target/cache, native SDK paths,
 private external output and short external `TMP_ROOT`, then invoke:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_native \
+"$PYTHON" -P -m connector_native_tests.haproxy_native \
   --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
   --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
   --modsecurity-version 3.0.19
@@ -76,7 +76,7 @@ rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_native \
 
 The review must match current Rust/lock/builder/host/static-library bytes and the
 checked-in HAProxy archive contract. The invocation verifies the actual compiler,
-host executable child under RTK, service executable, loaded SDK and SDK version
+host executable child, service executable, loaded SDK and SDK version
 through modsecurity-rs. A fresh same-context private-UDS preflight precedes host
 launches. Each invocation has a 600-second limit and bounded process/thread cleanup.
 
@@ -117,7 +117,7 @@ output root in the environment. `CONNECTOR_TEST_PROFILE` must be
 `nginx-rust-native-h1`. Use the Framework-owned Python, Cargo and libclang:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_native \
+"$PYTHON" -P -m connector_native_tests.nginx_native \
   --nginx-source "$NGINX_SOURCE_DIR" \
   --nginx-build "$NGINX_BUILD_DIR" \
   --worker-parent "$WORKER_PARENT"
@@ -162,7 +162,7 @@ approved external fixture/worker parent. Use the same explicit Connector,
 Framework, Cargo, engine and output environment described above:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.apache_native \
+"$PYTHON" -P -m connector_native_tests.apache_native \
   --apache-prefix "$APACHE_SDK_PREFIX" \
   --worker-parent "$WORKER_PARENT"
 ```
@@ -209,7 +209,7 @@ private socket parent. An existing compatible Go compiler is required;
 are independently executable selections. No privileges or packages are installed.
 
 ```sh
-rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-mtp1-peer \
+env CONNECTOR_TEST_PROFILE=traefik-rust-mtp1-peer \
   "$PYTHON" -P -m connector_native_tests.traefik_mtp1 \
   --socket-parent "$PRIVATE_SOCKET_PARENT"
 ```
@@ -250,7 +250,7 @@ It is a product-service component check, with an httptest outer writer; it does
 not qualify a real Traefik host, WASM replacement, multicore or physical late action.
 
 ```sh
-rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-forwardauth-service-peer \
+env CONNECTOR_TEST_PROFILE=traefik-rust-forwardauth-service-peer \
   "$PYTHON" -P -m connector_native_tests.traefik_mtp1 --service \
   --socket-parent "$PRIVATE_SOCKET_PARENT"
 ```
@@ -305,7 +305,7 @@ Parent/Framework roots and revisions, Framework Python, private external
 `CARGO_TARGET_DIR`/output root and selected native SDK are required.
 
 ```sh
-rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
+env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-native \
   "$PYTHON" -P -m connector_native_tests.envoy_native \
   --envoy-binary "$ENVOY_BIN" --envoy-sha256 "$ENVOY_SHA256" \
   --envoy-version "$ENVOY_VERSION" --modsecurity-version "$MODSECURITY_VERSION"
@@ -486,7 +486,7 @@ exact repository revisions and the Framework-owned Python, external Cargo/
 evidence/temp roots, `ON_DEMAND_TESTS=1`, then invoke:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.haproxy_direct_native \
+"$PYTHON" -P -m connector_native_tests.haproxy_direct_native \
   --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
   --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
   --modsecurity-version 3.0.19
@@ -553,7 +553,7 @@ repository revisions, Framework-owned Python, external Cargo/evidence/temp
 roots and `ON_DEMAND_TESTS=1`, then invoke:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.lighttpd_patched_native \
+"$PYTHON" -P -m connector_native_tests.lighttpd_patched_native \
   --lighttpd-build-review "$LIGHTTPD_BUILD_REVIEW" \
   --lighttpd-build-review-sha256 "$LIGHTTPD_BUILD_REVIEW_SHA256" \
   --modsecurity-version 3.0.19
@@ -598,7 +598,7 @@ and Framework revisions, selected SDK roots, Framework Python, external
 build/evidence/temp roots and `ON_DEMAND_TESTS=1` as for the native lane:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.envoy_catalog \
+"$PYTHON" -P -m connector_native_tests.envoy_catalog \
   --adapter ext_proc \
   --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
   --envoy-version 1.40.2 --modsecurity-version 3.0.19 \
@@ -655,7 +655,7 @@ Parent owns the separate HTTP service/template; this Framework path selects
 and verifies that implementation with the mandatory gRPC response observer.
 
 ```sh
-rtk bypass env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native \
+env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=envoy-rust-ext-authz-native \
   "$PYTHON" -P -m connector_native_tests.envoy_native \
   --adapter ext_authz --service-entry envoy-ext-authz --authz-transport http \
   --envoy-binary "$ENVOY_BINARY" --envoy-sha256 "$ENVOY_SHA256" \
@@ -712,7 +712,7 @@ be a canonical private 0700 directory whose ancestors cannot be replaced by
 another user. The runner verifies these prerequisites; it installs nothing.
 
 ```sh
-rtk bypass env CONNECTOR_TEST_PROFILE=traefik-rust-wasm-api \
+env CONNECTOR_TEST_PROFILE=traefik-rust-wasm-api \
   "$PYTHON" -P -m connector_native_tests.traefik_wasm \
   --traefik-binary "$TRAEFIK_BINARY" --traefik-sha256 "$TRAEFIK_SHA256" \
   --traefik-version 3.8.3
@@ -774,7 +774,7 @@ It requires `ON_DEMAND_TESTS=1`, the usual explicit Parent/Framework revisions,
 an external output root, and these arguments:
 
 ```sh
-rtk bypass "$PYTHON" -P -m connector_native_tests.nginx_h2 \
+"$PYTHON" -P -m connector_native_tests.nginx_h2 \
   --native-review /external/private/native-matrix-independent-review.json \
   --native-review-sha256 <exact-lowercase-sha256> \
   --nginx-version 1.31.11 --rust-version 1.100.1 \
