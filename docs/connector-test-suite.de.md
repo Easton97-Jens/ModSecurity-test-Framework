@@ -2,16 +2,21 @@
 
 **Sprache:** [English](connector-test-suite.md) | Deutsch
 
-## Aktuelle Integration der rust-Basis, 2026-12-27
+## Integrationscheckpoint der eingehenden rust-Basis, 2026-12-27
 
-Das Legacy-C-Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
-unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
+Das eingehende Legacy-C-Inventar wählte77 Ausführungsselektoren mit100 Fällen unter der
+unveränderten Obergrenze von80 Selektoren/100 Fällen. Diese rust-Basis
 ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
-Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
-Auswahl ist77/100. Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
+Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints.
+Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
 245 fokussierte Native-/Direktausführungs-/Quellprojektions-/Isolationskontrollen
 mit diesem tatsächlichen Interpreter. Historische Hostläufe werden dadurch nicht
 wiederholt; die zehn vollständigen Profile bleiben unabgenommen.
+
+Nach der separaten Sonar-Workflow-Bereinigung umfasst die aktuelle Legacy-Auswahl
+75 Selektoren/98 Fälle unter derselben Obergrenze. Der separate Rust-Vertrag
+unten besitzt dreizehn Kernfälle und einen On-Demand-Spezialisten; er wählt
+den Legacy-C-Katalog nicht aus.
 
 Das Framework besitzt Common- und Connector-Tests, Fixtures, Fehlermodule,
 Testadapter, Auswahl und Inventare, Bereitstellung, Orchestrierung, Erfassung,
@@ -49,8 +54,25 @@ Der separat ausgewählte `--product-contract rust-product-v1` verwendet
 eine unabhängige explizite Eingabe. Authentifizierte Commit-Blobs binden Registry,
 Inventar, Source-Map, sämtliche ausgewählten Produktquellen sowie alle Kern- und
 On-Demand-Definitionen. Die globale Zulassung erfolgt vor Auswahl oder Start
-eines Falls. Das Rust-Kerninventar umfasst sechs Fälle; ein Überlauffall bleibt
-ausdrücklicher Spezialist.
+eines Falls. Das Rust-Kerninventar umfasst dreizehn Fälle: zwei Common-Fälle,
+drei Installer-Supply-Kontrollen, vier Workflow-Fixtures und vier Runtime-Pfad-
+Policy-Fälle. Ein Überlauffall bleibt ausdrücklicher Spezialist. Die
+Infrastrukturgruppen behalten ihre ursprünglichen Fall-IDs und Assertions;
+ihre Ausführung qualifiziert keinen Host und keine native WAF-Transaktion.
+
+Direkte Rust-Aufrufe verlangen außerdem
+`--expected-product-contract rust-product-v1`. Der generische Framework-Make-
+Adapter setzt beide Produkteingaben standardmäßig auf `legacy-c`; Rust wird mit
+den beiden Make-Argumenten
+`CONNECTOR_TEST_PRODUCT_CONTRACT=rust-product-v1` und
+`CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT=rust-product-v1` ausgewählt.
+Eine explizit geprüfte Entwicklungskombination übergibt zusätzlich
+`CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION=<full-framework-revision>`.
+Die Revision muss der exakte ausgewählte Git-SHA mit vierzig kleingeschriebenen
+Hexzeichen sein. Diese drei Eingaben erlauben keine Produktauswahl über geerbte
+Umgebungsvariablen. Parent-Make übergibt beide Rust-Kennungen wörtlich. Die feste
+Common-Probe behält ihre eigene erfasste Entwicklungsrevision. Siehe die
+[Variablenreferenz für Quell-Checkouts](reference/variables.de.md#connector-schnittstelle-für-quell-checkouts).
 
 Für `--profile rust-common` erreicht der Clean-Combination-Controller Parent-Make
 und die feste Rust-Probe des Frameworks mit drei Fällen. Die zwei ursprünglichen

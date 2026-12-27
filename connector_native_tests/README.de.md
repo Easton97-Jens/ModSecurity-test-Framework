@@ -71,12 +71,18 @@ Spezialtests bleiben fehlgeschlagen und behalten ihre Diagnoseausgaben.
 
 ## Common-Rust-Probe mit ursprünglichen Header-Fällen
 
-Der explizite Produktvertrag `rust-product-v1` enthält sechs Kernfälle: die
+Der explizite Produktvertrag `rust-product-v1` enthält dreizehn Kernfälle: die
 ursprünglichen IDs `common.header-valid-length` und
-`common.header-duplicate-length` sowie vier vorhandene Workflow-Fixture-Kontrollen.
+`common.header-duplicate-length`, drei vorhandene Installer-Supply-Kontrollen,
+vier Workflow-Fixture-Kontrollen und vier Runtime-Pfad-Policy-Fälle.
 Der erhaltene Überlaufvektor ist die separate On-Demand-Ausführung
 `rust.common.header-overflow-length`. Jede Common-Ausführung besitzt genau ihre
 zugehörige `.case`-ID. Legacy-C-Selektoren und 80/100-Budget behalten ihren Vertrag.
+
+Die feste Common-Probe führt ihre zwei ursprünglichen Fälle und den expliziten
+Überlaufspezialisten aus. Die elf Infrastrukturfälle laufen über ihre eigenen
+zugelassenen Gruppen; ihre Ergebnisse erweitern keine Common-Parser- oder
+nativen Hostnachweise.
 
 Die Lane `rust-common` ruft
 `modsecurity_core::headers::parse_content_length` des ausgewählten Parents auf.

@@ -491,6 +491,9 @@ inputs still require provenance review before use.
 | `TEST_ROOT` | Explicit Framework checkout used by the public Connector test entrypoint; must match the executing Framework package. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Existing trusted output directory outside both source checkouts; reject symlinked ancestry. |
 | `CONNECTOR_TEST_PROFILE` | Explicit lowercase test-profile identity; the Rust workspace lane uses `rust-workspace`. It does not declare host capability. |
+| `CONNECTOR_TEST_PRODUCT_CONTRACT` | Make argument selecting `legacy-c` (generic default) or `rust-product-v1`; inherited environment values are rejected. Parent Make passes Rust literally. |
+| `CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT` | Make argument stating the consumer's expected contract; defaults to `legacy-c` and must match the selected product. Set both arguments for Rust. |
+| `CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION` | Optional Make argument for an explicitly reviewed Rust development combination: the exact selected forty-character lowercase hexadecimal Framework Git SHA. Empty means the recorded dependency; environment selection is rejected. |
 | `CARGO_NEXTEST` | Rust workspace test tool, default `cargo-nextest` on PATH; an explicit executable path is allowed. The receipt adapter requires version `0.9.154`. This QA tool can be installed with a separate Rust toolchain of at least 1.91; the project MSRV remains 1.90. |
 | `NEXTEST_EXPERIMENTAL_LIBTEST_JSON` | Set internally to `1` by the Rust runner for pinned `libtest-json-plus` format `0.1`. Test inventory and unique terminal events are reconciled; compatibility-suite counters are not added together. |
 | `EXTERNAL_OUTPUT` | Caller-selected alias for that external output directory in documentation examples; no implicit default. |
@@ -556,6 +559,7 @@ These caller-supplied example variables do not change runtime profile defaults.
 | `<connector>` | Connector catalog key | `apache`, `nginx`, `haproxy`, `envoy`, `traefik`, or `lighttpd`; for example `nginx`. |
 | `<run-id>` | Filesystem-safe evidence-run token | no `/` or `..`; for example `six-connectors-core-20260712T164725Z`. |
 | `<workspace>` | Portable checkout parent or CI workspace | an absolute workspace path, for example `/work/modsecurity`. |
+| `<full-framework-revision>` | Explicitly reviewed Framework development commit | Exact selected Git SHA with forty lowercase hexadecimal characters; abbreviated revisions and ambient environment selection are rejected. |
 | `<temporary-work-root>` | Portable alias for a generator's temporary work directory | an absolute, writable directory outside the Git worktree, for example a caller-provided `TMP_ROOT`; it is a presentation alias, not a literal path to copy into a command. |
 | `<case>` and `<name>` | Catalog case identifier or metadata name | use an existing YAML `name`, for example `request-headers-basic`. |
 | `<TAG>` | Existing upstream tag | use a reviewed upstream tag, for example `v1.27.0`. |

@@ -40,9 +40,21 @@ REQUIRED_FILES = ("Cargo.toml", "Cargo.lock", "Makefile", "rust-toolchain.toml",
                   ".gitleaksignore", ".go-version", "sonar-project.properties")
 ABSENT_CARGO_CONFIGS = (".cargo/config", ".cargo/config.toml")
 RUST_SCENARIOS = ("valid-length", "duplicate-length", "overflow-length")
-CORE_CASES = ("common.header-valid-length.case", "common.header-duplicate-length.case",
-              "workflow-fixture.insecure.case", "workflow-fixture.safe.case",
-              "workflow-fixture.permission-unsafe.case", "workflow-fixture.permission-safe.case")
+CORE_CASES = (
+    "common.header-valid-length.case",
+    "common.header-duplicate-length.case",
+    "workflow-fixture.insecure.case",
+    "workflow-fixture.safe.case",
+    "workflow-fixture.permission-unsafe.case",
+    "workflow-fixture.permission-safe.case",
+    "supply.source_hash_failure_prevents_backend_or_target_installation.case",
+    "supply.archive_parent_traversal_is_rejected_before_extraction.case",
+    "supply.writable_ancestor_cannot_hide_behind_private_build_root.case",
+    "runtime-path.python-allowed.case",
+    "runtime-path.python-blocked.case",
+    "runtime-path.shell-allowed.case",
+    "runtime-path.shell-blocked.case",
+)
 SPECIALIST_CASES = ("rust.common.header-overflow-length.case",)
 VECTOR_PATH = "connector_suite/modsecurity_connector_tests/active_header_case.c"
 VECTOR_SHA256 = "5726be75b5c2d652ad308c91c1f5909aa903c27b27a58435dc173756ecc83134"

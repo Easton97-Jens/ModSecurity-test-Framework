@@ -296,7 +296,7 @@ class CanonicalProductInventoryTests(unittest.TestCase):
 
     def test_complete_canonical_inventory_has_original_core_and_separate_overflow(self):
         inventory = self.admit()
-        self.assertEqual(len(inventory.core_case_ids), 6)
+        self.assertEqual(len(inventory.core_case_ids), 13)
         self.assertEqual(
             inventory.offline_case_ids, ("rust.common.header-overflow-length.case",)
         )

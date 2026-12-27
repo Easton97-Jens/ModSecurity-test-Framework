@@ -342,7 +342,14 @@
     "workflow-fixture.insecure.case",
     "workflow-fixture.safe.case",
     "workflow-fixture.permission-unsafe.case",
-    "workflow-fixture.permission-safe.case"
+    "workflow-fixture.permission-safe.case",
+    "supply.source_hash_failure_prevents_backend_or_target_installation.case",
+    "supply.archive_parent_traversal_is_rejected_before_extraction.case",
+    "supply.writable_ancestor_cannot_hide_behind_private_build_root.case",
+    "runtime-path.python-allowed.case",
+    "runtime-path.python-blocked.case",
+    "runtime-path.shell-allowed.case",
+    "runtime-path.shell-blocked.case"
   ],
   "allowed_specialist_case_ids": [
     "rust.common.header-overflow-length.case"

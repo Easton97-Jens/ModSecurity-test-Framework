@@ -65,12 +65,17 @@ Failed specialist tests remain failed and retain their diagnostics.
 
 ## Common Rust probe using original header cases
 
-The explicit product contract `rust-product-v1` has six core cases: the original
-`common.header-valid-length` and `common.header-duplicate-length` IDs, plus four
-existing workflow fixture controls. The retained overflow vector is a separate
+The explicit product contract `rust-product-v1` has thirteen core cases: the
+original `common.header-valid-length` and `common.header-duplicate-length` IDs,
+three existing installer supply controls, four workflow fixture controls and
+four runtime-path policy cases. The retained overflow vector is a separate
 on-demand execution, `rust.common.header-overflow-length`. Each Common execution
 has exactly its matching `.case` ID. The legacy C selectors and 80/100 budget
 retain their own contract.
+
+The fixed Common probe executes its two original cases and the explicit overflow
+specialist. The eleven infrastructure cases run through their own admitted
+groups; their results do not extend the Common parser or native host evidence.
 
 The `rust-common` lane calls the selected Parent's
 `modsecurity_core::headers::parse_content_length`. Its closed fixture preserves

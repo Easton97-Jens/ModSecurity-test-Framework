@@ -2,15 +2,20 @@
 
 **Language:** English | [Deutsch](connector-test-suite.de.md)
 
-## Current rust-base integration, 2026-12-27
+## Incoming rust-base integration checkpoint, 2026-12-27
 
-The legacy C inventory selects77 execution selectors expanding to100 cases, under
-the unchanged cap of80 selectors/100 cases. The current rust base adds real host
+The incoming legacy C inventory selected77 execution selectors expanding to100 cases, under
+the unchanged cap of80 selectors/100 cases. That rust base adds real host
 controls and explicitly documents five offline exceptions. Older80/100 snapshots
-below describe their recorded checkpoints. They are not the current selection.
+below describe their recorded checkpoints.
 Python is pinned to3.15.3. After integration,245 focused native/direct-execution/
 source-projection/isolation guards pass on that actual interpreter. This does
 not repeat the historical host runs or qualify the ten unfinished full profiles.
+
+After the separate Sonar workflow cleanup, the current Legacy selection is
+75 selectors/98 cases under the same cap. The separate Rust contract below has
+thirteen core cases and one on-demand specialist; it does not select the Legacy
+C catalogue.
 
 The Framework owns Common and connector tests, fixtures, fault modules, test
 adapters, selection and inventories, provisioning, orchestration, collection,
@@ -48,7 +53,24 @@ The separately selected `--product-contract rust-product-v1` uses the canonical
 explicit input. Authenticated commit blobs bind the registry, inventory, source
 map, complete selected product membership and all core/on-demand definitions.
 Admission happens globally before selecting or starting a case. Current Rust
-core membership is six cases; one overflow case is an explicit specialist.
+core membership is thirteen cases: two Common cases, three installer supply
+controls, four workflow fixtures and four runtime-path policy cases. One
+overflow case is an explicit specialist. Infrastructure groups retain their
+original case IDs and assertions; their execution does not qualify a host or
+native WAF transaction.
+
+Direct Rust invocations also require
+`--expected-product-contract rust-product-v1`. The generic Framework Make
+adapter defaults both product inputs to `legacy-c`; select Rust by passing both
+`CONNECTOR_TEST_PRODUCT_CONTRACT=rust-product-v1` and
+`CONNECTOR_TEST_EXPECTED_PRODUCT_CONTRACT=rust-product-v1` as Make arguments.
+An explicitly reviewed development combination additionally passes
+`CONNECTOR_TEST_DEVELOPMENT_FRAMEWORK_REVISION=<full-framework-revision>`.
+The revision must be the exact selected forty-character lowercase Git SHA.
+These three inputs cannot select a product through inherited environment
+variables. Parent Make passes both Rust identifiers literally. The fixed Common
+probe retains its own captured development revision. See the
+[source-checkout variable reference](reference/variables.md#connector-source-checkout-interface).
 
 For `--profile rust-common`, the clean-combination controller reaches Parent
 Make and the Framework's fixed three-case Rust probe. The two original active

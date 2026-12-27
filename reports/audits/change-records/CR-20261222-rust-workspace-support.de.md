@@ -1477,3 +1477,32 @@ Infrastrukturimplementierung bleibt ein separater Quellencheckpoint.
 Gehostete Ergebnisse für den aktuellen Head, das erforderliche Quality Gate
 und private Analyseentscheidungen werden aus dem Formatierungserfolg nicht
 abgeleitet.
+
+### Rust-Infrastrukturzulassung, lokaler Candidate 2026-12-27
+
+Der authentifizierte Rust-Katalog wächst von 6 auf 13 Kernfälle und erhält den
+separaten Overflow. Bestehende Fall-IDs und ursprüngliche Prüfungen bleiben
+erhalten; die sieben zusätzlichen Ausführungen verwenden drei
+Installer-Supply-Kontrollen und vier Runtime-Pfadkontrollen erneut. Der bekannte
+Quellvorschlag umfasst 120 Framework- und 287 Parent-Eingaben; tatsächliche Tool-
+und Konfigurationszugriffe benötigen eigene Beobachtungen. Die gesamte
+kanonische und spezialisierte Quellzulassung erfolgt vor Gruppenauswahl und
+Kindprozessen.
+
+Der generische Make-Runner erhält Produkt, Consumer-Erwartung und optionale
+erfasste Entwicklungsrevision ausdrücklich. Sein Standard bleibt Legacy;
+Umgebungsauswahl sowie ungültige Werte oder Make-Ausdrücke werden vor dem
+Runnerstart abgewiesen. Die feste Common-Probe benennt Rust unabhängig davon.
+Für Rust-Runtime-Pfadfälle erhält der exakt zugelassene Wrapper beide IDs und
+die erfasste optionale vollständige Framework-Revision. Die innere CLI lässt
+diesen Kontext vor ihrem unveränderten Fall unabhängig erneut zu und prüft ihn
+nach. Als Python dient der ausführende Framework-Interpreter. Legacy-Aufrufe
+und der ausdrückliche vollständige Legacy-Katalog behalten ihr Verhalten;
+Rust-Vollkatalog- und doppelte Fallabkürzungen werden abgewiesen.
+
+Lokale Regressionen und Argumentaufzeichnungen bleiben von den ausstehenden
+elf tatsächlichen Ergebnissen und der normalen Parent-Governance getrennt.
+Die zwei Go-Updater-Referenzfälle bleiben reine Referenzen, weil ihre gemeinsame
+Implementierung im Rust-Produkt fehlt.
+Aktuelle Quellvalidierung stuft weder das historische Common 6/36-Laufzeitpaar
+noch die vollständige Profilabnahme 0/10 hoch.

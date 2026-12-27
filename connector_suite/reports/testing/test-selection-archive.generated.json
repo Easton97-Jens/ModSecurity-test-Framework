@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "dbed6b5be32c0fb76bc414950b797d8f9fb682caa2e1b7f68e976ae8f1eef231",
+  "inventory_sha256": "3541eac70b61a87ec8ad7bb4cf53374679986b800e3189978342cfd21088bea0",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10057,
+  "on_demand_definition_count": 10111,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14110,7 +14110,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "64b938907d3767b74d00d11fcacad912939aa33cf88f07ba38ead98faeff0f05"
+      "source_sha256": "55e7040c8dceeda3557554bd473c6e41781e68c0cdf50073f84aa4280ed47374"
     },
     {
       "contains_selected_definitions": [],
@@ -14880,7 +14880,26 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exit_zero_requires_exact_nonempty_strict_utf8_notice"
       ],
       "source": "framework/tests/connector_adapter/test_product_contract_admission.py",
-      "source_sha256": "f00ffad0ff577397c0e709d2e37c5517ca5d4ab10cd2ee1f15ec3654c9f48d4c"
+      "source_sha256": "7f391db130ded497a3327a39822dff54564eb1f92a15ea4c181cd34b0f151c0c"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_product_make_selection.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_generic_framework_default_explicitly_preserves_legacy_contract",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_explicit_rust_and_exact_development_revision_reach_the_cli",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_fixed_common_probe_binds_rust_independently_of_generic_legacy_default",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_unknown_mismatched_and_make_executable_product_values_start_no_runner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_short_uppercase_or_legacy_development_revision_starts_no_runner",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_environment_cannot_silently_select_a_development_product",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_make_e_cannot_replace_internal_product_validation_helpers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_make_e_cannot_replace_computed_product_or_development_arguments",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_security_workflow_direct_calls_bind_the_rust_consumer",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_python_workflow_direct_call_binds_the_rust_consumer",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_make_selection.ProductMakeSelectionTests.test_parent_thin_dispatcher_passes_both_literal_rust_values"
+      ],
+      "source": "framework/tests/connector_adapter/test_product_make_selection.py",
+      "source_sha256": "4a3ec54101454894d4bcf568acfd12e689f11393f6583444e2c92bef41902a02"
     },
     {
       "contains_selected_definitions": [],
@@ -14930,6 +14949,31 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_infrastructure_catalogue.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_exact_core_is_thirteen_original_and_infrastructure_cases_plus_overflow",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_registry_and_runtime_require_the_same_complete_core_partition",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_all_seven_existing_selectors_groups_and_case_requirements_are_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_infrastructure_groups_select_three_four_four_without_cargo",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_catalogue_binds_reference_and_transitively_read_framework_inputs",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_root_membership_and_legacy_counts_and_absent_go_reference_are_preserved",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_closed_registry_admits_the_real_seven_preserved_controls",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_closed_registry_rejects_relabelled_groups_selectors_and_case_ids",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureCatalogueTests.test_duplicate_execution_and_wrong_specialist_partition_are_rejected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_standard_runtime_child_receives_fixed_product_and_expectation",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_development_child_retains_the_exact_captured_selected_framework_sha",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_ambient_environment_cannot_change_captured_product_context_or_development_sha",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_other_rust_native_collector_keeps_its_original_argument_vector",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_unselected_source_recheck_failure_starts_no_child_or_output",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_mutated_admitted_selector_is_refused_before_any_child",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_nonzero_native_exit_cannot_satisfy_an_infrastructure_case",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
+      "source_sha256": "df88304ea3794eada0518a296962943ea04ece1d314e675be010d16593546431"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_rust_invocation_adapter.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_invocation_adapter.RustInvocationAdapterTests.test_cargo_events_require_matching_terminals_and_report_ignored_tests",
@@ -14965,6 +15009,40 @@
       ],
       "source": "framework/tests/connector_adapter/test_rust_receipts.py",
       "source_sha256": "18b02c4da40de2885a1e982a167713fc4c9ac972cc6330601bec4b59519a8bc1"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_rust_runtime_policy_contract.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_explicit_rust_python_allowed_uses_canonical_admission_before_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_explicit_rust_python_blocked_keeps_its_original_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_explicit_rust_shell_allowed_keeps_its_original_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_explicit_rust_shell_blocked_keeps_its_original_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_exact_development_revision_reaches_independent_admission",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_canonical_admission_failure_never_reaches_a_policy_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_absent_or_duplicated_runtime_selector_never_reaches_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_zero_or_multiple_expanded_cases_never_reach_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_omitted_product_remains_legacy_despite_ambient_rust_inputs",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_legacy_dispatch_without_case_keeps_its_original_argv",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_rust_dispatch_admits_before_exec_and_keeps_captured_revision",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_rust_dispatch_admission_failure_never_executes",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_explicit_legacy_full_mode_keeps_its_on_demand_control",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_missing_consumer_mismatch_unknown_duplicate_and_bad_revision_fail_before_admission",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_full_source_recheck_failure_never_reaches_a_case_or_dispatch",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_legacy_full_mode_still_requires_explicit_opt_in",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_context_root_drift_is_rejected_before_product_admission_or_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyProductCliTests.test_duplicated_legacy_full_flag_is_rejected_before_any_body",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.NativeRuntimeCapturedIdentityTests.test_native_runtime_forwards_captured_development_context_without_tool_flags",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.NativeRuntimeCapturedIdentityTests.test_standard_native_runtime_never_inherits_a_development_override",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.NativeRuntimeCapturedIdentityTests.test_other_rust_native_command_keeps_its_original_argv",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.NativeRuntimeCapturedIdentityTests.test_legacy_native_command_keeps_its_original_argv",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyWrapperArgvTests.test_real_wrapper_preserves_explicit_product_consumer_and_development_argv",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyWrapperArgvTests.test_real_wrapper_keeps_legacy_default_argv",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyWrapperArgvTests.test_real_wrapper_rejects_invalid_flags_before_python",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_runtime_policy_contract.RuntimePolicyWrapperArgvTests.test_real_wrapper_rejects_an_unknown_scenario_before_python"
+      ],
+      "source": "framework/tests/connector_adapter/test_rust_runtime_policy_contract.py",
+      "source_sha256": "f342cc0daba59558d2049c9020eeba56984ec3c9df48a82e9f2236033bc5c651"
     },
     {
       "contains_selected_definitions": [],

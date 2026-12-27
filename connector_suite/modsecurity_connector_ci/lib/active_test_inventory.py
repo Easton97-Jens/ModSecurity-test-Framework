@@ -852,23 +852,69 @@ def _inventory_case_ids(executions: list[dict[str, Any]]) -> tuple[str, ...]:
     return case_ids
 
 
-def _validate_rust_contract_executions(core: list[dict], exceptions: list[dict]) -> None:
+def _validate_rust_contract_executions(
+    core: list[dict], exceptions: list[dict]
+) -> None:
     expected = {
-        "common.header-valid-length": ({"kind": "rust-common", "scenario": "valid-length"}, ["common", "protocol"]),
-        "common.header-duplicate-length": ({"kind": "rust-common", "scenario": "duplicate-length"}, ["common", "protocol"]),
-        "rust.common.header-overflow-length": ({"kind": "rust-common", "scenario": "overflow-length"}, ["rust-common-specialist"]),
+        "common.header-valid-length": (
+            {"kind": "rust-common", "scenario": "valid-length"},
+            ["common", "protocol"],
+        ),
+        "common.header-duplicate-length": (
+            {"kind": "rust-common", "scenario": "duplicate-length"},
+            ["common", "protocol"],
+        ),
+        "rust.common.header-overflow-length": (
+            {"kind": "rust-common", "scenario": "overflow-length"},
+            ["rust-common-specialist"],
+        ),
     }
     for token in ("insecure", "safe", "permission-unsafe", "permission-safe"):
         expected["workflow-fixture." + token] = (
-            {"kind": "native", "script": "ci/checks/security/check-workflow-fixture.sh", "args": [token]},
-            ["workflow-fixtures"])
+            {
+                "kind": "native",
+                "script": "ci/checks/security/check-workflow-fixture.sh",
+                "args": [token],
+            },
+            ["workflow-fixtures"],
+        )
+    for name in (
+        "source_hash_failure_prevents_backend_or_target_installation",
+        "archive_parent_traversal_is_rejected_before_extraction",
+        "writable_ancestor_cannot_hide_behind_private_build_root",
+    ):
+        expected["supply." + name] = (
+            {
+                "kind": "python",
+                "target": "modsecurity_connector_tests.test_install_ci_dependencies.CiDependencyInstallTests.test_"
+                + name,
+            },
+            ["supply-chain"],
+        )
+    for name in ("python-allowed", "python-blocked", "shell-allowed", "shell-blocked"):
+        expected["runtime-path." + name] = (
+            {
+                "kind": "native",
+                "script": "ci/checks/security/run-active-runtime-path-policy.sh",
+                "args": [name],
+            },
+            ["runtime-path-policy"],
+        )
     if {execution["id"] for execution in core + exceptions} != set(expected):
-        raise InventoryError("Rust product catalogue differs from its closed execution registry")
+        raise InventoryError(
+            "Rust product catalogue differs from its closed execution registry"
+        )
     for execution in core + exceptions:
         selector, groups = expected[execution["id"]]
-        if (execution["selector"] != selector or execution["groups"] != groups or
-                len(execution["cases"]) != 1 or execution["cases"][0]["id"] != execution["id"] + ".case"):
-            raise InventoryError("Rust catalogue changed a closed selector, group or original case identity")
+        if (
+            execution["selector"] != selector
+            or execution["groups"] != groups
+            or len(execution["cases"]) != 1
+            or execution["cases"][0]["id"] != execution["id"] + ".case"
+        ):
+            raise InventoryError(
+                "Rust catalogue changed a closed selector, group or original case identity"
+            )
 
 
 def load_product_inventory(context: ConnectorContext, *,
@@ -1536,6 +1582,26 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
         if owner != "framework":
             raise InventoryError("Rust infrastructure collector must retain its Framework owner")
         command, working_directory = ["sh", str(script), *execution["selector"]["args"]], inventory.root
+        if (
+            execution["selector"]["script"]
+            == "ci/checks/security/run-active-runtime-path-policy.sh"
+        ):
+            contract = inventory.product_admission.contract
+            command.extend(
+                (
+                    "--product-contract",
+                    products.RUST_CONTRACT,
+                    "--expected-product-contract",
+                    products.RUST_CONTRACT,
+                )
+            )
+            if contract.development_framework_revision is not None:
+                command.extend(
+                    (
+                        "--development-framework-revision",
+                        contract.development_framework_revision,
+                    )
+                )
     else:
         options = {"overlay": overlay}
         if execution["selector"]["kind"] == "rust-common":
@@ -1553,6 +1619,13 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
     elif _real_checkout(inventory.root):
         framework = test_root()
         environment["PYTHONPATH"] = os.pathsep.join((str(framework), str(framework / "connector_suite")))
+    if (
+        inventory.product_admission is not None
+        and execution["selector"]["kind"] == "native"
+        and execution["selector"]["script"]
+        == "ci/checks/security/run-active-runtime-path-policy.sh"
+    ):
+        environment["PYTHON"] = sys.executable
     environment["ACTIVE_TEST_EXECUTION"] = execution["id"]
     environment["ACTIVE_TEST_INVENTORY_SHA256"] = inventory.digest
     environment.pop("ACTIVE_TEST_OFFLINE_I12", None)

@@ -1368,3 +1368,29 @@ semantics and the 100/287 source-input partition. The ongoing infrastructure
 implementation remains a separate source checkpoint. Hosted current-head
 results, the required Quality Gate and private analysis dispositions are not
 inferred from formatting success.
+
+### Rust infrastructure admission, local candidate 2026-12-27
+
+The authenticated Rust catalogue grows from 6 to 13 core cases and preserves the
+separate overflow. Existing case IDs and original assertions remain; the seven
+added executions reuse three installer supply controls and four runtime-path
+controls. The known source proposal contains 120 Framework and 287 Parent inputs;
+actual tool/configuration access still requires its own observations. Entire
+canonical and specialist source admission precedes group selection and children.
+
+The generic Make runner receives explicit product, consumer expectation and
+optional captured development revision. Its default remains Legacy; environment
+selection and malformed/Make-expression values are rejected before runner
+startup. The fixed Common probe names Rust independently. For Rust runtime-path
+cases the exact admitted wrapper receives both IDs and the captured optional
+full Framework revision, and the inner CLI independently admits/rechecks that
+context before its unchanged case. Its Python is the executing Framework
+interpreter. Legacy calls and the explicit Legacy full catalogue retain their
+existing behavior; Rust full-catalogue and duplicate-case shortcuts are rejected.
+
+Local regression and argument-recording evidence is retained separately from
+the pending actual 11 results and normal Parent governance. The two Go-updater
+reference cases remain reference-only because their shared implementation is
+absent from the Rust product. Current source-only validation
+does not promote the historical Common 6/36 runtime source pair or full-profile
+acceptance 0/10.
