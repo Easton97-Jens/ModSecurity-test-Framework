@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "06f5b1c5f105754182ab268a1e0e08248382e05e01262ceb0d92db564dd5ce8c",
+  "inventory_sha256": "20e08f56c4e57424a1b6af7d5c9322c71a79695f71aedc5e5009322d92c31e37",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6508,
+  "on_demand_definition_count": 6521,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -10086,6 +10086,19 @@
         "modsecurity_test_framework.selftests.runners.test_live_matrix.RunnerArgumentsTest.test_empty_selections_are_usage_errors_before_starting_any_server",
         "modsecurity_test_framework.selftests.runners.test_live_matrix.RunnerArgumentsTest.test_relative_paths_are_resolved_before_host_configuration",
         "modsecurity_test_framework.selftests.runners.test_live_matrix.RunnerArgumentsTest.test_no_executed_requests_cannot_pass",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_command_lines_and_missing_clients_are_rejected_without_execution",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_script_wrappers_and_other_program_names_are_rejected",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_writable_binary_and_parent_are_rejected",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_native_client_path_is_resolved_without_running_it",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_foreign_binary_and_parent_owners_are_rejected",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_http3_requires_success_and_an_exact_feature_token",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_http3_probe_timeout_cannot_admit_a_client",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_form_data_uses_stdin_and_cannot_name_a_local_file",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_encrypted_protocols_require_and_use_the_local_ca",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_invalid_request_parameters_cannot_start_a_client",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_each_protocol_has_a_closed_loopback_command_without_redirect_following",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_https_redirect_expectations_cover_all_phases",
+        "modsecurity_test_framework.selftests.runners.test_live_matrix.CurlBoundaryTest.test_missing_tls_certificate_or_key_is_rejected",
         "modsecurity_test_framework.selftests.runners.test_live_matrix.HostCleanupTest.test_host_starts_in_its_own_session",
         "modsecurity_test_framework.selftests.runners.test_live_matrix.HostCleanupTest.test_timeout_kills_the_process_group_and_reaps_the_master",
         "modsecurity_test_framework.selftests.runners.test_live_matrix.HostCleanupTest.test_exited_master_does_not_skip_worker_cleanup",
@@ -10093,7 +10106,7 @@
         "modsecurity_test_framework.selftests.runners.test_live_matrix.HostCleanupTest.test_startup_exception_still_cleans_up_the_host"
       ],
       "source": "framework/tests/runners/test_live_matrix.py",
-      "source_sha256": "5d963c040f2ce08ecf0e4de3126d992b3206e864a105e3a2720d2efc47fce975"
+      "source_sha256": "5ad05456f3406cf13ded431fdb1a40eec453ebe95e12834791b1fdbb1a1439c9"
     },
     {
       "contains_selected_definitions": [],

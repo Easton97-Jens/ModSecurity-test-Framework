@@ -758,7 +758,7 @@ def _selected_source_profile(root: Path, selected: str | None = None) -> str:
 
 def project_native_inventory(value: dict[str, Any]) -> dict[str, Any]:
     """Project only the three retired Product inputs; preserve the full catalog."""
-    version, core, exceptions = _inventory_sections(value)
+    version, core, _ = _inventory_sections(value)
     if version != 5:
         raise InventoryError("native-cpp source projection requires schema 5")
     expanded = copy.deepcopy(value)
@@ -821,29 +821,29 @@ def _write_native_projection(root: Path, data: bytes, output_root: Path | None) 
     return path
 
 
-def load_inventory(root: Path, inventory_path: Path | None = None, *,
-                   source_profile: str | None = None, output_root: Path | None = None) -> Inventory:
-    """Admit the entire expanded inventory, including unrequested groups."""
-    root = root.resolve(strict=True)
-    profile = _selected_source_profile(root, source_profile)
-    canonical_digest, projected_bytes = None, None
-    canonical = _canonical_inventory_path(root)
-    if profile == "native-cpp":
-        base, canonical_digest = _read_inventory(canonical, root=root)
-        expected = project_native_inventory(base)
-        projected_bytes = _native_inventory_bytes(expected)
-        inherited = os.environ.get(SOURCE_INVENTORY_ENV) if _real_checkout(root) else None
-        path = inventory_path or (Path(inherited) if inherited else None)
-        if path is None or _lexical_absolute_path(path) == canonical:
-            path, value = None, expected
-            digest = hashlib.sha256(projected_bytes).hexdigest()
-        else:
-            value, digest = _read_inventory(path, root=root)
-            if _native_inventory_bytes(value) != projected_bytes:
-                raise InventoryError("native-cpp inventory differs from the exact canonical source projection")
+def _read_native_inventory_projection(
+    root: Path, canonical: Path, inventory_path: Path | None,
+) -> tuple[Path | None, dict[str, Any], str, str, bytes]:
+    """Bind a supplied native inventory to the exact canonical projection."""
+    base, canonical_digest = _read_inventory(canonical, root=root)
+    expected = project_native_inventory(base)
+    projected_bytes = _native_inventory_bytes(expected)
+    inherited = os.environ.get(SOURCE_INVENTORY_ENV) if _real_checkout(root) else None
+    path = inventory_path or (Path(inherited) if inherited else None)
+    if path is None or _lexical_absolute_path(path) == canonical:
+        path, value = None, expected
+        digest = hashlib.sha256(projected_bytes).hexdigest()
     else:
-        path = inventory_path or canonical
         value, digest = _read_inventory(path, root=root)
+        if _native_inventory_bytes(value) != projected_bytes:
+            raise InventoryError("native-cpp inventory differs from the exact canonical source projection")
+    return path, value, digest, canonical_digest, projected_bytes
+
+
+def _admit_inventory_executions(
+    root: Path, value: dict[str, Any],
+) -> tuple[list[dict[str, Any]], tuple[str, ...], tuple[str, ...]]:
+    """Expand and validate every core and specialist execution before output."""
     version, core, exceptions = _inventory_sections(value)
     executions = core + exceptions
     _expand_indexed_sources(value, executions)
@@ -865,6 +865,24 @@ def load_inventory(root: Path, inventory_path: Path | None = None, *,
             for execution in executions):
         raise InventoryError("connector Python selectors require a unique Framework test namespace")
     offline_ids = tuple(case["id"] for item in exceptions for case in item["cases"])
+    return executions, case_ids, offline_ids
+
+
+def load_inventory(root: Path, inventory_path: Path | None = None, *,
+                   source_profile: str | None = None, output_root: Path | None = None) -> Inventory:
+    """Admit the entire expanded inventory, including unrequested groups."""
+    root = root.resolve(strict=True)
+    profile = _selected_source_profile(root, source_profile)
+    canonical_digest, projected_bytes = None, None
+    canonical = _canonical_inventory_path(root)
+    if profile == "native-cpp":
+        path, value, digest, canonical_digest, projected_bytes = _read_native_inventory_projection(
+            root, canonical, inventory_path,
+        )
+    else:
+        path = inventory_path or canonical
+        value, digest = _read_inventory(path, root=root)
+    executions, case_ids, offline_ids = _admit_inventory_executions(root, value)
     mapping = _source_map_bytes(root)
     if path is None:
         path = _write_native_projection(root, projected_bytes, output_root)
@@ -1623,6 +1641,17 @@ def module_load_tests(_loader: Any, standard_tests: Any, pattern: Any):
     return unittest.TestSuite(selected.values())
 
 
+def _emit_requested_go_overlay(arguments: argparse.Namespace, root: Path) -> None:
+    """Validate the standalone overlay request and emit its output path."""
+    if any((arguments.group, arguments.case, arguments.execution, arguments.module,
+            arguments.inventory, arguments.check, arguments.race, arguments.strict_skips,
+            arguments.keep_going)):
+        raise InventoryError("Go overlay preparation cannot be combined with test-selection options")
+    output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
+    print(create_module_go_overlay(root, arguments.emit_go_overlay, output_root,
+                                   on_demand=arguments.on_demand))
+
+
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path)
@@ -1646,13 +1675,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     try:
         selected_root = root if root is not None else ConnectorContext.from_environment().connector
         if arguments.emit_go_overlay:
-            if any((arguments.group, arguments.case, arguments.execution, arguments.module,
-                    arguments.inventory, arguments.check, arguments.race, arguments.strict_skips,
-                    arguments.keep_going)):
-                raise InventoryError("Go overlay preparation cannot be combined with test-selection options")
-            output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
-            print(create_module_go_overlay(selected_root, arguments.emit_go_overlay, output_root,
-                                           on_demand=arguments.on_demand))
+            _emit_requested_go_overlay(arguments, selected_root)
             return 0
         inventory = load_inventory(selected_root, arguments.inventory,
                                    source_profile=arguments.source_profile, output_root=arguments.output_root)

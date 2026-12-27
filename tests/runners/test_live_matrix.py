@@ -38,7 +38,7 @@ class ExpectationTest(unittest.TestCase):
             deny = matrix.Case(4, "deny", mode, "h1", "small").expected()
             self.assertEqual((deny["status"], deny["late"]), (403, False))
             redirect = matrix.Case(4, "redirect", mode, "h2", "small").expected()
-            self.assertEqual(redirect["location"], "http://matrix.invalid/p4")
+            self.assertEqual(redirect["location"], "https://matrix.invalid/p4")
 
     def test_large_response_follows_the_mode(self):
         safe = matrix.Case(4, "deny", "safe", "h1", "large").expected()
@@ -226,8 +226,9 @@ class RendererTest(unittest.TestCase):
         self.assertEqual(conf.count("modsecurity_phase4_mode strict"), 1)
 
     def test_apache_refuses_native_http3(self):
+        setup = self.setup_for("both")
         with self.assertRaises(ValueError):
-            hosts.render_apache(self.setup_for("both"), Path("/m.so"))
+            hosts.render_apache(setup, Path("/m.so"))
         self.assertNotIn("h3", hosts.HOSTS["apache"].protocols)
         self.assertTrue(hosts.HOSTS["apache"].worker_opens_log)
         self.assertFalse(hosts.HOSTS["nginx"].worker_opens_log)
@@ -309,6 +310,162 @@ class RunnerArgumentsTest(unittest.TestCase):
                     mock.patch("sys.stderr", new_callable=io.StringIO):
                 backend.return_value.server_address = ("127.0.0.1", 9000)
                 self.assertEqual(run.main(argv), run.EXIT_FAIL)
+
+
+class CurlBoundaryTest(unittest.TestCase):
+    def test_command_lines_and_missing_clients_are_rejected_without_execution(self):
+        with mock.patch.object(run.subprocess, "run") as execute:
+            for value in ("", "--version", "curl\n--config=other", "curl\r", "curl\x00"):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    run.resolve_curl(value)
+            with mock.patch.object(run.shutil, "which", return_value=None), self.assertRaises(ValueError):
+                run.resolve_curl("curl --config other")
+            execute.assert_not_called()
+
+    def test_script_wrappers_and_other_program_names_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, content in (("curl", b"#!/bin/sh\nexit 0\n"), ("other", b"\x7fELF")):
+                path = Path(tmp) / name
+                path.write_bytes(content)
+                path.chmod(0o700)
+                with self.subTest(name=name), mock.patch.object(run.shutil, "which", return_value=str(path)), \
+                        mock.patch.object(run.subprocess, "run") as execute, self.assertRaises(ValueError):
+                    run.resolve_curl(str(path))
+                execute.assert_not_called()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX ownership and mode contract")
+    def test_writable_binary_and_parent_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "client"
+            directory.mkdir(mode=0o700)
+            path = directory / "curl"
+            path.write_bytes(b"\x7fELF")
+            for file_mode, directory_mode in ((0o777, 0o700), (0o700, 0o777)):
+                path.chmod(file_mode)
+                directory.chmod(directory_mode)
+                with self.subTest(file=file_mode, directory=directory_mode), \
+                        mock.patch.object(run.shutil, "which", return_value=str(path)), self.assertRaises(ValueError):
+                    run.resolve_curl(str(path))
+            directory.chmod(0o700)
+
+    def test_native_client_path_is_resolved_without_running_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ("curl.exe" if os.name == "nt" else "curl")
+            path.write_bytes(b"MZ00" if os.name == "nt" else b"\x7fELF")
+            path.chmod(0o700)
+            with mock.patch.object(run.shutil, "which", return_value=str(path)), \
+                    mock.patch.object(run.subprocess, "run") as execute:
+                self.assertEqual(run.resolve_curl(str(path)), path.resolve())
+            execute.assert_not_called()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX ownership contract")
+    def test_foreign_binary_and_parent_owners_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "curl"
+            path.write_bytes(b"\x7fELF")
+            path.chmod(0o700)
+            original_stat = Path.stat
+            for foreign in (path, path.parent):
+                def fake_stat(component, *args, **kwargs):
+                    result = original_stat(component, *args, **kwargs)
+                    if component == foreign:
+                        return SimpleNamespace(st_mode=result.st_mode, st_uid=os.geteuid() + 100000)
+                    return result
+
+                with self.subTest(foreign=foreign), \
+                        mock.patch.object(run.shutil, "which", return_value=str(path)), \
+                        mock.patch.object(Path, "stat", autospec=True, side_effect=fake_stat), \
+                        self.assertRaises(ValueError):
+                    run.resolve_curl(str(path))
+
+    def test_http3_requires_success_and_an_exact_feature_token(self):
+        for code, output, expected in (
+            (0, "curl custom HTTP3\nFeatures: HTTP2\n", False),
+            (0, "Features: HTTP2 HTTP3-fake\n", False),
+            (1, "Features: HTTP3\n", False),
+            (0, "Features: HTTP2 HTTP3 SSL\n", True),
+        ):
+            with self.subTest(code=code, output=output), \
+                    mock.patch.object(run.subprocess, "run", return_value=SimpleNamespace(
+                        returncode=code, stdout=output)) as execute:
+                self.assertEqual(run.curl_has_http3(Path("/client/curl")), expected)
+                self.assertEqual(execute.call_args.args[0], [str(Path("/client/curl")), "-q", "--version"])
+                self.assertEqual(execute.call_args.kwargs["timeout"], 5)
+                self.assertIs(execute.call_args.kwargs["shell"], False)
+
+    def test_http3_probe_timeout_cannot_admit_a_client(self):
+        with mock.patch.object(run.subprocess, "run", side_effect=run.subprocess.TimeoutExpired("curl", 5)):
+            self.assertFalse(run.curl_has_http3(Path("/client/curl")))
+
+    def test_form_data_uses_stdin_and_cannot_name_a_local_file(self):
+        case = matrix.Case(2, "allow", "safe", "h1")
+        request = {"method": "POST", "path": "/matrix", "body": "@/private/test-only"}
+        with mock.patch.object(matrix.Case, "request", return_value=request), \
+                mock.patch.object(run.subprocess, "run", return_value=SimpleNamespace(
+                    returncode=0, stdout='{"http_code":200}')) as execute:
+            run.send(Path("/client/curl"), case, 12345, "safe-1", 15)
+        command = execute.call_args.args[0]
+        self.assertEqual(command[:2], [str(Path("/client/curl")), "-q"])
+        self.assertEqual(command[command.index("--noproxy") + 1], "*")
+        self.assertEqual(command[command.index("--data-binary") + 1], "@-")
+        self.assertNotIn(request["body"], command)
+        self.assertEqual(execute.call_args.kwargs["input"], request["body"])
+        self.assertIs(execute.call_args.kwargs["shell"], False)
+        self.assertEqual(command[-2:], ["--url", "http://127.0.0.1:12345/matrix"])
+
+    def test_encrypted_protocols_require_and_use_the_local_ca(self):
+        for protocol in ("h2", "h3"):
+            case = matrix.Case(1, "allow", "safe", protocol)
+            with self.subTest(protocol=protocol), mock.patch.object(run.subprocess, "run") as execute:
+                with self.assertRaises(ValueError):
+                    run.send(Path("/client/curl"), case, 12345, "safe-1", 15)
+                execute.assert_not_called()
+                execute.return_value = SimpleNamespace(returncode=0, stdout="{}")
+                run.send(Path("/client/curl"), case, 12345, "safe-1", 15, Path("/matrix/cert.pem"))
+                command = execute.call_args.args[0]
+                self.assertNotIn("--insecure", command)
+                self.assertEqual(command[command.index("--cacert") + 1], str(Path("/matrix/cert.pem")))
+
+    def test_invalid_request_parameters_cannot_start_a_client(self):
+        case = matrix.Case(1, "allow", "safe", "h1")
+        for port, request_id, timeout in (
+            (0, "safe", 15), (65536, "safe", 15), (True, "safe", 15),
+            (12345, "a\r\nInjected: yes", 15), (12345, "", 15),
+            (12345, "safe", 0), (12345, "safe", 301), (12345, "safe", True),
+        ):
+            with self.subTest(port=port, request_id=request_id, timeout=timeout), \
+                    mock.patch.object(run.subprocess, "run") as execute, self.assertRaises(ValueError):
+                run.send(Path("/client/curl"), case, port, request_id, timeout)
+            execute.assert_not_called()
+
+    def test_each_protocol_has_a_closed_loopback_command_without_redirect_following(self):
+        flags = {"h1": "--http1.1", "h2c": "--http2-prior-knowledge",
+                 "h2": "--http2", "h3": "--http3-only"}
+        for protocol, flag in flags.items():
+            case = matrix.Case(1, "redirect", "safe", protocol)
+            with self.subTest(protocol=protocol), mock.patch.object(
+                    run.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="{}")) as execute:
+                run.send(Path("/client/curl"), case, 12345, "safe-1", 15, Path("/matrix/cert.pem"))
+                command = execute.call_args.args[0]
+                self.assertIn(flag, command)
+                for forbidden in ("-L", "--location", "-k", "--insecure"):
+                    self.assertNotIn(forbidden, command)
+                self.assertEqual(command[-2:], ["--url", f"{run.SCHEME[protocol]}://127.0.0.1:12345{case.request()['path']}"])
+
+    def test_https_redirect_expectations_cover_all_phases(self):
+        for phase in matrix.PHASES:
+            with self.subTest(phase=phase):
+                self.assertEqual(matrix.Case(phase, "redirect", "safe", "h1").expected()["location"],
+                                 f"https://matrix.invalid/p{phase}")
+
+    def test_missing_tls_certificate_or_key_is_rejected(self):
+        for cert, key in ((None, Path("/key.pem")), (Path("/cert.pem"), None)):
+            setup = hosts.HostSetup(work=Path("/matrix"), mode="safe", log_target="both",
+                                    backend_port=9000, ports={"h2": 9001},
+                                    rules_file=Path("/rules.conf"), phase4_log=Path("/phase4.jsonl"),
+                                    tls_cert=cert, tls_key=key)
+            with self.subTest(cert=cert, key=key), self.assertRaises(ValueError):
+                hosts.render_nginx(setup, Path("/connector.so"))
 
 
 class HostCleanupTest(unittest.TestCase):

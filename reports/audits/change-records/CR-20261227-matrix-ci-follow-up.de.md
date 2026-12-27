@@ -1,0 +1,172 @@
+# Privates Matrix- und CI-Follow-up
+
+**Sprache:** [English](CR-20261227-matrix-ci-follow-up.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261227-matrix-ci-follow-up |
+| UTC-Datum | 2026-12-27 |
+| Framework-Basisrevision | 69ae009bf59514a70cc064af30a9536b59d7b157 |
+| Status | PRIVATE / UNPUBLISHED |
+
+Die Basis bezeichnet den Beginn dieses Framework-Follow-ups. Geprüfte private
+Kandidatenidentitäten und Quellrecords bleiben beim Hauptagenten; dieser Record
+behauptet weder neues öffentliches Framework-Release noch gehostetes Gate-Ergebnis.
+
+## Motivation und Problemstellung
+
+Inventarbibliothek und Lifecycle-Matrix benötigten nach der nativen
+Quellprofilarbeit ein begrenztes Follow-up. Bibliothekskomplexität soll sinken,
+während der vollständige Zulassungsvertrag erhalten bleibt. Matrixclients
+benötigen ausdrückliche Grenzen für Programm, Argumente, Header, Formulardaten
+und TLS, ohne die bestehenden P1-P4-Erwartungen zu ändern.
+
+Dies ist ein Framework-Change-Record. Native HTX-Produktkorrekturen, temporäre
+Stabilitäts-/Benchmarktreiber und ihre Abnahmerecords bleiben getrennt.
+
+## Betroffene Komponenten und Sicherheitsgrenzen
+
+- Inventarladen, nativer Projektionsnachweis, Quellenbindungen und
+  Ausführungsauswahl bleiben Framework-eigen und geschlossen geprüft.
+- Matrixdaten, Hostrenderer, Clientaufruf und Unit-Regressionen bleiben im
+  Framework-Runnerumfang.
+- Native Curl-Zulassung und Aufruf als Argumentliste erhalten ausdrückliche
+  Client-/Request-Grenzen. Formulardaten nutzen stdin; verschlüsselte Profile
+  verwenden die lokale Fixture-CA.
+- Das native Produkt bleibt getrennt. Eine begrenzte Core-Auswahl auf seiner
+  privaten Basis ist Integrationsnachweis, keine Veröffentlichungs-/Releasefreigabe.
+
+Geschlossenes natives Profil, Defaultauswahl, Quellen-/Eigentümer-/Hash-/
+Revisionsprüfungen, externer Inventarnachweis, Materialisierung nach Zulassung
+und 100-Fälle-Obergrenze bleiben gültig. Keine Suppression oder Testausnahme
+wird als Abkürzung eingeführt.
+
+## Akzeptanzkriterien
+
+- Fachliche Inventar-/CLI-Teilaufgaben ohne Entfernung von Zulassungsprüfungen auslagern.
+- Phasen-/Aktions-/Modus-/Protokollerwartungen und Unterscheidung vollständiger
+  und abgeschnittener Antworten einschließlich Timeout-Ablehnung erhalten.
+- Nativen Curl-Aufruf, Header, POST-stdin und CA-Prüfung ausdrücklich halten.
+- HTTPS-Redirect-Fixture verwenden, ohne dem Redirect zu folgen.
+- Die zwei betroffenen Inventarmetadaten mit offiziellen Wartungstools regenerieren.
+- Tatsächliche Fehler, ungetestete Skips und begrenzten Integrationsumfang erhalten.
+- Kandidaten bis zur getrennten Veröffentlichungs-/Releaseprüfung privat halten.
+
+## Untersuchte Alternativen
+
+Eine Unterdrückung der Komplexitätsbefunde ließe die verschränkte Steuerung
+bestehen. Entfernte Validierung oder gelockerte Matrixerwartungen würden den
+geprüften Vertrag abschwächen. Die gewählte Refaktorierung trennt Vorbereitung,
+Zulassung und Ergebnisprüfung bei erhaltenen Entscheidungen.
+
+Die aktuellen fokussierten Ergebnisse werden unabhängig vom älteren breiten
+Framework-Lauf aufgezeichnet. Dieser Lauf bleibt fehlgeschlagen und wird durch
+diese Arbeit nicht umgedeutet.
+
+## Implementierungsentscheidung
+
+`active_test_inventory.py` lagert Eingabebehandlung der nativen Projektion,
+vollständige Ausführungszulassung und eigenständige Overlay-Anfrage in benannte
+Helfer aus. Materialisierung bleibt nach Zulassung. Die ungenutzte lokale
+Bindung in der Projektion entfällt.
+
+Matrixerwartungen und Hostrenderer lagern Antwortabschluss-, Cutoff- und
+TLS-Aufgaben aus. Curl-Zulassung und Aufruf nutzen die geprüfte native
+Programmgrenze, begrenzte Capability-Probe, Argumentlisten, Loopback-No-Proxy,
+kontrollierte Header und POST-stdin. Verschlüsselte Requests verwenden die
+erzeugte Fixture-CA. Die Redirect-Fixture lautet `https://matrix.invalid/p`;
+dem Redirect wird nicht gefolgt.
+
+Der offizielle Wartungsablauf regeneriert aktives Inventar und generiertes
+Auswahlarchiv. `connector_suite/source-map.json` bleibt unverändert.
+
+## Geänderte Dateien und Tests
+
+- `connector_suite/modsecurity_connector_ci/lib/active_test_inventory.py`.
+- `tests/runners/live_matrix.py`.
+- `tests/runners/live_matrix_hosts.py`.
+- `tests/runners/live_matrix_run.py`.
+- `tests/runners/test_live_matrix.py`.
+- `connector_suite/config/testing/active-cases.json`.
+- `connector_suite/reports/testing/test-selection-archive.generated.json`.
+- Dieses englisch-deutsche Record-Paar und die gepaarten Change-Record-Indizes.
+
+Regressionen betreffen vollständige/abgeschnittene Antworten, erhaltene
+Cutoff-Ergebnisse, CLI-Auswahl und Pfade, Clientzulassung, Header-/Formgrenzen,
+TLS-Kontrollen und Host-Cleanup. Bibliotheks- und native Profiltests bleiben
+von der Matrix-Unit-Suite getrennt.
+
+## Befehle und Ergebnisse
+
+Dies sind vom Hauptagenten gemeldete private Ergebnisse. Der Record rekonstruiert
+keine unbekannten Befehlsargumente und kopiert keine Rohevidenz.
+
+| Gemeldete Prüfung | Ergebnis | Tatsächlicher Umfang |
+| --- | --- | --- |
+| Matrix-Unit-Suite | 50 PASS | Hostfreie Runner-/Erwartungsregressionen |
+| Native Quellprofilregressionen | 18 PASS | Fokussierter geschlossener Profilvertrag |
+| Bibliothekssuite | 80 gemeldete Tests: 78 ausgeführt OK, 2 übersprungen | Übersprungene Prüfungen wurden nicht ausgeführt |
+| Privater NGINX-Protokoll-/TLS-Lauf | 189 PASS | Echte H1/H2c/H2/H3-Matrix des privaten Kandidaten |
+| Positive Kontrolle mit lokaler CA | Akzeptiert | Private TLS-Probe |
+| Negative Kontrolle mit falscher CA | Mit Curl-Exit 60 abgewiesen | Erwartete Ablehnung, keine erfolgreiche TLS-Verbindung |
+| Begrenzte native Integrationsauswahl | 20 Ausführungen / 23 Fälle PASS | Native Basis `bd8f79e`, privater Framework-Kandidat |
+
+Das ältere breite Framework-Ergebnis bleibt **FAIL**: 155 Tests, 8 Failures,
+15 Errors und 2 Skips. Es ist ein anderer Lauf und wird durch die obigen
+fokussierten Erfolge nicht ersetzt.
+
+## Sicherheitsauswirkung
+
+Das Follow-up erhält geschlossene Quellen-/Ausführungsverträge und macht
+Client-/TLS-Grenzen ausdrücklich. Erwartetes negatives TLS-Verhalten gehört zur
+privaten Validierung. Dieser Record enthält weder Credentials noch private
+Schlüssel oder Scanner-Rohbefunde.
+
+Kandidat und Quellreview bleiben vertraulich. Dieser Record erlaubt keine
+Veröffentlichung eines Branches, Pull Requests, Kommentars oder Artefakts.
+Eine getrennte Maintainerfreigabe bleibt erforderlich.
+
+## Dokumentation und Runtime-Evidenz
+
+Record-Paar und Indexeintrag beschreiben ausschließlich das Framework-Follow-up.
+Private Quellrecords erhalten Kandidatenidentität, Befehlsresultate und
+Artefaktkorrelation. Rohpayloads, private Serveradressen und Schlüsselmaterial
+werden ausgelassen.
+
+Der NGINX-Lauf mit 189 Fällen ist tatsächlicher Protokoll-/TLS-Nachweis für seine
+benannte private Matrix. Er belegt kein Vier-Host- oder CRS-Releaseergebnis.
+Die Core-Auswahl mit 20/23 ist ein begrenzter Integrationsausschnitt, nicht das
+vollständige Defaultinventar. Die 50 Unit-Tests belegen Logik-/Aufrufverträge,
+keine native Hostqualifikation.
+
+## Nicht ausgeführte Prüfungen
+
+- Neueres gehostetes Sonar-Quality-Gate oder vollständiger gehosteter CI-Erfolg
+  werden nicht behauptet.
+- Veröffentlichung, endgültiger Produkt-Abhängigkeitshandoff und Releasefreigabe
+  bleiben offen.
+- Vollständiges Defaultinventar, Vier-Host-, CRS- und Last-/Stabilitätsqualifikation
+  werden durch die ausgewählten Prüfungen dieses Records nicht belegt.
+- Neues Record-Paar und Indexänderungen warten nach dem Schreiben auf Secrets-,
+  Bilingual-/Schema-, Link- und finale Diffprüfung durch den Hauptagenten.
+
+## Einschränkungen und Restrisiko
+
+Zwei Bibliotheksprüfungen wurden übersprungen und bleiben ungetestet. Der ältere
+breite Lauf mit 155 Tests behält seine gemeldeten Failures und Errors. Keine
+dieser Einschränkungen wird ausgenommen.
+
+Private Kandidatenergebnisse qualifizieren kein späteres öffentliches
+Quell-/Pin-Tupel automatisch. Native Produktkorrekturen und temporäre Messtools
+haben eigenen Umfang und dürfen diese Framework-Ergebnisse nicht übernehmen.
+
+## Finaler Diff- und Review-Status
+
+Das lokale Record-Paar folgt dem Framework-Schema mit dreizehn Abschnitten und
+erhält identische verpflichtende Identitätswerte. Gemeldete fokussierte Tests,
+echter NGINX-TLS-/Protokolllauf und begrenzte Core-Integration sind mit ihren
+Grenzen dokumentiert. Die zwei offiziellen Metadatenausgaben gehören zum Umfang;
+die Source-Map bleibt unverändert. Finale Hauptagentenprüfungen und getrennte
+Maintainerentscheidungen über Veröffentlichung/Release stehen aus.

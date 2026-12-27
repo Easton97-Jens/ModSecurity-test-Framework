@@ -50,6 +50,19 @@ def _quote(value: object) -> str:
     return f'"{text}"'
 
 
+def _nginx_tls_directives(setup: HostSetup, protocol: str) -> list[str]:
+    """Render the TLS settings required by an encrypted nginx listener."""
+    if protocol not in ("h2", "h3"):
+        return []
+    if setup.tls_cert is None or setup.tls_key is None:
+        raise ValueError(f"{protocol} needs a certificate and key")
+    return [
+        f"ssl_certificate {_quote(setup.tls_cert)};",
+        f"ssl_certificate_key {_quote(setup.tls_key)};",
+        "ssl_protocols TLSv1.2 TLSv1.3;",
+    ]
+
+
 def render_nginx(setup: HostSetup, module: Path) -> dict[str, str]:
     """nginx.conf for one mode and log target, one server per protocol."""
     work = setup.work
@@ -81,15 +94,7 @@ def render_nginx(setup: HostSetup, module: Path) -> dict[str, str]:
             listen = [f"listen 127.0.0.1:{port} quic;", "http3 on;"]
         else:
             raise ValueError(f"unknown protocol {protocol}")
-        tls: list[str] = []
-        if protocol in ("h2", "h3"):
-            if setup.tls_cert is None or setup.tls_key is None:
-                raise ValueError(f"{protocol} needs a certificate and key")
-            tls = [
-                f"ssl_certificate {_quote(setup.tls_cert)};",
-                f"ssl_certificate_key {_quote(setup.tls_key)};",
-                "ssl_protocols TLSv1.2 TLSv1.3;",
-            ]
+        tls = _nginx_tls_directives(setup, protocol)
         body = listen + ["server_name localhost;"] + tls + connector + location
         servers.append("    server {\n" + "\n".join("        " + line for line in body) + "\n    }")
     user = f"user {setup.run_user};\n" if setup.run_user else ""

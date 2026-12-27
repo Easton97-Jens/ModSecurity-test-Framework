@@ -13,9 +13,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -32,8 +34,8 @@ FRAMEWORK_ROOT = Path(__file__).resolve().parents[2]
 CURL_FLAGS = {
     "h1": ["--http1.1"],
     "h2c": ["--http2-prior-knowledge"],
-    "h2": ["--http2", "--insecure"],
-    "h3": ["--http3-only", "--insecure"],
+    "h2": ["--http2"],
+    "h3": ["--http3-only"],
 }
 SCHEME = {"h1": "http", "h2c": "http", "h2": "https", "h3": "https"}
 # Requests that show where the log goes; the full matrix runs with "both".
@@ -97,24 +99,83 @@ def make_certificate(directory: Path) -> tuple[Path, Path]:
     return cert, key
 
 
-def curl_has_http3(curl: str) -> bool:
-    out = subprocess.run([curl, "--version"], capture_output=True, text=True).stdout
-    return "HTTP3" in out
+def _check_curl_ownership(path: Path) -> None:
+    trusted = {0, os.geteuid()}
+    for component in (path, *path.parents):
+        mode = component.stat()
+        if mode.st_uid not in trusted:
+            raise ValueError("curl executable has an untrusted owner or ancestor")
+        writable = mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+        sticky_root = component.is_dir() and mode.st_uid == 0 and mode.st_mode & stat.S_ISVTX
+        if writable and not sticky_root:
+            raise ValueError("curl executable has a writable file or ancestor")
 
 
-def send(curl: str, case: matrix.Case, port: int, request_id: str, timeout: int) -> dict:
+def _check_native_curl(path: Path) -> None:
+    with path.open("rb") as handle:
+        magic = handle.read(4)
+    if magic not in (b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
+                     b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe") \
+            and not (os.name == "nt" and magic.startswith(b"MZ")):
+        raise ValueError("curl executable must be native; script wrappers are not accepted")
+
+
+def resolve_curl(value: str) -> Path:
+    """Admit one native curl executable, never a command line or wrapper."""
+    if not value or value.startswith("-") or any(c in value for c in "\r\n\x00"):
+        raise ValueError("curl must name one native executable")
+    located = shutil.which(value)
+    if located is None:
+        raise ValueError("curl executable was not found")
+    path = Path(located).resolve(strict=True)
+    if path.name.lower() not in ("curl", "curl.exe") or not path.is_file():
+        raise ValueError("curl must name a native curl binary")
+    if os.name == "posix":
+        _check_curl_ownership(path)
+    _check_native_curl(path)
+    return path
+
+
+def curl_has_http3(curl: Path) -> bool:
+    try:
+        done = subprocess.run([str(curl), "-q", "--version"], capture_output=True,
+                              text=True, timeout=5, shell=False, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return done.returncode == 0 and any(
+        line.startswith("Features:") and "HTTP3" in line.split()[1:]
+        for line in done.stdout.splitlines()
+    )
+
+
+def send(curl: Path, case: matrix.Case, port: int, request_id: str, timeout: int,
+         ca_cert: Path | None = None) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", request_id):
+        raise ValueError("invalid matrix request ID")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("invalid loopback port")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 300:
+        raise ValueError("request timeout must be between 1 and 300 seconds")
     request = case.request()
     url = f"{SCHEME[case.protocol]}://127.0.0.1:{port}{request['path']}"
-    command = [curl, "--silent", "--show-error", "--output", os.devnull, "--max-time", str(timeout)]
+    command = [str(curl), "-q", "--noproxy", "*", "--proto", "=http,https",
+               "--silent", "--show-error", "--output", os.devnull, "--max-time", str(timeout)]
     command += CURL_FLAGS[case.protocol]
+    if case.protocol in ("h2", "h3"):
+        if ca_cert is None:
+            raise ValueError("encrypted protocols require the matrix CA certificate")
+        command += ["--cacert", str(ca_cert)]
     command += ["--header", f"X-Matrix-Id: {request_id}", "--write-out", "%{json}"]
+    body = None
     if request["method"] == "POST":
         command += [
             "--header", "Content-Type: application/x-www-form-urlencoded",
-            "--data-binary", str(request["body"]),
+            "--data-binary", "@-",
         ]
-    command.append(url)
-    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout + 5)
+        body = str(request["body"])
+    command += ["--url", url]
+    done = subprocess.run(command, input=body, capture_output=True, text=True,
+                          timeout=timeout + 5, shell=False, check=False)
     try:
         info = json.loads(done.stdout or "{}")
     except json.JSONDecodeError:
@@ -275,7 +336,8 @@ def run_block(args, label: str, mode: str, log_target: str, cases: list[matrix.C
         for number, case in enumerate(cases):
             request_id = f"{label}-{number}-{case.case_id}"
             curl = args.h3_curl if case.protocol == "h3" else args.curl
-            sent.append((case, request_id, send(curl, case, ports[case.protocol], request_id, args.timeout)))
+            sent.append((case, request_id, send(curl, case, ports[case.protocol], request_id,
+                                                 args.timeout, tls[0] if tls else None)))
     finally:
         host.stop()
     own = jsonl_rules(setup.phase4_log)
@@ -295,7 +357,7 @@ def run_block(args, label: str, mode: str, log_target: str, cases: list[matrix.C
     return None
 
 
-def main(argv: list[str] | None = None) -> int:
+def argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--connector", choices=sorted(hosts.HOSTS), required=True)
     parser.add_argument("--host-binary", type=Path, required=True)
@@ -310,8 +372,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=15)
     parser.add_argument("--modules-dir", type=Path, default=None,
                         help="Apache: directory with the host modules")
-    args = parser.parse_args(argv)
+    return parser
 
+
+def selected_profiles(args, parser) -> tuple[list[str], list[str], list[str]]:
     modes = [m for m in args.modes.split(",") if m]
     supported = hosts.HOSTS[args.connector].protocols
     protocol_selection = args.protocols if args.protocols is not None else ",".join(supported)
@@ -322,11 +386,17 @@ def main(argv: list[str] | None = None) -> int:
     if not set(modes) <= set(matrix.MODES) or not set(protocols) <= set(matrix.PROTOCOLS) \
             or not set(targets) <= set(hosts.LOG_TARGETS):
         parser.error("unknown mode, protocol, or log target")
-    unsupported = [p for p in protocols if p not in supported]
+    return modes, protocols, targets
+
+
+def prepare_inputs(args, parser, protocols: list[str]) -> bool:
+    unsupported = [p for p in protocols if p not in hosts.HOSTS[args.connector].protocols]
     if unsupported:
         print(f"live-matrix: {args.connector} has no native {', '.join(unsupported)}",
               file=sys.stderr)
-        return EXIT_PREREQ
+        return False
+    if not 1 <= args.timeout <= 300:
+        parser.error("--timeout must be between 1 and 300 seconds")
     args.output = args.output.resolve()
     if args.output == FRAMEWORK_ROOT or FRAMEWORK_ROOT in args.output.parents:
         parser.error("--output must lie outside the Framework checkout")
@@ -337,13 +407,21 @@ def main(argv: list[str] | None = None) -> int:
     for path in (args.host_binary, args.module):
         if not path.is_file():
             print(f"live-matrix: prerequisite missing: {path}", file=sys.stderr)
-            return EXIT_PREREQ
-    args.h3_curl = args.h3_curl or args.curl
+            return False
+    try:
+        args.curl = resolve_curl(args.curl)
+        args.h3_curl = resolve_curl(args.h3_curl) if args.h3_curl else args.curl
+    except (ValueError, OSError) as exc:
+        print(f"live-matrix: {exc}", file=sys.stderr)
+        return False
     if "h3" in protocols and not curl_has_http3(args.h3_curl):
         print(f"live-matrix: {args.h3_curl} has no HTTP/3; pass --h3-curl", file=sys.stderr)
-        return EXIT_PREREQ
+        return False
     args.output.mkdir(parents=True, exist_ok=True)
+    return True
 
+
+def run_matrix(args, modes: list[str], protocols: list[str], targets: list[str]) -> tuple[list, list]:
     backend = BackendServer(("127.0.0.1", 0), Backend)
     threading.Thread(target=backend.serve_forever, daemon=True).start()
     results: list[dict] = []
@@ -367,7 +445,11 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         backend.shutdown()
         backend.server_close()
+    return results, blocked
 
+
+def write_results(args, modes: list[str], protocols: list[str], targets: list[str],
+                  results: list, blocked: list) -> int:
     with (args.output / "results.jsonl").open("w") as handle:
         for record in results:
             handle.write(json.dumps(record, sort_keys=True) + "\n")
@@ -389,6 +471,16 @@ def main(argv: list[str] | None = None) -> int:
     if not results or failed or blocked:
         return EXIT_FAIL
     return EXIT_PASS
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argument_parser()
+    args = parser.parse_args(argv)
+    modes, protocols, targets = selected_profiles(args, parser)
+    if not prepare_inputs(args, parser, protocols):
+        return EXIT_PREREQ
+    results, blocked = run_matrix(args, modes, protocols, targets)
+    return write_results(args, modes, protocols, targets, results, blocked)
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ HOLD_LIMIT = 64 * 1024
 SMALL_BODY = 1024
 LARGE_BODY = 128 * 1024
 
-REDIRECT_BASE = "http://matrix.invalid/p"
+REDIRECT_BASE = "https://matrix.invalid/p"
 P4_MARKER = {"deny": "matrix-p4-deny-marker", "redirect": "matrix-p4-redirect-marker"}
 
 RULE_IDS = {
@@ -146,12 +146,30 @@ def backend_response(query: dict[str, str]) -> tuple[dict[str, str], bytes]:
     return headers, body
 
 
-def evaluate(case: Case, observed: dict[str, object], rule_ids_logged: set[int]) -> list[str]:
-    """Return the differences between expectation and observation."""
-    expected = case.expected()
+def _cutoff_response_problems(
+    case: Case, byte_count: object, exit_code: object, valid_exit: bool,
+) -> list[str]:
+    """Require byte evidence of truncation and a terminal result without timeout."""
     problems: list[str] = []
-    if observed.get("status") != expected["status"]:
-        problems.append(f"status {observed.get('status')} != {expected['status']}")
+    partial = (
+        isinstance(byte_count, (int, float)) and not isinstance(byte_count, bool)
+        and 0 <= byte_count < case.body_size
+    )
+    if not partial:
+        problems.append("response was not cut off")
+    # A reset or a clean short stream can report different curl results
+    # across HTTP versions. Bytes must prove truncation independently;
+    # a timeout merely shows that the request failed to finish.
+    if not valid_exit or exit_code == 28:
+        problems.append(f"curl exit {exit_code} is not evidence of a response cut-off")
+    return problems
+
+
+def _response_body_problems(
+    case: Case, observed: dict[str, object], expected: dict[str, object],
+) -> list[str]:
+    """Compare response completion with the case's complete or cut-off contract."""
+    problems: list[str] = []
     byte_count, exit_code = observed.get("bytes"), observed.get("exit_code")
     valid_exit = isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code >= 0
     complete = byte_count == case.body_size and valid_exit and exit_code == 0
@@ -164,17 +182,17 @@ def evaluate(case: Case, observed: dict[str, object], rule_ids_logged: set[int])
         elif not valid_exit or exit_code != 0:
             problems.append(f"curl exit {exit_code} for a complete response")
     else:
-        partial = (
-            isinstance(byte_count, (int, float)) and not isinstance(byte_count, bool)
-            and 0 <= byte_count < case.body_size
-        )
-        if not partial:
-            problems.append("response was not cut off")
-        # A reset or a clean short stream can report different curl results
-        # across HTTP versions. Bytes must prove truncation independently;
-        # a timeout merely shows that the request failed to finish.
-        if not valid_exit or exit_code == 28:
-            problems.append(f"curl exit {exit_code} is not evidence of a response cut-off")
+        problems.extend(_cutoff_response_problems(case, byte_count, exit_code, valid_exit))
+    return problems
+
+
+def evaluate(case: Case, observed: dict[str, object], rule_ids_logged: set[int]) -> list[str]:
+    """Return the differences between expectation and observation."""
+    expected = case.expected()
+    problems: list[str] = []
+    if observed.get("status") != expected["status"]:
+        problems.append(f"status {observed.get('status')} != {expected['status']}")
+    problems.extend(_response_body_problems(case, observed, expected))
     if expected["location"] is not None and observed.get("location") != expected["location"]:
         problems.append(f"location {observed.get('location')!r} != {expected['location']!r}")
     if expected["rule_id"] is not None and expected["rule_id"] not in rule_ids_logged:
