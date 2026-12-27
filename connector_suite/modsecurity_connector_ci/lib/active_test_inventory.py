@@ -28,6 +28,7 @@ from modsecurity_test_framework.connector_context import (
     ConnectorContext, ContextError, connector_root, source_path, test_root, validate_checkout,
     validate_framework_checkout,
 )
+from modsecurity_test_framework import product_contracts as products
 
 
 HARD_CASE_LIMIT = 100
@@ -122,6 +123,61 @@ class ExecutionFailure(InventoryError):
         self.result = result
 
 
+def _rust_tool_identity(path: Path) -> str:
+    if not isinstance(path, Path) or not path.is_absolute() or path.resolve(strict=True) != path:
+        raise InventoryError("Rust tools require explicit physical absolute executables")
+    metadata = path.lstat()
+    if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid not in {0, os.geteuid()} or
+            metadata.st_mode & 0o022 or not os.access(path, os.X_OK)):
+        raise InventoryError("Rust tools must be protected owned executables")
+    with path.open("rb") as source:
+        if source.read(4) != b"\x7fELF":
+            raise InventoryError("Rust controller requires native ELF tools, not installers or shims")
+        source.seek(0)
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+@dataclass(frozen=True)
+class RustCommonExecutionTools:
+    cargo: Path
+    rustc: Path
+    cargo_home: Path
+    rust_version: str
+    rust_host: str
+    development_framework_revision: str | None = None
+    cargo_sha256: str = ""
+    rustc_sha256: str = ""
+
+    @classmethod
+    def capture(cls, cargo: Path, rustc: Path, cargo_home: Path, rust_version: str,
+                rust_host: str, development_framework_revision: str | None = None):
+        tools = cls(cargo, rustc, cargo_home, rust_version, rust_host, development_framework_revision,
+                    _rust_tool_identity(cargo), _rust_tool_identity(rustc))
+        tools.recheck()
+        return tools
+
+    def recheck(self, context: ConnectorContext | None = None) -> None:
+        if (not isinstance(self.rust_version, str) or
+                re.fullmatch(r"[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", self.rust_version) is None or
+                not isinstance(self.rust_host, str) or len(self.rust_host) > 128 or
+                re.fullmatch(r"[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+){2,}", self.rust_host) is None):
+            raise InventoryError("Rust controller requires exact stable version and host identities")
+        if (not isinstance(self.cargo_home, Path) or not self.cargo_home.is_absolute() or
+                self.cargo_home.resolve(strict=True) != self.cargo_home):
+            raise InventoryError("Cargo home must be an explicit physical absolute directory")
+        metadata = self.cargo_home.lstat()
+        if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid not in {0, os.geteuid()} or metadata.st_mode & 0o022):
+            raise InventoryError("Cargo home must be an owned protected directory")
+        if context is not None and any(self.cargo_home == root or root in self.cargo_home.parents
+                                       for root in (context.connector, context.tests)):
+            raise InventoryError("Cargo home must remain external to both source checkouts")
+        if self.cargo_sha256 != _rust_tool_identity(self.cargo) or self.rustc_sha256 != _rust_tool_identity(self.rustc):
+            raise InventoryError("captured Rust tool bytes changed before execution")
+        if self.development_framework_revision is not None and re.fullmatch(
+                r"[a-f0-9]{40}", self.development_framework_revision) is None:
+            raise InventoryError("Rust tools require the exact development Framework revision")
+
+
 @dataclass(frozen=True)
 class Inventory:
     root: Path
@@ -132,6 +188,8 @@ class Inventory:
     offline_case_ids: tuple[str, ...] = ()
     source_map_sha256: str | None = None
     connector_source_paths: tuple[str, ...] = ()
+    product_contract: products.ProductContract | None = None
+    product_admission: products.ProductAdmission | None = None
 
     @property
     def core_case_ids(self) -> tuple[str, ...]:
@@ -313,12 +371,19 @@ def _native_arguments(script: str, arguments: Any) -> bool:
     return tuple(arguments) in NATIVE_ARGUMENTS.get(script, frozenset())
 
 
-def _validate_selector(selector: Any, sources: dict[str, str]) -> None:
+def _validate_selector(selector: Any, sources: dict[str, str], product_contract_id: str = products.LEGACY_CONTRACT) -> None:
     if not isinstance(selector, dict):
         raise InventoryError("execution selector must be an object")
     kind = selector.get("kind")
     if not isinstance(kind, str):
         raise InventoryError("unknown execution selector kind")
+    if kind == "rust-common":
+        _keys(selector, {"kind", "scenario"}, "Rust Common selector")
+        if (product_contract_id != products.RUST_CONTRACT or
+                selector["scenario"] not in products.RUST_SCENARIOS or
+                "modsecurity-core/src/headers.rs" not in sources):
+            raise InventoryError("Rust Common requires its explicit product contract and one closed bound scenario")
+        return
     validator = {"python": _validate_python_selector, "go": _validate_go_selector,
                  "native": _validate_native_selector}.get(kind)
     if validator is None:
@@ -443,7 +508,7 @@ def _expand_shared_sources(value: dict[str, Any], executions: list[Any], root: P
                                 for relative in execution["sources"]]
 
 
-def _validate_execution(execution: Any) -> None:
+def _validate_execution(execution: Any, product_contract_id: str = products.LEGACY_CONTRACT) -> None:
     required = {"id", "groups", "sources", "selector", "cases"}
     if isinstance(execution, dict) and "expected_subtests" in execution:
         required.add("expected_subtests")
@@ -457,7 +522,7 @@ def _validate_execution(execution: Any) -> None:
     # Keep a lookup map internally; the serialized contract explicitly names
     # the path and digest instead of treating source filenames as field names.
     execution["sources"] = bindings
-    _validate_selector(execution["selector"], bindings)
+    _validate_selector(execution["selector"], bindings, product_contract_id)
     if not isinstance(execution["cases"], list) or not execution["cases"]:
         raise InventoryError("execution must explicitly enumerate its expanded cases")
     for case in execution["cases"]:
@@ -681,16 +746,17 @@ def _validate_test_definition(root: Path, execution: dict[str, Any], source_byte
         _go_test_definition(root, selector, source_bytes)
 
 
-def _validate_source_definitions(root: Path, executions: list[dict[str, Any]]) -> None:
+def _validate_source_definitions(root: Path, executions: list[dict[str, Any]], *, reader=None) -> None:
     # These caches live for this admission only. Every declared expected hash
     # is compared, even when another selector already used the same file.
     sources: dict[str, tuple[str, bytes]] = {}
     definitions_cache: dict[str, dict[tuple[str, str], int]] = {}
+    reader = read_source if reader is None else reader
     for execution in executions:
         source_bytes = {}
         for relative, expected in execution["sources"].items():
             if relative not in sources:
-                data = read_source(root, relative)
+                data = reader(root, relative)
                 sources[relative] = (hashlib.sha256(data).hexdigest(), data)
             actual, data = sources[relative]
             if actual != expected:
@@ -729,8 +795,14 @@ def _migration_integration(execution: dict[str, Any]) -> bool:
     return execution["id"] == expected
 
 
-def _validate_offline_exceptions(exceptions: list[dict[str, Any]]) -> None:
+def _validate_offline_exceptions(exceptions: list[dict[str, Any]], product_contract_id: str = products.LEGACY_CONTRACT) -> None:
     for execution in exceptions:
+        if (product_contract_id == products.RUST_CONTRACT and
+                execution["id"] == "rust.common.header-overflow-length" and
+                execution["selector"] == {"kind": "rust-common", "scenario": "overflow-length"} and
+                execution["groups"] == ["rust-common-specialist"] and
+                "expected_subtests" not in execution):
+            continue
         if (execution["id"] == TRAEFIK_REQUEST_HOLD_SPECIALIST_ID and
                 execution["selector"] == TRAEFIK_REQUEST_HOLD_SPECIALIST and
                 set(execution["groups"]) == {"traefik-native-request-hold"} and
@@ -780,25 +852,107 @@ def _inventory_case_ids(executions: list[dict[str, Any]]) -> tuple[str, ...]:
     return case_ids
 
 
-def load_inventory(root: Path, inventory_path: Path | None = None) -> Inventory:
+def _validate_rust_contract_executions(core: list[dict], exceptions: list[dict]) -> None:
+    expected = {
+        "common.header-valid-length": ({"kind": "rust-common", "scenario": "valid-length"}, ["common", "protocol"]),
+        "common.header-duplicate-length": ({"kind": "rust-common", "scenario": "duplicate-length"}, ["common", "protocol"]),
+        "rust.common.header-overflow-length": ({"kind": "rust-common", "scenario": "overflow-length"}, ["rust-common-specialist"]),
+    }
+    for token in ("insecure", "safe", "permission-unsafe", "permission-safe"):
+        expected["workflow-fixture." + token] = (
+            {"kind": "native", "script": "ci/checks/security/check-workflow-fixture.sh", "args": [token]},
+            ["workflow-fixtures"])
+    if {execution["id"] for execution in core + exceptions} != set(expected):
+        raise InventoryError("Rust product catalogue differs from its closed execution registry")
+    for execution in core + exceptions:
+        selector, groups = expected[execution["id"]]
+        if (execution["selector"] != selector or execution["groups"] != groups or
+                len(execution["cases"]) != 1 or execution["cases"][0]["id"] != execution["id"] + ".case"):
+            raise InventoryError("Rust catalogue changed a closed selector, group or original case identity")
+
+
+def load_product_inventory(context: ConnectorContext, *,
+                           expected_product_contract_id: str = products.RUST_CONTRACT,
+                           development_framework_revision: str | None = None) -> Inventory:
+    """Public canonical admission used independently by every trusted consumer."""
+    contract = products.resolve_product_contract(context, expected_product_contract_id)
+    contract = products.authenticate_product_combination(contract, development_framework_revision)
+    return load_inventory(context.connector, product_contract=contract)
+
+
+def require_product_receipt(inventory: Inventory, value: dict, *, expected_product_contract_id: str) -> None:
+    """Re-derive authority; a producer digest or family label alone is insufficient."""
+    _recheck_bindings(inventory)
+    if inventory.product_admission is None:
+        raise InventoryError("legacy inventory cannot satisfy a Rust product-receipt gate")
+    products.require_product_contract(inventory.product_admission, expected_product_contract_id)
+    if not isinstance(value, dict) or value != inventory.product_admission.receipt_binding():
+        raise InventoryError("product receipt differs from independently admitted source and catalogue identity")
+
+
+def _expand_rust_sources(value: dict, executions: list[dict], contract: products.ProductContract,
+                         product_sources: tuple[products.ProductSource, ...]) -> None:
+    bindings = _source_bindings(value["source_bindings"])
+    for logical in bindings:
+        if products.owned_source_path(contract, logical)[0] != "framework":
+            raise InventoryError("Rust fixed source bindings require explicit Framework ownership")
+    for row in product_sources:
+        if row.path in bindings:
+            raise InventoryError("Rust source ownership must be unique")
+        bindings[row.path] = row.sha256
+    used = set()
+    for execution in executions:
+        used.update(_shared_source_references(execution, bindings))
+    if used != set(bindings):
+        raise InventoryError("Rust source closure contains an unused or omitted binding")
+    for execution in executions:
+        execution["sources"] = [{"path": relative, "sha256": bindings[relative]}
+                                for relative in execution["sources"]]
+
+
+def load_inventory(root: Path, inventory_path: Path | None = None, *,
+                   product_contract: products.ProductContract | None = None) -> Inventory:
     """Admit the entire expanded inventory, including unrequested groups."""
     root = root.resolve(strict=True)
-    path = inventory_path or (source_path(INVENTORY_PATH, root=root)
-                              if _real_checkout(root) else root / INVENTORY_PATH)
-    value, digest = _read_inventory(path, root=root)
+    if product_contract is not None and not isinstance(product_contract, products.ProductContract):
+        raise InventoryError("product contract must come from the closed authenticated registry")
+    rust = product_contract is not None and product_contract.id == products.RUST_CONTRACT
+    product_sources = ()
+    if rust:
+        if root != product_contract.context.connector or (inventory_path is not None and
+                inventory_path.absolute() != product_contract.inventory_path):
+            raise InventoryError("Rust product admission requires its authenticated root and fixed canonical inventory")
+        product_sources = products.snapshot_product_sources(product_contract)
+        value = products._json(product_contract.inventory_bytes)
+        digest = hashlib.sha256(product_contract.inventory_bytes).hexdigest()
+        path = product_contract.inventory_path
+        if not isinstance(value, dict) or value.get("connector_source_paths") != list(product_contract.source_paths):
+            raise InventoryError("Rust catalogue must bind the complete exact product-source membership")
+    elif product_contract is not None and product_contract.id != products.LEGACY_CONTRACT:
+        raise InventoryError("unknown product contract")
+    else:
+        path = inventory_path or (source_path(INVENTORY_PATH, root=root)
+                                  if _real_checkout(root) else root / INVENTORY_PATH)
+        value, digest = _read_inventory(path, root=root)
     version, core, exceptions = _inventory_sections(value)
     executions = core + exceptions
     _expand_indexed_sources(value, executions)
-    if version >= 3:
+    if rust:
+        if version != 5:
+            raise InventoryError("Rust product requires its exact source-indexed schema-5 inventory")
+        _expand_rust_sources(value, executions, product_contract, product_sources)
+    elif version >= 3:
         _expand_shared_sources(value, executions, root)
     for execution in executions:
-        _validate_execution(execution)
+        _validate_execution(execution, products.RUST_CONTRACT if rust else products.LEGACY_CONTRACT)
     core_count = sum(len(item["cases"]) for item in core)
     if core_count > HARD_CASE_LIMIT:
         raise InventoryError(f"expanded default active inventory has {core_count} cases; hard limit is 100")
-    _validate_offline_exceptions(exceptions)
+    _validate_offline_exceptions(exceptions, products.RUST_CONTRACT if rust else products.LEGACY_CONTRACT)
     case_ids = _inventory_case_ids(executions)
-    _validate_source_definitions(root, executions)
+    _validate_source_definitions(root, executions,
+                                 reader=(lambda _root, relative: products.read_owned_source(product_contract, relative))
+                                 if rust else read_source)
     if _real_checkout(root) and any(
             execution["selector"]["kind"] == "python" and not
             execution["selector"]["target"].startswith((
@@ -807,10 +961,23 @@ def load_inventory(root: Path, inventory_path: Path | None = None) -> Inventory:
             for execution in executions):
         raise InventoryError("connector Python selectors require a unique Framework test namespace")
     offline_ids = tuple(case["id"] for item in exceptions for case in item["cases"])
-    mapping = _source_map_bytes(root)
+    mapping = product_contract.source_map_bytes if rust else _source_map_bytes(root)
+    admission = None
+    if rust:
+        _validate_rust_contract_executions(core, exceptions)
+        framework_sources = []
+        for binding in value["source_bindings"]:
+            owner, physical = products.owned_source_path(product_contract, binding["path"])
+            if owner != "framework" or not physical.is_relative_to(product_contract.context.tests):
+                raise InventoryError("Rust fixed source bindings require explicit Framework ownership")
+            relative = physical.relative_to(product_contract.context.tests).as_posix()
+            framework_sources.append(products.framework_source_record(product_contract, relative, binding["sha256"]))
+        admission = products.build_product_admission(
+            product_contract, product_sources, tuple(framework_sources), digest, tuple(executions),
+            tuple(case["id"] for execution in core for case in execution["cases"]), offline_ids)
     return Inventory(root, digest, tuple(executions), case_ids, path, offline_ids,
                      hashlib.sha256(mapping).hexdigest() if mapping is not None else None,
-                     tuple(value.get("connector_source_paths", ())))
+                     tuple(value.get("connector_source_paths", ())), product_contract if rust else None, admission)
 
 
 def _recheck_execution_sources(inventory: Inventory, execution: dict[str, Any],
@@ -827,6 +994,19 @@ def _recheck_execution_sources(inventory: Inventory, execution: dict[str, Any],
 
 
 def _recheck_bindings(inventory: Inventory) -> None:
+    if inventory.product_contract is not None:
+        if inventory.product_admission is None:
+            raise InventoryError("Rust inventory lacks its immutable complete admission")
+        receipt = inventory.product_admission
+        receipt.recheck()
+        if (inventory.product_contract != receipt.contract or inventory.root != receipt.contract.context.connector or
+                inventory.path != receipt.contract.inventory_path or inventory.digest != receipt.inventory_sha256 or
+                inventory.case_ids != receipt.core_case_ids + receipt.offline_case_ids or
+                inventory.offline_case_ids != receipt.offline_case_ids or
+                tuple((execution["id"], products._canonical(execution)) for execution in inventory.executions)
+                != receipt.execution_bindings):
+            raise InventoryError("mutable inventory differs from its immutable product admission")
+        return
     if _real_checkout(inventory.root):
         validate_checkout()
         mapping = _source_map_bytes(inventory.root)
@@ -852,6 +1032,8 @@ def select_executions(inventory: Inventory, groups: tuple[str, ...] = (),
                       execution_ids: tuple[str, ...] = (), *, on_demand: bool = False
                       ) -> tuple[dict[str, Any], ...]:
     """Select executions with closure over every explicitly expanded variant."""
+    if inventory.product_contract is not None:
+        _recheck_bindings(inventory)
     if on_demand and not (groups or case_ids or execution_ids):
         raise InventoryError("on-demand execution requires an explicit group, case or execution selector")
     candidates = inventory.executions if on_demand else inventory.default_executions
@@ -877,6 +1059,8 @@ def select_executions(inventory: Inventory, groups: tuple[str, ...] = (),
 
 
 def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]) -> dict[str, Any]:
+    if inventory.product_contract is not None:
+        _recheck_bindings(inventory)
     exceptions = frozenset(inventory.offline_case_ids)
     selected_ids = [case["id"] for item in selected for case in item["cases"]]
     summary = {"schema_version": 1, "inventory_sha256": inventory.digest,
@@ -905,6 +1089,14 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
                        connector_worktree_dirty=subprocess.run(
                            ["git", "-C", str(inventory.root), "diff", "--quiet",
                             "--ignore-submodules=all", "HEAD"], check=False).returncode != 0)
+    if inventory.product_admission is not None:
+        receipt = inventory.product_admission
+        context = receipt.contract.context
+        summary.update(product_contract_id=receipt.contract.id,
+                       product_admission=receipt.receipt_binding(),
+                       connector_root=str(context.connector), connector_revision=context.revision,
+                       test_root=str(context.tests), framework_revision=receipt.contract.framework_revision,
+                       profile=context.profile)
     return summary
 
 
@@ -1043,7 +1235,7 @@ PYTHON_CHILD = ("import sys; from modsecurity_connector_ci.lib.active_test_inven
 
 
 def execution_command(root: Path, execution: dict[str, Any], race: bool = False, *,
-                      overlay: Path | None = None
+                      overlay: Path | None = None, rust_tools: RustCommonExecutionTools | None = None
                       ) -> tuple[list[str], Path]:
     """Produce the exact admitted argv without a shell."""
     selector = execution["selector"]
@@ -1053,6 +1245,20 @@ def execution_command(root: Path, execution: dict[str, Any], race: bool = False,
     if kind == "native":
         script = source_path(selector["script"], root=root) if _real_checkout(root) else root / selector["script"]
         return ["sh", str(script), *selector["args"]], root
+    if kind == "rust-common":
+        if not isinstance(rust_tools, RustCommonExecutionTools):
+            raise InventoryError("Rust Common execution requires captured explicit Rust tools")
+        rust_tools.recheck()
+        scenario = selector.get("scenario")
+        if set(selector) != {"kind", "scenario"} or scenario not in products.RUST_SCENARIOS:
+            raise InventoryError("Rust Common execution requires one closed scenario")
+        command = [sys.executable, "-P", "-m", "connector_native_tests.common_rust", "--scenario", scenario,
+                   "--cargo", str(rust_tools.cargo), "--rustc", str(rust_tools.rustc),
+                   "--cargo-home", str(rust_tools.cargo_home), "--rust-version", rust_tools.rust_version,
+                   "--rust-host", rust_tools.rust_host]
+        if rust_tools.development_framework_revision is not None:
+            command.extend(("--development-framework-revision", rust_tools.development_framework_revision))
+        return command, root
     pattern = "/".join("^" + re.escape(part) + "$" for part in selector["test"].split("/"))
     command = ["go", "test", "-json", "-mod=readonly", "-count=1", "-run", pattern]
     if overlay is not None:
@@ -1317,15 +1523,34 @@ def execution_timeout(execution: dict[str, Any]) -> int:
 
 
 def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
-                  race: bool, strict_skips: bool) -> dict[str, Any]:
+                  race: bool, strict_skips: bool, *, rust_tools: RustCommonExecutionTools | None = None) -> dict[str, Any]:
     """Run one admitted selector and retain its actual terminal result."""
     _recheck_bindings(inventory)
+    if inventory.product_admission is not None and execution not in inventory.executions:
+        raise InventoryError("Rust execution is not a member of its immutable admitted catalogue")
     log = output / (execution["id"] + ".log")
     overlay = (_write_go_overlay(inventory, execution, output)
                if execution["selector"]["kind"] == "go" else None)
-    command, working_directory = execution_command(inventory.root, execution, race, overlay=overlay)
+    if inventory.product_admission is not None and execution["selector"]["kind"] == "native":
+        owner, script = products.owned_source_path(inventory.product_admission.contract, execution["selector"]["script"])
+        if owner != "framework":
+            raise InventoryError("Rust infrastructure collector must retain its Framework owner")
+        command, working_directory = ["sh", str(script), *execution["selector"]["args"]], inventory.root
+    else:
+        options = {"overlay": overlay}
+        if execution["selector"]["kind"] == "rust-common":
+            options["rust_tools"] = rust_tools
+        command, working_directory = execution_command(inventory.root, execution, race, **options)
     environment = dict(os.environ, GOTOOLCHAIN="local", PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONSAFEPATH="1")
-    if _real_checkout(inventory.root):
+    if inventory.product_admission is not None:
+        contract = inventory.product_admission.contract
+        context = contract.context
+        environment.update(CONNECTOR_ROOT=str(context.connector), CONNECTOR_REVISION=context.revision,
+                           TEST_ROOT=str(context.tests), FRAMEWORK_ROOT=str(context.tests),
+                           FRAMEWORK_REVISION=contract.framework_revision, CONNECTOR_TEST_PROFILE=context.profile,
+                           CONNECTOR_TEST_OUTPUT_ROOT=str(context.output),
+                           PYTHONPATH=os.pathsep.join((str(context.tests), str(context.tests / "connector_suite"))))
+    elif _real_checkout(inventory.root):
         framework = test_root()
         environment["PYTHONPATH"] = os.pathsep.join((str(framework), str(framework / "connector_suite")))
     environment["ACTIVE_TEST_EXECUTION"] = execution["id"]
@@ -1345,15 +1570,27 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
                "log": log.name, "go_race": race and kind == "go"}
     with log.open("x", encoding="utf-8") as stream:
         try:
-            returncode = _run_child(command, working_directory, environment, stream,
-                                    timeout=execution_timeout(execution))
+            if kind == "rust-common":
+                diagnostic = output / (execution["id"] + ".stderr.log")
+                receipt["stderr_log"] = diagnostic.name
+                with diagnostic.open("x", encoding="utf-8") as errors:
+                    returncode = _run_child(command, working_directory, environment, stream,
+                                            timeout=execution_timeout(execution), stderr=errors)
+            else:
+                returncode = _run_child(command, working_directory, environment, stream,
+                                        timeout=execution_timeout(execution))
         except subprocess.TimeoutExpired as exc:
             if getattr(exc, "__notes__", ()):
                 raise
             reason = "child timed out"
             raise ExecutionFailure(reason, dict(receipt, status="timed_out", observed={},
                                                 exit_code=None, reason=reason)) from exc
-    text = log.read_text(encoding="utf-8", errors="replace")
+    if kind == "rust-common":
+        with log.open("rb") as source:
+            raw_notice = source.read(16385)
+        text = raw_notice.decode("utf-8", errors="replace")
+    else:
+        text = log.read_text(encoding="utf-8", errors="replace")
     print(text, end="", flush=True)
     _recheck_bindings(inventory)
     observed = {}
@@ -1375,6 +1612,12 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
             _validate_python_result(execution, observed, strict_skips)
         elif kind == "go":
             observed = _go_result(execution, text, strict_skips)
+        elif kind == "rust-common":
+            from modsecurity_test_framework import rust_common_integration
+            try:
+                observed = rust_common_integration.validate_notice(raw_notice, case_id=execution["cases"][0]["id"])
+            except ValueError as error:
+                raise InventoryError("Rust Common did not emit its exact successful notice") from error
         else:
             observed = {"native_expansion": "reviewed-source-bound", "cases": len(execution["cases"])}
         status = "blocked" if observed.get("skips") else "passed"
@@ -1386,7 +1629,8 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
 
 def execute_selected(inventory: Inventory, selected: tuple[dict[str, Any], ...], output_root: Path,
                      race: bool = False, strict_skips: bool = False, *,
-                     on_demand: bool = False, keep_going: bool = False) -> dict[str, Any]:
+                     on_demand: bool = False, keep_going: bool = False,
+                     rust_tools: RustCommonExecutionTools | None = None) -> dict[str, Any]:
     # Re-admit even API callers before creating output or starting a child.
     admitted = select_executions(inventory, execution_ids=tuple(item["id"] for item in selected),
                                  on_demand=on_demand)
@@ -1394,6 +1638,12 @@ def execute_selected(inventory: Inventory, selected: tuple[dict[str, Any], ...],
         raise InventoryError("execution selection differs from the admitted inventory")
     if not on_demand and sum(len(item["cases"]) for item in selected) > HARD_CASE_LIMIT:
         raise InventoryError("expanded default selection exceeds the hard limit of 100")
+    if any(item["selector"]["kind"] == "rust-common" for item in selected):
+        if rust_tools is None or inventory.product_admission is None:
+            raise InventoryError("Rust Common requires captured tools and a complete product admission before any child")
+        rust_tools.recheck(inventory.product_admission.contract.context)
+        if rust_tools.development_framework_revision != inventory.product_admission.contract.development_framework_revision:
+            raise InventoryError("Rust tools and product admission have different authenticated combination modes")
     output = _output_directory(inventory.root, output_root)
     summary = selection_summary(inventory, selected)
     summary["output_directory"] = str(output)
@@ -1403,7 +1653,11 @@ def execute_selected(inventory: Inventory, selected: tuple[dict[str, Any], ...],
     try:
         for execution in selected:
             try:
-                summary["results"].append(run_execution(inventory, execution, output, race, strict_skips))
+                if rust_tools is None:
+                    result = run_execution(inventory, execution, output, race, strict_skips)
+                else:
+                    result = run_execution(inventory, execution, output, race, strict_skips, rust_tools=rust_tools)
+                summary["results"].append(result)
             except ExecutionFailure as exc:
                 summary["results"].append(exc.result)
                 failures += 1
@@ -1553,6 +1807,15 @@ def module_load_tests(_loader: Any, standard_tests: Any, pattern: Any):
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path)
+    parser.add_argument("--product-contract", choices=(products.LEGACY_CONTRACT, products.RUST_CONTRACT),
+                        default=products.LEGACY_CONTRACT)
+    parser.add_argument("--expected-product-contract", choices=(products.LEGACY_CONTRACT, products.RUST_CONTRACT))
+    parser.add_argument("--development-framework-revision")
+    parser.add_argument("--rust-cargo", type=Path)
+    parser.add_argument("--rust-rustc", type=Path)
+    parser.add_argument("--rust-cargo-home", type=Path)
+    parser.add_argument("--rust-version")
+    parser.add_argument("--rust-host")
     parser.add_argument("--group", action="append", default=[])
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--execution", action="append", default=[])
@@ -1569,18 +1832,42 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
                         help="explicitly select additional archived/specialist cases; never a default opt-in")
     arguments = parser.parse_args(argv)
     try:
-        selected_root = root if root is not None else ConnectorContext.from_environment().connector
+        context = ConnectorContext.from_environment() if root is None else None
+        selected_root = root if root is not None else context.connector
+        rust_tools = None
+        requested_tools = (arguments.rust_cargo, arguments.rust_rustc, arguments.rust_cargo_home,
+                           arguments.rust_version, arguments.rust_host)
+        if any(value is not None for value in requested_tools):
+            if arguments.product_contract != products.RUST_CONTRACT or not all(value is not None for value in requested_tools):
+                raise InventoryError("all explicit Rust tool flags require the Rust product contract")
+            rust_tools = RustCommonExecutionTools.capture(*requested_tools, arguments.development_framework_revision)
+        if arguments.expected_product_contract and arguments.expected_product_contract != arguments.product_contract:
+            raise InventoryError("selected product contract differs from the consumer's expected contract")
+        if arguments.development_framework_revision is not None and arguments.product_contract != products.RUST_CONTRACT:
+            raise InventoryError("development product override requires its explicit Rust contract")
         if arguments.emit_go_overlay:
             if any((arguments.group, arguments.case, arguments.execution, arguments.module,
                     arguments.inventory, arguments.check, arguments.race, arguments.strict_skips,
-                    arguments.keep_going)):
+                    arguments.keep_going, arguments.product_contract != products.LEGACY_CONTRACT,
+                    arguments.development_framework_revision)):
                 raise InventoryError("Go overlay preparation cannot be combined with test-selection options")
             output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
             print(create_module_go_overlay(selected_root, arguments.emit_go_overlay, output_root,
                                            on_demand=arguments.on_demand))
             return 0
-        inventory = load_inventory(selected_root, arguments.inventory)
-        canonical = (source_path(INVENTORY_PATH, root=inventory.root) if _real_checkout(inventory.root)
+        if arguments.product_contract == products.RUST_CONTRACT:
+            if arguments.inventory is not None:
+                raise InventoryError("Rust product execution never accepts a caller-selected inventory")
+            context = context or ConnectorContext.from_environment()
+            if context.connector != selected_root:
+                raise InventoryError("Rust product context differs from the selected root")
+            inventory = load_product_inventory(
+                context, expected_product_contract_id=products.RUST_CONTRACT,
+                development_framework_revision=arguments.development_framework_revision)
+        else:
+            inventory = load_inventory(selected_root, arguments.inventory)
+        canonical = (inventory.product_contract.inventory_path if inventory.product_contract is not None else
+                     source_path(INVENTORY_PATH, root=inventory.root) if _real_checkout(inventory.root)
                      else inventory.root / INVENTORY_PATH)
         if (not arguments.check and inventory.path is not None and
                 inventory.path.absolute() != canonical):
@@ -1592,12 +1879,13 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         else:
             output_root = arguments.output_root if arguments.output_root is not None else _default_output_root()
             strict_skips = arguments.strict_skips or not arguments.on_demand
-            summary = execute_selected(inventory, selected, output_root,
-                                       arguments.race, strict_skips, on_demand=arguments.on_demand,
-                                       keep_going=arguments.keep_going)
+            options = {"on_demand": arguments.on_demand, "keep_going": arguments.keep_going}
+            if rust_tools is not None:
+                options["rust_tools"] = rust_tools
+            summary = execute_selected(inventory, selected, output_root, arguments.race, strict_skips, **options)
         print(json.dumps(summary, indent=2))
         return 0
-    except (InventoryError, ContextError, OSError, subprocess.SubprocessError) as exc:
+    except (InventoryError, products.ProductContractError, ContextError, OSError, subprocess.SubprocessError) as exc:
         print(f"ACTIVE_INVENTORY_REJECTED: {exc}", file=sys.stderr)
         return 2
 

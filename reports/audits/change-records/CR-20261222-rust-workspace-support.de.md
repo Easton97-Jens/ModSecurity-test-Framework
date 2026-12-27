@@ -1194,3 +1194,43 @@ bestehen für alle Workflows. Das offizielle Archiv wurde in einem isolierten
 e053-Kandidaten mit ausschließlich diesen drei CI-Änderungen regeneriert;
 paralleles Rust-Produktvertrags-WIP ist ausgeschlossen, das Legacy77/100-Inventar
 bleibt bytegleich. Neue gehostete CI wird getrennt geprüft.
+
+### Explizite Rust-Produktzulassung und Common-Probe als Quellcheckpoint
+
+Das Framework trennt nun den expliziten Produktvertrag `rust-product-v1` vom
+unabhängig ausgewählten Hostprofil. Seine kanonische Registry und sein
+Schema-5-Inventar werden gegen ausgewählte Commit-Blobs authentifiziert.
+Alle Kern- und On-Demand-Definitionen, physischen Quelldateien, Source-Map-Pfade
+und Quellbytes werden vor Auswahl oder Kindprozessstart zugelassen. Der erste
+Rust-Katalog enthält die zwei ursprünglichen aktiven Common-Header-IDs und vier
+vorhandene Workflow-Fixture-Kontrollen. Der erhaltene Überlaufvektor besitzt
+eine eigene explizite On-Demand-Rust-ID. Legacy-C-IDs, Assertions, 77/100-Auswahl
+und 80/100-Obergrenze bleiben erhalten. Offizielle Generatoren aktualisieren
+Metadaten für geprüfte Quelländerungen einschließlich gemeinsamer Make-/Controller-
+Slots.
+
+Die geschlossene Common-Rust-Fixture ruft den ausgewählten Parent-Core-Parser
+mit den ursprünglichen gültigen, doppelten und überlaufenden Header-Vektoren auf.
+Ihr Paketgraph ist eine Teilmenge des ausgewählten Parent-Locks; ausschließlich
+der Core-Pfad wird in frische externe Buildverzeichnisse projiziert. Physische
+Werkzeuge, exakter Release/Host, Offline-/Locked-Cargo, Warnungen als Fehler,
+Format-, Clippy-, Build- und tatsächliche Fallstufen werden erfasst.
+Das eigene Parent-Make-Ziel wählt nach vollständiger Zulassung genau die zwei
+ursprünglichen Fälle und den Überlaufspezialisten. Der Controller konsumiert
+physische Engine-/Fallbelege, Rohausgabe, Fixture-/Compiler-ELF-Hashes,
+Projektionsbytes, Versionslogs und geschlossene Stage-Cleanup-Belege. Diese
+Parseraufrufe zählen null native WAF-Transaktionen/-Events.
+
+Vor dem Commit eines gemeinsamen Laufzeitkandidaten bestehen auf tatsächlichem
+Python3.15.3 die 31 Runner-/Supervisor-Guards und 34 Ergebnis-/Controller-Guards.
+Auch 29 vorhandene reine Klon-, Pin-, Quellen-, Summary- und Timeoutkontrollen
+bestehen. Die unabhängige Quellprüfung stimmt den eingefrorenen Quellpaketen zu.
+Eine reine Quellprüfung von Parent
+`341b150f935c0ee63afa715566350dbd8b3b9e2f` validiert 284 Produkteingaben gegen
+nativ authentifizierte Commit-Blobs und Dateimodi. Dieser Quellcheckpoint
+behauptet weder kanonische Zulassung nicht committeter Registrybytes noch
+tatsächliche Cargo-/Fallausführung. Nachfolgende Läufe der committeten
+Entwicklungskombination halten gespeicherten und ausgewählten Framework-Commit
+fest; sie promoten keine Standardkombination mit gespeichertem Pin.
+Vorhandene Hostnachweise bleiben an ihre ursprünglichen Quellen gebunden.
+Die vollständige Profilabnahme bleibt 0/10.

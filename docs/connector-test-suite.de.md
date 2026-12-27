@@ -4,7 +4,7 @@
 
 ## Aktuelle Integration der rust-Basis, 2026-12-27
 
-Das aktive Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
+Das Legacy-C-Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
 unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
 ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
 Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
@@ -36,12 +36,32 @@ muss außerhalb beider Checkouts mit vertrauenswürdigen Vorfahren ohne Symlinks
 bereits existieren. Connector-Tests weisen fehlende oder ungültige Produkteingaben
 ab. Reine Framework-Selbsttests verwenden ihren eigenen Quellkontext.
 
-Auswahlautorität ist
+Standardmäßige Legacy-Auswahlautorität ist
 `connector_suite/config/testing/active-cases.json`. Die Inventarzulassung weist
 mehr als 100 Standardfälle ab. Die aktuellen Standard- und On-Demand-Zahlen
 stehen im gewählten Inventar. Definitionen, ausgewählte Fälle, Ausführungen und
 beobachtete Läufe sind unterschiedliche Größen. Ein Wiederholungsversuch gehört
 zum selben Fall. Archivierte Einträge verlangen explizite On-Demand-Auswahl.
+
+Der separat ausgewählte `--product-contract rust-product-v1` verwendet
+`active-cases.rust-v1.json` und `product-contracts/rust-product-v1.json` unter
+`connector_suite/config/testing/` als kanonischen Vertrag. Das Hostprofil bleibt
+eine unabhängige explizite Eingabe. Authentifizierte Commit-Blobs binden Registry,
+Inventar, Source-Map, sämtliche ausgewählten Produktquellen sowie alle Kern- und
+On-Demand-Definitionen. Die globale Zulassung erfolgt vor Auswahl oder Start
+eines Falls. Das Rust-Kerninventar umfasst sechs Fälle; ein Überlauffall bleibt
+ausdrücklicher Spezialist.
+
+Für `--profile rust-common` erreicht der Clean-Combination-Controller Parent-Make
+und die feste Rust-Probe des Frameworks mit drei Fällen. Die zwei ursprünglichen
+aktiven Common-IDs behalten ihre Vektoren und Assertions; der Überlauf besitzt
+eine eigene Spezialisten-ID. Belege erfassen gespeicherten und ausgewählten
+Framework-Commit, expliziten Entwicklungsmodus, physische Werkzeuge,
+Fixture-/Lock-Projektion, tatsächliche Parserausgabe und Cleanup. Befehl und
+Nachweisvertrag stehen bei der [Common-Rust-Probe](../connector_native_tests/README.de.md#common-rust-probe-mit-ursprünglichen-header-fällen).
+Diese Parseraufrufe verzeichnen null native WAF-Transaktionen/-Events.
+Host-, Protokoll-, Fehler- und Lastabnahmen bleiben eine eigene erforderliche
+Schicht der Connector-Profile.
 
 ### Beobachtetes Host-Verhalten priorisieren
 

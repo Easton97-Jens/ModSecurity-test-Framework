@@ -4,7 +4,7 @@
 
 ## Aktuelle Integration der rust-Basis, 2026-12-27
 
-Das aktive Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
+Das Legacy-C-Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
 unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
 ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
 Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
@@ -68,6 +68,58 @@ Lauf erfolgt eine erneute Prüfung. Geänderte Eingaben lassen den Aufruf scheit
 `--build-only` dokumentiert ausschließlich die Kompilierung. Fehlgeschlagene
 Spezialtests bleiben fehlgeschlagen und behalten ihre Diagnoseausgaben.
 
+
+## Common-Rust-Probe mit ursprünglichen Header-Fällen
+
+Der explizite Produktvertrag `rust-product-v1` enthält sechs Kernfälle: die
+ursprünglichen IDs `common.header-valid-length` und
+`common.header-duplicate-length` sowie vier vorhandene Workflow-Fixture-Kontrollen.
+Der erhaltene Überlaufvektor ist die separate On-Demand-Ausführung
+`rust.common.header-overflow-length`. Jede Common-Ausführung besitzt genau ihre
+zugehörige `.case`-ID. Legacy-C-Selektoren und 80/100-Budget behalten ihren Vertrag.
+
+Die Lane `rust-common` ruft
+`modsecurity_core::headers::parse_content_length` des ausgewählten Parents auf.
+Ihre geschlossene Fixture erhält die ursprünglichen Vektoren für Länge42,
+doppelte Header und Überlauf mit `SIZE_MAX` des Hosts. Nur der Core-Abhängigkeitspfad
+der Fixture wird in den privaten Build projiziert; ihre übrigen Quell- und
+Lockbytes bleiben unverändert. Cargo läuft offline und gesperrt mit Warnungen
+als Fehlern. Physische Compilerwerkzeuge, Version und Host werden ausdrücklich
+ausgewählt. Die Fixture verzeichnet null native WAF-Transaktionen und -Events.
+
+Den Clean-Combination-Controller mit vorhandenen absoluten Pfaden aufrufen:
+
+```sh
+PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
+  "$PYTHON" -P -m modsecurity_test_framework.connector_integration \
+  --connector-source "$CONNECTOR_SOURCE" \
+  --framework-source "$FRAMEWORK_SOURCE" \
+  --connector-revision "$CONNECTOR_REVISION" \
+  --development-framework-revision "$FRAMEWORK_REVISION" \
+  --output-root "$PRIVATE_EXTERNAL_OUTPUT" --python "$PYTHON" \
+  --profile rust-common --cargo "$PHYSICAL_CARGO" --rustc "$PHYSICAL_RUSTC" \
+  --cargo-home "$EXTERNAL_CARGO_HOME" \
+  --rust-version "$EXACT_RUST_VERSION" --rust-host "$EXACT_RUST_HOST"
+```
+
+Beide Revisionen müssen vollständige Commit-IDs sein. Der Controller authentifiziert
+private saubere Klone, erhält den gespeicherten Parent-Gitlink und erreicht
+`test-rust-common-framework-probe` über den echten Parent-Make-Dispatcher.
+Das explizite Framework-Override wird als Entwicklung mit
+`standard_combination=false` ausgewiesen; die erfasste Produktzulassung enthält
+beide Revisionen. Ohne Override ist der authentifizierte gespeicherte
+Framework-Pin erforderlich. Compiler- und Python-Provisionierung sind in dieser
+Probe deaktiviert.
+
+Die vollständige Katalog-/Quellzulassung umfasst vor der Auswahl alle Kernfälle
+und On-Demand-Ausnahmen. Jeder Aufruf erhält exakte Fallausgabe, Compiler- und
+Fixture-ELF-Hashes, Quell- und Fixture-Projektion, gemessene Werkzeuge,
+Format-/Clippy-/Build-Stufen, getrennte Logs und eigenes Prozess-Cleanup.
+Der Controller konsumiert die physischen Belege und Dateien. Quell- oder
+Artefaktdrift, fehlende Fälle, widersprüchliches Cleanup, Diagnosen und Exitfehler
+lassen die Probe scheitern. Tatsächliche Fallausführung ist eine eigene
+Abnahmeschicht gegenüber Guard-Tests; diese Parser-Probe qualifiziert keinen
+Connector-Lauf im Host.
 
 ## Native Rust-HAProxy-SPOP-/HTX-Lane
 

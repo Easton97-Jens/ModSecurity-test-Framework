@@ -1111,3 +1111,39 @@ source changes. Actionlint/ShellCheck pass all workflows. The official archive
 was regenerated in an isolated e053 candidate containing only the three CI
 changes; parallel Rust-product-contract WIP is excluded and the legacy77/100
 inventory remains byte-identical. New hosted CI is checked separately.
+
+### Explicit Rust product admission and Common probe source checkpoint
+
+The Framework now separates the explicit `rust-product-v1` product contract
+from its independently selected host profile. Its canonical registry and
+schema-5 inventory are authenticated against selected commit blobs. All core
+and on-demand definitions, physical source membership, source-map paths and
+source bytes are admitted before selection or child execution. The initial Rust
+catalogue contains the two original active Common header IDs and four existing
+workflow fixture controls; the retained overflow vector has its own explicit
+on-demand Rust ID. Legacy C IDs, assertions, 77/100 selection and 80/100 cap
+remain unchanged. Official generators refresh metadata for reviewed source
+changes, including the shared Make/controller slots.
+
+The closed Common Rust fixture calls the selected Parent Core parser using the
+original valid/duplicate/overflow vectors. Its package graph is a subset of the
+selected Parent lock, with only the Core path projected into fresh external
+build directories. Physical tools, exact release/host, offline/locked Cargo,
+warnings-as-errors, format, Clippy, build and actual case stages are recorded.
+The dedicated Parent Make target selects exactly the two original cases plus
+the overflow specialist after complete admission. The controller consumes
+physical engine/case receipts, raw output, fixture and compiler ELF hashes,
+projection bytes, version logs and closed stage cleanup records. These parser
+calls account for zero native WAF transactions/events.
+
+Before a combined runtime candidate is committed, 31 runner/supervisor guards
+and 34 result/controller guards pass on actual Python3.15.3; 29 existing pure
+clone, pin, source, summary and timeout controls also pass. The independent
+source review agrees with the frozen source packets. A source-only check of
+Parent `341b150f935c0ee63afa715566350dbd8b3b9e2f` validates 284 product inputs
+against native authenticated commit blobs and modes. This source checkpoint
+does not claim canonical admission of uncommitted registry bytes or actual
+Cargo/case execution. The subsequent committed development-combination runs
+retain both recorded and selected Framework commits and cannot promote a
+standard recorded-pin combination. Existing host evidence remains bound to its
+original source; complete profile acceptance remains 0/10.

@@ -99,6 +99,106 @@ class NativeGuardSetupTests(unittest.TestCase):
                 )
                 self.assertEqual(completed.returncode, expected, completed.stderr)
 
+    def run_rust_product_guard(self, mode):
+        step = next(
+            step
+            for step in self.steps
+            if step["name"] == "Test exact Rust product and Common admission guards"
+        )
+        revision = step["env"]["RUST_GUARD_PARENT_SHA"]
+        self.assertEqual(revision, "341b150f935c0ee63afa715566350dbd8b3b9e2f")
+        runner = self.root / ("rust-" + mode)
+        runner.mkdir(mode=0o700)
+        binary_root = self.root / "rust-bin"
+        binary_root.mkdir(mode=0o700, exist_ok=True)
+        git = binary_root / "git"
+        git.write_text(
+            "#!/bin/sh\n"
+            'printf "%s\\n" "$*" >> "$PROBE_GIT_ARGS"\n'
+            'case " $* " in\n'
+            '  *" init "*) for item do last="$item"; done; mkdir -p "$last"; exit 0;;\n'
+            '  *" fetch "*) [ "$GIT_TEST_MODE" = fetch-fail ] && exit 41; exit 0;;\n'
+            "esac\n"
+            'if [ "$GIT_TEST_MODE" = object-fail ] && [ "$3" = "cat-file" ]; then exit 42; fi\n'
+            'if [ "$GIT_TEST_MODE" = fsck-fail ] && [ "$3" = "fsck" ]; then exit 43; fi\n'
+            'if [ "$1" = "-C" ] && [ "$3" = "rev-parse" ]; then\n'
+            '  if [ "$2" = "$RUNNER_TEMP/rust-product-guard-parent" ]; then\n'
+            '    [ "$GIT_TEST_MODE" = wrong-parent ] && printf "%040d\\n" 0 && exit 0\n'
+            '    printf "%s\\n" "$RUST_GUARD_PARENT_SHA"; exit 0\n'
+            '  fi\n'
+            '  [ "$GIT_TEST_MODE" = wrong-framework ] && printf "%040d\\n" 0 && exit 0\n'
+            '  printf "%s\\n" "$GITHUB_SHA"; exit 0\n'
+            'fi\n'
+            'if [ "$1" = "-C" ] && [ "$3" = "status" ]; then\n'
+            '  [ "$GIT_TEST_MODE" = dirty-parent ] && '
+            '    [ "$2" = "$RUNNER_TEMP/rust-product-guard-parent" ] && '
+            '    printf " M altered\\n"\n'
+            '  [ "$GIT_TEST_MODE" = dirty-framework ] && '
+            '    [ "$2" = "$TEST_ROOT" ] && '
+            '    printf "?? unexpected\\n"\n'
+            'fi\n'
+            "exit 0\n"
+        )
+        git.chmod(0o700)
+        python = binary_root / "python3"
+        python.write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$PROBE_ARGS"\n')
+        python.chmod(0o700)
+        capture = self.root / ("python-" + mode)
+        git_capture = self.root / ("git-" + mode)
+        self.environment.update(
+            PATH=str(binary_root) + ":/usr/bin:/bin",
+            RUNNER_TEMP=str(runner),
+            RUST_GUARD_PARENT_SHA=revision,
+            GITHUB_SHA="b" * 40,
+            GIT_TEST_MODE=mode,
+            PROBE_ARGS=str(capture),
+            PROBE_GIT_ARGS=str(git_capture),
+        )
+        completed = self.run_step(step["name"])
+        return completed, capture, git_capture
+
+    def test_exact_rust_checkout_runs_all_three_guards_only_after_identity_checks(self):
+        completed, capture, git_capture = self.run_rust_product_guard("pass")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        fetches = [
+            line
+            for line in git_capture.read_text().splitlines()
+            if " fetch " in " " + line + " "
+        ]
+        self.assertEqual(len(fetches), 1)
+        self.assertIn("-c credential.helper=", fetches[0])
+        self.assertIn("--depth=1 --no-tags --no-recurse-submodules", fetches[0])
+        self.assertIn(
+            "https://github.com/Easton97-Jens/ModSecurity-conector.git", fetches[0]
+        )
+        self.assertTrue(
+            fetches[0].endswith(" 341b150f935c0ee63afa715566350dbd8b3b9e2f")
+        )
+        self.assertEqual(
+            capture.read_text().split(),
+            [
+                "-P", "-m", "unittest",
+                "tests.connector_adapter.test_product_contract_admission",
+                "tests.connector_adapter.test_common_rust_lane",
+                "tests.connector_adapter.test_rust_common_integration",
+            ],
+        )
+
+    def test_rust_guards_never_run_after_fetch_identity_or_cleanliness_failure(self):
+        for mode, status in (
+            ("fetch-fail", 41),
+            ("object-fail", 42),
+            ("fsck-fail", 43),
+            ("wrong-parent", 1),
+            ("dirty-parent", 1),
+            ("wrong-framework", 1),
+            ("dirty-framework", 1),
+        ):
+            with self.subTest(mode=mode):
+                completed, capture, _ = self.run_rust_product_guard(mode)
+                self.assertEqual(completed.returncode, status, completed.stderr)
+                self.assertFalse(capture.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@
 
 ## Current rust-base integration, 2026-12-27
 
-The active inventory selects77 execution selectors expanding to100 cases, under
+The legacy C inventory selects77 execution selectors expanding to100 cases, under
 the unchanged cap of80 selectors/100 cases. The current rust base adds real host
 controls and explicitly documents five offline exceptions. Older80/100 snapshots
 below describe their recorded checkpoints. They are not the current selection.
@@ -35,12 +35,30 @@ must already exist outside both checkouts with trusted non-symlink ancestry.
 Connector tests reject missing or invalid product inputs. Framework-only
 self-tests use their own source context.
 
-The selection authority is
+The default legacy selection authority is
 `connector_suite/config/testing/active-cases.json`. Inventory admission rejects
 more than 100 standard cases. Read the selected inventory for its current
 standard and on-demand counts. Definitions, selected cases, executions and
 observed runs are different quantities. A retry is another attempt at the same
 case. Archived entries require explicit on-demand selection.
+
+The separately selected `--product-contract rust-product-v1` uses the canonical
+`active-cases.rust-v1.json` and `product-contracts/rust-product-v1.json` in
+`connector_suite/config/testing/`. The host profile remains an independent
+explicit input. Authenticated commit blobs bind the registry, inventory, source
+map, complete selected product membership and all core/on-demand definitions.
+Admission happens globally before selecting or starting a case. Current Rust
+core membership is six cases; one overflow case is an explicit specialist.
+
+For `--profile rust-common`, the clean-combination controller reaches Parent
+Make and the Framework's fixed three-case Rust probe. The two original active
+Common IDs retain their vectors and assertions; overflow has its own specialist
+ID. Receipts capture recorded and selected Framework commits, the explicit
+development mode, physical tools, fixture/lock projection, actual parser output
+and cleanup. See the [Common Rust probe](../connector_native_tests/README.md#common-rust-probe-using-original-header-cases)
+for the command and evidence contract. These parser calls record zero native
+WAF transactions/events. Host, protocol, fault and load acceptance for connector
+profiles remains a separate required layer.
 
 ### Prefer observed host behavior
 

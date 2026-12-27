@@ -4,7 +4,7 @@
 
 ## Current rust-base integration, 2026-12-27
 
-The active inventory selects77 execution selectors expanding to100 cases, under
+The legacy C inventory selects77 execution selectors expanding to100 cases, under
 the unchanged cap of80 selectors/100 cases. The current rust base adds real host
 controls and explicitly documents five offline exceptions. Older80/100 snapshots
 below describe their recorded checkpoints. They are not the current selection.
@@ -62,6 +62,55 @@ The latter binds the actual product/test inputs and is rechecked after execution
 an input change fails the invocation. `--build-only` records compilation only.
 Failed specialist tests remain failed and retain their diagnostics.
 
+
+## Common Rust probe using original header cases
+
+The explicit product contract `rust-product-v1` has six core cases: the original
+`common.header-valid-length` and `common.header-duplicate-length` IDs, plus four
+existing workflow fixture controls. The retained overflow vector is a separate
+on-demand execution, `rust.common.header-overflow-length`. Each Common execution
+has exactly its matching `.case` ID. The legacy C selectors and 80/100 budget
+retain their own contract.
+
+The `rust-common` lane calls the selected Parent's
+`modsecurity_core::headers::parse_content_length`. Its closed fixture preserves
+the original length42, duplicate-header and host-`SIZE_MAX` overflow vectors.
+Only the fixture's Core dependency path is projected into the private build;
+its other source and lock bytes remain unchanged. Cargo runs offline and
+locked with warnings denied, using explicitly selected physical compiler tools,
+version and host. The fixture records zero native WAF transactions and events.
+
+Use the clean-combination controller with existing absolute paths:
+
+```sh
+PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
+  "$PYTHON" -P -m modsecurity_test_framework.connector_integration \
+  --connector-source "$CONNECTOR_SOURCE" \
+  --framework-source "$FRAMEWORK_SOURCE" \
+  --connector-revision "$CONNECTOR_REVISION" \
+  --development-framework-revision "$FRAMEWORK_REVISION" \
+  --output-root "$PRIVATE_EXTERNAL_OUTPUT" --python "$PYTHON" \
+  --profile rust-common --cargo "$PHYSICAL_CARGO" --rustc "$PHYSICAL_RUSTC" \
+  --cargo-home "$EXTERNAL_CARGO_HOME" \
+  --rust-version "$EXACT_RUST_VERSION" --rust-host "$EXACT_RUST_HOST"
+```
+
+Both revisions must be full commit IDs. The controller authenticates private
+clean clones, keeps the recorded Parent gitlink, and reaches
+`test-rust-common-framework-probe` through the actual Parent Make dispatcher.
+The explicit Framework override is reported as development with
+`standard_combination=false`; the captured product admission also records both
+revisions. Without an override, the authenticated recorded Framework pin is
+required. Compiler and Python provisioning are disabled in this probe.
+
+Complete catalogue/source admission includes every core case and on-demand
+exception before selection. Each invocation retains the exact case output,
+compiler and fixture ELF hashes, source and fixture projection, measured tools,
+format/Clippy/build stages, separated logs and owned process cleanup. The
+controller consumes the physical receipts and files. Source or artifact drift,
+missing cases, contradictory cleanup, diagnostics and nonzero exits fail the
+probe. Actual case execution is a separate acceptance layer from guard tests;
+this parser probe contributes no hosted connector qualification.
 
 ## Native Rust HAProxy SPOP/HTX lane
 

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "common-header-case-fixture"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "Apache-2.0"
+publish = false
+build = false
+autobins = false
+
+[[bin]]
+name = "common-header-case-fixture"
+path = "src/main.rs"
+
+[workspace]
+
+[dependencies]
+modsecurity-core = { path = "../../../../../modsecurity-core" }
+
+[profile.dev]
+panic = "abort"
+debug = 0
+
+[lints.rust]
+unsafe_code = "forbid"
+warnings = "deny"
+
+[lints.clippy]
+all = "deny"

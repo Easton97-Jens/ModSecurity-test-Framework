@@ -124,6 +124,48 @@ jobs:
             tests.connector_adapter.test_lighttpd_patched_native_lane \
             tests.connector_adapter.test_lighttpd_stock_native_lane
 
+      - name: Test exact Rust product and Common admission guards
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
+          ON_DEMAND_TESTS: "1"
+          RUST_GUARD_PARENT_SHA: 341b150f935c0ee63afa715566350dbd8b3b9e2f
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$RUST_GUARD_PARENT_SHA" =~ ^[a-f0-9]{40}$ ]]
+          guard_parent="$RUNNER_TEMP/rust-product-guard-parent"
+          test ! -e "$guard_parent" && test ! -L "$guard_parent"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            git -c protocol.file.allow=never init --quiet "$guard_parent"
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0 \
+            GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false \
+            git -C "$guard_parent" -c credential.helper= \
+            -c protocol.file.allow=never fetch --depth=1 --no-tags \
+            --no-recurse-submodules \
+            https://github.com/Easton97-Jens/ModSecurity-conector.git \
+            "$RUST_GUARD_PARENT_SHA"
+          git -C "$guard_parent" cat-file -e "${RUST_GUARD_PARENT_SHA}^{commit}"
+          git -C "$guard_parent" fsck --strict --connectivity-only
+          git -C "$guard_parent" checkout --quiet --detach "$RUST_GUARD_PARENT_SHA"
+          test "$(git -C "$guard_parent" rev-parse HEAD)" = "$RUST_GUARD_PARENT_SHA"
+          test -z "$(git -C "$guard_parent" status --porcelain --untracked-files=all)"
+          FRAMEWORK_REVISION="$(git -C "$TEST_ROOT" rev-parse HEAD)"
+          test "$FRAMEWORK_REVISION" = "$GITHUB_SHA"
+          test -z "$(git -C "$TEST_ROOT" status --porcelain --untracked-files=all)"
+          export CONNECTOR_ROOT="$guard_parent"
+          export CONNECTOR_REVISION="$RUST_GUARD_PARENT_SHA"
+          export FRAMEWORK_REVISION
+          export I12_TEST_ROOT="$TMPDIR"
+          export CODEX_TEMP_ROOT="$TMPDIR"
+          export CODEX_PROJECT_STATE="$TMPDIR"
+          export TEST_STORAGE_ROOT="$TMPDIR"
+          printf 'Rust guard context: Parent@%s, Framework@%s; no Common or host execution\n' \
+            "$CONNECTOR_REVISION" "$FRAMEWORK_REVISION"
+          python3 -P -m unittest \
+            tests.connector_adapter.test_product_contract_admission \
+            tests.connector_adapter.test_common_rust_lane \
+            tests.connector_adapter.test_rust_common_integration
+
       - name: Check shared YAML materialization
         run: |
           set -euo pipefail

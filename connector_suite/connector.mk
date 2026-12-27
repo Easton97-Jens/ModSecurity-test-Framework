@@ -1727,6 +1727,14 @@ test-framework-integration-probe:
 	$(ACTIVE_TEST_RUNNER) --check
 	$(ACTIVE_TEST_RUNNER) --execution common.header-valid-length
 
+# Explicit Rust product admission remains separate from the selected host lane.
+RUST_COMMON_TOOL_ARGS = --rust-cargo "$(RUST_COMMON_CARGO)" --rust-rustc "$(RUST_COMMON_RUSTC)" --rust-cargo-home "$(RUST_COMMON_CARGO_HOME)" --rust-version "$(RUST_COMMON_VERSION)" --rust-host "$(RUST_COMMON_HOST)"
+RUST_COMMON_DEVELOPMENT_ARG = $(if $(RUST_COMMON_DEVELOPMENT_FRAMEWORK_REVISION),--development-framework-revision "$(RUST_COMMON_DEVELOPMENT_FRAMEWORK_REVISION)",)
+.PHONY: test-rust-common-framework-probe
+test-rust-common-framework-probe:
+	$(ACTIVE_TEST_RUNNER) --product-contract rust-product-v1 $(RUST_COMMON_TOOL_ARGS) $(RUST_COMMON_DEVELOPMENT_ARG) --check
+	$(ACTIVE_TEST_RUNNER) --product-contract rust-product-v1 $(RUST_COMMON_TOOL_ARGS) $(RUST_COMMON_DEVELOPMENT_ARG) --on-demand --execution common.header-valid-length --execution common.header-duplicate-length --execution rust.common.header-overflow-length
+
 check-common-helpers-c23:
 	@flag="$$(python3 ci/provisioning/toolchains/detect-c-standard.py --profile c23 --compiler "$(MSCONNECTOR_COMPILER_ID)")" || { rc="$$?"; if [ "$$rc" = "77" ]; then echo "SKIPPED: optional C23 check — compiler does not support c23 or c2x"; exit 0; fi; exit "$$rc"; }; \
 	$(MAKE) check-common-helpers CC="$(MSCONNECTOR_COMPILER_ID)" MSCONNECTOR_C_STD=c23 MSCONNECTOR_CFLAGS="$$flag -Wall -Wextra -Werror"
