@@ -1,9 +1,8 @@
 """Execute patched entity hooks with controlled Common failures, without a host."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 from pathlib import Path
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 

@@ -451,6 +451,7 @@ def _child_environment(
         "LIGHTTPD_NO_CRS_FIXTURE_NAMESPACE_ACTIVE": "1",
         "TEST_ROOT": str(_repository_root()),
         "PYTHONPATH": os.pathsep.join((str(_repository_root()), str(_repository_root() / "connector_suite"))),
+        "PYTHONSAFEPATH": "1",
         "PYTHONNOUSERSITE": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
     }

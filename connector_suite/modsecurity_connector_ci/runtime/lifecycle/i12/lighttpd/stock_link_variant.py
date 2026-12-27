@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import runpy
 import subprocess
 from modsecurity_test_framework.command_projection import native_argv_from_receipt
 
@@ -38,6 +39,14 @@ WRAPPED_SYMBOLS = frozenset((
 ))
 
 
+def runtime_units(source):
+    """The Common runtime translation units of one source tree, in build order."""
+    reader = runpy.run_path(str(Path(__file__).resolve().parents[4] / 'lib'
+        / 'common_runtime_source.py'))
+    return [str(source / name)
+            for name in reader['runtime_source_names'](source)]
+
+
 def validated_recipe(argv, old):
     """Recognize the retained compiler recipe before applying known substitutions."""
     if not isinstance(argv, list) or not all(isinstance(value, str) for value in argv):
@@ -51,7 +60,7 @@ def validated_recipe(argv, old):
         prefix += ['-I', str(source / relative)]
     prefix += ['-DMSCONNECTOR_STOCK_SIDECAR_MAIN',
                str(source / 'connectors/lighttpd/stock_sidecar/stock_sidecar.c'),
-               str(source / 'common/runtime/msconnector_runtime.c'),
+               *runtime_units(source),
                str(source / 'connectors/profile_registry.c')]
     suffix = [str(build / (name + '.o')) for name in ('observer', 'host', 'bootstrap', 'sdk')]
     suffix += ['-Wl,--wrap=' + name for name in sorted(WRAPPED_SYMBOLS)]

@@ -50,6 +50,16 @@ class SonarScopeTests(unittest.TestCase):
 class SonarSecretBoundaryTests(unittest.TestCase):
     def test_full_checker_rejects_source_revision_bypasses(self):
         original = CHECKER.yaml.safe_load((ROOT / ".github/workflows/sonarqube.yml").read_text())
+        class FixtureDumper(CHECKER.yaml.SafeDumper):
+            pass
+
+        def fixture_string(dumper, value):
+            # Keep expression braces inside a block scalar, as the real
+            # workflow does, so pin parsing reaches each trust-boundary control.
+            style = ">" if value == original["concurrency"]["group"] else None
+            return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+        FixtureDumper.add_representer(str, fixture_string)
         mutations = []
         document = deepcopy(original)
         document["defaults"]["run"]["shell"] = "bash -c 'git checkout master; bash \"$1\"' -- {0}"
@@ -82,7 +92,8 @@ class SonarSecretBoundaryTests(unittest.TestCase):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / ".github/workflows/sonarqube.yml"
                 path.parent.mkdir(parents=True)
-                serialized = CHECKER.yaml.safe_dump(document, sort_keys=False)
+                serialized = CHECKER.yaml.dump(
+                    document, Dumper=FixtureDumper, sort_keys=False)
                 if name == "workflow shell replaces source":
                     serialized = "\n".join(
                         "    shell: |\n      " + document["defaults"]["run"]["shell"]
@@ -474,6 +485,7 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             source = ROOT / relative
             capture = SimpleNamespace(
                 root=ROOT, suite=ROOT / "connector_suite", product=base / "selected product",
+                projection=base / "projection",
                 compiler="cc", cxx="c++", includes=[], headers=base / "sdk",
                 environment={"LC_ALL": "C"}, initial={str(source): "source-digest"})
 
@@ -488,7 +500,9 @@ class NativeAnalysisBoundaryTests(unittest.TestCase):
             with patch.object(NATIVE.subprocess, "run", side_effect=compiler_witness) as compiler:
                 record, receipt = NATIVE.compile_unit(capture, base, source)
             compiler.assert_called_once()
-            runtime = capture.product / "common/runtime/msconnector_runtime.c"
+            # The probe includes the whole runtime through the projected
+            # unity header: main file and modules, in both source layouts.
+            runtime = capture.projection / "msconnector_runtime_unity.h"
             self.assertIn(f'-DRUNTIME_SOURCE="{runtime}"', record["arguments"])
             self.assertEqual(record["arguments"].count("-c"), 1)
             self.assertEqual(record["arguments"][record["arguments"].index("-c") + 1], str(source))

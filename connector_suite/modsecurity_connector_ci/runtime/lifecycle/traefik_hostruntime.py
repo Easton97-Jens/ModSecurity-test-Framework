@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import PurePosixPath
 from typing import Any
 
 
@@ -59,6 +60,83 @@ def _hostruntime_process(value: Any) -> dict[str, Any]:
             or type(value["observed_alive"]) is not bool):
         raise ValueError("hostruntime process observation is invalid")
     return dict(value)
+
+
+def _native_process_start(value: Any, expected: dict[str, Any]) -> dict[str, Any]:
+    fields = {"pid", "observed_alive", "process_identity", "observed_start_ns",
+              "run_id", "source_revision", "framework_revision"}
+    if not isinstance(value, dict) or set(value) != fields:
+        raise ValueError("hostruntime native process start metadata is invalid")
+    compact = _hostruntime_process({name: value[name] for name in ("pid", "observed_alive")})
+    if any(type(value[name]) is not str or value[name] != expected[name]
+           for name in ("run_id", "source_revision", "framework_revision")):
+        raise ValueError("hostruntime native process identity conflicts with execution")
+    identity = value["process_identity"]
+    if (not isinstance(identity, dict) or set(identity) != {"pid", "device", "inode", "created_ns"}
+            or any(type(item) is not int or not 0 <= item <= 2**63 - 1 for item in identity.values())
+            or identity["pid"] != compact["pid"] or not identity["inode"] or not identity["created_ns"]
+            or type(value["observed_start_ns"]) is not int
+            or not identity["created_ns"] <= value["observed_start_ns"] <= 2**63 - 1):
+        raise ValueError("hostruntime native process directory identity is invalid")
+    return compact
+
+
+def _native_process_terminal(value: Any, start: dict[str, Any], expected: dict[str, Any]) -> bool:
+    booleans = {"identity_verified", "premature_exit", "termination_requested", "timed_out",
+                "forced_kill", "wait_completed", "identity_absent_after_wait", "verified"}
+    fields = booleans | {"start", "pid", "returncode", "stop_method"}
+    if (not isinstance(value, dict) or set(value) != fields
+            or any(type(value[name]) is not bool for name in booleans)
+            or value["start"] != start or type(value["pid"]) is not int or value["pid"] != start["pid"]
+            or value["stop_method"] != "SIGTERM"
+            or value["returncode"] is not None
+            and (type(value["returncode"]) is not int or not -(2**31) <= value["returncode"] < 2**31)):
+        raise ValueError("hostruntime native process terminal metadata is invalid")
+    _native_process_start(value["start"], expected)
+    verified = (
+        start["observed_alive"] and value["identity_verified"] and value["wait_completed"]
+        and type(value["returncode"]) is int and value["returncode"] in (0, -15)
+        and value["termination_requested"] and value["identity_absent_after_wait"]
+        and not value["premature_exit"] and not value["timed_out"] and not value["forced_kill"]
+    )
+    if value["verified"] is not verified:
+        raise ValueError("hostruntime native process terminal verification is inconsistent")
+    return verified
+
+
+def _native_snapshot_reference(value: Any) -> None:
+    if not isinstance(value, dict) or set(value) != {"path", "sha256"}:
+        raise ValueError("hostruntime native configuration snapshot reference is invalid")
+    path = value["path"]
+    if (not isinstance(path, str) or not 0 < len(path) <= 4096 or "\x00" in path
+            or not PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts
+            or PurePosixPath(path).name != "native-config-snapshot.json"):
+        raise ValueError("hostruntime native configuration snapshot path is invalid")
+    _hostruntime_hash(value["sha256"])
+
+
+def _native_compact_observations(observations: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
+    process, config = observations.get("process"), observations.get("config")
+    terminals = observations.get("process_terminal_receipts")
+    if (not isinstance(process, dict) or set(process) != {"host", "engine"}
+            or not isinstance(config, dict)
+            or set(config) != {"plugin_loaded", "effective_config_sha256", "native_config_snapshot"}
+            or not isinstance(terminals, dict) or set(terminals) != {"traefik", "engine"}):
+        raise ValueError("hostruntime native lifecycle extension is incomplete")
+    compact_process = {name: _native_process_start(start, expected) for name, start in process.items()}
+    if compact_process["host"]["pid"] == compact_process["engine"]["pid"]:
+        raise ValueError("hostruntime native child process identities overlap")
+    host_terminal_ok = _native_process_terminal(terminals["traefik"], process["host"], expected)
+    engine_terminal_ok = _native_process_terminal(terminals["engine"], process["engine"], expected)
+    cleanup = observations.get("cleanup")
+    if (not isinstance(cleanup, dict)
+            or cleanup.get("processes") is not (host_terminal_ok and engine_terminal_ok)):
+        raise ValueError("hostruntime native cleanup conflicts with terminal receipts")
+    _native_snapshot_reference(config["native_config_snapshot"])
+    compact = {name: value for name, value in observations.items() if name != "process_terminal_receipts"}
+    compact["process"] = compact_process
+    compact["config"] = {name: value for name, value in config.items() if name != "native_config_snapshot"}
+    return compact
 
 
 def _hostruntime_hashes(value: Any) -> dict[str, str]:
@@ -149,6 +227,9 @@ def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
     if profile not in HOSTRUNTIME_PROFILES:
         raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
     integration_mode, selection_profile = HOSTRUNTIME_PROFILES[profile]
+    mode = "safe"
+    if profile == "classic-mrc1-response-observer" and expected.get("selection_profile") == "traefik_mrc1_h1_off_v1":
+        selection_profile, mode = "traefik_mrc1_h1_off_v1", "off"
     if (set(expected) != HOSTRUNTIME_IDENTITY_FIELDS
             or type(expected.get("schema_version")) is not int or expected["schema_version"] != 1
             or not _hostruntime_token(expected.get("run_id"))
@@ -158,21 +239,29 @@ def _validate_hostruntime_identity(expected: dict[str, Any]) -> None:
             or expected.get("integration_mode") != integration_mode
             or expected.get("selection_profile") != selection_profile
             or expected.get("artifact_profile") != "full_lifecycle"
-            or expected.get("phase4_mode") != "safe"
+            or expected.get("phase4_mode") != mode
             or expected.get("transport_protocol") != "http1"):
         raise ValueError("hostruntime canonical execution identity is incomplete or inconsistent")
+
+
+def _canonical_hostruntime_observations(source: dict[str, Any], expected: dict[str, Any]) -> Any:
+    observations = source.get("hostruntime_observations")
+    if (expected["host_profile"] == "native-middleware" and isinstance(observations, dict)
+            and "process_terminal_receipts" in observations):
+        return _native_compact_observations(observations, expected)
+    return observations
 
 
 def validate_hostruntime_source(source: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
     """Validate producer observations against an independently supplied run identity."""
     _validate_hostruntime_identity(expected)
     evidence = source.get("hostruntime_evidence")
-    observations = source.get("hostruntime_observations")
     if (not isinstance(evidence, dict) or set(evidence) != HOSTRUNTIME_EVIDENCE_FIELDS
             or any(type(value) is not bool for value in evidence.values())):
         raise ValueError("hostruntime evidence requires six explicit boolean dimensions")
     dimensions = {"process", "config", "readiness", "interaction", "result", "cleanup"}
     allowed = HOSTRUNTIME_IDENTITY_FIELDS | dimensions | {"evidence"}
+    observations = _canonical_hostruntime_observations(source, expected)
     if not isinstance(observations, dict) or not set(observations) <= allowed:
         raise ValueError("hostruntime observations contain unexpected metadata")
     if any(type(observations.get(name)) is not type(value) or observations.get(name) != value

@@ -4,14 +4,14 @@
 Historical objects remain unchanged. This consumer retains complete v2 export
 inventories and current before/after deltas; compilation never qualifies a host.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import load_tool, load_source
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_source_names
 from modsecurity_test_framework.storage import storage_root
 import argparse
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import difflib
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -232,8 +232,9 @@ def flattened_runtime(tool, path):
     """Return the SPOP runtime with its private parts inlined.
 
     Historical captures patch the runtime as one file. The current Parent may
-    split it into ordered private parts, so the port works on the inlined text
-    and writes it back as one self-contained file in the disposable copy.
+    split it into ordered private parts or separately compiled modules, so the
+    port works on the inlined text and writes it back as one self-contained
+    file in the disposable copy. The agent build compiles only that file.
     """
     from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text, runtime_part_paths
     for source in runtime_part_paths(path):
@@ -564,7 +565,10 @@ def agent_sources(source):
     makefile = (source / "connectors/haproxy/Makefile").read_text()
     line = next(row for row in makefile.splitlines() if row.startswith("COMMON_SDK_SRCS :="))
     paths = [Path(value.replace("$(COMMON_SRC)", str(source / "common/src"))) for value in line.split(":=", 1)[1].split()]
-    paths += [source / COMMON_RUNTIME / name for name in ("msconnector_runtime.c", "response_companion_transport.c", "response_companion_client.c")]
+    paths += [source / "common/runtime" / name
+              for name in runtime_source_names(source)]
+    paths += [source / COMMON_RUNTIME / name
+              for name in ("response_companion_transport.c", "response_companion_client.c")]
     paths += [source / "connectors/profile_registry.c"]
     paths += [source / HAPROXY_SRC / name for name in ("haproxy_spop_diagnostic_runtime.c", "haproxy_modsecurity_binding.c", "haproxy_modsecurity_mapper.c", "haproxy_spop_response_companion_backend.c")]
     return paths

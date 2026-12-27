@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -67,7 +68,7 @@ TARGETS = {
     },
     "lighttpd-stock-sidecar": {
         "script": "connectors/lighttpd/build/build_stock_sidecar.sh",
-        "producer_sha256": "66a4df03990bea069bc53f907742786326dafaa8f6cc4a97a4897c385b2e6f97",
+        "producer_sha256": "6a298c54388fe81291e0dfd593bd05a0c1ca2c693f03c4dc6d37181c812d513d",
         "artifact": "lighttpd-stock-sidecar/lighttpd-stock-sidecar",
         "split": True,
     },
@@ -102,11 +103,34 @@ TARGETS = {
 }
 
 
+def runtime_source_names(checkout):
+    """Return checkout-relative Common runtime translation unit names."""
+    helper = runpy.run_path(str(Path(__file__).resolve().parents[3]
+        / "lib" / "common_runtime_source.py"))
+    return helper["runtime_source_names"](checkout)
+
+
+def spop_runtime_sources(text):
+    """Return the SPOP runtime sources named by the HAProxy Makefile.
+
+    The runtime is one file or, with SPOP_RUNTIME_SOURCES, the main file and
+    its separately compiled modules.
+    """
+    runtime = re.findall(r"^SPOP_RUNTIME_SOURCES := (.+)$", text, re.MULTILINE)
+    if not runtime:
+        return ["src/haproxy_spop_diagnostic_runtime.c"]
+    names = runtime[0].split()
+    if len(runtime) > 1 or not names or not all(
+            re.fullmatch(r"src/haproxy_spop_[a-z0-9_]+\.c", name) for name in names):
+        raise ValueError("native HAProxy SPOP runtime source contract changed")
+    return names
+
+
 def haproxy_sources(checkout):
     """Read the native recipe's explicit source lists without evaluating Make."""
     text = (checkout / "connectors/haproxy/Makefile").read_text()
     result = ["connectors/haproxy/src/haproxy_modsecurity_binding.c",
-              "connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c",
+              *("connectors/haproxy/" + name for name in spop_runtime_sources(text)),
               "connectors/haproxy/src/haproxy_modsecurity_mapper.c"]
     replacements = {"$(COMMON_SRC)": COMMON_SOURCE_DIRECTORY, "$(REPO_ROOT)/": "",
                     "$(PROFILE_REGISTRY_SOURCE)": PROFILE_REGISTRY_SOURCE}
@@ -550,7 +574,10 @@ def build_lighttpd_patched(checkout, root, environment, archive, log):
     subprocess.run(["sh", str(checkout / TARGETS["lighttpd-patched-module"]["script"])],
                    cwd=checkout, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
     sources = sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
-    sources += ["common/runtime/msconnector_runtime.c", PROFILE_REGISTRY_SOURCE,
+    # The runtime is one file or a main file plus modules; the Sonar scan
+    # covers every translation unit the connector build compiles.
+    sources += runtime_source_names(checkout)
+    sources += [PROFILE_REGISTRY_SOURCE,
                 "connectors/lighttpd/src/lighttpd_modsecurity_mapper.c", "connectors/lighttpd/module/mod_msconnector.c"]
     patchfile = checkout / "connectors/lighttpd/patches" / pin["LIGHTTPD_PATCH_FILENAME"]
     context = {"host": "lighttpd", "archive": str(archive), "archive_sha256": digest(archive),
@@ -570,8 +597,9 @@ def build_lighttpd_split(checkout, root, sdk, environment, log):
     bytes with a real canonical native-script build. Neither resulting
     sidecar executable is executed by this compilation-only comparison.
     """
+    # Match the canonical shell glob's lexical translation-unit link order.
     sources = ["connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-               "common/runtime/msconnector_runtime.c", PROFILE_REGISTRY_SOURCE]
+               *sorted(runtime_source_names(checkout)), PROFILE_REGISTRY_SOURCE]
     sources += sorted(str(path.relative_to(checkout)) for path in checkout.glob(COMMON_SOURCE_PATTERN))
     flags = ["-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
              "-DMSCONNECTOR_STOCK_SIDECAR_MAIN"]

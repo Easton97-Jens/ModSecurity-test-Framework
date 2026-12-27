@@ -40,7 +40,7 @@ HELD_CASES = ("phase4_safe", "phase4_off", STRICT_CASE, "client_cancel", "upstre
 ROLES = (("peer", 1), ("target", 3), ("followup", 5))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from tests.runners.native_h2_probe import WireClient, frame, hpack_string, request_headers
+from tests.runners.native_h2_probe import WireClient, frame
 
 
 def require(condition: bool, message: str) -> None:
@@ -569,6 +569,7 @@ def start_hosts(args, root, env, config, runtime, service_port, processes):
                          "EXT_PROC_RUNTIME_CONFIG": str(runtime), "EVENT_LOG_PATH": str(root / COMPLETION_LOG),
                          "LISTEN_ADDRESS": "127.0.0.1", "LISTEN_PORT": str(service_port)}
     start_process(processes, root, "service", ["sh", str(args.connector_root / "connectors/envoy/scripts/serve_envoy_ext_proc.sh")], service_env)
+    wait_host_listener(service_port, processes)
     start_process(processes, root, "envoy", [str(args.envoy), "-c", str(config), "--disable-hot-restart", "--concurrency", "2", "--log-level", "error"], env)
 
 

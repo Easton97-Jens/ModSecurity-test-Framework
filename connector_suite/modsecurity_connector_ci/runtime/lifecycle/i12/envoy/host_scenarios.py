@@ -11,7 +11,6 @@ from modsecurity_test_framework.command_projection import project_python_command
 from modsecurity_test_framework.isolation_projection import derive_isolation_sources
 import ctypes
 import hashlib
-import importlib.util
 import inspect
 import json
 import os

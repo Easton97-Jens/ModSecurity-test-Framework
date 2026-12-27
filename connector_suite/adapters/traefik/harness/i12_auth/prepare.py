@@ -9,7 +9,6 @@ from modsecurity_test_framework.command_projection import project_python_command
 import argparse
 import ast
 import hashlib
-import importlib.util
 import json
 import os
 import shutil

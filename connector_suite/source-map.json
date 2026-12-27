@@ -766,6 +766,7 @@
     "connectors/traefik/native_middleware/engine_uds_test.go": "connector_suite/adapters/traefik/native_middleware/engine_uds_test.go",
     "connectors/traefik/native_middleware/informational_response_test.go": "connector_suite/adapters/traefik/native_middleware/informational_response_test.go",
     "connectors/traefik/native_middleware/middleware_test.go": "connector_suite/adapters/traefik/native_middleware/middleware_test.go",
+    "connectors/traefik/native_middleware/strict_h1_test.go": "connector_suite/adapters/traefik/native_middleware/strict_h1_test.go",
     "connectors/traefik/native_middleware/technical_error_test.go": "connector_suite/adapters/traefik/native_middleware/technical_error_test.go",
     "connectors/traefik/response_observer/api_failure_test.go": "connector_suite/adapters/traefik/response_observer/api_failure_test.go",
     "connectors/traefik/response_observer/observer_test.go": "connector_suite/adapters/traefik/response_observer/observer_test.go",

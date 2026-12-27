@@ -1,8 +1,7 @@
 """Regression coverage for the bounded NGINX Functional-A evidence writer."""
 
 from __future__ import annotations
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import json
 import os

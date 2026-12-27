@@ -1,26 +1,26 @@
 Generated file - do not edit manually.
 
-<!-- coverage-summary revision=e351f235003710d3768331fa0b8b153412ad3994 cases-tree=feb08fff2154976d672cfee8419bc49e07a8413a generated=2026-07-13 status=stale -->
+<!-- coverage-summary revision=148f300c359b4de2200983257bbd879a965b1703 cases-tree=3b5ebbf569a074ad7c1de66bda0a16b2fe021f7e generated=2026-12-14 status=current -->
 
-> Freshness: **stale** – generated 2026-07-13 from Framework commit `e351f2350037`; cases changed since. Regenerate with `make generate-test-matrix`.
+> Freshness: **current** – generated 2026-12-14 from Framework commit `148f300c359b`.
 
 **Language:** English | [Deutsch](TEST-COVERAGE-SUMMARY.de.md)
 
 # ModSecurity Connector Test Coverage Summary
 
 ## Summary Status
-- Total YAML cases: **559**
+- Total YAML cases: **554**
 - Verified/pass (`runtime_verified=true`): **0**
 - Current XFAIL cases: **0**
-- Former XFAIL cases tracked: **95**
-- Pending runtime verification (`runtime_verified=false`): **414**
-- Pending runtime verification (`runtime_verified=unknown`): **145**
-- Connector-gap cases: **26**
+- Former XFAIL cases tracked: **98**
+- Pending runtime verification (`runtime_verified=false`): **405**
+- Pending runtime verification (`runtime_verified=unknown`): **149**
+- Connector-gap cases: **27**
 - Runtime-difference cases: **13**
-- Future/experimental cases: **17**
-- RESPONSE_BODY cases: **37**
+- Future/experimental cases: **18**
+- RESPONSE_BODY cases: **45**
 - Default runtime-executable YAML cases: **61**
-- Force-all runtime-executable YAML cases: **559**
+- Force-all runtime-executable YAML cases: **538**
 - Apache attempted YAML cases in default runtime snapshot: **54**
 - NGINX attempted YAML cases in default runtime snapshot: **60**
 - HAProxy attempted YAML cases in default runtime snapshot: **134**
@@ -30,16 +30,16 @@ Generated file - do not edit manually.
 - Apache force-all raw runtime PASS/FAIL/BLOCKED/NOT_EXECUTABLE: **100** / **27** / **0** / **6**
 - NGINX force-all raw runtime PASS/FAIL/BLOCKED/NOT_EXECUTABLE: **95** / **39** / **0** / **6**
 - HAProxy force-all raw runtime PASS/FAIL/BLOCKED/NOT_EXECUTABLE: **104** / **23** / **0** / **6**
-- Mapped-only import inventory entries: **0**
+- Mapped-only import inventory entries: **10**
 
 ## MRTS Source Summary
-- Total MRTS imported cases: **399**
+- Total MRTS imported cases: **383**
 - Active MRTS cases: **0**
-- Pending MRTS cases: **399**
-- Unclassified MRTS cases: **399**
+- Pending MRTS cases: **383**
+- Unclassified MRTS cases: **383**
 - Phase 4 / RESPONSE_BODY MRTS cases: **110**
 - Runtime-executable MRTS cases: **0**
-- MRTS overlay classifications: **unclassified(399)**
+- MRTS overlay classifications: **unclassified(383)**
 - Apache observed classifications: **-**
 - NGINX observed classifications: **-**
 - HAProxy observed classifications: **-**
@@ -47,7 +47,7 @@ Generated file - do not edit manually.
 | Corpus | Category | Definitions | Golden tests | Golden rules | Framework cases | Active | Pending | Unclassified | Phase 4 / RESPONSE_BODY | Runtime-executable |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | upstream-config-tests | runnable | 16 | 157 | 15 | 383 | 0 | 383 | 383 | 110 | 0 |
-| feature-demo | optional/demo | 9 | 13 | 8 | 16 | 0 | 16 | 16 | 0 | 0 |
+| feature-demo | optional/demo | 9 | 13 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
 | upstream-generated | golden-only | - | 157 | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
 | framework-curated | legacy/reference | 16 | - | - | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -56,10 +56,10 @@ Generated file - do not edit manually.
 |---|---:|---:|---:|---:|---:|---:|
 | upstream_tests | 157 | 157 | 157 | 0 | 0 | 0 |
 | upstream_rules | 15 | 15 | 15 | 0 | 0 | 0 |
-| feature_demo_tests | 13 | 13 | 0 | 0 | 13 | 13 |
-| feature_demo_rules | 8 | 8 | 7 | 1 | 0 | 0 |
+| feature_demo_tests | 0 | 13 | 0 | 0 | 0 | 0 |
+| feature_demo_rules | 0 | 8 | 0 | 0 | 0 | 0 |
 
-- Duplicate MRTS rule IDs across imported runnable/demo corpora: **13**
+- Duplicate MRTS rule IDs across imported runnable/demo corpora: **0**
 - Golden-only references under `tools/MRTS/generated/**` and `tools/MRTS/feature_demo/generated/**` are drift inputs only.
 - Feature-demo cases are report-visible as optional/demo and pending unless `MODSECURITY_MRTS_INCLUDE_FEATURE_DEMO=1` passes collision checks.
 
@@ -74,39 +74,40 @@ Generated file - do not edit manually.
 - This framework-owned file is the source of truth for root coverage reporting: `TEST-COVERAGE-SUMMARY.md` in `ModSecurity-test-Framework`.
 - Connector repositories should link to this Framework summary instead of maintaining their own root coverage summary.
 - Shared YAML cases, runners, normalizers, generators, and detailed testing documentation are owned by `ModSecurity-test-Framework`.
-- The connector repository owns connector source, harnesses, adapter metadata, `config/testing/import-status.json`, and connector-specific generated evidence under `reports/testing/`.
+- The Framework owns harnesses, adapter metadata, and `connector_suite/config/testing/import-status.json`; the connector repository owns connector source and connector-specific generated evidence under `reports/testing/`.
 - `FRAMEWORK_ROOT` and `CONNECTOR_ROOT` are explicit integration paths; there is no absolute workspace fallback.
 
 ## Case Inventory
-- Common YAML cases: **548**
+- Common YAML cases: **535**
 - Apache-specific YAML cases: **2**
-- NGINX-specific YAML cases: **9**
+- NGINX-specific YAML cases: **17**
 - Current XFAIL cases: **0**
-- Former XFAIL cases tracked: **95**
-- Mapped-only import inventory entries: **0** (not counted as runnable YAML cases)
+- Former XFAIL cases tracked: **98**
+- Mapped-only import inventory entries: **10** (not counted as runnable YAML cases)
 - Runtime-blocked import inventory entries: **0** (environment/harness blockers, not PASS promotions)
-- Pending/future compatibility cases: **17** future/experimental; **559** not runtime-verified
+- Pending/future compatibility cases: **18** future/experimental; **554** not runtime-verified
 
 ## Status Classes
 | Status | Count |
 |---|---:|
 | active | 8 |
 | connector-gap | 15 |
-| imported | 133 |
-| pending | 403 |
+| future | 1 |
+| imported | 136 |
+| pending | 394 |
 
 ## Scope
 | Scope | Count |
 |---|---:|
-| common | 548 |
+| common | 535 |
 | apache | 2 |
-| nginx | 9 |
+| nginx | 17 |
 | unknown | 0 |
 
 ## Coverage By Variable / Collection
 | Variable / Collection | Count |
 |---|---:|
-| `ARGS` | 121 |
+| `ARGS` | 108 |
 | `ARGS_NAMES` | 62 |
 | `REQUEST_HEADERS` | 7 |
 | `REQUEST_HEADERS_NAMES` | 5 |
@@ -116,25 +117,25 @@ Generated file - do not edit manually.
 | `REQUEST_BODY` | 10 |
 | `FILES` | 2 |
 | `FILES_NAMES` | 2 |
-| `XML` | 8 |
+| `XML` | 7 |
 | `RESPONSE_HEADERS` | 11 |
-| `RESPONSE_BODY` | 28 |
+| `RESPONSE_BODY` | 36 |
 | `AUDIT_LOG` | 0 |
 
 ## Coverage By Phase
 | Phase | Count |
 |---|---:|
 | Phase 1 | 107 |
-| Phase 2 | 193 |
+| Phase 2 | 179 |
 | Phase 3 | 114 |
-| Phase 4 | 126 |
+| Phase 4 | 134 |
 
 ## Coverage By Topic
 | Topic | Count |
 |---|---:|
-| Operators | 523 |
-| Transformations | 34 |
-| Multipart / FILES | 11 |
+| Operators | 518 |
+| Transformations | 36 |
+| Multipart / FILES | 14 |
 | JSON | 9 |
 | XML | 8 |
 | Unicode / Encoding | 17 |
@@ -147,9 +148,10 @@ Generated file - do not edit manually.
 ## Runtime Matrix Status
 | Status | Apache | NGINX | HAProxy |
 |---|---:|---:|---:|
-| PASS | 54 | 60 | 105 |
+| PASS | 53 | 56 | 103 |
 | FAIL | 0 | 0 | 23 |
-| NOT_EXECUTABLE | 505 | 499 | 431 |
+| NOT_EXECUTABLE | 501 | 498 | 428 |
+| MAPPED_ONLY | 10 | 10 | 10 |
 
 - Apache attempted YAML cases from default summary: **54**
 - NGINX attempted YAML cases from default summary: **60**
@@ -157,10 +159,10 @@ Generated file - do not edit manually.
 - Apache NOT EXECUTED YAML rows: **0**
 - NGINX NOT EXECUTED YAML rows: **0**
 - HAProxy NOT EXECUTED YAML rows: **0**
-- Apache NOT_EXECUTABLE YAML rows: **505**
-- NGINX NOT_EXECUTABLE YAML rows: **499**
-- HAProxy NOT_EXECUTABLE YAML rows: **431**
-- Mapped-only import inventory entries: **0**
+- Apache NOT_EXECUTABLE YAML rows: **501**
+- NGINX NOT_EXECUTABLE YAML rows: **498**
+- HAProxy NOT_EXECUTABLE YAML rows: **428**
+- Mapped-only import inventory entries: **10**
 - Runtime matrix detail: `docs/testing/generated/runtime/runtime-matrix.generated.md`
 - Apache per-case results: `docs/testing/generated/runtime/apache-runtime-results.generated.md`
 - NGINX per-case results: `docs/testing/generated/runtime/nginx-runtime-results.generated.md`

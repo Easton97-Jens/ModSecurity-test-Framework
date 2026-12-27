@@ -17,7 +17,6 @@ import re
 import tempfile
 from copy import deepcopy
 from pathlib import Path
-import sys
 from typing import Any, Mapping, Sequence
 
 

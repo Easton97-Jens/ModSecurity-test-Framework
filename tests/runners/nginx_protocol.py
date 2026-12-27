@@ -16,6 +16,7 @@ MODE = "native-nginx-http-module"
 LIMIT = 262144
 RECEIPT_FILE = "receipt.json"
 ROLES_FILE = "roles.json"
+ALLOW_REQUEST_PATH = "/no-crs/protocol/allow"
 CASES = {
     "transport_http2_if_supported": ("h2", 4, 200, None),
     **{name: ("h2", 1, 403, 1100001) for name in (
@@ -152,19 +153,21 @@ def verified_bundle_bytes(root, case_id, run_id, identities):
     return receipt, raws, raw_receipt
 
 
-def access_transactions(raws, observed, protocol, status, run_id):
-    """Bind independent allow/contract access rows to distinct run transactions."""
+def access_transactions(raws, observed, protocol, status, run_id, case_id):
+    """Bind both access rows to transactions unique to this run and case."""
+    transaction_pattern = re.compile(re.escape(f"{run_id}-{case_id}-") + r"[0-9]+-[0-9]+")
     accesses = [json.loads(line) for line in raws["access.jsonl"].splitlines() if line.strip()]
     require(len(accesses) == 2, "exact allow plus contract request access records required")
     transactions = []
     for index, (access, expected) in enumerate(zip(accesses, (200, status), strict=True)):
-        expected_path = "/no-crs/protocol/allow" if index == 0 else observed.get("request_path")
+        expected_path = ALLOW_REQUEST_PATH if index == 0 else observed.get("request_path")
         require(access.get("uri") == expected_path and access.get("status") == expected
                 and access.get("protocol") == {"h2": "HTTP/2.0", "h3": "HTTP/3.0"}[protocol]
                 and access.get("alpn") == protocol, "native access/client protocol or request binding mismatch")
-        require(isinstance(access.get("transaction_id"), str)
-                and access["transaction_id"].startswith(run_id + "-"), "native transaction/run binding missing")
-        transactions.append(access["transaction_id"])
+        transaction = access.get("transaction_id")
+        require(isinstance(transaction, str) and transaction_pattern.fullmatch(transaction),
+                "native transaction/run/case binding missing")
+        transactions.append(transaction)
     require(len(set(transactions)) == 2, "allow and contract request transaction collision")
     return transactions
 
@@ -205,10 +208,43 @@ def intervention_matches(row, phase, request_path):
     return False
 
 
+def h2_allow_lifecycle(native, transactions, request_path, run_id, case_id):
+    """Bind both TLS-H2 requests to originals with an action and regular cleanup."""
+    require(all(row.get("transport_case_id") == case_id and row.get("run_id") == run_id
+                and row.get("connector") == "nginx" and row.get("integration_mode") == MODE
+                and row.get("transaction_id") in transactions for row in native),
+            "native H2 lifecycle contains a foreign event")
+    target = None
+    for transaction, path in zip(transactions, (ALLOW_REQUEST_PATH, request_path), strict=True):
+        rows = [row for row in native if row["transaction_id"] == transaction]
+        headers = original_allow(rows, transaction, path, run_id, case_id)
+        completions = [row for row in rows if row.get("event") == "phase4_completion"]
+        cleanups = [row for row in rows if row.get("event") == "transaction_cleanup"]
+        require(len(headers) == len(completions) == len(cleanups) == 1,
+                "native H2 lifecycle requires one headers event, response completion and cleanup per transaction")
+        completion, cleanup = completions[0], cleanups[0]
+        require(rows.index(headers[0]) < rows.index(completion) < rows.index(cleanup) == len(rows) - 1,
+                "native H2 lifecycle events are out of order or cleanup is not terminal")
+        require(completion.get("phase") == "response_body" and completion.get("uri") == path
+                and completion.get("actual_action") == "allow" and completion.get("requested_action") == "allow"
+                and completion.get("status") == "ok" and completion.get("eos_seen") is True
+                and completion.get("response_committed") is True,
+                "native H2 response completion does not prove the actual allow action")
+        require(cleanup.get("phase") == "logging" and cleanup.get("cleanup_reason") == "normal"
+                and cleanup.get("status") == "ok" and cleanup.get("actual_action") == "allow",
+                "native H2 transaction did not complete with regular allow cleanup")
+        require(all(row.get("actual_action") in (None, "", "allow", "pass") for row in rows),
+                "native H2 lifecycle contains a contradictory action")
+        target = completion
+    return [target]
+
+
 def native_semantic_witness(native, transactions, observed, case_id, run_id):
     """Use original same-transaction events without synthesizing native fields."""
+    if case_id == "transport_http2_if_supported":
+        return h2_allow_lifecycle(native, transactions, observed.get("request_path"), run_id, case_id)
     _, phase, _, rule = CASES[case_id]
-    require(original_allow(native, transactions[0], "/no-crs/protocol/allow", run_id, case_id),
+    require(original_allow(native, transactions[0], ALLOW_REQUEST_PATH, run_id, case_id),
             "actual allow request lacks original native P1 completion")
     transaction_events = [row for row in native if row.get("transaction_id") == transactions[1]
                 and row.get("connector") == "nginx" and row.get("integration_mode") == MODE
@@ -249,7 +285,7 @@ def validate_bundle(root, *, case_id, run_id, identities=None):
     facts = client_facts(client, protocol)
     require(client.get("http_code") == status and observed.get("actual_status") == status,
             "actual protocol wire status differs from contract")
-    transactions = access_transactions(raws, observed, protocol, status, run_id)
+    transactions = access_transactions(raws, observed, protocol, status, run_id, case_id)
     # Both real native access records have independently established ALPN.
     # This is a server TLS observation, never a substituted client trace fact.
     facts.update(alpn=protocol, alpn_source="nginx_access_ssl_alpn_protocol")

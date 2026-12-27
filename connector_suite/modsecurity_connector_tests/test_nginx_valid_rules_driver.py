@@ -1,5 +1,5 @@
 """Driver unit controls are not substitutes for actual native runtime evidence."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import importlib.util
 import json
@@ -152,6 +152,25 @@ class ValidRulesDriverTest(unittest.TestCase):
             regular.write_bytes(b"a" * (self.driver.BASE.CAPTURE_LIMIT + 1))
             with self.assertRaises(ValueError):
                 self.driver.bounded_capture(regular)
+
+    def test_bounded_capture_accepts_parallel_bound_with_default_and_maximum_enforced(self):
+        with tempfile.TemporaryDirectory(prefix="valid-rules-parallel-capture-") as temporary:
+            regular = Path(temporary) / "events.jsonl"
+            data = b"x" * (128 * 1024)
+            regular.write_bytes(data)
+            with self.assertRaises(ValueError):
+                self.driver.bounded_capture(regular)
+            self.assertEqual(self.driver.bounded_capture(regular, limit=128 * 1024), data)
+            regular.write_bytes(data + b"x")
+            with self.assertRaises(ValueError):
+                self.driver.bounded_capture(regular, limit=128 * 1024)
+
+    def test_bounded_capture_rejects_invalid_limit_before_opening(self):
+        with mock.patch.object(self.driver.os, "open") as opened:
+            for limit in (0, -1, True, 128 * 1024 + 1, "131072", None):
+                with self.subTest(limit=limit), self.assertRaises(ValueError):
+                    self.driver.bounded_capture(Path("/unused"), limit=limit)
+            opened.assert_not_called()
 
     def test_cleanup_checks_actual_processes_and_listener(self):
         process = mock.Mock()

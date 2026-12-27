@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Test the Parent-owned Apache Phase-4 synchronized-upstream wrapper."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 import argparse
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess

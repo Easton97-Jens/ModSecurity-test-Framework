@@ -1,11 +1,10 @@
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 import argparse
 import contextlib
 from functools import partial
 import io
-import importlib.util
 import os
 from pathlib import Path
 import stat
@@ -436,7 +435,7 @@ class RuntimePathSecurityTest(unittest.TestCase):
             "ci/runtime/lifecycle/run-full-mrts-runtime-matrix.sh",
             "ci/runtime/lifecycle/run-mrts-native-full.sh",
         ):
-            script = (ROOT / relative_path).read_text(encoding="utf-8")
+            script = source_path(relative_path).read_text(encoding="utf-8")
             with self.subTest(relative_path=relative_path):
                 self.assertIn("prepare-verified-runtime-paths.py", script)
                 self.assertLess(

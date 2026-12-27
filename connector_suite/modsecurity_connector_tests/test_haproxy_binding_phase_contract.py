@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Source contract tests for the HAProxy libmodsecurity phase binding."""
-from pathlib import Path
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 
 import re
 import unittest

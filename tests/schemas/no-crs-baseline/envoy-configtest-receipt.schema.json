@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envoy native unsafe event path configuration receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "connector",
+    "integration_mode",
+    "case_id",
+    "run_id",
+    "origin",
+    "listen_port",
+    "parent_sha",
+    "framework_sha",
+    "mrts_sha",
+    "envoy_sha256",
+    "service_sha256",
+    "options_sha256",
+    "runtime_sha256",
+    "rules_sha256",
+    "control_sha256",
+    "rejection_sha256",
+    "process_sha256",
+    "envoy_version_sha256",
+    "fixture_leaf",
+    "fixture_state"
+  ],
+  "properties": {
+    "connector": {
+      "const": "envoy"
+    },
+    "integration_mode": {
+      "const": "ext_proc"
+    },
+    "case_id": {
+      "const": "unsafe_event_path"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,256}$"
+    },
+    "origin": {
+      "type": "string",
+      "pattern": "^/.+$",
+      "maxLength": 4096
+    },
+    "listen_port": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 65535
+    },
+    "parent_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "framework_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "mrts_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "envoy_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "service_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "options_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "runtime_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rules_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "control_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rejection_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "process_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "envoy_version_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "fixture_leaf": {
+      "const": "unsafe-event-directory"
+    },
+    "fixture_state": {
+      "const": "directory"
+    }
+  }
+}

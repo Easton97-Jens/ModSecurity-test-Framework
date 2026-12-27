@@ -7,8 +7,12 @@ import re
 
 REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 ACTION_PATH = ".github/actions/sonar-private"
-COMMIT = "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
+COMMIT = "4113b27fe30121cd7adf7c14d560cddb5e5ed3b1"
 REFERENCE = f"{REPOSITORY}/{ACTION_PATH}@{COMMIT}"
+# Transition: the Parent keeps calling the previous reviewed revision until its
+# own pin moves. Both revisions carry the same frozen action.yml and main.cjs.
+PREVIOUS_COMMIT = "4967d2afb771c2d61b1f505a6ae153b169cbcf23"
+PARENT_REFERENCES = (REFERENCE, f"{REPOSITORY}/{ACTION_PATH}@{PREVIOUS_COMMIT}")
 METADATA_SHA256 = "2f8f446c1ec1fe765060fdadb54c854f29f474f4eb0091e2001e43d6e6474229"
 MAIN_SHA256 = "bb91a504ad285daf1f17aabdc74e4f290006ba9be419cf64742bd1d984391129"
 UPSTREAM = "SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65"
@@ -24,10 +28,13 @@ def canonical_role(values: dict[str, str]) -> str:
     return REFERENCE
 
 
-def scanner_step(owner: str, upstream: str = UPSTREAM, *, wrapped: bool = True) -> dict:
+def scanner_step(owner: str, upstream: str = UPSTREAM, *, wrapped: bool = True,
+                 reference: str = REFERENCE) -> dict:
     """Return complete approved mappings, without permissive overlays."""
     if re.fullmatch(r"SonarSource/sonarqube-scan-action@[a-f0-9]{40}", upstream) is None:
         raise ValueError("private Sonar upstream must be an exact official action")
+    if reference not in (PARENT_REFERENCES if owner == "parent" else (REFERENCE,)):
+        raise ValueError("private Sonar role must call a reviewed immutable revision")
     if owner == "framework":
         result = {"name": "Analyze maintained languages and wait for the Quality Gate",
                   "env": {"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}",
@@ -49,7 +56,7 @@ def scanner_step(owner: str, upstream: str = UPSTREAM, *, wrapped: bool = True) 
         mode = "parent-cpp${{ matrix.cpp }}"
     else:
         raise ValueError("unknown private Sonar owner")
-    result["uses"] = REFERENCE if wrapped else upstream
+    result["uses"] = reference if wrapped else upstream
     result["with"] = {"scannerVersion": SCANNER_VERSION, "args": args}
     if wrapped:
         result["with"].update({"owner-mode": mode, "upstream-action": upstream})
@@ -57,7 +64,9 @@ def scanner_step(owner: str, upstream: str = UPSTREAM, *, wrapped: bool = True) 
 
 
 def scanner_allowed(step: dict, owner: str, upstream: str = UPSTREAM) -> bool:
-    return any(step == scanner_step(owner, upstream, wrapped=wrapped) for wrapped in (False, True))
+    references = PARENT_REFERENCES if owner == "parent" else (REFERENCE,)
+    return any(step == scanner_step(owner, upstream, wrapped=wrapped, reference=reference)
+               for wrapped in (False, True) for reference in references)
 
 
 def validate_frozen_metadata(root: Path, relative: str, read_source) -> None:

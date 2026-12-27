@@ -10,7 +10,6 @@ from modsecurity_test_framework.connector_context import test_root, load_source
 import argparse
 import gzip
 import hashlib
-import importlib.util
 import io
 import json
 from pathlib import Path

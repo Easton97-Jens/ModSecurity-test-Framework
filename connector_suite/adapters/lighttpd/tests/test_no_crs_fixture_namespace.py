@@ -680,6 +680,8 @@ class NamespaceContractTest(unittest.TestCase):
             {}, emit_probe_phase_markers=True
         )
         self.assertNotIn("LIGHTTPD_NAMESPACE_PROBE_PHASES", ordinary_environment)
+        self.assertEqual(ordinary_environment["PYTHONSAFEPATH"], "1")
+        self.assertEqual(HELPER._child_environment({"PYTHONSAFEPATH": "0"})["PYTHONSAFEPATH"], "1")
         self.assertEqual(diagnostic_environment["LIGHTTPD_NAMESPACE_PROBE_PHASES"], "1")
         self.assertIn("probe phase final-state-verified", HELPER.FINAL_NAMESPACE_STATE_VERIFIER)
         self.assertIn("LIGHTTPD_NAMESPACE_PROBE_PHASES", HELPER.PRIVATE_TMPFS_SETUP)
@@ -754,7 +756,7 @@ class NamespaceContractTest(unittest.TestCase):
         self.assertIn("LIGHTTPD_NO_CRS_FIXTURE_ROOT_IDENTITY", source)
         self.assertNotIn('"--tmpfs"', source)
         self.assertIn("host-root caller", source)
-        self.assertIn('PRIVATE_TMPFS_MOUNT = _ROOT / "tmp"', source)
+        self.assertEqual(HELPER.PRIVATE_TMPFS_MOUNT, Path("/tmp"))
         self.assertNotIn("os.rmdir(", source)
         self.assertNotIn("os.unlink(", source)
         self.assertNotIn("AT_EMPTY_PATH", source)

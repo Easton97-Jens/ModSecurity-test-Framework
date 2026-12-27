@@ -23,6 +23,12 @@ NO_CRS_AMENDED = (
 MATRIX_AMENDED = (
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml"
 )
+LIGHTTPD_NAMESPACE_AMENDED = (
+    ".github/workflows/connector-trusted-lighttpd-namespace.yml"
+)
+AGGREGATE_AMENDED = (
+    ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml"
+)
 
 
 class ConnectorActionPinsTests(unittest.TestCase):
@@ -162,6 +168,10 @@ class ConnectorActionPinsTests(unittest.TestCase):
 
     def test_current_amendments_retain_exact_immutable_migration_anchors(self):
         reviewed = {
+            LIGHTTPD_NAMESPACE_AMENDED: (
+                "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
+                "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
+            ),
             MATRIX_AMENDED: (
                 "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
                 "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",
@@ -172,7 +182,11 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ),
             NO_CRS_AMENDED: (
                 "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-                "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
+                "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
+            ),
+            AGGREGATE_AMENDED: (
+                "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
+                "bb7f4fb8d69b8456b08e73a2d51c0ab83c72fbc5a25dfa978dc4e82e38d924d4",
             ),
         }
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]

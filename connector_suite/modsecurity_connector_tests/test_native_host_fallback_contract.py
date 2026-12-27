@@ -6,11 +6,11 @@ endpoint or localhost must never silently replace a missing request Host.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import read_runtime_source
+from modsecurity_test_framework.connector_context import connector_root, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import definition_span, read_runtime_source
 
 import unittest
-from pathlib import Path
 
 
 ROOT = connector_root()
@@ -24,9 +24,7 @@ HAPROXY_BINDING = (
     source_path('connectors/haproxy/src/haproxy_modsecurity_binding.c', root=ROOT)
 ).read_text(encoding="utf-8")
 HAPROXY_SPOP = read_runtime_source(ROOT)
-COMMON_RUNTIME = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(
-    encoding="utf-8"
-)
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 MAPPER_CONTRACT = (source_path('common/src/request_mapper_contract.c', root=ROOT)).read_text(
     encoding="utf-8"
 )
@@ -138,10 +136,10 @@ class NativeHostFallbackContractTests(unittest.TestCase):
             "static int process_request_connection(",
             "static int process_request_headers(",
         )
-        spop_builder = source_between(
+        spop_builder = definition_span(
             HAPROXY_SPOP,
-            "static void build_modsecurity_request_from_notify(",
-            "static void finish_or_store_request_transaction(",
+            "void build_modsecurity_request_from_notify(",
+            "void finish_or_store_request_transaction(",
         )
 
         self.assertIn(

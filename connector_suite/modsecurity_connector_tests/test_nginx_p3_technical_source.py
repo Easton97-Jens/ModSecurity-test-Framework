@@ -4,7 +4,7 @@ Only NGINX host/header plumbing, native APIs and CLOCK_MONOTONIC are controlled.
 ROOT defaults to this checkout; a test loader may override it for integration.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import os

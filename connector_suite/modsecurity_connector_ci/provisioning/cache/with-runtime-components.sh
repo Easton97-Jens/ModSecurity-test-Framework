@@ -107,4 +107,35 @@ RUNTIME_COMPONENT_TARGET=$requested_component_target
 export CACHE_ROOT VERIFIED_COMPONENT_CACHE CONNECTOR_COMPONENT_CACHE
 export RUNTIME_COMPONENT_ENV_SNAPSHOT RUNTIME_COMPONENT_TARGET
 
+# Matrix jobs consume the fresh batch checkout after each snapshot reload.
+# Limit the handoff to the exact batch owned by this CRS/MRTS selection.
+if [ -n "${FULL_MATRIX_CRS_SOURCE_ROOT:-}" ]; then
+    case "${MODSECURITY_TEST_VARIANT:-}/${MODSECURITY_MRTS_VARIANT:-}" in
+        with-crs/no-mrts|with-crs/with-mrts) ;;
+        *) echo "BLOCKED: matrix CRS source requires a CRS matrix selection" >&2; exit 77 ;;
+    esac
+    : "${MATRIX_ROOT:?MATRIX_ROOT is required for a matrix CRS source}"
+    expected_matrix_source="$MATRIX_ROOT/with-crs/$MODSECURITY_MRTS_VARIANT/_batch/crs-fresh-source"
+    if [ "$FULL_MATRIX_CRS_SOURCE_ROOT" != "$expected_matrix_source" ]; then
+        echo "BLOCKED: matrix CRS source differs from its selected batch" >&2
+        exit 77
+    fi
+    assert_runtime_path_under_root "$FULL_MATRIX_CRS_SOURCE_ROOT" "$MATRIX_ROOT" "matrix CRS source" || exit 77
+    assert_safe_runtime_path "$FULL_MATRIX_CRS_SOURCE_ROOT" "matrix CRS source" || exit 77
+    if [ "$(ci_canonical_path "$FULL_MATRIX_CRS_SOURCE_ROOT")" != "$FULL_MATRIX_CRS_SOURCE_ROOT" ]; then
+        echo "BLOCKED: matrix CRS source must not resolve through a symlink" >&2
+        exit 77
+    fi
+    case "$FULL_MATRIX_CRS_SOURCE_ROOT" in
+        "$CONNECTOR_COMPONENT_CACHE"|"$CONNECTOR_COMPONENT_CACHE"/*)
+            echo "BLOCKED: matrix CRS source must remain outside the component cache" >&2
+            exit 77
+            ;;
+        *) : ;;
+    esac
+    SOURCE_ROOT=$FULL_MATRIX_CRS_SOURCE_ROOT
+    CRS_SOURCE_DIR="$SOURCE_ROOT/coreruleset"
+    export SOURCE_ROOT CRS_SOURCE_DIR
+fi
+
 exec "$@"

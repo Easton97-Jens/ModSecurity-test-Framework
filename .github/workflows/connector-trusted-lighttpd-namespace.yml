@@ -290,6 +290,8 @@ jobs:
           run_git -C "$SOURCE_ROOT" checkout --quiet --detach "$TARGET_SHA" || fail_runtime git_checkout
           materialized_sha="$(capture_git -C "$SOURCE_ROOT" rev-parse HEAD 2>/dev/null)" || fail_runtime git_head
           test "$materialized_sha" = "$TARGET_SHA" || fail_runtime git_head
+          candidate_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -type l -print -quit)" || fail_runtime source_walk
+          test -z "$candidate_symlink" || fail_runtime source_symlink
           # The candidate revision is data. Test implementations come only from
           # the Framework gitlink of the protected workflow's Parent base.
           run_git -C "$SOURCE_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules "$TRUSTED_ORIGIN" "$TRUSTED_BASE_SHA" || fail_runtime trusted_base_fetch
@@ -321,14 +323,14 @@ jobs:
           test ! -L "$SOURCE_ROOT/.git" || fail_runtime git_state_symlink
           /usr/bin/rm -rf --one-file-system -- "$SOURCE_ROOT/.git" || fail_runtime git_state_removal
           test ! -e "$SOURCE_ROOT/.git" || fail_runtime git_state_removal
-          source_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -type l -print -quit)" || fail_runtime source_walk
+          source_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -path "$FRAMEWORK_TEST_ROOT" -prune -o -type l -print -quit)" || fail_runtime source_walk
           test -z "$source_symlink" || fail_runtime source_symlink
-          cd "$SOURCE_ROOT" || fail_runtime source_workdir
+          cd "$FRAMEWORK_TEST_ROOT" || fail_runtime framework_source_workdir
           set +e
           TEST_ROOT="$FRAMEWORK_TEST_ROOT" \
             PYTHONPATH="$FRAMEWORK_TEST_ROOT:$FRAMEWORK_TEST_ROOT/connector_suite" \
-            PYTHONDONTWRITEBYTECODE=1 ON_DEMAND_TESTS=1 \
-            /usr/bin/python3 -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace
+            PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 ON_DEMAND_TESTS=1 \
+            /usr/bin/python3 -P -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace
           test_status=$?
           set -e
           temporary_entry="$(/usr/bin/find -P "$TEMP_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" || fail_runtime temporary_root_walk

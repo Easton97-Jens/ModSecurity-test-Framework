@@ -1,11 +1,9 @@
 """Regression tests for the static Framework-to-Parent pin synchronizer."""
 
 from __future__ import annotations
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import hashlib
-import copy
 import json
 import os
 from pathlib import Path
@@ -107,6 +105,99 @@ def future_series_common() -> str:
     return common
 
 
+class RustSynchronizerRegistryTests(unittest.TestCase):
+    """The Rust migration retains data targets without restoring retired C writers."""
+
+    DATA_PATHS = (
+        "connectors/envoy/config/envoy-ext-proc-versions.env",
+        "connectors/lighttpd/lighttpd-version.contract",
+        "connectors/lighttpd/SOURCE_MAP.json",
+        "connectors/haproxy/htx-overlay/version-contract.json",
+    )
+    IDENTITY_PATHS = ("ci/tooling/project-versions.lock.json", ".github/workflows/lint.yml")
+    SDK_SOURCE_PATHS = ("modsecurity-rs/src/lib.rs", "modsecurity-rs/build.rs")
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"])
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name) / "repo"
+        for name in (*self.DATA_PATHS, *self.IDENTITY_PATHS, *self.SDK_SOURCE_PATHS):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / name).read_bytes())
+        set_framework_sha_fixture(self.root, TEST_PARENT_FRAMEWORK_SHA)
+        self.common = Path(self.temporary.name) / "common.sh"
+        self.common.write_text(CURRENT_CANDIDATE_COMMON)
+
+    def snapshot(self):
+        return {str(p.relative_to(self.root)): p.read_bytes()
+                for p in self.root.rglob("*") if p.is_file()}
+
+    def test_exact_rust_registry_has_no_retired_compiler_or_c_workflows(self):
+        self.assertEqual(tuple(s.relative_path for s in SYNC.TARGET_REGISTRY), self.DATA_PATHS)
+        self.assertEqual(tuple((s.relative_path, s.syntax, s.reference_count, s.input_count, s.gate_count)
+                               for s in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS), (
+            (self.IDENTITY_PATHS[0], "project-versions-lock", 0, 0, 0),
+            (self.IDENTITY_PATHS[1], "framework-workflow", 1, 1, 1),
+        ))
+        for path in (*self.DATA_PATHS, *self.IDENTITY_PATHS):
+            self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_real_rust_files_render_atomically_preserving_go_python_and_sdk(self):
+        before = self.snapshot()
+        selected = SYNC.synchronize(self.root, self.common, False, NEW_FRAMEWORK_SHA)
+        self.assertEqual(self.snapshot(), before)
+        self.assertTrue(set(selected) <= set(self.DATA_PATHS + self.IDENTITY_PATHS))
+        self.assertEqual(SYNC.synchronize(self.root, self.common, True, NEW_FRAMEWORK_SHA), selected)
+        payload = json.loads((self.root / self.IDENTITY_PATHS[0]).read_bytes())
+        self.assertEqual(payload["framework_sha"], NEW_FRAMEWORK_SHA)
+        self.assertEqual(payload["python_version"], "3.15.3")
+        self.assertEqual(payload["go_version"], "1.27.5")
+        for path in self.SDK_SOURCE_PATHS:
+            self.assertEqual((self.root / path).read_bytes(), before[path])
+        self.assertEqual(SYNC.synchronize(self.root, self.common, False, NEW_FRAMEWORK_SHA), [])
+
+    def test_missing_registered_rust_target_fails_before_any_write(self):
+        for name in (*self.DATA_PATHS, *self.IDENTITY_PATHS):
+            path = self.root / name
+            original = path.read_bytes()
+            path.unlink()
+            before = self.snapshot()
+            with self.subTest(path=name), self.assertRaises((SYNC.SyncError, OSError)):
+                SYNC.synchronize(self.root, self.common, True, NEW_FRAMEWORK_SHA)
+            self.assertEqual(self.snapshot(), before)
+            path.write_bytes(original)
+
+    def test_stale_symbolic_extra_and_missing_rust_pin_are_rejected_atomically(self):
+        path = self.root / self.IDENTITY_PATHS[1]
+        original = path.read_text()
+        patterns = ("@" + TEST_PARENT_FRAMEWORK_SHA,
+                    "framework-revision: " + TEST_PARENT_FRAMEWORK_SHA,
+                    "expected_framework=" + TEST_PARENT_FRAMEWORK_SHA)
+        for token in patterns:
+            line = next(line for line in original.splitlines() if token in line)
+            for mutant in (original.replace(token, token.replace(TEST_PARENT_FRAMEWORK_SHA, "main"), 1),
+                           original.replace(token, token.replace(TEST_PARENT_FRAMEWORK_SHA, "c" * 40), 1),
+                           original + line + "\n", original.replace(line + "\n", "", 1)):
+                path.write_text(mutant)
+                before = self.snapshot()
+                with self.subTest(token=token), self.assertRaises(SYNC.SyncError):
+                    SYNC.synchronize(self.root, self.common, True, NEW_FRAMEWORK_SHA)
+                self.assertEqual(self.snapshot(), before)
+        path.write_text(original)
+
+    def test_modsecurity_source_data_cannot_restore_retired_writer_or_change_sdk(self):
+        SYNC.synchronize(self.root, self.common, True)
+        before = self.snapshot()
+        self.common.write_text(replace_rhs(CURRENT_CANDIDATE_COMMON,
+                                          "MODSECURITY_V3_RELEASE_TAG", '\"v3.0.18\"'))
+        self.assertEqual(SYNC.synchronize(self.root, self.common, True), [])
+        self.assertEqual(self.snapshot(), before)
+        for path in self.SDK_SOURCE_PATHS:
+            self.assertEqual((self.root / path).read_bytes(), before[path])
+        self.assertFalse((self.root / "scripts/generate_compiler_guides.py").exists())
+
+
 class SyncFrameworkVersionsTests(unittest.TestCase):
     def setUp(self) -> None:
         runner_temp = os.environ.get("RUNNER_TEMP")
@@ -166,7 +257,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
         fixture.write_text("import unittest\nclass Control(unittest.TestCase):\n"
                            "    def test_core(self): pass\n    def test_offline(self): pass\n")
         paths = ("tests/companion_fixture.py",
-                 "tests/test_compiler_guides.py", "tests/test_prepare_runtime_components.py")
+                 "connectors/nginx/SOURCE_MAP.json", "tests/test_prepare_runtime_components.py")
         sources = [{"path": name, "sha256": hashlib.sha256((self.root / name).read_bytes()).hexdigest()}
                    for name in paths]
         def execution(identifier, method):
@@ -185,13 +276,16 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
-        self.git("add", "--all")
+        # Commit only the actual reconstruction inputs and admitted source
+        # bindings. Unrelated copied product files are not fixture authority;
+        # the ordinary Git secret hook still runs on every staged input.
+        self.git("add", "--", *sorted(SYNC._primary_paths(NEW_FRAMEWORK_SHA)), *paths)
         archive = {"inventory_sha256": hashlib.sha256((self.root / inventory_updates.INVENTORY).read_bytes()).hexdigest(),
                    "sources": [{"source": name, "source_sha256": hashlib.sha256((self.root / name).read_bytes()).hexdigest()}
                                for name in paths]}
         (self.root / inventory_updates.ARCHIVE).parent.mkdir(parents=True, exist_ok=True)
         (self.root / inventory_updates.ARCHIVE).write_text(json.dumps(archive, indent=2, sort_keys=True) + "\n")
-        self.git("add", "--all")
+        self.git("add", "--", *sorted(inventory_updates.COMPANIONS))
         self.git("commit", "-qm", "admitted trusted baseline")
         load_inventory(self.root)
         return self.git("rev-parse", "HEAD").strip()
@@ -205,8 +299,8 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
 
     def nginx_owned_bytes(self) -> dict[Path, bytes]:
         relative_paths = (
-            ".github/workflows/nginx-root-broker.yml",
-            ".github/workflows/test-full-smoke-sequential.yml",
+            "connectors/nginx/SOURCE_MAP.json",
+            "modsecurity-connectors/nginx/src/lib.rs",
             "ci/checks/evidence/check-runtime-producer-readiness.py",
             "ci/provisioning/components/prepare-runtime-components.py",
             "ci/runtime/broker/nginx_root_broker.py",
@@ -332,30 +426,19 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
         )
 
     def test_modsecurity_v3_tuple_projects_only_registered_guide_sources(self) -> None:
-        nginx_before = self.nginx_pin_lines()
-        common = replace_rhs(
-            CURRENT_CANDIDATE_COMMON,
-            "MODSECURITY_V3_RELEASE_TAG",
-            '"v3.0.17"',
-        )
-        common = replace_rhs(
-            common,
-            "MODSECURITY_V3_APPROVED_COMMIT",
-            '"1925753989ccce977cdaae417b55c9726c7cf02c"',
-        )
+        """Rust retired the guide target; validated source tuples gain no SDK authority."""
+        nginx_before = self.nginx_owned_bytes()
+        before = self.all_target_bytes()
+        runtime_before = {path: path.read_bytes() for path in self.root.rglob("*")
+                          if path.is_file() and ("sdk" in path.name.lower() or path.name == "build.rs")}
+        common = replace_rhs(CURRENT_CANDIDATE_COMMON, "MODSECURITY_V3_RELEASE_TAG", '\"v3.0.18\"')
+        common = replace_rhs(common, "MODSECURITY_V3_APPROVED_COMMIT", '\"1925753989ccce977cdaae417b55c9726c7cf02c\"')
         self.write_common(common)
-        changed = SYNC.synchronize(self.root, self.common, True)
-        self.assertIn("scripts/generate_compiler_guides.py", changed)
-        self.assertNotIn("tests/test_compiler_guides.py", changed)
-        self.assertIn('MODSECURITY_REF=\\"v3.0.16\\"', (self.root / "tests/test_compiler_guides.py").read_text())
-        for relative in ("scripts/generate_compiler_guides.py",):
-            rendered = (self.root / relative).read_text(encoding="utf-8")
-            self.assertIn('MODSECURITY_REF=\\"v3.0.17\\"', rendered)
-            self.assertIn(
-                'MODSECURITY_COMMIT=\\"1925753989ccce977cdaae417b55c9726c7cf02c\\"',
-                rendered,
-            )
-        self.assertEqual(nginx_before, self.nginx_pin_lines())
+        self.assertEqual(SYNC.synchronize(self.root, self.common, True), [])
+        self.assertEqual(before, self.all_target_bytes())
+        self.assertEqual(nginx_before, self.nginx_owned_bytes())
+        self.assertEqual(runtime_before, {path: path.read_bytes() for path in runtime_before})
+        self.assertFalse((self.root / "scripts/generate_compiler_guides.py").exists())
 
     def test_resolution_budget_rejects_fanout_before_semantic_validation(self) -> None:
         reference = "$LIGHTTPD_SERIES_BASE_URL"
@@ -1133,7 +1216,7 @@ class SyncFrameworkVersionsTests(unittest.TestCase):
         good = self.publication_bytes()
         inventory_path = self.root / inventory_updates.INVENTORY
         archive_path = self.root / inventory_updates.ARCHIVE
-        primary = self.root / "scripts/generate_compiler_guides.py"
+        primary = self.root / "connectors/envoy/config/envoy-ext-proc-versions.env"
         for mutation in ("primary-bytes", "selector", "source-path", "missing-companions", "mode"):
             with self.subTest(mutation=mutation):
                 for path, data in good.items():

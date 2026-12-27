@@ -50,14 +50,20 @@
 
 static char test_private_root[TEST_PATH_SIZE];
 
+static void test_require_path_size(int written, size_t capacity)
+{
+    TEST_REQUIRE(written > 0 && (size_t)written < capacity);
+}
+
 static const char *test_private_directory(void)
 {
     struct stat directory_stat;
 
     if (test_private_root[0] == '\0') {
-        TEST_REQUIRE(snprintf(test_private_root, sizeof(test_private_root),
-            "%s/msconnector-response-transport-XXXXXX",
-            MSCONNECTOR_TEST_TEMPORARY_DIRECTORY) > 0);
+        /* Leave room for nested Unix socket paths below the external root. */
+        test_require_path_size(snprintf(test_private_root, sizeof(test_private_root),
+            "%s/rXXXXXX", MSCONNECTOR_TEST_TEMPORARY_DIRECTORY),
+            sizeof(test_private_root));
         TEST_REQUIRE(mkdtemp(test_private_root) != NULL);
         assert(stat(test_private_root, &directory_stat) == 0);
         TEST_REQUIRE(directory_stat.st_uid == geteuid());
@@ -119,6 +125,7 @@ typedef struct mock_backend {
     const char *handle;
     int retain_terminal_opaque;
     int use_borrowed_decision;
+    int native_limit_variant;
     int accept_any_outcome;
     int pause_headers;
     atomic_int pause_cancel;
@@ -339,7 +346,7 @@ static size_t build_headers(unsigned char *payload, size_t payload_size,
     offset += 2U;
     memcpy(payload + offset, version, sizeof(version) - 1U);
     offset += sizeof(version) - 1U;
-    write_u16(payload + offset, name == NULL ? 0U : 1U);
+    write_u16(payload + offset, (uint16_t)(name == NULL ? 0U : 1U));
     offset += 2U;
     if (name != NULL) {
         write_u16(payload + offset, (unsigned short)name_size);
@@ -771,6 +778,16 @@ static int mock_backend_finish_response_body(void *opaque,
         return mock_backend_error(error, "mock backend response eos is out of order");
     }
     msconnector_decision_set_allow(decision);
+    if (backend->native_limit_variant != 0) {
+        msconnector_decision_set_response_body_limit(decision, "native limit");
+        switch (backend->native_limit_variant) {
+        case 2: decision->rule_id = "contradictory-rule"; break;
+        case 3: decision->phase = MSCONNECTOR_PHASE_RESPONSE_HEADERS; break;
+        case 4: decision->http_status = 451; break;
+        case 5: decision->redirect_url = "/contradictory-redirect"; break;
+        default: break;
+        }
+    }
     return 1;
 }
 
@@ -810,7 +827,15 @@ static int mock_backend_record_host_action(void *opaque,
     }
     TEST_REQUIRE(pthread_mutex_lock(&backend->lock) == 0);
     if (mock_backend_session_is_active(backend, session) &&
-        (backend->accept_any_outcome || (backend->use_borrowed_decision &&
+        (backend->accept_any_outcome || (backend->native_limit_variant == 1 &&
+            action->decision->kind == MSCONNECTOR_DECISION_KIND_DENY &&
+            action->decision->body_limit == 1 &&
+            action->decision->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
+            action->decision->http_status == 403 &&
+            action->actual_action == MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION &&
+            action->visible_http_status == 200 && action->connection_aborted &&
+            strcmp(action->transport_result, "connection_aborted") == 0) ||
+         (backend->use_borrowed_decision &&
             action->decision->kind == MSCONNECTOR_DECISION_KIND_DENY &&
             action->actual_action == MSCONNECTOR_DECISION_ACTION_DENY &&
             action->visible_http_status == 451 && !action->connection_aborted &&
@@ -972,12 +997,13 @@ static void setup_mock_transport(msconnector_response_companion_transport *trans
     backend->handle = setup->handle;
     vtable->context = backend;
     TEST_REQUIRE(pthread_mutex_init(&backend->lock, NULL) == 0);
-    TEST_REQUIRE(snprintf(socket_directory, TEST_PATH_SIZE, "%s/%s",
-        test_private_directory(), setup->directory_template) > 0);
+    test_require_path_size(snprintf(socket_directory, TEST_PATH_SIZE, "%s/%s",
+        test_private_directory(), setup->directory_template), TEST_PATH_SIZE);
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(socket_path, MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE,
-        "%s/s", socket_directory) > 0);
+    test_require_path_size(snprintf(socket_path,
+        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE, "%s/s", socket_directory),
+        MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE);
     msconnector_error error;
     msconnector_error_init(&error);
     assert(msconnector_response_companion_transport_init_with_backend(transport,
@@ -986,6 +1012,63 @@ static void setup_mock_transport(msconnector_response_companion_transport *trans
             setup->timeout_ms), &error));
     assert(msconnector_response_companion_transport_start(transport, &error));
 }
+
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
+static void run_native_limit_result_test(int variant)
+{
+    static const char handle[] =
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    msconnector_response_companion_backend vtable;
+    msconnector_response_companion_transport transport;
+    mock_backend backend = {0};
+    char directory[TEST_PATH_SIZE];
+    char socket_path[MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_SOCKET_SIZE];
+    msconnector_response response = {.status = 200, .http_version = "HTTP/1.1"};
+    msconnector_response_companion_client client = {0};
+    msconnector_response_companion_result result = {0};
+    msconnector_error error;
+    int finished;
+
+    backend.native_limit_variant = variant;
+    setup_mock_transport(&transport, &vtable, &backend,
+        TEST_MOCK_TRANSPORT_SETUP(handle, "mrl.XXXXXX", "native-limit", 1000U, NULL),
+        directory, socket_path);
+    msconnector_error_init(&error);
+    TEST_REQUIRE(msconnector_response_companion_client_open(&client, socket_path,
+        1000U, geteuid(), getegid(), &error));
+    TEST_REQUIRE(msconnector_response_companion_client_claim(&client, handle, &result, &error));
+    TEST_REQUIRE(msconnector_response_companion_client_response_headers(&client, &response,
+        &result, &error));
+    TEST_REQUIRE(msconnector_response_companion_client_commit(&client, 1, 0, &result, &error));
+    finished = msconnector_response_companion_client_body_eos(&client, &result, &error);
+    if (variant >= 2) {
+        TEST_REQUIRE(!finished && client.closed && result.body_limit == 0);
+    } else {
+        TEST_REQUIRE(finished && result.body_limit == (variant == 1));
+        if (variant == 1) {
+            TEST_REQUIRE(result.decision == MSCONNECTOR_DECISION_KIND_DENY && result.status == 403);
+            TEST_REQUIRE(result.rule_id != NULL && result.rule_id[0] == '\0');
+        }
+        TEST_REQUIRE(msconnector_response_companion_client_outcome(&client,
+            variant == 1 ? MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION :
+                MSCONNECTOR_DECISION_ACTION_ALLOW,
+            200, variant == 1, &result, &error));
+        TEST_REQUIRE(result.body_limit == (variant == 1));
+        TEST_REQUIRE(backend.observation.outcomes == 1);
+        TEST_REQUIRE(!msconnector_response_companion_client_outcome(&client,
+            MSCONNECTOR_DECISION_ACTION_ALLOW, 200, 0, &result, &error));
+        TEST_REQUIRE(error.code == MSCONNECTOR_ERROR_PHASE_SEQUENCE);
+        TEST_REQUIRE(backend.observation.outcomes == 1);
+        TEST_REQUIRE(msconnector_response_companion_client_release(&client, &result, &error));
+        TEST_REQUIRE(result.body_limit == 0); /* RELEASE has no inferred decision. */
+    }
+    msconnector_response_companion_result_destroy(&result);
+    TEST_REQUIRE(msconnector_response_companion_client_close(&client, &error));
+    TEST_REQUIRE(msconnector_response_companion_transport_stop(&transport, &error));
+    TEST_REQUIRE(pthread_mutex_destroy(&backend.lock) == 0);
+    TEST_REQUIRE(rmdir(directory) == 0);
+}
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
 
 static void run_precommit_outcome_release_mismatch_test(void)
 {
@@ -1759,17 +1842,18 @@ static void run_transport_startup_helper_contract_test(void)
     memset(&failed_transport, 0, sizeof(failed_transport));
     memset(&unsafe_ancestor_transport, 0, sizeof(unsafe_ancestor_transport));
     msconnector_runtime_response_companion_registry_init(&registry);
-    TEST_REQUIRE(snprintf(socket_directory, sizeof(socket_directory), "%s/mrs.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_directory, sizeof(socket_directory),
+        "%s/mrs.XXXXXX", test_private_directory()), sizeof(socket_directory));
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(socket_path, sizeof(socket_path), "%s/s", socket_directory) > 0);
-    TEST_REQUIRE(snprintf(blocked_directory, sizeof(blocked_directory), "%s/mrb.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_path, sizeof(socket_path), "%s/s",
+        socket_directory), sizeof(socket_path));
+    test_require_path_size(snprintf(blocked_directory, sizeof(blocked_directory),
+        "%s/mrb.XXXXXX", test_private_directory()), sizeof(blocked_directory));
     TEST_REQUIRE(mkdtemp(blocked_directory) != NULL);
     TEST_REQUIRE(chmod(blocked_directory, 0700) == 0);
-    TEST_REQUIRE(snprintf(blocked_socket_path, sizeof(blocked_socket_path), "%s/s",
-        blocked_directory) > 0);
+    test_require_path_size(snprintf(blocked_socket_path, sizeof(blocked_socket_path),
+        "%s/s", blocked_directory), sizeof(blocked_socket_path));
 
     msconnector_error_init(&error);
     assert(!msconnector_response_companion_transport_ensure_started(NULL, &registry,
@@ -1828,15 +1912,15 @@ static void run_transport_startup_helper_contract_test(void)
     TEST_REQUIRE(unlink(blocked_socket_path) == 0);
 
     /* A mode-0700 leaf must not excuse a writable, non-sticky ancestor. */
-    TEST_REQUIRE(snprintf(unsafe_ancestor, sizeof(unsafe_ancestor), "%s/mru.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(unsafe_ancestor, sizeof(unsafe_ancestor),
+        "%s/uXXXXXX", test_private_directory()), sizeof(unsafe_ancestor));
     TEST_REQUIRE(mkdtemp(unsafe_ancestor) != NULL);
     TEST_REQUIRE(chmod(unsafe_ancestor, 0777) == 0);
-    TEST_REQUIRE(snprintf(unsafe_parent, sizeof(unsafe_parent), "%s/child",
-        unsafe_ancestor) > 0);
+    test_require_path_size(snprintf(unsafe_parent, sizeof(unsafe_parent), "%s/c",
+        unsafe_ancestor), sizeof(unsafe_parent));
     TEST_REQUIRE(mkdir(unsafe_parent, 0700) == 0);
-    TEST_REQUIRE(snprintf(unsafe_socket_path, sizeof(unsafe_socket_path), "%s/s",
-        unsafe_parent) > 0);
+    test_require_path_size(snprintf(unsafe_socket_path, sizeof(unsafe_socket_path),
+        "%s/s", unsafe_parent), sizeof(unsafe_socket_path));
     assert(!msconnector_response_companion_transport_ensure_started(
         &unsafe_ancestor_transport, &registry, &unsafe_initialized, &unsafe_ready,
         TEST_TRANSPORT_OPTIONS("startup-unsafe-ancestor", unsafe_socket_path,
@@ -1890,9 +1974,8 @@ int main(void)
     assert(msconnector_runtime_set_transaction_profile(runtime,
         msconnector_profile_registry_find("envoy-ext-authz")));
     msconnector_runtime_response_companion_registry_init(&registry);
-    TEST_REQUIRE(snprintf(socket_directory, sizeof(socket_directory),
-        "%s/mrc.XXXXXX",
-        test_private_directory()) > 0);
+    test_require_path_size(snprintf(socket_directory, sizeof(socket_directory),
+        "%s/mrc.XXXXXX", test_private_directory()), sizeof(socket_directory));
     TEST_REQUIRE(mkdtemp(socket_directory) != NULL);
     TEST_REQUIRE(chmod(socket_directory, 0700) == 0);
     {
@@ -2075,6 +2158,11 @@ int main(void)
     msconnector_runtime_destroy(&runtime);
     assert_metadata_only_events(event_path);
     run_explicit_backend_contract_test();
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
+    for (int variant = 0; variant <= 5; ++variant) {
+        run_native_limit_result_test(variant);
+    }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
     run_precommit_outcome_release_mismatch_test();
     run_response_header_wire_capacity_test();
     run_response_header_count_contract_test();

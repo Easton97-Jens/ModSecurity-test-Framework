@@ -8,8 +8,9 @@ Die Suite prüft, dass 100, 102 und 103 weder P3 noch Commit-Metadaten der final
 Antwort oder das Request-Body-EOS verbrauchen. Status 101 behält den bestehenden
 terminalen Upgrade-/Hijack-Vertrag.
 
-Die Standardauswahl enthält weiterhin genau 100 expandierte Fälle. Diese
-zusätzlichen Spezialisten verlangen ausdrücklich `--on-demand` und
+Die Standardauswahl enthält weiterhin genau 100 expandierte Fälle und schließt
+die `host`-Ausführung unten in die Standardsuite ein. Die übrigen Spezialisten
+verlangen ausdrücklich `--on-demand` und
 `ON_DEMAND_TESTS=1`; das Inventar erlaubt nur die benannten Selektoren mit
 geprüften Quellbindungen. Ein Quellen- oder Paket-Seam-Ergebnis belegt keinen
 realen Traefik-/libmodsecurity-Lauf.

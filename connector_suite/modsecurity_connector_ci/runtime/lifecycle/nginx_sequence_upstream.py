@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import socketserver
+import re
 import threading
+import time
 
 PREFIX = b"owned-prefix\n" * 400
 SUFFIX = b"no-crs-response-body-marker\n" + b"owned-suffix\n" * 400
@@ -143,3 +145,113 @@ class FramingUpstream(SynchronizedUpstream):
                 "request_count": self.server.framing_requests,
                 "write_complete": bool(self.server.framing_response),
                 "upstream_write_failed": self.server.upstream_write_failed}
+
+
+class _ParallelHandler(_Handler):
+    def handle(self):
+        self.connection.settimeout(5)
+        first = self.read_request_head()
+        if first is None:
+            return
+        pieces = first.split(b" ", 2)
+        if len(pieces) != 3 or pieces[0] != b"GET":
+            return
+        path = pieces[1].decode("ascii")
+        server = self.server
+        with server.parallel_lock:
+            if path not in server.expected_paths or path in server.arrivals:
+                server.invalid_request = True
+                return
+            record = {"path": path, "arrival_ns": time.monotonic_ns()}
+            server.arrivals[path] = record
+            if len(server.arrivals) == len(server.expected_paths):
+                server.all_arrived.set()
+        if not server.all_arrived.wait(timeout=5):
+            server.barrier_timeout = True
+            return
+        record["release_ns"] = time.monotonic_ns()
+        body = ("parallel-response " + path + "\n").encode("ascii")
+        late = path in server.late_modes
+        if late:
+            body *= 96
+        framing = b"Transfer-Encoding: chunked" if late else b"Content-Length: " + str(len(body)).encode("ascii")
+        header = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n" + framing + b"\r\nConnection: close\r\n\r\n"
+        wire = format(len(body), "x").encode("ascii") + b"\r\n" + body + b"\r\n" if late else body
+        try:
+            self.wfile.write(header + wire)
+            self.wfile.flush()
+            if late:
+                record["prefix_sent_ns"] = time.monotonic_ns()
+                server.prefix_flushed[path].set()
+                if not server.client_headers[path].wait(timeout=5):
+                    server.barrier_timeout = True
+                    return
+                marker = b"no-crs-response-body-marker\n"
+                self.wfile.write(format(len(marker), "x").encode("ascii") + b"\r\n" + marker + b"\r\n0\r\n\r\n")
+                self.wfile.flush()
+                record["marker_sent_ns"] = time.monotonic_ns()
+            record["completed_ns"] = time.monotonic_ns()
+        except OSError:
+            server.upstream_write_failed = True
+
+
+
+class _ParallelServer(socketserver.ThreadingTCPServer):
+    request_queue_size = 16
+
+
+class ParallelUpstream:
+    """Release no response until every expected allow request reached origin."""
+    def __init__(self, paths, *, late_modes=None):
+        if not paths or len(paths) > 16 or any(not isinstance(path, str) or not re.fullmatch(
+                r"/no-crs/sequence/[A-Za-z0-9_/-]{1,128}", path) for path in paths) or len(set(paths)) != len(paths):
+            raise ValueError("parallel origin requires distinct bounded paths")
+        late_modes = dict(late_modes or {})
+        if any(path not in paths or mode not in {"safe", "strict"} for path, mode in late_modes.items()):
+            raise ValueError("parallel late mode must bind an expected origin request")
+        self.server = _ParallelServer(("127.0.0.1", 0), _ParallelHandler)
+        self.server.daemon_threads = False
+        self.server.parallel_lock = threading.Lock()
+        self.server.all_arrived = threading.Event()
+        self.server.expected_paths = tuple(paths)
+        self.server.arrivals = {}
+        self.server.late_modes = late_modes
+        self.server.prefix_flushed = {path: threading.Event() for path in late_modes}
+        self.server.client_headers = {path: threading.Event() for path in late_modes}
+        self.server.invalid_request = False
+        self.server.barrier_timeout = False
+        self.server.upstream_write_failed = False
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def start(self):
+        self.thread.start()
+
+    def headers_seen(self, path):
+        if path not in self.server.late_modes:
+            return
+        if not self.server.prefix_flushed[path].wait(timeout=2):
+            raise ValueError("parallel client headers lack the real flushed upstream prefix")
+        self.server.arrivals[path]["client_headers_ns"] = time.monotonic_ns()
+        self.server.client_headers[path].set()
+
+    def observation(self):
+        with self.server.parallel_lock:
+            return {"arrivals": [dict(self.server.arrivals[path])
+                                 for path in self.server.expected_paths if path in self.server.arrivals],
+                    "all_arrived": self.server.all_arrived.is_set(),
+                    "barrier_timeout": self.server.barrier_timeout,
+                    "invalid_request": self.server.invalid_request,
+                    "upstream_write_failed": self.server.upstream_write_failed}
+
+    def stop(self):
+        self.server.all_arrived.set()
+        for event in self.server.client_headers.values():
+            event.set()
+        if self.thread.is_alive():
+            self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)

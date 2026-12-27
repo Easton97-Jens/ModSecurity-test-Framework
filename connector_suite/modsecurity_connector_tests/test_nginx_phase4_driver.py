@@ -1,6 +1,5 @@
 """Contract guards for actual native observation selection and configuration."""
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
 from modsecurity_test_framework.storage import storage_root
 import json
 from pathlib import Path

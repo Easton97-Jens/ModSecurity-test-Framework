@@ -1,6 +1,5 @@
 """On-demand real Traefik/Rust-Wasm SDK API investigation; no Native WAF or profile promotion."""
 from __future__ import annotations
-from datetime import datetime, timezone
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import argparse
@@ -23,7 +22,7 @@ import re
 import tomllib
 from connector_native_tests import native_common, rust_invoke
 from connector_native_tests.native_common import NativeLane, NativeLaneError
-from modsecurity_test_framework.connector_context import ConnectorContext, ContextError
+from modsecurity_test_framework.connector_context import ConnectorContext
 import traceback
 PREFIX, TAIL = (b'first-prefix:', b'last\x00response-tail')
 BODY = b'request\x00binary:' + bytes(range(256)) * 8

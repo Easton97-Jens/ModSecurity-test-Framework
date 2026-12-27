@@ -391,7 +391,7 @@ COMMON_VERSION_REVIEWED_RUN_SHA256 = {
     ): "4a8667a3ce2063a78d3d64ca1124014cf19d2ae938f093ccc74a4b2bf45b818b",
 }
 COMMON_VERSION_CANONICAL_PR_STATE_CHECK_SHA256 = (
-    "7d98696ba98e9d0d99d70e59b34588e1f1a3413fb2df6f549dcff9652790f7bc"
+    "4282947c629b8452733fb1414ee8692867a2edb34c511bdcab408d0dc467e6f9"
 )
 COMMON_VERSION_CANONICAL_PR_NATIVE_SUBSET_CHECK_SHA256 = (
     "3a8fef6fd071055fa7913a89efb08b2dd1949215bf52d375a0a8ce04e4638ece"
@@ -425,6 +425,7 @@ COMMON_VERSION_GENERATED_PATHS = frozenset(
         ".github/workflows/cleanup-artifacts.yml",
         ".github/workflows/five-connectors-with-crs-no-mrts-contract.yml",
         ".github/workflows/lint.yml",
+        ".github/workflows/on-demand-execution-slices.yml",
         ".github/workflows/on-demand-triage.yml",
         ".github/workflows/sonarqube.yml",
         ".github/workflows/test-common.yml",

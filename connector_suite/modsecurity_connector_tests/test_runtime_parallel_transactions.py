@@ -16,6 +16,7 @@ import tempfile
 import unittest
 
 from modsecurity_test_framework.connector_context import connector_root
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_unity_header
 
 
 class RuntimeParallelTransactionTests(unittest.TestCase):
@@ -59,8 +60,13 @@ class RuntimeParallelTransactionTests(unittest.TestCase):
                 objects.append(str(obj))
             obj = directory / "probe.o"
             fixture = Path(__file__).with_name("runtime_parallel_transactions_probe.c")
+            # The probe includes the whole runtime through the generated unity
+            # header: the main file and its modules, in both source layouts.
+            unity = directory / "msconnector_runtime_unity.h"
+            unity.write_text(runtime_unity_header(
+                root / "common/runtime/msconnector_runtime.c"), encoding="utf-8")
             self.run_command(compiler + common + [
-                '-DRUNTIME_SOURCE="' + str(root / "common/runtime/msconnector_runtime.c") + '"',
+                '-DRUNTIME_SOURCE="' + str(unity) + '"',
                 "-c", str(fixture), "-o", str(obj),
             ])
             binary = directory / "probe"

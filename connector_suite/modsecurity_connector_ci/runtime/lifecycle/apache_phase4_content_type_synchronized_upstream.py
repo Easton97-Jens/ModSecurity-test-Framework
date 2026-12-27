@@ -11,11 +11,9 @@ from __future__ import annotations
 from modsecurity_test_framework.connector_context import load_source
 
 import argparse
-from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
 from pathlib import Path
-import sys
 import time
 from types import ModuleType
 

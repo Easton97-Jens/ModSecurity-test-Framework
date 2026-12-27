@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import re
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 

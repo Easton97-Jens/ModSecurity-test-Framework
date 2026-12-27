@@ -1,7 +1,6 @@
 """Real APR bucket controls and unchanged real observers in a GNU-wrapped DSO."""
 from __future__ import annotations
-import importlib.util
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_test_framework.storage import storage_root
 import hashlib
 import json
@@ -10,7 +9,6 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 

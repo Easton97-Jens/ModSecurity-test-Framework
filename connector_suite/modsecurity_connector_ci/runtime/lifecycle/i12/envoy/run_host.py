@@ -9,7 +9,6 @@ import subprocess
 import os
 import signal
 import time
-import sys
 import stat
 
 

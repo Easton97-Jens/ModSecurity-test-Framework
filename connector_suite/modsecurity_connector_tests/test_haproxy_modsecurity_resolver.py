@@ -1,10 +1,10 @@
 """Focused precedence and rejection tests for the native HAProxy resolver."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 
 import os
-import importlib.util
 import json
 from pathlib import Path
 import re
@@ -274,7 +274,7 @@ class HAProxyModSecurityResolverTests(unittest.TestCase):
 
     def test_spoa_common_sources_receive_the_resolved_modsecurity_include_dir(self) -> None:
         makefile = (source_path('connectors/haproxy/Makefile', root=ROOT)).read_text(encoding="utf-8")
-        runtime = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+        runtime = read_common_runtime(root=ROOT)
         spoa_rule = makefile[
             makefile.index("$(SPOA_RUNTIME_BIN):") : makefile.index("$(MODSECURITY_BINDING_BIN):")
         ]

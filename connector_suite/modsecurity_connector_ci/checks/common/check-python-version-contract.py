@@ -204,7 +204,7 @@ EXPECTED_LOCAL_REUSABLE_PYTHON_CALLERS: Mapping[JobIdentity, str] = {
 TRUSTED_SYSTEM_PYTHON_JOB = JobIdentity(
     "run-trusted-lighttpd-namespace-dispatch.yml", "trusted-lighttpd-namespace"
 )
-TRUSTED_SYSTEM_WORKFLOW_SHA256 = "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f"
+TRUSTED_SYSTEM_WORKFLOW_SHA256 = "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc"
 EXPECTED_SYSTEM_PYTHON_JOBS = frozenset({TRUSTED_SYSTEM_PYTHON_JOB})
 
 

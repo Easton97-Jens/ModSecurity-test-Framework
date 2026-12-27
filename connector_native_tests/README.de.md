@@ -2,6 +2,17 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+## Aktuelle Integration der rust-Basis, 2026-12-27
+
+Das aktive Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
+unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
+ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
+Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
+Auswahl ist77/100. Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
+245 fokussierte Native-/Direktausführungs-/Quellprojektions-/Isolationskontrollen
+mit diesem tatsächlichen Interpreter. Historische Hostläufe werden dadurch nicht
+wiederholt; die zehn vollständigen Profile bleiben unabgenommen.
+
 Dieses Paket besitzt die nativen Selbsttestdefinitionen, die aus den
 Produkt-Übersetzungseinheiten des Connectors ausgelagert wurden.
 `extraction-manifest.json` verzeichnet die ursprünglichen Funktionsdigests.

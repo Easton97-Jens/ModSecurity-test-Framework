@@ -574,6 +574,8 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             'run_git -C "$SOURCE_ROOT" cat-file -e "${TARGET_SHA}^{commit}"',
             'run_git -C "$SOURCE_ROOT" fsck --strict --connectivity-only',
             'run_git -C "$SOURCE_ROOT" checkout --quiet --detach "$TARGET_SHA"',
+            'candidate_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -type l -print -quit)"',
+            'test -z "$candidate_symlink"',
             'run_git -C "$SOURCE_ROOT" fetch --no-tags --depth=1 --no-recurse-submodules "$TRUSTED_ORIGIN" "$TRUSTED_BASE_SHA"',
             'capture_git -C "$SOURCE_ROOT" ls-tree "$TRUSTED_BASE_SHA" modules/ModSecurity-test-Framework',
             'test ! -e "$FRAMEWORK_TEST_ROOT" && test ! -L "$FRAMEWORK_TEST_ROOT"',
@@ -591,11 +593,11 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             'test ! -L "$SOURCE_ROOT/.git"',
             '/usr/bin/rm -rf --one-file-system -- "$SOURCE_ROOT/.git"',
             'test ! -e "$SOURCE_ROOT/.git"',
-            'source_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -type l -print -quit)"',
+            'source_symlink="$(/usr/bin/find -P "$SOURCE_ROOT" -path "$FRAMEWORK_TEST_ROOT" -prune -o -type l -print -quit)"',
             'test -z "$source_symlink"',
-            'cd "$SOURCE_ROOT"',
-            "PYTHONDONTWRITEBYTECODE=1 ON_DEMAND_TESTS=1",
-            "/usr/bin/python3 -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace",
+            'cd "$FRAMEWORK_TEST_ROOT"',
+            "PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 ON_DEMAND_TESTS=1",
+            "/usr/bin/python3 -P -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace",
             'temporary_entry="$(/usr/bin/find -P "$TEMP_ROOT" -mindepth 1 -maxdepth 1 -print -quit)"',
             'test -z "$temporary_entry"',
             'exit "$test_status"',
@@ -709,6 +711,7 @@ def trusted_dispatch_errors(text: str) -> list[str]:
             "fail_runtime git_state",
             "fail_runtime git_state_removal",
             "fail_runtime source_symlink",
+            "fail_runtime framework_source_workdir",
         ),
     )
     if not re.search(r"(?m)^\s*GIT_CONFIG_VALUE_1=[ \t]*\\$", source_namespace_runner):
@@ -752,13 +755,13 @@ def trusted_dispatch_errors(text: str) -> list[str]:
         (
             'run_git init --quiet --template="$GIT_TEMPLATE_ROOT" "$SOURCE_ROOT"',
             '/usr/bin/rm -rf --one-file-system -- "$SOURCE_ROOT/.git"',
-            'cd "$SOURCE_ROOT"',
-            "/usr/bin/python3 -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace",
+            'cd "$FRAMEWORK_TEST_ROOT"',
+            "/usr/bin/python3 -P -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace",
             "test_status=$?",
             'exit "$test_status"',
         ),
     )
-    test_command = "/usr/bin/python3 -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace"
+    test_command = "/usr/bin/python3 -P -m unittest -v connector_suite.adapters.lighttpd.tests.test_no_crs_fixture_namespace"
     if test_command in source_runner:
         post_test_runner = source_runner[source_runner.index(test_command) :]
         require_order(
@@ -932,7 +935,12 @@ class TrustedLighttpdNamespaceDispatchWorkflowTest(unittest.TestCase):
                 "true # exact head check removed",
             ),
             "Git state retained": ('test ! -e "$SOURCE_ROOT/.git"', 'test -e "$SOURCE_ROOT/.git"'),
+            "early candidate symlink guard removed": ('test -z "$candidate_symlink"', "true # early candidate symlink guard removed"),
             "source symlink guard removed": ('test -z "$source_symlink"', "true # source symlink guard removed"),
+            "trusted Framework prune removed": ('-path "$FRAMEWORK_TEST_ROOT" -prune -o -type l', '-type l'),
+            "candidate working directory restored": ('cd "$FRAMEWORK_TEST_ROOT"', 'cd "$SOURCE_ROOT"'),
+            "Python safe path flag removed": ('/usr/bin/python3 -P -m unittest', '/usr/bin/python3 -m unittest'),
+            "Python safe path environment removed": ('PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1', 'PYTHONSAFEPATH=0 PYTHONDONTWRITEBYTECODE=1'),
             "source namespace root UID map selector changed": ("--map-user 0", "--map-user 1"),
             "source namespace ns-test UID mapping changed": (
                 '--map-users "$NS_TEST_UID:$NS_TEST_UID:1"',

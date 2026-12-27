@@ -1075,3 +1075,21 @@ acceptance remain unverified: the retained controller requires missing Python 3.
 files and an old configuration path. No replacement installation, dummy config,
 guard relaxation or native qualification is implied. The four Common Rust WIP files
 are preserved for the following migration step. All ten full profiles remain open.
+
+### Current rust-base integration, 2026-12-27
+
+The active inventory selects77 execution selectors expanding to100 cases, under
+the unchanged cap of80 selectors/100 cases. The current rust base adds real host
+controls and explicitly documents five offline exceptions. Older80/100 snapshots
+below describe their recorded checkpoints. They are not the current selection.
+Python is pinned to3.15.3. After integration,245 focused native/direct-execution/
+source-projection/isolation guards pass on that actual interpreter. This does
+not repeat the historical host runs or qualify the ten unfinished full profiles.
+
+Five incoming test modules retained stale catalogue assertions (169 cases/eight
+Phase-4 records/Minimal) and supplied postcommit fixtures for three newly admitted
+precommit deny records. They now assert the actual170-case catalogue, exact11-record
+set and Safe semantics; all three positive synthetic precommit receipts bind the
+local response/configuration/event/wire hashes. Existing negative controls and all
+product/catalogue/validator sources remain unchanged. The original failing inputs
+and comparison against exact incoming42f34b33 bytes remain in private evidence.

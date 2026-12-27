@@ -28,6 +28,97 @@ von Metadatenereignissen und behält `capability_promotion=not_permitted`; das i
 sichere/strikte Late-Action, First-Byte, Common-Runtime-Bridge oder Capability-
 Beförderungsnachweise.
 
+## Explizite H2-Spezialabnahme
+
+Die getrennten Adapter [`haproxy_h2_acceptance.py`](haproxy_h2_acceptance.py)
+(`haproxy_htx_h2`) und
+[`haproxy_spop_h2_acceptance.py`](haproxy_spop_h2_acceptance.py)
+(`haproxy_spop_htx_h2`) prüfen jede Route mit eigenen vorbereiteten Binaries,
+Originalbeobachtungen von Host und Client sowie Quellidentitäten. Ihre explizite
+H2-Kampagne ohne `--case` wählt zwölf Fälle aus: `allow`, `phase1`, `phase2`,
+`phase3`, `phase4_safe`, `phase4_strict`, `client_cancel`, `upstream_reset`,
+`phase4_off`, `limit_reject`, `limit_high_control` und `limit_mime_control`.
+Diese Spezialauswahl aktiviert keine zusätzlichen Fälle im Standardinventar.
+
+Eine explizite `--case`-Auswahl liefert einen Teilnachweis des Profils. Die
+ausgewählten Originale können mit `status=PASS` validieren; `complete_profile`
+bleibt jedoch `false`, bis alle zwölf Fälle vorliegen. Verbraucher, die das
+gesamte Profil verlangen, müssen `--require-complete-profile` oder
+`required_cases=CASES` verwenden. Ein fehlender Pflichtfall lässt die Prüfung
+scheitern. Der Validator
+[`haproxy_h2_bundle.py`](../../../../modsecurity_test_framework/haproxy_h2_bundle.py)
+öffnet die Originaldateien erneut, prüft Hashes sowie Quell- und Laufidentität
+und berechnet die ausgewählten Ergebnisse neu. `catalog_promotion` bleibt
+`not_performed`.
+
+P2 bindet gesendete Bodybytes und ihren Hash an die Regel-/Phasenentscheidung
+der Zielanfrage. Ein legitimer POST als Folgeanfrage verlangt unabhängig
+native gesunde EOS-Beobachtung, `body_bytes_seen`, `body_bytes_inspected` und
+`body_truncated` sowie Upstream-Methode, Bodylänge und SHA256. Das abgelehnte
+HTX-P2-Ziel verlangt natives EOS. Das abgelehnte SPOP-Ziel im bestehenden
+Legacy-Pfad protokolliert seinen nativen Regel-/Phasenblock ohne gesunde
+EOS-/Zählerfelder. Die Prüfung erhält diese Beweisgrenze und verlangt weiterhin
+den exakten Clientbody. Sie leitet keine nativen Inspektionszähler aus
+Clientbytes ab.
+
+Für gesunde P4-Owner verlangt die Zulassung die erwarteten nativen
+`rule_match`-Zeilen, gefolgt von genau einem `phase_complete` mit dem Grund
+`native_phase4_matches_complete`. Die legitime protokollierte Regel ist
+`1100302`; die MIME-Kontrolle verlangt eine vollständige Beobachtung ohne
+Matches. Fehlende oder unvollständige Beobachtungen, einschließlich
+`observation_incomplete`, lassen die Zulassung scheitern. Phase, Transaktion,
+Bodyzähler und erwartete Antwortbytes müssen zusammenpassen. SPOP ordnet
+zusätzlich das native Owner-EOS über eindeutige Handle-/Lease-Claims der
+HTX-Transaktion und der unabhängig beobachteten Übertragung zu. Ein späteres
+`host_outcome` muss nach dem Snapshot stehen und zum selben Owner passen.
+Widersprüchliche Allow-/Abort-, Transport- oder sichtbare Statusangaben lassen
+die Prüfung scheitern. Ohne OUTCOME bleibt die tatsächliche Hostaktion in den
+nativen Snapshots unbeobachtet.
+
+Companion-Reject folgt dem typisierten MRC1-v3-Body-Limit-Pfad. Die Zulassung
+verlangt tatsächliches natives Owner-EOS, den Abbruch des Zielstreams durch
+den Host und originale Client-/Streambeobachtungen. Ein erfundener
+Common-BODY_LIMIT-Eintrag für diese Route wird abgewiesen. Engineentscheidung,
+native Hostaktion und Clientwirkung bleiben getrennte Beobachtungen,
+einschließlich Nachbarstream und legitimer Folgeanfrage.
+
+Frühere Komponentenprüfungen bestanden 31 HTX-/P4-Validatortests und 30
+SPOP-/Bundle-Tests. Nachfolgende Sicherheitskorrekturen ergänzten
+Negativmutationen für aufbewahrte disruptive P4-Outcomes, zusätzliche
+Abort-/Fehlerzeilen, Precommit-Ablehnungen, unterbrochene Zielanfragen und
+doppelte oder fremde Common-Einträge. Der abschließende gemeinsame
+HTX-/SPOP-Validatorprüfstand bestand 39/39 Tests (`fix6`). Die spätere
+Viermodulregression bestand 65/65 Tests; eine unabhängige Wiederprüfung echter
+Fälle mit Positiv- und Negativkontrollen bestand 87/87 Assertions. Der native
+H2-Probe protokolliert den SHA256 des tatsächlich gesendeten Requestbodys.
+Generische SPOP-Teardown-Fehler verlangen unabhängige Client-RST- oder
+Upstream-Abbruchbelege für die ausgewählte Zielanfrage.
+
+Bei Parent `d8b629e135d8090ce4130b61bbf05a7a8f6e3162` und Framework
+`15dfb99ed7bb8294e4bf2872b7e7da8b288de61a` bestanden die vorbereiteten
+HTX-/SPOP-Builds. `h2-htx-dec12-06` und `h2-spop-dec11-04` bestanden jeweils
+alle zwölf nativen Profilfälle und die separate erneute Bundle-Prüfung mit
+`complete_profile=true`. Beide Profile enthalten kein fallbezogenes
+`NOT_EXECUTED`. Die Bundle-Receipts lauten:
+
+- HTX: `02f62d7984cc63735648ea976a31860e550cc8489a8e93c967700c5ae88feb52`
+- SPOP: `86a45865ce5c96e7a682d3cdbb15712c5c6486ec8c80ed18dd6bb63b2af65ef4`
+
+Die Regression nach dem Merge bestand 71/71 H1-Tests und 65/65 H2-Tests.
+Inventar-, generierte Archiv- und Dokumentationsprüfungen bestanden mit einem
+vollständig bestückten Parent-Checkout. Das H1-P3-Fixture enthält jetzt die
+fünf nativen Precommit-Ablehnungsfelder aus der echten Hostzeile; fehlende
+oder widersprüchliche Werte werden durch Negativkontrollen geprüft.
+
+Diese Läufe qualifizieren ihr ausgewähltes Quellpaar. `catalog_promotion`
+bleibt `not_performed`; der SPOP-Bericht enthält
+`full_acceptance_campaign=NOT_RUN`. Die historischen 51 Fälle, vollständige
+aktive Matrix, Parent-Gitlink-/Pin-Integration und PR-Gates der aktuellen
+Revision bleiben offen.
+Die obigen Receipts qualifizieren ausschließlich Framework `15dfb99e` und
+das aufgezeichnete Parent-Quellpaar `d8b629e1`. Jeder spätere PR-Stand
+benötigt seine eigene Hostqualifikation und die jeweils geltenden Gates.
+
 Das Framework kann eine lokale HAProxy-Binärdatei ohne globale Installation vorbereiten
 bis `modules/ModSecurity-test-Framework/ci/provisioning/prepare-haproxy-runtime.sh`.
 Der generische SPOA/SPOP-Kompatibilitätsharness verwendet die

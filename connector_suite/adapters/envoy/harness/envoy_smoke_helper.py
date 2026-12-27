@@ -27,6 +27,8 @@ from modsecurity_connector_ci.lib.runtime_path_utils import append_runtime_artif
 
 P2_BODY_LIMIT_PATH = "/vector/p2-body-limit"
 P2_BODY_LIMIT_UPSTREAM_MARKER = "upstream-p2-body-limit.reached"
+P2_DENY_RECEIPT_PATH = "/vector/p2-receipt"
+P2_DENY_RECEIPT_UPSTREAM_MARKER = "upstream-p2-deny-body.reached"
 P3_REDIRECT_PATH = "/vector/p3-redirect"
 PHASE4_MARKER_PATH = "/vector/p4-safe"
 PHASE4_BASELINE_SPLIT = (b"no-crs-response-", b"body-marker")
@@ -238,6 +240,17 @@ class UpstreamHandler(http.server.BaseHTTPRequestHandler):
         del fmt, args
 
     def answer(self) -> None:
+        if self.path == P2_DENY_RECEIPT_PATH and self.runtime_root is not None:
+            # Presence proves that the upstream handler received this request
+            # at all. The buffered-mode runner requires this marker to stay
+            # absent: Envoy must evaluate Phase 2 on the held body before it
+            # forwards anything, so a denied request never reaches here. The
+            # marker itself carries no client bytes or identity.
+            create_runtime_marker(
+                self.runtime_root,
+                self.runtime_root / P2_DENY_RECEIPT_UPSTREAM_MARKER,
+                "P2 deny receipt upstream marker",
+            )
         content_length = int(self.headers.get("content-length") or "0")
         if content_length > 0:
             self.rfile.read(content_length)

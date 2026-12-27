@@ -14,6 +14,15 @@ case "$RUN_ID" in
 esac
 [ "${#RUN_ID}" -le 48 ] || { echo "FAIL: run id is too long" >&2; exit 2; }
 
+# Request-body hold policy: the with-CRS/no-MRTS Envoy cell runs the ext_proc
+# route as a blocking profile, so it must exercise Envoy's buffered
+# request-body mode and the Phase 2 deny receipt probe instead of streamed
+# chunk forwarding. Callers may still override to STREAMED for a dedicated
+# streamed-mode diagnostic run.
+if [ "$CONNECTOR" = envoy ] && [ -z "${ENVOY_EXT_PROC_REQUEST_BODY_MODE:-}" ]; then
+    export ENVOY_EXT_PROC_REQUEST_BODY_MODE=BUFFERED
+fi
+
 SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 CONNECTOR_ROOT=${CONNECTOR_ROOT:?CONNECTOR_ROOT is required explicitly}
 FRAMEWORK_ROOT=${TEST_ROOT:?TEST_ROOT is required explicitly}

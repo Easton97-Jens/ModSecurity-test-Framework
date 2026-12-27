@@ -30,18 +30,18 @@ class ComponentSbomTests(unittest.TestCase):
         self.assertEqual(
             {(row["name"], row["version"]) for row in actual},
             {
-                ("nginx", "1.31.8"),
-                ("haproxy", "3.2.26"),
+                ("nginx", "1.31.11"),
+                ("haproxy", "3.2.28"),
                 ("envoy", "1.40.2"),
-                ("traefik", "3.7.17"),
+                ("traefik", "3.7.22"),
                 ("lighttpd", "1.4.85"),
             },
         )
-        self.assertEqual(len(actual), 8)
+        self.assertEqual(len(actual), 9)
         self.assertNotIn("hashes", actual[0])
         self.assertEqual(
             actual[0]["externalReferences"][0]["hashes"][0]["content"],
-            "0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1",
+            "70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e",
         )
 
     def test_go_stream_preserves_independent_expected_module_identities(self):

@@ -1,11 +1,10 @@
 """Source-level fail-closed contracts for Apache native request processing."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import re
 import unittest
-from pathlib import Path
 
 
 ROOT = connector_root()

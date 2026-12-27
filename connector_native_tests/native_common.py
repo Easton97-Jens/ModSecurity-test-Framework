@@ -8,7 +8,6 @@ import re
 import stat
 import time
 import shutil
-import signal
 import subprocess
 import tempfile
 from modsecurity_connector_ci.lib import active_test_inventory as active

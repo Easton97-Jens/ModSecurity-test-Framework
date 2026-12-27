@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 
+# path-bootstrap.sh requires SCRIPT_DIR from this entrypoint's own $0.
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 : "${TEST_ROOT:?TEST_ROOT must identify the pinned Framework checkout}"
 . "$TEST_ROOT/ci/lib/path-bootstrap.sh"
-
-SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
 # Bridge only this native two-request run to the existing legacy evidence writer.
 # Build/provisioning and the actual built connector host path remain separate.

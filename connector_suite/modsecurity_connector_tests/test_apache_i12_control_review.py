@@ -1,8 +1,7 @@
 """Typed unsigned control extraction and real shared-validator approval gates."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, load_source
 from modsecurity_test_framework.storage import storage_root
 import copy
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -202,7 +201,7 @@ class ControlReviewTests(unittest.TestCase):
         with patch.object(tempfile, 'tempdir', str(self.root)):
             fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        fixture.bind()
+        fixture._bind()
         candidate = {'unsigned': True, 'run_scoped_case_id': fixture.case, 'leg_id': 'apache-native',
             'execution_kind': 'host_pre_native_rejection', 'control_scope': 'host_pre_native_rejection',
             'original_selected_requirement': fixture.row['selected_requirement'],

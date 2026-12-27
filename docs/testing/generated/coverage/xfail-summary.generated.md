@@ -1,23 +1,23 @@
 > Generated file - do not edit manually.
 >
-> Generated at: `2026-07-12T19:40:11Z`
-> Verified run id: `2026-06-16T19-12-00Z-614c8049`
+> Generated at: `2026-12-14T11:00:26Z`
+> Verified run id: `148f300c359b`
 > Data source policy: `verified-inputs-only`
 > Generator: `framework:ci/reporting/generate-case-matrix.py`
 > Make target: `generate-test-matrix`
 > Owner: `runtime`
 > Severity: `informational`
-> Connector SHA: `91f51277e96ff9b58e6d6a3a3c737eb103b00331`
-> Framework SHA: `91f51277e96ff9b58e6d6a3a3c737eb103b00331`
-> Input status: `missing`
+> Connector SHA: `148f300c359b4de2200983257bbd879a965b1703`
+> Framework SHA: `148f300c359b4de2200983257bbd879a965b1703`
+> Input status: `complete`
 
 # Generated Former XFAIL Migration Summary
 
 **Language:** English | [Deutsch](xfail-summary.generated.de.md)
 
 - Current XFAIL YAML cases: **0**
-- Former XFAIL YAML cases tracked: **95**
-- Former XFAIL import manifest entries: **0**
+- Former XFAIL YAML cases tracked: **98**
+- Former XFAIL import manifest entries: **80**
 
 No current XFAIL cases remain.
 
@@ -44,13 +44,16 @@ No current XFAIL cases remain.
 | request_body_json_invalid_runtime_difference | `tests/cases/body/json/request_body_json_invalid_runtime_difference.yaml` | imported | 2026-06-07 | 2 | REQUEST_BODY | runtime-difference coverage candidate; pending runtime verification and not counted as verified PASS. |
 | files_empty_part_future_compatibility | `tests/cases/body/multipart/files_empty_part_future_compatibility.yaml` | imported | 2026-06-07 | 2 | FILES | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
 | files_names_mixed_case_filename_gap | `tests/cases/body/multipart/files_names_mixed_case_filename_gap.yaml` | imported | 2026-06-07 | 2 | MULTIPART_FILENAME | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
+| multipart_ab_field_allow_v3_0_16 | `tests/cases/body/multipart/multipart_ab_field_allow_v3_0_16.yaml` | imported | - | 2 | ARGS:payload | multipart CRLF/LF parser regression candidate; runtime_verified=false and not counted as verified PASS. |
+| multipart_crlf_field_deny_v3_0_16 | `tests/cases/body/multipart/multipart_crlf_field_deny_v3_0_16.yaml` | imported | - | 2 | ARGS:payload | multipart CRLF/LF parser regression candidate; runtime_verified=false and not counted as verified PASS. |
 | multipart_duplicate_field_names_gap | `tests/cases/body/multipart/multipart_duplicate_field_names_gap.yaml` | imported | 2026-06-07 | 2 | FILES_NAMES | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
 | multipart_empty_filename_connector_gap | `tests/cases/body/multipart/multipart_empty_filename_connector_gap.yaml` | imported | 2026-06-07 | 2 | MULTIPART_FILENAME | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
 | multipart_encoded_filename_runtime_difference | `tests/cases/body/multipart/multipart_encoded_filename_runtime_difference.yaml` | imported | 2026-06-07 | 2 | MULTIPART_FILENAME | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
 | multipart_invalid_boundary_future_target | `tests/cases/body/multipart/multipart_invalid_boundary_future_target.yaml` | imported | 2026-06-07 | 2 | REQUEST_BODY | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
+| multipart_lf_field_deny_v3_0_16 | `tests/cases/body/multipart/multipart_lf_field_deny_v3_0_16.yaml` | imported | - | 2 | ARGS:payload | multipart CRLF/LF parser regression candidate; runtime_verified=false and not counted as verified PASS. |
 | xml_deep_nesting_future_target | `tests/cases/body/xml/xml_deep_nesting_future_target.yaml` | imported | 2026-06-07 | 2 | XML | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
 | xml_namespace_edge_connector_gap | `tests/cases/body/xml/xml_namespace_edge_connector_gap.yaml` | imported | 2026-06-07 | 1,2 | REQUEST_HEADERS:Content-Type, XML:/* | multipart/files/unicode/json/xml/xss-like/sqli-like compatibility candidate; runtime_verified=false and not counted as verified PASS. |
-| xml_request_body_malformed_connector_gap | `tests/cases/body/xml/xml_request_body_malformed_connector_gap.yaml` | imported | 2026-06-07 | 1,2 | REQUEST_HEADERS:Content-Type, XML | connector-gap coverage candidate; pending runtime verification and not counted as verified PASS. |
+| xml_request_body_malformed_connector_gap | `tests/cases/body/xml/xml_request_body_malformed_connector_gap.yaml` | imported | 2026-06-07 | 1,2 | REQBODY_ERROR, REQUEST_HEADERS:Content-Type | connector-gap coverage candidate; pending runtime verification and not counted as verified PASS. |
 | nginx_phase4_strict_connection_abort | `tests/cases/connector-specific/nginx/nginx_phase4_strict_connection_abort.yaml` | imported | 2026-06-07 | 4 | RESPONSE_BODY | Strict mode may abort the connection after headers are sent; current smoke schema asserts stable HTTP status and keeps this as NGINX-only former expected-failure evidence. |
 | v3_args_names_duplicate_query_connector_gap | `tests/cases/future-gap/v3_args_names_duplicate_query_connector_gap.yaml` | imported | 2026-06-07 | 2 | ARGS_NAMES | connector-gap coverage candidate; pending runtime verification and not counted as verified PASS. |
 | edge_missing_header_pass_through | `tests/cases/negative-pass-through/edge_missing_header_pass_through.yaml` | imported | 2026-06-07 | 1 | REQUEST_HEADERS:X-Missing | operator/transformation/phase/edge/parser compatibility candidate; runtime_verified=false and not counted as verified PASS. |
@@ -124,12 +127,12 @@ No current XFAIL cases remain.
 
 | Value | Source | Source Hash | Verified Run ID | Status |
 |---|---|---|---|---|
-| Declared input | `config/testing/import-status.json` | `missing` | `unknown` | missing |
-| Declared input | `docs/testing/runtime-validation-snapshot.json` | `f5594b18041c8146c6ca3adc51414b56777df742eb35ae883f3e1956e7161cbe` | `2026-06-16T19-12-00Z-614c8049` | present |
+| Declared input | `connector_suite/config/testing/import-status.json` | `5eea82df1ded18c34bbc8cf6fc5992572edaa6723a33b6dd4a0b49ee00ab5a4f` | `148f300c359b` | present |
+| Declared input | `docs/testing/runtime-validation-snapshot.json` | `f5594b18041c8146c6ca3adc51414b56777df742eb35ae883f3e1956e7161cbe` | `148f300c359b` | present |
 
 ## Data Availability / Missing Information
 
 | Input | Status | Notes |
 |---|---|---|
-| `config/testing/import-status.json` | missing | input file is missing |
+| `connector_suite/config/testing/import-status.json` | present | input file available |
 | `docs/testing/runtime-validation-snapshot.json` | present | input file available |

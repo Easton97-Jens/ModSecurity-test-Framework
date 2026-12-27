@@ -36,7 +36,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-action-versions-${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    check-action-versions-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: true
 
 defaults:

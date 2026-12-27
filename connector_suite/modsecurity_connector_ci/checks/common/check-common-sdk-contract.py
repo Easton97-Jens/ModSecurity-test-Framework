@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static contract checks for connector-neutral common SDK files."""
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import read_common_runtime
 from pathlib import Path
 import re
 import sys
@@ -444,7 +445,7 @@ if ("msconnector_modsecurity_append_request_body" not in engine_source or
         "msconnector_modsecurity_finish_response_body" not in engine_source):
     fail("modsecurity engine must expose borrowed chunk append and explicit body finalization APIs")
 runtime_header = (source_path('common/runtime/msconnector_runtime.h', root=ROOT)).read_text(encoding="utf-8")
-runtime_source = (source_path('common/runtime/msconnector_runtime.c', root=ROOT)).read_text(encoding="utf-8")
+runtime_source = read_common_runtime(root=ROOT)
 if "msconnector_runtime_phase4_mode" not in runtime_header or "msconnector_runtime_phase4_mode" not in runtime_source:
     fail("common runtime must expose the parsed Phase-4 policy mode without connector-local mirrors")
 for transport_result in (

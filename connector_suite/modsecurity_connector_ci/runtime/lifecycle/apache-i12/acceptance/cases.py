@@ -5,15 +5,15 @@ Rules and original oracles remain separate from candidate expectations. This
 module plans real operations. A driver must reject unsupported seams instead of
 claiming their operation or manufacturing an observation.
 """
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root
 
 import argparse
 import base64
 import copy
 import hashlib
+import runpy
 import json
 from pathlib import Path
-import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 
@@ -681,9 +681,15 @@ def build_plan(ledger, framework, historical, sdk_source, yaml_loader, former_li
                source_reference(sdk_source, "native_sdk_source")]
     repository = connector_root()
     for relative in ("connectors/apache/src/msc_config.c", "connectors/apache/src/msc_filters.c",
-                     "connectors/apache/src/mod_security3.c", "common/runtime/msconnector_runtime.c",
+                     "connectors/apache/src/mod_security3.c",
                      "common/include/msconnector/event.h"):
         sources.append(source_reference(repository / relative, "actual_product_source"))
+    # The runtime is one file or a main file plus modules; every translation
+    # unit is a product source of this acceptance record.
+    reader = runpy.run_path(str(Path(__file__).resolve().parents[4] / "lib"
+        / "common_runtime_source.py"))
+    for name in reader["runtime_source_names"](repository):
+        sources.append(source_reference(repository / name, "actual_product_source"))
     history = {r["case_id"]: r for r in historical}
     rows = []
     context = {"framework": framework, "catalog": catalog, "history": history, "baseline": baseline, "sources": sources, "yaml_loader": yaml_loader, "former_limit_proof": former_limit_proof}

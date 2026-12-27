@@ -1,5 +1,5 @@
 """First-byte shell orchestration doubles; no native connector executes."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 import json
 import os
 import re

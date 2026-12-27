@@ -1,5 +1,5 @@
 """Raw driver guards and bounded real socket capture; no NGINX E2E claim."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 import importlib.util
 from pathlib import Path
 import socket

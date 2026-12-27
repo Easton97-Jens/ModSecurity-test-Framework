@@ -189,10 +189,15 @@ class NginxArchiveDigestRegressionTests(unittest.TestCase):
 
         lock_path = framework_root / "ci/provisioning/runtime-component-lock.json"
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
-        nginx_profile = next(
-            profile for profile in lock["profiles"] if profile["id"] == "nginx-h1"
-        )
-        nginx_profile.update(
+        # Every nginx profile shares one fixture tuple: the reviewed lock must
+        # agree with the disposable common.sh authority for the whole lane set
+        # (nginx-h1 and the h1-h2 transport lane).
+        nginx_profiles = [
+            profile for profile in lock["profiles"] if profile["component"] == "nginx"
+        ]
+        require_at_least_one = bool(nginx_profiles)
+        for nginx_profile in nginx_profiles:
+            nginx_profile.update(
             {
                 "version": release_tag.removeprefix("release-"),
                 "asset_name": asset_name,
@@ -257,10 +262,11 @@ class NginxArchiveDigestRegressionTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        nginx_profile = next(
-            profile for profile in lock["profiles"] if profile["id"] == "nginx-h1"
-        )
-        nginx_profile.update(
+        nginx_profiles = [
+            profile for profile in lock["profiles"] if profile["component"] == "nginx"
+        ]
+        for nginx_profile in nginx_profiles:
+            nginx_profile.update(
             {
                 "version": TEST_NGINX_RELEASE_TAG.removeprefix("release-"),
                 "asset_name": TEST_NGINX_RELEASE_ASSET_NAME,

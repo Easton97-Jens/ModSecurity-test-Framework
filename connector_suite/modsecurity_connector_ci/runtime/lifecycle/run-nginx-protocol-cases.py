@@ -86,7 +86,8 @@ class Backend(BaseHTTPRequestHandler):
         pass
 
 
-def configuration(output, port, upstream, protocol, run_id):
+def configuration(output, port, upstream, protocol, run_id, case_id):
+    transaction_id = f"{run_id}-{case_id}-$connection-$connection_requests"
     quic = f"listen 127.0.0.1:{port} quic reuseport; http3 on;" if protocol == "h3" else ""
     return (
         f'load_module "{output}/nginx-module.so";\n'
@@ -95,11 +96,11 @@ def configuration(output, port, upstream, protocol, run_id):
         f'pid "{output}/nginx.pid"; error_log "{output}/nginx-error.log";\n'
         'events {}\nhttp {\n'
         'log_format protocol escape=json \'{"uri":"$request_uri","transaction_id":"'
-        f'{run_id}-$connection-$connection_requests","status":$status,'
+        f'{transaction_id}","status":$status,'
         '"protocol":"$server_protocol","alpn":"$ssl_alpn_protocol"}\';\n'
         f'access_log "{output}/access.jsonl" protocol;\n'
         f'modsecurity on; modsecurity_rules_file "{output}/rules.conf";\n'
-        f'modsecurity_transaction_id "{run_id}-$connection-$connection_requests";\n'
+        f'modsecurity_transaction_id "{transaction_id}";\n'
         'modsecurity_phase4_mode safe;\n'
         f'modsecurity_phase4_log "{output}/native-events.jsonl";\n'
         f'server {{ listen 127.0.0.1:{port} ssl; http2 on; {quic}\n'
@@ -205,7 +206,7 @@ def run(args):
     try:
         certificate.__enter__()
         config = output / "nginx.conf"
-        config.write_text(configuration(output, args.port, backend.server_port, protocol, args.run_id))
+        config.write_text(configuration(output, args.port, backend.server_port, protocol, args.run_id, args.case_id))
         (output / "access.jsonl").touch(mode=0o600)
         argv = [str(output / "nginx-binary"), "-p", str(output) + "/", "-c", str(config)]
         code, stdout, stderr, failure = HOST.BASE.invoke([*argv, "-t"], environment)

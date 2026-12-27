@@ -70,13 +70,44 @@
       }
     },
     "status": {
-      "const": "NOT_EXECUTED"
+      "enum": [
+        "NOT_EXECUTED",
+        "PASS"
+      ]
     },
     "producer_identity": {
       "const": "test_only_observer"
     },
     "canonical_import": {
-      "const": "NOT_EXECUTED"
+      "enum": [
+        "NOT_EXECUTED",
+        "PASS"
+      ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "PASS"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "canonical_import": {
+            "const": "PASS"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "canonical_import": {
+            "const": "NOT_EXECUTED"
+          }
+        }
+      }
+    }
+  ]
 }

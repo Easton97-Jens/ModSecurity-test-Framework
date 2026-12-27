@@ -10,7 +10,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

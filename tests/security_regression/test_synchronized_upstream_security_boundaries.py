@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import json
 from pathlib import Path
+import socket
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -217,6 +221,129 @@ class SynchronizedUpstreamSecurityBoundaryTests(unittest.TestCase):
             ),
             [],
         )
+
+    def _start_control_file_daemon(self, root: Path, timeout: float):
+        errors = []
+
+        def serve():
+            try:
+                self.upstream_module.serve_with_control_files(
+                    control_root=root,
+                    ready_file=root / "ready.json",
+                    paused_file=root / "paused.json",
+                    release_file=root / "release",
+                    server_evidence_file=root / "server.json",
+                    timeout=timeout,
+                )
+            except BaseException as error:
+                errors.append(error)
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        return thread, errors
+
+    def _wait_for_control_file(self, path: Path, timeout: float = 5.0) -> None:
+        deadline = time.monotonic() + timeout
+        while not path.exists():
+            if time.monotonic() >= deadline:
+                self.fail(f"control file was not published: {path.name}")
+            time.sleep(0.01)
+
+    def test_delayed_request_gets_a_complete_pause_release_budget(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="synchronized-upstream-budget-") as name:
+            root = Path(name)
+            timeout = 4.0
+            started = time.monotonic()
+            thread, errors = self._start_control_file_daemon(root, timeout)
+            client = None
+            try:
+                self._wait_for_control_file(root / "ready.json")
+                address = json.loads((root / "ready.json").read_text())
+                time.sleep(timeout * 0.6)
+                client = http.client.HTTPConnection(
+                    address["upstream_host"], address["upstream_port"], timeout=timeout
+                )
+                client.request("GET", "/")
+                response = client.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertTrue(response.chunked)
+                self.assertEqual(response.read(17), b"first-byte-prefix")
+                self._wait_for_control_file(root / "paused.json")
+                paused = json.loads((root / "paused.json").read_text())
+                self.assertIs(paused["upstream_eos_sent"], False)
+                time.sleep(timeout * 0.6)
+                self.assertGreater(time.monotonic() - started, timeout)
+                self.assertTrue(thread.is_alive())
+                (root / "release").touch()
+                self.assertEqual(response.read(), b"no-crs-response-body-marker")
+                thread.join(timeout=timeout)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(errors, [])
+                evidence = json.loads((root / "server.json").read_text())
+                self.assertIs(evidence["upstream_paused"], True)
+                self.assertIs(evidence["upstream_eos_sent"], True)
+            finally:
+                (root / "release").touch(exist_ok=True)
+                if client is not None:
+                    client.close()
+                thread.join(timeout=timeout + 1.0)
+
+    def test_missing_release_still_times_out_and_closes_listener(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="synchronized-upstream-no-release-") as name:
+            root = Path(name)
+            timeout = 1.0
+            thread, errors = self._start_control_file_daemon(root, timeout)
+            client = None
+            try:
+                self._wait_for_control_file(root / "ready.json")
+                address = json.loads((root / "ready.json").read_text())
+                client = http.client.HTTPConnection(
+                    address["upstream_host"], address["upstream_port"], timeout=timeout
+                )
+                client.request("GET", "/")
+                response = client.getresponse()
+                self.assertEqual(response.read(17), b"first-byte-prefix")
+                self._wait_for_control_file(root / "paused.json")
+                thread.join(timeout=timeout + 2.0)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(len(errors), 1)
+                self.assertIsInstance(errors[0], self.upstream_module.StreamingProbeError)
+                self.assertFalse((root / "server.json").exists())
+                with self.assertRaises(OSError):
+                    with socket.create_connection(
+                        (address["upstream_host"], address["upstream_port"]), timeout=0.2
+                    ):
+                        pass
+            finally:
+                (root / "release").touch(exist_ok=True)
+                if client is not None:
+                    client.close()
+                thread.join(timeout=timeout + 1.0)
+
+    def test_repeated_paused_polls_do_not_extend_the_release_deadline(self) -> None:
+        upstream = mock.Mock()
+        upstream.eos_sent = False
+        upstream.paused = True
+        paths = mock.Mock()
+        paths.paused_file = None
+        paths.release_file.exists.return_value = False
+        clock = [9.0]
+
+        def advance(_duration):
+            clock[0] += 1.0
+            if clock[0] > 12.0:
+                self.fail("paused polls repeatedly extended the release deadline")
+
+        with mock.patch.object(self.upstream_module.time, "monotonic", side_effect=lambda: clock[0]):
+            with mock.patch.object(self.upstream_module.time, "sleep", side_effect=advance):
+                with self.assertRaisesRegex(
+                    self.upstream_module.StreamingProbeError, "release-file"
+                ):
+                    self.upstream_module._wait_for_release_file(
+                        upstream, paths, 10.0, release_timeout=2.0
+                    )
+        self.assertEqual(clock[0], 11.0)
+        upstream.release.assert_not_called()
 
     def test_real_host_evidence_cannot_target_the_synthetic_upstream(self) -> None:
         upstream = mock.Mock()

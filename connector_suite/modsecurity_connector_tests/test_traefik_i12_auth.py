@@ -1,11 +1,9 @@
 """Controls for the Traefik-only forwardAuth host capture producer."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source, framework_revision
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source, framework_revision
 import ast
-import importlib.util
 import json
 import os
 from pathlib import Path
-import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest

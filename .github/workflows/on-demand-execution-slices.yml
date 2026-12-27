@@ -1,0 +1,222 @@
+name: On-demand execution slices
+
+# Every execution in the canonical inventory's offline_unit_exceptions runs
+# only on demand, outside the admitted 100-case default suite, and can
+# therefore break unnoticed. This nightly run executes one bounded slice of
+# those admitted selectors against the Framework and Connector master heads.
+# The partition keying is the dispatcher's own --execution selector; the
+# slices form a disjoint weekly rotation over SHA-256 buckets of the
+# execution IDs, plus one slice for the Go/native specialist selectors.
+# It is a drift detector, not runtime evidence, and gates no pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      slice:
+        description: "Optional exact slice number 0-6 to run instead of the nightly rotation"
+        required: false
+        type: string
+        default: ""
+  schedule:
+    - cron: "17 23 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  on-demand-execution-slice:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Set up reviewed Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+          check-latest: false
+
+      - name: Install hash-locked CI dependency
+        run: bash ci/tools/install-hash-locked-ci-dependencies.sh
+
+      # Many selectors expect the canonical layout: the Framework at the
+      # Connector's submodule path. A detached worktree of this checkout puts
+      # the tested Framework head there without a second fetch.
+      - name: Materialize the read-only Connector master
+        run: |
+          set -euo pipefail
+          connector_root="$RUNNER_TEMP/connector"
+          framework_root="$connector_root/modules/ModSecurity-test-Framework"
+          git -c credential.helper= clone --depth=1 --no-tags \
+            https://github.com/Easton97-Jens/ModSecurity-conector.git "$connector_root"
+          test -z "$(git -C "$connector_root" status --porcelain --untracked-files=all)"
+          rmdir "$framework_root"
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$framework_root" HEAD
+          mkdir -p "$RUNNER_TEMP/on-demand-executions"
+          {
+            echo "CONNECTOR_ROOT=$connector_root"
+            echo "CONNECTOR_REVISION=$(git -C "$connector_root" rev-parse HEAD)"
+            echo "CONNECTOR_TEST_OUTPUT_ROOT=$RUNNER_TEMP/on-demand-executions"
+            echo "FRAMEWORK_ROOT=$framework_root"
+          } >> "$GITHUB_ENV"
+
+      - name: Resolve the nightly slice and admit its selector list
+        env:
+          SLICE_REQUEST: ${{ inputs.slice }}
+        run: |
+          set -euo pipefail
+          python3 -P - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import sys
+          import time
+          from pathlib import Path
+
+          IDENTIFIER = re.compile(r"[a-z][a-z0-9_.-]{0,127}", re.ASCII)
+          SLICE_COUNT = 7
+          BUCKETS = SLICE_COUNT - 1
+          inventory_path = (Path(os.environ["FRAMEWORK_ROOT"])
+                            / "connector_suite/config/testing/active-cases.json")
+          inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+          members = []
+          for execution in inventory["offline_unit_exceptions"]:
+              identifier = execution["id"]
+              if not IDENTIFIER.fullmatch(identifier):
+                  sys.exit(f"BLOCKED: on-demand execution id is not an admitted identifier: {identifier!r}")
+              if execution["selector"]["kind"] == "python":
+                  bucket = int(hashlib.sha256(identifier.encode()).hexdigest(), 16) % BUCKETS
+              else:
+                  # Go and native specialist selectors share one slice so its
+                  # job alone needs the pinned Go toolchain.
+                  bucket = BUCKETS
+              members.append((identifier, bucket))
+          identifiers = [identifier for identifier, _ in members]
+          if len(identifiers) != len(set(identifiers)):
+              sys.exit("BLOCKED: the on-demand inventory contains duplicate execution ids")
+          requested = os.environ.get("SLICE_REQUEST", "")
+          if requested:
+              if not re.fullmatch(r"[0-6]", requested):
+                  sys.exit("BLOCKED: the slice input must be one digit 0-6")
+              selected = int(requested)
+          else:
+              selected = int(time.strftime("%j", time.gmtime())) % SLICE_COUNT
+          selected_ids = sorted(identifier for identifier, bucket in members if bucket == selected)
+          if not selected_ids:
+              sys.exit(f"BLOCKED: slice {selected} resolved to no admitted execution")
+          arguments = Path(os.environ["RUNNER_TEMP"]) / "on-demand-slice-args.txt"
+          with arguments.open("w", encoding="utf-8") as stream:
+              for identifier in selected_ids:
+                  stream.write("--execution\n")
+                  stream.write(identifier + "\n")
+          kind = "go-native" if selected == BUCKETS else "python"
+          print(f"slice={selected} kind={kind} executions={len(selected_ids)}")
+          environment = Path(os.environ.get("GITHUB_ENV", ""))
+          with environment.open("a", encoding="utf-8") as stream:
+              stream.write(f"SLICE_ID={selected}\n")
+              stream.write(f"SLICE_KIND={kind}\n")
+              stream.write(f"SLICE_SIZE={len(selected_ids)}\n")
+          PY
+
+      - name: Set up pinned Go for native specialist executions
+        if: ${{ env.SLICE_KIND == 'go-native' }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: ${{ env.CONNECTOR_ROOT }}/.go-version
+          check-latest: false
+          cache: false
+
+      - name: Execute the admitted on-demand slice
+        env:
+          PYTHONNOUSERSITE: "1"
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONSAFEPATH: "1"
+          ON_DEMAND_TESTS: "1"
+        run: |
+          set -euo pipefail
+          mapfile -t slice_args < "$RUNNER_TEMP/on-demand-slice-args.txt"
+          test "${#slice_args[@]}" -ge 2
+          cd "$FRAMEWORK_ROOT"
+          export TEST_ROOT="$FRAMEWORK_ROOT"
+          export PYTHONPATH="$FRAMEWORK_ROOT:$FRAMEWORK_ROOT/connector_suite"
+          python3 -P -m modsecurity_test_framework.connector \
+            --connector-root "$CONNECTOR_ROOT" \
+            --connector-revision "$CONNECTOR_REVISION" \
+            --test-root "$FRAMEWORK_ROOT" \
+            --profile h1 \
+            --output-root "$CONNECTOR_TEST_OUTPUT_ROOT" \
+            --on-demand --keep-going "${slice_args[@]}"
+
+      - name: Publish the bounded slice summary
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          summary="$(find "$CONNECTOR_TEST_OUTPUT_ROOT" -maxdepth 2 -name summary.json -print -quit)"
+          test -n "$summary" || {
+            echo "BLOCKED: the slice did not retain an execution summary" >&2
+            exit 1
+          }
+          python3 -P - "$summary" "$SLICE_ID" "$SLICE_KIND" "$SLICE_SIZE" <<'PY'
+          import collections
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          summary = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          results = summary.get("results", [])
+          counts = collections.Counter(str(item.get("status")) for item in results)
+          selected = summary.get("selected_execution_ids", [])
+          lines = [
+              "## On-demand execution slice",
+              "",
+              f"- Slice: `{sys.argv[2]}` ({sys.argv[3]}); expected executions: `{sys.argv[4]}`; selected: `{len(selected)}`",
+              f"- Inventory: `{summary.get('inventory_sha256', 'unknown')}`",
+              f"- Connector revision: `{summary.get('connector_revision', 'unknown')}`",
+              f"- Framework revision: `{summary.get('framework_revision', 'unknown')}`",
+              "- Status counts: " + ", ".join(f"`{name}` {count}" for name, count in sorted(counts.items())),
+          ]
+          failures = [item for item in results if item.get("status") not in ("passed", "blocked")]
+          if failures:
+              lines.append("")
+              lines.append(f"### Non-passing executions ({len(failures)})")
+              lines.extend(f"- `{item.get('execution_id')}`: {item.get('status')} — {item.get('reason', '')}"
+                           for item in failures[:50])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload the slice summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: on-demand-execution-slice-${{ env.SLICE_ID }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/on-demand-executions/*/summary.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload bounded slice failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: on-demand-execution-diagnostics-${{ env.SLICE_ID }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/on-demand-executions/*/*.log
+          if-no-files-found: warn
+          retention-days: 10

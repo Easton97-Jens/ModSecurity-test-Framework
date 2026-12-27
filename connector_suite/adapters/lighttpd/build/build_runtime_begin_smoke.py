@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from modsecurity_test_framework.connector_context import ConnectorContext, framework_revision, source_path
+from modsecurity_connector_ci.lib.common_runtime_source import runtime_translation_units
 from modsecurity_connector_ci.lib.active_test_inventory import validate_output_root
 from connector_suite.adapters.lighttpd.harness.run_stock_sidecar_real_backend import (
     file_sha256, repository_revision, verify_product_sidecar_manifest,
@@ -22,13 +23,20 @@ _MODSECURITY_SHARED_LIBRARY_NAME = 'libmodsecurity.so'
 
 def product_source_digest(root: Path) -> str:
     """Match the product builder's ordered, NUL-framed source receipt."""
-    paths = [root / relative for relative in (
-        "connectors/lighttpd/stock_sidecar/stock_sidecar.c",
-        "connectors/lighttpd/stock_sidecar/stock_sidecar.h",
-        "common/runtime/msconnector_runtime.c", "common/runtime/msconnector_runtime.h",
-        "connectors/profile_registry.c", "connectors/profile_registry.h",
-        "common/src/header_validation_internal.h",
-    )]
+    # Mirror the build_stock_sidecar.sh receipt exactly: the sidecar pair,
+    # the runtime translation units in the shell's alphabetical glob order,
+    # then the runtime headers (the private header only in the module layout),
+    # the profile registry pair, and the Common sources and headers.
+    runtime_directory = root / "common/runtime"
+    paths = [root / "connectors/lighttpd/stock_sidecar/stock_sidecar.c",
+             root / "connectors/lighttpd/stock_sidecar/stock_sidecar.h"]
+    paths += sorted(runtime_directory.glob("msconnector_runtime*.c"))
+    paths += [runtime_directory / "msconnector_runtime.h"]
+    private_header = runtime_directory / "msconnector_runtime_internal.h"
+    if private_header.is_file():
+        paths.append(private_header)
+    paths += [root / "connectors/profile_registry.c", root / "connectors/profile_registry.h",
+              root / "common/src/header_validation_internal.h"]
     paths += sorted((root / "common/src").glob("*.c"))
     paths += sorted((root / "common/include/msconnector").glob("*.h"))
     digest = hashlib.sha256()
@@ -71,7 +79,9 @@ def main() -> int:
                "-I" + str(context.connector), "-I" + str(context.connector / "common/include"),
                "-I" + str(context.connector / "common/runtime"),
                "-I" + str(context.connector / "connectors/lighttpd/stock_sidecar"), "-I" + str(include),
-               str(source), str(context.connector / "common/runtime/msconnector_runtime.c"),
+               str(source),
+               *(str(unit) for unit in runtime_translation_units(
+                   context.connector / "common/runtime/msconnector_runtime.c")),
                str(context.connector / "connectors/profile_registry.c"),
                *(str(path) for path in sorted((context.connector / "common/src").glob("*.c"))),
                "-L" + str(libraries), "-Wl,-rpath," + str(libraries), "-lmodsecurity", "-lcrypto", "-lyajl",

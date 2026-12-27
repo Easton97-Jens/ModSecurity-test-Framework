@@ -3,8 +3,6 @@ from copy import deepcopy
 import hashlib
 import importlib
 import json
-import sys
-from pathlib import Path
 import unittest
 
 from modsecurity_test_framework.runners import nginx_phase4_contracts as contracts
@@ -53,6 +51,36 @@ def fixture(record):
                "first_body_byte_before_upstream_eos": spec["pause_between_chunks"],
                "upstream": {"chunk_sizes_sent": lengths, "eos_sent": True, "error_class": "none"},
                "raw_sha256": {name: hashlib.sha256(value).hexdigest() for name, value in raw.items()}}
+    if record in contracts.LOCAL_PRECOMMIT_IDS:
+        denied = b"denied"
+        intervention = {**event, "event": "phase4_intervention",
+                        "message_id": "MSCONN_EVENT_RESPONSE_BLOCKED", "rule_id": "1100301",
+                        "status": "blocked", "action": "deny", "requested_action": "deny",
+                        "actual_action": "deny", "http_status": 403, "original_http_status": 200,
+                        "visible_http_status": 403, "headers_sent": False,
+                        "response_committed": False, "response_started": False}
+        receipt["native_events"] = appends + [event, intervention]
+        receipt["observed_http_status"] = 403
+        receipt["response_bytes_received"] = len(denied)
+        projection = "/unit/projection"
+        receipt["docroot_projection_root"] = projection
+        seal = hashlib.sha256(body).hexdigest()
+        receipt["local_response"] = {
+            "fixture_leaf": "local-response.bin", "fixture_sha256": seal,
+            "marker_visible": False, "response_complete": True,
+            "projection_leaf": "__modsec_smoke_ready",
+        }
+        raw["local-response.bin"] = body
+        raw["response.bin"] = denied
+        raw["response.headers"] = (
+            f"HTTP/1.1 403 Forbidden\r\nContent-Length: {len(denied)}\r\n\r\n".encode())
+        raw["client.stdout"] = b"403"
+        raw["nginx.conf"] = (
+            'modsecurity_phase4_mode safe;\n'
+            f'location = {spec["request_path"]} {{\n'
+            f'alias "{projection}/__modsec_smoke_ready";\n}}\n'
+        ).encode()
+        rebind(receipt, raw)
     return receipt, raw
 
 

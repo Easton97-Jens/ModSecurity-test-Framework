@@ -27,3 +27,14 @@ Select commands from the current Framework `Makefile` and maintained docs. Run t
 ## Generated artifacts
 
 Generated reports are changed only through their generator. Keep build/runtime/evidence artifacts outside the Git worktree using the active Framework configuration roots.
+
+## Required execution for host acceptance
+
+The six-connector native HTTP/1.1 acceptance target must run every connector
+and every required case in the selected, validated profile and catalog. Do not
+substitute a different route, reuse an earlier run ID, or let a missing,
+skipped, canceled, blocked or stale result satisfy acceptance. Run all six,
+retain results for failed or blocked hosts, and require both catalog
+validation at the current revisions and the six-connector core check. A
+conditionally skipped CI job or zero process exit alone is not evidence.
+Keep historical and non-selected observations truthful and separate.

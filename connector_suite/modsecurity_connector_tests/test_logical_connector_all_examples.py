@@ -7,7 +7,7 @@ without redefining `phase4_mode`: every materialized profile must keep a real
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import re
@@ -169,10 +169,13 @@ PROFILE_MATRIX = {
         "files": ("envoy.yaml.in", "service.json", "msconnector-runtime.conf"),
         "required": (
             "envoy.filters.http.ext_proc",
-            "request_body_mode: STREAMED",
+            # Transition contract for the request-body hold policy: until the
+            # Parent flips the blocking bundles, either request-body mode is
+            # allowed, but the Envoy template and the Common runtime config
+            # must state the same mode (see the dedicated consistency test
+            # below).
             "response_body_mode: STREAMED",
             '"late_action_policy": "strict"',
-            "request_body_mode=streaming",
             "response_body_mode=streaming",
             "phase4_mode=strict",
             "rules_inline=SecRuleEngine On",
@@ -326,6 +329,41 @@ class LogicalConnectorAllExamplesTests(unittest.TestCase):
         self.assertEqual(service["late_action_policy"], "strict")
         self.assertEqual(service["max_header_count"], 128)
         self.assertEqual(service["max_body_chunk_bytes"], 1048576)
+
+    def test_request_body_hold_modes_are_consistent(self) -> None:
+        """Transition contract for the request-body hold policy.
+
+        Until the Parent flips the blocking bundles, either mode stays
+        allowed, but the Envoy template and the Common runtime config must
+        state the same mode, the HAProxy hold mode must select its host
+        buffering option, and a configured Traefik hold directory must be
+        absolute.
+        """
+        envoy_yaml = (source_path('examples/envoy/ext-proc/all/envoy.yaml.in', root=ROOT)).read_text(encoding="utf-8")
+        envoy_runtime = (source_path('examples/envoy/ext-proc/all/msconnector-runtime.conf', root=ROOT)).read_text(encoding="utf-8")
+        envoy_buffered = "request_body_mode: BUFFERED" in envoy_yaml
+        envoy_streamed = "request_body_mode: STREAMED" in envoy_yaml
+        self.assertTrue(
+            envoy_buffered ^ envoy_streamed,
+            "the envoy ext_proc all bundle must state exactly one request_body_mode",
+        )
+        if envoy_buffered:
+            self.assertIn("request_body_mode=buffered", envoy_runtime)
+            self.assertNotIn("request_body_mode=streaming", envoy_runtime)
+        else:
+            self.assertIn("request_body_mode=streaming", envoy_runtime)
+            self.assertNotIn("request_body_mode=buffered", envoy_runtime)
+        haproxy = (source_path('examples/haproxy/all/haproxy-htx.cfg', root=ROOT)).read_text(encoding="utf-8")
+        if "request-body-mode buffered" in haproxy:
+            self.assertIn("option http-buffer-request", haproxy)
+        traefik = (source_path('examples/traefik/native-uds/all/traefik-dynamic.yaml', root=ROOT)).read_text(encoding="utf-8")
+        for line in traefik.splitlines():
+            if "requestHoldDirectory:" in line:
+                value = line.split(":", 1)[1].strip().strip('"').strip("'")
+                self.assertTrue(
+                    value.startswith("/"),
+                    "requestHoldDirectory must be an absolute private path",
+                )
 
     def test_ext_authz_response_handle_is_removed_before_upstream(self) -> None:
         configuration = (

@@ -1,5 +1,5 @@
 """Validate an explicit prepared pair without changing its producer identity."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root
 
 import hashlib
 import json

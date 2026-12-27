@@ -2,6 +2,16 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
+## Current rust-base integration, 2026-12-27
+
+The active inventory selects77 execution selectors expanding to100 cases, under
+the unchanged cap of80 selectors/100 cases. The current rust base adds real host
+controls and explicitly documents five offline exceptions. Older80/100 snapshots
+below describe their recorded checkpoints. They are not the current selection.
+Python is pinned to3.15.3. After integration,245 focused native/direct-execution/
+source-projection/isolation guards pass on that actual interpreter. This does
+not repeat the historical host runs or qualify the ten unfinished full profiles.
+
 This package owns native self-test definitions extracted from the Connector
 product translation units. `extraction-manifest.json` records the original
 function digests. Definitions and assertions were preserved during extraction.

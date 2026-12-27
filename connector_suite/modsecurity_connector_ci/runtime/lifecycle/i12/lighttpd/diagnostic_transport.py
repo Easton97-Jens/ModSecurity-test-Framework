@@ -8,7 +8,6 @@ from pathlib import Path
 import socket
 import struct
 import time
-import sys as _i12_sys
 
 # Load the maintained Parent filesystem boundary from this checkout.
 

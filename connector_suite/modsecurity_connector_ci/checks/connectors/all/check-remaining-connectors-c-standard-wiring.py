@@ -1,5 +1,4 @@
 from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
-from pathlib import Path
 root=connector_root()
 mk=(test_root()/'connector_suite/connector.mk').read_text()
 script=source_path('ci/checks/connectors/all/check-remaining-connectors-c-standards.sh',root=root).read_text()

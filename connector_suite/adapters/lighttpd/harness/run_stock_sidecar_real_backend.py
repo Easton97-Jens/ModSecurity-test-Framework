@@ -2,7 +2,7 @@
 """Exercise the Stock-lighttpd sidecar against an unchanged lighttpd host."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, framework_revision
+from modsecurity_test_framework.connector_context import connector_root, source_path, framework_revision
 from modsecurity_test_framework.event_integrity import event_integrity_hash
 
 from dataclasses import dataclass
@@ -16,7 +16,6 @@ import re
 import secrets
 import socket
 import stat
-import struct
 import subprocess
 import sys
 import tempfile

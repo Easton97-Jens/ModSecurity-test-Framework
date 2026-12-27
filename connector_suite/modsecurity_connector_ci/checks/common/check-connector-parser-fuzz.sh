@@ -53,8 +53,10 @@ CLANG_BIN=$(command -v clang 2>/dev/null || true)
 [ -n "$CLANG_BIN" ] || blocked "missing clang with libFuzzer support"
 
 FUZZ_DIR="$TEST_ROOT/connector_suite/fuzz"
+# The Common runtime is one file or a main file plus its modules; the glob
+# covers exactly the translation units in both layouts.
 COMMON_SOURCES=""
-for source in "$REPO_ROOT/common/runtime/msconnector_runtime.c" "$REPO_ROOT"/common/src/*.c; do
+for source in "$REPO_ROOT"/common/runtime/msconnector_runtime*.c "$REPO_ROOT"/common/src/*.c; do
     COMMON_SOURCES="$COMMON_SOURCES $source"
 done
 
@@ -97,6 +99,12 @@ run_target() {
 }
 
 mkdir -p "$OUT_DIR"
+# The SPOP runtime is a main file plus separately compiled modules; the
+# harness includes all of them through one generated unity header. The
+# script only prints the header; this recipe writes the file.
+SPOP_UNITY="$OUT_DIR/haproxy_spop_runtime_unity.h"
+CONNECTOR_ROOT="$REPO_ROOT" "$PYTHON" -I \
+    "$TEST_ROOT/connector_suite/modsecurity_connector_ci/lib/haproxy_spop_runtime_source.py" > "$SPOP_UNITY"
 build_target http-authorization-request http_authorization_request_fuzz.c \
     "-DAUTH_SOURCE=\"$REPO_ROOT/common/runtime/http_authorization_service.c\""
 build_target traefik-engine-protocol traefik_engine_protocol_fuzz.c \
@@ -105,7 +113,7 @@ build_target traefik-engine-protocol traefik_engine_protocol_fuzz.c \
     "$REPO_ROOT/connectors/profile_registry.c"
 build_target haproxy-spop-payload haproxy_spop_payload_fuzz.c \
     -I"$REPO_ROOT/connectors/haproxy/src" -Dmain=haproxy_spoa_runtime_main_unused \
-    "-DSPOP_SOURCE=\"$REPO_ROOT/connectors/haproxy/src/haproxy_spop_diagnostic_runtime.c\"" \
+    "-DSPOP_SOURCE=\"$SPOP_UNITY\"" \
     "$REPO_ROOT/connectors/haproxy/src/haproxy_modsecurity_binding.c" \
     "$REPO_ROOT/connectors/haproxy/src/haproxy_modsecurity_mapper.c" \
     "$REPO_ROOT/connectors/haproxy/src/haproxy_spop_response_companion_backend.c" \

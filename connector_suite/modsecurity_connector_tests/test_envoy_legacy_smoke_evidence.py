@@ -1,6 +1,6 @@
 """Executed contracts for the native two-request Envoy legacy evidence bridge."""
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
 import json
 import os
@@ -100,7 +100,7 @@ class EnvoyLegacySmokeEvidenceTests(unittest.TestCase):
                          "common/rules/modsecurity_targeted_smoke.conf"):
             destination = checkout / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / relative, destination)
+            shutil.copyfile(source_path(relative), destination)
         (harness / "run_envoy_connector_runtime.sh").write_text(PRODUCER)
         verified = base / "verified"
         verified.mkdir(mode=0o700)

@@ -21,8 +21,14 @@ AUTHORITY = {"repository": "Easton97-Jens/ModSecurity-conector",
              "path": "ci/tooling/security-tools.lock.yml",
              "sha256": "ad2b62a5d698ba7211a02df8b0239b7d0be7b105e2154fef738d96242aeb7f64"}
 ACTION_RECORDS_SHA256 = "3830ab9e7242edf449b834f83b08b0e862e601d7ac7ec6586bf4ea1490b9b240"
-SOURCES_SHA256 = "1c60cb8a19bd8bf3d810ca8392626f30b938b05bbdeab2219222d61833712b8e"
+SOURCES_SHA256 = "8b547af9b90cf5a93ed4c58ca7584308f84251ae02ccbfbed50411e036b0586b"
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
+    ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
+        "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",
+        "current_sha256": "1da61526058b9e236f7f0c4b110888cfa397eef09c936ed6973caf01f1a490dc",
+        "reason": "Reject all candidate symlinks before trusted checkout, exclude only the verified Framework subtree from the final scan, and prevent candidate-directory Python imports.",
+        "change_record": "CR-20261212-offline-provenance-and-subcases",
+    },
     ".github/actions/connector-ci/quick-framework-check/quick-check/action.yml": {
         "baseline_sha256": "8b3ffdefc58a7a729e1183e2ea8373ef8a837dd22e04cb267017db8db7675ecb",
         "current_sha256": "7debcbce070b0ffa06a6708f5ad2268798b8cef88e814e2c433148b6e7bb8bb0",
@@ -31,10 +37,20 @@ REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     },
     ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml": {
         "baseline_sha256": "8e3b30d2fadb3ff858dd2d75dc55f0af48109696f6786c2fbdbcf3e27812cd41",
-        "current_sha256": "74eb3a535d9d91ad29bcb10450afbc60a902feb88b73816a3636d2305e90583e",
-        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot"
-        " and give the native lighttpd build its staged source and build trees.",
-        "change_record": "20261130-03-no-crs-lighttpd-build-paths",
+        "current_sha256": "f63cd3940fce5a47b02fa39f779e7025d979f853c3b527a8be037cb7a7216b47",
+        "reason": "Export pinned libModSecurity paths from the invocation-local No-CRS provisioning snapshot,"
+        " give the native lighttpd build its staged source and build trees, and admit the NGINX"
+        " native-module row of the extended closed No-CRS profile; retain CR/LF rejection"
+        " using shell syntax supported by the static Python contract parser.",
+        "change_record": "CR-20261215-maintenance-validator-repair",
+    },
+    ".github/actions/connector-ci/reusable-five-connectors-profile/aggregate/action.yml": {
+        "baseline_sha256": "ee594515c0485bdfe396bc104434f6b843bc77791da07cf9a09556b079551c7d",
+        "current_sha256": "bb7f4fb8d69b8456b08e73a2d51c0ab83c72fbc5a25dfa978dc4e82e38d924d4",
+        "reason": "Derive the expected five-profile artifact count from the emitted profile connector"
+        " list instead of the historical literal five, so the extended closed profile aggregates"
+        " every admitted row.",
+        "change_record": "CR-20261214-framework-ci-schedules",
     },
     ".github/actions/connector-ci/test-connectors-with-crs-no-mrts/connector-mode/action.yml": {
         "baseline_sha256": "748352eec501d6c8220cb64b405ebbd5ba1e6e2aa10d265d59610894685372c3",

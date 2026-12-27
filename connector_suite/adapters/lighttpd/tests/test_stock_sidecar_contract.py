@@ -7,7 +7,10 @@ Stock module remains an explicit P1/P3-only compatibility translation.
 """
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, framework_revision
+from modsecurity_test_framework.connector_context import connector_root, source_path, framework_revision
+from modsecurity_connector_ci.lib.common_runtime_source import (
+    read_common_runtime, runtime_translation_units)
+from modsecurity_connector_tests.c_source_contract import function_definition
 
 import contextlib
 import hashlib
@@ -36,7 +39,9 @@ SIDECAR_SOURCE = source_path('connectors/lighttpd/stock_sidecar/stock_sidecar.c'
 REAL_BACKEND_HARNESS = source_path('connectors/lighttpd/harness/run_stock_sidecar_real_backend.py', root=ROOT)
 BEGIN_SMOKE_SOURCE = source_path('connectors/lighttpd/stock_sidecar/runtime_begin_smoke.c', root=ROOT)
 BUILD_SCRIPT = source_path('connectors/lighttpd/build/build_stock_sidecar.sh', root=ROOT)
-COMMON_RUNTIME = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+COMMON_RUNTIME_PATH = source_path('common/runtime/msconnector_runtime.c', root=ROOT)
+# One expanded text in both source layouts: single file, or main file plus modules.
+COMMON_RUNTIME = read_common_runtime(root=ROOT)
 PROFILE_REGISTRY = source_path('connectors/profile_registry.c', root=ROOT)
 
 
@@ -594,7 +599,7 @@ int main(void) {
     int pair[2];
     unsigned char frame[64];
     size_t sent = 99U;
-    sidecar_deadline deadline = {sidecar_now_ms() + 1000U};
+    sidecar_deadline deadline = { .at_ms = sidecar_now_ms() + 1000U };
     assert(socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0);
     assert(fcntl(pair[0], F_SETFL, O_NONBLOCK) == 0);
     assert(sidecar_chunked_send(pair[0], (const unsigned char *)"hello", 5U, &deadline, &sent));
@@ -657,14 +662,80 @@ int main(void) {
         self._compile_and_run_c_harness(harness, prefix="stock-chunked-spool-",
             filename="chunked_spool", compiler=compiler, include_directory=include_directory, link_crypto=True)
 
+    def test_failed_existing_spool_growth_releases_only_its_reservation(self) -> None:
+        compiler = shutil.which("cc")
+        include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
+        if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
+            self.skipTest("requires C compiler and libmodsecurity headers")
+        if not _sidecar_decodes_chunked():
+            self.skipTest("this Product rejects chunked transfer coding")
+        harness = r"""
+#define fstatvfs test_fstatvfs
+#define posix_fallocate test_fallocate
+#include "__SIDECAR_SOURCE__"
+#undef fstatvfs
+#undef posix_fallocate
+#include <assert.h>
+static int fail_after_allocation, post_allocation_failure, growth_completed;
+int test_fstatvfs(int fd, struct statvfs *value) {
+    (void)fd;
+    if (post_allocation_failure) { errno=ENOSPC;return -1; }
+    memset(value,0,sizeof(*value));value->f_frsize=4096;value->f_bavail=1024;
+    return 0;
+}
+int test_fallocate(int fd, off_t offset, off_t length) {
+    assert(offset==0 && length>0);
+    if (ftruncate(fd,length)!=0) return errno;
+    if (pwrite(fd,"x",1,length-1)!=1) return errno;
+    if (fail_after_allocation) {
+        growth_completed=1;
+        post_allocation_failure=1;
+    }
+    return 0;
+}
+static sidecar_exchange_state state_for(sidecar_options *options, sidecar_spool_budget *budget) {
+    sidecar_exchange_state state;memset(&state,0,sizeof(state));
+    state.dependencies.options=options;state.dependencies.spool_budget=budget;
+    state.payload.request_spool_fd=-1;state.deadline.at_ms=sidecar_now_ms()+10000;
+    return state;
+}
+int main(void) {
+    int directory=open("__TEST_ROOT__",O_RDONLY|O_DIRECTORY);assert(directory>=0);
+    sidecar_options options={.spool_directory_fd=directory};
+    sidecar_spool_budget budget={.lock=PTHREAD_MUTEX_INITIALIZER,.capacity=16384,.free_reserve=0};
+    sidecar_exchange_state growing=state_for(&options,&budget);
+    sidecar_exchange_state peer=state_for(&options,&budget);
+    assert(sidecar_reserve_request_spool(&growing,1));
+    assert(sidecar_reserve_request_spool(&peer,1));
+    assert(budget.reserved==8192 && growing.payload.spool_reservation==4096);
+    int spool=growing.payload.request_spool_fd;assert(spool>=0);
+    int peer_spool=peer.payload.request_spool_fd;assert(peer_spool>=0);
+    /* Allocate on the existing descriptor, then fail its independent space check. */
+    fail_after_allocation=1;
+    assert(!sidecar_reserve_request_spool(&growing,4097));
+    assert(growth_completed && post_allocation_failure);
+    assert(errno==ENOSPC && growing.failure_status==503);
+    errno=0;assert(fcntl(spool,F_GETFD)==-1 && errno==EBADF);
+    assert(growing.payload.request_spool_fd==-1 && growing.payload.spool_reservation==0);
+    assert(budget.reserved==4096 && peer.payload.spool_reservation==4096);
+    assert(peer.payload.request_spool_fd==peer_spool && fcntl(peer_spool,F_GETFD)>=0);
+    /* Later exchange cleanup must not debit the surviving peer a second time. */
+    sidecar_release_request_spool(&growing);assert(budget.reserved==4096);
+    sidecar_release_request_spool(&peer);assert(budget.reserved==0);
+    assert(close(directory)==0);assert(pthread_mutex_destroy(&budget.lock)==0);return 0;
+}
+"""
+        self._compile_and_run_c_harness(harness, prefix="stock-spool-growth-failure-",
+            filename="spool_growth_failure", compiler=compiler,
+            include_directory=include_directory, link_crypto=True)
+
     def test_private_spool_anchors_storage_and_rejects_unsafe_roots(self) -> None:
         compiler = shutil.which("cc")
         include_directory = Path(os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"))
         if compiler is None or not (include_directory / "modsecurity/modsecurity.h").is_file():
             self.skipTest("requires C compiler and libmodsecurity headers")
-        runtime = COMMON_RUNTIME.read_text(encoding="utf-8")
-        start = runtime.index("int msconnector_runtime_private_directory_ancestors_are_safe(")
-        end = runtime.index("typedef struct msconnector_runtime_owned_config", start)
+        harness_check = function_definition(COMMON_RUNTIME,
+            "msconnector_runtime_private_directory_ancestors_are_safe")
         harness = r'''
 #define MSCONNECTOR_STOCK_SIDECAR_MAIN
 #define main stock_sidecar_program_main
@@ -722,7 +793,7 @@ int main(void) {
     assert(unlink(safe)==0);assert(unlink(link)==0);assert(rmdir(moved)==0);assert(rmdir(unsafe)==0);
     return 0;
 }
-'''.replace("__ANCESTOR_CHECK__", runtime[start:end])
+'''.replace("__ANCESTOR_CHECK__", harness_check)
         self._compile_and_run_c_harness(harness, prefix="stock-private-spool-",
             filename="spool_security", compiler=compiler, include_directory=include_directory, link_crypto=True)
 
@@ -1672,7 +1743,7 @@ int main(void) {
         self.assertIn("sidecar_read_response_body", source)
         self.assertIn("unsigned char chunk[SIDECAR_IO_CHUNK]", source)
         self.assertIn("#define SIDECAR_IO_CHUNK (2U * 1024U)", source)
-        runtime_source = COMMON_RUNTIME.read_text(encoding="utf-8")
+        runtime_source = COMMON_RUNTIME
         self.assertIn("begin_or_resume_streaming_body_phase", runtime_source)
         self.assertIn("MSCONNECTOR_PHASE_RESPONSE_BODY, companion, error", runtime_source)
         self.assertNotIn("response_body = malloc(state->payload.response_headers.content_length)", source)
@@ -1784,7 +1855,7 @@ int main(void) {
     static char value[65536U];
     msconnector_header header;
     sidecar_headers headers;
-    sidecar_deadline deadline;
+    sidecar_deadline deadline = {0};
     size_t bytes_sent = 0U;
 
     memset(value, 'x', sizeof(value));
@@ -2023,7 +2094,7 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
             command.extend([str(send_wrapper), "-Wl,--wrap=send"])
         if allocation_wrapper is not None:
             command.extend([str(allocation_wrapper), "-Wl,--wrap=posix_fallocate"])
-        command.extend([str(source), str(COMMON_RUNTIME), str(PROFILE_REGISTRY)])
+        command.extend([str(source), *(str(unit) for unit in runtime_translation_units(COMMON_RUNTIME_PATH)), str(PROFILE_REGISTRY)])
         command.extend(str(path) for path in COMMON_SOURCES)
         command.extend([
             f"-L{cls.library_dir}", f"-Wl,-rpath,{cls.library_dir}",
@@ -3114,6 +3185,138 @@ class StockSidecarLoopbackContractTest(unittest.TestCase):
                     )
                     self.assertEqual(_status(sidecar.exchange(request)), 417)
                     self.assertEqual(upstream.record_count(), 0)
+
+    def test_client_reset_during_idle_backend_response_closes_upstream(self) -> None:
+        normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        prefix = b"abort-prefix"
+        rule = 'SecAction "id:9801203,phase:4,deny,status:429,log"'
+
+        for send_prefix in (False, True):
+            with self.subTest(send_prefix=send_prefix):
+                backend_ready = threading.Event()
+                backend_done = threading.Event()
+                backend_eof = threading.Event()
+                backend_eof_at: list[float] = []
+                backend_errors: list[str] = []
+                transaction_id = f"cancel-response-{'prefix' if send_prefix else 'headers'}"
+
+                def stalled_backend(handler) -> None:
+                    is_followup = False
+                    try:
+                        handler.request.settimeout(3.0)
+                        request = bytearray()
+                        while b"\r\n\r\n" not in request:
+                            part = handler.request.recv(4096)
+                            if not part:
+                                raise AssertionError("incomplete upstream request")
+                            request.extend(part)
+                        handler.server.record(bytes(request))
+                        is_followup = b"POST /after-client-reset HTTP/1.1" in request
+                        if is_followup:
+                            handler.request.sendall(normal)
+                            return
+                        if send_prefix:
+                            handler.request.sendall(
+                                b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                                b"Content-Length: 100\r\nConnection: close\r\n\r\n" + prefix
+                            )
+                        backend_ready.set()
+                        if handler.request.recv(1) == b"":
+                            backend_eof_at.append(time.monotonic())
+                            backend_eof.set()
+                        else:
+                            backend_errors.append("unexpected upstream request bytes")
+                    except (OSError, AssertionError) as error:
+                        backend_errors.append(f"{type(error).__name__}: {error}")
+                    finally:
+                        if not is_followup:
+                            backend_done.set()
+
+                with mock.patch.object(_RecordingUpstreamHandler, "handle", stalled_backend):
+                    with self._fixture(rule, lambda _request: b"", timeout_ms=5000,
+                        phase4_mode="safe", engine_request_limit=1048576,
+                        engine_request_limit_action="Reject", engine_response_limit=1048576,
+                        engine_response_limit_action="Reject",
+                    ) as (sidecar, upstream, events, _config):
+                        client = sidecar.connect()
+                        try:
+                            client.sendall(self._request(
+                                "/cancel-response",
+                                extra_headers=f"X-Request-ID: {transaction_id}\r\n".encode("ascii"),
+                            ))
+                            self.assertTrue(backend_ready.wait(2.0), "upstream was not ready")
+                            if send_prefix:
+                                received = bytearray()
+                                while prefix not in received:
+                                    part = client.recv(4096)
+                                    self.assertTrue(part, "response prefix was not delivered")
+                                    received.extend(part)
+                            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                              struct.pack("ii", 1, 0))
+                            started = time.monotonic()
+                        finally:
+                            client.close()
+                        self.assertTrue(backend_done.wait(2.0),
+                                        "upstream remained open until the sidecar deadline")
+                        self.assertTrue(backend_eof.is_set(), backend_errors)
+                        self.assertLess(backend_eof_at[0] - started, 2.0)
+                        text = self._wait_for_event(events, "client_cancel")
+                        records = [json.loads(line) for line in text.splitlines()]
+                        transaction_events = [record for record in records
+                                              if record.get("transaction_id") == transaction_id]
+                        terminal = [record for record in transaction_events
+                                    if record.get("message_id") == "MSCONN_EVENT_CLIENT_CANCEL"]
+                        self.assertEqual(len(terminal), 1, transaction_events)
+                        self.assertIn(b"POST /cancel-response HTTP/1.1", upstream.records[0])
+                        self.assertIn(f"X-Request-ID: {transaction_id}\r\n".encode("ascii"),
+                                      upstream.records[0])
+                        self.assertEqual(terminal[0]["event"], "client_cancel")
+                        self.assertEqual(terminal[0]["status"], "error")
+                        self.assertIs(terminal[0]["cancelled"], True)
+                        self.assertIs(terminal[0]["eos_seen"], False)
+                        self.assertEqual(terminal[0]["rule_id"], "")
+                        self.assertFalse(any(record.get("message_id") == "MSCONN_EVENT_ENGINE_TIMEOUT"
+                                             for record in transaction_events))
+                        self.assertFalse(any(record.get("rule_id") == "9801203"
+                                             for record in transaction_events))
+                        self.assertEqual(_status(sidecar.exchange(
+                            self._request("/after-client-reset"))), 200)
+                        self.assertEqual(upstream.record_count(), 2)
+                        self.assertIsNone(sidecar.process.poll())
+
+    def test_request_half_close_keeps_complete_backend_response(self) -> None:
+        backend_ready = threading.Event()
+        release = threading.Event()
+        body = b"half-close-ok"
+        normal = (b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                  + str(len(body)).encode("ascii") + b"\r\nConnection: close\r\n\r\n" + body)
+
+        def delayed_backend(_request: bytes) -> bytes:
+            backend_ready.set()
+            return normal if release.wait(2.0) else b""
+
+        with self._fixture("", delayed_backend, timeout_ms=5000,
+            engine_request_limit=1048576, engine_request_limit_action="Reject",
+            engine_response_limit=1048576, engine_response_limit_action="Reject",
+        ) as (sidecar, upstream, events, _config):
+            try:
+                with sidecar.connect() as client:
+                    client.sendall(self._request("/half-close"))
+                    client.shutdown(socket.SHUT_WR)
+                    self.assertTrue(backend_ready.wait(2.0), "upstream was not ready")
+                    release.set()
+                    received = bytearray()
+                    while True:
+                        part = client.recv(4096)
+                        if not part:
+                            break
+                        received.extend(part)
+                self.assertEqual(_status(bytes(received)), 200)
+                self.assertEqual(bytes(received).split(b"\r\n\r\n", 1)[1], body)
+                self.assertEqual(upstream.record_count(), 1)
+                self.assertNotIn("client_cancel", events.read_text() if events.exists() else "")
+            finally:
+                release.set()
 
     def test_timeout_and_client_cancel_emit_distinct_terminal_events(self) -> None:
         normal = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"

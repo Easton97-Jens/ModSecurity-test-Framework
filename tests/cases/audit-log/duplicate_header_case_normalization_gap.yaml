@@ -24,7 +24,7 @@ rules: |
   SecAuditLogParts ABHZ
   SecAuditLog "@@AUDIT_LOG@@"
   SecAuditLogStorageDir "@@AUDIT_LOG_DIR@@"
-  SecRule REQUEST_HEADERS_NAMES "@contains x-demo" "id:4607,phase:1,deny,status:403,msg:'duplicate header case normalization gap'"
+  SecRule REQUEST_HEADERS_NAMES "@contains x-demo" "id:4607,phase:1,t:lowercase,deny,status:403,msg:'duplicate header case normalization gap'"
 request:
   method: GET
   path: "/"

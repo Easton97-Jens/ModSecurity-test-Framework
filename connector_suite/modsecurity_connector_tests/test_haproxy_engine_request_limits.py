@@ -1,5 +1,4 @@
 """Genuine engine request policy through the binding; no HAProxy host claim."""
-from pathlib import Path
 import subprocess
 import unittest
 

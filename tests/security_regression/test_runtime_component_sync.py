@@ -121,6 +121,7 @@ class RuntimeComponentSyncTests(unittest.TestCase):
             set(profiles),
             {
                 "nginx-h1",
+                "nginx-h1-h2",
                 "haproxy-htx",
                 "haproxy-spoe-spop",
                 "envoy-ext-authz",

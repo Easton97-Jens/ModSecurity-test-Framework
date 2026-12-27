@@ -16,7 +16,6 @@ import os
 import re
 from pathlib import Path
 import stat
-import sys
 from typing import Any, Mapping
 
 from modsecurity_test_framework.result_identity import RESULT_BINDING_FIELDS, validate_result_binding, validate_request_observation
@@ -31,7 +30,7 @@ from modsecurity_connector_ci.runtime.lifecycle import nginx_native_collection a
 
 # Both producer collection and direct canonical finalization use this contract.
 from modsecurity_connector_ci.runtime.lifecycle.traefik_hostruntime import (
-    HOSTRUNTIME_DETAIL_FIELDS, HOSTRUNTIME_EVIDENCE_FIELDS, HOSTRUNTIME_PROFILES,
+    HOSTRUNTIME_PROFILES,
     _hostruntime_token, validate_hostruntime_source,
 )
 
@@ -1627,6 +1626,25 @@ def _validate_row_runtime_record_identities(row, records):
                 raise ValueError(f"source/event identity mismatch: {field}")
 
 
+def _bind_apache_runtime_run_id(row, records, connector):
+    """Project a validated request window's run onto its native transaction."""
+    if connector != "apache":
+        return records
+    try:
+        binding = validate_result_binding(row)
+    except ValueError:
+        return records
+    return [
+        {**record, "run_id": binding["run_id"]}
+        if (record.get("connector") == "apache"
+            and record.get("integration_mode") == "native-httpd-module"
+            and record.get("transaction_id") == binding["transaction_id"]
+            and "run_id" not in record)
+        else record
+        for record in records
+    ]
+
+
 def row_runtime_records(
     row: dict[str, Any],
     decision_path: Path | None,
@@ -1648,6 +1666,7 @@ def row_runtime_records(
     records = [record for record in records
                if transaction_ids and transaction_ids.intersection(record_transaction_ids(record))]
     _validate_row_runtime_record_identities(row, records)
+    records = _bind_apache_runtime_run_id(row, records, connector)
     evidence = first_byte_evidence_record(row.get("first_byte_evidence_path"), allowed_source_root)
     binding = None
     if connector == "nginx" and row.get("first_byte_evidence_path"):
@@ -2268,6 +2287,12 @@ def _validate_traefik_probe_observation(row, summary, seen_requests, seen_cases)
             or row.get("integration_mode") != summary.get("integration_mode")
             or row.get("integration_mode") not in {"native-traefik-middleware", "forwardAuth"}):
         raise ValueError("invalid Traefik client observation")
+    if row.get("integration_mode") == "forwardAuth" and (
+            row.get("phase4_mode", "safe") not in {"safe", "off"}
+            or row.get("phase4_mode", "safe") != summary.get("phase4_mode", "safe")
+            or (row.get("case_id") == "traefik_phase4_off_log_only"
+                and row.get("phase4_mode") != "off")):
+        raise ValueError("MRC1 client observation mode differs from its summary or case")
     if row["request_id"] in seen_requests or row["case_id"] in seen_cases:
         raise ValueError("duplicate Traefik request or case observation")
     seen_requests.add(row["request_id"])
@@ -2854,13 +2879,20 @@ def _hostruntime_expected_identity() -> dict[str, Any]:
     if profile not in HOSTRUNTIME_PROFILES:
         raise ValueError("hostruntime requires the explicit canonical Traefik host profile")
     integration_mode, selection_profile = HOSTRUNTIME_PROFILES[profile]
+    mode = "safe"
+    if profile == "classic-mrc1-response-observer" and os.environ.get("NO_CRS_SELECTION_PROFILE") == "traefik_mrc1_h1_off_v1":
+        if os.environ.get("TRAEFIK_MRC1_PHASE4_MODE") != "off":
+            raise ValueError("MRC1 Off selector requires explicit Off mode")
+        selection_profile, mode = "traefik_mrc1_h1_off_v1", "off"
+    elif os.environ.get("TRAEFIK_MRC1_PHASE4_MODE", "safe") != "safe" and profile == "classic-mrc1-response-observer":
+        raise ValueError("MRC1 Safe selector requires explicit Safe mode")
     expected = {
         "schema_version": 1, "run_id": os.environ.get("NO_CRS_RUN_ID", ""),
         "source_revision": os.environ.get("CONNECTOR_REVISION", ""),
         "framework_revision": os.environ.get("FRAMEWORK_REVISION", ""),
         "integration_mode": integration_mode, "host_profile": profile,
         "selection_profile": selection_profile, "artifact_profile": "full_lifecycle",
-        "phase4_mode": "safe", "transport_protocol": "http1",
+        "phase4_mode": mode, "transport_protocol": "http1",
     }
     if (os.environ.get("NO_CRS_ARTIFACT_PROFILE") != "full_lifecycle"
             or not _hostruntime_token(expected["run_id"])

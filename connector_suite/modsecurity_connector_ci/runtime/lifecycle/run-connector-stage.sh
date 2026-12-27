@@ -26,9 +26,15 @@ NO_CRS_SELECTED_CASES_MISSING_MESSAGE='FAIL: capability-selected No-CRS runner c
 readonly NO_CRS_SELECTED_CASES_MISSING_MESSAGE
 
 case "${NO_CRS_SELECTION_PROFILE:-full_catalog}" in
-    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1) ;;
+    full_catalog|apache_h1_v1|haproxy_spop_h1_observer_v1|traefik_native_h1_v1|traefik_mrc1_h1_v1|traefik_mrc1_h1_off_v1) ;;
     *) echo "FAIL: unknown NoCRS selection profile" >&2; exit 2 ;;
 esac
+
+if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ] &&
+    [ "$connector:$stage:$NO_CRS_ARTIFACT_PROFILE:$FULL_LIFECYCLE_HOST_PROFILE:${TRAEFIK_MRC1_PHASE4_MODE:-}" != traefik:no_crs_baseline:full_lifecycle:classic-mrc1-response-observer:off ]; then
+    echo "FAIL: MRC1 Off selection requires its exact Traefik H1 profile and Off mode" >&2
+    exit 2
+fi
 
 if [ "${NO_CRS_SELECTION_PROFILE:-}" = haproxy_spop_h1_observer_v1 ]; then
     [ "$connector:$stage" = haproxy:no_crs_baseline ] || {
@@ -129,6 +135,9 @@ if [ "$stage" = no_crs_baseline ] && [ "$NO_CRS_ARTIFACT_PROFILE" = full_lifecyc
     if [ "$connector:$FULL_LIFECYCLE_HOST_PROFILE" = traefik:classic-mrc1-response-observer ]; then
         expected_profile=classic-mrc1-response-observer
         expected_target=full-lifecycle-traefik-mrc1
+        if [ "${NO_CRS_SELECTION_PROFILE:-}" = traefik_mrc1_h1_off_v1 ]; then
+            expected_target=full-lifecycle-traefik-mrc1-off
+        fi
     fi
     if [ "$FULL_LIFECYCLE_HOST_PROFILE" != "$expected_profile" ] || \
        [ "$FULL_LIFECYCLE_EXECUTED_TARGET" != "$expected_target" ]; then
@@ -238,13 +247,17 @@ run_full_lifecycle_haproxy_htx() {
     # The overlay build is connector-local while its pinned source and
     # libmodsecurity prerequisites remain in Cache-v2 shared components.
     # Its raw native HTX records are collected only from this selected host.
+    # The native HTX runtime target is a specialist native lifecycle route;
+    # this helper is the single explicit authorization point for it, so the
+    # closed five-connector profile and the full-lifecycle target share one
+    # gate instead of each carrying its own.
     case "$PYTHON" in
         /*) python_bin=$PYTHON ;;
         */*) python_bin=$CONNECTOR_ROOT/$PYTHON ;;
         *) python_bin=$PYTHON ;;
     esac
     # shellcheck disable=SC2016 # The explicitly invoked inner shell expands this script.
-    exec "$TEST_ROOT/connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh" env PYTHON="$python_bin" sh -eu -c '
+    exec "$TEST_ROOT/connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh" env PYTHON="$python_bin" ON_DEMAND_TESTS=1 sh -eu -c '
         : "${HAPROXY_SOURCE_DIR:?HAProxy source was not provisioned}"
         : "${MODSECURITY_INCLUDE_DIR:?libmodsecurity headers were not provisioned}"
         : "${MODSECURITY_LIB_DIR:?libmodsecurity library was not provisioned}"
@@ -257,6 +270,19 @@ run_full_lifecycle_haproxy_htx() {
             HAPROXY_HTX_EVENT_LOG_PATH="$RUNTIME_ROOT/events.jsonl" \
             PYTHON="$PYTHON"
     '
+}
+
+# The selected native host routes are specialist native lifecycle targets in
+# the Parent connector Makefiles.  Only the closed five-connector profile and
+# the full-lifecycle targets reach them, and both authorize them explicitly
+# through this narrow dispatch; the shared generic master runner below keeps
+# its compatibility routes whenever no closed profile is selected.
+run_remaining_connector_native() {
+    # run_remaining_connector always execs, so this explicit authorization
+    # export cannot leak into a later stage of the same shell.
+    ON_DEMAND_TESTS=1
+    export ON_DEMAND_TESTS
+    run_remaining_connector "$@"
 }
 
 case "$connector:$stage" in
@@ -282,7 +308,17 @@ case "$connector:$stage" in
         run_framework_host "run-$connector-smoke.sh" start_smoke \
             RUN_ONE_CASE=1 TEST_CASE=allow_without_marker
         ;;
-    apache:minimal_runtime_smoke|nginx:minimal_runtime_smoke|haproxy:minimal_runtime_smoke)
+    apache:minimal_runtime_smoke|nginx:minimal_runtime_smoke)
+        run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
+            RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
+        ;;
+    haproxy:minimal_runtime_smoke)
+        if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
+            # The closed five-connector profile selects the native HTX filter,
+            # not the SPOE/SPOP compatibility smoke.  This helper execs; the
+            # compatibility runner below stays the generic master route.
+            run_full_lifecycle_haproxy_htx
+        fi
         run_framework_host "run-$connector-smoke.sh" minimal_runtime_smoke \
             RUN_ONE_CASE=0 SMOKE_CASES="allow_without_marker deny_header_marker_403"
         ;;
@@ -383,12 +419,31 @@ PY
         run_remaining_connector start-smoke-lighttpd
         ;;
     envoy:minimal_runtime_smoke)
+        if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
+            # The closed five-connector profile selects the streamed ext_proc
+            # route; run_remaining_connector execs, so ext_authz compatibility
+            # evidence can never be reached from this lane.
+            run_remaining_connector_native runtime-smoke-envoy-ext-proc
+        fi
         run_remaining_connector runtime-smoke-envoy
         ;;
     traefik:minimal_runtime_smoke)
+        if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
+            # The closed five-connector profile selects the native middleware
+            # with its persistent UDS engine service; run_remaining_connector
+            # execs, so forwardAuth compatibility evidence can never be
+            # reached from this lane.
+            run_remaining_connector_native runtime-smoke-traefik-native
+        fi
         run_remaining_connector runtime-smoke-traefik
         ;;
     lighttpd:minimal_runtime_smoke)
+        if [ -n "$FIVE_CONNECTOR_PROFILE" ]; then
+            # The closed five-connector profile selects the patched native
+            # module; run_remaining_connector execs, so the stock sidecar
+            # compatibility smoke can never be reached from this lane.
+            run_remaining_connector_native runtime-smoke-lighttpd-patched
+        fi
         run_remaining_connector runtime-smoke-lighttpd
         ;;
     envoy:no_crs_baseline)

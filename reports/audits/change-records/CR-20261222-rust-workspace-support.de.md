@@ -1154,3 +1154,23 @@ Dateien und ein früherer Konfigurationspfad. Daraus folgen keine Ersatzinstalla
 Dummy-Konfiguration, gelockerte Prüfung oder native Freigabe. Die vier begonnenen
 Rust-Common-Dateien bleiben für den folgenden Migrationsschritt erhalten. Alle zehn
 vollständigen Profilabnahmen bleiben offen.
+
+### Aktuelle Integration der rust-Basis, 2026-12-27
+
+Das aktive Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
+unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
+ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
+Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
+Auswahl ist77/100. Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
+245 fokussierte Native-/Direktausführungs-/Quellprojektions-/Isolationskontrollen
+mit diesem tatsächlichen Interpreter. Historische Hostläufe werden dadurch nicht
+wiederholt; die zehn vollständigen Profile bleiben unabgenommen.
+
+Fünf eingehende Testmodule enthielten veraltete Katalog-Assertions (169 Fälle/acht
+Phase-4-Records/Minimal) und nutzten Postcommit-Fixtures für drei neu zugelassene
+Precommit-Deny-Records. Sie prüfen jetzt den tatsächlichen170-Fälle-Katalog, die
+exakte11-Record-Menge und Safe-Semantik; alle drei positiven synthetischen
+Precommit-Receipts binden lokale Response-/Konfigurations-/Event-/Wire-Hashes.
+Bestehende Negativkontrollen und sämtliche Produkt-/Katalog-/Validatorquellen
+bleiben unverändert. Ursprüngliche Fehler und der Bytevergleich mit dem exakten
+eingehenden42f34b33-Stand bleiben als private Belege erhalten.

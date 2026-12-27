@@ -1,10 +1,9 @@
 """NGINX evidence file boundaries; synthetic tests, never host qualification."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_test_framework.storage import storage_root
 
 import hashlib
 import io
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -314,9 +313,12 @@ class EvidenceBoundaryTests(unittest.TestCase):
 
     def test_report_publication_is_limited_to_its_exact_tracked_destination(self):
         name = "ci/runtime/lifecycle/i12/nginx/evidence-20261015.json"
-        self.assertEqual(REPORT.output_path(ROOT / name, name), ROOT / name)
+        tracked = source_path(name)
+        self.assertEqual(REPORT.output_path(tracked, name), tracked)
+        # The logical ID resolves through the source map, never to a stale Parent copy.
+        self.assertNotEqual(tracked, ROOT / name)
         for destination in (self.scratch / "report.json", source_path('docs/unrelated.md', root=ROOT),
-                            ROOT / "docs/../" / name):
+                            ROOT / "docs/../" / name, ROOT / name):
             with self.subTest(destination=destination):
                 with self.assertRaises(ValueError):
                     REPORT.output_path(destination, name)

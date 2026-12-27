@@ -1,9 +1,8 @@
 """Static safety and wiring contracts for the local HAProxy combined harness."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 
 from pathlib import Path
 import hashlib
-import importlib.util
 import json
 import os
 import subprocess

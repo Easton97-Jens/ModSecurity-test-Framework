@@ -110,6 +110,21 @@ LOCK_DESCRIPTORS: tuple[dict[str, str], ...] = (
         "provenance": "github-release:{NGINX_RELEASE_TAG}",
     },
     {
+        # Same pinned nginx source tuple; the h1-h2 lane builds the validated
+        # --with-http_ssl_module --with-http_v2_module configuration for the
+        # request-body/transport runtime evidence.
+        "id": "nginx-h1-h2",
+        "component": "nginx",
+        "profile": "http/1.1+h2",
+        "version": "NGINX_RELEASE_TAG",
+        "asset": "NGINX_RELEASE_ASSET_NAME",
+        "url": "NGINX_DOWNLOAD_URL",
+        "sha": "NGINX_SHA256",
+        "source": "NGINX_SOURCE_REPO_URL",
+        "version_prefix": "release-",
+        "provenance": "github-release:{NGINX_RELEASE_TAG}",
+    },
+    {
         "id": "haproxy-htx",
         "component": "haproxy",
         "profile": "htx",

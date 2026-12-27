@@ -2,6 +2,17 @@
 
 **Sprache:** [English](connector-test-suite.md) | Deutsch
 
+## Aktuelle Integration der rust-Basis, 2026-12-27
+
+Das aktive Inventar wählt77 Ausführungsselektoren mit100 Fällen unter der
+unveränderten Obergrenze von80 Selektoren/100 Fällen. Die aktuelle rust-Basis
+ergänzt echte Hostkontrollen und dokumentiert fünf Offline-Ausnahmen ausdrücklich.
+Ältere80/100-Angaben unten beschreiben ihre damaligen Checkpoints; die aktuelle
+Auswahl ist77/100. Python ist auf3.15.3 festgelegt. Nach der Integration bestehen
+245 fokussierte Native-/Direktausführungs-/Quellprojektions-/Isolationskontrollen
+mit diesem tatsächlichen Interpreter. Historische Hostläufe werden dadurch nicht
+wiederholt; die zehn vollständigen Profile bleiben unabgenommen.
+
 Das Framework besitzt Common- und Connector-Tests, Fixtures, Fehlermodule,
 Testadapter, Auswahl und Inventare, Bereitstellung, Orchestrierung, Erfassung,
 Korrelation, Validierung und Reportgeneratoren. Dazu gehören Prüfungen der
@@ -31,6 +42,45 @@ mehr als 100 Standardfälle ab. Die aktuellen Standard- und On-Demand-Zahlen
 stehen im gewählten Inventar. Definitionen, ausgewählte Fälle, Ausführungen und
 beobachtete Läufe sind unterschiedliche Größen. Ein Wiederholungsversuch gehört
 zum selben Fall. Archivierte Einträge verlangen explizite On-Demand-Auswahl.
+
+### Beobachtetes Host-Verhalten priorisieren
+
+Das standardmäßige No-CRS-Inventar enthält je Host zwei Smoke-Fälle:
+eine erlaubte und eine blockierte Anfrage. NGINX nutzt das native H1-Modul
+über den normalen isolierten Host-Runner. Das ist getrennt von der
+geschützten NGINX-Exact-Head-Suite für den Log-Callback. Im Parent-Checkout
+wählt `make test-no-crs` den No-CRS-Lauf aus,
+`make test-host-smoke` nur die sechs Smoke-Ausführungen mit Anfragen und
+`make runtime-smoke-nginx` nur die beiden NGINX-Fälle. Der reine Host-Lauf
+prüft nach einem Einzelfehler die verbleibenden Hosts weiter; die Regeln
+für Fehler und übersprungene Tests bleiben unverändert. Beides ist kein
+Nachweis für P2–P4 oder Produktionsreife.
+
+Die No-CRS-Auswahl enthält weiterhin reine Konfigurationsprüfungen. Diese
+schicken keine Anfragen und gelten nicht als Host-Beobachtung. Die kurzen
+Smoke-Läufe für HAProxy, Envoy, Traefik und lighttpd gelten weiterhin für
+ihre bisherigen Kompatibilitätsprofile, nicht für natives HTX, ext_proc,
+native UDS oder gepatchtes lighttpd. Den getrennten nativen Lifecycle-Lauf
+startet der Parent explizit mit
+`make ON_DEMAND_TESTS=1 full-lifecycle-all-connectors` und den dort
+benötigten laufspezifischen Eingaben. Ein blockierter Host oder fehlender
+Beleg ist kein PASS und darf nicht durch ein anderes Profil ersetzt werden.
+
+Der native Gesamtlauf ist eine Abnahme, kein Smoke-Bericht. Er verlangt eine
+frische Lauf-ID und alle sechs unterschiedlichen Connectoren. Ein fehlender,
+nicht ausgeführter, übersprungener, blockierter, abgebrochener oder veralteter
+**Pflichtfall** verhindert die Abnahme. Nach den Host-Läufen werden die
+kanonischen Nachweise und der gemeinsame Sechs-Connector-Kern geprüft.
+Nicht gewählte Katalogeinträge und historische Berichte bleiben getrennt
+und zählen nicht als Abdeckung dieses Laufs.
+
+Zwei interne Prüfungen bleiben verfügbar, laufen aber nicht mehr im
+Standard: eine synthetische HAProxy/SPOP-Beobachtung und das historische
+Konfigurations-Ledger. Im oben beschriebenen Connector-Kontext
+lassen sie sich mit `--on-demand --execution offline.haproxy-spop-observation`
+bzw. `--on-demand --execution offline.configuration-ledger` auswählen.
+Die kanonischen Discovery-, Limit-, Herkunfts-, Isolations- und
+Sicherheitsprüfungen bleiben bestehen.
 
 Schema 4 führte getrennte feste Framework-Quellprüfsummen und
 `connector_source_paths` ein. Schema 5 erhält diese geordneten Pools und speichert

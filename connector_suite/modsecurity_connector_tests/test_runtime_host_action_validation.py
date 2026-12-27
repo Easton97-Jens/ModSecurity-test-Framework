@@ -5,7 +5,7 @@ helpers use production code. Physical sink behavior is tested separately by
 runtime_event_sink_failures with the real serializer and stdio writer.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import source_path
 
 import json
 import os
@@ -102,8 +102,9 @@ class RuntimeHostActionValidationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="runtime-host-action-", dir=os.environ.get("RUNNER_TEMP"))
         cls.addClassCleanup(temporary.cleanup)
         directory = Path(temporary.name)
-        source = RUNTIME.read_text(encoding="utf-8")
-        types = source[source.index("#define RUNTIME_NAME_SIZE"):source.index("static void set_text_error")]
+        source = RUNTIME
+        types = source[source.index("#define RUNTIME_NAME_SIZE"):
+                source.index("};", source.index("RUNTIME_EVENT_DROPPED = 2")) + 3]
         definitions = [function_definition(source, name) for name in FUNCTIONS]
         fixture = directory / "host-action.c"
         text = INCLUDES + types + EMITTER + "\n".join(definitions) + MAIN

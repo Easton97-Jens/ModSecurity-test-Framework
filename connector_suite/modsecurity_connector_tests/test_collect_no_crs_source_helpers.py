@@ -1,15 +1,14 @@
 """Framework-independent contracts for no-CRS collector helper boundaries."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_connector_ci.runtime.lifecycle import traefik_hostruntime as TRAEFIK_HOSTRUNTIME
 
 import argparse
 import copy
 import os
 from unittest import mock
-import importlib.util
 import json
-import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,7 +29,7 @@ COLLECTOR = load_collector()
 
 class CollectNoCrsSourceHelpersTest(unittest.TestCase):
     def hostruntime_source(self):
-        evidence = {name: True for name in COLLECTOR.HOSTRUNTIME_EVIDENCE_FIELDS}
+        evidence = {name: True for name in TRAEFIK_HOSTRUNTIME.HOSTRUNTIME_EVIDENCE_FIELDS}
         observations = {
             "schema_version": 1, "run_id": "hostruntime-run", "source_revision": "a" * 40,
             "framework_revision": "b" * 40, "integration_mode": "native-traefik-middleware",
@@ -110,7 +109,7 @@ class CollectNoCrsSourceHelpersTest(unittest.TestCase):
             }):
                 self.assertIn("hostruntime_evidence", COLLECTOR.project_hostruntime_source("traefik", [source]))
                 for dimension, detail in source["hostruntime_observations"].items():
-                    if dimension not in COLLECTOR.HOSTRUNTIME_DETAIL_FIELDS[profile]:
+                    if dimension not in TRAEFIK_HOSTRUNTIME.HOSTRUNTIME_DETAIL_FIELDS[profile]:
                         continue
                     for field in detail:
                         changed = copy.deepcopy(source)
@@ -237,10 +236,13 @@ class CollectNoCrsSourceHelpersTest(unittest.TestCase):
         self.assertIsNone(
             COLLECTOR.verify_closed_five_connector_profile("no-crs", "traefik")
         )
+        self.assertIsNone(
+            COLLECTOR.verify_closed_five_connector_profile("no-crs", "nginx")
+        )
         with self.assertRaisesRegex(ValueError, "unsupported closed five-connector profile"):
             COLLECTOR.verify_closed_five_connector_profile("with-crs", "traefik")
         with self.assertRaisesRegex(ValueError, "closed no-crs profile"):
-            COLLECTOR.verify_closed_five_connector_profile("no-crs", "nginx")
+            COLLECTOR.verify_closed_five_connector_profile("no-crs", "unknown-host")
 
     def test_collector_arguments_keep_lifecycle_logs_in_their_log_root(self) -> None:
         with tempfile.TemporaryDirectory(prefix="no-crs-collector-roots-") as temporary:
@@ -422,6 +424,110 @@ class CollectNoCrsSourceHelpersTest(unittest.TestCase):
         self.assertEqual(cases[0]["transaction_ids"], ["tx-current"])
         self.assertFalse(cases[0]["headers_sent"])
         self.assertEqual(len(events), 1)
+
+    def test_apache_case_events_retain_the_bound_run_identity(self) -> None:
+        row = {
+            "run_id": "apache-run", "case_id": "phase3_deny_before_commit",
+            "request_id": "request-current", "transaction_id": "tx-current",
+            "source_revision": "a" * 40, "status": "PASS",
+            "live_executed": True, "actual_status": 403,
+        }
+        event = {
+            "connector": "apache", "integration_mode": "native-httpd-module",
+            "transaction_id": "tx-current", "rule_id": 1100201,
+            "phase": "response_headers", "status": "blocked",
+            "headers_sent": False,
+        }
+        with tempfile.TemporaryDirectory(prefix="no-crs-apache-run-") as temporary:
+            root = Path(temporary)
+            decision_path = root / "decision.jsonl"
+            raw = "\n".join(json.dumps(item) for item in
+                            (event, {**event, "transaction_id": "tx-other"})) + "\n"
+            decision_path.write_text(raw, encoding="utf-8")
+            results_path = root / "results.jsonl"
+            results_path.write_text(json.dumps({
+                **row, "decision_log_path": str(decision_path),
+            }) + "\n", encoding="utf-8")
+            cases, events = COLLECTOR.case_observations(
+                [results_path], "apache", "1100001",
+                {"phase3_deny_before_commit": (403, "1100201", 3)},
+                allowed_source_root=root,
+            )
+            self.assertEqual(decision_path.read_text(encoding="utf-8"), raw)
+        self.assertEqual(cases[0]["status"], "PASS")
+        self.assertEqual(cases[0]["evidence_identity"], "bound")
+        self.assertEqual(cases[0]["transaction_ids"], ["tx-current"])
+        self.assertEqual(events, [{**event, "run_id": row["run_id"]}])
+
+    def test_apache_event_run_identity_requires_complete_result_binding(self) -> None:
+        binding = {
+            "run_id": "apache-run", "case_id": "phase3_deny_before_commit",
+            "request_id": "request-current", "transaction_id": "tx-current",
+            "source_revision": "a" * 40,
+        }
+        event = {
+            "connector": "apache", "integration_mode": "native-httpd-module",
+            "transaction_id": "tx-current",
+        }
+        invalid_rows = [{key: value for key, value in binding.items() if key != field}
+                        for field in binding]
+        invalid_rows.append({**binding, "source_revision": "not-a-revision"})
+        with tempfile.TemporaryDirectory(prefix="no-crs-apache-unbound-") as temporary:
+            root = Path(temporary)
+            path = root / "decision.jsonl"
+            path.write_text(json.dumps(event) + "\n", encoding="utf-8")
+            for row in invalid_rows:
+                with self.subTest(row=row):
+                    records = COLLECTOR.row_runtime_records(
+                        row, path, root, None, "apache",
+                    )
+                    self.assertTrue(all("run_id" not in item for item in records))
+
+    def test_apache_event_run_identity_preserves_native_transaction_scope(self) -> None:
+        binding = {
+            "run_id": "apache-run", "case_id": "phase3_deny_before_commit",
+            "request_id": "request-current", "transaction_id": "tx-current",
+            "source_revision": "a" * 40,
+        }
+        event = {
+            "connector": "apache", "integration_mode": "native-httpd-module",
+            "transaction_id": "tx-current",
+        }
+        samples = (
+            ("nginx", event),
+            ("apache", {**event, "connector": "nginx"}),
+            ("apache", {**event, "integration_mode": "external-service"}),
+            ("apache", {**event, "transaction_id": "tx-other"}),
+        )
+        with tempfile.TemporaryDirectory(prefix="no-crs-apache-scope-") as temporary:
+            root = Path(temporary)
+            path = root / "decision.jsonl"
+            for connector, record in samples:
+                with self.subTest(connector=connector, record=record):
+                    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+                    records = COLLECTOR.row_runtime_records(
+                        binding, path, root, None, connector,
+                    )
+                    self.assertTrue(all("run_id" not in item for item in records))
+                    if record["transaction_id"] == "tx-other":
+                        self.assertEqual(records, [])
+
+    def test_apache_event_run_identity_rejects_a_conflicting_existing_run(self) -> None:
+        row = {
+            "run_id": "apache-run", "case_id": "phase3_deny_before_commit",
+            "request_id": "request-current", "transaction_id": "tx-current",
+            "source_revision": "a" * 40,
+        }
+        event = {
+            "connector": "apache", "integration_mode": "native-httpd-module",
+            "transaction_id": "tx-current", "run_id": "foreign-run",
+        }
+        with tempfile.TemporaryDirectory(prefix="no-crs-apache-conflict-") as temporary:
+            root = Path(temporary)
+            path = root / "decision.jsonl"
+            path.write_text(json.dumps(event) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "source/event identity mismatch: run_id"):
+                COLLECTOR.row_runtime_records(row, path, root, None, "apache")
 
     def test_phase4_audit_fallback_remains_forbidden(self) -> None:
         with tempfile.TemporaryDirectory(prefix="no-crs-helper-phase4-") as temporary:

@@ -1,7 +1,7 @@
 """Focused contracts for the strict HAProxy runtime evidence receipt seam."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
 
 from pathlib import Path
 import json
@@ -404,7 +404,7 @@ cleanup
         source = self.source()
         for name in ("BACKEND_PID", "AGENT_PID", "HAPROXY_PID"):
             self.assertIn(f"{name}=", source)
-            self.assertIn(f'cleanup_runtime_process', source)
+            self.assertIn('cleanup_runtime_process', source)
         self.assertIn("RUNTIME_SETSID_BIN", source)
         self.assertIn("RUNTIME_PGREP_BIN", source)
         self.assertIn("RUNTIME_PS_BIN", source)

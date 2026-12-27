@@ -1,6 +1,8 @@
 """Regression contracts for lossless and reject-before-transaction SPOP targets."""
 from modsecurity_test_framework.connector_context import connector_root, source_path
-from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import expand_runtime_text
+from modsecurity_connector_ci.lib.haproxy_spop_runtime_source import (
+    definition_index, expand_runtime_text, write_runtime_unity_header,
+)
 
 from pathlib import Path
 import subprocess
@@ -35,8 +37,8 @@ def test_path_and_uri_route_through_target_parser_without_changing_generic_copy(
     assert "read_typed_target_to_buffer" in parser
     assert "read_typed_string_to_buffer" in parser
 
-    generic_start = SOURCE.index("static void copy_spop_string(")
-    generic_end = SOURCE.index("static void copy_cstring(", generic_start)
+    generic_start = definition_index(SOURCE, "void copy_spop_string(")
+    generic_end = definition_index(SOURCE, "void copy_cstring(", generic_start)
     generic = SOURCE[generic_start:generic_end]
     assert "if (copy_len >= out_len)" in generic
     assert "copy_len = out_len - 1U;" in generic
@@ -93,6 +95,7 @@ class ProductionParserHarnessTest(unittest.TestCase):
 
 
 def _compile_production_parser_harness(binary: Path) -> None:
+    write_runtime_unity_header(SOURCE_PATH, binary.parent)
     subprocess.run(
         [
             "cc",
@@ -103,6 +106,7 @@ def _compile_production_parser_harness(binary: Path) -> None:
             "-ffunction-sections",
             "-fdata-sections",
             "-Wl,--gc-sections",
+            "-I", str(binary.parent),
             "-I", str(connector_root()),
             "-I", str(source_path("common/include")),
             "-I", str(source_path("connectors/haproxy/src")),

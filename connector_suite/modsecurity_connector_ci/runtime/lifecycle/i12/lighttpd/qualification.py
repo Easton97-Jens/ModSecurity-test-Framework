@@ -5,10 +5,9 @@ remain unreviewed until a separate exact-file Root review authorizes evaluation.
 Inherited exports are read-only; current results are written to a new directory.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, load_source
 
 import copy
-import importlib.util
 import json
 import os
 from pathlib import Path

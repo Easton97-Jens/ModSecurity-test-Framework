@@ -6,7 +6,7 @@ It writes no verdict. Original selected contracts and null expectations remain
 intact beside independently specified fixture expectations before execution.
 """
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
 from modsecurity_test_framework.command_projection import project_python_commands
 
 import argparse
@@ -18,7 +18,6 @@ import shutil
 import signal
 import stat
 import subprocess
-import sys
 
 _I12_LIBRARY = source_path('ci') / 'lib'
 

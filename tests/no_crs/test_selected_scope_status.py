@@ -111,6 +111,38 @@ class SelectedScopeStatusTest(unittest.TestCase):
                     self.assertEqual(no_crs.json_schema_errors(payload, schema), [])
                 self.assertEqual(no_crs.load_json(run_dir / "result.json")["status"], "BLOCKED")
 
+    def test_envoy_full_lifecycle_requires_an_exact_live_pass_matrix(self) -> None:
+        required = no_crs.load_json(
+            ROOT / "tests/cases/no-crs-baseline/envoy-full-lifecycle-v1.json"
+        )
+        self.assertEqual(len(set(required)), 80)
+        with tempfile.TemporaryDirectory(prefix="envoy-selected-") as directory:
+            run = Path(directory)
+            plan = {"cases": [
+                {"case_id": case_id, "selection_status": "SELECTED"} for case_id in required
+            ]}
+            result = {
+                "connector": "envoy", "artifact_profile": "full_lifecycle",
+                "host_profile": "ext_proc", "status": "PASS",
+            }
+            records = [self.record(case_id, "PASS") for case_id in required]
+            no_crs.write_json(run / no_crs.PLAN_FILE_NAME, plan)
+            no_crs.write_json(run / no_crs.RESULT_FILE_NAME, result)
+            evidence = run / no_crs.CASE_RESULTS_FILE_NAME
+            for rows in (
+                records[:-1], records + records[:1],
+                [self.record(required[0], "NOT_EXECUTED"), *records[1:]],
+                [{**records[0], "live_executed": False}, *records[1:]],
+            ):
+                with self.subTest(count=len(rows), first=rows[0]):
+                    no_crs.write_jsonl(evidence, rows)
+                    self.assertTrue(no_crs.envoy_full_lifecycle_acceptance_errors(run))
+            no_crs.write_jsonl(evidence, records)
+            self.assertEqual(no_crs.envoy_full_lifecycle_acceptance_errors(run), [])
+            plan["cases"][0]["selection_status"] = "NOT_EXECUTED"
+            no_crs.write_json(run / no_crs.PLAN_FILE_NAME, plan)
+            self.assertTrue(no_crs.envoy_full_lifecycle_acceptance_errors(run))
+
     def test_out_of_scope_not_executed_does_not_block_selected_pass(self) -> None:
         records = [
             self.record("selected", "PASS"),

@@ -84,7 +84,7 @@ runs:
           --runtime-lock "$RUNTIME_LOCK" \
           --runner-temp "$RUNNER_TEMP" \
           --binary-name nginx \
-          --profile nginx-h1 \
+          --profile nginx-h1-h2 \
           --config modules/ModSecurity-test-Framework/connector_suite/adapters/nginx/harness/nginx_smoke.conf \
           --fixture modules/ModSecurity-test-Framework/tests/cases/connector-specific/nginx/nginx_tx_scoring_absolute_block.yaml \
           --markdown-code

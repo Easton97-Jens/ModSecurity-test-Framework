@@ -139,7 +139,9 @@ def verify_wire(row: dict) -> None:
             or wire.get("first_byte_before_upstream_eos") is not True
             or wire.get("followup_transaction_id") != row["transaction_id"] + "-followup"
             or type(wire.get("followup_body_bytes")) is not int or wire["followup_body_bytes"] <= 0
-            or wire.get("phase4_mode") != "safe"
+            or wire.get("phase4_mode") != row.get("phase4_mode", "safe")
+            or row.get("phase4_mode", "safe") not in {"safe", "off"}
+            or (row.get("phase4_mode") == "off" and row.get("integration_mode") != "forwardAuth")
             or wire.get("followup_status") != 200 or wire.get("followup_connection_reused") is not True):
         raise ValueError("sentinel wire entity/recovery proof failed")
     if row.get("integration_mode") == "forwardAuth" and wire.get("upstream_body_sha256") != wire["body_sha256"]:

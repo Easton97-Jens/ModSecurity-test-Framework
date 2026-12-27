@@ -1,8 +1,7 @@
 """Focused producer controls, including real FD and short-write failure paths."""
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_tool, load_source
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 from modsecurity_test_framework.storage import storage_root
 import copy
-import importlib.util
 import hashlib
 import json
 import os
@@ -272,8 +271,9 @@ class NativePrivateToolchainControls(unittest.TestCase):
 
     def test_invalid_toolchain_is_rejected_before_output_is_created(self):
         output = self.root / 'no-output'
-        with self.assertRaisesRegex(ValueError, 'SHA256'):
-            self.prepare.prepare(REPO, self.root / 'historical', output, self.toolchain)
+        with mock.patch.dict(os.environ, {'CODEX_TEMP_ROOT': str(self.root)}):
+            with self.assertRaisesRegex(ValueError, 'SHA256'):
+                self.prepare.prepare(REPO, self.root / 'historical', output, self.toolchain)
         self.assertFalse(output.exists())
 
     def central_driver(self):
@@ -921,7 +921,7 @@ func main() {
 }
 ''')
         cache = EXTERNAL / 'go-cache'
-        cache.mkdir(exist_ok=True, mode=0o700)
+        cache.mkdir(parents=True, exist_ok=True, mode=0o700)
         environment = os.environ | {'GOTOOLCHAIN': 'local', 'GOPROXY': 'off', 'GOSUMDB': 'off',
             'GO111MODULE': 'off', 'GOCACHE': str(cache), 'TMPDIR': str(root)}
         result = subprocess.run([compiler, 'run', str(root / 'observer.go'),
@@ -1391,7 +1391,9 @@ func main() {
         self.assertLess(cleanup.index('i12_acceptance_retained_body(transaction, "transaction_cleanup_before_free", 1);'), cleanup.index('__real_msc_transaction_cleanup(transaction);'))
         service = (REPO / 'connectors/traefik/src/traefik_engine_service.c').read_text()
         changed = prepare.instrument_native_begin(service)
-        self.assertIn('selected_request, input.host_request_id', changed)
+        self.assertEqual(changed.count('selected_request, input.host_request_id'), 2)
+        self.assertIn('service->run_id,', changed)
+        self.assertEqual(changed.count('i12_acceptance_native_begin_result(selected_request, success);'), 1)
         self.assertIn('traefik_engine_request_input_free(&input);', changed)
         with self.assertRaises(ValueError):
             prepare.instrument_native_begin(changed)

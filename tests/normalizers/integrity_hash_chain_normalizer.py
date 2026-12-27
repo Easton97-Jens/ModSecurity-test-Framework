@@ -1,6 +1,7 @@
 """Normalize and validate connector-neutral event hash-chain evidence."""
 from __future__ import annotations
-import hashlib, json
+import hashlib
+import json
 from typing import Any
 from modsecurity_test_framework.normalizers.security_event_normalizer import find_body_payload_fields, normalize_value, parse_jsonl
 

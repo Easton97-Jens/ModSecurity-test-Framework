@@ -404,6 +404,97 @@ static void test_exchange_uses_one_deadline(const char *path)
     assert(msconnector_response_companion_client_close(&client, &error));
 }
 
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
+/* Exercise original RESULT frames through the public EOS exchange.  These
+ * cases distinguish an authenticated native limit from ordinary rule denies
+ * and prove that malformed policy metadata retires the stream. */
+static void test_native_limit_result(unsigned char operation, int variant)
+{
+    int sockets[2];
+    unsigned char frame[TEST_FRAME_HEADER_SIZE + 13U];
+    unsigned char *payload = frame + TEST_FRAME_HEADER_SIZE;
+    msconnector_response_companion_client client;
+    msconnector_response_companion_result result;
+    msconnector_error error;
+    size_t payload_size = 12U;
+    int accepted;
+
+    TEST_REQUIRE(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    memset(&client, 0, sizeof(client));
+    memset(&result, 0, sizeof(result));
+    memset(frame, 0, sizeof(frame));
+    msconnector_error_init(&error);
+    client.socket_fd = sockets[0];
+    client.timeout_ms = 1000U;
+    client.opened = client.claimed = 1;
+    client.response_headers = client.committed = operation != TEST_RESPONSE_HEADERS;
+    client.response_eos = operation == TEST_OUTCOME;
+    memcpy(frame, "MRC1", 4U);
+    frame[4] = MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION;
+    frame[5] = TEST_RESULT;
+    payload[0] = operation;
+    payload[2] = MSCONNECTOR_DECISION_KIND_DENY;
+    payload[3] = 1U;
+    write_u16(payload + 4U, 403U);
+    switch (variant) {
+    case 1: payload[3] = 2U; break; /* unknown flag */
+    case 2: payload[2] = MSCONNECTOR_DECISION_KIND_ALLOW; break;
+    case 3: write_u16(payload + 4U, 413U); break;
+    case 4: /* native limits have no invented rule identifier */
+        payload_size = 13U;
+        write_u16(payload + 10U, 1U);
+        payload[12] = '1';
+        break;
+    case 5: /* failed operations cannot assert clean native policy */
+        payload[1] = 1U;
+        write_u16(payload + 6U, MSCONNECTOR_ERROR_INTERNAL);
+        break;
+    case 6: frame[4]--; break; /* older peers cannot strip classification */
+    case 7: payload[0] = (unsigned char)(operation + 1U); break;
+    case 8: payload[3] = 0U; break; /* ordinary rule deny stays distinct */
+    case 9: /* limits cannot redirect, even with well-formed text */
+        payload_size = 13U;
+        write_u16(payload + 8U, 1U);
+        payload[12] = '/';
+        break;
+    case 10: write_u16(payload + 6U, MSCONNECTOR_ERROR_INTERNAL); break;
+    case 11: payload[3] = 3U; break; /* a known bit does not admit other bits */
+    case 12: frame[4]++; break;
+    default: TEST_REQUIRE(variant == 0); break;
+    }
+    write_u32(frame + 8U, (uint32_t)payload_size);
+    TEST_REQUIRE(write_all(sockets[1], frame, TEST_FRAME_HEADER_SIZE + payload_size));
+    if (operation == TEST_OUTCOME) {
+        accepted = msconnector_response_companion_client_outcome(&client,
+            MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION, 200, 1, &result, &error);
+    } else if (operation == TEST_RESPONSE_HEADERS) {
+        const msconnector_response response = {.status = 200, .http_version = "HTTP/1.1"};
+        accepted = msconnector_response_companion_client_response_headers(&client,
+            &response, &result, &error);
+    } else {
+        TEST_REQUIRE(operation == TEST_RESPONSE_EOS);
+        accepted = msconnector_response_companion_client_body_eos(&client, &result, &error);
+    }
+    if (variant == 8 || (variant == 0 && operation != TEST_RESPONSE_HEADERS)) {
+        TEST_REQUIRE(accepted == 1 && result.success == 1);
+        TEST_REQUIRE(result.decision == MSCONNECTOR_DECISION_KIND_DENY);
+        TEST_REQUIRE(result.body_limit == (variant == 0));
+        TEST_REQUIRE(client.closed == 0);
+        TEST_REQUIRE(client.response_eos == (operation != TEST_RESPONSE_HEADERS));
+        TEST_REQUIRE(client.outcome_recorded == (operation == TEST_OUTCOME));
+        TEST_REQUIRE(close(client.socket_fd) == 0);
+    } else {
+        TEST_REQUIRE(accepted == 0 && error.code == MSCONNECTOR_ERROR_PROTOCOL);
+        TEST_REQUIRE(client.closed == 1 && client.claimed == 0);
+        TEST_REQUIRE(result.body_limit == 0);
+        TEST_REQUIRE(msconnector_response_companion_client_close(&client, &error));
+        TEST_REQUIRE(client.socket_fd == -1);
+    }
+    msconnector_response_companion_result_destroy(&result);
+    TEST_REQUIRE(close(sockets[1]) == 0);
+}
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
+
 int main(void)
 {
     const char *tmpdir = ".";
@@ -468,6 +559,16 @@ int main(void)
     test_exchange_uses_one_deadline(path);
     stop_server(&server, path);
     TEST_REQUIRE(rmdir(directory) == 0);
+#if MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U
+    static const unsigned char limit_operations[] = {
+        TEST_RESPONSE_EOS, TEST_OUTCOME, TEST_RESPONSE_HEADERS
+    };
+    for (size_t operation = 0U; operation < sizeof(limit_operations); ++operation) {
+        for (int variant = 0; variant <= 12; ++variant) {
+            test_native_limit_result(limit_operations[operation], variant);
+        }
+    }
+#endif /* MSCONNECTOR_RESPONSE_COMPANION_TRANSPORT_PROTOCOL_VERSION >= 3U */
     puts("response companion client tests: PASS");
     return 0;
 }

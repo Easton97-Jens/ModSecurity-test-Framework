@@ -91,6 +91,50 @@ class MrtsImportIntegrityTests(unittest.TestCase):
                     self.import_fixture(root, headers)
                 self.assertFalse((root / "catalog").exists())
 
+    def test_request_filename_rule_with_no_expect_ids_imports_active(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ftw = root / "ftw"
+            rules = root / "rules"
+            ftw.mkdir()
+            rules.mkdir()
+            (ftw / "filename.yaml").write_text(
+                yaml.safe_dump(
+                    {
+                        "tests": [
+                            {
+                                "test_title": "filename-negative",
+                                "ruleid": 43,
+                                "stages": [
+                                    {
+                                        "input": {"method": "GET", "uri": "/safe/path?attack"},
+                                        "output": {"log": {"no_expect_ids": [43]}},
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (rules / "filename.conf").write_text(
+                'SecRule REQUEST_FILENAME "@contains attack" '
+                '"id:43,phase:1,deny,t:none,log,msg:\'filename probe\'"\n',
+                encoding="utf-8",
+            )
+            self.importer.import_cases(
+                ROOT, ftw, rules, root / "catalog", root / "absent-classifications.yaml",
+                mrts_corpus="synthetic", source_definition_dirs=[], upstream_ftw_dir=None,
+                case_status="computed", pending_reason="",
+            )
+            from runner_core import load_case
+            case = load_case(next((root / "catalog").glob("*.yaml")))
+            self.assertEqual(case["status"], "active")
+            self.assertIn("REQUEST_FILENAME", case["metadata"]["variables"])
+            self.assertEqual(case["expect"]["status"], 200)
+            self.assertEqual(case["expect"]["intervention"], "pass")
+            self.assertNotIn("reason", case)
+
     def test_failed_second_case_does_not_publish_partial_or_replace_previous_catalog(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

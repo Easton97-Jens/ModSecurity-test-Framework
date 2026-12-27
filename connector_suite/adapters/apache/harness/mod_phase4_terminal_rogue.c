@@ -49,11 +49,14 @@ static apr_status_t phase4_rogue_pass(request_rec *r, const char *payload,
     {
         return APR_ENOMEM;
     }
-    rc = phase4_rogue_append_immortal(r, brigade, payload);
-    if (rc != APR_SUCCESS)
+    if (payload != NULL)
     {
-        apr_brigade_destroy(brigade);
-        return rc;
+        rc = phase4_rogue_append_immortal(r, brigade, payload);
+        if (rc != APR_SUCCESS)
+        {
+            apr_brigade_destroy(brigade);
+            return rc;
+        }
     }
     if (flush)
     {
@@ -247,9 +250,14 @@ static int phase4_terminal_rogue_handler(request_rec *r)
     apr_status_t late_rc;
     char *phase3_etag = NULL;
     int header_mutation = 0;
+    int precommit;
 
-    if (r->handler == NULL ||
-        strcmp(r->handler, "phase4-terminal-rogue") != 0)
+    if (r->handler == NULL)
+    {
+        return DECLINED;
+    }
+    precommit = strcmp(r->handler, "phase4-terminal-rogue-precommit") == 0;
+    if (!precommit && strcmp(r->handler, "phase4-terminal-rogue") != 0)
     {
         return DECLINED;
     }
@@ -273,7 +281,13 @@ static int phase4_terminal_rogue_handler(request_rec *r)
         apr_table_setn(r->headers_out, "ETag", phase3_etag);
     }
 
-    first_rc = phase4_rogue_pass(r, "phase4-rogue-prefix-", 1, 0, NULL);
+    /* The precommit variant drives P3 with a genuinely empty callback. It
+     * then supplies all protected data and EOS in one terminal brigade, so
+     * the connector can decide P4 before any original response is emitted.
+     * The progressive variant keeps its early DATA/FLUSH commitment. */
+    first_rc = precommit
+        ? phase4_rogue_pass(r, NULL, 0, 0, NULL)
+        : phase4_rogue_pass(r, "phase4-rogue-prefix-", 1, 0, NULL);
     /* This route changes response state after the first output callback.
      * Without the connector's Phase-3 snapshot/restore, holding the brigade
      * to EOS would replace the Phase-3-inspected ETag, add an uninspected
@@ -293,7 +307,9 @@ static int phase4_terminal_rogue_handler(request_rec *r)
         r->header_only = 1;
         header_mutation = 1;
     }
-    deny_rc = phase4_rogue_pass(r, "no-crs-response-body-marker", 0, 1,
+    deny_rc = phase4_rogue_pass(r, precommit
+            ? "phase4-rogue-prefix-no-crs-response-body-marker"
+            : "no-crs-response-body-marker", 0, 1,
         "phase4-rogue-suffix-after-eos");
 
     /* Intentionally ignore deny_rc. This is the post-error/reset-chain
@@ -303,8 +319,9 @@ static int phase4_terminal_rogue_handler(request_rec *r)
         NULL);
     ap_log_rerror(APLOG_MARK, APLOG_NOTICE | APLOG_NOERRNO, 0, r,
         "ModSecurity Phase4 rogue test issued late response brigade "
-        "first_rc=%d deny_rc=%d late_rc=%d header_mutation=%d",
-        (int)first_rc, (int)deny_rc, (int)late_rc, header_mutation);
+        "first_rc=%d deny_rc=%d late_rc=%d header_mutation=%d precommit=%d",
+        (int)first_rc, (int)deny_rc, (int)late_rc, header_mutation,
+        precommit);
     return OK;
 }
 

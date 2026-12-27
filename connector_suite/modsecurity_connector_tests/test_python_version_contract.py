@@ -14,6 +14,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+import yaml
+
 
 ROOT = connector_root()
 CHECKER_PATH = source_path('ci/checks/common/check-python-version-contract.py', root=ROOT)
@@ -472,6 +474,17 @@ class PythonVersionContractTest(unittest.TestCase):
             "python3",
         )
         self.assertIsNone(CHECKER.shell_syntax_error("count=$((count + 1))"))
+        # Inspect the actual Framework-owned provisioning step. It must remain
+        # supported by the fail-closed shell parser after composition.
+        action = (
+            test_root()
+            / ".github/actions/connector-ci/reusable-five-connectors-profile/no-crs/action.yml"
+        )
+        steps = yaml.safe_load(action.read_text(encoding="utf-8"))["runs"]["steps"]
+        provision = next(
+            step["run"] for step in steps if step["name"] == "Provision host component"
+        )
+        self.assertIsNone(CHECKER.shell_syntax_error(provision))
 
         harmless = CHECKER.analyze_shell_source(
             """# python3 and pip are comments, not commands.
@@ -777,7 +790,7 @@ printf '%s\\n' 'make quick-check'
             path = workflows / identity.workflow
             path.write_text(wrapper)
             for source, valid in ((original, True),
-                                  (original.replace("/usr/bin/python3 -m unittest", "/foreign/python -m unittest"), False),
+                                  (original.replace("/usr/bin/python3 -P -m unittest", "/foreign/python -P -m unittest"), False),
                                   (original.replace("      - id: resolve-target", "      - name: Unreviewed Python execution\n        run: /usr/bin/python3 -c pass\n      - id: resolve-target"), False)):
                 with (self.subTest(valid=valid),
                       mock.patch.object(CHECKER, "read_protected_workflow_source", return_value=source),

@@ -1,7 +1,6 @@
 """Shared source, fixture, spec and build binding for Traefik auth evidence."""
 from modsecurity_test_framework.connector_context import load_source
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 

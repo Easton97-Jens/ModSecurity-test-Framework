@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import signal
 import socket
@@ -102,6 +103,13 @@ def run(root, label, argv, timeout=120):
     return result
 
 
+def runtime_units(source):
+    """The Common runtime translation units of one source tree, in build order."""
+    reader = runpy.run_path(str(Path(__file__).resolve().parents[4] / 'lib'
+        / 'common_runtime_source.py'))
+    return [str(source / 'common/runtime' / name)
+            for name in reader['runtime_source_names'](source)]
+
 def prepare(root):
     source = root / 'source'
     source.mkdir(mode=0o700)
@@ -152,7 +160,7 @@ def prepare(root):
     binary = build / 'lighttpd-stock-sidecar'
     run(root, 'compile-sidecar', ['cc', '-std=c17', *strict, *includes,
         '-DMSCONNECTOR_STOCK_SIDECAR_MAIN', source / 'connectors/lighttpd/stock_sidecar/stock_sidecar.c',
-        source / 'common/runtime/msconnector_runtime.c', source / 'connectors/profile_registry.c',
+        *runtime_units(source), source / 'connectors/profile_registry.c',
         *sorted((source / 'common/src').glob('*.c')), *objects,
         *['-Wl,--wrap=' + name for name in symbols], '-lstdc++', '-lmodsecurity', '-lcrypto', '-lyajl',
         '-o', binary])

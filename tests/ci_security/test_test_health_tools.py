@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+from collections import Counter
 from pathlib import Path
 import subprocess
 import sys
@@ -297,8 +298,14 @@ class UnusedImportRatchetTest(unittest.TestCase):
                 UNUSED.load_baseline(path)
 
     def test_repository_baseline_is_well_formed(self) -> None:
+        # The ratchet's end state is an empty baseline once every recorded
+        # unused import is fixed; well-formedness means the file parses,
+        # matches the schema, and carries only positive counts (enforced by
+        # load_baseline), not that entries remain.
         recorded = UNUSED.load_baseline(UNUSED.BASELINE)
-        self.assertGreater(sum(recorded.values()), 0)
+        self.assertEqual(Counter, type(recorded))
+        for count in recorded.values():
+            self.assertGreater(count, 0)
 
 
 class CoverageSummaryStampTest(unittest.TestCase):

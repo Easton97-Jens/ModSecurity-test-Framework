@@ -1,6 +1,7 @@
 """Connector-neutral security event JSONL normalizer and safety checks."""
 from __future__ import annotations
-import json, re
+import json
+import re
 from typing import Any
 
 BODY_PAYLOAD_FIELDS = {"request_body", "response_body", "body_payload", "raw_body", "payload", "body"}

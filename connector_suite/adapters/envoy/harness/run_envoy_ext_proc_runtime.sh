@@ -100,6 +100,19 @@ fi
 readonly P2_REQUEST_BODY_MARKER P3_REDIRECT_TARGET
 readonly P2_BODY_LIMIT_BODY='msconnector-p2-body-limit;bounded-runtime-input-0123456789'
 P2_BODY_LIMIT_UPSTREAM_MARKER="$RUNTIME_ROOT/upstream-p2-body-limit.reached"
+# Request-body mode of the selected run. STREAMED keeps the established
+# streamed ext_proc run; BUFFERED renders Envoy's complete request-body
+# buffering so a Phase 2 deny cannot leak body bytes to the upstream.
+ENVOY_REQUEST_BODY_MODE=${ENVOY_EXT_PROC_REQUEST_BODY_MODE:-STREAMED}
+case "$ENVOY_REQUEST_BODY_MODE" in
+    STREAMED) request_body_mode_setting=streaming ;;
+    BUFFERED) request_body_mode_setting=buffered ;;
+    *)
+        echo "envoy_ext_proc_runtime: FAIL - unsupported ENVOY_EXT_PROC_REQUEST_BODY_MODE: $ENVOY_REQUEST_BODY_MODE" >&2
+        exit 1
+        ;;
+esac
+P2_DENY_RECEIPT_MARKER="$RUNTIME_ROOT/upstream-p2-deny-body.reached"
 READINESS_PROBE_EVIDENCE="$RUNTIME_ROOT/readiness-probe.json"
 ALLOW_PROBE_EVIDENCE="$RUNTIME_ROOT/allow-probe.json"
 TLS_CERTIFICATE="$RUNTIME_ROOT/envoy-loopback.crt"
@@ -659,20 +672,22 @@ fi
 OUTPUT_CONFIG="$ENVOY_CONFIG" LISTEN_PORT="$listen_port" \
     UPSTREAM_PORT="$upstream_port" EXT_PROC_PORT="$ext_proc_port" \
     ADMIN_PORT="$admin_port" TEMPLATE="$YAML_TEMPLATE" \
+    EXT_PROC_REQUEST_BODY_MODE="$ENVOY_REQUEST_BODY_MODE" \
     TLS_CERTIFICATE="$TLS_CERTIFICATE" TLS_PRIVATE_KEY="$TLS_PRIVATE_KEY" \
     sh "$PREPARE_ENVOY_CONFIG" >/dev/null
 OUTPUT_CONFIG="$EXT_PROC_RUNTIME_CONFIG" RULES_FILE="$RULES_FILE" EVENT_PATH="$COMMON_EVENT_LOG_PATH" \
+    ENVOY_EXT_PROC_REQUEST_BODY_MODE="$request_body_mode_setting" \
     sh "$PREPARE_RUNTIME_CONFIG" >/dev/null
 
 if ! grep -Fq 'name: envoy.filters.http.ext_proc' "$ENVOY_CONFIG" || \
     grep -Fq 'name: envoy.filters.http.ext_authz' "$ENVOY_CONFIG" || \
-    ! grep -Fq 'request_body_mode: STREAMED' "$ENVOY_CONFIG" || \
+    ! grep -Fq "request_body_mode: $ENVOY_REQUEST_BODY_MODE" "$ENVOY_CONFIG" || \
     ! grep -Fq 'response_body_mode: STREAMED' "$ENVOY_CONFIG" || \
     ! grep -Fq 'name: envoy.transport_sockets.tls' "$ENVOY_CONFIG" || \
     ! grep -Fq 'request_trailer_mode: SEND' "$ENVOY_CONFIG" || \
     ! grep -Fq 'response_trailer_mode: SEND' "$ENVOY_CONFIG" || \
     ! grep -Fq 'request_attributes:' "$ENVOY_CONFIG"; then
-    echo "envoy_ext_proc_runtime: FAIL - generated config does not select streamed ext_proc only" >&2
+    echo "envoy_ext_proc_runtime: FAIL - generated config does not select the configured ext_proc request body mode only" >&2
     exit 1
 fi
 for required_attribute in request.protocol source.address source.port destination.address destination.port; do
@@ -682,7 +697,7 @@ for required_attribute in request.protocol source.address source.port destinatio
     fi
 done
 
-for required_setting in request_body_mode=streaming response_body_mode=streaming phase4_mode=safe; do
+for required_setting in "request_body_mode=$request_body_mode_setting" response_body_mode=streaming phase4_mode=safe; do
     if ! grep -Fqx "$required_setting" "$EXT_PROC_RUNTIME_CONFIG"; then
         echo "envoy_ext_proc_runtime: FAIL - generated Common runtime config is missing $required_setting" >&2
         exit 1
@@ -895,6 +910,30 @@ fi
 if [ "$phase2_deny_status" != "403" ]; then
     echo "envoy_ext_proc_runtime: FAIL - phase-2 deny returned $phase2_deny_status, expected 403" >&2
     exit 1
+fi
+
+phase2_receipt_status=NOT_EXECUTED
+if [ "$ENVOY_REQUEST_BODY_MODE" = BUFFERED ]; then
+    # Receipt probe for the hold policy: with Envoy holding the complete
+    # request body, a Phase 2 deny must leave the upstream with zero body
+    # bytes. The upstream helper writes the receipt marker as soon as the
+    # request reaches it, so marker absence is the pass condition.
+    if ! phase2_receipt_status=$("$PYTHON_BIN" "$HELPER" probe \
+        --runtime-root "$RUNTIME_ROOT" --tls-certificate "$TLS_CERTIFICATE" \
+        --url "https://127.0.0.1:$listen_port/vector/p2-receipt" --method POST \
+        --data "$P2_REQUEST_BODY_MARKER" \
+        --header "X-Request-Id: envoy-ext-proc-phase2-deny-receipt"); then
+        echo "envoy_ext_proc_runtime: FAIL - phase-2 deny receipt probe could not be completed" >&2
+        exit 1
+    fi
+    if [ "$phase2_receipt_status" != "403" ]; then
+        echo "envoy_ext_proc_runtime: FAIL - phase-2 deny receipt returned $phase2_receipt_status, expected 403" >&2
+        exit 1
+    fi
+    if [ -e "$P2_DENY_RECEIPT_MARKER" ] || [ -L "$P2_DENY_RECEIPT_MARKER" ]; then
+        echo "envoy_ext_proc_runtime: FAIL - phase-2 deny request reached the upstream despite buffered request inspection" >&2
+        exit 1
+    fi
 fi
 
 phase2_body_limit_status=NOT_EXECUTED
@@ -1305,6 +1344,11 @@ PY
     printf 'phase2_deny_status=%s\n' "$phase2_deny_status"
     printf 'phase2_body_limit_status=%s\n' "$phase2_body_limit_status"
     if [ "$fixture_profile" = vectors ]; then printf 'phase2_body_limit_upstream_reached=false\n'; fi
+    printf 'request_body_mode=%s\n' "$request_body_mode_setting"
+    if [ "$ENVOY_REQUEST_BODY_MODE" = BUFFERED ]; then
+        printf 'phase2_deny_upstream_receipt_status=%s\n' "$phase2_receipt_status"
+        printf 'phase2_deny_upstream_receipt=absent\n'
+    fi
     printf 'phase3_deny_status=%s\n' "$phase3_deny_status"
     printf 'phase3_deny_transaction_id=%s\n' "$PHASE3_DENY_TRANSACTION_ID"
     printf 'phase3_redirect_status=%s\n' "$phase3_redirect_status"
@@ -1322,7 +1366,11 @@ PY
     printf 'phase4_first_byte_followup_status=%s\n' "$phase4_followup_status"
     printf 'phase4_first_byte_observation=%s\n' "$PHASE4_BARRIER_OBSERVATION"
     printf 'phase4_first_byte_evidence=%s\n' "${FULL_LIFECYCLE_EVIDENCE_OUTPUT:-not_written}"
-    printf 'request_body_stream_observed=true\n'
+    if [ "$ENVOY_REQUEST_BODY_MODE" = STREAMED ]; then
+        printf 'request_body_stream_observed=true\n'
+    else
+        printf 'request_body_stream_observed=false\n'
+    fi
     printf 'response_body_stream_observed=true\n'
     printf 'transport_cancel_probe=%s\n' "$TRANSPORT_CANCEL_PROBE"
     printf 'transport_cancel_client_result=%s\n' "$cancel_client_result"

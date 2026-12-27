@@ -8,8 +8,9 @@ This suite checks that 100, 102 and 103 do not consume the final response's P3,
 commit metadata or request-body EOS. Status 101 retains the existing terminal
 Upgrade/Hijack contract.
 
-The standard selection remains exactly 100 expanded cases. These additional
-specialists require explicit `--on-demand` and `ON_DEMAND_TESTS=1`; the inventory
+The standard selection remains exactly 100 expanded cases and includes the
+`host` execution below in the default suite. The remaining specialists require
+explicit `--on-demand` and `ON_DEMAND_TESTS=1`; the inventory
 admits only the named selectors with reviewed source bindings. A source-only
 or package-seam result does not establish a real Traefik/libmodsecurity result.
 
