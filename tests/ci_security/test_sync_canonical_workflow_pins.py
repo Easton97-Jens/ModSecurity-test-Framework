@@ -53,8 +53,6 @@ class CanonicalWorkflowPinsTest(unittest.TestCase):
         self.assertIn("  a:\n    version: new", result)
         self.assertIn("  b:\n    version: keep", result)
 
-
-
     def test_source_discovery_rejects_incomplete_new_group(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

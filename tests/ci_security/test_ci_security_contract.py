@@ -1911,7 +1911,5 @@ jobs:
         self.assertFalse(FETCHER.is_safe_archive_member("/absolute"))
 
 
-
-
 if __name__ == "__main__":
     unittest.main()

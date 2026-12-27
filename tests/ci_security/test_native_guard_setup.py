@@ -197,7 +197,8 @@ class NativeGuardSetupTests(unittest.TestCase):
                 "tests.connector_adapter.test_product_contract_admission",
                 "tests.connector_adapter.test_common_rust_lane",
                 "tests.connector_adapter.test_rust_common_integration",
-                "tests.ci_security.test_parent_rust_workflows",
+                "tests.connector_adapter.test_common_source_binding",
+                "tests.connector_adapter.test_parent_rust_workflows",
             ],
         )
 

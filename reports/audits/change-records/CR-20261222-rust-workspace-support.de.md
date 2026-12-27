@@ -1416,3 +1416,45 @@ Framework-Auslieferung ändert weder Parent-Gitlink noch Revisions-Pins; MRTS
 bleibt read-only. Diese lokalen Prüfungen belegen weder gehostete native
 Vorbereitung noch Cloud-Scan oder Quality Gate des aktuellen Heads. Die
 geparkten Rust-Infrastruktur-RED-Tests bleiben ein getrenntes offenes Teilziel.
+
+### Nachtrag zu eigenständiger CI und Common-Eingaben, 2026-12-27
+
+Der veröffentlichte Framework-Stand
+`bf4a1bc69aa99dc2e4c9fcbaaa559bf9028a2906` zeigte vier Formatierungsfehler und
+fünf Parent-Workflowprüfungen, die in zwei eigenständigen CI-Jobs ohne
+Parent-Kontext gesammelt wurden. Die vier Testdateien sind mit unveränderten
+ASTs formatiert. Alle fünf Parent-Prüfungen werden byte-identisch in den
+Adapter-Testnamensraum verschoben und weiterhin ausdrücklich durch den Guard-Job
+gegen den veröffentlichten Parent
+`29550d29a10746511444bd3915c6c50a8eb4890c` ausgeführt. Es gibt keinen Skip,
+keinen abgeleiteten Parent-Checkout und keine reduzierte Prüfung.
+
+Eine gemessene Common-Quellleseprüfung bindet nun auch
+`modsecurity_test_framework/source_path_policy.py` sowie die ursprünglichen
+Referenzdaten `connector_suite/config/testing/active-cases.json`. Der kanonische
+Rust-Quellpool umfasst 100 Framework- und 287 Parent-Eingaben; alle sieben
+bestehenden Zeilen benennen 387 Eingaben. Die sechs Standardfälle und der
+separate Overflow, ihre IDs, Gruppen, Selektoren und Erwartungen bleiben
+unverändert. Das Lesen des Referenz-JSON wählt keine Legacy-C-Produktquellen
+aus und erteilt keine entsprechende Zulassung. Die offizielle Digestpflege
+läuft Legacy vor Rust und bindet so die endgültigen Referenzbytes ohne
+Metadatenzyklus. Zwei Regressionen verwenden die echten Leser; eine zusätzliche
+Negativprüfung weist geänderte unselektierte Common-Eingaben vor Gruppenauswahl
+oder Kindprozess ab.
+
+Die ursprüngliche gehostete Sonar-Analyse für
+`bf4a1bc69aa99dc2e4c9fcbaaa559bf9028a2906` erreichte das abschließende
+Quality Gate und bestand es nicht. Dieser Nachtrag setzt das Gate nicht außer
+Kraft und behauptet keinen gehosteten Erfolg. Aktuelle Quellvalidierung und
+Veröffentlichung werden separat erfasst; frühere Common 6/36-Laufzeitbelege
+und die vollständige Profilabnahme 0/10 behalten ihre ursprüngliche Quellenbindung.
+
+Die lokale Folgevalidierung besteht alle 458 eigenständigen CI-Tests ohne
+Parent-Kontext, 12 ausgewählte Quellleser-/CI-Setup-/Parent-Prüfungen und 96
+vollständige Admission-/Common-Guards. Diese überlappenden Auswahlen sind keine
+aggregierte eindeutige Gesamtzahl. Ruff-Lint/-Format, die offiziellen
+Legacy-/Rust-Bindungs- und Archivprüfungen, die vollständigen nativen
+Dokumentationsprüfungen und das unabhängige begrenzte Review bestehen. Das
+Archiv beschreibt jetzt 10057 verfügbare Definitionen in 760 Quellen und
+protokolliert keine neue Ausführung. Gehostete CI für den aktuellen Head und
+das unverändert erforderliche Quality Gate bleiben separate Lieferbelege.

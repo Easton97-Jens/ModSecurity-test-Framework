@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10054,
+  "on_demand_definition_count": 10057,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -13815,7 +13815,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_archive_member_validation_rejects_path_escape"
       ],
       "source": "framework/tests/ci_security/test_ci_security_contract.py",
-      "source_sha256": "7a157b709d9b880707deae77be6fc26278caf931dd650078e5024e45de6ecb9c"
+      "source_sha256": "7186bd70ae73ead32b8b5c998f36bb311506a0f5070e6d77fb7549ec42f70cc2"
     },
     {
       "contains_selected_definitions": [],
@@ -13858,7 +13858,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolInventoryTest.test_incomplete_go_tool_group_is_reported"
       ],
       "source": "framework/tests/ci_security/test_common_canonical_pins.py",
-      "source_sha256": "2ee2aa19166d22f388ab26cee41e9ea30752e98e866814a0638018c5447423b6"
+      "source_sha256": "0a626ad32d224c841d899628c5860b188bd9a39461b8e372a32edc211a3ab2c0"
     },
     {
       "contains_selected_definitions": [],
@@ -14110,7 +14110,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "6fa429e95263a348852970a14280aacc4d3986b7c2b2069ccf7da9f2f2c0dc72"
+      "source_sha256": "64b938907d3767b74d00d11fcacad912939aa33cf88f07ba38ead98faeff0f05"
     },
     {
       "contains_selected_definitions": [],
@@ -14134,19 +14134,6 @@
       ],
       "source": "framework/tests/ci_security/test_osv_evidence_contract.py",
       "source_sha256": "ede11d6d04beb4ea67d176f98e6e67d955d5d4bff966a5ed22dcb6160a7b5ebb"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/ci_security/test_parent_rust_workflows.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_uses_root_identity_official_signed_scanner_and_real_gate",
-        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_contract_rejects_wrong_project_host_secret_scope_and_signature",
-        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_all_current_parent_rust_sources_remain_in_sonar_scope",
-        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_dependency_codeql_and_secret_pr_checks_include_rust",
-        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_recorded_framework_contract_job_has_no_runtime_or_secret_authority"
-      ],
-      "source": "framework/tests/ci_security/test_parent_rust_workflows.py",
-      "source_sha256": "a29a1a7a556a8c97e50e978ec5f49e210099ba72dd3e2668755dc5f8ba2c914d"
     },
     {
       "contains_selected_definitions": [],
@@ -14247,7 +14234,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_write_rejects_symlinked_generated_output"
       ],
       "source": "framework/tests/ci_security/test_sync_canonical_workflow_pins.py",
-      "source_sha256": "ba0fcebe38c8501fb648e528131aa56ec4f1cd0f9373f56e45392a64b6a3a41e"
+      "source_sha256": "345630c875959ba2106c57df94d8fa2fcde5c6b9df074ced22ed8edfb1d8d8ca"
     },
     {
       "contains_selected_definitions": [],
@@ -14401,7 +14388,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterTests.test_native_helper_is_orchestrated_only_by_canonical_maintenance"
       ],
       "source": "framework/tests/ci_security/test_update_workflow_tools.py",
-      "source_sha256": "4fed9ae6e9c1e73ffde6c006dad30459d777a97c154cd49d6e49b1b677fc1e29"
+      "source_sha256": "fe3eb62b5c9902551c3557082e9d95f9a7ae1d69f8a285fcb8cc5b66a55f5ca8"
     },
     {
       "contains_selected_definitions": [],
@@ -14496,6 +14483,16 @@
       ],
       "source": "framework/tests/connector_adapter/test_common_rust_lane.py",
       "source_sha256": "65ec5a4f8a3fac989063383426ccf5374d1cd79d014fc12d5262d35bafbd183b"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_common_source_binding.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_common_source_binding.CommonConsumedSourceBindingTests.test_runtime_digest_consumed_sources_are_declared",
+        "modsecurity_test_framework.selftests.connector_adapter.test_common_source_binding.CommonConsumedSourceBindingTests.test_original_common_reference_reads_are_declared"
+      ],
+      "source": "framework/tests/connector_adapter/test_common_source_binding.py",
+      "source_sha256": "13e2fccfcde4aa07066b6e6b61ceaf0d2a3b1186c795ed30fd3bef714ef6870e"
     },
     {
       "contains_selected_definitions": [],
@@ -14841,6 +14838,19 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_parent_rust_workflows.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_uses_root_identity_official_signed_scanner_and_real_gate",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_contract_rejects_wrong_project_host_secret_scope_and_signature",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_all_current_parent_rust_sources_remain_in_sonar_scope",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_dependency_codeql_and_secret_pr_checks_include_rust",
+        "modsecurity_test_framework.selftests.connector_adapter.test_parent_rust_workflows.ParentRustWorkflowTests.test_recorded_framework_contract_job_has_no_runtime_or_secret_authority"
+      ],
+      "source": "framework/tests/connector_adapter/test_parent_rust_workflows.py",
+      "source_sha256": "a29a1a7a556a8c97e50e978ec5f49e210099ba72dd3e2668755dc5f8ba2c914d"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_product_contract_admission.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_exact_rust_source_closure_and_contained_build_support_are_admitted",
@@ -14851,6 +14861,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.ProductContractAdmissionTests.test_unknown_workspace_member_and_escaping_path_dependency_are_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_unselected_source_drift_fails_before_selection_or_child",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_unselected_common_read_drift_fails_before_selection_or_child",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_mutated_inventory_selector_or_receipt_is_not_authority",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_standard_pin_mismatch_needs_exact_explicit_development_override",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_dirty_source_or_foreign_context_cannot_be_canonical",
@@ -14869,7 +14880,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exit_zero_requires_exact_nonempty_strict_utf8_notice"
       ],
       "source": "framework/tests/connector_adapter/test_product_contract_admission.py",
-      "source_sha256": "f89c2434a01de2019b470cb8d5b9ad6fa2bfc88d4f9a21af8e8280f203919a78"
+      "source_sha256": "f00ffad0ff577397c0e709d2e37c5517ca5d4ab10cd2ee1f15ec3654c9f48d4c"
     },
     {
       "contains_selected_definitions": [],

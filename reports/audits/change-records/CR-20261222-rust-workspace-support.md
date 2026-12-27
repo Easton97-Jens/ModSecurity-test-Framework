@@ -1316,3 +1316,39 @@ separate submodule integration. Framework delivery changes no Parent gitlink or
 revision pin; MRTS remains read-only. No current-head hosted native preparation,
 Cloud scan or Quality Gate has been established by these local checks. The
 parked Rust infrastructure RED tests remain a separate unfinished milestone.
+
+### Standalone CI and Common input follow-up, 2026-12-27
+
+Published Framework `bf4a1bc69aa99dc2e4c9fcbaaa559bf9028a2906` exposed four
+formatting failures and five Parent workflow checks collected without a Parent
+context in two standalone CI lanes. The four test files are formatted with
+unchanged ASTs. All five Parent checks move byte-identically to the adapter test
+namespace and remain explicitly executed by the guard job against published
+Parent `29550d29a10746511444bd3915c6c50a8eb4890c`. No skip, inferred Parent
+checkout or reduced assertion replaces them.
+
+A measured Common source-read check also now binds the shared
+`modsecurity_test_framework/source_path_policy.py` and the original-reference data
+`connector_suite/config/testing/active-cases.json`. The canonical Rust source pool
+is 100 Framework inputs plus 287 Parent inputs; all seven existing rows name 387
+inputs. The six default cases and separate overflow, their IDs, groups, selectors
+and expectations remain unchanged. Reading the reference JSON does not select or
+admit Legacy C product sources. Official digest maintenance runs Legacy before
+Rust to bind the actual final reference bytes without a metadata cycle. Two
+regressions exercise the real readers; an additional negative checks changed
+unselected Common inputs before group selection or a child.
+
+The original `bf4a1bc69aa99dc2e4c9fcbaaa559bf9028a2906` hosted Sonar analysis
+reached the terminal Quality Gate and failed it. This follow-up does not waive
+the gate or claim hosted success. Its current source validation and publication
+are recorded separately; earlier Common 6/36 runtime and full-profile 0/10
+statements retain their original source bindings.
+
+Local follow-up validation passes all 458 standalone CI tests without Parent
+context, 12 selected source-reader/CI-setup/Parent checks, and 96 full
+admission/Common guards. These overlapping selections are not an aggregate
+unique total. Ruff lint/format, the official Legacy/Rust binding and archive
+checks, full native documentation checks and independent bounded review pass.
+The archive now describes 10057 available definitions in 760 sources; it records
+no new execution. Current-head hosted CI and the unchanged required Quality Gate
+remain separate delivery evidence.

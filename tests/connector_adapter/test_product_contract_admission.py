@@ -340,6 +340,30 @@ class CanonicalProductInventoryTests(unittest.TestCase):
             else:
                 target.write_bytes(original)
 
+    def test_unselected_common_read_drift_fails_before_selection_or_child(self):
+        for name in (
+            "modsecurity_test_framework/source_path_policy.py",
+            "connector_suite/config/testing/active-cases.json",
+        ):
+            inventory = self.admit()
+            target = self.framework / name
+            original = target.read_bytes()
+            target.write_bytes(original + b"\n")
+            try:
+                with (
+                    self.subTest(path=name),
+                    mock.patch.object(self.active, "_run_child") as child,
+                ):
+                    with self.assertRaises(
+                        (ProductContractError, self.active.InventoryError)
+                    ):
+                        self.active.select_executions(
+                            inventory, groups=("workflow-fixtures",)
+                        )
+                    child.assert_not_called()
+            finally:
+                target.write_bytes(original)
+
     def test_mutated_inventory_selector_or_receipt_is_not_authority(self):
         inventory = self.admit()
         inventory.executions[0]["selector"]["scenario"] = "overflow-length"

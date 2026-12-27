@@ -63,8 +63,6 @@ class CanonicalSourceProvenanceTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.checker = runpy.run_path(str(ROOT / "ci/tools/check-common-versions.py"))
 
-
-
     def test_namespace_mentions_do_not_hide_ordinary_action_pins(self) -> None:
         checker = self.checker
         values = checker["_canonical_pin_values"](ROOT / "ci/lib/common.sh")
@@ -100,9 +98,15 @@ class ReviewedScanActionCanonicalPinsTest(unittest.TestCase):
 
     def test_official_scan_action_is_the_reviewed_latest_canonical_pin(self):
         values = PINS.load_canonical_ci_pins(ROOT)
-        self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_REPOSITORY"], "SonarSource/sonarqube-scan-action")
+        self.assertEqual(
+            values["CI_ACTION_SONARQUBE_SCAN_REPOSITORY"],
+            "SonarSource/sonarqube-scan-action",
+        )
         self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_VERSION"], "v8.5.1")
-        self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_COMMIT"], "70bad232163b09d998ea0707ee80c0ec80798c16")
+        self.assertEqual(
+            values["CI_ACTION_SONARQUBE_SCAN_COMMIT"],
+            "70bad232163b09d998ea0707ee80c0ec80798c16",
+        )
 
 
 if __name__ == "__main__":
