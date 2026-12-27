@@ -412,8 +412,9 @@ class NginxLateErrorResultsTests(unittest.TestCase):
 
     def test_complete_held_response_is_denied_in_every_mode(self) -> None:
         """Body bytes were seen, but nothing has reached the client yet.
-        Off records only the completed phase, not a decision of its own."""
-        for mode, writes, actual in zip(self.modes, (1, 2, 2), ("allow", "deny", "deny")):
+        Every mode records the decision in its own Phase-4 log, so a P4 rule
+        is not lost when the general log is switched off."""
+        for mode, writes, actual in zip(self.modes, (2, 2, 2), ("deny", "deny", "deny")):
             with self.subTest(mode=mode):
                 result = self.invoke(mode, intervention=403, scenario="held")
                 self.assertEqual(result["result"], 403)

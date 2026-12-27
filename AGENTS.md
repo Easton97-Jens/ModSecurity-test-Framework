@@ -15,11 +15,10 @@ The Framework is a separate Git, test, evidence, review, and delivery unit. It o
 For every Framework task:
 
 1. read `/root/.agents/skills/goal-driven-execution/SKILL.md`;
-2. read `/root/.codex/RTK.md` before shell/project commands;
-3. when this checkout is nested below the Parent, read Parent `AGENTS.md`, Parent `.codex/context/index.md`, and Parent `.codex/inheritance-manifest.toml`;
-4. read this `AGENTS.md`;
-5. read `.codex/inheritance-manifest.toml` and `.codex/context/index.md`;
-6. load only the inherited Parent owners and Framework-local delta policies required by the task.
+2. when this checkout is nested below the Parent, read Parent `AGENTS.md`, Parent `.codex/context/index.md`, and Parent `.codex/inheritance-manifest.toml`;
+3. read this `AGENTS.md`;
+4. read `.codex/inheritance-manifest.toml` and `.codex/context/index.md`;
+5. load only the inherited Parent owners and Framework-local delta policies required by the task.
 
 Do not copy Parent policy bodies into Framework context files. Parent rules are inherited by digest-pinned policy IDs; Framework-local policies only add stricter repository-specific rules.
 
@@ -49,7 +48,7 @@ For Framework work also record:
 
 ## Command execution
 
-RTK is mandatory for local shell/project commands. Parent `PARENT-COMMAND-EXECUTION` is the canonical execution policy.
+Use repository-native shell/project commands. Parent `PARENT-COMMAND-EXECUTION` is the canonical execution policy.
 
 The Framework root `Makefile` and current versioned Framework documentation are the command sources of truth. Do not maintain a second static command catalog in `.codex`.
 
@@ -99,4 +98,4 @@ Generated reports are changed only through their generator.
 | Cleanup / restoration | `.codex/context/cleanup-and-restoration.md` |
 | Final completion decision | `.codex/context/definition-of-done.md` |
 
-Parent-wide topics such as RTK, SonarQube authentication, generic Git safety, generic PR remediation, resources, subagents, finding lifecycle, and task workflow remain owned by their inherited Parent policy IDs.
+Parent-wide topics such as generic Git safety, generic PR remediation, resources, subagents, finding lifecycle, and task workflow remain owned by their inherited Parent policy IDs.

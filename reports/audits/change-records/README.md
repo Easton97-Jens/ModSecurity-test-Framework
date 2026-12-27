@@ -13,6 +13,7 @@ described in [change traceability](../../../docs/change-traceability.md).
 
 ## Current records
 
+- [Lifecycle matrix P1 to P4 (2026-12-25)](20261225-07-lifecycle-matrix.md)
 - [Remove the I12 archive (2026-12-25)](20261225-04-remove-i12-archive.md)
 - [Current NGINX and runtime test fixtures (2026-12-25)](20261225-03-current-nginx-fixtures.md)
 - [Optional response companion in the connector tests (2026-12-25)](20261225-02-optional-response-companion.md)
