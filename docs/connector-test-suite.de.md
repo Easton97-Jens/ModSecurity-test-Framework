@@ -63,6 +63,18 @@ Diese Parseraufrufe verzeichnen null native WAF-Transaktionen/-Events.
 Host-, Protokoll-, Fehler- und Lastabnahmen bleiben eine eigene erforderliche
 Schicht der Connector-Profile.
 
+Nach Prüfung beabsichtigter Framework-Quelländerungen werden die zugehörigen
+vorhandenen Digest-Slots mit `update-inventory-bindings.py --check` oder explizitem
+`--apply` gepflegt. Das reine Authoring-Argument `--inventory` akzeptiert genau
+`connector_suite/config/testing/active-cases.json` (Legacy-Standard) oder
+`connector_suite/config/testing/active-cases.rust-v1.json`. Das versionierte Tool
+unter `connector_suite/modsecurity_connector_ci/tools/` mit explizitem Framework-
+Kontext aufrufen. Es erhält Selektoren, Fallzuordnung und Budgets, prüft die
+Rust-Partition und ersetzt atomar nur die ausgewählte kanonische Datei.
+Diese Option wählt kein Ausführungsinventar und umgeht keine Zulassung
+committeter Quellen; gepflegte Metadaten müssen weiterhin committet und
+authentifiziert werden.
+
 ### Beobachtetes Host-Verhalten priorisieren
 
 Das standardmäßige No-CRS-Inventar enthält je Host zwei Smoke-Fälle:

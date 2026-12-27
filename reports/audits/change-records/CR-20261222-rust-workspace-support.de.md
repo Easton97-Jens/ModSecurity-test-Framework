@@ -1264,3 +1264,16 @@ Legacy-Guards bestehen gemeinsam; fokussiertes Ruff ebenfalls. Die ursprünglich
 Gesamtfehlläufe und ihre zwei begrenzten Fallerfolge bleiben unveränderte Belege.
 Ein nachfolgender committeter Kandidat muss weiterhin alle sechs Compiler-/Fall-
 Kombinationen abschließen, bevor die Entwicklungskombination als erfolgreich gilt.
+
+Das offizielle Digest-Wartungstool unterstützt nun die zwei kanonischen
+Quellinventare. Seine neue reine Authoring-Pfadauswahl erhält den Legacy-
+Standard; die zugehörige Produkt-ID wird intern abgeleitet. Die bestehenden
+sechs Wartungskontrollen bestehen mit unverändertem Verhalten. Fünf neue
+Kontrollen reproduzieren am Testcheckpoint
+`a1fbbfc79a16b70b3237bba2617b2f2ea6552942` zunächst sieben fehlende Options-/API-
+Fehler und bestehen anschließend mit der minimalen Implementierung. Sie prüfen
+exakte Pfade vor I/O, Rust6+1-Partition und Selektoren, unverändertes nicht
+gewähltes Inventar, deterministische reine Digest-Updates sowie atomare
+Eigentümer-/Modus-/Ersetzungs-/Symlink-Abweisung. Die Formatierung der bestehenden
+Testdatei erhält die bisherigen Methoden- und Fixture-ASTs. Laufzeitauswahl und
+Commit-Blob-Autorität bleiben vom Metadaten-Authoring unabhängig.

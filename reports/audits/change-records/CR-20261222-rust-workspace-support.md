@@ -1175,3 +1175,15 @@ pass together, as does focused Ruff. The initial failed aggregates and their
 two bounded case successes remain immutable evidence. A subsequent committed
 candidate must still complete all six compiler/case combinations before the
 development combination can be reported successful.
+
+The official digest-maintenance tool now supports the two canonical source
+inventories. Its new authoring-only path choice retains the Legacy default;
+the corresponding product ID is derived internally. The existing six maintenance
+controls pass unchanged in behavior. Five new controls first reproduce seven
+missing-option/API errors at test checkpoint
+`a1fbbfc79a16b70b3237bba2617b2f2ea6552942`, then pass with the minimal implementation.
+They cover exact paths before I/O, Rust6+1 partition and selector checks,
+unchanged non-selected inventory, deterministic digest-only updates, and atomic
+owner/mode/replacement/symlink refusal. Formatting of the existing test file
+preserves its prior method and fixture ASTs. Runtime selection and commit-blob
+authority remain independent of metadata authoring.

@@ -60,6 +60,17 @@ for the command and evidence contract. These parser calls record zero native
 WAF transactions/events. Host, protocol, fault and load acceptance for connector
 profiles remains a separate required layer.
 
+After reviewing intentional Framework source changes, maintain the corresponding
+existing digest slots with `update-inventory-bindings.py --check` or an explicit
+`--apply`. Its authoring-only `--inventory` accepts exactly
+`connector_suite/config/testing/active-cases.json` (default Legacy) or
+`connector_suite/config/testing/active-cases.rust-v1.json`. Invoke the checked-in
+tool under `connector_suite/modsecurity_connector_ci/tools/` with the explicit
+Framework context. It preserves selectors, case membership and budgets, checks
+the Rust partition, and atomically replaces only the selected canonical file.
+This option neither selects an execution inventory nor bypasses committed-source
+admission; the maintained metadata must still be committed and authenticated.
+
 ### Prefer observed host behavior
 
 The default No-CRS inventory contains a two-case allow/deny smoke on each
