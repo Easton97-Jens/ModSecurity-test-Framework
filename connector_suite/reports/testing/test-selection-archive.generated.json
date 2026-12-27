@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f3a83ac5f1f2811b803d116c17be3e962faa3b797bd55e57611db98fc91cf06f",
+  "inventory_sha256": "a2d37b7dc75187769d4e0fa71e3d50d3d2864e6d23881fefe034bd81d90cd167",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10138,
+  "on_demand_definition_count": 10147,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -8030,6 +8030,11 @@
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
       "on_demand_definitions": [
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_explicit_rust_authoring_refreshes_only_existing_digest_slots",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_default_and_explicit_legacy_ignore_an_unrelated_rust_inventory",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_only_exact_canonical_authoring_paths_are_admitted_before_io",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_atomic_write_keeps_its_captured_target_and_rejects_replacement",
+        "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_rust_case_partition_and_closed_selector_cannot_be_repaired_by_hash_refresh",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_check_apply_preserves_all_selection_and_product_fields",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_legacy_framework_prefix_works_without_product_checkout",
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_invalid_schema_duplicate_and_escaping_paths_reject_before_writes",
@@ -8038,7 +8043,7 @@
         "modsecurity_connector_tests.test_inventory_bindings_maintenance.InventoryBindingsMaintenanceTests.test_invalid_index_rejects_before_write"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_inventory_bindings_maintenance.py",
-      "source_sha256": "6c61600d57ba76382c93ff837efa7fb269c896bf093723bec17caffd9a16c854"
+      "source_sha256": "07b019ad95c7fe7c782e8927698e5212ce0473521231c0528a82fca8ae45ba4c"
     },
     {
       "contains_selected_definitions": [],
@@ -15056,6 +15061,10 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonControllerGuards.test_rust_probe_requires_explicit_tools_before_creating_a_clone",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonControllerGuards.test_legacy_profile_cannot_receive_rust_tool_configuration",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonControllerGuards.test_partial_or_make_unsafe_tools_are_rejected_without_a_child",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonCompositionGuards.test_fixed_three_case_probe_composes_existing_case_bounds",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonCompositionGuards.test_generic_single_probe_timeout_stays_bounded_at_180_seconds",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonCompositionGuards.test_composite_timeout_is_failed_and_retains_its_cleanup_record",
+        "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonCompositionGuards.test_another_make_target_cannot_reuse_the_rust_composition_budget",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonFileGuards.test_notice_cannot_read_a_receipt_outside_the_owned_output",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonFileGuards.test_linked_or_unrelated_case_receipt_is_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonFileGuards.test_a_case_receipt_must_match_its_notice_digest",
@@ -15071,7 +15080,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_common_integration.RustCommonReceiptGuards.test_missing_cleanup_or_unrelated_compiled_artifact_is_rejected"
       ],
       "source": "framework/tests/connector_adapter/test_rust_common_integration.py",
-      "source_sha256": "f6157670853a0c3f3ec2bb19dbfcfa47225b8f8749a1a26a50cf09255cc391d0"
+      "source_sha256": "1b03ea6e31230e9d1dc01ff345a034c33ffd9c1fc621db540584d96cc0031c30"
     },
     {
       "contains_selected_definitions": [],
