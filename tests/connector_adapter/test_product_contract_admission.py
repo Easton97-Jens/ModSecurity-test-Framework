@@ -658,6 +658,38 @@ class RustCommonControllerTests(unittest.TestCase):
                     directory, {**self.row, "selector": selector}, rust_tools=self.tools
                 )
 
+    def test_fixture_protects_a_private_copy_of_a_writable_hosted_python_elf(self):
+        import sys
+
+        hosted = self.base / "hosted-python"
+        shutil.copyfile(Path(sys.executable).resolve(strict=True), hosted)
+        hosted.chmod(0o775)
+        original_digest = hashlib.sha256(hosted.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(
+            self.active.InventoryError, "protected owned executables"
+        ):
+            self.active.RustCommonExecutionTools.capture(
+                hosted, hosted, self.cargo_home, "1.100.1", "x86_64-unknown-linux-gnu"
+            )
+        fixture = RustCommonControllerTests(
+            "test_exact_argv_uses_only_captured_tools_and_closed_scenario"
+        )
+        self.addCleanup(fixture.doCleanups)
+        with mock.patch.object(sys, "executable", str(hosted)):
+            fixture.setUp()
+        copied = fixture.tools.cargo
+        self.assertNotEqual(copied, hosted)
+        self.assertTrue(copied.is_relative_to(fixture.base))
+        self.assertFalse(copied.is_symlink())
+        self.assertEqual(copied.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(copied.stat().st_uid, os.geteuid())
+        self.assertEqual(copied.stat().st_nlink, 1)
+        self.assertEqual(fixture.tools.rustc, copied)
+        self.assertEqual(fixture.tools.cargo_sha256, original_digest)
+        self.assertEqual(hashlib.sha256(copied.read_bytes()).hexdigest(), original_digest)
+        self.assertEqual(hosted.stat().st_mode & 0o777, 0o775)
+        self.assertEqual(hashlib.sha256(hosted.read_bytes()).hexdigest(), original_digest)
+
     def test_missing_tools_blocks_before_output_or_child(self):
         with (
             mock.patch.object(self.active, "_recheck_bindings"),

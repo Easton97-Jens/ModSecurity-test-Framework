@@ -116,9 +116,18 @@ class NativeGuardSetupTests(unittest.TestCase):
             "#!/bin/sh\n"
             'printf "%s\\n" "$*" >> "$PROBE_GIT_ARGS"\n'
             'case " $* " in\n'
-            '  *" init "*) for item do last="$item"; done; mkdir -p "$last"; exit 0;;\n'
+            '  *" init "*) for item do last="$item"; done; mkdir -p "$last/.git"; '
+            'printf "init %s %s %s\\n" "$(umask)" "$(stat -c %a "$last")" '
+            '"$(stat -c %a "$last/.git")" >> "$PROBE_GIT_CONTEXT"; exit 0;;\n'
             '  *" fetch "*) [ "$GIT_TEST_MODE" = fetch-fail ] && exit 41; exit 0;;\n'
             "esac\n"
+            'if [ "$1" = "-C" ] && [ "$3" = "checkout" ]; then\n'
+            '  printf "fixture source\\n" > "$2/source.rs"\n'
+            '  mkdir "$2/source-directory"\n'
+            '  printf "checkout %s %s %s %s\\n" "$(umask)" '
+            '"$(stat -c %a "$2/source.rs")" "$(stat -c %a "$2/source-directory")" '
+            '"$(stat -c %a "$2")" >> "$PROBE_GIT_CONTEXT"\n'
+            'fi\n'
             'if [ "$GIT_TEST_MODE" = object-fail ] && [ "$3" = "cat-file" ]; then exit 42; fi\n'
             'if [ "$GIT_TEST_MODE" = fsck-fail ] && [ "$3" = "fsck" ]; then exit 43; fi\n'
             'if [ "$1" = "-C" ] && [ "$3" = "rev-parse" ]; then\n'
@@ -141,7 +150,10 @@ class NativeGuardSetupTests(unittest.TestCase):
         )
         git.chmod(0o700)
         python = binary_root / "python3"
-        python.write_text('#!/bin/sh\nprintf "%s\\n" "$*" > "$PROBE_ARGS"\n')
+        python.write_text(
+            '#!/bin/sh\nprintf "%s\\n" "$*" > "$PROBE_ARGS"\n'
+            'umask > "$PROBE_PYTHON_UMASK"\n'
+        )
         python.chmod(0o700)
         capture = self.root / ("python-" + mode)
         git_capture = self.root / ("git-" + mode)
@@ -153,6 +165,8 @@ class NativeGuardSetupTests(unittest.TestCase):
             GIT_TEST_MODE=mode,
             PROBE_ARGS=str(capture),
             PROBE_GIT_ARGS=str(git_capture),
+            PROBE_GIT_CONTEXT=str(self.root / ("git-context-" + mode)),
+            PROBE_PYTHON_UMASK=str(self.root / ("python-umask-" + mode)),
         )
         completed = self.run_step(step["name"])
         return completed, capture, git_capture
@@ -198,6 +212,24 @@ class NativeGuardSetupTests(unittest.TestCase):
                 completed, capture, _ = self.run_rust_product_guard(mode)
                 self.assertEqual(completed.returncode, status, completed.stderr)
                 self.assertFalse(capture.exists())
+
+    def test_rust_git_materialization_preserves_private_roots_and_source_modes(self):
+        completed, capture, _ = self.run_rust_product_guard("pass")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(capture.is_file())
+        contexts = {
+            fields[0]: [int(value, 8) for value in fields[1:]]
+            for line in (self.root / "git-context-pass").read_text().splitlines()
+            if (fields := line.split())
+        }
+        self.assertEqual(contexts["init"], [0o077, 0o700, 0o700])
+        self.assertEqual(contexts["checkout"], [0o022, 0o644, 0o755, 0o700])
+        self.assertEqual(
+            int((self.root / "python-umask-pass").read_text(), 8), 0o022
+        )
+        parent = Path(self.environment["RUNNER_TEMP"]) / "rust-product-guard-parent"
+        self.assertEqual(parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((parent / ".git").stat().st_mode & 0o777, 0o700)
 
 
 if __name__ == "__main__":
