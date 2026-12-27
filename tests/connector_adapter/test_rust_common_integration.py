@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -258,6 +259,62 @@ class RustCommonControllerGuards(unittest.TestCase):
                 with self.assertRaises(integration.IntegrationError):
                     tools.validate()
                 child.assert_not_called()
+
+
+class RustCommonCompositionGuards(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.output = Path(self.temporary.name)
+        self.parent = self.output / "connector"
+        self.parent.mkdir()
+        self.command = ["make", "--no-print-directory", "-C", str(self.parent),
+                        "test-rust-common-framework-probe", "PYTHON=" + os.sys.executable]
+
+    def completed(self, _command, _environment, stdout, _stderr, *, timeout, observation):
+        self.observed_timeout = timeout
+        observation.update(cwd="/", pid=123, process_group_id=123, exit_code=0,
+                           process_group_gone=True, unexpected_descendants=[], reaped_descendants=[])
+        stdout.write(b"completed actual stage fixture\n")
+        return 0
+
+    def test_fixed_three_case_probe_composes_existing_case_bounds(self):
+        with mock.patch("modsecurity_test_framework.common_stage.run_stage", self.completed), \
+                mock.patch.object(integration, "run_logged") as legacy:
+            value = rust.run_parent_probe(self.command, self.parent, {}, self.output)
+        self.assertEqual(value["execution_ids"], list(rust.EXECUTIONS))
+        self.assertEqual(value["per_execution_timeout_seconds"], 600)
+        self.assertEqual(self.observed_timeout, 600 * len(rust.EXECUTIONS))
+        self.assertEqual(value["status"], "passed")
+        self.assertTrue(value["stage"]["process_group_gone"])
+        legacy.assert_not_called()
+
+    def test_generic_single_probe_timeout_stays_bounded_at_180_seconds(self):
+        with mock.patch.object(integration.subprocess, "Popen") as child:
+            with self.assertRaises(integration.IntegrationError):
+                integration.run_logged(["unused"], self.parent, {}, self.output,
+                                       "legacy", timeout_seconds=181)
+        child.assert_not_called()
+
+    def test_composite_timeout_is_failed_and_retains_its_cleanup_record(self):
+        def timed_out(command, _environment, _stdout, _stderr, *, timeout, observation):
+            observation.update(cwd="/", pid=123, process_group_id=123, exit_code=None,
+                               process_group_gone=True, unexpected_descendants=[], reaped_descendants=[])
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        with mock.patch("modsecurity_test_framework.common_stage.run_stage", timed_out):
+            with self.assertRaises(integration.IntegrationError):
+                rust.run_parent_probe(self.command, self.parent, {}, self.output)
+        value = json.loads((self.output / "parent-make.supervision.json").read_text())
+        self.assertEqual(value["status"], "failed")
+        self.assertTrue(value["stage"]["process_group_gone"])
+
+    def test_another_make_target_cannot_reuse_the_rust_composition_budget(self):
+        self.command[4] = "unrelated-target"
+        with mock.patch("modsecurity_test_framework.common_stage.run_stage") as child:
+            with self.assertRaises(integration.IntegrationError):
+                rust.run_parent_probe(self.command, self.parent, {}, self.output)
+        child.assert_not_called()
 
 
 class RustCommonFileGuards(unittest.TestCase):
