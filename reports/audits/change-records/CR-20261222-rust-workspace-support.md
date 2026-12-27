@@ -1394,3 +1394,42 @@ reference cases remain reference-only because their shared implementation is
 absent from the Rust product. Current source-only validation
 does not promote the historical Common 6/36 runtime source pair or full-profile
 acceptance 0/10.
+
+
+### Observed infrastructure execution and validation, 2026-12-27
+
+The immutable Parent `54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` / Framework
+`4241f0a663eeba74ec99d8d4d646ee66891c127f` development pair passes eleven actual
+nonempty original cases: supply-chain 3, workflow-fixtures 4 and runtime-path
+policy 4. Explicit product/consumer identifiers and the captured full selected
+Framework revision reach the inner CLI. The normal Parent
+`make report-governance` independently runs the four policy bodies again, then
+passes the original archived-output layout check. Final results contain fifteen
+passing attempts over eleven unique cases, zero skips/expected failures/missing
+results, and zero native WAF transactions/events.
+
+The first attempt retains nine passes and two shell failures caused by an
+isolated caller omitting the existing `HOME`. Repeating every group with the
+unchanged inherited host value passes without source, assertion or timeout
+changes. The full retained history therefore contains twenty-six attempts.
+The source pair authenticates 803 Parent and 2916 Framework blobs plus one
+unchanged gitlink in each repository. Parent retains only its expected
+development Framework marker; the Framework checkout remains clean. Recorded
+Framework `42f34b33`, MRTS `488e7538` and the standard-pair delivery boundary
+remain unchanged.
+
+The exact existing eight-module CI guard command passes 155 tests; scoped
+Make/CI setup, independent review, Ruff, affected-workflow Actionlint/zizmor,
+official bindings/archive and native EN/DE documentation checks pass. These
+overlapping selections are not added into a unique test total. Existing
+standard-library instrumentation of 43 unchanged units observes 67/76 changed
+AST statement anchors (88.1579%) across three Python files: 1/1, 13/17 and
+53/58. This bounded aggregate is neither whole-file nor repository coverage;
+the inventory file's changed-anchor subset is 76.4706%. The generated archive
+contains 10111 available definitions in 763 sources, not newly executed cases.
+
+All fourteen catalogue rows bind the known 120 Framework and 287 Parent
+inputs. Known tool files and absent project scanner configurations are checked
+before/after; full external-access observation remains open. Neither these
+infrastructure results nor later delivery-head CI promote the historical Common
+6/36 run or full-profile acceptance 0/10.

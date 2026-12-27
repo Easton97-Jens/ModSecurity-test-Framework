@@ -1506,3 +1506,47 @@ Die zwei Go-Updater-Referenzfälle bleiben reine Referenzen, weil ihre gemeinsam
 Implementierung im Rust-Produkt fehlt.
 Aktuelle Quellvalidierung stuft weder das historische Common 6/36-Laufzeitpaar
 noch die vollständige Profilabnahme 0/10 hoch.
+
+
+### Beobachtete Infrastrukturausführung und Validierung, 2026-12-27
+
+Das unveränderliche Entwicklungspaar Parent
+`54ddb8eafbcf7f30d3efbe58a69d77ff117246e5` / Framework
+`4241f0a663eeba74ec99d8d4d646ee66891c127f` besteht elf tatsächliche nichtleere
+Originalfälle: Supply-Chain 3, Workflow-Fixtures 4 und Runtime-Pfad-Policy 4.
+Explizite Produkt-/Consumer-Kennungen und die erfasste vollständige ausgewählte
+Framework-Revision erreichen die innere CLI. Der normale Parent-Aufruf
+`make report-governance` führt unabhängig alle vier Policy-Fallkörper erneut
+aus und besteht danach die ursprüngliche Prüfung archivierter Ausgaben. Die
+finalen Ergebnisse enthalten fünfzehn bestandene Versuche mit elf eindeutigen
+Fällen, null Skips/erwartete Fehler/fehlende Ergebnisse sowie null native
+WAF-Transaktionen/-Events.
+
+Der erste Versuch erhält neun Erfolge und zwei Shellfehler, weil der isolierte
+Aufrufer den vorhandenen `HOME`-Wert nicht mitgab. Die Wiederholung jeder Gruppe
+mit dem unveränderten geerbten Hostwert besteht ohne Änderungen an Quellen,
+Assertions oder Timeouts. Die vollständige erhaltene Historie umfasst deshalb
+sechsundzwanzig Versuche. Das Quellpaar authentifiziert 803 Parent- und
+2916 Framework-Blobs sowie je einen unveränderten Gitlink. Parent behält nur
+seinen erwarteten Entwicklungsmarker für das Framework; der Framework-Checkout
+bleibt sauber. Gespeicherter Framework-`42f34b33`-, MRTS-`488e7538`-Pin und
+Liefergrenze des Standardpaars bleiben unverändert.
+
+Der exakte bestehende CI-Guardbefehl mit acht Modulen besteht 155 Tests;
+begrenzte Make-/CI-Setup-Prüfungen, unabhängiges Review, Ruff, Actionlint/zizmor
+der betroffenen Workflows, offizielle Bindungs-/Archivprüfungen und native
+EN/DE-Dokumentationsprüfungen bestehen. Diese überlappenden Auswahlen werden
+nicht zu einer eindeutigen Gesamtzahl addiert. Standardbibliotheks-
+Instrumentierung von 43 unveränderten Units beobachtet 67/76 geänderte
+AST-Statement-Anker (88,1579%) in drei Python-Dateien: 1/1, 13/17 und 53/58.
+Dieses begrenzte Aggregat ist keine Ganzdatei- oder Repository-Coverage; die
+Teilmenge geänderter Anker der Inventardatei erreicht 76,4706%. Das generierte
+Archiv enthält 10111 verfügbare Definitionen in 763 Quellen, keine neu
+ausgeführten Fälle.
+
+Alle vierzehn Katalogzeilen binden die bekannten 120 Framework- und
+287 Parent-Eingaben. Bekannte Tooldateien und fehlende projektspezifische
+Scannerkonfigurationen werden vor/nach geprüft; die vollständige externe
+Zugriffsbeobachtung bleibt offen. Weder diese Infrastrukturergebnisse noch
+spätere CI-Lieferheads stufen den historischen Common-Lauf mit 6/36 oder die
+vollständige Profilabnahme 0/10 hoch.
