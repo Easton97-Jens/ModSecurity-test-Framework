@@ -53,7 +53,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
                    STAGE_BUILD_ROOT="stage build", BUILD_ROOT="outer BUILD_ROOT",
                    NO_CRS_RULES_FILE="outer rules", CONNECTOR_RUN_ROOT=str(self.root / "runs" / connector / "recording-run"),
                    SYNCHRONIZED_UPSTREAM_CONTROL_ROOT="inherited control authority")
-        result = subprocess.run(["rtk", "proxy", "sh", "-c", block +
+        result = subprocess.run(["sh", "-c", block +
             '\nrc=$?\nprintf "%s|%s|%s\\n" "$rc" "$BUILD_ROOT" "$NO_CRS_RULES_FILE"'],
             env=env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -99,7 +99,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         env = dict(os.environ, connector="haproxy", NO_CRS_ARTIFACT_PROFILE="full_lifecycle",
                    CONNECTOR_RUN_ROOT=str(raw), RAW_DIR=str(raw),
                    STAGE_RUNTIME_ROOT=str(runtime))
-        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+        result = subprocess.run(["sh", "-eu", "-c", selection + copying],
                                 env=env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((raw / "first-byte-evidence.json").read_bytes(), payload)
@@ -108,7 +108,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         foreign = self.root / "foreign.json"
         foreign.write_bytes(payload)
         (runtime / "first-byte-evidence.json").symlink_to(foreign)
-        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", selection + copying],
+        result = subprocess.run(["sh", "-eu", "-c", selection + copying],
                                 env=env, capture_output=True, text=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must not be a symlink", result.stderr)
@@ -133,7 +133,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
                     "import json, os, sys\n"
                     "from pathlib import Path\n"
                     "Path(os.environ['CAPTURE']).write_text(json.dumps(sys.argv[1:]))\nPY\n")
-                result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", script],
+                result = subprocess.run(["sh", "-eu", "-c", script],
                                         env=environment, capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 arguments = ["original"]
@@ -155,7 +155,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
         env = dict(os.environ, SHARED_COMPONENT_CACHE="actual resolved cache",
                    CONNECTOR_COMPONENT_CACHE="stale snapshot cache")
         env.pop("VERIFIED_COMPONENT_CACHE", None)
-        result = subprocess.run(["rtk", "proxy", "sh", "-eu", "-c", reset +
+        result = subprocess.run(["sh", "-eu", "-c", reset +
             '\n"' + os.sys.executable + '" -c \'import os; print(os.environ["CONNECTOR_COMPONENT_CACHE"]); print(os.environ.get("VERIFIED_COMPONENT_CACHE", "missing"))\''],
             env=env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -163,7 +163,7 @@ class BaselineShellEnvironmentTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("shellcheck"), "ShellCheck is not installed")
     def test_baseline_has_no_shellcheck_warnings(self):
-        result = subprocess.run(["rtk", "proxy", "shellcheck", "-S", "warning", str(BASELINE)],
+        result = subprocess.run(["shellcheck", "-S", "warning", str(BASELINE)],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

@@ -78,7 +78,7 @@ bestehende `AF_PACKET`-Beobachtungsberechtigung. Fehlende Voraussetzungen
 ergeben `BLOCKED`, niemals PASS. Keine globalen Rechte ändern oder
 Abhängigkeiten installieren, um einen Lauf erfolgreich zu machen.
 
-Vor der Ausführung `--help` über RTK und den gewählten Interpreter prüfen.
+Vor der Ausführung `--help` direkt und den gewählten Interpreter prüfen.
 `--case-id`, `--nginx-binary`, `--module`, `--output-root`, `--run-id`,
 `--parent-sha`, `--framework-sha`, `--mrts-sha`, `--framework-root`,
 `--curl-prefix`, `--client-build-root` und gegebenenfalls `--library-dir`
@@ -169,7 +169,7 @@ sowie drei getrennt gezählte Apache-H1-Regressionen. Vier NGINX-Namen stehen in
 beiden Executor-Katalogen; ihre Testverträge und Trafficvarianten müssen explizit
 benannt werden. Wiederholte Ausführungen sind keine zusätzlichen eindeutigen Fälle.
 
-`--help` jedes Adapters über RTK im oben beschriebenen expliziten Quellkontext
+`--help` jedes Adapters direkt im oben beschriebenen expliziten Quellkontext
 prüfen. Apache akzeptiert eine vollständige `--case-id`. Der Native-Traefik-Adapter
 verlangt `--mode off|safe|strict` und führt die feste Auswahl dieses Modus aus;
 die übrigen Adapter akzeptieren ein Szenario über `--case`. Envoy Strict benötigt

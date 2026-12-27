@@ -2,7 +2,7 @@
 """Retain argv, exits and physical artifacts from native SPOP sink controls.
 
 Runs the existing production-source sink tests, including their unsafe
-mutations, with compiler/process commands proxied through RTK. This is native
+mutations, with direct compiler/process commands. This is native
 C and physical stdio evidence, independent of private HAProxy host evidence.
 """
 from __future__ import annotations
@@ -81,7 +81,7 @@ def capture(output, directory):
     original = subprocess.run
 
     def observed(argv, **kwargs):
-        actual = ["rtk", "bypass", *argv]
+        actual = [*argv]
         started = time.time_ns()
         result = original(actual, **kwargs)
         index = len(receipts)

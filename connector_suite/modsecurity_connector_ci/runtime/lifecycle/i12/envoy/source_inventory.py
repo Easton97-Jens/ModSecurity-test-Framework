@@ -398,7 +398,7 @@ def verify_revision_and_adapter(proof, expected, manifest):
             raise ValueError('source revision selection differs')
         resolutions = [check for check in proof['checks'] if check['label'] == 'source-head'
                        and check['exit_code'] == 0
-                       and check['argv'] == ['rtk', 'proxy', 'git', 'rev-parse', '--verify', revision + '^{commit}']
+                       and check['argv'] == ['git', 'rev-parse', '--verify', revision + '^{commit}']
                        and check['stdout_sha256'] == digest((revision + '\n').encode())]
         if len(resolutions) != 1:
             raise ValueError('source revision resolution unavailable')

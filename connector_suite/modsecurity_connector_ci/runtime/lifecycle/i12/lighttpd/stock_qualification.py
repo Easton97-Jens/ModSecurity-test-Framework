@@ -605,7 +605,7 @@ def add_spool_probe(launch, default_capacity=False):
     end = launch.index("\n    client('neighbor'", start)
     existing = launch[start:end]
     probe = '''    holder_root=ROOT/'holder'
-    holder_argv=['rtk','proxy','/usr/local/bin/python3','/mnt/fixtures/stock-spool-client.py','--port',str(port),'--directory',str(holder_root),'--length','4097']
+    holder_argv=['/usr/local/bin/python3','/mnt/fixtures/stock-spool-client.py','--port',str(port),'--directory',str(holder_root),'--length','4097']
     with (ROOT/'logs/holder.stdout').open('xb') as holder_stdout,(ROOT/'logs/holder.stderr').open('xb') as holder_stderr:
         holder=subprocess.Popen(holder_argv,stdout=holder_stdout,stderr=holder_stderr,env=env)
         try:
@@ -656,7 +656,7 @@ def _launch_profile_and_configuration(launch, spec):
         mutation += "(ROOT/'configuration-input-observation.json').write_text(json.dumps({'config':str(runtime),'config_sha256':sha(runtime),'rules':str(rules),'rules_sha256':sha(rules),'missing_rules_lstat_absent':not (ROOT/'missing-rules.conf').exists(),'event_alias_is_symlink':(ROOT/'event-alias').is_symlink(),'fixture':" + repr(config_case) + "},indent=2)+'\\n')\n"
         launch = replace_once(launch, PRIVATE_RUNTIME_MODE, mutation + PRIVATE_RUNTIME_MODE)
         launch = replace_once(launch, '    return process\ndef starttime',
-            "    (ROOT/(name+'.actual-start-command.json')).write_text(json.dumps({'argv':actual,'cwd':os.getcwd(),'actual_launcher_pid':process.pid,'executable_sha256':sha(Path(actual[2])),'runtime_config_sha256':sha(runtime),'rules_sha256':sha(rules)},indent=2)+'\\n')\n    return process\ndef starttime")
+            "    (ROOT/(name+'.actual-start-command.json')).write_text(json.dumps({'argv':actual,'cwd':os.getcwd(),'actual_launcher_pid':process.pid,'executable_sha256':sha(Path(actual[0])),'runtime_config_sha256':sha(runtime),'rules_sha256':sha(rules)},indent=2)+'\\n')\n    return process\ndef starttime")
     return launch
 
 
@@ -951,7 +951,7 @@ def prepare(output, case, inherited, controller_run, observed_sidecar=None, obse
                 'launcher_changes': ['exact selected case/body/headers/profile/marker',
                     'replace historical source metadata check with complete current compiled source/binary hashes'],
                 'full_lifecycle_qualified': False}
-    head_command = ['rtk', 'proxy', 'git', '-C', str(REPO), 'rev-parse', 'HEAD']
+    head_command = ['git', '-C', str(REPO), 'rev-parse', 'HEAD']
     head = subprocess.run(head_command, check=True, capture_output=True, text=True).stdout.strip()
     contract['actual_checkout_head_at_preparation'] = head
     contract['checkout_head_scope'] = 'Git preparation metadata; compiled product identity is exclusively the separately hashed build input/object/image binding, including dirty source bytes.'
@@ -1048,7 +1048,7 @@ CASES=CASES_PLACEHOLDER
 results=[]
 for case in CASES:
  root=Path('/task')/case;root.mkdir(mode=0o700)
- argv=['rtk','proxy','/usr/local/bin/python3','/mnt/fixtures/'+case+'/launch.py','stock-sidecar']
+ argv=['/usr/local/bin/python3','/mnt/fixtures/'+case+'/launch.py','stock-sidecar']
  with (root/'driver.stdout').open('xb') as stdout,(root/'driver.stderr').open('xb') as stderr:
   result=subprocess.run(argv,stdout=stdout,stderr=stderr,timeout=180)
  receipt={'case':case,'argv':argv,'waited_exit':result.returncode}

@@ -86,7 +86,7 @@ class NativeCompanionEvents(unittest.TestCase):
         objroot = cls.build / "haproxy-modsecurity-binding"
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o") if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        command = ["rtk", "proxy", "cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT / "connectors/haproxy/src"), "-I", str(native.ROOT / "common/include"),
             str(source), *objects, resolution["MODSECURITY_LIBRARY"],
             f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++", "-o", str(cls.binary)]
@@ -105,7 +105,7 @@ class NativeCompanionEvents(unittest.TestCase):
             rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\n'
                 'SecResponseBodyMimeType text/plain\nSecAuditEngine Off\n'
                 f'SecAction "id:1250931,phase:{phase},deny,status:403,log"\n')
-            command = ["rtk", "proxy", str(self.binary), str(rules), str(phase), str(self.runroot / f"p{phase}-events.jsonl")]
+            command = [str(self.binary), str(rules), str(phase), str(self.runroot / f"p{phase}-events.jsonl")]
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             if self.receipt_root:
                 (self.receipt_root / f"p{phase}.json").write_text(json.dumps(dict(argv=command, exit=result.returncode, stdout=result.stdout, stderr=result.stderr), indent=2))
@@ -216,7 +216,7 @@ class NativeRequestBodyEvents(unittest.TestCase):
         resolution = dict(line.split("=", 1) for line in (objroot / "paths.env").read_text().splitlines() if "=" in line)
         objects = [str(p) for p in objroot.glob("*.o")
                    if p.name != "haproxy_modsecurity_binding_self_test.o" and not p.name.startswith("verify_")]
-        command = ["rtk", "bypass", "cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT / "connectors/haproxy/src"), "-I", str(native.ROOT / "common/include"),
             str(source), *objects, resolution["MODSECURITY_LIBRARY"],
             f'-Wl,-rpath,{resolution["MODSECURITY_LIB_DIR"]}', "-lstdc++", "-o", str(cls.binary)]
@@ -231,7 +231,7 @@ class NativeRequestBodyEvents(unittest.TestCase):
                     rules = self.runroot / "p2.conf"
                     rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
                         + ('SecRule REQUEST_BODY "@contains 012345" "id:1250932,phase:2,deny,status:403,log"\n' if deny else ''))
-                    result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), profile, str(int(deny))],
+                    result = subprocess.run([str(self.binary), str(rules), profile, str(int(deny))],
                                             capture_output=True, text=True, timeout=30)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     if deny:
@@ -257,7 +257,7 @@ class NativeRequestBodyEvents(unittest.TestCase):
                     rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n'
                         + f'SecRequestBodyLimit {limit}\nSecRequestBodyNoFilesLimit {limit}\nSecRequestBodyLimitAction {action}\n'
                         + f'SecRule REQUEST_BODY "@contains {marker}" "id:1250933,phase:2,deny,status:403,log"\n')
-                    result = subprocess.run(["rtk", "bypass", str(self.binary), str(rules), profile, str(scenario)],
+                    result = subprocess.run([str(self.binary), str(rules), profile, str(scenario)],
                                             capture_output=True, text=True, timeout=30)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     if scenario == 1:
@@ -290,7 +290,7 @@ class NativeRequestBodyEvents(unittest.TestCase):
                    if p.name not in {"haproxy_modsecurity_binding.o", "haproxy_modsecurity_binding_self_test.o"}
                    and not p.name.startswith("verify_")]
         binary = self.runroot / "invalid-native-length"
-        command = ["rtk", "bypass", "cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
             "-I", str(native.ROOT), "-I", str(native.ROOT / "common/include"),
             "-I", os.environ.get("MODSECURITY_INCLUDE_DIR", "/usr/include"),
             str(source), *objects, resolution["MODSECURITY_LIBRARY"],
@@ -299,6 +299,6 @@ class NativeRequestBodyEvents(unittest.TestCase):
         self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
         rules = self.runroot / "invalid-native-length.conf"
         rules.write_text('SecRuleEngine On\nSecRequestBodyAccess On\nSecResponseBodyAccess On\nSecAuditEngine Off\n')
-        result = subprocess.run(["rtk", "bypass", str(binary), str(rules), "haproxy-htx", "0"],
+        result = subprocess.run([str(binary), str(rules), "haproxy-htx", "0"],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

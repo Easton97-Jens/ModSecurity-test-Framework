@@ -208,7 +208,7 @@ class EvidenceBoundaryTests(unittest.TestCase):
             self.assertEqual(cwd, str(self.scratch))
             self.assertTrue(capture_output)
             self.assertIs(shell, False)
-            self.assertEqual(command[:3], ["rtk", "proxy", "cc"])
+            self.assertEqual(command[:3], ["cc"])
             self.assertIn("-I./source-ordinary/common/include", command)
             self.assertFalse(any(str(self.scratch) in arg for arg in command))
             self.assertTrue(command[-1].startswith("./fixtures/"))

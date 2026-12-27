@@ -446,7 +446,7 @@ def write_fixture_sources(fixture, content, route, source_proof, build_proof):
 
 
 def generate_tls(fixture):
-    command = ['rtk', 'proxy', 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', str(fixture / 'loopback.key'), '-out', str(fixture / 'loopback.crt')]
+    command = ['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', str(fixture / 'loopback.key'), '-out', str(fixture / 'loopback.crt')]
     result = subprocess.run(command, capture_output=True, timeout=30, check=False)
     if result.returncode: raise RuntimeError('synthetic TLS generation failed')
 

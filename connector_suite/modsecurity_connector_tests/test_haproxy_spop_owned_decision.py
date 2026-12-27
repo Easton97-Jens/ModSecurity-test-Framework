@@ -140,12 +140,12 @@ class SPOPDecisionOwnership(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ha-owned-decision-",dir=temp_root) as directory:
             work=Path(directory);source=work/"ownership.c";binary=work/"ownership"
             source.write_text(program)
-            argv=["rtk","proxy","cc","-std=c17","-D_POSIX_C_SOURCE=200809L","-Wall","-Wextra","-Werror","-ffunction-sections","-Wl,--gc-sections","-pthread",
+            argv=["cc","-std=c17","-D_POSIX_C_SOURCE=200809L","-Wall","-Wextra","-Werror","-ffunction-sections","-Wl,--gc-sections","-pthread",
                 "-I",str(source_path('common/include', root=ROOT)),"-I",str(source_path('common/runtime', root=ROOT)),"-I",str(source_path('connectors/haproxy/src', root=ROOT)),str(source),
                 *(str(source_path('common/src', root=ROOT)/name) for name in ("decision.c","intervention.c","log_sanitize.c","block_statuses.c","http_status.c","decision_action.c","error.c")),"-o",str(binary)]
             if sanitizers: argv[3:3]=["-fsanitize=address,undefined","-fno-omit-frame-pointer"]
             compiled=subprocess.run(argv,capture_output=True,text=True)
-            result=subprocess.run(["rtk","proxy",str(binary)],capture_output=True,text=True,timeout=30) if not compiled.returncode else None
+            result=subprocess.run([str(binary)],capture_output=True,text=True,timeout=30) if not compiled.returncode else None
             receipts=os.environ.get("HAPROXY_OWNED_DECISION_RECEIPTS")
             if receipts:
                 target=Path(receipts);target.mkdir(parents=True,exist_ok=True)

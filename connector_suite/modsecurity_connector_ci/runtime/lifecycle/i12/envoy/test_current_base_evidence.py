@@ -152,7 +152,7 @@ class CurrentBaseControls(unittest.TestCase):
             path.write_bytes(b'physical compiler')
             identity = 'go version go1.27.2 linux/amd64'
             proof = {'environment': {'GOTOOLCHAIN': 'local'}, 'checks': [
-                {'label': 'go-version', 'argv': ['rtk', 'proxy', str(path), 'version']}],
+                {'label': 'go-version', 'argv': [str(path), 'version']}],
                 'go_provenance': {'required_version': '1.27.2', 'required_identity': identity,
                     'actual_identity': identity, 'verified': True, 'configured_path': str(path),
                     'executable_path': str(path), 'executable_sha256': current.evidence_io.reference(path)['sha256']}}
@@ -163,7 +163,7 @@ class CurrentBaseControls(unittest.TestCase):
             proof['go_provenance'].update(required_environment=dict(required), actual_environment=dict(required),
                 environment_output=''.join(value + '\n' for value in required.values()), tools={})
             proof['checks'].append({'label': 'go-environment',
-                'argv': ['rtk', 'proxy', str(path), 'env', *required]})
+                'argv': [str(path), 'env', *required]})
             proof['go_provenance']['configured_path'] = str(path)
             for name in ('compile', 'link'):
                 tool_path = root / 'pkg/tool/linux_amd64' / name
@@ -174,7 +174,7 @@ class CurrentBaseControls(unittest.TestCase):
                     'actual_identity': name + ' version go1.27.2'}
                 proof['go_provenance']['tools'][name] = tool
                 proof['checks'].append({'label': 'go-' + name + '-version',
-                    'argv': ['rtk', 'proxy', str(tool_path), '-V']})
+                    'argv': [str(tool_path), '-V']})
             refs = {}
             current.go_provenance(proof, refs)
             self.assertIn(str(path), refs)

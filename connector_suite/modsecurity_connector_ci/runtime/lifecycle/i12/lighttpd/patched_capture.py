@@ -87,7 +87,7 @@ def regular(path: Path) -> Path:
 
 
 def command(root: Path, label: str, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess:
-    actual = ["rtk", "proxy", *map(str, argv)]
+    actual = [*map(str, argv)]
     result = subprocess.run(actual, capture_output=True, timeout=180, **kwargs)
     (root / (label + ".stdout")).write_bytes(result.stdout)
     (root / (label + ".stderr")).write_bytes(result.stderr)
@@ -183,7 +183,7 @@ def prepare(args: argparse.Namespace) -> tuple[Path, Path]:
         f"extra={includes!r}\n"
         f"if '-c' not in sys.argv: extra += {objects!r} + "
         f"{['-Wl,--wrap=' + name for name in symbols]!r} + ['-lstdc++']\n"
-        "raise SystemExit(subprocess.run(['rtk','proxy','cc',*sys.argv[1:],*extra]).returncode)\n")
+        "raise SystemExit(subprocess.run(['cc',*sys.argv[1:],*extra]).returncode)\n")
     wrapper.chmod(0o500)
     environment = {**os.environ, "CC": str(wrapper), "BUILD_ROOT": str(build),
         "MODSECURITY_INCLUDE_DIR": str(args.sdk / "include"),
@@ -388,7 +388,7 @@ def run_case(args: argparse.Namespace, modules: Path, name: str, body: bytes,
         server = http.server.ThreadingHTTPServer(("127.0.0.1", backend_port), Backend)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        checked = subprocess.run(["rtk", "proxy", str(args.host), "-tt", "-m", str(modules), "-f", str(hostconf)],
+        checked = subprocess.run([str(args.host), "-tt", "-m", str(modules), "-f", str(hostconf)],
             env=environment, capture_output=True, timeout=20)
         row["configtest_returncode"] = checked.returncode
         (root / "configtest.stdout").write_bytes(checked.stdout)
@@ -397,7 +397,7 @@ def run_case(args: argparse.Namespace, modules: Path, name: str, body: bytes,
             row["reached_stage"] = "configuration_rejected"
             return row
         with (root / "host.stdout").open("xb") as stdout, (root / "host.stderr").open("xb") as stderr:
-            argv = ["rtk", "proxy", str(args.host), "-D", "-m", str(modules), "-f", str(hostconf)]
+            argv = [str(args.host), "-D", "-m", str(modules), "-f", str(hostconf)]
             row["host_argv"] = argv
             process = subprocess.Popen(argv, env=environment, stdout=stdout, stderr=stderr,
                 stdin=subprocess.DEVNULL, start_new_session=True)

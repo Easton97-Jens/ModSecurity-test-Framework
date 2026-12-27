@@ -20,7 +20,7 @@ From the Framework checkout, with the approved Framework interpreter, actual
 Parent path and exact Framework source revision:
 
 ```sh
-rtk bypass "$PYTHON" ci/tools/generate-protected-nginx-caller.py --check \
+"$PYTHON" ci/tools/generate-protected-nginx-caller.py --check \
   --parent-root "$CONNECTOR_ROOT" --framework-revision "$FRAMEWORK_SHA"
 ```
 
@@ -47,8 +47,8 @@ Focused on-demand checks require `CONNECTOR_ROOT` to identify the actual Parent
 checkout containing the immutable broker Git object:
 
 ```sh
-rtk bypass "$PYTHON" -m unittest -v tests.ci_security.test_protected_nginx_caller_projection
-rtk bypass env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_protected_nginx_caller_projection
+"$PYTHON" -m unittest -v tests.ci_security.test_protected_nginx_caller_projection
+env ON_DEMAND_TESTS=1 "$PYTHON" -m unittest -v modsecurity_connector_tests.test_protected_nginx_caller_projection
 ```
 
 The standalone Framework module runs two generator checks with its own exact HEAD, including shallow checkouts. The seven Parent integration checks require explicit CONNECTOR_ROOT, the candidate Parent projector and the immutable broker Git object; missing context fails before execution and is never skipped.

@@ -9,7 +9,7 @@ Use the Framework-owned environment selected by `.codex/config.toml`:
 
 Create/recreate that environment with a repository-compatible interpreter when required. Do not silently substitute the Parent `.venv`, system/user-site packages, or an MRTS environment.
 
-Use explicit `PYTHON`/`python -m ...` invocation through the mandatory RTK execution path. Keep bytecode/cache under the configured external cache root.
+Use explicit `PYTHON`/`python -m ...` invocation directly under the command execution policy. Keep bytecode/cache under the configured external cache root.
 
 A shared Parent/Framework environment is permitted only when the current task has a documented compatibility and lock contract proving the same dependency set is valid for both repositories.
 

@@ -4,6 +4,7 @@ This never starts hosts or changes controller/admission code. The caller must
 first stage the integrated product through the existing native prepare owner.
 """
 from modsecurity_test_framework.connector_context import load_source
+from modsecurity_connector_ci.lib.i12_process_observation import direct_command_source
 import argparse
 import json
 import re
@@ -266,7 +267,7 @@ def stage_driver(fixtures, trace_cases):
     text += "    acceptance_spec = importlib.util.spec_from_file_location('acceptance_driver', FIXTURES / 'acceptance_driver.py')\n"
     text += "    acceptance_driver = importlib.util.module_from_spec(acceptance_spec)\n    acceptance_spec.loader.exec_module(acceptance_driver)\n"
     text += "    acceptance_driver.run(helper, inputs, artifacts, engine, host, env)\n"
-    (fixtures / 'base_driver.py').write_text(text)
+    (fixtures / 'base_driver.py').write_text(direct_command_source(text))
     driver_path.write_text("import importlib.util, sys\nfrom pathlib import Path\n"
         "spec = importlib.util.spec_from_file_location('base_driver', Path('/mnt/fixtures/base_driver.py'))\n"
         "base_driver = importlib.util.module_from_spec(spec)\nsys.modules['base_driver'] = base_driver\n"

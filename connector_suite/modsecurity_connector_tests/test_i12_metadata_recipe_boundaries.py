@@ -50,7 +50,7 @@ class MetadataRecipeBoundaryTests(unittest.TestCase):
     def canonical_recipe(self):
         old = self.link.PREVIOUS / 'stock'
         source, build = old / 'capture-04/source', old / 'capture-04/build'
-        argv = ['rtk', 'proxy', 'cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
+        argv = ['cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
                 '-fPIC', '-fno-lto', '-pthread']
         for relative in ('', 'common/include', 'common/runtime', 'ci/runtime/lifecycle',
                          'connectors/lighttpd/stock_sidecar'):

@@ -25,9 +25,9 @@ class PhysicalWaiter:
         started = time.time_ns()
         with Path(str(prefix) + ".stdout").open("xb") as stdout, \
                 Path(str(prefix) + ".stderr").open("xb") as stderr:
-            process = subprocess.Popen(["rtk", "proxy", *argv], cwd=cwd, env=env, stdout=stdout, stderr=stderr)
+            process = subprocess.Popen([*argv], cwd=cwd, env=env, stdout=stdout, stderr=stderr)
             process.wait(timeout=10)
-        return {"argv": ["rtk", "proxy", *argv], "cwd": str(cwd), "wrapper_pid": process.pid,
+        return {"argv": [*argv], "cwd": str(cwd), "wrapper_pid": process.pid,
                 "started_unix_ns": started, "ended_unix_ns": time.time_ns(),
                 "waited_exit": process.returncode}
 

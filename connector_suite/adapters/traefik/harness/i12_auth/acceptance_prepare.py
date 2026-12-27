@@ -20,7 +20,7 @@ def save(path,value):path.write_text(json.dumps(value,indent=2)+'\n')
 
 def native_hooks(text):
  native=HERE.parent/'i12/native'
- if sha(native/'acceptance_prepare.py')!='cdb09aa6ba3318953f745cb3010485313ebbe3f1708b4cc1ac0f6a39f50cab6e':
+ if sha(native/'acceptance_prepare.py')!='94b598063fc24677f50d74c6c353a38e2713d33e89cd55f58cb4af552ac19e60':
   raise ValueError('exact reviewed native acceptance helper required')
  owner=module(native/'acceptance_prepare.py','native_acceptance_prepare_owner')
  return owner.instrument_fault_hooks(text)

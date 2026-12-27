@@ -35,7 +35,7 @@ benötigt zusätzlich die Berechtigung zur Loopback-Paketbeobachtung über einen
 
 Für einen begrenzten Einzelfall
 `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py`
-über RTK und den ausgewählten Interpreter aufrufen. `--help` nennt die
+direkt und den ausgewählten Interpreter aufrufen. `--help` nennt die
 geschlossenen Fall-IDs und erforderlichen Argumente `--nginx-binary`, `--module`,
 `--output-root`, `--run-id`, `--parent-sha`, `--framework-sha`, `--mrts-sha`,
 `--framework-root` sowie optional `--library-dir` und `--curl`. Der Executor

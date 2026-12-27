@@ -69,7 +69,7 @@ def resolved_metadata_head(bindings, target):
     binding = bindings.get(target)
     if not binding:
         return None
-    process = subprocess.run(['rtk', 'proxy', 'git', '--git-dir=' + binding['source'],
+    process = subprocess.run(['git', '--git-dir=' + binding['source'],
                               'rev-parse', '--verify', 'HEAD^{commit}'],
                              capture_output=True, text=True, check=False)
     value = process.stdout.strip()

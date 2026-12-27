@@ -14,8 +14,6 @@ else:
         errors.append("missing framework routing marker")
     if "/root/.agents/skills/goal-driven-execution/SKILL.md" not in text:
         errors.append("missing global skill path")
-    if "/root/.codex/RTK.md" not in text:
-        errors.append("missing RTK instruction path")
 
 for rel in [
     ".codex/config.toml",

@@ -105,12 +105,11 @@ class OfflineBuildTests(unittest.TestCase):
 
     def simulated_tool(self, argv, *, cwd, env, capture_output, timeout):
         self.calls.append({"argv": argv, "cwd": cwd, "env": env})
-        self.assertEqual(argv[:2], ["rtk", "proxy"])
         self.assertTrue(capture_output)
         self.assertEqual(timeout, 180)
         self.assertNotIn("DEPENDENCIES_OUTPUT", env)
         self.assertNotIn("SUNPRO_DEPENDENCIES", env)
-        tool = argv[2]
+        tool = argv[0]
         stdout, stderr, status = b"", b"", 0
         if tool in {"cc", "g++"}:
             if self.failure == "recompile" and len(self.calls) == 1:

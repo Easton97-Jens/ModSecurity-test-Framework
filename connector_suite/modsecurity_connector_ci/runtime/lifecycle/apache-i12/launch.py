@@ -43,7 +43,7 @@ env.update({
     'I12_APACHE_CAPTURE_DELAY': '1'})
 if settings.get('canonical_no_crs_baseline'):
     env['MODSECURITY_RULE_PREAMBLE_FILE']='/mnt/framework/tests/rules/no-crs-baseline.conf'
-argv=['rtk','proxy','/bin/sh','/mnt/src/connectors/apache/harness/run_apache_smoke.sh']
+argv=['/bin/sh','/mnt/src/connectors/apache/harness/run_apache_smoke.sh']
 stop=threading.Event();snapshots=[];errors=[]
 state=base/'runtime/run/httpd-supervisor-state.json'
 def snapshot_child():

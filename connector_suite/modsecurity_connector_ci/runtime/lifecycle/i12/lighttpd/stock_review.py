@@ -23,7 +23,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     checkout = args.inherited.resolve().parents[3]
-    head = subprocess.run(['rtk', 'proxy', 'git', '-C', str(checkout), 'rev-parse', 'HEAD'],
+    head = subprocess.run(['git', '-C', str(checkout), 'rev-parse', 'HEAD'],
                           check=True, capture_output=True, text=True).stdout.strip()
     stock = args.run_root / 'stock'
     nonroot = args.run_root / 'isolation/attempt-1792072435775631502'

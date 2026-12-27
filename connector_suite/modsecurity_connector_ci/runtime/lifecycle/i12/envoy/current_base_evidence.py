@@ -65,7 +65,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
             'native Go configured/executable path differs')
     for check in proof['checks']:
         if check['label'] in ('go-version', 'go-native', 'go-race', 'go-vet'):
-            require(check['argv'][:3] == ['rtk', 'proxy', str(configured)],
+            require(check['argv'][:3] == [str(configured)],
                     'native Go check executable differs')
     bind(executable, provenance['executable_sha256'], references)
     if not require_isolation:
@@ -79,7 +79,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
             and all(proof['environment'].get(key) == required[key] for key in ('GOROOT', 'GOOS', 'GOARCH')),
             'isolated native Go environment differs')
     checks = {check['label']: check for check in proof['checks']}
-    require(checks['go-environment']['argv'] == ['rtk', 'proxy', str(configured), 'env', *required],
+    require(checks['go-environment']['argv'] == [str(configured), 'env', *required],
             'isolated Go environment command differs')
     tools = provenance.get('tools', {})
     require(set(tools) == {'compile', 'link'}, 'both isolated Go tool identities required')
@@ -89,7 +89,7 @@ def go_provenance(proof, references, allow_legacy=False, require_isolation=True)
         require(tool.get('path') == str(tool_path)
                 and tool.get('required_identity') == expected_identity
                 and tool.get('actual_identity') == expected_identity
-                and checks['go-' + name + '-version']['argv'] == ['rtk', 'proxy', str(tool_path), '-V'],
+                and checks['go-' + name + '-version']['argv'] == [str(tool_path), '-V'],
                 'isolated Go compiler/linker identity differs')
         bind(tool_path, tool['sha256'], references)
 

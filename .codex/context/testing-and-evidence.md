@@ -22,7 +22,7 @@ Framework output cannot promote P1-P4, RESPONSE_BODY, protocol coverage, product
 
 ## Commands
 
-Select commands from the current Framework `Makefile` and maintained docs. Run the smallest focused check first, then the relevant repository-level checks. RTK wrapping remains mandatory under inherited `PARENT-COMMAND-EXECUTION`.
+Select commands from the current Framework `Makefile` and maintained docs. Run the smallest focused check first, then the relevant repository-level checks. command execution wrapping remains mandatory under inherited `PARENT-COMMAND-EXECUTION`.
 
 ## Generated artifacts
 

@@ -13,7 +13,7 @@ import time
 
 def main():
     root = Path("/task")
-    argv = ["rtk", "proxy", "/mnt/artifacts/haproxy-spop", "--runtime-self-test",
+    argv = ["/mnt/artifacts/haproxy-spop", "--runtime-self-test",
             "--tmp-root", "/task/t", "--log-root", "/task/l"]
     started = time.time_ns()
     with (root / "selftest.stdout").open("wb") as out, (root / "selftest.stderr").open("wb") as err:

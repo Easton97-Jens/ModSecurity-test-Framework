@@ -60,7 +60,7 @@ class AcceptanceControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'receipt differs'):
                     packets.draft_packet(root, root, root, source, identities, {}, path)
 
-    def test_real_rtk_file_backend_pid_is_reused_for_listen_snapshot_and_cleanup(self):
+    def test_direct_file_backend_pid_is_reused_for_listen_snapshot_and_cleanup(self):
         driver = self.driver()
         owner = ProcessObservation(ROOT)
         native_path = source_path('connectors/traefik/harness/i12/native/acceptance_driver.py', root=ROOT)
@@ -80,7 +80,7 @@ class AcceptanceControls(unittest.TestCase):
                 with mock.patch.object(driver, 'base', owner), mock.patch.object(driver, 'FIXTURES', fixtures):
                     receipt = driver.start_file_backend(case, root, port, environment, handles, processes)
                     process, marker = processes['physical-file-backend']
-                    self.assertNotEqual(receipt['pid'], process.pid)
+                    self.assertEqual(receipt['pid'], process.pid)
                     self.assertEqual(owner.actual_pid(process, marker), receipt['pid'])
                     with self.assertRaises(RuntimeError): owner.actual_pid(process, marker + '-foreign')
                     owner.snapshot('file-backend-pid', processes)
@@ -123,7 +123,7 @@ class AcceptanceControls(unittest.TestCase):
                 virtual_root = Path('/task/cases') / key
                 argv = list(map(str, driver.file_command(case, virtual_root, 'client', 12345)))
             argv = [value.replace(str(fixtures), '/mnt/fixtures') for value in argv]
-            command['argv'] = ['rtk', 'proxy', *argv]
+            command['argv'] = [*argv]
             save(root / 'physical-file-client.command.json', command)
         else:
             source.update(started_ns=15, completed_ns=17, reads=[])
@@ -350,7 +350,7 @@ class AcceptanceControls(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'exact reviewed native acceptance helper'):
                 preparer.native_hooks(observer)
         current = source_path('connectors/traefik/harness/i12/native/acceptance_prepare.py', root=ROOT)
-        self.assertEqual(preparer.sha(current), 'cdb09aa6ba3318953f745cb3010485313ebbe3f1708b4cc1ac0f6a39f50cab6e')
+        self.assertEqual(preparer.sha(current), '94b598063fc24677f50d74c6c353a38e2713d33e89cd55f58cb4af552ac19e60')
         instrumented = preparer.native_hooks(observer)
         self.assertIn('i12_acceptance_retained_body(transaction, "transaction_cleanup_before_free", 0);', instrumented)
         self.assertIn('i12_acceptance_native_transaction_result(transaction, "process_request_headers", result)', instrumented)
@@ -650,11 +650,11 @@ class AcceptanceControls(unittest.TestCase):
         with mock.patch.object(Path,'resolve',lambda path,strict=False:path), mock.patch.object(Path,'read_text',return_value='go1.27.2\ntime 2026-10-01\n'), mock.patch.object(driver.base,'digest',return_value=driver.GO_SHA256,create=True):
             self.assertEqual(driver.toolchain_environment(inputs),expected)
             import shutil
-            # The sealed mount supplies RTK only under /opt/controller.
+            # The sealed mount supplies a controller tool only under /opt/controller.
             with mock.patch('shutil.os.path.exists', return_value=True), \
                  mock.patch('shutil.os.path.isdir', return_value=False), \
-                 mock.patch('shutil.os.access', side_effect=lambda path, mode: path == '/opt/controller/rtk'):
-                self.assertEqual(shutil.which('rtk', path=driver.toolchain_environment(inputs)['PATH']), '/opt/controller/rtk')
+                 mock.patch('shutil.os.access', side_effect=lambda path, mode: path == '/opt/controller/controller-tool'):
+                self.assertEqual(shutil.which('controller-tool', path=driver.toolchain_environment(inputs)['PATH']), '/opt/controller/controller-tool')
             for changes in ({'GOROOT':root},{'GO':root+'/bin/go'},{'GOROOT':'/usr/local/go'},{'GO':'/usr/local/go/bin/go'},
                             {'PATH':'/usr/bin:'+root+'/bin'},{'GOTOOLCHAIN':'auto'},{'GOTOOLCHAIN':'local'}):
                 with self.assertRaises(RuntimeError):driver.toolchain_environment({**inputs,**changes})

@@ -17,7 +17,7 @@ def capture(output):
     source = regular(Path(__file__).with_name('stock_spool_floor.c'))
     product = regular(REPO / 'connectors/lighttpd/stock_sidecar/stock_sidecar.c')
     binary = output / 'stock-floor'
-    command = ['rtk', 'proxy', 'cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
+    command = ['cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
         '-ffunction-sections', '-fdata-sections', '-pthread', '-I.', '-Icommon/include',
         '-Icommon/runtime', '-Iconnectors/lighttpd/stock_sidecar',
         str(source),
@@ -30,7 +30,7 @@ def capture(output):
         'unchanged_product_source': {'path': str(product), 'sha256': sha(product)},
         'host_disk_exhausted': False}
     if compiled.returncode == 0:
-        run = ['rtk', 'proxy', str(binary), str(output)]
+        run = [str(binary), str(output)]
         result = subprocess.run(run, capture_output=True, text=True, timeout=15)
         (output / 'run.stdout').write_text(result.stdout)
         (output / 'run.stderr').write_text(result.stderr)

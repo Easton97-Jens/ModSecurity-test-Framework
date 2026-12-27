@@ -162,7 +162,7 @@ def parser_probes(output, document, host, module, rules, port, identity=None):
     for case in parser_cases(output):
         directory, runtime, config = configuration_fixture(output, document, rules, port, case)
         name = case[0]
-        argv = ["rtk", "proxy", str(host), "-m", str(module.parent), "-tt", "-f", str(config)]
+        argv = [str(host), "-m", str(module.parent), "-tt", "-f", str(config)]
         parsed = subprocess.run(argv, capture_output=True, timeout=15)
         (directory / "config.stdout").write_bytes(parsed.stdout)
         (directory / "config.stderr").write_bytes(parsed.stderr)
@@ -196,7 +196,7 @@ def await_host(process, host, output, port):
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(f"Host exited before request: {process.returncode}")
-        # Find the actual lighttpd child of the RTK wrapper.
+        # Find the actual directly launched lighttpd process.
         matches = matching_hosts(host)
         if matches:
             actual = matches[0]
@@ -231,7 +231,7 @@ def stop_host(process, actual):
 
 def host_controls(output, host, module, port):
     valid = output / "valid_rules_file"
-    host_argv = ["rtk", "proxy", str(host), "-D", "-m", str(module.parent), "-f", str(valid / "lighttpd.conf")]
+    host_argv = [str(host), "-D", "-m", str(module.parent), "-f", str(valid / "lighttpd.conf")]
     clients = []
     stopped = None
     actual = None

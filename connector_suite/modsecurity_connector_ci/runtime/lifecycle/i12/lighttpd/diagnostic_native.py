@@ -125,7 +125,7 @@ def write(path, value):
 
 
 def command(argv, directory, label, env=None):
-    actual = ["rtk", "proxy", *map(str, argv)]
+    actual = [*map(str, argv)]
     result = subprocess.run(actual, capture_output=True, env=env, timeout=180)
     (directory / f"{label}.stdout").write_bytes(result.stdout)
     (directory / f"{label}.stderr").write_bytes(result.stderr)
@@ -395,7 +395,7 @@ def prepare(args):
     wrapper.write_text(f"#!{sys.executable}\nimport subprocess,sys\nextra={includes!r}\n"
         f"if '-c' not in sys.argv: extra += {[str(x) for x in objects]!r} + "
         f"{['-Wl,--wrap=' + name for name in symbols]!r} + ['-lstdc++']\n"
-        "raise SystemExit(subprocess.run(['rtk','proxy','cc',*sys.argv[1:],*extra]).returncode)\n")
+        "raise SystemExit(subprocess.run(['cc',*sys.argv[1:],*extra]).returncode)\n")
     wrapper.chmod(0o500)
     environment = {**os.environ, "CC": str(wrapper), "BUILD_ROOT": str(build),
         "LIGHTTPD_SOURCE_DIR": str(args.core), "LIGHTTPD_BUILD_DIR": str(args.core_build),
@@ -458,7 +458,7 @@ def start(directory, label, argv, environment):
     stdout = (directory / f"{label}.stdout").open("xb")
     stderr = (directory / f"{label}.stderr").open("xb")
     try:
-        process = subprocess.Popen(["rtk", "proxy", *map(str, argv)], stdout=stdout,
+        process = subprocess.Popen([*map(str, argv)], stdout=stdout,
                                    stderr=stderr, env=environment, start_new_session=True)
     except BaseException:
         stdout.close()
@@ -763,7 +763,7 @@ def wire_client(directory, label, port, request):
     source = directory / (label + ".wire-request.json")
     output = directory / (label + ".process.json")
     write(source, request)
-    argv = ["rtk", "proxy", sys.executable, "/mnt/fixtures/diagnostic_transport.py",
+    argv = [sys.executable, "/mnt/fixtures/diagnostic_transport.py",
             "--port", str(port), "--request", str(source), "--output", str(output)]
     started_unix_ns = time.time_ns()
     process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -831,7 +831,7 @@ def client(directory, label, port, request):
         body_path.write_bytes(body)
         argv += ["--data-binary", "@" + str(body_path)]
     argv += loopback_target(port, request["path"])
-    actual = ["rtk", "proxy", *argv]
+    actual = [*argv]
     completed = subprocess.run(actual, env=environment, capture_output=True, timeout=30)
     (directory / f"{label}.stdout").write_bytes(completed.stdout)
     (directory / f"{label}.stderr").write_bytes(completed.stderr)
@@ -850,7 +850,7 @@ def unsupported_body_configuration_probes(directory, runtime, config):
         variant_config = directory / (name + "-streaming-lighttpd.conf")
         variant_runtime.write_text(runtime.read_text().replace(name + "_body_mode=none", name + "_body_mode=streaming", 1))
         variant_config.write_text(config.read_text().replace(str(runtime), str(variant_runtime), 1))
-        argv = ["rtk", "proxy", HOST_BINARY, "-m", "/mnt/artifacts/modules", "-tt", "-f", str(variant_config)]
+        argv = [HOST_BINARY, "-m", "/mnt/artifacts/modules", "-tt", "-f", str(variant_config)]
         result = subprocess.run(argv, capture_output=True, timeout=15)
         stdout = directory / (name + "-streaming.stdout")
         stderr = directory / (name + "-streaming.stderr")

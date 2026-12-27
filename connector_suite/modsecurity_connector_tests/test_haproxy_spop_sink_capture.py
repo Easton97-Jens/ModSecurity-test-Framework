@@ -150,7 +150,7 @@ class SpopCaptureBoundaryTests(unittest.TestCase):
             self.assertEqual(os.environ["RUNNER_TEMP"], str(output))
         commands = json.loads((output / "commands.json").read_text())
         self.assertEqual([row["argv"] for row in commands],
-                         [["rtk", "proxy", "cc", "fixture.c"], ["rtk", "proxy", "native", "control"]])
+                         [["cc", "fixture.c"], ["native", "control"]])
         self.assertEqual([row["exit"] for row in commands], [0, 0])
         receipt = json.loads((output / "receipt.json").read_text())
         self.assertFalse(receipt["full_lifecycle_pass"])

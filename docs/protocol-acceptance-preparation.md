@@ -74,7 +74,7 @@ It creates no UDS. H3 needs the existing `AF_PACKET` observation permission.
 Missing preflight prerequisites produce `BLOCKED`, never PASS. Do not change
 global permissions or install dependencies to make a run pass.
 
-Inspect `--help` through RTK and the selected interpreter before execution.
+Inspect `--help` directly and the selected interpreter before execution.
 Supply `--case-id`, `--nginx-binary`, `--module`, `--output-root`, `--run-id`,
 `--parent-sha`, `--framework-sha`, `--mrts-sha`, `--framework-root`,
 `--curl-prefix`, `--client-build-root` and the applicable `--library-dir`.
@@ -161,7 +161,7 @@ separately counted Apache H1 regressions. Four NGINX names occur in both driver
 catalogs; their driver contracts and traffic variants must be stated explicitly.
 Repeated executions are not additional unique cases.
 
-Inspect each adapter's `--help` through RTK in the explicit source context
+Inspect each adapter's `--help` directly in the explicit source context
 above. Apache accepts one full `--case-id`. The Native Traefik adapter requires
 `--mode off|safe|strict` and runs that mode's fixed selection; the remaining
 adapters accept a scenario through `--case`. Envoy Strict requires

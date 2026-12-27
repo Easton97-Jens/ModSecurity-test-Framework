@@ -31,7 +31,7 @@ class ApacheLaunchReceiptTests(unittest.TestCase):
                 return output / path.name
             scope = dict(time=time, result=None, subprocess=SimpleNamespace(
                 run=run, TimeoutExpired=subprocess.TimeoutExpired),
-                Path=task_path, argv=['rtk', 'proxy', '/bounded-test-harness'],
+                Path=task_path, argv=['/bounded-test-harness'],
                 env={}, os=SimpleNamespace(environ={}),
                 stop=threading.Event(), thread=SimpleNamespace(join=lambda timeout: None, is_alive=lambda: False),
                 owned=owned, hashlib=hashlib, snapshots=[], errors=[], settings={'case_id': 'bounded-test', 'original_selected_id': 'I12::apache-native::bounded-test'}, json=json)

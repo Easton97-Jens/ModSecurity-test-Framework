@@ -236,7 +236,7 @@ def _evaluate_client_abort(context):
         context.checks['actual_local_abort_action'] = context.client.get('local_abort', {}).get('mode') == context.fixture['client_abort_mode'] and context.client['entity_bytes'] > 0 and (context.client['framing']['complete'] is False)
         context.checks['actual_client_cancel_first_cause'] = bool(own_events) and own_events[0]['event'] == 'client_cancel' and (own_events[0]['eos_seen'] is False)
         context.observations['transport_reset_scope']['value']['actual_local_abort'] = context.client.get('local_abort')
-        context.observations['client_signal']['value']['rtk_proxy_wait_scope'] = 'Actual RTK-wrapped process wait;143 is retained as proxy exit, not OS waitpid signal15.'
+        context.observations['client_signal']['value']['process_wait_scope'] = 'Actual direct process wait; retain the observed return code without inferring an OS signal from a conventional shell exit.'
 
 def _evaluate_host_deadline(context):
     if context.fixture.get('backend_delay_before_headers'):

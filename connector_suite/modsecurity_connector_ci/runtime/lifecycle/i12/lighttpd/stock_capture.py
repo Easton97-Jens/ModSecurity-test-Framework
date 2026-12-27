@@ -93,7 +93,7 @@ def write(path, value):
 
 
 def run(root, label, argv, timeout=120):
-    command = ['rtk', 'proxy', *map(str, argv)]
+    command = [*map(str, argv)]
     result = subprocess.run(command, capture_output=True, timeout=timeout)
     (root / (label + '.stdout')).write_bytes(result.stdout)
     (root / (label + '.stderr')).write_bytes(result.stderr)
@@ -218,7 +218,7 @@ def launch(root, name, argv, env):
     try:
         stderr = (root / (name + '.stderr')).open('xb')
         try:
-            command = ['rtk', 'proxy', *map(str, argv)]
+            command = [*map(str, argv)]
             child = subprocess.Popen(command, stdout=stdout, stderr=stderr, env=env, start_new_session=True)
         except BaseException:
             stderr.close()

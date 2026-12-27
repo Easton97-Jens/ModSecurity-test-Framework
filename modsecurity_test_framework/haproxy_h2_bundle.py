@@ -271,7 +271,7 @@ def _revision(root, selector):
     require(selector in SOURCE_SELECTORS, "unsupported source revision selector")
     selected = _source_root(root)
     return subprocess.check_output(
-        ["rtk", "bypass", "git", "rev-parse", "--verify", "--end-of-options", selector],
+        ["git", "rev-parse", "--verify", "--end-of-options", selector],
         cwd=selected, text=True).strip()
 
 
@@ -279,7 +279,7 @@ def source_identities(parent, framework):
     parent = _source_root(parent)
     framework = _source_root(framework)
     for root in (parent, framework):
-        require(not subprocess.check_output(["rtk", "bypass", "git", "status", "--porcelain"],
+        require(not subprocess.check_output(["git", "status", "--porcelain"],
                                             cwd=root, text=True).strip(),
                 "clean selected source worktree required")
     return {"parent_sha": _revision(parent, HEAD_REVISION), "framework_sha": _revision(framework, HEAD_REVISION),

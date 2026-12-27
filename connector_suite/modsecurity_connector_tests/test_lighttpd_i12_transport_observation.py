@@ -44,13 +44,13 @@ class TransportObservationFileTests(unittest.TestCase):
             shutil.copyfile(SOURCE / name, cls.bundle / name)
         for name in ('stock', 'patched'):
             source = cls.bundle / f'{name}_transport_observation.c'
-            subprocess.run(['rtk', 'proxy', 'cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
+            subprocess.run(['cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
                 '-fno-lto', '-c', str(source), '-o', str(source.with_suffix('.o'))],
                 check=True, capture_output=True)
         harness = cls.bundle / 'boundary.c'
         harness.write_text(HARNESS)
         library = cls.bundle / 'boundary.so'
-        subprocess.run(['rtk', 'proxy', 'cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
+        subprocess.run(['cc', '-std=c17', '-Wall', '-Wextra', '-Werror',
             '-shared', '-fPIC', str(harness), '-o', str(library)], check=True, capture_output=True)
         cls.library = ctypes.CDLL(str(library))
         cls.opener = cls.library.fixture_observation_file

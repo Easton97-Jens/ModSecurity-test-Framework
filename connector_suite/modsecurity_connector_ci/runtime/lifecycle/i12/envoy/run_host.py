@@ -123,7 +123,7 @@ def main():
     paths.create_text(args.output, json.dumps(result, indent=2) + '\n')
     failures = 0
     def execute(case):
-        argv = ['rtk', 'proxy', '/usr/local/bin/python3', '-I', str(controller), case['spec']]
+        argv = ['/usr/local/bin/python3', '-I', str(controller), case['spec']]
         started = time.time_ns()
         # Controller has its own setup/run deadline, resource monitor and reap.
         # Outer timeout leaves that normal controller cleanup time to finish.

@@ -193,7 +193,7 @@ class CommandRunner:
                        for check in receipt["checks"])
         if previous:
             label += "-retry-" + str(previous)
-        argv = ["rtk", "proxy", *map(str, command)]
+        argv = [*map(str, command)]
         started = time.time_ns()
         try:
             proc = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=timeout)

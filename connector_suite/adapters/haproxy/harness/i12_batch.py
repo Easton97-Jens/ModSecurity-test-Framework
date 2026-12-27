@@ -90,7 +90,7 @@ def driver_argv(route, member, fixture=None):
     base = FIXTURES / member
     work = TASK / member
     script = "launch.py" if route == "native" else "i12_" + route + "_host.py"
-    argv = ["rtk", "proxy", PYTHON, "-B", str(base / script)]
+    argv = [PYTHON, "-B", str(base / script)]
     if route == "companion":
         argv += ["--root", str(work / "host"), "--allowed-root", str(TASK),
                  "--host", "/mnt/artifacts/haproxy", "--agent", "/mnt/artifacts/haproxy-spop",
@@ -347,7 +347,7 @@ def run_member(entry, workspace):
     timed_out = False
     environment = dict(os.environ)
     for key, suffix in (("TMPDIR", "tmp"),
-                        ("XDG_DATA_HOME", "rtk-data"), ("XDG_CACHE_HOME", "cache")):
+                        ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")):
         directory = workspace / suffix
         directory.mkdir(mode=0o700)
         environment[key] = str(directory)

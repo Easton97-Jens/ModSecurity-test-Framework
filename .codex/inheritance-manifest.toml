@@ -20,7 +20,7 @@ parent_sha256 = "a62b475adad0bca0156bc33a7771ae9a227e740e65d49294aac3409b6118c74
 
 [[inherit]]
 id = "PARENT-COMMAND-EXECUTION"
-parent_sha256 = "1b30804d4dc461b9074f6358682b6a4b1fe8588cd35059baea2d037ded7d2cdc"
+parent_sha256 = "77fb02544de284c41af91bc86462aaac17d5954e13711e161d7d77d16fae7144"
 
 [[inherit]]
 id = "PARENT-RESOURCES-AND-STORAGE"
@@ -60,7 +60,7 @@ parent_sha256 = "7c6f3d419e4c6278592d1f24794201ed592819b12062270a2e86c7a880f8909
 
 [[inherit]]
 id = "PARENT-TOOLING-AND-LANGUAGE"
-parent_sha256 = "a10d12af28a6c60f9a5933ca7228ccb96a53c5946942d3bbd3ae99b8fbee40d7"
+parent_sha256 = "6a14e8380f7f10d23981c2f8154b7c47d64f3c170d368c55c3d6ba0f9658a138"
 
 [[inherit]]
 id = "PARENT-PYTHON-POLICY"
@@ -80,7 +80,7 @@ parent_sha256 = "bb27ab028f753bcdad503fd20245304fd01e33510fde84647d12b004bd7d69f
 
 [[inherit]]
 id = "PARENT-SONARQUBE-POLICY"
-parent_sha256 = "b824210d82090a3eeeb1c86bf7f7d064fa9a87d5f649f96e0bbad94974c531c3"
+parent_sha256 = "230c60a2a10a0c281c5acaf11715ad5c5b643f8fc96876cec7520fd31f7c70ee"
 
 [[inherit]]
 id = "PARENT-DEFINITION-OF-DONE"

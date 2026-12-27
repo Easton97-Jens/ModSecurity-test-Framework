@@ -37,7 +37,7 @@ From Parent, with `P`, `F`, `PYTHON`, `MEASUREMENT_ROOT` and `TMP_ROOT` explicit
 set to approved absolute paths and `PARENT_SHA` to the selected exact HEAD:
 
 ```sh
-rtk bypass env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
+env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
   TEST_ROOT="$F" FRAMEWORK_ROOT="$F" PYTHONPATH="$F:$F/connector_suite" \
   PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PYTHON" -P \
   "$F/connector_suite/modsecurity_connector_ci/checks/analysis/run-sonar-coverage.py" \
@@ -79,12 +79,12 @@ Supported inputs:
   build dependencies and does not enumerate ten qualified runtime profiles.
 - `--go`: the object stream from `go list -mod=readonly -m -json all`, run in each
   selected module directory using the intended build configuration. For an
-  offline cached export use `rtk bypass env GOTOOLCHAIN=local GOWORK=off GOPROXY=off
+  offline cached export use `env GOTOOLCHAIN=local GOWORK=off GOPROXY=off
   GOSUMDB=off go list -mod=readonly -m -json all > "$INPUT_ROOT/module.json"`.
   Missing cache entries fail; prepare them only through an authorized dependency
   workflow. Replacements and unresolved modules fail rather than guessing source
   identities. A module list does not establish a binary/package dependency graph.
-- `--python`: JSON array from `rtk bypass "$PYTHON" -m pip list --format=json
+- `--python`: JSON array from `"$PYTHON" -m pip list --format=json
   --disable-pip-version-check > "$INPUT_ROOT/packages.json"`. It describes that
   environment's installed distributions, not their linkage into the product.
 - `--artifacts`: JSON array with `name`, `version`, `profile`, `path` and a nonempty
@@ -103,7 +103,7 @@ Supported inputs:
 Example with known inputs and exact selected HEADs:
 
 ```sh
-rtk bypass "$PYTHON" "$F/ci/tools/export-component-sbom.py" \
+"$PYTHON" "$F/ci/tools/export-component-sbom.py" \
   --parent-root "$P" --parent-revision "$PARENT_SHA" \
   --framework-root "$F" --framework-revision "$FRAMEWORK_SHA" \
   --source "$F/ci/provisioning/runtime-component-lock.json" \
@@ -122,4 +122,4 @@ mandatory scanner or dependency. Version age alone does not justify an update;
 reassess concrete affected component/features against primary advisories.
 
 Focused on-demand exporter checks:
-`rtk bypass "$PYTHON" -m unittest -v tests.ci_security.test_component_sbom`.
+`"$PYTHON" -m unittest -v tests.ci_security.test_component_sbom`.

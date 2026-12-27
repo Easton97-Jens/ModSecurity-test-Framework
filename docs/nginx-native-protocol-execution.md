@@ -32,7 +32,7 @@ Missing identity or client prerequisites produce `BLOCKED`, never PASS.
 
 For a bounded single case, invoke
 `connector_suite/modsecurity_connector_ci/runtime/lifecycle/run-nginx-protocol-cases.py`
-through RTK and the selected interpreter. Its `--help` lists the closed case
+directly and the selected interpreter. Its `--help` lists the closed case
 IDs and required `--nginx-binary`, `--module`, `--output-root`, `--run-id`,
 `--parent-sha`, `--framework-sha`, `--mrts-sha`, `--framework-root`, optional
 `--library-dir` and `--curl` arguments. No package installation or automatic

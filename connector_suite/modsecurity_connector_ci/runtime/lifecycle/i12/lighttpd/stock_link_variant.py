@@ -51,7 +51,7 @@ def validated_recipe(argv, old):
     if not isinstance(argv, list) or not all(isinstance(value, str) for value in argv):
         raise ValueError('invalid retained compiler recipe argv')
     source, build = old / CAPTURE_SOURCE, old / 'capture-04/build'
-    prefix = ['rtk', 'proxy', 'cc', *STRICT_FLAGS]
+    prefix = ['cc', *STRICT_FLAGS]
     for relative in INCLUDE_DIRS:
         prefix += ['-I', str(source / relative)]
     prefix += ['-DMSCONNECTOR_STOCK_SIDECAR_MAIN',

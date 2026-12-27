@@ -426,7 +426,7 @@ class HAProxyCompanionTerminalCleanupTest(unittest.TestCase):
             source = temporary / "cleanup.c"
             binary = temporary / "cleanup"
             source.write_text("\n".join(pieces), encoding="utf-8")
-            command = ["rtk", "bypass", compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
+            command = [compiler, "-std=c17", "-Wall", "-Wextra", "-Werror", "-pthread",
                        "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                        "-I", str(ROOT), "-I", str(ROOT / "common/include"), str(source)]
             command.extend(str(ROOT / path) for path in (
@@ -438,7 +438,7 @@ class HAProxyCompanionTerminalCleanupTest(unittest.TestCase):
             command.extend(["-o", str(binary)])
             compiled = subprocess.run(command, capture_output=True, text=True, timeout=60)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
-            completed = subprocess.run(["rtk", "bypass", str(binary)], capture_output=True, text=True, timeout=10)
+            completed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertIn("Strict/Reject native EOS cleanup: PASS", completed.stdout)
 
@@ -552,7 +552,7 @@ class HAProxyNativeOwnerDecisionTest(unittest.TestCase):
             source = temporary / "owner-limit.c"
             binary = temporary / "owner-limit"
             source.write_text("\n".join(pieces), encoding="utf-8")
-            command = ["rtk", "bypass", compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
+            command = [compiler, "-std=c17", "-Wall", "-Wextra", "-Werror",
                        "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                        "-I", str(ROOT), "-I", str(ROOT / "common/include"), str(source)]
             command.extend(str(ROOT / path) for path in (
@@ -562,7 +562,7 @@ class HAProxyNativeOwnerDecisionTest(unittest.TestCase):
             command.extend(["-o", str(binary)])
             compiled = subprocess.run(command, capture_output=True, text=True, timeout=60)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
-            completed = subprocess.run(["rtk", "bypass", str(binary)], capture_output=True, text=True, timeout=10)
+            completed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertIn("native SPOP owner Reject and bounded queue copy: PASS", completed.stdout)
 

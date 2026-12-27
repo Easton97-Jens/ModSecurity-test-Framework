@@ -97,7 +97,7 @@ class ProcessObservation:
         handles.append(stdout)
         stderr = self._launch_stream(f'{label}.stderr')
         handles.append(stderr)
-        command = ['rtk', 'proxy', *map(str, argv)]
+        command = list(map(str, argv))
         process = subprocess.Popen(command, cwd=self.TASK / 'runtime', env=environment,
                                    stdout=stdout, stderr=stderr, pass_fds=pass_fds)
         self.write(f'{label}.launch.json', {'argv': command, 'proxy_pid': process.pid,
@@ -135,3 +135,15 @@ class ProcessObservation:
         for name in ('tcp', 'tcp6', 'unix'):
             create_text(self.TASK / f'{label}.net-{name}.raw', Path(f'/proc/net/{name}').read_text())
         self.write(f'{label}.json', value)
+
+
+def direct_command_source(source):
+    """Convert a historical driver copy to direct commands after exact relocations.
+
+    Original capture objects and their digests remain unchanged. Current emitted
+    drivers bind their own bytes and execute the underlying tools directly.
+    """
+    import re
+
+    source = re.sub(r"(['\"])rtk\1\s*,\s*(['\"])(?:proxy|bypass)\2\s*,\s*", "", source)
+    return source.replace("rtk proxy ", "").replace("rtk bypass ", "").replace("command[2:]", "command")

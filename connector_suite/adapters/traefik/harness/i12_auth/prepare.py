@@ -5,6 +5,7 @@ sources before explicit fixture-only relocations. Every output byte is bound;
 source export is not PASS.
 """
 from modsecurity_test_framework.connector_context import load_source, source_path
+from modsecurity_connector_ci.lib.i12_process_observation import direct_command_source
 import argparse
 import ast
 import hashlib
@@ -120,7 +121,7 @@ def prepare(repository, output, leg='traefik-forwardauth-request', cases=None):
         'SecRule RESPONSE_BODY "@contains i12-response-marker" "id:1999414,phase:4,pass,log"']
     driver = driver[:start] + '    rules.extend(' + repr(rules) + ')\n' + driver[end:]
     start = driver.index("    product=json.loads((ARTIFACTS/'preparation-manifest.json').read_text())")
-    end = driver.index("    command=['rtk','proxy'", start)
+    end = driver.index("    command=[", start)
     driver = driver[:start] + "    write('build-manifest.json',{'run':RUN,'host_sha256':digest(host),'engine_sha256':digest(engine),'observer_sha256':digest(observer),'sdk_accessor_sha256':digest(accessor),'wrap_symbols':SYMBOLS,'source_inputs':{str(p.relative_to(SOURCE)):digest(p) for p in SOURCE.rglob('*') if p.is_file()},'configuration':{str(p):digest(p) for p in (TASK/'rules.conf',config,dynamic)},'qualification':'measurement_only','authorization_tls_public':{str(p):digest(p) for p in (TASK/'authorization-tls/ca.crt',TASK/'authorization-tls/server.crt',TASK/'authorization-tls/tls-receipt.json')},'authorization_response_capacity':32768,'host_request_limit':4096,'native_request_limit':1024})\n" + driver[end:]
     driver = replace(driver, "f'127.0.0.1:{auth_port}'],service_env", "f'127.0.0.1:{engine_port}'],service_env")
     driver = replace(driver, "wait.wait_for_port(auth_port,service,'actual forwardAuth native service')",
@@ -133,6 +134,7 @@ def prepare(repository, output, leg='traefik-forwardauth-request', cases=None):
     driver = replace(driver, "for label in ('traefik','engine','backend'):", "for label in ('traefik','fault-peer','authorization-relay','engine','backend'):")
     driver = replace(driver, "'selected_case_count':1,'neighbor_health_probe_count':1", "'selected_case_count':"+str(len(cases)-1)+",'neighbor_health_probe_count':1")
     driver = replace(driver, "'selected_case_count':1,'neighbor_count':1", "'selected_case_count':"+str(len(cases)-1)+",'neighbor_count':1")
+    driver = direct_command_source(driver)
     ast.parse(driver);(fixture / 'driver.py').write_text(driver)
     receipt = {'central_variant':'traefik-forwardauth','central_manifest_sha256':sha(source_path('ci/runtime/lifecycle/i12/manifest.json', root=repository)),
         'source_application_receipt_sha256':sha(source/'i12-source-application-receipt.json'),

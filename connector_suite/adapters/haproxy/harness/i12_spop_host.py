@@ -355,7 +355,7 @@ def cleanup_host(children, observer, stop, worker, with_companion):
         except subprocess.TimeoutExpired:
             process.kill()
             code = process.wait(timeout=5)
-        record(COMMANDS_FILE, {"argv": argv, "launcher_rtk_proxied": True, "cwd": os.getcwd(),
+        record(COMMANDS_FILE, {"argv": argv, "launcher_execution": "direct", "cwd": os.getcwd(),
                "exit": code, "reaped": True, "pid": process.pid})
     if observer is not None:
         observer.close()
@@ -369,8 +369,8 @@ def verify_host_configuration():
     for name, argv in (("identity", [HOST_BINARY, "-vv"]),
                        ("config", [HOST_BINARY, "-c", "-f", "/task/haproxy.cfg"])):
         with (ROOT / (name + ".stdout")).open("wb") as out, (ROOT / (name + ".stderr")).open("wb") as err:
-            result = subprocess.run(["rtk", "proxy", *argv], stdout=out, stderr=err, timeout=10)
-        record(COMMANDS_FILE, {"argv": ["rtk", "proxy", *argv], "cwd": os.getcwd(), "exit": result.returncode})
+            result = subprocess.run([*argv], stdout=out, stderr=err, timeout=10)
+        record(COMMANDS_FILE, {"argv": [*argv], "cwd": os.getcwd(), "exit": result.returncode})
         if result.returncode:
             raise RuntimeError(name + " failed")
 
@@ -587,7 +587,7 @@ def wait_original_client(argv, timeout=40):
                "pid_missing_reason": None if process is not None else "client-launch-failed",
                "parent_pid": os.getpid(), "timed_out": timed_out,
                "signal": -code if code is not None and code < 0 else None,
-               "role": "independent-client", "launcher_rtk_proxied": True})
+               "role": "independent-client", "launcher_execution": "direct"})
 
 
 def run_original_client():
@@ -888,8 +888,7 @@ def start_native_hosts(selected, children):
                    MSCONNECTOR_LIFECYCLE_PROFILE="haproxy-spop-request",
                    MSCONNECTOR_LIFECYCLE_CASE=case_identity(selected)["diagnostic_id"])
         with (ROOT / (name + ".stdout")).open("wb") as out, (ROOT / (name + ".stderr")).open("wb") as err:
-            # The admitted Python launcher is itself executed through
-            # RTK. Retain the actual native PID here for /proc identity,
+            # Retain the directly launched native PID here for /proc identity,
             # terminal wait status and inherited observer-fd ownership.
             process = subprocess.Popen(argv, stdout=out, stderr=err, env=env, pass_fds=(fd,))
         os.close(fd)

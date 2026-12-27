@@ -176,7 +176,7 @@ class ApacheFaultBoundaryTests(unittest.TestCase):
         cls.binary = cls.work / "fixture"
         shared = cls.work / "fixture-shared.so"
         library = os.environ.get("MODSECURITY_LIB_FILE", "/usr/lib/x86_64-linux-gnu/libmodsecurity.so")
-        command = ["rtk", "proxy", "cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
+        command = ["cc", "-std=c17", "-Wall", "-Wextra", "-Werror",
                    "-shared", "-fPIC", "-Wl,-Bsymbolic-functions", "-Dmain=fault_fixture_main",
                    "-I", str(include), "-I", BUILD.query("apxs", "-q", "INCLUDEDIR"),
                    "-I", str(source_path('common/include', root=ROOT)), "-I", str(cls.work / "build"),
@@ -192,7 +192,7 @@ class ApacheFaultBoundaryTests(unittest.TestCase):
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
         loader = cls.work / "loader.c"
         loader.write_text("extern int fault_fixture_main(int,char **);\nint main(int n,char **v){return fault_fixture_main(n,v);}\n")
-        loader_command = ["rtk", "proxy", "cc", "-Wall", "-Wextra", "-Werror", str(loader),
+        loader_command = ["cc", "-Wall", "-Wextra", "-Werror", str(loader),
                           str(shared), "-Wl,-rpath," + str(cls.work), "-o", str(cls.binary)]
         loader_result = None
         if result.returncode == 0:
@@ -232,7 +232,7 @@ class ApacheFaultBoundaryTests(unittest.TestCase):
                    I12_APACHE_FAULT_MODE=operation)
         if not admitted:
             env.pop("I12_APACHE_FAULT_ROOT")
-        command = ["rtk", "proxy", str(self.binary), operation, variant]
+        command = [str(self.binary), operation, variant]
         result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=15)
         if self.evidence:
             destination = Path(self.evidence) / (self._testMethodName + "-" + operation + "-" + variant + "-" + str(admitted))

@@ -540,12 +540,12 @@ def build(spec_path):
         # when no dependency flag appears in its captured canonical argv.
         env = {key: value for key, value in os.environ.items()
                if key not in {"DEPENDENCIES_OUTPUT", "SUNPRO_DEPENDENCIES"}}
-        result = subprocess.run(["rtk", "proxy", *map(str, argv)], cwd=cwd, env=env,
+        result = subprocess.run([*map(str, argv)], cwd=cwd, env=env,
                                 capture_output=True, timeout=180)
         out, err = output / (label + ".stdout"), output / (label + ".stderr")
         out.write_bytes(result.stdout)
         err.write_bytes(result.stderr)
-        record = {"label": label, "argv": ["rtk", "proxy", *map(str, argv)], "cwd": str(cwd),
+        record = {"label": label, "argv": [*map(str, argv)], "cwd": str(cwd),
                   "exit": result.returncode, "started_ns": started, "ended_ns": time.time_ns(),
                   "stdout_sha256": sha(out), "stderr_sha256": sha(err)}
         commands.append(record)
