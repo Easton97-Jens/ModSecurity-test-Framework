@@ -1174,3 +1174,23 @@ Precommit-Receipts binden lokale Response-/Konfigurations-/Event-/Wire-Hashes.
 Bestehende Negativkontrollen und sämtliche Produkt-/Katalog-/Validatorquellen
 bleiben unverändert. Ursprüngliche Fehler und der Bytevergleich mit dem exakten
 eingehenden42f34b33-Stand bleiben als private Belege erhalten.
+
+### Einrichtung der gehosteten CI-Guards am 27.12.2026 korrigieren
+
+Die Fehlläufe der veröffentlichten e0530b79-CI bleiben erhalten: Das bereits
+exportierte VERIFIED_RUN_ROOT war vor der Zulassung aller Wurzeln nicht
+physisch angelegt, der gehostete Python-Interpreter im Mapping-Test zudem
+gruppenschreibbar. Der Workflow erstellt die Prüfwurzel nun unter umask077 und
+erfasst Git-Revisionen vor deren Export. Fehlerstatus bleiben erhalten und
+ShellCheck ist erfüllt. Der ELF-Mapping-Test nutzt eine private physische0555-
+ELF-Datei in einem echten begrenzten Kindprozess. Eigentümer-/Modus-, Mapping-,
+Falschhash- und Nicht-gemappt-Kontrollen bleiben streng.
+
+Gültige Vorabkontrollen reproduzieren Setup- und SC2155-Fehler. Die korrigierte
+lokale Wiederholung auf tatsächlichem Python3.15.3 besteht19 gezielte Tests
+und die beiden exakten CI-Auswahlen150/150 und82/82 gegen Parentrust4348834d/
+Frameworke053 zuzüglich dieser drei Quelländerungen. Actionlint/ShellCheck
+bestehen für alle Workflows. Das offizielle Archiv wurde in einem isolierten
+e053-Kandidaten mit ausschließlich diesen drei CI-Änderungen regeneriert;
+paralleles Rust-Produktvertrags-WIP ist ausgeschlossen, das Legacy77/100-Inventar
+bleibt bytegleich. Neue gehostete CI wird getrennt geprüft.

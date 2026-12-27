@@ -61,6 +61,8 @@ jobs:
       - name: Initialize runner temp paths
         run: |
           set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ModSecurity-conector-verified"
           {
             echo "VERIFIED_RUN_ROOT=$RUNNER_TEMP/ModSecurity-conector-verified"
             echo "XDG_STATE_HOME=$RUNNER_TEMP/state"
@@ -104,8 +106,9 @@ jobs:
             --branch rust --no-tags \
             https://github.com/Easton97-Jens/ModSecurity-conector.git "$guard_parent"
           export CONNECTOR_ROOT="$guard_parent"
-          export CONNECTOR_REVISION="$(git -C "$guard_parent" rev-parse HEAD)"
-          export FRAMEWORK_REVISION="$(git -C "$TEST_ROOT" rev-parse HEAD)"
+          CONNECTOR_REVISION="$(git -C "$guard_parent" rev-parse HEAD)"
+          FRAMEWORK_REVISION="$(git -C "$TEST_ROOT" rev-parse HEAD)"
+          export CONNECTOR_REVISION FRAMEWORK_REVISION
           export I12_TEST_ROOT="$TMPDIR"
           export CODEX_TEMP_ROOT="$TMPDIR"
           export CODEX_PROJECT_STATE="$TMPDIR"

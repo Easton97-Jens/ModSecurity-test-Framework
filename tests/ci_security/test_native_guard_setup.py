@@ -1,0 +1,104 @@
+"""Replay owned CI setup and Git failure handling, without cloning or running hosts."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/test-common.yml"
+
+
+class NativeGuardSetupTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP"))
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.runner = self.root / "runner"
+        self.runner.mkdir(mode=0o700)
+        self.environment_file = self.root / "github-env"
+        self.environment_file.touch(mode=0o600)
+        self.environment = {
+            "PATH": "/usr/bin:/bin",
+            "RUNNER_TEMP": str(self.runner),
+            "GITHUB_ENV": str(self.environment_file),
+            "TEST_ROOT": str(ROOT),
+            "TMPDIR": str(self.runner),
+        }
+        document = yaml.safe_load(WORKFLOW.read_text())
+        self.steps = document["jobs"]["common-structure"]["steps"]
+
+    def run_step(self, name):
+        step = next(step for step in self.steps if step["name"] == name)
+        return subprocess.run(
+            [
+                "/bin/bash",
+                "--noprofile",
+                "--norc",
+                "-e",
+                "-o",
+                "pipefail",
+                "-c",
+                step["run"],
+            ],
+            env=self.environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+
+    def test_initialized_admission_roots_exist_and_are_private(self):
+        for name in (
+            "Initialize explicit Framework paths",
+            "Initialize runner temp paths",
+        ):
+            completed = self.run_step(name)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            for line in self.environment_file.read_text().splitlines():
+                key, value = line.split("=", 1)
+                self.environment[key] = value
+        for name in ("VERIFIED_RUN_ROOT", "BUILD_ROOT", "TMP_ROOT", "OUTPUT_ROOT"):
+            with self.subTest(root=name):
+                path = Path(self.environment[name])
+                self.assertTrue(path.is_dir(), name)
+                self.assertFalse(path.is_symlink())
+                self.assertEqual(path.stat().st_uid, os.geteuid())
+                self.assertEqual(path.stat().st_mode & 0o077, 0)
+
+    def test_failed_parent_or_framework_revision_stops_before_tests(self):
+        binary_root = self.root / "bin"
+        binary_root.mkdir(mode=0o700)
+        python = binary_root / "python3"
+        python.write_text("#!/bin/sh\nexit 99\n")
+        python.chmod(0o700)
+        self.environment["PATH"] = str(binary_root) + ":/usr/bin:/bin"
+        for failed, expected in (("parent", 7), ("framework", 8)):
+            with self.subTest(failed_revision=failed):
+                git = binary_root / "git"
+                # Controlled command failure only: no checkout is manufactured.
+                git.write_text(
+                    "#!/bin/sh\n"
+                    'if [ "$1" = "-C" ]; then\n'
+                    '  if [ "$2" = "$RUNNER_TEMP/direct-command-parent" ]; then\n'
+                    + (
+                        "    exit 7\n"
+                        if failed == "parent"
+                        else '    printf "%s\\n" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    exit 0\n'
+                    )
+                    + "  fi\n  exit 8\nfi\nexit 0\n"
+                )
+                git.chmod(0o700)
+                completed = self.run_step(
+                    "Test direct commands and authenticated fixture staging"
+                )
+                self.assertEqual(completed.returncode, expected, completed.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

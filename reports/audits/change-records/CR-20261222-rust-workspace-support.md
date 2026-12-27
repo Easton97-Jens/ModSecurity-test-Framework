@@ -1093,3 +1093,21 @@ set and Safe semantics; all three positive synthetic precommit receipts bind the
 local response/configuration/event/wire hashes. Existing negative controls and all
 product/catalogue/validator sources remain unchanged. The original failing inputs
 and comparison against exact incoming42f34b33 bytes remain in private evidence.
+
+### Hosted CI guard setup correction on 2026-12-27
+
+The published e0530b79 CI retained its failures: the existing exported
+VERIFIED_RUN_ROOT was not physically created before all-root admission, and
+the hosted Python executable was group-writable in the mapping test. The
+workflow now creates its verified root under umask077 and captures Git revisions
+before exporting them, preserving nonzero failures and satisfying ShellCheck.
+The ELF mapping test uses a private0555 physical ELF in a real bounded child.
+Owner/mode, mapping, wrong-hash and unmapped controls remain strict.
+
+Valid pre-fix controls reproduce the setup and SC2155 failures. Corrected local
+replay on actual Python3.15.3 passes19 focused tests and both exact CI selections
+150/150 and82/82 against Parent rust4348834d/Frameworke053 plus these three
+source changes. Actionlint/ShellCheck pass all workflows. The official archive
+was regenerated in an isolated e053 candidate containing only the three CI
+changes; parallel Rust-product-contract WIP is excluded and the legacy77/100
+inventory remains byte-identical. New hosted CI is checked separately.

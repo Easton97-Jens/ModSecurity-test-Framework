@@ -8,7 +8,10 @@ import copy
 import json
 import os
 from pathlib import Path
-import sys
+import shutil
+import signal
+import subprocess
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -213,13 +216,37 @@ class HAProxyDirectEventEvidenceTests(unittest.TestCase):
             self.verify(rows, error_phase="response_body", **expected)
 
     def test_selected_embedded_host_must_be_actually_mapped_and_unchanged(self):
-        executable = _artifact(Path(sys.executable).resolve(strict=True))
-        observed = _loaded_artifacts(os.getpid(), {"haproxy": executable}, names=("haproxy",))
-        self.assertEqual(observed["mapped_artifacts"]["haproxy"], executable)
-        with self.assertRaises(native.NativeLaneError):
-            _loaded_artifacts(os.getpid(), {"haproxy": dict(executable, sha256="0" * 64)}, names=("haproxy",))
-        with self.assertRaises(native.NativeLaneError):
-            _loaded_artifacts(os.getpid(), {"haproxy": _artifact(Path(__file__))}, names=("haproxy",))
+        # Owned process fixture only, independent of hosted-toolcache permissions.
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as temporary:
+            binary = Path(temporary) / "sleep"
+            unmapped = Path(temporary) / "unmapped-elf"
+            shutil.copyfile("/usr/bin/sleep", binary)
+            shutil.copyfile(binary, unmapped)
+            binary.chmod(0o555)
+            unmapped.chmod(0o555)
+            executable = _artifact(binary)
+            self.assertEqual(binary.read_bytes(), unmapped.read_bytes())
+            process = subprocess.Popen([str(binary), "30"], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                self.assertIsNone(process.poll())
+                observed = _loaded_artifacts(process.pid, {"haproxy": executable}, names=("haproxy",))
+                self.assertEqual(observed["master_pid"], process.pid)
+                self.assertEqual(observed["mapped_artifacts"]["haproxy"], executable)
+                with self.assertRaises(native.NativeLaneError):
+                    _loaded_artifacts(process.pid, {"haproxy": dict(executable, sha256="0" * 64)}, names=("haproxy",))
+                with self.assertRaises(native.NativeLaneError):
+                    _loaded_artifacts(process.pid, {"haproxy": _artifact(unmapped)}, names=("haproxy",))
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+                    raise
+            self.assertEqual(process.returncode, -signal.SIGTERM)
 
 
 class HAProxyOriginCompletionTests(unittest.TestCase):
