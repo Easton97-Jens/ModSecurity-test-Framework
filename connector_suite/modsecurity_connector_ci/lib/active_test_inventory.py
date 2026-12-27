@@ -7,6 +7,7 @@ them together. Source digests make changed collectors require reviewed expansion
 from __future__ import annotations
 import argparse
 import ast
+import copy
 from dataclasses import dataclass
 import hashlib
 import inspect
@@ -31,6 +32,14 @@ from modsecurity_test_framework.connector_context import (
 
 
 HARD_CASE_LIMIT = 100
+SOURCE_PROFILES = ("default", "native-cpp")
+SOURCE_PROFILE_ENV = "CONNECTOR_TEST_SOURCE_PROFILE"
+SOURCE_INVENTORY_ENV = "CONNECTOR_TEST_SOURCE_INVENTORY"
+NATIVE_CPP_RETIRED_SOURCES = frozenset({
+    ".github/workflows/sonar-native-security.yml",
+    ".go-version",
+    "scripts/update-go-version.py",
+})
 PYTHON_STAGING_TARGET = (
     "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest."
     "test_python_patch_updater_separates_trusted_stages_and_writer_scope"
@@ -98,6 +107,8 @@ class Inventory:
     offline_case_ids: tuple[str, ...] = ()
     source_map_sha256: str | None = None
     connector_source_paths: tuple[str, ...] = ()
+    source_profile: str = "default"
+    canonical_inventory_sha256: str | None = None
 
     @property
     def core_case_ids(self) -> tuple[str, ...]:
@@ -736,12 +747,103 @@ def _inventory_case_ids(executions: list[dict[str, Any]]) -> tuple[str, ...]:
     return case_ids
 
 
-def load_inventory(root: Path, inventory_path: Path | None = None) -> Inventory:
+def _selected_source_profile(root: Path, selected: str | None = None) -> str:
+    # Isolated library fixtures do not inherit a real checkout's profile.
+    if selected is None:
+        selected = os.environ.get(SOURCE_PROFILE_ENV, "default") if _real_checkout(root) else "default"
+    if selected not in SOURCE_PROFILES:
+        raise InventoryError("unknown connector test source profile")
+    return selected
+
+
+def project_native_inventory(value: dict[str, Any]) -> dict[str, Any]:
+    """Project only the three retired Product inputs; preserve the full catalog."""
+    version, core, exceptions = _inventory_sections(value)
+    if version != 5:
+        raise InventoryError("native-cpp source projection requires schema 5")
+    expanded = copy.deepcopy(value)
+    rows = expanded["executions"] + expanded["offline_unit_exceptions"]
+    _expand_indexed_sources(expanded, rows)
+    bindings = _source_bindings(value["source_bindings"])
+    products = value["connector_source_paths"]
+    if not NATIVE_CPP_RETIRED_SOURCES <= set(products):
+        raise InventoryError("native-cpp projection requires its exact registered retired Product inputs")
+    all_bindings = {**bindings, **{path: "0" * 64 for path in products}}
+    used = set()
+    for row in rows:
+        references = _shared_source_references(row, all_bindings)
+        used.update(references)
+        row["sources"] = [{"path": path, "sha256": all_bindings[path]} for path in row["sources"]]
+        _validate_execution(row)
+    if used != set(all_bindings):
+        raise InventoryError("shared source bindings must not contain unused paths")
+    _validate_offline_exceptions(rows[len(core):])
+    _inventory_case_ids(rows)
+    if sum(len(row["cases"]) for row in core) > HARD_CASE_LIMIT:
+        raise InventoryError("native-cpp projection cannot exceed the 100-case hard limit")
+    paths = [source["path"] for source in value["source_bindings"]] + products
+    retired = {index for index, path in enumerate(paths) if path in NATIVE_CPP_RETIRED_SOURCES}
+    if any(retired.intersection(row["sources"]) for row in core):
+        raise InventoryError("native-cpp projection cannot remove a core source binding")
+    remap = {old: new for new, old in enumerate(index for index in range(len(paths)) if index not in retired)}
+    projected = copy.deepcopy(value)
+    projected["connector_source_paths"] = [path for path in products if path not in NATIVE_CPP_RETIRED_SOURCES]
+    for row in projected["executions"] + projected["offline_unit_exceptions"]:
+        row["sources"] = [remap[index] for index in row["sources"] if index not in retired]
+        if not row["sources"]:
+            raise InventoryError("native-cpp projection cannot empty an execution's source bindings")
+    return projected
+
+
+def _native_inventory_bytes(value: dict[str, Any]) -> bytes:
+    data = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+    if len(data) > MAX_INPUT_BYTES:
+        raise InventoryError("native-cpp projected inventory exceeds the size limit")
+    return data
+
+
+def _write_native_projection(root: Path, data: bytes, output_root: Path | None) -> Path:
+    authority = output_root if output_root is not None else _default_output_root()
+    # CLI output alone does not grant authority to read an alternate inventory.
+    _inventory_authorities(authority / "native-cpp-inventory.json", root)
+    directory = _output_directory(root, authority)
+    descriptor, name = tempfile.mkstemp(prefix="native-cpp-inventory-", suffix=".json", dir=directory)
+    path = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        path.unlink()
+        directory.rmdir()
+        raise
+    return path
+
+
+def load_inventory(root: Path, inventory_path: Path | None = None, *,
+                   source_profile: str | None = None, output_root: Path | None = None) -> Inventory:
     """Admit the entire expanded inventory, including unrequested groups."""
     root = root.resolve(strict=True)
-    path = inventory_path or (source_path(INVENTORY_PATH, root=root)
-                              if _real_checkout(root) else root / INVENTORY_PATH)
-    value, digest = _read_inventory(path, root=root)
+    profile = _selected_source_profile(root, source_profile)
+    canonical_digest, projected_bytes = None, None
+    canonical = _canonical_inventory_path(root)
+    if profile == "native-cpp":
+        base, canonical_digest = _read_inventory(canonical, root=root)
+        expected = project_native_inventory(base)
+        projected_bytes = _native_inventory_bytes(expected)
+        inherited = os.environ.get(SOURCE_INVENTORY_ENV) if _real_checkout(root) else None
+        path = inventory_path or (Path(inherited) if inherited else None)
+        if path is None or _lexical_absolute_path(path) == canonical:
+            path, value = None, expected
+            digest = hashlib.sha256(projected_bytes).hexdigest()
+        else:
+            value, digest = _read_inventory(path, root=root)
+            if _native_inventory_bytes(value) != projected_bytes:
+                raise InventoryError("native-cpp inventory differs from the exact canonical source projection")
+    else:
+        path = inventory_path or canonical
+        value, digest = _read_inventory(path, root=root)
     version, core, exceptions = _inventory_sections(value)
     executions = core + exceptions
     _expand_indexed_sources(value, executions)
@@ -764,9 +866,15 @@ def load_inventory(root: Path, inventory_path: Path | None = None) -> Inventory:
         raise InventoryError("connector Python selectors require a unique Framework test namespace")
     offline_ids = tuple(case["id"] for item in exceptions for case in item["cases"])
     mapping = _source_map_bytes(root)
+    if path is None:
+        path = _write_native_projection(root, projected_bytes, output_root)
+        # Apply the same descriptor/authority checks as every --inventory input.
+        _, written_digest = _read_inventory(path, root=root)
+        if written_digest != digest:
+            raise InventoryError("native-cpp inventory changed while materializing its source projection")
     return Inventory(root, digest, tuple(executions), case_ids, path, offline_ids,
                      hashlib.sha256(mapping).hexdigest() if mapping is not None else None,
-                     tuple(value.get("connector_source_paths", ())))
+                     tuple(value.get("connector_source_paths", ())), profile, canonical_digest)
 
 
 def _recheck_execution_sources(inventory: Inventory, execution: dict[str, Any],
@@ -783,6 +891,10 @@ def _recheck_execution_sources(inventory: Inventory, execution: dict[str, Any],
 
 
 def _recheck_bindings(inventory: Inventory) -> None:
+    if inventory.source_profile == "native-cpp":
+        _, digest = _read_inventory(_canonical_inventory_path(inventory.root), root=inventory.root)
+        if digest != inventory.canonical_inventory_sha256:
+            raise InventoryError("canonical inventory changed after native-cpp projection")
     if _real_checkout(inventory.root):
         validate_checkout()
         mapping = _source_map_bytes(inventory.root)
@@ -846,6 +958,9 @@ def selection_summary(inventory: Inventory, selected: tuple[dict[str, Any], ...]
             "selected_offline_exception_case_ids": [case for case in selected_ids if case in exceptions],
             "selected_case_ids": selected_ids,
             "selected_execution_ids": [item["id"] for item in selected]}
+    if inventory.source_profile != "default":
+        summary.update(source_profile=inventory.source_profile,
+                       canonical_inventory_sha256=inventory.canonical_inventory_sha256)
     if _real_checkout(inventory.root):
         bindings = {name: digest for execution in inventory.executions
                     for name, digest in execution["sources"].items()
@@ -1284,6 +1399,11 @@ def run_execution(inventory: Inventory, execution: dict[str, Any], output: Path,
         environment["PYTHONPATH"] = os.pathsep.join((str(framework), str(framework / "connector_suite")))
     environment["ACTIVE_TEST_EXECUTION"] = execution["id"]
     environment["ACTIVE_TEST_INVENTORY_SHA256"] = inventory.digest
+    environment[SOURCE_PROFILE_ENV] = inventory.source_profile
+    if inventory.source_profile == "native-cpp":
+        environment[SOURCE_INVENTORY_ENV] = str(inventory.path)
+    else:
+        environment.pop(SOURCE_INVENTORY_ENV, None)
     environment.pop("ACTIVE_TEST_OFFLINE_I12", None)
     offline = bool({"offline-i12", "offline-unit"}.intersection(execution["groups"]))
     if offline or _migration_integration(execution):
@@ -1506,6 +1626,8 @@ def module_load_tests(_loader: Any, standard_tests: Any, pattern: Any):
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path)
+    parser.add_argument("--source-profile", choices=SOURCE_PROFILES,
+                        help="explicit source contract; alternatively set CONNECTOR_TEST_SOURCE_PROFILE")
     parser.add_argument("--group", action="append", default=[])
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--execution", action="append", default=[])
@@ -1532,11 +1654,13 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             print(create_module_go_overlay(selected_root, arguments.emit_go_overlay, output_root,
                                            on_demand=arguments.on_demand))
             return 0
-        inventory = load_inventory(selected_root, arguments.inventory)
+        inventory = load_inventory(selected_root, arguments.inventory,
+                                   source_profile=arguments.source_profile, output_root=arguments.output_root)
         canonical = (source_path(INVENTORY_PATH, root=inventory.root) if _real_checkout(inventory.root)
                      else inventory.root / INVENTORY_PATH)
         if (not arguments.check and inventory.path is not None and
-                inventory.path.absolute() != canonical):
+                inventory.path.absolute() != canonical and
+                not (inventory.source_profile == "native-cpp" and inventory.canonical_inventory_sha256)):
             raise InventoryError("alternate inventories are admission-only fixtures; execution requires the canonical inventory")
         selected = select_executions(inventory, tuple(arguments.group), tuple(arguments.case),
                                      arguments.module, tuple(arguments.execution), on_demand=arguments.on_demand)

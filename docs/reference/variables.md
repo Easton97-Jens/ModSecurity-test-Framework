@@ -474,11 +474,18 @@ inputs still require provenance review before use.
 | `CONNECTOR_REVISION` | Exact Git HEAD of the explicitly selected product checkout; callers must not supply a different revision. |
 | `TEST_ROOT` | Explicit Framework checkout used by the public Connector test entrypoint; must match the executing Framework package. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Existing trusted output directory outside both source checkouts; reject symlinked ancestry. |
+| `CONNECTOR_TEST_SOURCE_PROFILE` | Closed source contract: `default` (unchanged behavior) or explicit `native-cpp`. `--source-profile` takes precedence; no inference from missing files. |
+| `CONNECTOR_TEST_SOURCE_INVENTORY` | Internally forwarded external native-projection path; ordinarily leave unset. Reuse requires exact canonical derivation and the existing input-authority checks. |
 | `EXTERNAL_OUTPUT` | Caller-selected alias for that external output directory in documentation examples; no implicit default. |
 | `FRAMEWORK_PYTHON` | Explicit compatible Python interpreter used for the selected Framework source checkout. |
 | `ON_DEMAND_TESTS` | Set to `1` only for an explicitly selected specialist invocation; this does not authorize every archived case. |
 | `PYTHONPATH` | Only the selected Framework root and its `connector_suite/` directory for Connector source-checkout tests; omit product and unrelated directories. |
 | `PYTHONSAFEPATH` | Set to `1` and invoke Python with `-P` to exclude the implicit unsafe working/script directory from module search. |
+
+Source-profile selection is separate from `CONNECTOR_TEST_PROFILE`, which
+identifies the logical test context. See the [native C/C++ source-profile
+guide](../testing/native-cpp-source-profile.md) for private output authorities,
+unchanged case selection, child propagation and the limits of `--check`.
 
 ### NGINX fixed-release provenance
 

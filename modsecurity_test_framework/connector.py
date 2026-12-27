@@ -26,6 +26,7 @@ _INPUTS = {
     "connector_revision": "CONNECTOR_REVISION",
     "test_root": "TEST_ROOT",
     "profile": "CONNECTOR_TEST_PROFILE",
+    "source_profile": "CONNECTOR_TEST_SOURCE_PROFILE",
     "output_root": "CONNECTOR_TEST_OUTPUT_ROOT",
 }
 
@@ -47,7 +48,9 @@ def _selected_environment(values: dict[str, str]) -> Iterator[None]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     for argument, variable in _INPUTS.items():
+        options = {"choices": ("default", "native-cpp")} if argument == "source_profile" else {}
         parser.add_argument("--" + argument.replace("_", "-"), default=os.environ.get(variable),
+                            **options,
                             help=f"explicit invocation value; alternatively set {variable}")
     return parser
 

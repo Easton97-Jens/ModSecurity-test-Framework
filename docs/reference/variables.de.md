@@ -499,11 +499,18 @@ benötigen weiterhin eine Herkunftsprüfung.
 | `CONNECTOR_REVISION` | Exakter Git-HEAD des explizit ausgewählten Produktcheckouts; Aufrufer dürfen keine andere Revision übergeben. |
 | `TEST_ROOT` | Expliziter Framework-Checkout für den öffentlichen Connector-Testeinstieg; muss zum ausgeführten Framework-Paket gehören. |
 | `CONNECTOR_TEST_OUTPUT_ROOT` | Vorhandenes vertrauenswürdiges Ausgabeverzeichnis außerhalb beider Quellcheckouts; Vorfahren mit Symlinks ablehnen. |
+| `CONNECTOR_TEST_SOURCE_PROFILE` | Geschlossener Quellvertrag: `default` (unverändertes Verhalten) oder explizit `native-cpp`. `--source-profile` hat Vorrang; keine Ableitung aus fehlenden Dateien. |
+| `CONNECTOR_TEST_SOURCE_INVENTORY` | Intern weitergereichter externer nativer Projektionspfad; normalerweise ungesetzt lassen. Wiederverwendung verlangt exakte kanonische Ableitung und bestehende Eingabeautoritätsprüfungen. |
 | `EXTERNAL_OUTPUT` | Vom Aufrufer gewählter Alias dieses externen Ausgabeverzeichnisses in Dokumentationsbeispielen; kein impliziter Standard. |
 | `FRAMEWORK_PYTHON` | Expliziter kompatibler Python-Interpreter für den ausgewählten Framework-Quellcheckout. |
 | `ON_DEMAND_TESTS` | Nur für einen explizit ausgewählten Spezialistenaufruf auf `1` setzen; dies autorisiert nicht jeden archivierten Fall. |
 | `PYTHONPATH` | Für Connector-Quellcheckout-Tests nur ausgewählte Framework-Root und ihr Verzeichnis `connector_suite/`; Produkt- und fremde Verzeichnisse ausschließen. |
 | `PYTHONSAFEPATH` | Auf `1` setzen und Python mit `-P` aufrufen, um das implizite unsichere Arbeits-/Skriptverzeichnis von der Modulsuche auszuschließen. |
+
+Die Quellprofilauswahl ist von `CONNECTOR_TEST_PROFILE` getrennt, das den
+logischen Testkontext bezeichnet. Der [Guide zum nativen C/C++-Quellprofil](../testing/native-cpp-source-profile.de.md)
+erklärt private Ausgabeautoritäten, unveränderte Fallauswahl, Weitergabe an
+Kinder und die Grenzen von `--check`.
 
 ### Feste NGINX-Release-Provenance
 

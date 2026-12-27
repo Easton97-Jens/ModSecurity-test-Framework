@@ -9,6 +9,7 @@
 | Connector-Tests ausführen | [Test-Suite](connector-test-suite.de.md) und [Connector-Integration](connector-integration.de.md) |
 | Testfälle definieren oder auswählen | [Katalog und Fälle](catalog-and-cases.de.md) und [Framework-Contract-API](framework-contract-api.de.md) |
 | Ergebnisse einordnen | [Tests und Nachweise](testing-and-evidence.de.md) |
+| Natives C/C++-Produkt ohne eingestellte Parent-Quellen zulassen | [Geschlossenes natives Quellprofil](testing/native-cpp-source-profile.de.md) |
 | P1 bis P4 in jedem Modus, Protokoll und Log-Ziel prüfen | [Lebenszyklus-Matrix](testing/lifecycle-matrix.de.md) |
 | Zuständigkeiten und Datenfluss verstehen | [Architektur](architecture.de.md) |
 | Änderungen entwickeln oder prüfen | [Entwicklung](development.de.md) und [Änderungsnachverfolgbarkeit](change-traceability.de.md) |

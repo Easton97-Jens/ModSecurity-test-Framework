@@ -1213,6 +1213,88 @@ class InventoryCanonicalOwnerTests(unittest.TestCase):
                 self._assert_owner_denial_before_buffer_read(path)
 
 
+class NativeSourceProjectionTests(unittest.TestCase):
+    setUp = ActiveTestInventoryTests.setUp
+
+    def fixture(self):
+        row = copy.deepcopy(self.data["executions"][0])
+        row["sources"] = [0, 2, 4]
+        offline = copy.deepcopy(row)
+        offline.update(id="offline.native.fixture", groups=["offline-unit"], expected_subtests=0,
+                       sources=[0, 1, 3, 5])
+        offline["selector"]["target"] = "tests.fixture_active.ControlTests.test_other"
+        offline["cases"][0]["id"] = "offline.native.fixture.case"
+        retired = sorted(active.NATIVE_CPP_RETIRED_SOURCES)
+        return {
+            "schema_version": 5, "executions": [row], "offline_unit_exceptions": [offline],
+            "source_bindings": copy.deepcopy(self.data["executions"][0]["sources"]),
+            "connector_source_paths": [retired[0], "live-a.txt", retired[1], "live-b.txt", retired[2]],
+        }
+
+    def assert_projection(self, original):
+        before = copy.deepcopy(original)
+        projected = active.project_native_inventory(original)
+        self.assertEqual(original, before)
+        self.assertEqual(projected["source_bindings"], original["source_bindings"])
+        old_paths = [s["path"] for s in original["source_bindings"]] + original["connector_source_paths"]
+        new_paths = [s["path"] for s in projected["source_bindings"]] + projected["connector_source_paths"]
+        for section in ("executions", "offline_unit_exceptions"):
+            self.assertEqual(len(projected[section]), len(original[section]))
+            for old, new in zip(original[section], projected[section]):
+                self.assertEqual({k: v for k, v in old.items() if k != "sources"},
+                                 {k: v for k, v in new.items() if k != "sources"})
+                self.assertEqual([old_paths[i] for i in old["sources"]
+                                  if old_paths[i] not in active.NATIVE_CPP_RETIRED_SOURCES],
+                                 [new_paths[i] for i in new["sources"]])
+        return projected
+
+    def test_remaps_both_partitions_without_changing_selectors_cases_or_hashes(self):
+        projected = self.assert_projection(self.fixture())
+        self.assertEqual(projected["executions"][0]["sources"], [0, 1, 2])
+        self.assertEqual(projected["offline_unit_exceptions"][0]["sources"], [0])
+        self.assertEqual(projected["connector_source_paths"], ["live-a.txt", "live-b.txt"])
+        self.assertEqual(active.HARD_CASE_LIMIT, 100)
+
+    def test_current_catalog_keeps_every_core_and_on_demand_case(self):
+        path = context.test_root() / "connector_suite/config/testing/active-cases.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        projected = self.assert_projection(original)
+        self.assertEqual(sum(len(row["cases"]) for row in projected["executions"]),
+                         sum(len(row["cases"]) for row in original["executions"]))
+        self.assertIn(".github/workflows/sonarqube.yml", projected["connector_source_paths"])
+        self.assertIn("sonar-project.properties", projected["connector_source_paths"])
+
+    def test_unknown_profile_and_invalid_ordinals_are_rejected(self):
+        with self.assertRaisesRegex(active.InventoryError, "unknown.*source profile"):
+            active._selected_source_profile(self.root, "unreviewed")
+        for index in (True, -1, 999, 1.5):
+            with self.subTest(index=index):
+                value = self.fixture()
+                value["offline_unit_exceptions"][0]["sources"].append(index)
+                with self.assertRaisesRegex(active.InventoryError, "indexed sources"):
+                    active.project_native_inventory(value)
+
+    def test_core_source_cannot_be_removed_by_the_profile(self):
+        value = self.fixture()
+        value["executions"][0]["sources"].append(1)
+        with self.assertRaisesRegex(active.InventoryError, "cannot remove a core source"):
+            active.project_native_inventory(value)
+
+    def test_profile_requires_the_closed_registered_retirement_set(self):
+        value = self.fixture()
+        value["connector_source_paths"][0] = "different-product.txt"
+        with self.assertRaisesRegex(active.InventoryError, "exact registered retired"):
+            active.project_native_inventory(value)
+
+    def test_facade_accepts_only_the_explicit_closed_source_profiles(self):
+        from modsecurity_test_framework import connector
+        parser = connector.build_parser()
+        self.assertEqual(parser.parse_args(["--source-profile", "native-cpp"]).source_profile, "native-cpp")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            parser.parse_args(["--source-profile", "unreviewed"])
+        self.assertEqual(caught.exception.code, 2)
+
+
 # Parent default discovery uses the one admitted active-case inventory.
 if __import__("os").environ.get("ON_DEMAND_TESTS") != "1":
     def load_tests(loader, standard_tests, pattern):

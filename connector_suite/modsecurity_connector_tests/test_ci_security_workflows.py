@@ -66,6 +66,20 @@ LOCKED_ACTION_USE = re.compile(
 )
 SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
 SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
+NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256 = "3a394f58775ba1759d8bb422666d26a878e18938b595c6835b1a493bc307ce62"
+NATIVE_CPP_SONAR_PROPERTIES = {
+    "sonar.projectKey": "Easton97-Jens_ModSecurity-native-c-cpp",
+    "sonar.organization": "easton97-jens",
+    "sonar.host.url": "https://sonarcloud.io",
+    "sonar.sourceEncoding": "UTF-8",
+    "sonar.sources": "common,connectors",
+    "sonar.tests": "common/tests",
+    "sonar.exclusions": "common/tests/**",
+    "sonar.test.inclusions": "common/tests/**",
+    "sonar.coverage.exclusions": "**",
+    "sonar.qualitygate.wait": "true",
+    "sonar.qualitygate.timeout": "600",
+}
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -1682,6 +1696,50 @@ def sonar_native_pr_secret_errors(text: str) -> list[str]:
     return []
 
 
+def native_cpp_sonar_errors(text: str, properties: str) -> list[str]:
+    """Keep the native dispatch/master/authentication/source/Gate contract closed.
+
+    Only exact canonical Action maintenance is normalized. Every command,
+    trigger, permission, token location, scanner argument and project property
+    otherwise remains bound to the reviewed native product contract.
+    """
+    errors = yaml_security_errors(text)
+    if errors:
+        return errors
+    try:
+        workflow = yaml.load(text, Loader=yaml.BaseLoader)
+        job = workflow["jobs"]["sonarqube"]
+        if workflow.get("on") != {"workflow_dispatch": ""}:
+            errors.append("native C/C++ Sonar must be manual dispatch only")
+        if set(workflow["jobs"]) != {"sonarqube"} or job.get("if") != "github.ref == 'refs/heads/master'":
+            errors.append("native C/C++ Sonar must retain its exact master-only job")
+        if workflow.get("permissions") != {} or job.get("permissions") != {"contents": "read"}:
+            errors.append("native C/C++ Sonar must retain default-deny and job-local read-only permissions")
+        actions = list(LOCKED_ACTION_USE.finditer(text))
+        expected_actions = ("actions/checkout", "SonarSource/sonarqube-scan-action")
+        if len(actions) != len(expected_actions) or any(
+                match.group(0) != "uses: " + locked_action_reference_with_version(name)
+                for match, name in zip(actions, expected_actions)):
+            errors.append("native C/C++ Sonar Actions must match their exact canonical lock identities")
+        normalized = normalize_locked_action_pins(text.replace("\r\n", "\n").rstrip("\n") + "\n")
+        if sha256(normalized.encode("utf-8")).hexdigest() != NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256:
+            errors.append("native C/C++ Sonar differs from its closed SCM/authentication/scanner contract")
+    except (KeyError, TypeError, AssertionError, yaml.YAMLError):
+        errors.append("native C/C++ Sonar workflow is missing its closed reviewed structure")
+    values = {}
+    for line in properties.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        key, separator, value = line.partition("=")
+        if not separator or key in values:
+            errors.append("native C/C++ Sonar properties must have unique exact assignments")
+            break
+        values[key] = value
+    if values != NATIVE_CPP_SONAR_PROPERTIES:
+        errors.append("native C/C++ Sonar project scope and waiting Quality Gate must match exactly")
+    return errors
+
+
 class CiSecurityWorkflowTest(unittest.TestCase):
     def workflow(self, name: str) -> str:
         return read_connector_workflow(WORKFLOWS / name)
@@ -3040,6 +3098,10 @@ jobs:
 
     def test_sonar_standard_matrix_keeps_full_parent_scope(self) -> None:
         text = self.workflow("sonarqube.yml")
+        if os.environ.get("CONNECTOR_TEST_SOURCE_PROFILE", "default") == "native-cpp":
+            properties = source_path("sonar-project.properties", root=ROOT).read_text(encoding="utf-8")
+            self.assertEqual(native_cpp_sonar_errors(text, properties), [])
+            return
         self.assertEqual(sonar_pr_secret_errors(text), [])
         workflow = yaml.load(text, Loader=yaml.BaseLoader)
         scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
@@ -4841,6 +4903,121 @@ namespace_status=0
             },
         )
 
+
+
+class NativeCppSonarContractTests(unittest.TestCase):
+    WORKFLOW = """name: Native C and C++ SonarQube Quality Gate
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: native-sonarqube-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sonarqube:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the selected master revision
+        uses: <CHECKOUT>
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Install native header prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o APT::Update::Error-Mode=any update
+          sudo apt-get install --no-install-recommends --yes apache2-dev libmodsecurity-dev
+
+      - name: Verify the project binding and authentication prerequisite
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          grep -Fxq 'sonar.projectKey=Easton97-Jens_ModSecurity-native-c-cpp' sonar-project.properties
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo 'Configure the SONAR_TOKEN repository secret for the native SonarQube project.' >&2
+            exit 1
+          fi
+
+      - name: Analyze the native product and wait for its Quality Gate
+        uses: <SCAN>
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_USER_HOME: ${{ runner.temp }}/native-sonar-cache
+        with:
+          scannerVersion: 8.2.0.6438
+          args: >-
+            -Dsonar.scm.revision=${{ github.sha }}
+            -Dsonar.working.directory=${{ runner.temp }}/native-sonar-work
+            -Dsonar.cfamily.customCIncludes=${{ github.workspace }}/common/include,${{ github.workspace }},/usr/include,/usr/include/apache2,/usr/include/apr-1.0
+            -Dsonar.cfamily.customCppIncludes=${{ github.workspace }}/common/include,${{ github.workspace }},/usr/include
+"""
+
+    def setUp(self):
+        self.workflow = self.WORKFLOW.replace(
+            "<CHECKOUT>", locked_action_reference_with_version("actions/checkout")
+        ).replace("<SCAN>", locked_action_reference_with_version("SonarSource/sonarqube-scan-action"))
+        self.properties = "".join(f"{key}={value}\n" for key, value in NATIVE_CPP_SONAR_PROPERTIES.items())
+
+    def test_exact_native_contract_is_accepted(self):
+        self.assertEqual(native_cpp_sonar_errors(self.workflow, self.properties), [])
+
+    def test_authentication_checkout_and_master_boundaries_are_not_optional(self):
+        variants = {
+            "non-master": ("if: github.ref == 'refs/heads/master'", "if: true"),
+            "pull-request": ("  workflow_dispatch:", "  pull_request:"),
+            "persisted-credentials": ("persist-credentials: false", "persist-credentials: true"),
+            "head-check": ('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', "true"),
+            "dirty-source": ('test -z "$(git status --porcelain --untracked-files=all)"', "true"),
+            "missing-token": ('if [ -z "$SONAR_TOKEN" ]; then', 'if false; then'),
+            "global-secret": ("permissions: {}",
+                              "env:\n  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}\npermissions: {}"),
+            "write-permissions": ("contents: read", "contents: write"),
+            "different-project-binding": ("grep -Fxq 'sonar.projectKey=Easton97-Jens_ModSecurity-native-c-cpp'",
+                                          "grep -Fxq 'sonar.projectKey=another-project'"),
+            "different-scanner": ("uses: SonarSource/sonarqube-scan-action@", "uses: other/scanner@"),
+            "scope-override": ("-Dsonar.scm.revision=", "-Dsonar.sources=common -Dsonar.scm.revision="),
+            "gate-override": ("-Dsonar.scm.revision=", "-Dsonar.qualitygate.wait=false -Dsonar.scm.revision="),
+        }
+        for label, (old, new) in variants.items():
+            with self.subTest(label=label):
+                mutated = self.workflow.replace(old, new, 1)
+                self.assertNotEqual(mutated, self.workflow)
+                self.assertTrue(native_cpp_sonar_errors(mutated, self.properties))
+
+    def test_project_properties_cannot_disable_the_gate_or_reduce_scope(self):
+        for old, new in (
+            ("sonar.qualitygate.wait=true", "sonar.qualitygate.wait=false"),
+            ("sonar.qualitygate.timeout=600", "sonar.qualitygate.timeout=1"),
+            ("sonar.sources=common,connectors", "sonar.sources=common"),
+            ("sonar.projectKey=Easton97-Jens_ModSecurity-native-c-cpp", "sonar.projectKey=other"),
+            ("sonar.host.url=https://sonarcloud.io", "sonar.host.url=https://other.invalid"),
+        ):
+            with self.subTest(property=old):
+                self.assertTrue(native_cpp_sonar_errors(self.workflow, self.properties.replace(old, new)))
+        self.assertTrue(native_cpp_sonar_errors(
+            self.workflow, self.properties + "sonar.qualitygate.wait=false\n"))
+
+    def test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected(self):
+        mutated = self.workflow.replace(locked_action_pin("SonarSource/sonarqube-scan-action"),
+                                        "SonarSource/sonarqube-scan-action@" + "a" * 40)
+        self.assertTrue(native_cpp_sonar_errors(mutated, self.properties))
+        self.assertTrue(sonar_pr_secret_errors(self.workflow))
 
 
 # Parent default discovery uses the one admitted active-case inventory.
