@@ -23,7 +23,7 @@ def load_case_matrix_module():
     return module
 
 
-class GenerateCaseMatrixSonarTests(unittest.TestCase):
+class GenerateCaseMatrixTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.module = load_case_matrix_module()

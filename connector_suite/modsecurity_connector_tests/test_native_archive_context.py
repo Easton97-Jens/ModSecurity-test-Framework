@@ -1,8 +1,9 @@
 """Native context preparation fails before importing unverified host headers."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, source_path, load_source
+from modsecurity_test_framework.connector_context import connector_root, source_path
 
+import atexit
 import errno
 import hashlib
 import io
@@ -15,11 +16,16 @@ import unittest
 from unittest import mock
 
 
+from tests.security_regression.test_native_analysis_workflow_inline import inline_module, NGINX_MARKERS
+
 ROOT = connector_root()
-NATIVE = load_source(source_path('ci/checks/analysis/prepare-sonar-native-context.py', root=ROOT))
+_INLINE_CONTEXT = inline_module(NGINX_MARKERS)
+NATIVE, _RECORDER_PATH = _INLINE_CONTEXT.__enter__()
+atexit.register(_INLINE_CONTEXT.__exit__, None, None, None)
 
 
-class SonarNativeContextTests(unittest.TestCase):
+
+class NativeArchiveContextTests(unittest.TestCase):
     def test_contract_versions_remain_ascii_after_concise_regex_change(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -43,45 +49,14 @@ class SonarNativeContextTests(unittest.TestCase):
                     "NGINX_PINNED_RELEASE_ASSET_SHA256": "0" * 64,
                 }
                 nginx.write_text("\n".join(f"{key} = {value!r}" for key, value in pins.items()))
-                with self.subTest(version=version), mock.patch.object(NATIVE, "ROOT", root), \
-                        mock.patch.object(NATIVE, "source_path", side_effect=lambda name, *, root: (
-                            nginx if name == "ci/provisioning/components/prepare-runtime-components.py"
-                            else root / name)):
+                with self.subTest(version=version), mock.patch.object(NATIVE, "test_root", return_value=root / "framework"):
                     if allowed:
                         self.assertEqual(NATIVE.contracts()["nginx"]["version"], version)
                     else:
                         with self.assertRaisesRegex(ValueError, "directory is invalid"):
                             NATIVE.contracts()
 
-    def test_framework_modsecurity_identity_is_passive_and_complete(self) -> None:
-        identity = (
-            'MODSECURITY_V3_APPROVED_REPO_URL="https://github.com/owasp-modsecurity/ModSecurity.git"\n'
-            'MODSECURITY_V3_APPROVED_COMMIT="1925753989ccce977cdaae417b55c9726c7cf02c"\n'
-            'MODSECURITY_V3_RELEASE_TAG="v3.0.17"\n')
-        self.assertEqual(NATIVE.modsecurity_contract(identity.encode())["version"], "3.0.17")
-        invalid = (
-            identity.replace("owasp-modsecurity/ModSecurity", "unapproved/source"),
-            identity.replace("1925753989ccce977cdaae417b55c9726c7cf02c", "main"),
-            identity.replace("v3.0.17", "v3.٠.17"),
-            identity.replace("v3.0.17", "v3.0.$(touch sentinel)"),
-            identity.replace('"v3.0.17"', 'str("v3.0.17")'),
-            identity.replace('"v3.0.17"', '"unterminated'),
-            identity + 'MODSECURITY_V3_RELEASE_TAG="v3.0.18"\n',
-            identity.replace('MODSECURITY_V3_RELEASE_TAG="v3.0.17"\n', ""),
-        )
-        for value in invalid:
-            encoded = value.encode()
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                NATIVE.modsecurity_contract(encoded)
 
-    def test_framework_gitlink_mismatch_is_rejected_before_network(self) -> None:
-        unused = Path("/unused")
-        with mock.patch.object(NATIVE, "load_framework_revision_pins", return_value={"framework_sha": "1" * 40}), \
-                mock.patch.object(NATIVE, "git_output", return_value=b"160000 commit different\tframework\n"), \
-                mock.patch.object(NATIVE, "pinned_git_repository") as network:
-            with self.assertRaisesRegex(ValueError, "disagrees with the Parent gitlink"):
-                NATIVE.framework_modsecurity_contract(unused, unused)
-        network.assert_not_called()
 
     def test_bad_cached_checksum_cannot_reach_extraction(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -273,8 +248,8 @@ class SonarNativeContextTests(unittest.TestCase):
                 raw = ("/" + str(parent / "context") if character is None
                        else str(parent / ("context" + character + "suffix")))
                 with self.subTest(variant=label):
-                    with (mock.patch.object(NATIVE, "is_safe_runtime_root") as policy,
-                          mock.patch.object(NATIVE, "ensure_safe_runtime_directory") as created,
+                    with (mock.patch("modsecurity_connector_ci.lib.runtime_path_utils.is_safe_runtime_root") as policy,
+                          mock.patch("modsecurity_connector_ci.lib.runtime_path_utils.ensure_safe_runtime_directory") as created,
                           mock.patch.object(NATIVE.Path, "mkdir") as mkdir,
                           mock.patch.object(NATIVE, "run") as invoked,
                           mock.patch.object(NATIVE.subprocess, "run") as child,

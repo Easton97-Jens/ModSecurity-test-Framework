@@ -27,7 +27,8 @@
       ".github/dependabot.yml",
       ".github/ISSUE_TEMPLATE/config.yml",
       ".gitleaksignore",
-      ".go-version"
+      ".go-version",
+      "sonar-project.properties"
     ],
     "workspace_members": [
       "modsecurity-rs",
@@ -57,6 +58,8 @@
       ".github/workflows/ci-security-workflow-lint.yml",
       ".github/workflows/cleanup-artifacts.yml",
       ".github/workflows/lint.yml",
+      ".github/workflows/sonarqube.yml",
+      ".github/workflows/test-rust-framework-contract.yml",
       ".github/workflows/test-rust.yml",
       ".github/workflows/update-python-version.yml",
       ".github/workflows/update-submodules.yml",
@@ -329,6 +332,7 @@
       "scripts/select-python-update-pr.py",
       "scripts/update-python-version.py",
       "scripts/version_updater_common.py",
+      "sonar-project.properties",
       "tests/cargo-test.rs"
     ]
   },

@@ -28,7 +28,7 @@ def load_snapshot_module():
     return module
 
 
-class RuntimeSnapshotSonarTests(unittest.TestCase):
+class RuntimeSnapshotTests(unittest.TestCase):
     def setUp(self) -> None:
         self.snapshot = load_snapshot_module()
         self.metadata = {

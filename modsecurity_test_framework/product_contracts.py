@@ -37,7 +37,7 @@ PRODUCT_SCOPES = ("modsecurity-core", "modsecurity-rs", "modsecurity-connectors"
 REQUIRED_FILES = ("Cargo.toml", "Cargo.lock", "Makefile", "rust-toolchain.toml",
                   ".python-version", ".github/actionlint.yaml", ".gitattributes", ".gitignore", ".gitmodules",
                   "driver.py", "driver_extended.py", ".github/dependabot.yml", ".github/ISSUE_TEMPLATE/config.yml",
-                  ".gitleaksignore", ".go-version")
+                  ".gitleaksignore", ".go-version", "sonar-project.properties")
 ABSENT_CARGO_CONFIGS = (".cargo/config", ".cargo/config.toml")
 RUST_SCENARIOS = ("valid-length", "duplicate-length", "overflow-length")
 CORE_CASES = ("common.header-valid-length.case", "common.header-duplicate-length.case",

@@ -50,7 +50,7 @@ RUN_17_HAPROXY_SHA256 = (
     "afca3a26d573df53d0e1fc475dcd743ec5875e038e1476c80e871d70228ca2da"
 )
 FOCUSED_PUBLISHER_TEST_MODULES = (
-    "tests.security_regression.test_common_versions_sonar_provenance",
+    "tests.security_regression.test_common_versions_provenance",
     "tests.security_regression.test_common_version_atomic_provenance",
     "tests.security_regression.test_nginx_release_provenance",
     "tests.security_regression.test_crs_git_ref_provenance",

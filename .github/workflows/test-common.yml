@@ -128,7 +128,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/connector_suite
           ON_DEMAND_TESTS: "1"
-          RUST_GUARD_PARENT_SHA: 341b150f935c0ee63afa715566350dbd8b3b9e2f
+          RUST_GUARD_PARENT_SHA: 29550d29a10746511444bd3915c6c50a8eb4890c
         run: |
           set -euo pipefail
           umask 077
@@ -166,7 +166,8 @@ jobs:
           python3 -P -m unittest \
             tests.connector_adapter.test_product_contract_admission \
             tests.connector_adapter.test_common_rust_lane \
-            tests.connector_adapter.test_rust_common_integration
+            tests.connector_adapter.test_rust_common_integration \
+            tests.ci_security.test_parent_rust_workflows
 
       - name: Check shared YAML materialization
         run: |

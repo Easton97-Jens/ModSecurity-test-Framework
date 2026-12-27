@@ -10,8 +10,9 @@ HTTPS-Bezug verwenden. Ein Identifierwechsel ist eine Interoperabilitätsentsche
 keine HTTP-Reparatur.
 
 Dies bereitet eine später ausdrücklich ausgewählte Abnahme vor. Es führt weder
-die Abnahme aus noch qualifiziert es Connectoren/Protokolle. Die 100 Standardfälle
-bleiben unverändert. Historische gezielte Messungen behalten ihren Quellbezug.
+die Abnahme aus noch qualifiziert es Connectoren/Protokolle. Es erweitert weder
+die authentifizierte Standardauswahl noch deren Fallgrenze. Historische gezielte
+Messungen behalten ihren Quellbezug.
 
 ## Voraussetzungen des endgültigen Commitpaars
 
@@ -26,35 +27,35 @@ Framework-Bootstrap. Er installiert Abhängigkeiten und aktualisiert pip; nur be
 autorisierter Vorbereitung mit externem `VENV_DIR` und geeignetem explizitem
 `PYTHON_BIN` verwenden. Er ist weder offline noch hashgesperrt.
 
-Pythonmessung benötigt zusätzlich den bestehenden Parent-Hashlock
-`ci/requirements/sonar-coverage.txt` in einer genehmigten isolierten kompatiblen
-Werkzeugumgebung. Der Exporter selbst benötigt nur die Standardbibliothek.
-Go-Messung benötigt Compiler/Cache pro tatsächlichem Modul und das zugelassene
-Testoverlay; native Messung passende Compiler/gcov und frische externe
-instrumentierte Builds. Vor nötiger Hostausführung den
-[Hostausführungskontext](../host-execution-context.de.md) beachten. Fehlende
-Voraussetzungen bleiben Blocker.
+## Messung bleibt eine nicht ausgeführte Abnahmeanforderung
 
-Aus Parent mit expliziten genehmigten absoluten Pfaden `P`, `F`, `PYTHON`,
-`MEASUREMENT_ROOT`, `TMP_ROOT` und exaktem Parent-HEAD in `PARENT_SHA`:
+Der eigenständige Sonar-Coverage-Runner und seine Konfiguration wurden entfernt.
+Die früheren Anweisungen zu `run-sonar-coverage.py`/`sonar-coverage.ini` und die
+Parent-Voraussetzung `ci/requirements/sonar-coverage.txt` sind keine unterstützten
+Einstiege mehr. Die Analyse im Workflow erzeugt keine Ersatz-Coverage-, Timing-
+oder Komponentenmessungen. Die Entfernung hebt diese Sonar-spezifische
+ausführbare Coverage-Oberfläche bewusst auf; sie erfasst weder eine bestandene
+Messung noch qualifiziert sie frühere Ergebnisse für neue Quellrevisionen.
 
-```sh
-env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
-  TEST_ROOT="$F" FRAMEWORK_ROOT="$F" PYTHONPATH="$F:$F/connector_suite" \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PYTHON" -P \
-  "$F/connector_suite/modsecurity_connector_ci/checks/analysis/run-sonar-coverage.py" \
-  --language python --on-demand --output-root "$MEASUREMENT_ROOT" --temp-root "$TMP_ROOT"
-```
+Eine spätere Abnahme muss zuerst einen autorisierten gepflegten Messproduzenten
+auswählen oder einen Ersatz ausdrücklich implementieren und prüfen.
+Pythonmessung braucht eine genehmigte isolierte Werkzeugumgebung, die zu den
+ausgewählten Tests passt; Go benötigt Compiler/Cache jedes tatsächlich
+gewählten Moduls und ein zugelassenes Testoverlay; native Messung passende
+Compiler/gcov und frische externe instrumentierte Builds. Vor nötiger
+Hostausführung den [Hostausführungskontext](../host-execution-context.de.md)
+beachten. Fehlende Produzenten oder Voraussetzungen bleiben Blocker. Der
+folgende SBOM-Exporter bleibt auf die Standardbibliothek beschränkt und hat
+keine Abhängigkeit von Coverage-Werkzeugen.
 
-Dieser Aufruf ist für spätere Autorisierung vorbereitet. Nur ausgewählte Sprachen
-(`python`, `go`, `native`) ausführen, anschließend `finalize-python` mit derselben
-Ausgabewurzel. Jede Sprache benötigt ein frisches Unterverzeichnis. Parent-only-
-Pythonattribution, echte Ausführungszeugen, Testauswahl und ungemessene
-Timingpartition bleiben erhalten. Manifeste enthalten nun zusätzlich die
-tatsächliche Frameworkrevision und deren Änderungszustand. Finalisierung weist
-fehlenden/abweichenden Frameworkbezug vor der Kombination zurück. Alte Manifeste
-bleiben historische Nachweise und dürfen dafür nicht umgeschrieben werden.
-`--allow-dirty` liefert ausschließlich Entwicklungsnachweise.
+Jeder künftige Produzent muss tatsächliche saubere Parent-/Framework-Revisionen,
+den vorgesehenen aufgezeichneten Pin-Verbund, unveränderte Quellidentitäten,
+gegebenenfalls Parent-only-Attribution, tatsächliche Ausführungszeugen,
+ausgewählte Tests und getrennte gemessene/ungemessene Timingpartitionen erhalten.
+Entwicklungs- oder Dirty-Source-Ergebnisse können das endgültige Paar nicht
+qualifizieren. Historische Manifeste behalten ihren ursprünglichen Quellbezug
+und werden nicht zum Nachweis eines neuen Paars umgeschrieben. Diese Bereinigung
+führt weder Messung noch vollständige SBOM-Abnahme aus.
 
 ## Partieller SBOM-Export expliziter Eingaben
 

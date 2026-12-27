@@ -1228,3 +1228,91 @@ Cargo or a native WAF. The official archive records the two new regression
 names. This CI-only repair does not turn the qualified73d source pair into
 runtime evidence for a later publication head; that head's CI is checked
 separately. Parent gitlink/revision pins and MRTS remain unchanged.
+
+### Workflow-owned Sonar preparation and preserved generic contracts
+
+The current user request permits `sonar-project.properties`, retires repository-
+owned Sonar-Secrets prerequisites and keeps Sonar-specific executable integration
+in workflow YAML. The existing Sonar workflow now embeds approved SDK
+preparation, configured NGINX headers and the real native compiler recorder.
+Runtime-generated scripts and analysis outputs stay private and external.
+The recorder keeps a physical `__file__` and `--record-compile` self-invocation,
+requires complete tracked native-unit capture and rechecks workflow/recorder,
+source and configured-host snapshots. Existing generic native recipe and
+provisioning modules remain shared source. This work does not execute Framework
+smoke programs or native WAF transactions.
+
+The official scanner Action `v8.5.1` at
+`70bad232163b09d998ea0707ee80c0ec80798c16` uses scanner `8.5.0.16571` with signature
+verification, the fixed Framework project/organization/Cloud host and a
+600-second terminal Quality Gate wait. The token exists only at that immutable
+scan step; same-repository PR gating, `contents: read` and disabled persisted
+checkout credentials remain. The private Node action and its payload-diagnostics
+contract are intentionally removed. Replacing that wrapper changes its custom
+trust model; ordinary credential handling and the Quality Gate remain enforced.
+The Python analysis baseline becomes `3.15`. The existing Framework coverage
+exclusion `sonar.coverage.exclusions=**` is unchanged and does not describe the
+independent Parent Rust properties.
+
+Nineteen standalone Sonar operational/configuration/diagnostics files are retired,
+including the three preparation entrypoints, coverage runner/configuration and
+native-analysis helper tree. Useful generic runner, path, provenance, null-guard
+and report regressions continue under neutral names. The shared trusted-directory
+function moves to `modsecurity_test_framework/source_path_policy.py` for its
+existing non-Sonar runtime caller. Obsolete Sonar-only execution coverage is
+intentionally retired rather than replaced by synthetic PASS evidence. The
+measurement guide removes the unavailable coverage command and its old Parent
+hashlock prerequisite; it retains measurement acceptance requirements and the
+stdlib-only incomplete SBOM exporter, whose instructions remain byte-identical.
+Historical measurement and analysis receipts keep their original applicability.
+
+The local semantic reindex now changes the Legacy default from 77 executions/100
+cases to 75/98, within the unchanged 80/100 cap. Only these two default execution
+IDs are retired:
+
+- `offline.sonar-merged-contract.sonar-standard-matrix-keeps-full-parent-scope`
+- `inventory.specialist-coverage-explicit-opt-in`
+
+The on-demand selection changes from 1156 executions/2651 cases to 1060/2457 by
+explicit retirement of 96 obsolete Sonar-pipeline executions containing 194 cases.
+This records removed coverage, not an equivalent PASS or a run of those cases.
+Twenty-one existing selectors point to neutral generic names; all eight
+`native-unit.null-guards.*` IDs and their case metadata remain. The source map
+removes 19 dead Sonar-only aliases and renames six generic test aliases; deleted
+helpers are not aliased to substitute helpers. The Legacy Framework binding
+pool changes 540→523. Its unused Parent Sonar-properties snapshot is retired
+separately; the Rust source membership remains 98 Framework/287 Parent with the
+same six core definitions plus overflow specialist. Historical inventories and receipts keep
+their original source applicability.
+
+These are local semantic source edits. Official hash refresh, archive/check
+modes, final documentation integration and the current Framework publication
+and exact-head CI remain pending at this checkpoint. No host execution,
+SDK/native build or Cloud result follows from this reindex.
+
+The valid RED checkpoint `563be523204caa2cbf60ff46be85d5f3f94bd3d7` has 16 failures
+for the old integration. The workflow-owned regression suite now passes 19 tests
+on actual Python 3.15.3 with explicit Framework and `connector_suite` import roots.
+An earlier invocation lacking the second import root remains a setup failure;
+the corrected invocation needs no production change. Ruff 0.17.4 lint/format,
+extracted Python syntax, every inline Sonar workflow shell block, Actionlint 1.7.12 with
+ShellCheck 0.11.0 and canonical offline Zizmor 1.33.1 pass for the assigned inline
+implementation. Existing suppressions are unchanged. Function-AST comparison
+preserves 24/29 CFamily and 11/15 NGINX functions; the other functions carry the
+explicit workflow producer, source-root and import adaptations. These are unit/source/lint
+results, with shared-suite, source-map/inventory/archive and final documentation
+integration checks recorded separately.
+
+The candidate Rust source contract removes one obsolete diagnostics binding:
+Framework membership 99→98; external Parent membership 284→287 adds its two
+useful workflows and properties. The selection remains six core definitions
+plus one explicit overflow specialist. These source-contract changes do not
+promote the historical Common runtime pair Parent 341b150f/Framework 73d17cfd:
+that development combination alone has six cases/36 stages, zero native WAF
+events/transactions and `standard_combination=false`. Complete acceptance
+remains 0/10. The inherited Parent Framework pin 42f34b33 still lacks the required
+Rust API and deliberately blocks the new standard source/catalog workflow until
+separate submodule integration. Framework delivery changes no Parent gitlink or
+revision pin; MRTS remains read-only. No current-head hosted native preparation,
+Cloud scan or Quality Gate has been established by these local checks. The
+parked Rust infrastructure RED tests remain a separate unfinished milestone.

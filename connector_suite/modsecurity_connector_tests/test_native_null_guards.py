@@ -172,7 +172,7 @@ static void *symbol(const char *name) {
 '''
 
 
-class NativeSonarNullGuardTests(unittest.TestCase):
+class NativeNullGuardTests(unittest.TestCase):
     def setUp(self):
         from modsecurity_connector_ci.lib.active_test_inventory import validate_output_root
         storage = validate_output_root(ROOT, Path(os.environ["RUNNER_TEMP"]))

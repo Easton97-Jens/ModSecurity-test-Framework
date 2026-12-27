@@ -28,7 +28,7 @@ NATIVE = load("sonar_native_report_boundaries", "run-native-case-comparison.py")
 TARGET = "full-matrix-job:apache:no-crs:no-mrts"
 
 
-class SonarEvidenceBoundaryTests(unittest.TestCase):
+class EvidenceBoundaryTests(unittest.TestCase):
     def test_current_run_marker_rejects_outside_symlink_before_restore(self) -> None:
         with tempfile.TemporaryDirectory() as temporary, mock.patch.dict(os.environ, {}, clear=True):
             root = Path(temporary)

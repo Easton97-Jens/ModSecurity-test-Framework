@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "ci/lib/mrts-common.sh"
 
 
-class MrtsCommonSonarRegressionTests(unittest.TestCase):
+class MrtsCommonRegressionTests(unittest.TestCase):
     """Exercise only synthetic paths while preserving MRTS safety controls."""
 
     def shell_environment(self, temporary_root: Path) -> dict[str, str]:

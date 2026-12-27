@@ -1,7 +1,8 @@
-"""Offline Sonar credential-confinement and native-scope boundary tests."""
+"""Offline workflow-owned native SDK, source and compile evidence boundaries."""
 
 from copy import deepcopy
 from contextlib import chdir
+import atexit
 import importlib.util
 import json
 import os
@@ -14,6 +15,8 @@ import unittest
 from unittest.mock import patch
 
 
+from tests.security_regression.test_native_analysis_workflow_inline import inline_module, CFAMILY_MARKERS, workflow
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -24,223 +27,19 @@ def load(name, relative):
     return module
 
 
-CHECKER = load("sonar_workflow_checker", "ci/checks/security/check-github-actions-workflows.py")
-NATIVE = load("sonar_native", "ci/checks/analysis/prepare-sonar-cfamily.py")
+CHECKER = load("workflow_checker", "ci/checks/security/check-github-actions-workflows.py")
+_INLINE_CONTEXT = inline_module(CFAMILY_MARKERS)
+NATIVE, _RECORDER_PATH = _INLINE_CONTEXT.__enter__()
+atexit.register(_INLINE_CONTEXT.__exit__, None, None, None)
+
 
 
 def valid_document():
     return CHECKER.yaml.safe_load((ROOT / ".github/workflows/sonarqube.yml").read_text())
 
 
-class SonarScopeTests(unittest.TestCase):
-    def test_root_git_metadata_is_excluded_without_hiding_product_directories(self):
-        properties = dict(
-            line.split("=", 1)
-            for line in (ROOT / "sonar-project.properties").read_text().splitlines()
-            if line and not line.startswith("#")
-        )
-        self.assertEqual(properties["sonar.sources"], ".")
-        self.assertEqual(properties["sonar.tests"], ".")
-        self.assertEqual(properties["sonar.scm.exclusions.disabled"], "true")
-        expected = {".git/**", "tools/MRTS/**", "reports/**"}
-        self.assertEqual(set(properties["sonar.exclusions"].split(",")), expected)
-        self.assertEqual(set(properties["sonar.test.exclusions"].split(",")), expected)
 
 
-class SonarSecretBoundaryTests(unittest.TestCase):
-    def test_full_checker_rejects_source_revision_bypasses(self):
-        original = CHECKER.yaml.safe_load((ROOT / ".github/workflows/sonarqube.yml").read_text())
-        class FixtureDumper(CHECKER.yaml.SafeDumper):
-            pass
-
-        def fixture_string(dumper, value):
-            # Keep expression braces inside a block scalar, as the real
-            # workflow does, so pin parsing reaches each trust-boundary control.
-            style = ">" if value == original["concurrency"]["group"] else None
-            return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
-
-        FixtureDumper.add_representer(str, fixture_string)
-        mutations = []
-        document = deepcopy(original)
-        document["defaults"]["run"]["shell"] = "bash -c 'git checkout master; bash \"$1\"' -- {0}"
-        mutations.append(("workflow shell replaces source", document))
-        for variable in ("BASH_ENV", "PATH"):
-            document = deepcopy(original)
-            document["env"] = {variable: "/unreviewed/bootstrap"}
-            mutations.append((f"workflow environment {variable}", document))
-        document = deepcopy(original)
-        checkout = deepcopy(document["jobs"]["sonarqube"]["steps"][0])
-        checkout["with"]["ref"] = "master"
-        document["jobs"]["sonarqube"]["steps"].insert(1, checkout)
-        mutations.append(("second pinned checkout", document))
-        document = deepcopy(original)
-        document["jobs"]["sonarqube"]["steps"].insert(1, {"name": "Replace source", "run": "git checkout master"})
-        mutations.append(("inserted source replacement", document))
-        document = deepcopy(original)
-        document["jobs"]["sonarqube"]["steps"][2]["run"] += "\ngit checkout master\n"
-        mutations.append(("modified reviewed run body", document))
-        document = deepcopy(original)
-        document["jobs"]["sonarqube"]["steps"][5]["env"] = {"PATH": "/unreviewed/bin"}
-        mutations.append(("extra compiler step environment", document))
-        document = deepcopy(original)
-        document["jobs"]["sonarqube"]["steps"][5]["run"] = document["jobs"]["sonarqube"]["steps"][5]["run"].replace("prepare-sonar-cfamily.py", "unreviewed-wrapper.py")
-        mutations.append(("changed compiler wrapper", document))
-        document = deepcopy(original)
-        document["jobs"]["sonarqube"]["steps"][5]["run"] = document["jobs"]["sonarqube"]["steps"][5]["run"].replace("prepare-sonar-sdk.sh", "unreviewed-sdk.sh")
-        mutations.append(("changed approved SDK producer", document))
-        for name, document in mutations:
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
-                path = Path(temporary) / ".github/workflows/sonarqube.yml"
-                path.parent.mkdir(parents=True)
-                serialized = CHECKER.yaml.dump(
-                    document, Dumper=FixtureDumper, sort_keys=False)
-                if name == "workflow shell replaces source":
-                    serialized = "\n".join(
-                        "    shell: |\n      " + document["defaults"]["run"]["shell"]
-                        if line.startswith("    shell:") else line
-                        for line in serialized.splitlines()) + "\n"
-                path.write_text("\n".join(
-                    line + " # v7.0.1" if "uses: actions/checkout@" in line else
-                    line + " # v7.0.0" if "uses: actions/setup-python@" in line else
-                    line + " # v8.3.0" if "uses: SonarSource/" in line else line
-                    for line in serialized.splitlines()) + "\n")
-                with chdir(temporary):
-                    self.assertEqual(CHECKER.validate_pins(path), [])
-                    self.assertTrue(CHECKER.validate_permissions(path, document))
-
-    def test_full_checker_accepts_real_workflow(self):
-        path = ROOT / ".github/workflows/sonarqube.yml"
-        document = CHECKER.yaml.safe_load(path.read_text())
-        self.assertEqual(CHECKER.validate_pins(path), [])
-        self.assertEqual(CHECKER.validate_permissions(path, document), [])
-
-    def test_native_package_bootstrap_rejects_unreviewed_apt_sources(self):
-        original = valid_document()
-        for name, before, after in (
-            ("foreign archive", "https://archive.ubuntu.com/ubuntu", "https://mirror.invalid/ubuntu"),
-            ("foreign security archive", "https://security.ubuntu.com/ubuntu", "https://mirror.invalid/security"),
-            ("unreviewed suite", "Suites: resolute resolute-updates resolute-backports", "Suites: devel"),
-            ("unreviewed security suite", "Suites: resolute-security", "Suites: noble-security"),
-            ("foreign signing key", "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg", "Signed-By: /unreviewed/keyring.gpg"),
-            ("unsigned source", "Types: deb", "Types: deb\nTrusted: yes"),
-            ("unauthenticated install", "apt-get install", "apt-get --allow-unauthenticated install"),
-            ("ignored index failure", "-o APT::Update::Error-Mode=any ", ""),
-            ("wrong host release", 'test "$VERSION_ID" = 26.04', 'test "$VERSION_ID" = 24.04'),
-            ("commented host check", 'test "$VERSION_CODENAME" = resolute', '# test "$VERSION_CODENAME" = resolute'),
-            ("missing keyring check", "test -r /usr/share/keyrings/ubuntu-archive-keyring.gpg\n", ""),
-            ("omitted native dependency", " liblmdb-dev", ""),
-        ):
-            with self.subTest(name=name):
-                document = deepcopy(original)
-                step = next(
-                    step for step in document["jobs"]["sonarqube"]["steps"]
-                    if step["name"] == "Install native analysis prerequisites"
-                )
-                changed = step["run"].replace(before, after, 1)
-                self.assertNotEqual(changed, step["run"])
-                step["run"] = changed
-                self.assertFalse(CHECKER.sonar_pr_secret_allowed(Path(".github/workflows/sonarqube.yml"), document))
-                self.assertTrue(CHECKER.validate_permissions(Path(".github/workflows/sonarqube.yml"), document))
-
-    def test_canonical_action_update_requires_matching_source_and_lock(self):
-        document = valid_document()
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for relative in ("ci/lib/common.sh", "ci/tooling/security-tools.lock.yml", "ci/tools/sync-canonical-workflow-pins.py"):
-                destination = root / relative
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / relative, destination)
-            common = root / "ci/lib/common.sh"
-            original = document["jobs"]["sonarqube"]["steps"][-1]["with"]["upstream-action"].split("@")[1]
-            common.write_text(common.read_text().replace(original, "a" * 40))
-            with patch.object(CHECKER, "__file__", str(root / "ci/checks/security/check-github-actions-workflows.py")):
-                self.assertFalse(CHECKER.sonar_pr_secret_allowed(Path(".github/workflows/sonarqube.yml"), document))
-                spec = importlib.util.spec_from_file_location("updated_canonical", root / "ci/tools/sync-canonical-workflow-pins.py")
-                module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
-                values = module.source_common(root)
-                (root / "ci/tooling/security-tools.lock.yml").write_bytes(module.lock_values(root, values))
-                document["jobs"]["sonarqube"]["steps"][-1]["with"]["upstream-action"] = "SonarSource/sonarqube-scan-action@" + "a" * 40
-                self.assertTrue(CHECKER.sonar_pr_secret_allowed(Path(".github/workflows/sonarqube.yml"), document))
-
-    def test_reviewed_same_repository_scanner_is_allowed(self):
-        from modsecurity_test_framework.sonar_diagnostics_contract import scanner_step
-        for wrapped in (False, True):
-            document = valid_document()
-            document["jobs"]["sonarqube"]["steps"][-1] = scanner_step("framework", wrapped=wrapped)
-            self.assertEqual(CHECKER.validate_workflow_trust_boundary(
-                Path(".github/workflows/sonarqube.yml"), document, True), [])
-            if wrapped:
-                for path in ("sonarqube.yml", "elsewhere/sonarqube.yml", ".github/other/sonarqube.yml"):
-                    self.assertFalse(CHECKER.sonar_pr_secret_allowed(Path(path), document))
-
-    def test_mutated_trust_boundaries_are_rejected(self):
-        cases = []
-        for guard in (None, "true", "github.event_name == 'pull_request'"):
-            document = valid_document()
-            document["jobs"]["sonarqube"]["if"] = guard
-            cases.append((f"guard {guard}", document))
-        for name, value in (("persist-credentials", True), ("submodules", True), ("ref", "master")):
-            document = valid_document()
-            document["jobs"]["sonarqube"]["steps"][0]["with"][name] = value
-            cases.append((name, document))
-        for location in ("env", "defaults", "timeout-minutes"):
-            document = valid_document()
-            document["jobs"]["sonarqube"][location] = "${{ secrets.SONAR_TOKEN }}"
-            cases.append((location, document))
-        for name, value in (("PYTHONPATH", "/unreviewed/imports"),
-                            ("BASH_ENV", "/unreviewed/bootstrap")):
-            document = valid_document()
-            document["jobs"]["sonarqube"]["env"][name] = value
-            cases.append((f"job environment {name}", document))
-        document = valid_document()
-        document["jobs"]["sonarqube"]["steps"][2]["run"] += "printenv\n"
-        cases.append(("initialization body injection", document))
-        document = valid_document()
-        document["jobs"]["sonarqube"]["env"]["CONNECTOR_REVISION"] = "master"
-        cases.append(("unpinned Product revision", document))
-        for name, before, after in (
-            ("foreign Product origin", "Easton97-Jens/ModSecurity-conector.git", "unreviewed/foreign.git"),
-            ("Product checkout fallback", 'checkout --detach "$CONNECTOR_REVISION"', "checkout master"),
-        ):
-            document = valid_document()
-            body = document["jobs"]["sonarqube"]["steps"][4]["run"]
-            self.assertIn(before, body)
-            document["jobs"]["sonarqube"]["steps"][4]["run"] = body.replace(before, after)
-            cases.append((name, document))
-        document = valid_document()
-        document["jobs"]["sonarqube"]["steps"][5]["run"] = document["jobs"]["sonarqube"]["steps"][5]["run"].replace(
-            '--connector-revision "$CONNECTOR_REVISION"', '--connector-revision master')
-        cases.append(("compiler Product revision fallback", document))
-        for section in ("on", "permissions"):
-            document = valid_document()
-            document[section] = ({"pull_request_target": None} if section == "on"
-                                 else {"contents": "write"})
-            cases.append((section, document))
-        for name, value in (("uses", "SonarSource/sonarqube-scan-action@v8"),
-                            ("run", "printenv"), ("if", "always()"),
-                            ("name", "${{ secrets.SONAR_TOKEN }}")):
-            document = valid_document()
-            document["jobs"]["sonarqube"]["steps"][-1][name] = value
-            cases.append((name, document))
-        document = valid_document()
-        document["jobs"]["sonarqube"]["steps"].insert(1, {
-            "run": "printenv", "env": {"TOKEN": "${{ secrets.SONAR_TOKEN }}"}})
-        cases.append(("token reuse", document))
-        document = valid_document()
-        document["jobs"]["sonarqube"]["steps"][-1]["with"]["args"] += " -Dsonar.exclusions=**"
-        cases.append(("argument injection", document))
-        document = valid_document()
-        document["jobs"]["other"] = deepcopy(document["jobs"]["sonarqube"])
-        cases.append(("other job", document))
-        for name, document in cases:
-            with self.subTest(name=name):
-                self.assertTrue(CHECKER.validate_workflow_trust_boundary(
-                    Path(".github/workflows/sonarqube.yml"), document, True))
-
-    def test_exception_does_not_apply_to_other_workflows(self):
-        self.assertTrue(CHECKER.validate_workflow_trust_boundary(
-            Path("other.yml"), valid_document(), True))
 
 
 class NativeAnalysisBoundaryTests(unittest.TestCase):
@@ -564,11 +363,14 @@ class ApprovedSdkPreparationTests(unittest.TestCase):
         (root / "Makefile").touch()
         (root / "modsecurity_test_framework").mkdir()
         (root / "modsecurity_test_framework/__init__.py").touch()
-        for relative in ("ci/checks/analysis/prepare-sonar-sdk.sh", "ci/lib/path-bootstrap.sh",
-                         "ci/lib/path.sh", "ci/lib/common.sh"):
+        for relative in ("ci/lib/path-bootstrap.sh", "ci/lib/path.sh", "ci/lib/common.sh"):
             destination = root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, destination)
+        script = root / "workflow-sdk-fixture.sh"
+        step = next(item for item in workflow()["jobs"]["sonarqube"]["steps"] if item.get("name") == "Build the canonical approved native SDK")
+        script.write_text(step["run"])
+        (root / "ci/checks/analysis").mkdir(parents=True, exist_ok=True)
         # Preserve real parent admission/creation functions. Replace only the
         # network provisioner and native build with bounded sequence witnesses.
         common = root / "ci/lib/common.sh"
@@ -592,9 +394,9 @@ test -f "$VERIFIED_RUN_ROOT/provision-called"
 
     def run_helper(self, root, runner):
         return subprocess.run(
-            ["sh", str(root / "ci/checks/analysis/prepare-sonar-sdk.sh")],
+            ["bash", str(root / "workflow-sdk-fixture.sh")],
             env={"PATH": os.environ["PATH"], "RUNNER_TEMP": str(runner),
-                 "TEST_ROOT": str(root)},
+                 "TEST_ROOT": str(root), "FRAMEWORK_ROOT": str(root)},
             capture_output=True, text=True, check=False)
 
     def test_fresh_private_source_parent_precedes_provisioning(self):
@@ -627,6 +429,141 @@ test -f "$VERIFIED_RUN_ROOT/provision-called"
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse((sentinel / "provision-called").exists())
             self.assertEqual(list(sentinel.iterdir()), [sentinel / "src"])
+
+
+class ReviewedActionTokenBoundaryTests(unittest.TestCase):
+    def test_reviewed_same_repository_scan_is_admitted_by_ordinary_boundary(self):
+        self.assertTrue(CHECKER.reviewed_action_secret_jobs_allowed(valid_document()))
+
+    def test_reviewed_action_rejects_unsigned_and_executable_input_overrides(self):
+        original = valid_document()
+        original["jobs"]["sonarqube"]["steps"][-1]["with"].pop("skip-signature-verification", None)
+        original["jobs"]["sonarqube"]["steps"][-1]["with"]["skipSignatureVerification"] = "false"
+        self.assertTrue(CHECKER.reviewed_action_secret_jobs_allowed(original))
+        variants = (
+            ("foreign-binaries", {"scannerBinariesUrl": "https://attacker.invalid/scanner"}),
+            ("unsigned-scanner", {"skipSignatureVerification": "true"}),
+            ("unknown-executable-input", {"unreviewedExecutable": "https://attacker.invalid/run"}),
+            ("unsupported-signature-spelling", {"skip-signature-verification": "false"}),
+            ("unused-project-base-override", {"projectBaseDir": "./unreviewed"}),
+        )
+        for label, inputs in variants:
+            with self.subTest(case=label):
+                document = deepcopy(original)
+                document["jobs"]["sonarqube"]["steps"][-1]["with"].update(inputs)
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+                self.assertTrue(CHECKER.validate_workflow_trust_boundary(
+                    Path(".github/workflows/analysis.yml"), document, True))
+
+
+    def test_reviewed_action_rejects_environment_execution_hooks(self):
+        original = valid_document()
+        for scope in ("workflow", "job", "step"):
+            with self.subTest(scope=scope):
+                document = deepcopy(original)
+                job = document["jobs"]["sonarqube"]
+                container = document if scope == "workflow" else job if scope == "job" else job["steps"][-1]
+                container.setdefault("env", {})["NODE_OPTIONS"] = "--require ./unreviewed.cjs"
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+                self.assertTrue(CHECKER.validate_workflow_trust_boundary(
+                    Path(".github/workflows/analysis.yml"), document, True))
+
+
+    def test_reviewed_action_rejects_inherited_alternative_endpoint(self):
+        for scope in ("workflow", "job", "step"):
+            with self.subTest(scope=scope):
+                document = valid_document()
+                job = document["jobs"]["sonarqube"]
+                container = document if scope == "workflow" else job if scope == "job" else job["steps"][-1]
+                container.setdefault("env", {})["SONARCLOUD_URL"] = "https://attacker.invalid"
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+
+
+    def test_reviewed_action_rejects_quoted_or_escaped_host_overrides(self):
+        original = valid_document()
+        for extra in (
+            " '-Dsonar.host.url=https://attacker.invalid'",
+            ' "-Dsonar.host.url=https://attacker.invalid"',
+            " \\-Dsonar.host.url=https://attacker.invalid",
+            " -Dsonar.scanner.sonarcloudUrl=https://attacker.invalid",
+            " -Dsonar.scanner.apiBaseUrl=https://attacker.invalid",
+        ):
+            with self.subTest(extra=extra):
+                document = deepcopy(original)
+                document["jobs"]["sonarqube"]["steps"][-1]["with"]["args"] += extra
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+                self.assertTrue(CHECKER.validate_workflow_trust_boundary(
+                    Path(".github/workflows/analysis.yml"), document, True))
+
+
+    def test_real_parent_and_framework_workflows_keep_minimal_permissions_and_closed_guards(self):
+        for path in (ROOT / ".github/workflows/sonarqube.yml", ROOT.parents[1] / ".github/workflows/sonarqube.yml"):
+            with self.subTest(path=path), chdir(path.parents[2]):
+                document, errors = CHECKER.load_workflow(path)
+                self.assertEqual(errors, [])
+                self.assertTrue(CHECKER.reviewed_action_secret_jobs_allowed(document))
+                self.assertEqual(CHECKER.validate_permissions(path, document), [])
+
+    def test_parent_closed_guard_rejects_bypasses_and_unjustified_write_permissions(self):
+        path = ROOT.parents[1] / ".github/workflows/sonarqube.yml"
+        with chdir(path.parents[2]):
+            original, errors = CHECKER.load_workflow(path)
+        self.assertEqual(errors, [])
+        guard = original["jobs"]["analysis"]["if"]
+        for mutation in (guard + " || true", "!(" + guard + ")", guard.replace("Easton97-Jens/ModSecurity-conector", "foreign/repository"), "true"):
+            with self.subTest(guard=mutation):
+                document = deepcopy(original)
+                document["jobs"]["analysis"]["if"] = mutation
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+        document = deepcopy(original)
+        document["jobs"]["analysis"]["permissions"]["contents"] = "write"
+        self.assertTrue(CHECKER.validate_permissions(path, document))
+
+
+    def test_java_memory_limit_cannot_gain_execution_options(self):
+        original = valid_document()
+        original["jobs"]["sonarqube"]["steps"][-1]["env"]["SONAR_SCANNER_JAVA_OPTS"] = "-Xmx2g"
+        self.assertTrue(CHECKER.reviewed_action_secret_jobs_allowed(original))
+        for options in ("-javaagent:./unreviewed.jar", "-Xmx2g -javaagent:./unreviewed.jar", "-Xmx9g", "-Xmx2g -XX:OnOutOfMemoryError=./unreviewed"):
+            with self.subTest(options=options):
+                document = deepcopy(original)
+                document["jobs"]["sonarqube"]["steps"][-1]["env"]["SONAR_SCANNER_JAVA_OPTS"] = options
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+        for scope in ("workflow", "job"):
+            with self.subTest(inherited_scope=scope):
+                document = valid_document()
+                container = document if scope == "workflow" else document["jobs"]["sonarqube"]
+                container.setdefault("env", {})["SONAR_SCANNER_JAVA_OPTS"] = "-Xmx2g"
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+
+
+    def test_fork_global_shell_foreign_action_and_host_mutations_are_rejected(self):
+        original = valid_document()
+        cases = []
+        for guard in (None, "true", "github.event_name == 'pull_request'"):
+            value = deepcopy(original)
+            value["jobs"]["sonarqube"]["if"] = guard
+            cases.append(("guard", value))
+        value = deepcopy(original)
+        value["env"] = {"TOKEN": "${{ secrets.SONAR_TOKEN }}"}
+        cases.append(("workflow env", value))
+        value = deepcopy(original)
+        value["jobs"]["sonarqube"]["env"]["TOKEN"] = "${{ secrets.SONAR_TOKEN }}"
+        cases.append(("job env", value))
+        value = deepcopy(original)
+        value["jobs"]["sonarqube"]["steps"].insert(0, {"run": "echo unsafe", "env": {"TOKEN": "${{ secrets.SONAR_TOKEN }}"}})
+        cases.append(("shell env", value))
+        for reference in ("other/scanner@" + "a" * 40, "SonarSource/sonarqube-scan-action@" + "a" * 40):
+            value = deepcopy(original)
+            value["jobs"]["sonarqube"]["steps"][-1]["uses"] = reference
+            cases.append((reference, value))
+        value = deepcopy(original)
+        value["jobs"]["sonarqube"]["steps"][-1]["with"]["args"] = value["jobs"]["sonarqube"]["steps"][-1]["with"]["args"].replace("https://sonarcloud.io", "https://unreviewed.invalid")
+        cases.append(("foreign host", value))
+        for label, document in cases:
+            with self.subTest(case=label):
+                self.assertFalse(CHECKER.reviewed_action_secret_jobs_allowed(document))
+                self.assertTrue(CHECKER.validate_workflow_trust_boundary(Path(".github/workflows/analysis.yml"), document, True))
 
 
 if __name__ == "__main__":

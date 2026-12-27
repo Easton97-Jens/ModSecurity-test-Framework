@@ -18,8 +18,8 @@ from modsecurity_connector_tests.framework_sha_fixture import set_framework_sha_
 from modsecurity_connector_tests.test_update_framework_versions import CURRENT_CANDIDATE_COMMON
 
 SYNC = load_source(source_path("ci/tools/sync-framework-component-versions.py"))
-FROZEN_SONAR = "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
-LEGACY_SONAR_REPORT = r"""            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then
+FROZEN_INDEPENDENT_ACTION = "9ae8ecc4f686e9cc70413e5494bc098a24eb18d7"
+LEGACY_ANALYSIS_REPORT = r"""            if test -f "$RUNNER_TEMP/sonar-work/report-task.txt"; then
               sed -n '/^\(ceTaskId\|dashboardUrl\|projectKey\)=/p' "$RUNNER_TEMP/sonar-work/report-task.txt"
             else
               echo 'No server report published / Kein Serverreport veröffentlicht'
@@ -111,10 +111,10 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
                 self.assertEqual(pins, [self.new] * expected.get(spec.relative_path, 0))
                 self.assertEqual(SYNC._render_framework_workflow(spec, proposed, self.new, self.old), original)
 
-    def test_private_sonar_role_remains_frozen_and_rejects_contract_mutations(self):
+    def test_independent_analysis_roles_have_no_projection_write_authority(self):
         for role in ("sonarqube.yml", "sonar-native-security.yml", "test-apache.yml"):
             with self.subTest(role=role):
-                self.assert_retired_target_has_no_write_authority(role, "proof: " + FROZEN_SONAR + "\n")
+                self.assert_retired_target_has_no_write_authority(role, "proof: " + FROZEN_INDEPENDENT_ACTION + "\n")
 
     def test_early_gate_missing_stale_extra_or_malformed_pin_fails_without_writes(self):
         for spec in SYNC.FRAMEWORK_SHA_PROJECTION_TARGETS:
@@ -265,23 +265,23 @@ class FrameworkWorkflowPinProjectionTests(unittest.TestCase):
         target.write_text(content)
         self.git("add", ".")
 
-    def test_trusted_base_sonar_migration_and_frozen_role_reconstruct_exact_bytes(self):
+    def test_independent_action_payloads_have_no_projection_write_authority(self):
         # The migration retires both prior caller roles instead of granting the
         # Rust synchronizer authority over either historical representation.
-        for role, payload in (("private", "sonar-private@" + FROZEN_SONAR),
-                              ("direct", "SonarSource/sonarqube-scan-action@" + FROZEN_SONAR)):
+        for role, payload in (("private", "sonar-private@" + FROZEN_INDEPENDENT_ACTION),
+                              ("direct", "SonarSource/sonarqube-scan-action@" + FROZEN_INDEPENDENT_ACTION)):
             with self.subTest(role=role):
                 self.assert_retired_target_has_no_write_authority("sonarqube.yml", "uses: " + payload + "\n")
 
-    def test_unreviewed_legacy_sonar_trusted_bases_fail_closed(self):
+    def test_unreviewed_independent_action_bases_fail_closed(self):
         for mutation in ("upstream", "input", "wrapper", "missing-report", "partial-report",
                          "altered-summary", "displaced-report", "duplicate-report"):
             with self.subTest(mutation=mutation):
                 self.assert_retired_target_has_no_write_authority(
                     "sonarqube.yml", "# rejected retired caller payload: " + mutation + "\n")
 
-    def test_previous_private_sonar_base_upgrades_atomically_and_rejects_mutations(self):
-        for revision in (FROZEN_SONAR, "4d1dc0c91ee400dcf8a6dddf2f705ac36542e304"):
+    def test_prior_independent_action_references_have_no_projection_write_authority(self):
+        for revision in (FROZEN_INDEPENDENT_ACTION, "4d1dc0c91ee400dcf8a6dddf2f705ac36542e304"):
             with self.subTest(revision=revision):
                 self.assert_retired_target_has_no_write_authority(
                     "sonarqube.yml", "uses: SonarSource/sonarqube-scan-action@" + revision + "\n")

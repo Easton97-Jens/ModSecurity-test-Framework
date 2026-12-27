@@ -1321,3 +1321,98 @@ Das offizielle Archiv erfasst die zwei neuen Regressionsnamen. Diese reine
 CI-Korrektur macht das qualifizierte73d-Quellpaar nicht zum Laufzeitbeleg für
 einen späteren Veröffentlichungshead; dessen CI wird getrennt geprüft.
 Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.
+
+### Sonar-Vorbereitung im Workflow und erhaltene generische Verträge
+
+Der aktuelle Nutzerauftrag erlaubt `sonar-project.properties`, hebt repository-
+eigene Sonar-Secrets-Voraussetzungen auf und behält Sonar-spezifische ausführbare
+Integration im Workflow-YAML. Der bestehende Sonar-Workflow enthält jetzt die
+freigegebene SDK-Vorbereitung, konfigurierte NGINX-Header und den echten nativen
+Compiler-Recorder inline. Zur Laufzeit erzeugte Skripte und Analyseausgaben
+bleiben privat und extern. Der Recorder erhält ein physisches `__file__` und
+den Selbstaufruf `--record-compile`, verlangt vollständige Erfassung der
+versionierten nativen Einheiten und prüft Workflow-/Recorder-, Quell- und
+konfigurierte Host-Snapshots erneut. Bestehende generische native Rezept- und
+Provisionierungsmodule bleiben gemeinsame Quellen. Diese Arbeit führt keine
+Framework-Smoke-Programme oder nativen WAF-Transaktionen aus.
+
+Die offizielle Scanner-Action `v8.5.1` bei
+`70bad232163b09d998ea0707ee80c0ec80798c16` nutzt Scanner `8.5.0.16571` mit
+Signaturprüfung, festem Framework-Projekt/Organisation/Cloud-Host und 600 Sekunden
+Wartezeit auf das abschließende Quality Gate. Der Token steht nur diesem
+unveränderlichen Scan-Schritt bereit; PR-Grenze für dasselbe Repository,
+`contents: read` und deaktivierte persistierte Checkout-Credentials bleiben.
+Die private Node-Action und ihr Payload-Diagnosevertrag werden bewusst entfernt.
+Der Ersatz ändert das eigene Vertrauensmodell dieses Wrappers; gewöhnlicher
+Umgang mit Zugangsdaten und das Quality Gate bleiben verpflichtend. Die Python-
+Analysebaseline wird `3.15`. Der vorhandene Framework-Coverage-Ausschluss
+`sonar.coverage.exclusions=**` bleibt unverändert und beschreibt nicht die
+unabhängigen Parent-Rust-Properties.
+
+Neunzehn eigenständige operative Sonar-/Konfigurations-/Diagnosedateien werden
+entfernt, darunter die drei Vorbereitungseinstiege, Coverage-Runner/-Konfiguration
+und der native Analysehelferbaum. Nützliche generische Runner-, Pfad-, Herkunfts-,
+Null-Guard- und Report-Regressionen laufen unter neutralen Namen weiter. Die
+gemeinsame Funktion für vertrauenswürdige Verzeichnisse wechselt für ihren
+bestehenden Runtime-Aufrufer außerhalb von Sonar nach
+`modsecurity_test_framework/source_path_policy.py`. Veraltete reine Sonar-
+Ausführungsabdeckung wird bewusst aufgehoben und durch keinen künstlichen PASS-
+Nachweis ersetzt. Der Messleitfaden entfernt den nicht mehr verfügbaren Coverage-
+Befehl und seine alte Parent-Hashlock-Voraussetzung; er erhält Messabnahmekriterien
+und den unvollständigen SBOM-Exporter mit Standardbibliothek, dessen Anweisungen
+bytegleich bleiben. Historische Mess-/Analysebelege behalten ihren Quellbezug.
+
+Der lokale semantische Reindex ändert den Legacy-Default von 77 Ausführungen/100
+Fällen auf 75/98 innerhalb der unveränderten 80/100-Grenze. Nur diese beiden
+Standard-Ausführungs-IDs werden aufgehoben:
+
+- `offline.sonar-merged-contract.sonar-standard-matrix-keeps-full-parent-scope`
+- `inventory.specialist-coverage-explicit-opt-in`
+
+Die On-demand-Auswahl wechselt von 1156 Ausführungen/2651 Fällen auf 1060/2457,
+indem 96 veraltete Sonar-Pipeline-Ausführungen mit 194 Fällen ausdrücklich
+aufgehoben werden. Das erfasst entfernte Abdeckung, keinen gleichwertigen PASS
+und keine Ausführung dieser Fälle. Einundzwanzig bestehende Selektoren zeigen
+auf neutrale generische Namen; alle acht `native-unit.null-guards.*`-IDs und ihre
+Fallmetadaten bleiben erhalten. Die Source Map entfernt 19 tote reine Sonar-
+Aliase und benennt sechs generische Testaliase um; gelöschte Helfer werden
+nicht auf Ersatzhelfer aliasiert. Der Legacy-Framework-Bindungspool wechselt
+540→523. Sein ungenutzter Parent-Sonar-Properties-Snapshot wird getrennt
+aufgehoben; die Rust-Quellmitgliedschaft bleibt 98 Framework/287 Parent mit
+derselben Auswahl aus sechs Core-Definitionen plus Overflow. Historische
+Inventare und Belege behalten ihren ursprünglichen Quellbezug.
+
+Dies sind lokale semantische Quelländerungen. Offizielle Hash-Aktualisierung,
+Archiv-/Check-Modi, abschließende Dokumentationsintegration sowie aktuelle
+Framework-Veröffentlichung und CI des exakten Heads stehen an diesem
+Zwischenstand noch aus. Aus diesem Reindex folgen weder Hostausführung noch
+SDK-/nativer Build oder Cloud-Ergebnis.
+
+Der gültige RED-Zwischenstand `563be523204caa2cbf60ff46be85d5f3f94bd3d7` hat
+16 Fehler für die alte Integration. Die Regressionen für Workflow-Code bestehen
+jetzt 19 Tests auf tatsächlichem Python 3.15.3 mit expliziten Framework- und
+`connector_suite`-Importwurzeln. Ein früherer Aufruf ohne die zweite Importwurzel
+bleibt ein Setupfehler; der korrigierte Aufruf benötigt keine Produktänderung.
+Ruff 0.17.4-Lint/-Format, extrahierte Python-Syntax, alle Inline-Sonar-Shell-Blöcke,
+Actionlint 1.7.12 mit ShellCheck 0.11.0 und kanonisches Offline-Zizmor 1.33.1 bestehen
+für die zugewiesene Inline-Implementierung. Vorhandene Unterdrückungen bleiben
+unverändert. Der Funktions-AST-Vergleich erhält 24/29 CFamily- und 11/15 NGINX-
+Funktionen; andere Funktionen tragen die expliziten Anpassungen an Workflow-
+Produzent, Wurzeln und Imports. Dies sind Unit-/Quell-/Lint-Ergebnisse;
+gemeinsame Suite-, Quellmapping-/Inventar-/Archiv- und abschließende
+Dokumentations-Integrationsprüfungen werden getrennt erfasst.
+
+Der Kandidaten-Rust-Quellvertrag entfernt eine veraltete Diagnosebindung:
+Framework-Mitgliedschaft 99→98; die externe Parent-Mitgliedschaft 284→287 ergänzt
+dessen zwei sinnvolle Workflows und Properties. Die Auswahl bleibt bei sechs
+Core-Definitionen plus einem expliziten Overflow-Spezialisten. Diese
+Quellvertragsänderungen werten das historische Common-Runtimepaar
+Parent 341b150f/Framework 73d17cfd nicht auf: Nur dieser Entwicklungsverbund hat
+sechs Fälle/36 Stufen, null native WAF-Events/-Transaktionen und
+`standard_combination=false`. Volle Abnahme bleibt 0/10. Dem geerbten Parent-
+Framework-Pin 42f34b33 fehlt weiterhin die nötige Rust-API; er blockiert den neuen
+Standard-Quell-/Katalogworkflow bis zur getrennten Submodul-Integration bewusst.
+Framework-Auslieferung ändert weder Parent-Gitlink noch Revisions-Pins; MRTS
+bleibt read-only. Diese lokalen Prüfungen belegen weder gehostete native
+Vorbereitung noch Cloud-Scan oder Quality Gate des aktuellen Heads. Die
+geparkten Rust-Infrastruktur-RED-Tests bleiben ein getrenntes offenes Teilziel.

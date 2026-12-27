@@ -1,7 +1,7 @@
 """Focused static contracts for the repository's CI-security workflows."""
 
 from __future__ import annotations
-from modsecurity_test_framework.connector_context import connector_root, test_root, source_path
+from modsecurity_test_framework.connector_context import connector_root, test_root, source_path, load_source
 
 import ast
 import json
@@ -14,7 +14,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import yaml
-from modsecurity_test_framework.sonar_diagnostics_contract import PARENT_REFERENCES as SONAR_PARENT_REFERENCES, scanner_allowed
 from modsecurity_test_framework.workflow_sources import (
     WorkflowSourceError, expand_workflow_source, read_connector_workflow,
 )
@@ -65,7 +64,6 @@ LOCKED_ACTION_USE = re.compile(
     r"(?P<sha>[a-f0-9]{40})(?:\s+#\s*v[^\n]+)?"
 )
 SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
-SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
 SUBMODULE_PUBLISHER_APP_TOKEN_ACTION = "actions/create-github-app-token"
 SUBMODULE_PUBLISHER_APP_TOKEN_INPUTS = {
     "client-id": "${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}",
@@ -1582,104 +1580,8 @@ def locked_action_reference_with_version(name: str) -> str:
     return f"{locked_action_pin(name)} # {record['version']}"
 
 
-def sonar_pr_secret_errors(text: str) -> list[str]:
-    """Admit only the fixed same-repository scanner's step-local secret."""
-    try:
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        jobs = workflow["jobs"]
-        job = jobs["analysis"]
-        steps = job["steps"]
-        scanner_steps = [step for step in steps if "SONAR_TOKEN" in step.get("env", {})]
-        scanner = scanner_steps[0]
-        strategy = job["strategy"]
-    except (KeyError, IndexError, TypeError, yaml.YAMLError):
-        return ["missing fixed Sonar scanner structure"]
-    expected_guard = (
-        "github.repository == 'Easton97-Jens/ModSecurity-conector' && "
-        "(github.event_name == 'push' || "
-        "github.event.pull_request.head.repo.full_name == github.repository)"
-    )
-    expected_variants = [
-        {"cpp": "17", "project": "Easton97-Jens_ModSecurity-conector", "advisory": "false"},
-        {"cpp": "20", "project": "Easton97-Jens_ModSecurity-conector_cpp20_advisory", "advisory": "true"},
-        {"cpp": "23", "project": "Easton97-Jens_ModSecurity-conector_cpp23_advisory", "advisory": "true"},
-    ]
-    checks = {
-        "only the fixed analysis job is permitted": set(jobs) == {"analysis"},
-        "same-repository guard must match exactly": " ".join(job.get("if", "").split()) == expected_guard,
-        "workflow permissions must default deny": workflow.get("permissions") == {},
-        "scanner job must be read only": job.get("permissions") == {"contents": "read"},
-        "standard/project/gating matrix must match exactly": strategy.get("matrix", {}).get("include") == expected_variants,
-        "branch and PR identity must come from the actual GitHub event": (
-            re.search(r"-Dsonar\.(?:branch|pullrequest)\.", scanner.get("with", {}).get("args", "")) is None
-        ),
-        "only higher standards may be advisory": job.get("continue-on-error") == "${{ matrix.advisory }}",
-        "all standard analyses must finish independently": strategy.get("fail-fast") == "false",
-        "only push/master and ordinary pull requests are permitted": workflow.get("on") == {
-            "push": {"branches": ["master"]}, "pull_request": "",
-        },
-        "secret must be on one immutable scanner action": (
-            len(scanner_steps) == 1
-            and scanner_allowed(scanner, "parent", locked_action_pin("SonarSource/sonarqube-scan-action"))
-            and "run" not in scanner
-        ),
-        "scanner secret mapping must be exact": scanner.get("env") == {
-            "SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}",
-        },
-        "no other secret expression is permitted": (
-            text.count("${{ secrets.SONAR_TOKEN }}") == 1
-            and re.search(r"\bsecrets\b", text.replace("${{ secrets.SONAR_TOKEN }}", "", 1), re.IGNORECASE) is None
-        ),
-        "workflow and job environments must not receive the token": all(
-            "SONAR_TOKEN" not in item.get("env", {}) for item in (workflow, job)
-        ),
-    }
-    return [message for message, valid in checks.items() if not valid]
 
 
-def sonar_native_pr_secret_errors(text: str) -> list[str]:
-    """Admit only the complete reviewed twelve-project native scanner workflow.
-
-    The structural digest closes every source-changing step, script, argument,
-    default, environment and matrix field. Only exact canonical Action identity
-    and release updates are normalized; arbitrary pinned actions are rejected.
-    """
-    try:
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        sdk, native = workflow["jobs"]["sdk"], workflow["jobs"]["native"]
-        scanner = next(step for step in native["steps"] if step.get("id") == "scan")
-        allowed_actions = {"actions/checkout", "actions/setup-python", "actions/setup-go",
-                           "actions/upload-artifact", "actions/download-artifact",
-                           "SonarSource/sonarqube-scan-action"}
-        for match in LOCKED_ACTION_USE.finditer(text):
-            action = match.group("prefix").split("uses:", 1)[1].strip().removesuffix("@")
-            if (action not in allowed_actions
-                    or match.group(0) != "uses: " + locked_action_reference_with_version(action)):
-                return ["native workflow Action differs from its exact canonical source/lock identity"]
-        guard = ("github.repository == 'Easton97-Jens/ModSecurity-conector' && "
-                 "(github.event_name == 'push' || "
-                 "github.event.pull_request.head.repo.full_name == github.repository)")
-        if any(" ".join(job.get("if", "").split()) != guard for job in (sdk, native)):
-            return ["native workflow must restrict both jobs to the exact same-repository guard"]
-        if (scanner["env"] != {"SONAR_TOKEN": "${{ secrets.SONAR_TOKEN }}", "SONAR_SCANNER_JAVA_OPTS": "-Xmx2g",
-                               "SONAR_USER_HOME": "${{ runner.temp }}/native-sonar-cache"}
-                or text.count("${{ secrets.SONAR_TOKEN }}") != 1
-                or re.search(r"\bsecrets\b", text.replace("${{ secrets.SONAR_TOKEN }}", ""), re.IGNORECASE)):
-            return ["native workflow credentials must exist only on the exact pinned scanner step"]
-        for job in (sdk, native):
-            authentication = next(step for step in job["steps"] if step.get("name") ==
-                                  "Authenticate pinned Framework before interpreter verification")
-            context = next(step for step in job["steps"] if step.get("name") ==
-                           "Bind source revisions and private external test output")
-            expected_framework = PROJECT_VERSION_PINS["framework_sha"]
-            if (f"expected_framework={expected_framework}\n" not in authentication.get("run", "")
-                    or context.get("env") != {"EXPECTED_FRAMEWORK_REVISION": expected_framework}):
-                return ["native Framework bootstrap and context must retain the exact independent lock pin"]
-        if sha256(normalize_locked_action_pins(text).encode()).hexdigest() != SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256:
-            return ["native workflow differs from its closed reviewed source/steps/env/matrix/SCM contract"]
-    except (KeyError, StopIteration, TypeError, AssertionError, yaml.YAMLError):
-        return ["native workflow is missing its closed reviewed structure"]
-    return []
 
 
 class CiSecurityWorkflowTest(unittest.TestCase):
@@ -1705,10 +1607,6 @@ class CiSecurityWorkflowTest(unittest.TestCase):
                 reference = line.split("uses:", 1)[1].strip()
                 framework_owner = "Easton97-Jens/ModSecurity-test-Framework/"
                 if reference.startswith(framework_owner):
-                    if reference in SONAR_PARENT_REFERENCES:
-                        self.assertEqual(path.name, "sonarqube.yml")
-                        self.assertEqual(sonar_pr_secret_errors(path.read_text(encoding="utf-8")), [])
-                        continue
                     self.assertRegex(
                         reference,
                         re.escape(framework_owner)
@@ -2933,10 +2831,9 @@ jobs:
             self.assertNotIn("workflow_run:", text, path.name)
             if not re.search(r"(?m)^\s*pull_request:", text):
                 continue
-            if path.name == "sonarqube.yml":
-                self.assertEqual(sonar_pr_secret_errors(text), [], path.name)
-            elif path.name == "sonar-native-security.yml":
-                self.assertEqual(sonar_native_pr_secret_errors(self.workflow(path.name)), [], path.name)
+            if re.search(r"\bsecrets\s*[\[.]", text, re.IGNORECASE):
+                checker = load_source(test_root() / "ci/checks/security/check-github-actions-workflows.py")
+                self.assertTrue(checker.reviewed_action_secret_jobs_allowed(yaml.safe_load(text)), path.name)
             else:
                 self.assertNotIn("secrets.", text, path.name)
             for job_name, job in job_blocks(text).items():
@@ -2952,168 +2849,17 @@ jobs:
                 if path.name == "ci-security-scorecard.yml":
                     self.assertIn("github.event_name != 'pull_request'", job)
 
-    def test_sonar_secret_contract_rejects_fork_guard_bypass(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace(
-            "github.repository == 'Easton97-Jens/ModSecurity-conector' &&",
-            "true || github.repository == 'Easton97-Jens/ModSecurity-conector' &&",
-            1,
-        )
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_native_sonar_workflow_meets_closed_contract(self) -> None:
-        self.assertEqual(sonar_native_pr_secret_errors(self.workflow("sonar-native-security.yml")), [])
 
-    def test_native_sonar_workflow_rejects_contract_mutations(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        mutations = [
-            ("fork guard", "github.repository == 'Easton97-Jens/ModSecurity-conector' &&", "true || github.repository == 'Easton97-Jens/ModSecurity-conector' &&"),
-            ("second checkout", "      - name: Set up canonical Python", "      - uses: " + locked_action_reference_with_version("actions/checkout") + "\n        with:\n          ref: master\n          persist-credentials: false\n      - name: Set up canonical Python"),
-            ("inserted git checkout", "          set -euo pipefail", "          set -euo pipefail\n          git checkout master"),
-            ("different preparation wrapper", "prepare-sonar-native-ci.py analyze", "unreviewed-native-wrapper.py analyze"),
-            ("global token", "permissions: {}", "env:\n  SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}'\npermissions: {}"),
-            ("global source environment", "env:\n  NATIVE_CI_ROOT:", "env:\n  BASH_ENV: /unreviewed.sh\n  NATIVE_CI_ROOT:"),
-            ("different storage root", "  TEST_STORAGE_ROOT: /var/tmp/codex/ModSecurity-conector\n", "  TEST_STORAGE_ROOT: /var/tmp\n"),
-            ("write permission", "      contents: read", "      contents: write"),
-            ("wrong source revision", "ref: ${{ github.event.pull_request.head.sha || github.sha }}", "ref: master"),
-            ("persisted credentials", "persist-credentials: false", "persist-credentials: true"),
-            ("unexpected recursive submodules", "submodules: true", "submodules: recursive"),
-            ("different project", "project: Easton97-Jens_ModSecurity-conector_native_haproxy_htx", "project: Easton97-Jens_ModSecurity-conector"),
-            ("different target", "target: haproxy-htx", "target: apache-native-module"),
-            ("different concurrency", "max-parallel: 2", "max-parallel: 11"),
-            ("masked native failure", "    needs: sdk", "    continue-on-error: true\n    needs: sdk"),
-            ("scanner argument injection", "-Dsonar.projectKey=${{ matrix.project }}", "-Dsonar.projectKey=${{ matrix.project }} -Dsonar.cfamily.taintAnalysis=false"),
-            ("wrong SCM identity", "-Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}", "-Dsonar.scm.revision=master"),
-            ("token in shell", "          umask 077", "          umask 077\n          echo '${{ secrets.SONAR_TOKEN }}'"),
-            ("different scanner Action", "uses: SonarSource/sonarqube-scan-action@", "uses: other/scanner@"),
-            ("source-controlled shell default", "    shell: bash", "    shell: python"),
-            ("privileged event", "  pull_request:", "  pull_request_target:"),
-            ("wrong Framework authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "expected_framework=" + "0" * 40),
-            ("missing Framework authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", ": # missing pin"),
-            ("literal normalized authentication pin", f"expected_framework={WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "expected_framework=<locked-framework>"),
-            ("wrong Framework context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "EXPECTED_FRAMEWORK_REVISION: " + "0" * 40),
-            ("missing Framework context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "UNREVIEWED_REVISION: " + WITH_CRS_NO_MRTS_FRAMEWORK_SHA),
-            ("literal normalized context pin", f"EXPECTED_FRAMEWORK_REVISION: {WITH_CRS_NO_MRTS_FRAMEWORK_SHA}", "EXPECTED_FRAMEWORK_REVISION: <locked-framework>"),
-        ]
-        for name, original, replacement in mutations:
-            case_id = "offline.sonar-native-ci.workflow-negative." + name.lower().replace(" ", "-")
-            with self.subTest(name=name, inventory_case_id=case_id):
-                self.assertIn(original, text)
-                self.assertNotEqual(sonar_native_pr_secret_errors(text.replace(original, replacement, 1)), [])
 
-    def test_native_sonar_action_updates_require_matching_canonical_lock(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        original = locked_action_reference_with_version("SonarSource/sonarqube-scan-action")
-        replacement = "SonarSource/sonarqube-scan-action@" + "a" * 40 + " # v99.0.0"
-        self.assertNotEqual(sonar_native_pr_secret_errors(text.replace(original, replacement)), [])
-        with tempfile.TemporaryDirectory() as temporary:
-            lock = Path(temporary) / "security-tools.lock.yml"
-            value = yaml.safe_load(LOCK_PATH.read_text())
-            value["pinned_actions"]["SonarSource/sonarqube-scan-action"].update({"commit_sha": "a" * 40, "version": "v99.0.0"})
-            lock.write_text(yaml.safe_dump(value))
-            from unittest.mock import patch
-            with patch.dict(globals(), LOCK_PATH=lock):
-                self.assertEqual(sonar_native_pr_secret_errors(text.replace(original, replacement)), [])
-                self.assertNotEqual(sonar_native_pr_secret_errors(text), [])
 
-    def test_native_sonar_retry_reuses_successful_sdk_identity(self) -> None:
-        text = self.workflow("sonar-native-security.yml")
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        sdk, native = workflow["jobs"]["sdk"], workflow["jobs"]["native"]
-        self.assertEqual(sdk["outputs"], {
-            "artifact_id": "${{ steps.upload-sdk.outputs.artifact-id }}",
-            "producer_root": "${{ steps.prepare-sdk.outputs.producer_root }}",
-        })
-        prepare = next(step for step in sdk["steps"] if step.get("id") == "prepare-sdk")
-        self.assertIn('printf \'producer_root=%s\\n\' "$NATIVE_CI_ROOT" >> "$GITHUB_OUTPUT"', prepare["run"])
-        root_template = workflow["env"]["NATIVE_CI_ROOT"].replace("${{ github.run_id }}", "123")
-        successful_sdk = {"producer_root": root_template.replace("${{ github.run_attempt }}", "1"),
-                          "artifact_id": "456"}
-        retry_global_root = root_template.replace("${{ github.run_attempt }}", "2")
-        download = next(step for step in native["steps"] if str(step.get("uses", "")).startswith("actions/download-artifact@"))
-        references = {"root": native["env"]["NATIVE_CI_ROOT"], "artifact": download["with"]["artifact-ids"]}
-        resolved = {name: successful_sdk[expression.removeprefix("${{ needs.sdk.outputs.").removesuffix(" }}")]
-                    for name, expression in references.items()}
-        self.assertEqual(resolved, {"root": successful_sdk["producer_root"], "artifact": "456"})
-        self.assertNotEqual(resolved["root"], retry_global_root)
-        self.assertEqual(download["with"]["merge-multiple"], "true")
-        self.assertNotIn("name", download["with"])
-        self.assertNotIn("run-id", download["with"])
-        self.assertEqual(sonar_native_pr_secret_errors(text), [])
 
-    def test_sonar_secret_contract_rejects_global_token(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace("permissions: {}", "env:\n  SONAR_TOKEN: '${{ secrets.SONAR_TOKEN }}'\n\npermissions: {}", 1)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_secret_contract_rejects_secret_in_shell(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        unsafe = text.replace("          set -euo pipefail", "          set -euo pipefail\n          echo '${{ secrets.SONAR_TOKEN }}'", 1)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_secret_contract_rejects_other_action(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-        scanner["uses"] = "unknown/scanner@" + "a" * 40
-        unsafe = yaml.safe_dump(workflow)
-        self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
-    def test_sonar_standard_matrix_keeps_full_parent_scope(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        self.assertEqual(sonar_pr_secret_errors(text), [])
-        workflow = yaml.load(text, Loader=yaml.BaseLoader)
-        scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-        args = scanner["with"]["args"]
-        self.assertIn("-Dsonar.projectKey=${{ matrix.project }}", args)
-        self.assertIn("-Dsonar.cfamily.reportingCppStandardOverride=c++${{ matrix.cpp }}", args)
-        self.assertNotRegex(args, r"-D(?:sonar\.(?:sources|tests|inclusions|exclusions)|project\.settings)=")
-        self.assertNotIn("projectBaseDir", scanner["with"])
-        self.assertNotIn("run-sonar-coverage.py", text)
-        self.assertNotIn("ON_DEMAND_TESTS", text)
-        self.assertNotIn("unittest", text)
-        self.assertNotIn("go test", text)
-        self.assertNotIn("check-common-helpers.sh", text)
-        self.assertIn("ci/checks/analysis/check-sonar-scope.py", text)
-        self.assertIn("-Dsonar.qualitygate.wait=true", args)
 
-    def test_sonar_standard_matrix_rejects_decisive_higher_standards(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        self.assertNotEqual(sonar_pr_secret_errors(text.replace("advisory: true", "advisory: false", 1)), [])
 
-    def test_sonar_standard_matrix_rejects_context_overrides(self) -> None:
-        text = (WORKFLOWS / "sonarqube.yml").read_text(encoding="utf-8")
-        self.assertEqual(sonar_pr_secret_errors(text), [])
-        for index in range(3):
-            with self.subTest(matrix_index=index):
-                workflow = yaml.load(text, Loader=yaml.BaseLoader)
-                variant = workflow["jobs"]["analysis"]["strategy"]["matrix"]["include"][index]
-                self.assertNotIn("branch_args", variant)
-                variant["branch_args"] = "-Dsonar.branch.name=master"
-                mutated = yaml.safe_dump(workflow)
-                self.assertNotEqual(mutated, text)
-                self.assertNotEqual(sonar_pr_secret_errors(mutated), [])
-        for parameter in ("branch.name", "branch.target", "pullrequest.key", "pullrequest.branch", "pullrequest.base"):
-            with self.subTest(parameter=parameter):
-                workflow = yaml.load(text, Loader=yaml.BaseLoader)
-                scanner = next(step for step in workflow["jobs"]["analysis"]["steps"] if step.get("id") == "scan")
-                original = scanner["with"]["args"]
-                scanner["with"]["args"] = original + f" -Dsonar.{parameter}=unrelated"
-                self.assertNotEqual(scanner["with"]["args"], original)
-                mutated = yaml.safe_dump(workflow)
-                self.assertNotEqual(mutated, text)
-                self.assertNotEqual(sonar_pr_secret_errors(mutated), [])
 
-    def test_sonar_secret_contract_rejects_alternate_secret_access(self) -> None:
-        text = self.workflow("sonarqube.yml")
-        for expression in ("secrets['OTHER']", "secrets [ 'OTHER' ]", "toJSON(secrets)"):
-            with self.subTest(expression=expression):
-                unsafe = text.replace(
-                    "          set -euo pipefail",
-                    "          set -euo pipefail\n          echo '${{ " + expression + " }}'",
-                    1,
-                )
-                self.assertNotEqual(sonar_pr_secret_errors(unsafe), [])
 
     def test_cleanup_jobs_do_not_checkout_or_execute_project_code(self) -> None:
         for workflow_name in ("cleanup-artifacts.yml", "test-full-smoke-sequential.yml"):
@@ -3147,8 +2893,10 @@ jobs:
         for name, candidate_status, output, expected_status in cases:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as raw:
                 root = Path(raw)
-                mock_bin = root / "bin"; mock_bin.mkdir()
-                namespace_root = root / "namespace parents"; namespace_root.mkdir()
+                mock_bin = root / "bin"
+                mock_bin.mkdir()
+                namespace_root = root / "namespace parents"
+                namespace_root.mkdir()
                 created_paths = root / "created-paths.log"
                 sudo_log = root / "sudo.log"
                 mock_sudo = mock_bin / "sudo"
@@ -3436,8 +3184,10 @@ namespace_status=0
 
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_root = Path(temporary_directory)
-            mock_bin = temporary_root / "bin"; mock_bin.mkdir()
-            namespace_root = temporary_root / "namespace-parents"; namespace_root.mkdir()
+            mock_bin = temporary_root / "bin"
+            mock_bin.mkdir()
+            namespace_root = temporary_root / "namespace-parents"
+            namespace_root.mkdir()
             sudo_log = temporary_root / "sudo.log"
             created_paths = temporary_root / "created-paths.log"
             mock_sudo = mock_bin / "sudo"

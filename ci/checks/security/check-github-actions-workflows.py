@@ -46,7 +46,6 @@ RELEASE_COMMENT_RE = re.compile(
 )
 WRITE_PERMISSION_VALUES = {"write", "admin", "write-all"}
 WORKFLOW_SUFFIXES = {".yaml", ".yml"}
-SONAR_WORKFLOW_FILENAME = "sonarqube.yml"
 DEFAULT_TOP_LEVEL_PERMISSIONS = {"contents": "read"}
 ZERO_PERMISSION_TOP_LEVEL_WORKFLOWS = frozenset({"check-python-version.yml"})
 SECRET_REFERENCE_RE = re.compile(r"\bsecrets\s*[\[.]", re.IGNORECASE)
@@ -332,11 +331,6 @@ def validate_pins(path: Path) -> list[str]:
     action_uses, source_errors = source_uses(path)
     errors.extend(source_errors)
     for line_number, reference, comment in action_uses:
-        from modsecurity_test_framework.sonar_diagnostics_contract import REFERENCE
-        if tuple(path.parts[-3:]) == (".github", "workflows", SONAR_WORKFLOW_FILENAME) and reference == REFERENCE:
-            # This reviewed source commit has no release tag. The complete
-            # scanner call is independently bound by the secret contract.
-            continue
         if reference.startswith("./"):
             continue
         if not REMOTE_ACTION_RE.fullmatch(reference):
@@ -463,180 +457,128 @@ def validate_top_level_permissions(
     top_permissions = as_mapping(document.get("permissions"))
     if (
         "permissions" in document
-        and dict(top_permissions or {}) == expected_permissions
+        and top_permissions is not None
+        and dict(top_permissions) in (expected_permissions, {})
     ):
         return []
-    expected = "{}" if not expected_permissions else "{contents: read}"
+    expected = "{}" if not expected_permissions else "{} or {contents: read}"
     return [f"{path}: top-level permissions must be exactly '{expected}'"]
 
 
-def canonical_sonar_actions() -> dict[str, str]:
-    """Resolve official Action identities through the existing canonical contract."""
+
+
+
+
+
+
+def reviewed_scan_action_reference() -> str:
+    """Resolve the ordinary official scan pin from canonical source and lock."""
     root = Path(__file__).resolve().parents[3]
     spec = importlib.util.spec_from_file_location(
         "framework_canonical_workflow_pins", root / "ci/tools/sync-canonical-workflow-pins.py"
     )
+    if spec is None or spec.loader is None:
+        raise ValueError("canonical Action source cannot be loaded")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    values = module.source_common(root)
-    from modsecurity_test_framework.sonar_diagnostics_contract import canonical_role
-    private_action = canonical_role(values)
-    lock = root / "ci/tooling/security-tools.lock.yml"
-    if module.lock_values(root, values) != lock.read_bytes():
+    try:
+        values = module.source_common(root)
+        locked = module.lock_values(root, values)
+    except module.PinError as exc:
+        raise ValueError("canonical Action source or lock is invalid") from exc
+    if locked != (root / "ci/tooling/security-tools.lock.yml").read_bytes():
         raise ValueError("Action lock differs from canonical source")
-    repositories = {"CHECKOUT": "actions/checkout", "SETUP_PYTHON": "actions/setup-python",
-                    "SONARQUBE_SCAN": "SonarSource/sonarqube-scan-action"}
-    result = {}
-    result["SONAR_PRIVATE"] = private_action
-    for suffix, repository in repositories.items():
-        if values[f"CI_ACTION_{suffix}_REPOSITORY"] != repository:
-            raise ValueError("unexpected canonical Sonar workflow Action repository")
-        result[suffix] = repository + "@" + values[f"CI_ACTION_{suffix}_COMMIT"]
-    return result
+    repository = "SonarSource/sonarqube-scan-action"
+    if values["CI_ACTION_SONARQUBE_SCAN_REPOSITORY"] != repository:
+        raise ValueError("official scan Action repository differs from canonical source")
+    return repository + "@" + values["CI_ACTION_SONARQUBE_SCAN_COMMIT"]
 
 
-def sonar_document_header_allowed(document: Mapping[str, Any]) -> bool:
-    """Require the reviewed scanner's complete document-level trust boundary."""
-    if set(workflow_events(document)) != {"push", "pull_request", "workflow_dispatch"}:
-        return False
-    if document.get("permissions") != {"contents": "read"}:
-        return False
-    if document.get("defaults") != {"run": {"shell": "bash"}} or "env" in document:
-        return False
-    if contains_secret_reference({k: v for k, v in document.items() if k != "jobs"}):
-        return False
-    return True
+# Explicit interpreter/loader overrides are execution authority, including when
+# inherited by an otherwise reviewed token-bearing Action. This source guard
+# does not claim to isolate preceding same-repository preparation code.
+ACTION_EXECUTION_ENVIRONMENT = frozenset({
+    "NODE_OPTIONS", "NODE_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV",
+    "PATH", "JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS",
+    "SONAR_SCANNER_JAVA_OPTS", "SONAR_SCANNER_OPTS", "SONARCLOUD_URL",
+})
 
 
-def sonar_pr_secret_allowed(path: Path, document: Mapping[str, Any]) -> bool:
-    """Allow only the complete reviewed same-repository scanner execution path."""
-    if path.name != SONAR_WORKFLOW_FILENAME:
+def reviewed_scan_secret_step(step: Mapping[str, Any], reference: str) -> bool:
+    """Allow the one declared scanner token only in a reviewed Action's env."""
+    if step.get("uses") != reference or "run" in step:
         return False
-    if not sonar_document_header_allowed(document):
+    environment = as_mapping(step.get("env"))
+    if (environment is None or environment.get("SONAR_TOKEN") != "${{ secrets.SONAR_TOKEN }}"
+            or set(environment) - {"SONAR_TOKEN", "SONAR_USER_HOME", "SONAR_HOST_URL", "SONAR_SCANNER_JAVA_OPTS"}):
+        return False
+    if "SONAR_SCANNER_JAVA_OPTS" in environment and environment["SONAR_SCANNER_JAVA_OPTS"] != "-Xmx2g":
+        return False
+    if any(contains_secret_reference(value) for key, value in environment.items() if key != "SONAR_TOKEN"):
+        return False
+    if contains_secret_reference({key: value for key, value in step.items() if key != "env"}):
+        return False
+    arguments = as_mapping(step.get("with"))
+    # These are the only needed inputs of the centrally reviewed official
+    # Action. Its signed scanner default is retained; download/auth overrides
+    # and unrecognized inputs cannot gain execution authority with the token.
+    if arguments is None or set(arguments) - {"args", "scannerVersion", "skipSignatureVerification"}:
+        return False
+    if arguments.get("scannerVersion", "8.5.0.16571") != "8.5.0.16571":
+        return False
+    signature_skip = arguments.get("skipSignatureVerification", "false")
+    if signature_skip is not False and signature_skip != "false":
+        return False
+    args = arguments.get("args", "")
+    if (not isinstance(args, str) or any(character in args for character in ("'", '"', "\\"))
+            or any(name in args for name in ("sonar.scanner.sonarcloudUrl", "sonar.scanner.apiBaseUrl"))):
+        return False
+    hosts = re.findall(r"(?:^|\s)-Dsonar\.host\.url=([^\s]+)", args) if isinstance(args, str) else []
+    if "SONAR_HOST_URL" in environment:
+        hosts.append(environment["SONAR_HOST_URL"])
+    return bool(hosts) and all(host == "https://sonarcloud.io" for host in hosts)
+
+
+def reviewed_action_secret_jobs_allowed(document: Mapping[str, Any]) -> bool:
+    """Preserve the same-repository, step-only boundary for the reviewed scan."""
+    if contains_secret_reference({key: value for key, value in document.items() if key != "jobs"}):
         return False
     jobs = as_mapping(document.get("jobs"))
-    if jobs is None or set(jobs) != {"sonarqube"}:
-        return False
-    job = as_mapping(jobs["sonarqube"])
-    guard = ("github.event_name != 'pull_request' || "
-             "github.event.pull_request.head.repo.full_name == github.repository")
-    if job is None or job.get("if") != guard:
-        return False
-    if set(job) != {"if", "runs-on", "timeout-minutes", "env", "steps"}:
-        return False
-    if job.get("runs-on") != "ubuntu-26.04" or job.get("timeout-minutes") != 60:
-        return False
-    if job.get("env") != {
-        "FRAMEWORK_ROOT": "${{ github.workspace }}",
-        "TEST_ROOT": "${{ github.workspace }}",
-        "PYTHONPATH": "${{ github.workspace }}:${{ github.workspace }}/connector_suite",
-        "CONNECTOR_REVISION": "1985ee990150e25d638ac3bb05c1249c47d3f0d8",
-        "PYTHONSAFEPATH": "1",
-        "PYTHONNOUSERSITE": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
-    }:
+    if jobs is None:
         return False
     try:
-        actions = canonical_sonar_actions()
-    except (OSError, ValueError, RuntimeError, ImportError):
+        reference = reviewed_scan_action_reference()
+    except (OSError, ValueError):
         return False
-    expected_steps = [{'name': 'Checkout repository',
-      'uses': actions["CHECKOUT"],
-      'with': {'ref': '${{ github.event.pull_request.head.sha || github.sha }}',
-               'fetch-depth': 0,
-               'persist-credentials': False,
-               'submodules': False}},
-     {'name': 'Set up reviewed Python',
-      'uses': actions["SETUP_PYTHON"],
-      'with': {'python-version-file': '.python-version', 'check-latest': False}},
-     {'name': 'Initialize explicit Framework paths',
-      'run': 'set -euo pipefail\n'
-             'umask 077\n'
-             'mkdir -p "$RUNNER_TEMP/framework-build" "$RUNNER_TEMP/framework-tmp" \\\n'
-             '  "$RUNNER_TEMP/framework-output" "$RUNNER_TEMP/framework-state"\n'
-             '{\n'
-             '  echo "PYTHONPYCACHEPREFIX=$RUNNER_TEMP/framework-pycache"\n'
-             '  echo "XDG_STATE_HOME=$RUNNER_TEMP/framework-state"\n'
-             '  echo "BUILD_ROOT=$RUNNER_TEMP/framework-build"\n'
-             '  echo "TMP_ROOT=$RUNNER_TEMP/framework-tmp"\n'
-             '  echo "TMPDIR=$RUNNER_TEMP/framework-tmp"\n'
-             '  echo "OUTPUT_ROOT=$RUNNER_TEMP/framework-output"\n'
-             '  echo "CONNECTOR_ROOT=$RUNNER_TEMP/framework-sonar-connector"\n'
-             '  echo "FRAMEWORK_REVISION=$(git rev-parse HEAD)"\n'
-             '} >> "$GITHUB_ENV"\n'},
-     {'name': 'Install native analysis prerequisites',
-      'run': 'set -euo pipefail\n'
-             '. /etc/os-release\n'
-             'test "$ID" = ubuntu\n'
-             'test "$VERSION_ID" = 26.04\n'
-             'test "$VERSION_CODENAME" = resolute\n'
-             'test -f /usr/share/keyrings/ubuntu-archive-keyring.gpg\n'
-             'test ! -L /usr/share/keyrings/ubuntu-archive-keyring.gpg\n'
-             'test -r /usr/share/keyrings/ubuntu-archive-keyring.gpg\n'
-             'test ! -L /etc/apt/sources.list.d/framework-reviewed-ubuntu.sources\n'
-             "sudo tee /etc/apt/sources.list.d/framework-reviewed-ubuntu.sources >/dev/null <<'APT'\n"
-             'Types: deb\n'
-             'URIs: https://archive.ubuntu.com/ubuntu\n'
-             'Suites: resolute resolute-updates resolute-backports\n'
-             'Components: main restricted universe multiverse\n'
-             'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n'
-             '\n'
-             'Types: deb\n'
-             'URIs: https://security.ubuntu.com/ubuntu\n'
-             'Suites: resolute-security\n'
-             'Components: main restricted universe multiverse\n'
-             'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n'
-             'APT\n'
-             'sudo chown root:root /etc/apt/sources.list.d/framework-reviewed-ubuntu.sources\n'
-             'sudo chmod 0644 /etc/apt/sources.list.d/framework-reviewed-ubuntu.sources\n'
-             'sudo apt-get -o APT::Update::Error-Mode=any update\n'
-             'sudo apt-get install --no-install-recommends --yes build-essential apache2-dev '
-             'autoconf automake libtool pkg-config libpcre2-dev libyajl-dev libcurl4-openssl-dev '
-             'libxml2-dev liblmdb-dev libssl-dev zlib1g-dev bison flex git\n'},
-     {'name': 'Materialize explicit Product analysis input',
-      'run': 'set -euo pipefail\n'
-             'test ! -e "$CONNECTOR_ROOT"\n'
-             'git -c credential.helper= clone --no-checkout --filter=blob:none \\\n'
-             '  https://github.com/Easton97-Jens/ModSecurity-conector.git "$CONNECTOR_ROOT"\n'
-             'git -C "$CONNECTOR_ROOT" -c credential.helper= fetch --no-tags origin '
-             '"$CONNECTOR_REVISION"\n'
-             'git -C "$CONNECTOR_ROOT" checkout --detach "$CONNECTOR_REVISION"\n'
-             'test "$(git -C "$CONNECTOR_ROOT" rev-parse HEAD)" = "$CONNECTOR_REVISION"\n'
-             'test -z "$(git -C "$CONNECTOR_ROOT" status --porcelain --untracked-files=all)"\n'},
-     {'name': 'Compile all Framework native sources for security analysis',
-      'run': 'set -euo pipefail\n'
-             'sh ci/checks/analysis/prepare-sonar-sdk.sh\n'
-             'sdk="$BUILD_ROOT/ModSecurity_V3_build"\n'
-             'test -f "$sdk/headers/modsecurity/modsecurity.h"\n'
-             'test -f "$sdk/src/.libs/libmodsecurity.so"\n'
-             'MODSECURITY_INC="$sdk/headers" MODSECURITY_LIB="$sdk/src/.libs" \\\n'
-             '  python3 ci/checks/analysis/prepare-sonar-nginx.py \\\n'
-             '  --connector-root "$CONNECTOR_ROOT" --connector-revision "$CONNECTOR_REVISION" \\\n'
-             '  --output "$RUNNER_TEMP/framework-sonar-nginx"\n'
-             'nginx_source="$(python3 -c \'import json,sys; print(json.load(open(sys.argv[1]))["source"])\' \\\n'
-             '  "$RUNNER_TEMP/framework-sonar-nginx/manifest.json")"\n'
-             'python3 ci/checks/analysis/prepare-sonar-cfamily.py \\\n'
-             '  --output "$RUNNER_TEMP/framework-sonar-native" \\\n'
-             '  --sdk "$sdk" \\\n'
-             '  --connector-root "$CONNECTOR_ROOT" --connector-revision "$CONNECTOR_REVISION" \\\n'
-             '  --apache-include /usr/include/apache2 --apr-include /usr/include/apr-1.0 \\\n'
-             '  --nginx-source "$nginx_source" --nginx-build "$nginx_source/objs"\n'},
-     {'name': 'Analyze maintained languages and wait for the Quality Gate',
-      'uses': actions["SONARQUBE_SCAN"],
-      'env': {'SONAR_TOKEN': '${{ secrets.SONAR_TOKEN }}',
-              'SONAR_USER_HOME': '${{ runner.temp }}/framework-sonar-cache'},
-      'with': {'scannerVersion': '8.2.0.6438',
-               'args': '-Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha '
-                       '}} -Dsonar.working.directory=${{ runner.temp }}/framework-sonar-work '
-                       '-Dsonar.cfamily.compile-commands=${{ runner.temp '
-                       '}}/framework-sonar-native/compile_commands.json'}}]
-    actual_steps = list(as_sequence(job.get("steps")))
-    if actual_steps == expected_steps:
-        return True
-    from modsecurity_test_framework.sonar_diagnostics_contract import scanner_step
-    expected_steps[-1] = scanner_step("framework", actions["SONARQUBE_SCAN"])
-    return (tuple(path.parts[-3:]) == (".github", "workflows", SONAR_WORKFLOW_FILENAME)
-            and actual_steps == expected_steps)
+    guards = (
+        "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository",
+        "github.repository == 'Easton97-Jens/ModSecurity-conector' && ((github.event_name == 'pull_request' "
+        "&& github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' "
+        "&& (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/rust')))",
+    )
+    admitted_guards = {*guards, *("${{ " + guard + " }}" for guard in guards)}
+    for value in jobs.values():
+        job = as_mapping(value)
+        if job is None:
+            return False
+        if not contains_secret_reference(job):
+            continue
+        for environment in (document.get("env"), job.get("env")):
+            if isinstance(environment, Mapping) and ACTION_EXECUTION_ENVIRONMENT.intersection(environment):
+                return False
+        condition = job.get("if")
+        if not isinstance(condition, str) or " ".join(condition.split()) not in admitted_guards:
+            return False
+        if contains_secret_reference({key: item for key, item in job.items() if key != "steps"}):
+            return False
+        steps = job.get("steps")
+        if not isinstance(steps, list):
+            return False
+        for item in steps:
+            step = as_mapping(item)
+            if step is None or (contains_secret_reference(step) and not reviewed_scan_secret_step(step, reference)):
+                return False
+    return True
 
 
 def validate_workflow_trust_boundary(
@@ -647,7 +589,7 @@ def validate_workflow_trust_boundary(
     if "pull_request_target" in events:
         errors.append(f"{path}: pull_request_target is prohibited")
     if (is_pull_request_workflow and contains_secret_reference(document)
-            and not sonar_pr_secret_allowed(path, document)):
+            and not reviewed_action_secret_jobs_allowed(document)):
         errors.append(
             f"{path}: pull_request workflows must not expose secrets to untrusted code"
         )

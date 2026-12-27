@@ -25,7 +25,7 @@ def load_queue_module(name: str):
     return module
 
 
-class ConnectorWorkQueueSonarTests(unittest.TestCase):
+class ConnectorWorkQueueTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.queue = load_queue_module("connector_work_queue_sonar_test")

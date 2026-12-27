@@ -23,7 +23,7 @@ def run_common_shell(script: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-class CommonShellSonarContractsTest(unittest.TestCase):
+class CommonShellContractsTest(unittest.TestCase):
     @staticmethod
     def create_nginx_source_fixture(
         root: Path, *, configured: bool = True, quic: bool = True

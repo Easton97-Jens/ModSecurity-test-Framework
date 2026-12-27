@@ -99,4 +99,4 @@ Generated reports are changed only through their generator.
 | Cleanup / restoration | `.codex/context/cleanup-and-restoration.md` |
 | Final completion decision | `.codex/context/definition-of-done.md` |
 
-Parent-wide topics such as command execution, SonarQube authentication, generic Git safety, generic PR remediation, resources, subagents, finding lifecycle, and task workflow remain owned by their inherited Parent policy IDs.
+Parent-wide topics such as command execution, generic Git safety, generic PR remediation, resources, subagents, finding lifecycle, and task workflow remain owned by their inherited Parent policy IDs.

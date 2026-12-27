@@ -8,16 +8,17 @@ import unittest
 from unittest import mock
 
 
+from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory
+
 ROOT = connector_root()
 SCRIPT_PATH = source_path('ci/runtime/lifecycle/run-native-case-comparison.py', root=ROOT)
 
-from modsecurity_connector_ci.lib.runtime_path_utils import ensure_safe_runtime_directory
 
 
 native_case = load_source(SCRIPT_PATH)
 
 
-class NativeCaseSonarHelpersTest(unittest.TestCase):
+class NativeCaseHelpersTest(unittest.TestCase):
     def test_missing_native_prerequisite_keeps_the_full_report_contract(self) -> None:
         with tempfile.TemporaryDirectory(prefix="native-case-sonar-") as temporary:
             root = Path(temporary)

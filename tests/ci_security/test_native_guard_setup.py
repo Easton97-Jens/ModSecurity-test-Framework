@@ -106,7 +106,7 @@ class NativeGuardSetupTests(unittest.TestCase):
             if step["name"] == "Test exact Rust product and Common admission guards"
         )
         revision = step["env"]["RUST_GUARD_PARENT_SHA"]
-        self.assertEqual(revision, "341b150f935c0ee63afa715566350dbd8b3b9e2f")
+        self.assertEqual(revision, "29550d29a10746511444bd3915c6c50a8eb4890c")
         runner = self.root / ("rust-" + mode)
         runner.mkdir(mode=0o700)
         binary_root = self.root / "rust-bin"
@@ -171,7 +171,7 @@ class NativeGuardSetupTests(unittest.TestCase):
         completed = self.run_step(step["name"])
         return completed, capture, git_capture
 
-    def test_exact_rust_checkout_runs_all_three_guards_only_after_identity_checks(self):
+    def test_exact_rust_checkout_runs_all_guards_only_after_identity_checks(self):
         completed, capture, git_capture = self.run_rust_product_guard("pass")
         self.assertEqual(completed.returncode, 0, completed.stderr)
         fetches = [
@@ -186,7 +186,7 @@ class NativeGuardSetupTests(unittest.TestCase):
             "https://github.com/Easton97-Jens/ModSecurity-conector.git", fetches[0]
         )
         self.assertTrue(
-            fetches[0].endswith(" 341b150f935c0ee63afa715566350dbd8b3b9e2f")
+            fetches[0].endswith(" 29550d29a10746511444bd3915c6c50a8eb4890c")
         )
         self.assertEqual(
             capture.read_text().split(),
@@ -197,6 +197,7 @@ class NativeGuardSetupTests(unittest.TestCase):
                 "tests.connector_adapter.test_product_contract_admission",
                 "tests.connector_adapter.test_common_rust_lane",
                 "tests.connector_adapter.test_rust_common_integration",
+                "tests.ci_security.test_parent_rust_workflows",
             ],
         )
 

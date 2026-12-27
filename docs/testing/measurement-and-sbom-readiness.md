@@ -9,8 +9,9 @@ use independently verified HTTPS acquisition in a separate consumer. Changing
 this normalized identifier is an interoperability decision, not an HTTP fix.
 
 This is preparation for an explicitly selected later assessment. It does not run
-that assessment or qualify any connector/protocol. The default 100 cases remain
-unchanged. Historical targeted coverage retains its original source applicability.
+that assessment or qualify any connector/protocol. It does not expand the
+authenticated default selection or its case cap. Historical targeted coverage
+retains its original source applicability.
 
 ## Final-pair prerequisites
 
@@ -25,34 +26,33 @@ Framework bootstrap; it installs dependencies and upgrades pip, so use it only
 when that preparation is authorized, with an external `VENV_DIR` and an explicit
 compatible `PYTHON_BIN`. It is not an offline or hashlocked bootstrap.
 
-Python measurement additionally needs Parent's existing
-`ci/requirements/sonar-coverage.txt` hashlock in an approved isolated tool
-environment compatible with the selected tests. The exporter itself uses stdlib
-only. Go measurement needs each actual module's compiler/cache and admitted test
-overlay; native measurement needs matching compiler/gcov and fresh external
+## Measurement remains an unexecuted assessment requirement
+
+The standalone Sonar coverage runner and its configuration have been retired.
+The earlier `run-sonar-coverage.py`/`sonar-coverage.ini` instructions and the
+Parent `ci/requirements/sonar-coverage.txt` prerequisite are no longer supported
+entrypoints. The workflow-only analysis does not generate replacement coverage,
+timing or component measurements. This retirement intentionally removes that
+Sonar-specific executable coverage surface; it neither records a measurement
+PASS nor qualifies previous results against new source revisions.
+
+A later assessment must first select an authorized maintained measurement
+producer or explicitly implement and review a replacement. Python measurements
+need an approved isolated tool environment compatible with the selected tests;
+Go needs the compiler/cache of each actual selected module and an admitted test
+overlay; native measurements need matching compiler/gcov and fresh external
 instrumented builds. Follow [host execution context](../host-execution-context.md)
-before any required host execution. Missing prerequisites are blockers.
+before required host execution. Missing producers or prerequisites remain
+blockers. The SBOM exporter below remains stdlib-only and has no coverage-tool
+dependency.
 
-From Parent, with `P`, `F`, `PYTHON`, `MEASUREMENT_ROOT` and `TMP_ROOT` explicitly
-set to approved absolute paths and `PARENT_SHA` to the selected exact HEAD:
-
-```sh
-env CONNECTOR_ROOT="$P" CONNECTOR_REVISION="$PARENT_SHA" \
-  TEST_ROOT="$F" FRAMEWORK_ROOT="$F" PYTHONPATH="$F:$F/connector_suite" \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 "$PYTHON" -P \
-  "$F/connector_suite/modsecurity_connector_ci/checks/analysis/run-sonar-coverage.py" \
-  --language python --on-demand --output-root "$MEASUREMENT_ROOT" --temp-root "$TMP_ROOT"
-```
-
-This command is prepared for later authorization; repeat only the selected
-languages (`python`, `go`, `native`), then `finalize-python` on the same output
-root. Each language needs a fresh subdirectory. The runner preserves Parent-only
-Python attribution, actual execution witnesses, selected tests and unmeasured
-timing partitions. Manifests now record the actual Framework revision and dirty
-state as well as Parent's. Finalization rejects missing/mismatched Framework
-provenance before combining data. Historical manifests lacking that field remain
-historical evidence; do not edit them to claim a new pair. `--allow-dirty` is
-development evidence only and cannot establish final-pair qualification.
+Any future producer must retain the actual clean Parent/Framework revisions,
+intended recorded-pin combination, unchanged source identities, Parent-only
+attribution where applicable, actual execution witnesses, selected tests, and
+separate measured/unmeasured timing partitions. Development or dirty-source
+results cannot establish final-pair qualification. Historical manifests keep
+their original source applicability and are not rewritten to claim a new pair.
+No measurement or complete SBOM assessment is executed by this cleanup.
 
 ## Explicit-input partial SBOM
 

@@ -21,7 +21,7 @@ def load_utils():
     return module
 
 
-class GeneratedReportUtilsSonarTests(unittest.TestCase):
+class GeneratedReportUtilsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.utils = load_utils()

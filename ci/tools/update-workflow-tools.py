@@ -139,7 +139,6 @@ INTEGRATION_READONLY_INPUT_PATHS = frozenset(
 )
 PROPOSED_PACKAGE_INPUT_PATHS = (
     "modsecurity_test_framework/__init__.py",
-    "modsecurity_test_framework/sonar_diagnostics_contract.py",
 )
 PROPOSED_VALIDATION_INPUT_PATHS = frozenset(
     {

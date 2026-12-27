@@ -58,49 +58,14 @@ class CommonCanonicalPinsPathTest(unittest.TestCase):
                 PINS.load_canonical_ci_pins(root)
 
 
-class DiagnosticSourceProvenanceTest(unittest.TestCase):
+class CanonicalSourceProvenanceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.checker = runpy.run_path(str(ROOT / "ci/tools/check-common-versions.py"))
 
-    def test_dedicated_source_owner_and_namespace_identity_are_distinct(self) -> None:
-        checker = self.checker
-        _lines, entries = checker["parse_common"](ROOT / "ci/lib/common.sh")
-        names = set(checker["CI_DIAGNOSTIC_SOURCE_VARIABLES"])
-        owners = [
-            item
-            for item in checker["COMPONENT_DEFINITIONS"]
-            if names.intersection(item.variables)
-        ]
-        self.assertEqual(len(owners), 1)
-        self.assertEqual(set(owners[0].variables), names)
-        self.assertEqual(owners[0].update_policy, "manual_review")
-        self.assertEqual(checker["_canonical_value_errors"](entries), [])
-        values = checker["_canonical_pin_values"](ROOT / "ci/lib/common.sh")
-        self.assertNotIn("CI_SONAR_DIAGNOSTIC_REPOSITORY", values)
-        self.assertIn("CI_SONAR_DIAGNOSTIC_COMMIT", values)
-        self.assertIn("CI_SONAR_DIAGNOSTIC_SOURCE_REFERENCE", values)
-        self.assertIn("CI_ACTION_CHECKOUT_REPOSITORY", values)
 
-    def test_source_tuple_corruption_and_unregistered_fields_fail(self) -> None:
-        from modsecurity_test_framework.sonar_diagnostics_contract import COMMIT
 
-        checker = self.checker
-        source = (ROOT / "ci/lib/common.sh").read_text(encoding="utf-8")
-        for old, new in (
-            (COMMIT, "a" * 40),
-            (".github/actions/sonar-private", ".github/actions/other-node"),
-        ):
-            with self.subTest(old=old):
-                self.assertIn(old, source)
-                lines = source.replace(old, new).splitlines()
-                entries = checker["parse_common_lines"](lines)
-                self.assertTrue(checker["canonical_contract_errors"](lines, entries))
-        lines = source.splitlines() + ['CI_SONAR_DIAGNOSTIC_VERSION="v1.0.0"']
-        entries = checker["parse_common_lines"](lines)
-        self.assertTrue(checker["canonical_contract_errors"](lines, entries))
-
-    def test_namespace_mentions_do_not_hide_executable_or_ordinary_pins(self) -> None:
+    def test_namespace_mentions_do_not_hide_ordinary_action_pins(self) -> None:
         checker = self.checker
         values = checker["_canonical_pin_values"](ROOT / "ci/lib/common.sh")
         with tempfile.TemporaryDirectory() as directory:
@@ -115,9 +80,9 @@ class DiagnosticSourceProvenanceTest(unittest.TestCase):
             )
             self.assertEqual(checker["active_consumer_pin_literals"](common, root), [])
             for name in (
-                "CI_SONAR_DIAGNOSTIC_SOURCE_REFERENCE",
-                "CI_SONAR_DIAGNOSTIC_COMMIT",
                 "CI_ACTION_CHECKOUT_REPOSITORY",
+                "CI_ACTION_CHECKOUT_COMMIT",
+                "CI_ACTION_CHECKOUT_VERSION",
             ):
                 with self.subTest(name=name):
                     consumer.write_text(
@@ -126,6 +91,18 @@ class DiagnosticSourceProvenanceTest(unittest.TestCase):
                     self.assertTrue(
                         checker["active_consumer_pin_literals"](common, root)
                     )
+
+
+class ReviewedScanActionCanonicalPinsTest(unittest.TestCase):
+    def test_retired_private_diagnostic_role_is_absent_from_canonical_source(self):
+        source = (ROOT / "ci/lib/common.sh").read_text(encoding="utf-8")
+        self.assertNotIn("CI_SONAR_DIAGNOSTIC_", source)
+
+    def test_official_scan_action_is_the_reviewed_latest_canonical_pin(self):
+        values = PINS.load_canonical_ci_pins(ROOT)
+        self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_REPOSITORY"], "SonarSource/sonarqube-scan-action")
+        self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_VERSION"], "v8.5.1")
+        self.assertEqual(values["CI_ACTION_SONARQUBE_SCAN_COMMIT"], "70bad232163b09d998ea0707ee80c0ec80798c16")
 
 
 if __name__ == "__main__":

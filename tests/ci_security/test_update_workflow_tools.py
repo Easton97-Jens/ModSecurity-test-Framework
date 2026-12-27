@@ -192,7 +192,6 @@ class WorkflowToolUpdaterTests(unittest.TestCase):
     ) -> None:
         paths = (
             "modsecurity_test_framework/__init__.py",
-            "modsecurity_test_framework/sonar_diagnostics_contract.py",
         )
         with tempfile.TemporaryDirectory() as directory:
             root = self.copied_update_root(Path(directory))

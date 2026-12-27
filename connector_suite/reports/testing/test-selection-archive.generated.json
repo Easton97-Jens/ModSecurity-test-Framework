@@ -206,7 +206,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "a2d37b7dc75187769d4e0fa71e3d50d3d2864e6d23881fefe034bd81d90cd167",
+  "inventory_sha256": "dbed6b5be32c0fb76bc414950b797d8f9fb682caa2e1b7f68e976ae8f1eef231",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10149,
+  "on_demand_definition_count": 10054,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -3406,15 +3406,10 @@
         "modsecurity_connector_tests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterTests.test_existing_branch_rejects_a_manually_modified_publisher_blob",
         "modsecurity_connector_tests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterTests.test_existing_branch_accepts_exact_trusted_base_derived_blobs",
         "modsecurity_connector_tests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterTests.test_publisher_workflow_keeps_resolver_validator_publisher_and_outcome_separate",
-        "modsecurity_connector_tests.ci_security.test_update_workflow_tools.FrozenPrivateSonarUpdaterTests.test_actual_inventory_keeps_central_upstream_coverage",
-        "modsecurity_connector_tests.ci_security.test_update_workflow_tools.FrozenPrivateSonarUpdaterTests.test_wrong_role_path_pin_inputs_and_duplicate_are_rejected",
-        "modsecurity_connector_tests.ci_security.test_update_workflow_tools.FrozenPrivateSonarUpdaterTests.test_exact_role_does_not_admit_other_framework_targets",
-        "modsecurity_connector_tests.ci_security.test_update_workflow_tools.FrozenPrivateSonarUpdaterTests.test_mixed_candidate_is_rejected_before_any_write",
-        "modsecurity_connector_tests.ci_security.test_update_workflow_tools.FrozenPrivateSonarUpdaterTests.test_checkout_and_tool_updates_preserve_exact_frozen_bytes",
         "modsecurity_connector_tests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterIntegrationTests.test_proposed_tree_validation_runs_the_real_ci_security_contract"
       ],
       "source": "tests/ci_security/test_update_workflow_tools.py",
-      "source_sha256": "047e4d9322a417dc85dfd7567a10d70e232ba0c53eab1cb67d17f20590988be0"
+      "source_sha256": "a0759d1dd952cac6ecfd28391eca24348aaf721ac72f5d2b91792525b3389701"
     },
     {
       "contains_selected_definitions": [],
@@ -4990,9 +4985,7 @@
       "source_sha256": "ea63310e2708640ea4fadc6fde5bdb0a70d33c1274c516f849a22d53d1b23d4c"
     },
     {
-      "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_standard_matrix_keeps_full_parent_scope"
-      ],
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_ci_security_workflows.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_all_remote_actions_are_immutable_sha_pins",
@@ -5017,17 +5010,6 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_trusted_nginx_root_broker_has_no_pr_code_at_root_boundary",
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_protected_master_caller_is_exactly_pinned_and_fail_closed",
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_untrusted_pull_request_model",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_secret_contract_rejects_fork_guard_bypass",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_native_sonar_workflow_meets_closed_contract",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_native_sonar_workflow_rejects_contract_mutations",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_native_sonar_action_updates_require_matching_canonical_lock",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_native_sonar_retry_reuses_successful_sdk_identity",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_secret_contract_rejects_global_token",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_secret_contract_rejects_secret_in_shell",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_secret_contract_rejects_other_action",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_standard_matrix_rejects_decisive_higher_standards",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_standard_matrix_rejects_context_overrides",
-        "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_sonar_secret_contract_rejects_alternate_secret_access",
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_cleanup_jobs_do_not_checkout_or_execute_project_code",
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_ci_security_contracts_run_the_local_submodule_git_regressions",
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_submodule_namespace_failure_keeps_diagnostics_status_and_cleanup",
@@ -5044,7 +5026,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.CiSecurityWorkflowTest.test_permission_contract_fixtures_reject_unsafe_and_accept_safe"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "3b8dd7bb30bd09b8b54e06270ce9a70692958396260231b2e35b1138e07aea29"
+      "source_sha256": "8d99629c6773198fcd91dabbf8bd506405ef3c62d17cb24082546f787e905ba3"
     },
     {
       "contains_selected_definitions": [],
@@ -5716,6 +5698,30 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_evidence_boundary_guards.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_rejects_outside_symlink_before_restore",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_fifo_fails_without_waiting_for_a_writer",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_cannot_alias_an_outside_hardlink",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_rejects_oversized_input_without_unbounded_read",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_checks_directory_trust_before_reading",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_current_run_marker_does_not_accept_a_valid_prefix_after_short_read",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_owned_legacy_marker_preserves_append_and_explicit_id_behavior",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_public_prepare_cannot_overwrite_an_outside_marker_target",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_private_job_summary_still_proves_completion",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_stored_summary_cannot_read_outside_private_job",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_stored_summary_cannot_follow_a_symlink",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_refresh_uses_only_the_invocations_log_root",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_latest_native_record_retains_its_actual_loaded_directory",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_supplied_native_records_cannot_authorize_external_metadata_inputs",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_native_metadata_uses_fixture_identity_and_confined_record_bytes",
+        "modsecurity_connector_tests.test_evidence_boundary_guards.EvidenceBoundaryTests.test_latest_native_record_does_not_follow_a_link"
+      ],
+      "source": "tests/test_evidence_boundary_guards.py",
+      "source_sha256": "4ed6ad8e36d831260f0b45de476523775ff381b3d802723208cbb51aa2cbd393"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_evidence_input_configuration_compatibility.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_evidence_input_configuration_compatibility.EvidenceInputConfigurationCompatibilityTests.test_explicit_external_commands_receipt_is_readable",
@@ -5915,21 +5921,21 @@
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_all_registered_refs_and_inputs_follow_identity_without_other_byte_changes",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_early_gate_inventory_is_closed_and_projects_round_trip",
-        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_private_sonar_role_remains_frozen_and_rejects_contract_mutations",
+        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_independent_analysis_roles_have_no_projection_write_authority",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_early_gate_missing_stale_extra_or_malformed_pin_fails_without_writes",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_early_gate_proves_selected_action_identity_before_checked_out_verifier",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_stale_symbolic_duplicate_or_missing_reference_rejected_without_writes",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_unregistered_workflow_and_historical_proof_are_untouched",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_trusted_base_reconstruction_rejects_unrelated_bytes_and_index_mode",
-        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_trusted_base_sonar_migration_and_frozen_role_reconstruct_exact_bytes",
-        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_unreviewed_legacy_sonar_trusted_bases_fail_closed",
-        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_previous_private_sonar_base_upgrades_atomically_and_rejects_mutations",
+        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_independent_action_payloads_have_no_projection_write_authority",
+        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_unreviewed_independent_action_bases_fail_closed",
+        "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_prior_independent_action_references_have_no_projection_write_authority",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_publisher_allowlists_match_every_fixed_projection",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_ci_validation_bridge_uses_pinned_framework_without_global_product_path",
         "modsecurity_connector_tests.test_framework_workflow_pin_projection.FrameworkWorkflowPinProjectionTests.test_ci_validation_bridge_rejects_framework_checkout_pin_mismatch"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_framework_workflow_pin_projection.py",
-      "source_sha256": "c9659191d6a3b3206a8a16d6f01f9e02ff7970763f24dc5864db8291fac5f4b1"
+      "source_sha256": "f5639ed6a11468d45fdccedc50e0eaac058340b6c518860f097bd8a8548327e0"
     },
     {
       "contains_selected_definitions": [],
@@ -8518,6 +8524,35 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_native_archive_context.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_contract_versions_remain_ascii_after_concise_regex_change",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_bad_cached_checksum_cannot_reach_extraction",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_verified_cached_archive_is_read_without_mutation_or_network",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_recovers_after_network_unreachable",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_exhaustion_is_bounded",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_retries_partial_timeout_without_stale_bytes",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_retries_temporary_http_failure",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_does_not_retry_permanent_http_failure",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_transport_does_not_retry_tls_verification_failure",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_downloaded_checksum_failure_is_not_retried",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_download_redirect_cannot_downgrade_https",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_download_failure_preserves_preexisting_destination",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_archive_cannot_escape_its_expected_source_tree",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_output_parser_grammar_rejects_before_policy_or_filesystem_effects",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_output_parser_grammar_preserves_literal_supported_names",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_output_roots_reject_source_reuse_and_symlink_redirection",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_output_root_rejects_shared_ancestor_without_mutation",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_required_generated_artifacts_must_be_regular_and_nonempty",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_include_manifest_uses_only_existing_configured_host_directories",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_nginx_generated_includes_accept_joined_and_quoted_paths",
+        "modsecurity_connector_tests.test_native_archive_context.NativeArchiveContextTests.test_nginx_generated_includes_do_not_backtrack_across_near_matches"
+      ],
+      "source": "tests/test_native_archive_context.py",
+      "source_sha256": "0c83781aa0b9ced4b84e9511aa31217a5113527103ed78a1de7c37222a1c4cb6"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_assert_ndebug_contract.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_native_assert_ndebug_contract.NativeAssertNdebugContract.test_assert_users_undefine_ndebug_before_any_include",
@@ -8613,6 +8648,22 @@
       "source_sha256": "1d9a3aacb7e304de1674ab0d0b4ee5c771fb483af2a4dee78f10f2a4d0f8e714"
     },
     {
+      "contains_selected_definitions": [
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_finish_request_rejects_null_context",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_finish_request_preserves_normal_completion",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_prepare_request_rejects_null_context",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_prepare_request_preserves_empty_body_completion",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_finish_response_rejects_null_context",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_lighttpd_finish_response_preserves_normal_completion",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_apr_missing_root_preserves_real_write_passthrough",
+        "modsecurity_connector_tests.test_native_null_guards.NativeNullGuardTests.test_apr_missing_mode_after_admission_preserves_real_write_passthrough"
+      ],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_native_null_guards.py",
+      "on_demand_definitions": [],
+      "source": "tests/test_native_null_guards.py",
+      "source_sha256": "427c6b56c8a89fa5ff540b46d683453090d51bdccc96d90ed8c3e03479c1139e"
+    },
+    {
       "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_native_request_body_limit_adapter_contract.py",
       "on_demand_definitions": [
@@ -8640,22 +8691,6 @@
       ],
       "source": "tests/test_native_result_event_protocol.py",
       "source_sha256": "8c80befb6974a5672e9088641287f638d79c7c8536272a40cdf6468dc4b937b2"
-    },
-    {
-      "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_request_rejects_null_context",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_request_preserves_normal_completion",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_prepare_request_rejects_null_context",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_prepare_request_preserves_empty_body_completion",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_response_rejects_null_context",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_lighttpd_finish_response_preserves_normal_completion",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_apr_missing_root_preserves_real_write_passthrough",
-        "modsecurity_connector_tests.test_native_sonar_null_guards.NativeSonarNullGuardTests.test_apr_missing_mode_after_admission_preserves_real_write_passthrough"
-      ],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_native_sonar_null_guards.py",
-      "on_demand_definitions": [],
-      "source": "tests/test_native_sonar_null_guards.py",
-      "source_sha256": "6a5594da506755817c1d71460f9521efa82696d0c6fa99e4b4b4ec0ff0664813"
     },
     {
       "contains_selected_definitions": [],
@@ -11618,14 +11653,14 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_run_native_case_sonar_helpers.py",
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_run_native_case_helpers.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_run_native_case_sonar_helpers.NativeCaseSonarHelpersTest.test_missing_native_prerequisite_keeps_the_full_report_contract",
-        "modsecurity_connector_tests.test_run_native_case_sonar_helpers.NativeCaseSonarHelpersTest.test_missing_case_keeps_the_blocked_report_contract",
-        "modsecurity_connector_tests.test_run_native_case_sonar_helpers.NativeCaseSonarHelpersTest.test_native_json_writer_rejects_a_symlink_destination"
+        "modsecurity_connector_tests.test_run_native_case_helpers.NativeCaseHelpersTest.test_missing_native_prerequisite_keeps_the_full_report_contract",
+        "modsecurity_connector_tests.test_run_native_case_helpers.NativeCaseHelpersTest.test_missing_case_keeps_the_blocked_report_contract",
+        "modsecurity_connector_tests.test_run_native_case_helpers.NativeCaseHelpersTest.test_native_json_writer_rejects_a_symlink_destination"
       ],
-      "source": "tests/test_run_native_case_sonar_helpers.py",
-      "source_sha256": "022a0e7c84acae2b71eba5999d0b709c5f2cf87670f151bd40cd09e194f6538b"
+      "source": "tests/test_run_native_case_helpers.py",
+      "source_sha256": "897fed1b6b52b1ca23075f951eb6735e1d24197ec2b15ad20a84fc4d0891d714"
     },
     {
       "contains_selected_definitions": [],
@@ -11674,15 +11709,15 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_run_verified_case_sonar_helpers.py",
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_run_verified_case_helpers.py",
       "on_demand_definitions": [
-        "modsecurity_connector_tests.test_run_verified_case_sonar_helpers.VerifiedCaseSonarHelpersTest.test_find_first_key_keeps_direct_key_precedence_and_recursive_order",
-        "modsecurity_connector_tests.test_run_verified_case_sonar_helpers.VerifiedCaseSonarHelpersTest.test_relevant_log_files_keeps_existing_result_and_case_log_selection",
-        "modsecurity_connector_tests.test_run_verified_case_sonar_helpers.VerifiedCaseSonarHelpersTest.test_result_rule_evidence_uses_last_json_from_the_first_decision_artifact",
-        "modsecurity_connector_tests.test_run_verified_case_sonar_helpers.VerifiedCaseSonarHelpersTest.test_load_mismatch_rows_preserves_exact_variant_and_evidence_precedence"
+        "modsecurity_connector_tests.test_run_verified_case_helpers.VerifiedCaseHelpersTest.test_find_first_key_keeps_direct_key_precedence_and_recursive_order",
+        "modsecurity_connector_tests.test_run_verified_case_helpers.VerifiedCaseHelpersTest.test_relevant_log_files_keeps_existing_result_and_case_log_selection",
+        "modsecurity_connector_tests.test_run_verified_case_helpers.VerifiedCaseHelpersTest.test_result_rule_evidence_uses_last_json_from_the_first_decision_artifact",
+        "modsecurity_connector_tests.test_run_verified_case_helpers.VerifiedCaseHelpersTest.test_load_mismatch_rows_preserves_exact_variant_and_evidence_precedence"
       ],
-      "source": "tests/test_run_verified_case_sonar_helpers.py",
-      "source_sha256": "ca9dd6e1734d064fa5ce64fa058fe483b0bdc42e4d33793dd81b85f15fdf695f"
+      "source": "tests/test_run_verified_case_helpers.py",
+      "source_sha256": "ae9971c25baff64ba063917c758c8a5b1141aaa6a8f609bd22553c2f101a463d"
     },
     {
       "contains_selected_definitions": [],
@@ -12014,6 +12049,29 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_runtime_reliability_contract.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_traefik_result_payload_uses_fail_closed_bounded_copies",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_traefik_result_payload_wire_contract_for_optional_text",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_authorization_listener_initializes_peer_and_local_socket_state",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_traefik_runtime_lock_pairs_keep_stable_service_references",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_traefik_unread_peer_send_path_has_a_monotonic_deadline",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_oracle_handles_a_missing_optional_json_string_without_dereference",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_oracle_result_context_keeps_phase_processing_out_of_main",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_startup_diagnostics_guard_the_standard_error_stream",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_append_bytes_checks_the_source_extent_before_copying",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_common_error_descriptions_are_private_and_keyed",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_accept_loop_retries_only_interrupted_accepts",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_legacy_spop_path_has_bounded_timeout",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_transaction_cache_config_is_bounded_before_calloc",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_append_string_preflights_payload_before_mutating_the_frame",
+        "modsecurity_connector_tests.test_runtime_reliability_contract.RuntimeReliabilityContractTests.test_haproxy_append_string_runtime_boundaries"
+      ],
+      "source": "tests/test_runtime_reliability_contract.py",
+      "source_sha256": "746e1483b90bfe5a14842c9132207658ce23a0f56bf39aede10a2c2e7d1193ca"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "connector_suite/modsecurity_connector_tests/test_runtime_response_observation_policy.py",
       "on_demand_definitions": [
         "modsecurity_connector_tests.test_runtime_response_observation_policy.RuntimeLateSafeEventTests.test_real_write_short_flush_serialization_and_allocation_failures_do_not_abort_safe",
@@ -12115,238 +12173,6 @@
       ],
       "source": "tests/test_six_connector_core_completion.py",
       "source_sha256": "27d4b5d9f435301f9b7b009df2ebfefc41126a77fa462f38a96b55f9839aa73e"
-    },
-    {
-      "contains_selected_definitions": [
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_specialist_collection_requires_explicit_on_demand_before_effects"
-      ],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_coverage.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_accepts_a_measured_repository_file",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_migrated_framework_source_is_not_parent_coverage",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_rejects_external_paths_even_with_execution_counts",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_rejects_a_report_without_actual_execution",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_rejects_stale_report_directory_before_starting_tests",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_native_notes_without_execution_counters_are_not_coverage",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_go_coverage_supplies_reviewed_overlay_to_listing_and_measurement",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_offline_admission_retains_units_without_discovering_other_specialists",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_normal_offline_python_stays_in_measured_partition",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_timing_offline_python_stays_in_unmeasured_partition",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_offline_measurement_rejects_native_selection",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_timing_command_has_no_inherited_coverage_startup_or_discovery_optin",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_measured_command_uses_master_rcfile_and_exact_inventory_selector",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_subprocess_audit_rejects_data_that_only_imported_the_parent_module",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_subprocess_audit_accepts_a_distinct_file_with_actual_child_body_observation",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_child_witness_ignores_unrelated_framework_sources",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_child_witness_copy_survives_raw_combine_cleanup_with_exact_bytes",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_child_witness_retention_rejects_a_symlink_source",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_timing_stage_rejects_unexpected_parallel_coverage_data",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_offline_summary_cannot_claim_another_admitted_case",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_finalization_retains_completed_offline_measurement_evidence",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_finalization_rejects_other_revision_before_combining_data",
-        "modsecurity_connector_tests.test_sonar_coverage.SonarCoverageTests.test_finalization_rejects_other_or_unbound_framework_before_combining"
-      ],
-      "source": "tests/test_sonar_coverage.py",
-      "source_sha256": "0355d2dad953d49b6703a017e6095a88158659eaeb4652297b583e7e52be6a14"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_evidence_boundaries.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_rejects_outside_symlink_before_restore",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_fifo_fails_without_waiting_for_a_writer",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_cannot_alias_an_outside_hardlink",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_rejects_oversized_input_without_unbounded_read",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_checks_directory_trust_before_reading",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_current_run_marker_does_not_accept_a_valid_prefix_after_short_read",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_owned_legacy_marker_preserves_append_and_explicit_id_behavior",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_public_prepare_cannot_overwrite_an_outside_marker_target",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_private_job_summary_still_proves_completion",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_stored_summary_cannot_read_outside_private_job",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_stored_summary_cannot_follow_a_symlink",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_refresh_uses_only_the_invocations_log_root",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_latest_native_record_retains_its_actual_loaded_directory",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_supplied_native_records_cannot_authorize_external_metadata_inputs",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_native_metadata_uses_fixture_identity_and_confined_record_bytes",
-        "modsecurity_connector_tests.test_sonar_evidence_boundaries.SonarEvidenceBoundaryTests.test_latest_native_record_does_not_follow_a_link"
-      ],
-      "source": "tests/test_sonar_evidence_boundaries.py",
-      "source_sha256": "40283230b57d7f345e3fa60711a1ce62c2258ce591ecc4d4513a620bafa230d5"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_ci.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_analyze_exports_actual_producer_capture_directory",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_host_archive_reuses_reviewed_transport_without_bypass",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_project_inventory_matches_real_native_producer_targets",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_settings_preserve_parent_headers_and_full_security_depth",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_settings_reject_missing_parent_header",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_settings_reject_false_pr_identity",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_external_root_rejects_checkout",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_external_root_rejects_shared_ancestor_without_chmod",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_sdk_transfer_output_rejects_shared_ancestor_without_mutation",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_sdk_transfer_output_creates_private_fresh_external_directory",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_sdk_transfer_preserves_real_relative_library_link",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_sdk_transfer_rejects_wrong_revision_source_or_digest",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_sdk_transfer_rejects_archive_escape",
-        "modsecurity_connector_tests.test_sonar_native_ci.SonarNativeCiTests.test_ctu_limits_reject_insufficient_resources"
-      ],
-      "source": "tests/test_sonar_native_ci.py",
-      "source_sha256": "8a6643fdc5c813013e62a94b9ad794010e9e07973948ff5a1c98fcb3b070aca8"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_context.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_contract_versions_remain_ascii_after_concise_regex_change",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_framework_modsecurity_identity_is_passive_and_complete",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_framework_gitlink_mismatch_is_rejected_before_network",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_bad_cached_checksum_cannot_reach_extraction",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_verified_cached_archive_is_read_without_mutation_or_network",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_recovers_after_network_unreachable",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_exhaustion_is_bounded",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_retries_partial_timeout_without_stale_bytes",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_retries_temporary_http_failure",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_does_not_retry_permanent_http_failure",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_transport_does_not_retry_tls_verification_failure",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_downloaded_checksum_failure_is_not_retried",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_download_redirect_cannot_downgrade_https",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_download_failure_preserves_preexisting_destination",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_archive_cannot_escape_its_expected_source_tree",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_output_parser_grammar_rejects_before_policy_or_filesystem_effects",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_output_parser_grammar_preserves_literal_supported_names",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_output_roots_reject_source_reuse_and_symlink_redirection",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_output_root_rejects_shared_ancestor_without_mutation",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_required_generated_artifacts_must_be_regular_and_nonempty",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_include_manifest_uses_only_existing_configured_host_directories",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_nginx_generated_includes_accept_joined_and_quoted_paths",
-        "modsecurity_connector_tests.test_sonar_native_context.SonarNativeContextTests.test_nginx_generated_includes_do_not_backtrack_across_near_matches"
-      ],
-      "source": "tests/test_sonar_native_context.py",
-      "source_sha256": "431cece1650cba6672a9997ab42db2d1142d120b632ced452c104d83976abcfb"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_security.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_target_export_integrity",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_changed_header_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_missing_declared_source_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_unlinked_translation_unit_excluded",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_dirty_checkout_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_checkout_output_rejected_without_mutation",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_unknown_link_producer_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_authorized_external_generated_context",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_unadmitted_external_generated_source_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_bounded_internal_lto_context_preserves_parent_membership",
-        "modsecurity_connector_tests.test_sonar_native_security.NativeSecurityCaptureTest.test_internal_lto_limit_rejects_unknown_parent_object"
-      ],
-      "source": "tests/test_sonar_native_security.py",
-      "source_sha256": "f5dcaf693ee4f4ab7361b823c1721bfa06394724f6326908e11c92f815c42fb3"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_security_capture.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeCompilerEnvironmentTest.test_implicit_environment_rejected_before_compiler",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeCompilerEnvironmentTest.test_clang_override_environment_rejected_before_compiler",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeArchiveArgumentTest.test_response_named_object_remains_a_literal_archive_operand",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeArchiveArgumentTest.test_option_named_output_remains_a_literal_archive_operand",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeArchiveArgumentTest.test_supported_operation_alias_preserves_capture_receipt",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_capture_and_work_roots_reject_before_tool",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_link_operand_authority_rejects_before_tool",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_valid_link_retains_exact_bytes_and_receipt",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_nonlink_and_version_probes_preserve_argv",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_post_tool_link_replacements_cannot_be_retained",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_retained_and_receipt_destinations_are_exclusive",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_failed_tool_status_is_returned_without_retention",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_output_change_during_held_fd_copy_is_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_retained_stream_constructor_failure_closes_descriptor",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_receipt_stream_constructor_failure_closes_descriptor",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_failure_preserves_same_uid_namespace_replacement",
-        "modsecurity_connector_tests.test_sonar_native_security_capture.NativeGoOutputAuthorityTest.test_partial_receipt_write_fails_without_valid_certificate"
-      ],
-      "source": "tests/test_sonar_native_security_capture.py",
-      "source_sha256": "eaa9e230d1e684f70405ed78a7755a54fb187be704558473eb7de6b1c0d4e1ae"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_security_go.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_security_go.GoNativeProducerChainTest.test_approved_producer_chain_receipt",
-        "modsecurity_connector_tests.test_sonar_native_security_go.GoNativeProducerChainTest.test_unexpected_postlink_mutation_rejected"
-      ],
-      "source": "tests/test_sonar_native_security_go.py",
-      "source_sha256": "0b9112a1cbb2e27fbc06fb5362ee1cfde41bacd7872cf76be68a0730f949c185"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_native_security_mapping.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_native_security_mapping.LighttpdRuntimeSourceNamesTest.test_native_lighttpd_producers_use_relative_runtime_names",
-        "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_original_source_and_header_context_admitted",
-        "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_altered_copied_header_rejected",
-        "modsecurity_connector_tests.test_sonar_native_security_mapping.NativeSourceMappingTest.test_shared_writable_ancestor_rejected"
-      ],
-      "source": "tests/test_sonar_native_security_mapping.py",
-      "source_sha256": "b67a61ba925f65836bf64cda781ca8acbb897a9760081f0a7e1bdc51e0823abd"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_reliability_contract.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_traefik_result_payload_uses_fail_closed_bounded_copies",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_traefik_result_payload_wire_contract_for_optional_text",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_authorization_listener_initializes_peer_and_local_socket_state",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_traefik_runtime_lock_pairs_keep_stable_service_references",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_traefik_unread_peer_send_path_has_a_monotonic_deadline",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_oracle_handles_a_missing_optional_json_string_without_dereference",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_oracle_result_context_keeps_phase_processing_out_of_main",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_startup_diagnostics_guard_the_standard_error_stream",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_append_bytes_checks_the_source_extent_before_copying",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_common_error_descriptions_are_private_and_keyed",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_accept_loop_retries_only_interrupted_accepts",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_legacy_spop_path_has_bounded_timeout",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_transaction_cache_config_is_bounded_before_calloc",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_append_string_preflights_payload_before_mutating_the_frame",
-        "modsecurity_connector_tests.test_sonar_reliability_contract.SonarReliabilityContractTests.test_haproxy_append_string_runtime_boundaries"
-      ],
-      "source": "tests/test_sonar_reliability_contract.py",
-      "source_sha256": "4d1fc108ad9854acebac290646bb81acc4a8eebb7bf8bc53a704484a9a3ae5c5"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "connector_suite/modsecurity_connector_tests/test_sonar_scope.py",
-      "on_demand_definitions": [
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_preserves_cfamily_tests_and_connector_build_scripts",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_python_minor_drift",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_language_blind_test_scope",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_nested_build_script_exclusion",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_real_workflow_exclusion_even_with_github_readme",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_maintained_json_config_exclusion_even_with_config_readme",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_maintained_yaml_example_exclusion_even_with_examples_readme",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_includes_workflow_fixtures_alongside_real_workflows",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_fixture_directory_does_not_exempt_python",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_fixture_directory_does_not_exempt_nested_yaml",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_excludes_entire_root_reports_directory_from_both_scopes",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_all_other_tracked_directories_and_suffixes_remain_in_scope",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_new_directory_or_unknown_suffix_exclusions",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_test_scope_leaks_from_excluded_roots",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_unmatched_extra_exclusion_patterns",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_requires_scm_ignore_independence",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_config_cannot_be_hidden_in_test_scope",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_readme_alone_does_not_count_as_analyzed_component",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_preserves_distributed_python_go_test_classification",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_ci_prefixed_python_unittest_is_classified_as_test",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_ci_suffixed_python_unittest_is_classified_as_test",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_rejects_ambiguous_property_files",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_scope_patterns_reject_foreign_glob_syntax",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_requires_independent_submodule_boundary",
-        "modsecurity_connector_tests.test_sonar_scope.SonarScopeTests.test_requires_review_when_go_module_inventory_changes"
-      ],
-      "source": "tests/test_sonar_scope.py",
-      "source_sha256": "8ff1cc707758a07bbc420296fa9110cd8c7bb3ce32885e0e805cb6f70da19617"
     },
     {
       "contains_selected_definitions": [],
@@ -13710,9 +13536,8 @@
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateContractTests.test_unsafe_candidate_expression_fails_before_parent_projection",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateContractTests.test_cli_reports_the_verified_candidate",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateContractTests.test_cli_rejects_an_invalid_expected_parent_framework_sha",
-        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_trusted_companion_ignores_candidate_and_ambient_packages",
+        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_trusted_parser_ignores_candidate_and_ambient_packages",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_companion_free_git_parser_module_needs_no_companion",
-        "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_invalid_trusted_companion_is_rejected_without_checkout_fallback",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_unreviewed_trusted_imports_fail_before_side_effects",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_explicit_candidate_mrts_requires_real_approved_pair_and_default_stays_locked",
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_explicit_candidate_mrts_refuses_malformed_missing_mismatch_and_dishonest_old_lock",
@@ -13723,7 +13548,7 @@
         "modsecurity_connector_tests.test_verify_framework_candidate_contract.VerifyFrameworkCandidateGitContextTests.test_missing_selected_action_blob_is_rejected"
       ],
       "source": "tests/test_verify_framework_candidate_contract.py",
-      "source_sha256": "4acb730e0e7ffd640b145ac3717d53342dacea31fc81eb698dcd1342db582465"
+      "source_sha256": "aac2c10f86942c0632b5c618ac2ece20132c5c0e27f5a57b3c8470ba96eddeda"
     },
     {
       "contains_selected_definitions": [],
@@ -13987,13 +13812,10 @@
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_static_lock_provenance_binds_release_asset_and_version_tuples",
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_action_release_resolution_keeps_valid_and_invalid_paths_distinct",
         "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_crs_version_pinning_uses_a_safe_runtime_temp_file",
-        "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_archive_member_validation_rejects_path_escape",
-        "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.PrivateSonarSourceRoleTest.test_complete_current_role_passes_both_pin_passes",
-        "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.PrivateSonarSourceRoleTest.test_source_role_rejects_wrong_path_job_fields_and_duplicates",
-        "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.PrivateSonarSourceRoleTest.test_upstream_lock_and_generic_release_checks_remain_required"
+        "modsecurity_test_framework.selftests.ci_security.test_ci_security_contract.CiSecurityContractTest.test_archive_member_validation_rejects_path_escape"
       ],
       "source": "framework/tests/ci_security/test_ci_security_contract.py",
-      "source_sha256": "4a51804d51cc44f72f95ec093e98bd8f8dd7da4517fd61168505fb4b78622dc0"
+      "source_sha256": "7a157b709d9b880707deae77be6fc26278caf931dd650078e5024e45de6ecb9c"
     },
     {
       "contains_selected_definitions": [],
@@ -14023,9 +13845,9 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CommonCanonicalPinsPathTest.test_real_common_path_is_read",
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CommonCanonicalPinsPathTest.test_symlinked_ci_lib_cannot_redirect_pin_reads_outside_root",
-        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.DiagnosticSourceProvenanceTest.test_dedicated_source_owner_and_namespace_identity_are_distinct",
-        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.DiagnosticSourceProvenanceTest.test_source_tuple_corruption_and_unregistered_fields_fail",
-        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.DiagnosticSourceProvenanceTest.test_namespace_mentions_do_not_hide_executable_or_ordinary_pins",
+        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalSourceProvenanceTest.test_namespace_mentions_do_not_hide_ordinary_action_pins",
+        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.ReviewedScanActionCanonicalPinsTest.test_retired_private_diagnostic_role_is_absent_from_canonical_source",
+        "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.ReviewedScanActionCanonicalPinsTest.test_official_scan_action_is_the_reviewed_latest_canonical_pin",
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolPinsTest.test_complete_group_is_returned_by_executable",
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolPinsTest.test_incomplete_group_fails_closed",
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolPinsTest.test_range_version_and_foreign_package_are_rejected",
@@ -14036,7 +13858,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_common_canonical_pins.CanonicalGoToolInventoryTest.test_incomplete_go_tool_group_is_reported"
       ],
       "source": "framework/tests/ci_security/test_common_canonical_pins.py",
-      "source_sha256": "a25ed3e29e0472a653d03b631e49470d49eeb47a4c77668b0cf8cd030948797d"
+      "source_sha256": "2ee2aa19166d22f388ab26cee41e9ea30752e98e866814a0638018c5447423b6"
     },
     {
       "contains_selected_definitions": [],
@@ -14283,12 +14105,12 @@
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_initialized_admission_roots_exist_and_are_private",
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_failed_parent_or_framework_revision_stops_before_tests",
-        "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_exact_rust_checkout_runs_all_three_guards_only_after_identity_checks",
+        "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_exact_rust_checkout_runs_all_guards_only_after_identity_checks",
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_guards_never_run_after_fetch_identity_or_cleanliness_failure",
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "f831a646f7e17ccb460e736104e653ffff7bbf1f3219c2d8c85551b41e91aed9"
+      "source_sha256": "6fa429e95263a348852970a14280aacc4d3986b7c2b2069ccf7da9f2f2c0dc72"
     },
     {
       "contains_selected_definitions": [],
@@ -14312,6 +14134,19 @@
       ],
       "source": "framework/tests/ci_security/test_osv_evidence_contract.py",
       "source_sha256": "ede11d6d04beb4ea67d176f98e6e67d955d5d4bff966a5ed22dcb6160a7b5ebb"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/ci_security/test_parent_rust_workflows.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_uses_root_identity_official_signed_scanner_and_real_gate",
+        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_sonar_contract_rejects_wrong_project_host_secret_scope_and_signature",
+        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_all_current_parent_rust_sources_remain_in_sonar_scope",
+        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_dependency_codeql_and_secret_pr_checks_include_rust",
+        "modsecurity_test_framework.selftests.ci_security.test_parent_rust_workflows.ParentRustWorkflowTests.test_recorded_framework_contract_job_has_no_runtime_or_secret_authority"
+      ],
+      "source": "framework/tests/ci_security/test_parent_rust_workflows.py",
+      "source_sha256": "a29a1a7a556a8c97e50e978ec5f49e210099ba72dd3e2668755dc5f8ba2c914d"
     },
     {
       "contains_selected_definitions": [],
@@ -14399,8 +14234,6 @@
       "framework_path": "tests/ci_security/test_sync_canonical_workflow_pins.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_record_field_replacement_is_scoped_to_record",
-        "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_diagnostic_role_is_exact_and_separate_from_release_actions",
-        "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_native_lock_producer_emits_and_checks_diagnostic_role",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_source_discovery_rejects_incomplete_new_group",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_workflow_generation_updates_pin_and_comment",
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_unknown_remote_action_is_rejected",
@@ -14414,7 +14247,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_sync_canonical_workflow_pins.CanonicalWorkflowPinsTest.test_write_rejects_symlinked_generated_output"
       ],
       "source": "framework/tests/ci_security/test_sync_canonical_workflow_pins.py",
-      "source_sha256": "2186d87d7d04025b6916e8a10069bb550cc9b9681059886730c07c861a7750c8"
+      "source_sha256": "ba0fcebe38c8501fb648e528131aa56ec4f1cd0f9373f56e45392a64b6a3a41e"
     },
     {
       "contains_selected_definitions": [],
@@ -14568,7 +14401,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_update_workflow_tools.WorkflowToolUpdaterTests.test_native_helper_is_orchestrated_only_by_canonical_maintenance"
       ],
       "source": "framework/tests/ci_security/test_update_workflow_tools.py",
-      "source_sha256": "4f7a749d4a7bc4dce1bdba2dedaee3fe0a73bb51ddd14597987840fd2eee1ed7"
+      "source_sha256": "4fed9ae6e9c1e73ffde6c006dad30459d777a97c154cd49d6e49b1b677fc1e29"
     },
     {
       "contains_selected_definitions": [],
@@ -15216,16 +15049,16 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_protected_reusable_callee_contract_changes_are_rejected",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_lighttpd_dispatch_default_is_the_only_permitted_interface_difference",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.WorkflowSourcesTests.test_protected_reusable_missing_or_symlinked_source_has_no_fallback",
-        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrozenNodeActionAdmissionTests.test_reviewed_node_retains_actual_composite_shellcheck_input",
-        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrozenNodeActionAdmissionTests.test_mutated_node_type_or_bytes_never_fall_back_to_composite",
-        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrozenNodeActionAdmissionTests.test_metadata_aliases_missing_role_and_symlink_sources_fail",
-        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.FrozenNodeActionAdmissionTests.test_unknown_node_docker_and_renamed_frozen_action_fail",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeActionSourceAdmissionTests.test_composite_without_private_action_retains_actual_shellcheck_input",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeActionSourceAdmissionTests.test_unsupported_node_and_docker_never_fall_back_to_composite",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeActionSourceAdmissionTests.test_alternate_metadata_and_source_symlinks_fail_before_process",
+        "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeActionSourceAdmissionTests.test_empty_composite_inventory_fails_before_process",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_accepts_one_literal_executable",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_invalid_value_rejected_before_allocation_or_process",
         "modsecurity_test_framework.selftests.connector_adapter.test_workflow_sources.CompositeShellcheckAdmissionTests.test_shellcheck_rechecked_before_actionlint_process"
       ],
       "source": "framework/tests/connector_adapter/test_workflow_sources.py",
-      "source_sha256": "1987794bbf88317c6ee4c135c44f403bdf524807526037d0028ef3f99a294c71"
+      "source_sha256": "d4ac6694f03d824033ff7d47eeef6068a667ed249864fc28de40f88f9e4b4fb9"
     },
     {
       "contains_selected_definitions": [],
@@ -16628,6 +16461,31 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_case_matrix_contracts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_default_build_root_requires_an_explicit_verified_run_root",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_non_materializable_case_is_not_force_all_executable_or_promotable",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_report_layout_writes_only_allowlisted_output_paths",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_connector_report_normalization_does_not_follow_an_untrusted_symlink",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_report_equivalence_rejects_injected_volatile_metadata_line",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_check_test_matrix_rejects_non_framework_output_roots",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_haproxy_summary_keeps_verified_and_crs_case_semantics",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_haproxy_case_extraction_rejects_non_mapping_case_payloads",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_haproxy_variant_summary_remains_deduplicated",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_connector_smoke_row_preserves_snapshot_details",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_connector_summary_loading_keeps_snapshot_fallbacks",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_case_metadata_scope_and_tags_are_preserved",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_rule_identifier_parser_is_bounded_and_preserves_delimiters",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_observed_runtime_cell_keeps_non_promotable_control",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_non_promotable_matrix_suffix_is_not_rendered_as_pass",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_phase1_request_body_gap_is_not_promotion_eligible",
+        "modsecurity_test_framework.selftests.security_regression.test_case_matrix_contracts.GenerateCaseMatrixTests.test_runtime_snapshot_sections_keep_shared_status_and_evidence_order"
+      ],
+      "source": "framework/tests/security_regression/test_case_matrix_contracts.py",
+      "source_sha256": "d0ccf3788ea7f456caab095c0963f34c9d912f88a5d8d508f6640dc723558c44"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/security_regression/test_checker_series_and_ci_inventory.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.security_regression.test_checker_series_and_ci_inventory.test_ci_inventory_discovers_longest_fields_and_rejects_incomplete_groups",
@@ -16673,23 +16531,23 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_common_shell_sonar_contracts.py",
+      "framework_path": "tests/security_regression/test_common_shell_contracts.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_nginx_configured_quic_source_flags_preserve_include_order",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_nginx_configured_non_quic_source_remains_accepted",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_nginx_unconfigured_source_is_rejected_without_flags",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_nginx_explicit_flat_headers_take_precedence_over_source",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_runtime_staging_rejects_a_symlink_destination",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_library_helpers_return_expected_statuses_without_exiting_caller",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_openssl_and_aws_lc_pins_reject_inherited_and_post_source_mutation",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_prerequisite_wrappers_propagate_blocked_and_failed_statuses",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_runtime_provisioning_requires_explicit_download_and_build_opt_in",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_default_case_paths_preserve_the_existing_safe_flow",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_runtime_path_guard_rejects_all_source_checkout_roots",
-        "modsecurity_test_framework.selftests.security_regression.test_common_shell_sonar_contracts.CommonShellSonarContractsTest.test_mrts_generated_paths_are_confined_to_the_build_root"
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_nginx_configured_quic_source_flags_preserve_include_order",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_nginx_configured_non_quic_source_remains_accepted",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_nginx_unconfigured_source_is_rejected_without_flags",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_nginx_explicit_flat_headers_take_precedence_over_source",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_runtime_staging_rejects_a_symlink_destination",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_library_helpers_return_expected_statuses_without_exiting_caller",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_openssl_and_aws_lc_pins_reject_inherited_and_post_source_mutation",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_prerequisite_wrappers_propagate_blocked_and_failed_statuses",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_runtime_provisioning_requires_explicit_download_and_build_opt_in",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_default_case_paths_preserve_the_existing_safe_flow",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_runtime_path_guard_rejects_all_source_checkout_roots",
+        "modsecurity_test_framework.selftests.security_regression.test_common_shell_contracts.CommonShellContractsTest.test_mrts_generated_paths_are_confined_to_the_build_root"
       ],
-      "source": "framework/tests/security_regression/test_common_shell_sonar_contracts.py",
-      "source_sha256": "4194e53ca7f6c9f888ccd84ec457eebcba213990585aa4c910f699ac07dd7ee2"
+      "source": "framework/tests/security_regression/test_common_shell_contracts.py",
+      "source_sha256": "5f8bc51a6de66569f99218f50374b4d9223bc95f658120af6b910cd0b8e4db70"
     },
     {
       "contains_selected_definitions": [],
@@ -16757,43 +16615,43 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_common_versions_sonar_provenance.py",
+      "framework_path": "tests/security_regression/test_common_versions_provenance.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_shell_variable_expansion_accepts_ascii_names_and_rejects_invalid_names",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_parse_common_resolves_modsecurity_v3_approved_literals_before_aliases",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_modsecurity_v3_release_requires_reviewed_tag_and_commit_pair",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_unknown_results_fail_closed_while_local_policy_entries_are_not_applicable",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_modsecurity_v3_release_blocks_missing_or_malformed_immutable_anchor",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_dotted_version_parser_keeps_legacy_match_boundaries_without_regex_backtracking",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_trusted_https_path_prefix_preserves_dynamic_value_forms",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_unofficial_tarball_host_is_rejected_before_any_http_lookup",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_official_tarball_host_and_checksum_are_checked_with_fixture_responses",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_apr_util_pinned_tuple_uses_the_official_asset_and_checksum",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_apr_util_rejects_invalid_local_provenance_before_http_lookup",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_outdated_tarball_only_plans_an_update_until_update_mode_is_requested",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_haproxy_rejects_mismatched_pin_before_any_http_lookup",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_haproxy_requires_a_checksum_before_any_http_lookup",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_haproxy_htx_version_transition_is_an_automatic_atomic_tuple",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_haproxy_htx_checksum_drift_is_an_automatic_atomic_tuple",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_haproxy_htx_literal_source_url_never_becomes_a_checksum_url",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_check_mode_does_not_apply_a_planned_update",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_update_allows_only_a_common_sh_fixture_below_build_root",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_update_accepts_strict_version_sha_and_https_url_values",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_update_rejects_invalid_network_values_without_mutating_target",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_update_rejects_a_common_sh_path_outside_build_root_without_writing",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_maintenance_mode_classifies_all_permitted_outcomes",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_safe_partial_update_preserves_all_manual_provenance_lines_and_revalidates",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_post_write_validation_failure_rolls_back_through_safe_update_path",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_complete_haproxy_update_becomes_a_noop_when_already_applied",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_common_version_regressions_are_invariant_after_candidate_application",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_publisher_focused_suite_accepts_real_and_synthetic_applied_tuples",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_markdown_summary_preserves_manual_and_fatal_sections",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_maintenance_rejects_a_nonreversible_automatic_source_value",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_maintenance_mode_rejects_fatal_statuses_and_variable_overlap_without_writing",
-        "modsecurity_test_framework.selftests.security_regression.test_common_versions_sonar_provenance.CommonVersionProvenanceTests.test_manual_review_classification_requires_fixed_identity_and_byte_exact_pins"
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_shell_variable_expansion_accepts_ascii_names_and_rejects_invalid_names",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_parse_common_resolves_modsecurity_v3_approved_literals_before_aliases",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_modsecurity_v3_release_requires_reviewed_tag_and_commit_pair",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_unknown_results_fail_closed_while_local_policy_entries_are_not_applicable",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_modsecurity_v3_release_blocks_missing_or_malformed_immutable_anchor",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_dotted_version_parser_keeps_legacy_match_boundaries_without_regex_backtracking",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_trusted_https_path_prefix_preserves_dynamic_value_forms",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_unofficial_tarball_host_is_rejected_before_any_http_lookup",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_official_tarball_host_and_checksum_are_checked_with_fixture_responses",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_apr_util_pinned_tuple_uses_the_official_asset_and_checksum",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_apr_util_rejects_invalid_local_provenance_before_http_lookup",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_outdated_tarball_only_plans_an_update_until_update_mode_is_requested",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_haproxy_rejects_mismatched_pin_before_any_http_lookup",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_haproxy_requires_a_checksum_before_any_http_lookup",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_haproxy_htx_version_transition_is_an_automatic_atomic_tuple",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_haproxy_htx_checksum_drift_is_an_automatic_atomic_tuple",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_haproxy_htx_literal_source_url_never_becomes_a_checksum_url",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_check_mode_does_not_apply_a_planned_update",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_update_allows_only_a_common_sh_fixture_below_build_root",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_update_accepts_strict_version_sha_and_https_url_values",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_update_rejects_invalid_network_values_without_mutating_target",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_update_rejects_a_common_sh_path_outside_build_root_without_writing",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_maintenance_mode_classifies_all_permitted_outcomes",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_safe_partial_update_preserves_all_manual_provenance_lines_and_revalidates",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_post_write_validation_failure_rolls_back_through_safe_update_path",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_complete_haproxy_update_becomes_a_noop_when_already_applied",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_common_version_regressions_are_invariant_after_candidate_application",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_publisher_focused_suite_accepts_real_and_synthetic_applied_tuples",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_markdown_summary_preserves_manual_and_fatal_sections",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_maintenance_rejects_a_nonreversible_automatic_source_value",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_maintenance_mode_rejects_fatal_statuses_and_variable_overlap_without_writing",
+        "modsecurity_test_framework.selftests.security_regression.test_common_versions_provenance.CommonVersionProvenanceTests.test_manual_review_classification_requires_fixed_identity_and_byte_exact_pins"
       ],
-      "source": "framework/tests/security_regression/test_common_versions_sonar_provenance.py",
-      "source_sha256": "ef4f49427f1c3568d2c241395544a03a29f5d4f8f67bf412293464ea1398f6c6"
+      "source": "framework/tests/security_regression/test_common_versions_provenance.py",
+      "source_sha256": "5fc909f1e357c9fed22faebecbe89578ef1104ac6e7fba84fb4cc8c491939ffc"
     },
     {
       "contains_selected_definitions": [],
@@ -16813,6 +16671,20 @@
       ],
       "source": "framework/tests/security_regression/test_connector_smoke_common_hardening.py",
       "source_sha256": "70ca6288a1acaf303024ddc4e80f4ede2442605638c692765c496ea6d32fdae4"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_connector_work_queue_contracts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_private_runtime_root_rejects_public_parent_and_accepts_private_root",
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_summary_paths_are_confined_before_any_file_read",
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_output_root_is_limited_to_the_trusted_roots",
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_refactored_classification_and_priority_contracts",
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_main_rejects_untrusted_output_without_writing",
+        "modsecurity_test_framework.selftests.security_regression.test_connector_work_queue_contracts.ConnectorWorkQueueTests.test_main_writes_only_under_a_valid_connector_root"
+      ],
+      "source": "framework/tests/security_regression/test_connector_work_queue_contracts.py",
+      "source_sha256": "30f5c50cddc5d89c1e80a9313f833300f00650ffdb6ed8f13e8748054f6c89b8"
     },
     {
       "contains_selected_definitions": [],
@@ -16858,75 +16730,18 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_generate_case_matrix_sonar.py",
+      "framework_path": "tests/security_regression/test_generated_report_utils_contracts.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_default_build_root_requires_an_explicit_verified_run_root",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_non_materializable_case_is_not_force_all_executable_or_promotable",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_report_layout_writes_only_allowlisted_output_paths",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_connector_report_normalization_does_not_follow_an_untrusted_symlink",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_report_equivalence_rejects_injected_volatile_metadata_line",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_check_test_matrix_rejects_non_framework_output_roots",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_haproxy_summary_keeps_verified_and_crs_case_semantics",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_haproxy_case_extraction_rejects_non_mapping_case_payloads",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_haproxy_variant_summary_remains_deduplicated",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_connector_smoke_row_preserves_snapshot_details",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_connector_summary_loading_keeps_snapshot_fallbacks",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_case_metadata_scope_and_tags_are_preserved",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_rule_identifier_parser_is_bounded_and_preserves_delimiters",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_observed_runtime_cell_keeps_non_promotable_control",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_non_promotable_matrix_suffix_is_not_rendered_as_pass",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_phase1_request_body_gap_is_not_promotion_eligible",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_case_matrix_sonar.GenerateCaseMatrixSonarTests.test_runtime_snapshot_sections_keep_shared_status_and_evidence_order"
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_portable_path_reference_redacts_lexical_local_roots",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_portable_path_reference_preserves_nonmatching_paths",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_portable_path_reference_keeps_lexical_escapes_inert_and_redacted",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_portable_markdown_text_redacts_multiple_paths_and_preserves_punctuation",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_redaction_uses_lexical_components_not_public_temp_absolute_literals",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_language_switch_retains_english_and_german_links",
+        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_contracts.GeneratedReportUtilsTests.test_generated_markdown_rejects_an_untrusted_run_id_with_markdown_syntax"
       ],
-      "source": "framework/tests/security_regression/test_generate_case_matrix_sonar.py",
-      "source_sha256": "92b1d584173ad2090fe7848e8ccc025ae0c6c449b147dc29000643a3b4c1d081"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_generate_connector_work_queue_sonar.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_private_runtime_root_rejects_public_parent_and_accepts_private_root",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_summary_paths_are_confined_before_any_file_read",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_output_root_is_limited_to_the_trusted_roots",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_refactored_classification_and_priority_contracts",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_main_rejects_untrusted_output_without_writing",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_connector_work_queue_sonar.ConnectorWorkQueueSonarTests.test_main_writes_only_under_a_valid_connector_root"
-      ],
-      "source": "framework/tests/security_regression/test_generate_connector_work_queue_sonar.py",
-      "source_sha256": "0df4d61e45a59ef1442b9b06f31ab7ba32d24298b7088a3caf2b0b64276200ff"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_generate_phase_work_queue_sonar.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_phase_coverage_pattern_has_bounded_columns_and_parses_valid_rows",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_status_normalization_has_no_duplicate_status_literal",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_direction_priority_and_normalization_preserve_policy_order",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_priority_precedence_preserves_all_decision_classes",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_main_writes_fixed_reports_under_the_connector_root",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_main_rejects_an_unapproved_output_root_before_writing",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_main_rejects_a_symlinked_generated_report_directory",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_publicly_writable_roots_are_not_approved",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_approved_roots_reject_symlinks_and_foreign_frameworks",
-        "modsecurity_test_framework.selftests.security_regression.test_generate_phase_work_queue_sonar.GeneratePhaseWorkQueueSonarTests.test_secure_writer_replaces_a_final_symlink_without_following_it"
-      ],
-      "source": "framework/tests/security_regression/test_generate_phase_work_queue_sonar.py",
-      "source_sha256": "322256602679c62afdde3dbddc4cb50875b534a9917595cbf1244791f0b204d0"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_generated_report_utils_sonar.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_portable_path_reference_redacts_lexical_local_roots",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_portable_path_reference_preserves_nonmatching_paths",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_portable_path_reference_keeps_lexical_escapes_inert_and_redacted",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_portable_markdown_text_redacts_multiple_paths_and_preserves_punctuation",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_redaction_uses_lexical_components_not_public_temp_absolute_literals",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_language_switch_retains_english_and_german_links",
-        "modsecurity_test_framework.selftests.security_regression.test_generated_report_utils_sonar.GeneratedReportUtilsSonarTests.test_generated_markdown_rejects_an_untrusted_run_id_with_markdown_syntax"
-      ],
-      "source": "framework/tests/security_regression/test_generated_report_utils_sonar.py",
-      "source_sha256": "04c77822d51b941d9f3e773acd75f2e158bbf7450ca4a2764a91d569a06282f1"
+      "source": "framework/tests/security_regression/test_generated_report_utils_contracts.py",
+      "source_sha256": "4cde6ee45eb6f3ce95b8ee3cf49bb83a10e907fe6dea5deffba6a0c95882a33e"
     },
     {
       "contains_selected_definitions": [],
@@ -16958,17 +16773,17 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_import_mrts_cases_sonar.py",
+      "framework_path": "tests/security_regression/test_import_mrts_cases_contracts.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_rendering_and_definition_index_preserve_contract",
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_encoded_and_stage_requests_reject_malformed_input_and_keep_valid_data",
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_build_case_keeps_status_and_rule_identity",
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_private_roots_reject_public_or_symlink_output_paths",
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_main_rejects_shared_temp_fallback_without_writing",
-        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_sonar.ImportMrtsCasesSonarTests.test_main_imports_to_a_private_synthetic_output"
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_rendering_and_definition_index_preserve_contract",
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_encoded_and_stage_requests_reject_malformed_input_and_keep_valid_data",
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_build_case_keeps_status_and_rule_identity",
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_private_roots_reject_public_or_symlink_output_paths",
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_main_rejects_shared_temp_fallback_without_writing",
+        "modsecurity_test_framework.selftests.security_regression.test_import_mrts_cases_contracts.ImportMrtsCasesTests.test_main_imports_to_a_private_synthetic_output"
       ],
-      "source": "framework/tests/security_regression/test_import_mrts_cases_sonar.py",
-      "source_sha256": "d50aaa468d29befb515fd47333cc744158ca4441a60510d0447b13f94a2fcf3a"
+      "source": "framework/tests/security_regression/test_import_mrts_cases_contracts.py",
+      "source_sha256": "a9bf65bfce27e89b1e911ee1271a37d1f00be5ce9acd3b0656a90cf29012c264"
     },
     {
       "contains_selected_definitions": [],
@@ -17028,21 +16843,6 @@
       ],
       "source": "framework/tests/security_regression/test_mrts_common_posix_reliability.py",
       "source_sha256": "28c30eaf5341c4153fbf98be4b357d4cd6976bc838d53a20dc6e039d271cf4b1"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_mrts_common_sonar.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_variant_validation_accepts_supported_values_and_reports_errors_on_stderr",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_case_roots_remain_deduplicated_for_synthetic_safe_paths",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_golden_reference_roots_remain_blocked_on_synthetic_paths",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_rule_preamble_combines_only_synthetic_files",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_rule_preamble_writer_failure_keeps_previous_binding",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_no_mrts_and_results_helpers_return_success_without_corpus_access",
-        "modsecurity_test_framework.selftests.security_regression.test_mrts_common_sonar.MrtsCommonSonarRegressionTests.test_shell_source_uses_posix_test_and_explicit_terminal_returns"
-      ],
-      "source": "framework/tests/security_regression/test_mrts_common_sonar.py",
-      "source_sha256": "ca7b33f5831f79fb62a606b32adf1f8c2384d8a2feb434b56f30383664c93a33"
     },
     {
       "contains_selected_definitions": [],
@@ -17155,6 +16955,21 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_mrts_shell_contracts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_variant_validation_accepts_supported_values_and_reports_errors_on_stderr",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_case_roots_remain_deduplicated_for_synthetic_safe_paths",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_golden_reference_roots_remain_blocked_on_synthetic_paths",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_rule_preamble_combines_only_synthetic_files",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_rule_preamble_writer_failure_keeps_previous_binding",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_no_mrts_and_results_helpers_return_success_without_corpus_access",
+        "modsecurity_test_framework.selftests.security_regression.test_mrts_shell_contracts.MrtsCommonRegressionTests.test_shell_source_uses_posix_test_and_explicit_terminal_returns"
+      ],
+      "source": "framework/tests/security_regression/test_mrts_shell_contracts.py",
+      "source_sha256": "cfbaa835892d0943518bbc861d97df9747fb6d2908814d105d25f42403e2a069"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/security_regression/test_multipart_newline_runtime_difference.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.security_regression.test_multipart_newline_runtime_difference.MultipartNewlineRuntimeDifferenceTests.test_current_case_catalog_remains_loadable",
@@ -17162,6 +16977,63 @@
       ],
       "source": "framework/tests/security_regression/test_multipart_newline_runtime_difference.py",
       "source_sha256": "ac3eff8f5b0f7d198cab15cc71c4b5af5d4e6affc35fd0f3356ea4b6225ed075"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_native_analysis_boundaries.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_native_build_sdk_layout_is_accepted",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_mixed_sdk_layout_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_nginx_all_incs_accept_only_selected_sdk_headers",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_preseeded_sdk_directory_symlinks_preserve_external_sentinel",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_preseeded_output_symlink_preserves_external_sentinel",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_failed_real_compile_cannot_leave_success_record",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_successful_real_compile_preserves_exact_argv",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_parallel_runtime_probe_capture_selects_admitted_product_source",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_checkout_output_is_rejected_before_compile",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.NativeAnalysisBoundaryTests.test_absent_sdk_is_rejected_before_compile",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ApprovedSdkPreparationTests.test_fresh_private_source_parent_precedes_provisioning",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ApprovedSdkPreparationTests.test_existing_sdk_run_root_is_rejected_before_provisioning",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ApprovedSdkPreparationTests.test_symlinked_sdk_run_root_preserves_external_directory",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_reviewed_same_repository_scan_is_admitted_by_ordinary_boundary",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_reviewed_action_rejects_unsigned_and_executable_input_overrides",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_reviewed_action_rejects_environment_execution_hooks",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_reviewed_action_rejects_inherited_alternative_endpoint",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_reviewed_action_rejects_quoted_or_escaped_host_overrides",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_real_parent_and_framework_workflows_keep_minimal_permissions_and_closed_guards",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_parent_closed_guard_rejects_bypasses_and_unjustified_write_permissions",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_java_memory_limit_cannot_gain_execution_options",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_boundaries.ReviewedActionTokenBoundaryTests.test_fork_global_shell_foreign_action_and_host_mutations_are_rejected"
+      ],
+      "source": "framework/tests/security_regression/test_native_analysis_boundaries.py",
+      "source_sha256": "5725eb5a4630178fcc7770adf3222f621d0695ca5def6d2342ab2a1eccbff392"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_native_analysis_workflow_inline.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_official_scan_is_current_and_signature_checked",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_scan_has_fixed_framework_binding_and_actual_source_revision",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_token_is_confined_to_scan_with_same_repository_pr_and_read_permissions",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_language_scope_and_quality_gate_are_preserved",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_preparation_is_owned_by_workflow_and_bounded_per_step",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeAnalysisWorkflowTests.test_sdk_uses_fresh_private_parents_and_existing_approved_provisioner",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_failed_compiler_cannot_publish_stale_or_new_success_evidence",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_successful_compiler_retains_exact_arguments",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_self_spawn_uses_generated_recorder_and_real_compile_only_arguments",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_mixed_sdk_and_symlinked_outputs_are_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_output_overlap_cannot_mutate_checkout",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_source_snapshot_binds_workflow_instead_of_deleted_helper",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_cli_rejects_mismatched_framework_identity_before_capture",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_generated_recorder_mutation_fails_before_success_publication",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeRecorderBoundaryTests.test_unselected_native_source_still_fails_closed_inventory",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeArchiveBoundaryTests.test_archive_digest_failure_prevents_extraction",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeArchiveBoundaryTests.test_archive_parent_traversal_is_rejected_before_extraction",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeArchiveBoundaryTests.test_private_context_cannot_hide_a_writable_ancestor",
+        "modsecurity_test_framework.selftests.security_regression.test_native_analysis_workflow_inline.NativeArchiveBoundaryTests.test_generated_context_must_be_nonempty_and_regular"
+      ],
+      "source": "framework/tests/security_regression/test_native_analysis_workflow_inline.py",
+      "source_sha256": "a47936aee38a7691ee88999f5d5b6706855e8c6fbc4b51b1fcd96b098c1dabde"
     },
     {
       "contains_selected_definitions": [],
@@ -17283,6 +17155,24 @@
       ],
       "source": "framework/tests/security_regression/test_pcre2_archive_digest.py",
       "source_sha256": "bad687a74f12d1f2af5984fd59ce8899b7ba80ac241e2c402a302dba49ff0ea9"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_phase_work_queue_contracts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_phase_coverage_pattern_has_bounded_columns_and_parses_valid_rows",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_status_normalization_has_no_duplicate_status_literal",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_direction_priority_and_normalization_preserve_policy_order",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_priority_precedence_preserves_all_decision_classes",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_main_writes_fixed_reports_under_the_connector_root",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_main_rejects_an_unapproved_output_root_before_writing",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_main_rejects_a_symlinked_generated_report_directory",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_publicly_writable_roots_are_not_approved",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_approved_roots_reject_symlinks_and_foreign_frameworks",
+        "modsecurity_test_framework.selftests.security_regression.test_phase_work_queue_contracts.GeneratePhaseWorkQueueSonarTests.test_secure_writer_replaces_a_final_symlink_without_following_it"
+      ],
+      "source": "framework/tests/security_regression/test_phase_work_queue_contracts.py",
+      "source_sha256": "322256602679c62afdde3dbddc4cb50875b534a9917595cbf1244791f0b204d0"
     },
     {
       "contains_selected_definitions": [],
@@ -17408,18 +17298,38 @@
     },
     {
       "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_runtime_snapshot_sonar.py",
+      "framework_path": "tests/security_regression/test_runtime_input_path_boundaries.py",
       "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_case_row_keeps_strict_abort_non_promotable",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_response_body_pass_is_not_rendered_as_plain_pass",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_connector_smoke_requires_current_exit_status_and_case_evidence",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_stale_summary_and_external_case_paths_are_not_used",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_connector_smoke_preserves_missing_case_blocker_evidence",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_snapshot_layout_writes_only_the_expected_contained_path",
-        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_sonar.RuntimeSnapshotSonarTests.test_snapshot_layout_rejects_a_linked_target_escaping_the_output_root"
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ClientFilenameBoundaryTest.test_native_rejects_unsafe_names_before_filesystem_or_network",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ClientFilenameBoundaryTest.test_auth_rejects_unsafe_names_before_filesystem_or_network",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ClientFilenameBoundaryTest.test_native_keeps_valid_label_and_failure_receipt",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ClientFilenameBoundaryTest.test_auth_keeps_valid_name_and_failure_receipt",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ProposalEvidenceBoundaryTest.test_case_root_outside_declared_evidence_roots_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ProposalEvidenceBoundaryTest.test_source_binding_outside_declared_evidence_roots_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.ProposalEvidenceBoundaryTest.test_existing_admitted_json_reaches_qualification_boundary",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.TrustedSourceDirectoryBoundaryTest.test_existing_private_root_is_accepted_without_mode_changes",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.TrustedSourceDirectoryBoundaryTest.test_shared_nonsticky_ancestor_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.TrustedSourceDirectoryBoundaryTest.test_symlink_ancestor_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.TrustedSourceDirectoryBoundaryTest.test_foreign_directory_owner_is_rejected",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_input_path_boundaries.TrustedSourceDirectoryBoundaryTest.test_relative_or_missing_root_is_rejected_without_creation"
       ],
-      "source": "framework/tests/security_regression/test_runtime_snapshot_sonar.py",
-      "source_sha256": "b8ac026571d348940823220a12f5994b0a64c7131e11f77a2ad47c6683847db6"
+      "source": "framework/tests/security_regression/test_runtime_input_path_boundaries.py",
+      "source_sha256": "b4783db41620b264f49b07f31cb39c5ffacff344fdeee7882c7bff492104ca0f"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_runtime_snapshot_contracts.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_case_row_keeps_strict_abort_non_promotable",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_response_body_pass_is_not_rendered_as_plain_pass",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_connector_smoke_requires_current_exit_status_and_case_evidence",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_stale_summary_and_external_case_paths_are_not_used",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_connector_smoke_preserves_missing_case_blocker_evidence",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_snapshot_layout_writes_only_the_expected_contained_path",
+        "modsecurity_test_framework.selftests.security_regression.test_runtime_snapshot_contracts.RuntimeSnapshotTests.test_snapshot_layout_rejects_a_linked_target_escaping_the_output_root"
+      ],
+      "source": "framework/tests/security_regression/test_runtime_snapshot_contracts.py",
+      "source_sha256": "e8ba77b22a423232961a408604fb0316eac7082306f0323321138df3ce126a1a"
     },
     {
       "contains_selected_definitions": [],
@@ -17471,80 +17381,23 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/security_regression/test_shared_utility_regressions.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.security_regression.test_shared_utility_regressions.WorkflowMappingValueRegressionTests.test_advanced_mapping_values_are_rejected_without_rejecting_long_comments",
+        "modsecurity_test_framework.selftests.security_regression.test_shared_utility_regressions.GeneratedReportPathRedactionRegressionTests.test_home_root_paths_use_one_portable_reference",
+        "modsecurity_test_framework.selftests.security_regression.test_shared_utility_regressions.CommonShellStatusRegressionTests.test_modsecurity_git_wrapper_ignores_caller_git_function"
+      ],
+      "source": "framework/tests/security_regression/test_shared_utility_regressions.py",
+      "source_sha256": "03605e4ec2d559dc2f6847b2eb9d0129487710466a6aebedf0122d97a4e7c246"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/security_regression/test_shell_readwrite_redirection.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.security_regression.test_shell_readwrite_redirection.ShellReadwriteRedirectionTest.test_adjacent_and_spaced_redirections_preserve_io_and_close_fd"
       ],
       "source": "framework/tests/security_regression/test_shell_readwrite_redirection.py",
-      "source_sha256": "b31b5a8c9c044b5be3e729606fab4e1097c42b05e04d937c735a91fb9b1695c7"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_sonar_analysis_contract.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarScopeTests.test_root_git_metadata_is_excluded_without_hiding_product_directories",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_full_checker_rejects_source_revision_bypasses",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_full_checker_accepts_real_workflow",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_native_package_bootstrap_rejects_unreviewed_apt_sources",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_canonical_action_update_requires_matching_source_and_lock",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_reviewed_same_repository_scanner_is_allowed",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_mutated_trust_boundaries_are_rejected",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.SonarSecretBoundaryTests.test_exception_does_not_apply_to_other_workflows",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_native_build_sdk_layout_is_accepted",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_mixed_sdk_layout_is_rejected",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_nginx_all_incs_accept_only_selected_sdk_headers",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_preseeded_sdk_directory_symlinks_preserve_external_sentinel",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_preseeded_output_symlink_preserves_external_sentinel",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_failed_real_compile_cannot_leave_success_record",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_successful_real_compile_preserves_exact_argv",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_parallel_runtime_probe_capture_selects_admitted_product_source",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_checkout_output_is_rejected_before_compile",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.NativeAnalysisBoundaryTests.test_absent_sdk_is_rejected_before_compile",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_fresh_private_source_parent_precedes_provisioning",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_existing_sdk_run_root_is_rejected_before_provisioning",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_analysis_contract.ApprovedSdkPreparationTests.test_symlinked_sdk_run_root_preserves_external_directory"
-      ],
-      "source": "framework/tests/security_regression/test_sonar_analysis_contract.py",
-      "source_sha256": "36291fb823f37eecda4a27dfa30f690767b618565dc088c06c3d7057313ed5c8"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_sonar_diagnostics_callers.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_two_complete_paths_preserve_original_scope",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_role_is_not_a_generic_repository_pin",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_frozen_metadata_and_main_are_exact",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_parent_may_call_the_previous_reviewed_revision_during_the_transition",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_diagnostics_callers.DiagnosticCallerTests.test_expander_preserves_only_the_complete_parent_role"
-      ],
-      "source": "framework/tests/security_regression/test_sonar_diagnostics_callers.py",
-      "source_sha256": "487841eb2a38b23d852dafeb6dfeb740876802ef070356c5ef78561a11a66210"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_sonar_path_boundaries.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ClientFilenameBoundaryTest.test_native_rejects_unsafe_names_before_filesystem_or_network",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ClientFilenameBoundaryTest.test_auth_rejects_unsafe_names_before_filesystem_or_network",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ClientFilenameBoundaryTest.test_native_keeps_valid_label_and_failure_receipt",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ClientFilenameBoundaryTest.test_auth_keeps_valid_name_and_failure_receipt",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ProposalEvidenceBoundaryTest.test_case_root_outside_declared_evidence_roots_is_rejected",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ProposalEvidenceBoundaryTest.test_source_binding_outside_declared_evidence_roots_is_rejected",
-        "modsecurity_test_framework.selftests.security_regression.test_sonar_path_boundaries.ProposalEvidenceBoundaryTest.test_existing_admitted_json_reaches_qualification_boundary"
-      ],
-      "source": "framework/tests/security_regression/test_sonar_path_boundaries.py",
-      "source_sha256": "0bf7f04edf90ff4d86a19c8b8b799c192addc5b7d0f9fd45c6924d23ed705dfe"
-    },
-    {
-      "contains_selected_definitions": [],
-      "framework_path": "tests/security_regression/test_sonarcloud_utility_wave_regressions.py",
-      "on_demand_definitions": [
-        "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.WorkflowMappingValueRegressionTests.test_advanced_mapping_values_are_rejected_without_rejecting_long_comments",
-        "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.GeneratedReportPathRedactionRegressionTests.test_home_root_paths_use_one_portable_reference",
-        "modsecurity_test_framework.selftests.security_regression.test_sonarcloud_utility_wave_regressions.CommonShellStatusRegressionTests.test_modsecurity_git_wrapper_ignores_caller_git_function"
-      ],
-      "source": "framework/tests/security_regression/test_sonarcloud_utility_wave_regressions.py",
-      "source_sha256": "03605e4ec2d559dc2f6847b2eb9d0129487710466a6aebedf0122d97a4e7c246"
+      "source_sha256": "5f0c89dfb3194599b2319693c1f4de45ed2e567655895803054a59594a098340"
     },
     {
       "contains_selected_definitions": [],
@@ -17684,7 +17537,7 @@
         "modsecurity_test_framework.selftests.security_regression.test_workflow_security_contract.WorkflowSecurityContractTests.test_permission_and_trust_boundary_validator_rejects_unsafe_fixtures"
       ],
       "source": "framework/tests/security_regression/test_workflow_security_contract.py",
-      "source_sha256": "eb1f3b581c012cf0cbc4fb660924ca806fffa8ac37aa015daa2f0002a0e0f47f"
+      "source_sha256": "3180d67a73be3147d3447510fb436a585ed3f3b091f8a6f80ea0f6321ebe6b11"
     },
     {
       "contains_selected_definitions": [],

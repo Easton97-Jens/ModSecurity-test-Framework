@@ -18,7 +18,7 @@ from modsecurity_connector_tests.c_source_contract import function_definition
 ROOT = connector_root()
 
 
-class SonarReliabilityContractTests(unittest.TestCase):
+class RuntimeReliabilityContractTests(unittest.TestCase):
     def test_traefik_result_payload_uses_fail_closed_bounded_copies(self) -> None:
         source = (
             source_path('connectors/traefik/src/traefik_engine_service.c', root=ROOT)

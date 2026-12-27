@@ -27,7 +27,7 @@ def load_importer(name: str):
     return module
 
 
-class ImportMrtsCasesSonarTests(unittest.TestCase):
+class ImportMrtsCasesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.importer = load_importer("import_mrts_cases_sonar_test")

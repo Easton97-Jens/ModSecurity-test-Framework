@@ -324,6 +324,67 @@ class NativeRecorderBoundaryTests(unittest.TestCase):
             self.assertNotIn("prepare-sonar-cfamily.py", inline_source(CFAMILY_MARKERS))
             self.assertIn("FRAMEWORK_ROOT", inline_source(CFAMILY_MARKERS))
 
+    def test_cli_rejects_mismatched_framework_identity_before_capture(self):
+        with inline_module(CFAMILY_MARKERS) as (native, path):
+            selected = path.parent / "framework"
+            other = path.parent / "other-framework"
+            selected.mkdir()
+            other.mkdir()
+            arguments = [
+                str(path),
+                "--output",
+                str(path.parent / "out"),
+                "--sdk",
+                str(path.parent / "sdk"),
+                "--connector-root",
+                str(path.parent / "product"),
+                "--connector-revision",
+                "a" * 40,
+                "--apache-include",
+                str(path.parent / "apache"),
+                "--apr-include",
+                str(path.parent / "apr"),
+                "--nginx-source",
+                str(path.parent / "nginx"),
+                "--nginx-build",
+                str(path.parent / "nginx/objs"),
+            ]
+            cases = (
+                (str(other), "a" * 40, []),
+                (str(selected), "master", []),
+                (str(selected), "a" * 40, [str(selected), "b" * 40]),
+            )
+            for test_root, revision, git_values in cases:
+                with self.subTest(test_root=test_root, revision=revision):
+                    environment = {
+                        "FRAMEWORK_ROOT": str(selected),
+                        "TEST_ROOT": test_root,
+                        "FRAMEWORK_REVISION": revision,
+                    }
+                    with (
+                        patch.dict(native.os.environ, environment, clear=True),
+                        patch.object(native.sys, "argv", arguments),
+                        patch.object(native, "git", side_effect=git_values),
+                        patch.object(native, "prepare") as prepare,
+                    ):
+                        with self.assertRaisesRegex(
+                            ValueError, "explicit checkout and revision"
+                        ):
+                            native.main()
+                        prepare.assert_not_called()
+            self.assertFalse((path.parent / "out").exists())
+
+    def test_generated_recorder_mutation_fails_before_success_publication(self):
+        with inline_module(CFAMILY_MARKERS) as (native, path):
+            capture = SimpleNamespace(recorder_sha256=native.file_hash(path))
+            path.write_text(path.read_text() + "\n# changed after input capture\n")
+            with patch.object(native, "validated_records") as validate:
+                with self.assertRaisesRegex(
+                    ValueError, "recorder changed during compilation"
+                ):
+                    native.verify_capture(capture, [])
+                validate.assert_not_called()
+
     def test_unselected_native_source_still_fails_closed_inventory(self):
         with inline_module(CFAMILY_MARKERS) as (native, path):
             capture = SimpleNamespace(root=path.parent)
@@ -377,6 +438,32 @@ class NativeArchiveBoundaryTests(unittest.TestCase):
                 native.unpack(archive, sources, "nginx-1.0")
             self.assertEqual(list(sources.iterdir()), [])
             self.assertFalse((path.parent / "escape").exists())
+
+    def test_private_context_cannot_hide_a_writable_ancestor(self):
+        with inline_module(NGINX_MARKERS) as (native, path):
+            unsafe = path.parent / "unsafe"
+            private = unsafe / "private"
+            private.mkdir(parents=True, mode=0o700)
+            unsafe.chmod(0o777)
+            output = private / "new-context"
+            environment = {"TEST_ROOT": str(ROOT)}
+            try:
+                with (
+                    patch.dict(native.os.environ, environment, clear=True),
+                    patch.object(
+                        native,
+                        "connector_root",
+                        return_value=ROOT.parent / "product-fixture",
+                    ),
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError, "ancestor permits untrusted shared writes"
+                    ):
+                        native.fresh_root(str(output))
+                self.assertFalse(output.exists())
+                self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+            finally:
+                unsafe.chmod(0o700)
 
     def test_generated_context_must_be_nonempty_and_regular(self):
         with inline_module(NGINX_MARKERS) as (native, path):

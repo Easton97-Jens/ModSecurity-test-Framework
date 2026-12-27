@@ -22,7 +22,7 @@ def load_verified_case_runner() -> object:
 RUNNER = load_verified_case_runner()
 
 
-class VerifiedCaseSonarHelpersTest(unittest.TestCase):
+class VerifiedCaseHelpersTest(unittest.TestCase):
     def test_find_first_key_keeps_direct_key_precedence_and_recursive_order(self) -> None:
         document = {
             "nested": {"request": {"path": "/nested"}},
