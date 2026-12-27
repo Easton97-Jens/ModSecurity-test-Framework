@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "0576b2ac885750303ebe95c99caad4202b05e555bb24fc4e2dc81adeeedca89d",
+  "inventory_sha256": "06f5b1c5f105754182ab268a1e0e08248382e05e01262ceb0d92db564dd5ce8c",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -1100,7 +1100,7 @@
         "modsecurity_connector_tests.test_active_test_inventory.NativeSourceProjectionTests.test_facade_accepts_only_the_explicit_closed_source_profiles"
       ],
       "source": "tests/test_active_test_inventory.py",
-      "source_sha256": "efabc7e3d31b48d21ca462065c92eae8d948c0f1440190809eda52424c707755"
+      "source_sha256": "1d06213a862e2a4f15c0a44e7a9a8e3a982edef570e424546afd78f2bb5023f3"
     },
     {
       "contains_selected_definitions": [],
@@ -1974,7 +1974,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "0afacf11dd18eac610a56f2b34dac0f4d0f492574d678ae9655258ec626ae874"
+      "source_sha256": "6f8a57780f93fae370afbbcaed0cac077be71c67fadf1eba0195c6f4545343a7"
     },
     {
       "contains_selected_definitions": [],
@@ -3588,7 +3588,7 @@
         "modsecurity_connector_tests.test_inventory_source_domains.NativeSourceProfileAdmissionTests.test_cli_and_environment_select_the_same_closed_profile"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_inventory_source_domains.py",
-      "source_sha256": "9f0ce52fbd7e06c1bcfbecbd964a81a2ce746892a722be69c1545cea7ba33da7"
+      "source_sha256": "6bebf1ba8629cbed66fab486c07395d35d05a4a918db2e12875ec1eab6bfbc3b"
     },
     {
       "contains_selected_definitions": [],

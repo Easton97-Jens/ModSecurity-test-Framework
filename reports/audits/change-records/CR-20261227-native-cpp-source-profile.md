@@ -62,6 +62,13 @@ deltas separately.
 
 ## Implementation decision
 
+The seven admitted source/generated paths have explicit LF checkout attributes.
+This keeps inventory hashes identical to committed Git blobs on Windows and POSIX.
+The first published candidate `5a4dd5a5778c30dbe72ca41511c97b9616de91b2`
+retained CRLF worktree hashes and failed the additional committed-blob check.
+That failed attempt remains recorded. The follow-up regenerates the bindings
+from LF inputs and requires the committed-blob check before delivery.
+
 The explicit `native-cpp` projection removes only:
 
 ~~~text

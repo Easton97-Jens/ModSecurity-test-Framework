@@ -63,6 +63,13 @@ Inventardeltas prüfte der Maintainer getrennt.
 
 ## Implementierungsentscheidung
 
+Die sieben zugelassenen Quell-/Generatorpfade erhalten explizite LF-Checkout-Attribute.
+Damit bleiben Inventarhashes unter Windows und POSIX mit den Git-Blobs identisch.
+Der erste veröffentlichte Kandidat `5a4dd5a5778c30dbe72ca41511c97b9616de91b2`
+enthielt CRLF-Worktree-Hashes und scheiterte am zusätzlichen Commit-Blob-Abgleich.
+Dieser fehlgeschlagene Versuch bleibt dokumentiert. Der Folgepatch erzeugt die
+Bindungen aus LF-Eingaben neu und verlangt den Commit-Blob-Abgleich vor Auslieferung.
+
 Die explizite Projektion `native-cpp` entfernt ausschließlich:
 
 ~~~text
