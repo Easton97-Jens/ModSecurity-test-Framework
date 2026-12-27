@@ -1437,8 +1437,6 @@ def line_pin_errors(
     return action_pin_errors(path, line_number, reference, comment, actions)
 
 
-
-
 def pin_errors(path: Path, text: str, actions: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for line_number, line in enumerate(text.splitlines(), start=1):

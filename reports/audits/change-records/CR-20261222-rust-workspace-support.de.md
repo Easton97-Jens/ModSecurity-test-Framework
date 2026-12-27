@@ -1458,3 +1458,22 @@ Dokumentationsprüfungen und das unabhängige begrenzte Review bestehen. Das
 Archiv beschreibt jetzt 10057 verfügbare Definitionen in 760 Quellen und
 protokolliert keine neue Ausführung. Gehostete CI für den aktuellen Head und
 das unverändert erforderliche Quality Gate bleiben separate Lieferbelege.
+
+### Nachtrag zum vollständigen Python-Qualitätsumfang, 2026-12-27
+
+Die veröffentlichten Korrekturen auf
+`b3399235b19073686fb6ad40eca8df5c1ff963ba` bestehen die gehosteten Common-,
+Framework-Lint- und Workflow-Vertragsjobs. Der Python-Qualitätsjob fand zwei
+zusätzliche Formatierungsziele außerhalb der zuvor lokal geprüften Teilmenge:
+`ci/checks/security/check-ci-security-contract.py` und
+`ci/tools/update-workflow-tools.py`. Dieser isolierte Nachtrag formatiert
+ausschließlich diese beiden Dateien bei identischen vollständigen ASTs und
+prüft die exakte vollständige Liste der 15 CI-Zielargumente mit Ruff-Lint und
+Formatprüfung.
+
+Die offizielle Legacy-, Rust- und Archivpflege erhält sämtliche aktuellen
+Fallsemantiken und die Quellaufteilung 100/287. Die laufende
+Infrastrukturimplementierung bleibt ein separater Quellencheckpoint.
+Gehostete Ergebnisse für den aktuellen Head, das erforderliche Quality Gate
+und private Analyseentscheidungen werden aus dem Formatierungserfolg nicht
+abgeleitet.

@@ -1352,3 +1352,19 @@ checks, full native documentation checks and independent bounded review pass.
 The archive now describes 10057 available definitions in 760 sources; it records
 no new execution. Current-head hosted CI and the unchanged required Quality Gate
 remain separate delivery evidence.
+
+### Complete Python quality target follow-up, 2026-12-27
+
+The published `b3399235b19073686fb6ad40eca8df5c1ff963ba` fixes pass hosted
+Common, Framework lint and workflow-contract jobs. The Python quality job exposed
+two additional formatting targets outside the earlier local subset:
+`ci/checks/security/check-ci-security-contract.py` and
+`ci/tools/update-workflow-tools.py`. This isolated follow-up formats only those
+two files, with identical complete ASTs, and validates the exact complete set of
+15 CI target arguments with both Ruff lint and format checks.
+
+Official Legacy, Rust and archive maintenance preserves all current case
+semantics and the 100/287 source-input partition. The ongoing infrastructure
+implementation remains a separate source checkpoint. Hosted current-head
+results, the required Quality Gate and private analysis dispositions are not
+inferred from formatting success.
