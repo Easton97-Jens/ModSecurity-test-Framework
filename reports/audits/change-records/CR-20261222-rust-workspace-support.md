@@ -1187,3 +1187,44 @@ unchanged non-selected inventory, deterministic digest-only updates, and atomic
 owner/mode/replacement/symlink refusal. Formatting of the existing test file
 preserves its prior method and fixture ASTs. Runtime selection and commit-blob
 authority remain independent of metadata authoring.
+
+### Completed Common development combination and hosted guard repair
+
+The committed development pair Parent `341b150f935c0ee63afa715566350dbd8b3b9e2f` /
+Framework `73d17cfdee70ceaad04ec6fca82fa94d3e01fa27` completes all three cases on
+actual Stable1.100.1 and MSRV1.90.0: six case executions and36 supervised stages.
+The Main/Make controllers and independent physical-artifact consumers pass,
+including fresh canonical admission, source/tool/ELF identities, unchanged
+fixture projection, raw output, version observations and cleanup. The recorded
+Framework pin remains42f34b33; the explicitly selected73d combination is
+`development`, with `standard_combination=false`. Native WAF transactions and
+events remain zero, and complete connector acceptance remains0/10.
+
+Source-bound statement coverage for the five measured modules is88.015%
+(1410/1602): Rust controller100%, generic controller84.22%, product admission
+86.65%, Common runner83.82% and supervisor89.17%. The authoring tool separately
+measures90.59%. These are scoped statement measurements, with provenance for
+all contributing traces, including retained failed attempts; they do not claim
+global or branch coverage. The earlier180-second aggregate failures and the
+incorrect-umask coverage run retain their original FAIL results.
+
+Exact-head hosted73d CI exposes two test-setup defects: canonical checkout
+sources inherit0077 and fail the unchanged0644 commit-mode gate; controller
+units directly select a shared Python executable that fails the unchanged
+owner/mode gate. The precise hosted mode was not recorded; the regression
+uses a deliberately group-writable0775 fixture. The Python
+quality job also rejects the setup test's formatting. Actual failing logs are
+retained. Two focused regressions reproduce the mode and executable failures
+at local test checkpoint `785e828ff839950984f95515b1464c9f5e9e4b8e`.
+
+The narrow repair keeps Git initialization and its root/metadata directories
+private0700, then materializes sources and runs the guard fixtures under0022.
+The controller unit fixture makes a private0700 copy of an existing ELF; it
+checks that the writable original remains unchanged and is still rejected by
+the product tool validator. All production owner, mode, source, pin, Git
+identity and negative setup checks remain strict. All11 focused setup/controller
+units and focused Ruff lint/format checks pass. These units do not execute
+Cargo or a native WAF. The official archive records the two new regression
+names. This CI-only repair does not turn the qualified73d source pair into
+runtime evidence for a later publication head; that head's CI is checked
+separately. Parent gitlink/revision pins and MRTS remain unchanged.

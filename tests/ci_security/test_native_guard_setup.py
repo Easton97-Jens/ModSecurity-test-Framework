@@ -127,17 +127,17 @@ class NativeGuardSetupTests(unittest.TestCase):
             '  printf "checkout %s %s %s %s\\n" "$(umask)" '
             '"$(stat -c %a "$2/source.rs")" "$(stat -c %a "$2/source-directory")" '
             '"$(stat -c %a "$2")" >> "$PROBE_GIT_CONTEXT"\n'
-            'fi\n'
+            "fi\n"
             'if [ "$GIT_TEST_MODE" = object-fail ] && [ "$3" = "cat-file" ]; then exit 42; fi\n'
             'if [ "$GIT_TEST_MODE" = fsck-fail ] && [ "$3" = "fsck" ]; then exit 43; fi\n'
             'if [ "$1" = "-C" ] && [ "$3" = "rev-parse" ]; then\n'
             '  if [ "$2" = "$RUNNER_TEMP/rust-product-guard-parent" ]; then\n'
             '    [ "$GIT_TEST_MODE" = wrong-parent ] && printf "%040d\\n" 0 && exit 0\n'
             '    printf "%s\\n" "$RUST_GUARD_PARENT_SHA"; exit 0\n'
-            '  fi\n'
+            "  fi\n"
             '  [ "$GIT_TEST_MODE" = wrong-framework ] && printf "%040d\\n" 0 && exit 0\n'
             '  printf "%s\\n" "$GITHUB_SHA"; exit 0\n'
-            'fi\n'
+            "fi\n"
             'if [ "$1" = "-C" ] && [ "$3" = "status" ]; then\n'
             '  [ "$GIT_TEST_MODE" = dirty-parent ] && '
             '    [ "$2" = "$RUNNER_TEMP/rust-product-guard-parent" ] && '
@@ -145,7 +145,7 @@ class NativeGuardSetupTests(unittest.TestCase):
             '  [ "$GIT_TEST_MODE" = dirty-framework ] && '
             '    [ "$2" = "$TEST_ROOT" ] && '
             '    printf "?? unexpected\\n"\n'
-            'fi\n'
+            "fi\n"
             "exit 0\n"
         )
         git.chmod(0o700)
@@ -191,7 +191,9 @@ class NativeGuardSetupTests(unittest.TestCase):
         self.assertEqual(
             capture.read_text().split(),
             [
-                "-P", "-m", "unittest",
+                "-P",
+                "-m",
+                "unittest",
                 "tests.connector_adapter.test_product_contract_admission",
                 "tests.connector_adapter.test_common_rust_lane",
                 "tests.connector_adapter.test_rust_common_integration",
@@ -224,9 +226,7 @@ class NativeGuardSetupTests(unittest.TestCase):
         }
         self.assertEqual(contexts["init"], [0o077, 0o700, 0o700])
         self.assertEqual(contexts["checkout"], [0o022, 0o644, 0o755, 0o700])
-        self.assertEqual(
-            int((self.root / "python-umask-pass").read_text(), 8), 0o022
-        )
+        self.assertEqual(int((self.root / "python-umask-pass").read_text(), 8), 0o022)
         parent = Path(self.environment["RUNNER_TEMP"]) / "rust-product-guard-parent"
         self.assertEqual(parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual((parent / ".git").stat().st_mode & 0o777, 0o700)

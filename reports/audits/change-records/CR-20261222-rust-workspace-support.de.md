@@ -1277,3 +1277,47 @@ gewähltes Inventar, deterministische reine Digest-Updates sowie atomare
 Eigentümer-/Modus-/Ersetzungs-/Symlink-Abweisung. Die Formatierung der bestehenden
 Testdatei erhält die bisherigen Methoden- und Fixture-ASTs. Laufzeitauswahl und
 Commit-Blob-Autorität bleiben vom Metadaten-Authoring unabhängig.
+
+### Abgeschlossene Common-Entwicklungskombination und Hosted-Guard-Korrektur
+
+Das committete Entwicklungspaar Parent `341b150f935c0ee63afa715566350dbd8b3b9e2f` /
+Framework `73d17cfdee70ceaad04ec6fca82fa94d3e01fa27` schließt alle drei Fälle auf
+realem Stable1.100.1 und MSRV1.90.0 ab: sechs Fallausführungen und36 überwachte
+Stufen. Main-/Make-Controller und unabhängige physische Artefakt-Consumer
+bestehen, einschließlich frischer kanonischer Zulassung, Quell-/Werkzeug-/ELF-
+Identitäten, unveränderter Fixture-Projektion, Rohoutput, Versionsbeobachtungen
+und Cleanup. Der verzeichnete Framework-Pin bleibt42f34b33; die ausdrücklich
+gewählte73d-Kombination ist `development` mit `standard_combination=false`.
+Native WAF-Transaktionen und Events bleiben null, die vollständige Connector-
+Abnahme bleibt0/10.
+
+Die quellgebundene Statement-Abdeckung der fünf gemessenen Module beträgt
+88,015% (1410/1602): Rust-Controller100%, generischer Controller84,22%,
+Produktzulassung86,65%, Common-Runner83,82% und Supervisor89,17%. Das Authoring-
+Tool erreicht getrennt90,59%. Dies sind begrenzte Statement-Messungen mit
+Provenienz aller einfließenden Traces einschließlich erhaltener Fehlversuche;
+sie behaupten keine globale oder Branch-Abdeckung. Die früheren180-Sekunden-
+Gesamtfehlläufe und der Coverage-Lauf mit falscher Umask behalten ihr FAIL.
+
+Die Hosted-CI am exakten73d-Head zeigt zwei Fehler im Testaufbau: Kanonische
+Checkout-Quellen erben0077 und scheitern am unveränderten0644-Commit-Modus-Gate;
+Controller-Units wählen direkt ein gemeinsames Python-Executable, das am
+unveränderten Eigentümer-/Modus-Gate scheitert. Der genaue Hosted-Modus wurde
+nicht aufgezeichnet; die Regression verwendet gezielt eine gruppenbeschreibbare
+0775-Fixture. Der Python-Quality-Job weist außerdem die Formatierung des Setup-
+Tests ab. Die tatsächlichen Fehllogs bleiben erhalten. Zwei gezielte Regressionen
+reproduzieren die Modus- und Executable-Fehler am lokalen Testcheckpoint
+`785e828ff839950984f95515b1464c9f5e9e4b8e`.
+
+Die enge Korrektur erhält Git-Initialisierung sowie Root-/Metadatenverzeichnisse
+privat0700 und materialisiert danach Quellen und Guard-Fixtures unter0022.
+Die Controller-Unit-Fixture erstellt eine private0700-Kopie eines bestehenden
+ELF. Sie prüft, dass das beschreibbare Original unverändert bleibt und weiterhin
+vom Produkt-Werkzeugvalidator abgewiesen wird. Alle produktiven Eigentümer-,
+Modus-, Quell-, Pin-, Git-Identitäts- und negativen Setup-Prüfungen bleiben streng.
+Alle11 gezielten Setup-/Controller-Units sowie fokussierte Ruff-Lint-/Format-
+Prüfungen bestehen. Diese Units führen weder Cargo noch eine native WAF aus.
+Das offizielle Archiv erfasst die zwei neuen Regressionsnamen. Diese reine
+CI-Korrektur macht das qualifizierte73d-Quellpaar nicht zum Laufzeitbeleg für
+einen späteren Veröffentlichungshead; dessen CI wird getrennt geprüft.
+Parent-Gitlink/Revisionspins und MRTS bleiben unverändert.

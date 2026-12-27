@@ -579,9 +579,11 @@ class RustCommonControllerTests(unittest.TestCase):
         self.base = Path(self.temporary.name)
         self.cargo_home = self.base / "cargo-home"
         self.cargo_home.mkdir(mode=0o700)
-        # A genuine existing ELF exercises path/fingerprint validation here.
+        # A private copy of a real ELF avoids shared hosted-toolcache permissions.
         # Common.main independently measures actual Cargo/Rustc version/host.
-        binary = Path(sys.executable).resolve(strict=True)
+        binary = self.base / "native-tool"
+        shutil.copyfile(Path(sys.executable).resolve(strict=True), binary)
+        binary.chmod(0o700)
         self.tools = self.active.RustCommonExecutionTools.capture(
             binary, binary, self.cargo_home, "1.100.1", "x86_64-unknown-linux-gnu"
         )
@@ -686,9 +688,13 @@ class RustCommonControllerTests(unittest.TestCase):
         self.assertEqual(copied.stat().st_nlink, 1)
         self.assertEqual(fixture.tools.rustc, copied)
         self.assertEqual(fixture.tools.cargo_sha256, original_digest)
-        self.assertEqual(hashlib.sha256(copied.read_bytes()).hexdigest(), original_digest)
+        self.assertEqual(
+            hashlib.sha256(copied.read_bytes()).hexdigest(), original_digest
+        )
         self.assertEqual(hosted.stat().st_mode & 0o777, 0o775)
-        self.assertEqual(hashlib.sha256(hosted.read_bytes()).hexdigest(), original_digest)
+        self.assertEqual(
+            hashlib.sha256(hosted.read_bytes()).hexdigest(), original_digest
+        )
 
     def test_missing_tools_blocks_before_output_or_child(self):
         with (

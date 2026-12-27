@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10147,
+  "on_demand_definition_count": 10149,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14284,10 +14284,11 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_initialized_admission_roots_exist_and_are_private",
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_failed_parent_or_framework_revision_stops_before_tests",
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_exact_rust_checkout_runs_all_three_guards_only_after_identity_checks",
-        "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_guards_never_run_after_fetch_identity_or_cleanliness_failure"
+        "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_guards_never_run_after_fetch_identity_or_cleanliness_failure",
+        "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "44d7e3c453151e31a437acb71061ac255ff64f418148c1a8e4a4fc6e4901203c"
+      "source_sha256": "f831a646f7e17ccb460e736104e653ffff7bbf1f3219c2d8c85551b41e91aed9"
     },
     {
       "contains_selected_definitions": [],
@@ -15028,13 +15029,14 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_foreign_profile_and_forged_receipt_cannot_satisfy_consumer_gate",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.CanonicalProductInventoryTests.test_legacy_defaults_and_runtime_common_are_not_reclassified",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exact_argv_uses_only_captured_tools_and_closed_scenario",
+        "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_fixture_protects_a_private_copy_of_a_writable_hosted_python_elf",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_missing_tools_blocks_before_output_or_child",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exact_notice_is_observed_and_stderr_stays_separate",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_valid_notice_cannot_hide_nonzero_exit",
         "modsecurity_test_framework.selftests.connector_adapter.test_product_contract_admission.RustCommonControllerTests.test_exit_zero_requires_exact_nonempty_strict_utf8_notice"
       ],
       "source": "framework/tests/connector_adapter/test_product_contract_admission.py",
-      "source_sha256": "33c44136d02bde036973d9e7e45bffe258cb9e553eb0c28986396a3e22df4e5e"
+      "source_sha256": "f89c2434a01de2019b470cb8d5b9ad6fa2bfc88d4f9a21af8e8280f203919a78"
     },
     {
       "contains_selected_definitions": [],

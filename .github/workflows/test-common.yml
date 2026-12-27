@@ -146,6 +146,8 @@ jobs:
             "$RUST_GUARD_PARENT_SHA"
           git -C "$guard_parent" cat-file -e "${RUST_GUARD_PARENT_SHA}^{commit}"
           git -C "$guard_parent" fsck --strict --connectivity-only
+          # Keep Git metadata private and materialize canonical source modes.
+          umask 022
           git -C "$guard_parent" checkout --quiet --detach "$RUST_GUARD_PARENT_SHA"
           test "$(git -C "$guard_parent" rev-parse HEAD)" = "$RUST_GUARD_PARENT_SHA"
           test -z "$(git -C "$guard_parent" status --porcelain --untracked-files=all)"
