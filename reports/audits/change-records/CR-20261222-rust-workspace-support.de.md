@@ -2066,3 +2066,35 @@ nicht wiederholt. Frühere geschützte Hostartefakte und das finalisierte
 1277-Dateien-Hostjobmanifest bleiben unangetastet. Root besitzt Git/Auslieferung/
 aktuelle CI; Parent-Gitlink `42f34b33`, MRTS `488e7538` und vollständige
 Profilabnahme 0/10 bleiben gleich.
+
+
+#### Prüfung des echten Kandidaten mit korrigiertem Inventar
+
+Root erstellt den normalen Fünf-Dateien-Kandidaten
+`f329b6c6b5591d809b37096d56878a687931e1aa`; jeder Commit-Blob entspricht
+dem geprüften Manifest. Eine unabhängige Strukturprüfung bestätigt genau zwei
+echte Konsumdeklarationen, unveränderte ursprüngliche 120 Bindungen und
+311 Parent-Pfade sowie alle vierzehn Reihen mit 433 Indizes. Der vorhandene
+Fehler aus der 155-Test-CI-Selektion wird vor dem Fix reproduziert; danach
+besteht der unveränderte Consumption-Guard beide Methoden. Gemeinsamer
+Collector und Produktcode bleiben gleich.
+
+Genau ein kanonischer Inventartest besteht am tatsächlichen Parent
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` / Framework `f329b6c6`:
+72.486 Sekunden in unittest, 74.590 Sekunden einschließlich privatem Logger.
+Der ursprüngliche Log-SHA256 lautet
+`30c0eb2198bc871c842b6eae11c33ce2904aca584255297061da75c688fa36d4`.
+Die abschließende Quellenprüfung bestätigt dieselben Bytes/Modi der
+311 Parent- und 122 Framework-Eingaben; ursprüngliche 120 und genau zwei neue
+Dateien bleiben gleich. Letzter Parent-Produkt-/Readerzugriff ist
+2026-12-28T13:47:37.520120Z. Katalog17, Index6, Autoren11, Binding-/Legacy-/
+Archiv-, Ruff-/Format- und native Dokumentationsprüfungen bestehen in ihren
+aufgezeichneten Scopes. Der getrennte private Job erhält 55 Dateien ohne sein
+eigenes vollständiges Manifest; eigene Daten liegen mit 0.00252 GiB unter
+der unveränderten 1-GiB-Schätzung, eigene aktive Prozesse sind null.
+
+Dies bleibt Quellen-/Guardqualifikation des korrigierten Kandidaten. Native-
+Hostbelege bleiben an d11/0c3; unveränderte Native-/WASI-Hosts werden nicht
+wiederholt. Das alte kanonische f8-Ergebnis wird nicht umetikettiert. Root
+besitzt normale Veröffentlichung und CI am neuen Head; aufgezeichneter
+Framework42 und MRTS488 bleiben gleich. Vollständige Profilabnahme bleibt 0/10.

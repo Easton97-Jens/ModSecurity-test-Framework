@@ -1896,3 +1896,33 @@ runner code is unchanged. Earlier protected host artifacts and the finalised
 1277-file host-job manifest are untouched. Root owns Git/delivery/current-head
 CI; Parent gitlink `42f34b33`, MRTS `488e7538` and full-profile acceptance 0/10
 remain unchanged.
+
+
+#### Genuine corrected-inventory candidate verification
+
+Root creates the normal five-file candidate
+`f329b6c6b5591d809b37096d56878a687931e1aa`; every committed blob matches
+the reviewed manifest. Independent structural review confirms exactly two
+real consumed-source declarations, the original 120 bindings and 311 Parent
+paths unchanged, and all fourteen rows containing 433 indices. The existing
+155-test CI failure is reproduced before the fix; the unchanged consumption
+guard then passes both methods. No shared collector or production code changes.
+
+Exactly one canonical inventory test passes on actual Parent
+`c98c04594a88a4ab64a206f213bf32b63565b4e3` / Framework `f329b6c6`:
+72.486 seconds in unittest, 74.590 seconds including the private logger. Its
+original log SHA256 is
+`30c0eb2198bc871c842b6eae11c33ce2904aca584255297061da75c688fa36d4`.
+Final source inspection confirms the same 311 Parent and 122 Framework input
+bytes/modes; the original 120 and exactly two added files stay unchanged.
+The last Parent product/reader access is 2026-12-28T13:47:37.520120Z.
+Catalogue17, index6, author11, binding/Legacy/archive, Ruff/format and native
+documentation checks pass in their recorded scopes. The separate private job
+retains 55 files, excluding its own complete manifest; own data is 0.00252 GiB
+under the unchanged 1 GiB estimate, with no active owned process.
+
+This remains source/guard qualification of the corrected candidate. Native
+Host evidence stays at d11/0c3; no unchanged Native/WASI host run is repeated.
+The old f8 canonical result is not relabelled. Root owns normal publication
+and new-head CI; recorded Framework42 and MRTS488 are unchanged. Whole-profile
+acceptance remains 0/10.
