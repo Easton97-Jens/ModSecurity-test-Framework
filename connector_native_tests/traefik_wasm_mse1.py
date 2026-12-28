@@ -133,7 +133,7 @@ def validate_native(rows, run_id):
         require(expected == counters[2], "native Common integrity hash differs")
         require(
             row.get("event")
-            == ("transaction_cleanup" if index == 5 else "transaction_phase"),
+            == ("transaction_cleanup" if index == 5 else "phase_complete"),
             "Allow native event kind differs",
         )
         previous = counters[2]

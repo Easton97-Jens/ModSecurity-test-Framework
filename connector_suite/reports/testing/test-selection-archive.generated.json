@@ -15131,7 +15131,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_sdk_mutations_cannot_claim_physical_actions"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_wasm_mse1.py",
-      "source_sha256": "bbb2a0f9dcc520b9f993cf1f6f1629adc439af666ea85db8752e83a4e8df1d9f"
+      "source_sha256": "f716d216b4d9d1d052dd36c0520b767e96c17817c1e75d71d075438e34494c5c"
     },
     {
       "contains_selected_definitions": [],

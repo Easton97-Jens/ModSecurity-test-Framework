@@ -56,7 +56,7 @@ def rows():
             transaction_id="traefik-1",
             phase=phase,
             status="ok",
-            event="transaction_cleanup" if phase == "logging" else "transaction_phase",
+            event="transaction_cleanup" if phase == "logging" else "phase_complete",
         )
         for key in (
             "http_status",

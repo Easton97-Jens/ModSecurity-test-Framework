@@ -1888,3 +1888,41 @@ Hier wird kein Hostergebnis, Gesamtsuite-PASS oder vollständige Profilabnahme
 behauptet. Root besitzt echten Kandidaten, Auslieferung und aktuelle CI;
 aufgezeichneter Parent-Framework-Pin `42f34b33` und MRTS `488e7538` bleiben
 gleich. Vollständige Abnahme bleibt 0/10.
+
+
+#### Kandidateninventar und korrigierte Native-Phasenereigniserwartung
+
+Root erstellt den echten normalen lokalen Dreizehn-Dateien-Kandidaten
+`f8a81733c413846a543c6d602b7d7e652ef8ed07`; seine Commit-Blobs entsprechen
+dem geprüften Manifest, der Checkout ist sauber. Frischer registrierter
+4-GiB-Budgetcheck/-Preflight besteht. Genau der eine vereinbarte kanonische
+Inventartest besteht an diesem tatsächlichen Kandidaten und Parent
+`d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5`: 69.721 Sekunden in unittest,
+72.25 Sekunden einschließlich privatem Logger; Log-SHA256
+`23e2a596d50d608f07d8e6163f998c1e2c19ccc98523689e490c885d68ac6a37`.
+Dies bleibt das ursprüngliche Quell-/Inventarergebnis dieses Kandidaten
+und ist kein Hostergebnis.
+
+Vor jedem Native-/WASI-Build oder Hostlauf findet der direkte Quellvergleich
+einen Fehler in der neuen eigenen Lane-Erwartung und ihren synthetischen
+Guard-Zeilen: Sie verwenden `transaction_phase`; die tatsächlich veröffentlichte
+Native-Runtime emittiert für erfolgreiche Phasen `phase_complete`. Maßgeblich
+ist `modsecurity-core/src/runtime/connector_runtime/runtime_transaction.rs`,
+Git-gebundener SHA256 `860c3de7e24b64ee5b0c246e390a70bbb67cb30d507dac60d80c4d1e4f89ec5f`,
+Zeilen 1244-1248. Im neuen Job existiert noch kein echter Native-Allow-Beleg;
+alte SDK-Belege bleiben Null-Native und werden nicht ersatzweise verwendet.
+
+Zuerst werden die synthetischen Guard-Zeilen auf den tatsächlich emittierten
+Namen korrigiert. Gegen den noch alten eigenen Validator scheitert dann genau
+der positive ID-/Common-Hash-Guard mit `Allow native event kind differs`;
+erhaltener RED-Log-SHA256
+`51358f9c0c565a9d6d85da7d70264a4af8c553c02e13df8b4d88b939114a9340`.
+Ausschließlich die Validator-Erwartung auf exakt `phase_complete` zu ändern,
+lässt alle vierzehn Guards bestehen. Beide geänderten Dateien bestehen
+fokussiertes Ruff/Format. Gemeinsame Validatoren, originale Native-IDs,
+vollständige Common-Projektion, Fünf-Event-Phasen-/Cleanup-Folge, Assertions
+und Fristen bleiben gleich. Das Archiv wird über seinen vorhandenen Generator
+für den geänderten Guard-Quellhash erneuert. Roots normaler Folgekandidat und
+frische echte Hostbelege bleiben erforderlich; ursprünglicher Kandidat,
+frühere Fehlläufe und Ergebnisse bleiben erhalten. Vollständige Profilabnahme
+bleibt 0/10.

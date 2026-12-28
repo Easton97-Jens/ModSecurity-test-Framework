@@ -1733,3 +1733,37 @@ pending a real locally committed Framework candidate at this point. No host
 result, whole-suite pass or full-profile acceptance is claimed here. Root owns
 the real candidate, delivery and current-head CI; recorded Parent Framework
 pin `42f34b33` and MRTS `488e7538` are unchanged. Full acceptance remains 0/10.
+
+
+#### Candidate inventory and corrected native phase-event expectation
+
+Root creates the genuine normal local thirteen-file candidate
+`f8a81733c413846a543c6d602b7d7e652ef8ed07`; its committed blobs equal the
+reviewed manifest and its checkout is clean. The fresh registered 4 GiB budget
+check/preflight passes. Exactly one agreed canonical inventory test passes
+on that actual candidate and Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5`:
+69.721 seconds in unittest, 72.25 seconds including the private logger; log
+SHA256 `23e2a596d50d608f07d8e6163f998c1e2c19ccc98523689e490c885d68ac6a37`.
+This remains the original candidate's source/inventory result, not a host result.
+
+Before any native/WASI build or host run, a direct source comparison identifies
+an error in the new lane's own event-kind expectation and synthetic guard rows:
+they use `transaction_phase`, while the actual published Native Runtime emits
+`phase_complete` for successful phases. The authoritative source is
+`modsecurity-core/src/runtime/connector_runtime/runtime_transaction.rs`,
+Git-bound SHA256 `860c3de7e24b64ee5b0c246e390a70bbb67cb30d507dac60d80c4d1e4f89ec5f`,
+lines 1244-1248. No real native Allow receipt exists in this new job yet; the
+older SDK-only receipts remain zero-native and are not substituted.
+
+The synthetic guard rows are corrected first to the actual emitted name.
+Against the still-old own validator, the single positive ID/Common-hash guard
+then errors with `Allow native event kind differs`; retained RED log SHA256
+`51358f9c0c565a9d6d85da7d70264a4af8c553c02e13df8b4d88b939114a9340`.
+Changing only that validator expectation to exact `phase_complete` makes all
+fourteen guards pass. Both changed files pass focused Ruff/format. Shared
+validators, original native IDs, full Common projection, five-event phase/cleanup
+sequence, assertions and deadlines remain unchanged. The archive is refreshed
+through its existing generator for the changed guard-source hash. Root's
+normal follow-up candidate and fresh real host evidence are still required;
+the original candidate, all earlier failures and results are preserved.
+Full-profile acceptance remains 0/10.
