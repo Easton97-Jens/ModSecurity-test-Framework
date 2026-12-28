@@ -1530,3 +1530,60 @@ unchanged. This is separate Framework integration work; it neither updates the
 Parent gitlink nor accepts a standard delivery pair, Common/host runtime or a
 complete profile. Full-profile acceptance remains 0/10. Independent final
 review and new-head hosted checks remain delivery requirements.
+
+
+### Published Envoy composite source admission, 2026-12-28
+
+The external Parent feature is published as
+`b0cca4778aabe1d5ab4e840b099d3b0108eadc13`. The existing Framework Rust
+contract adds exactly four files beneath
+`modsecurity-connectors/engvoyext_proc/`: `src/worker_pool/composite.rs`,
+`src/worker_pool/io_gate.rs`, `tests/composite_worker.rs` and
+`tests/composite_worker/fixture.rs`. The Parent pool grows from 290 to 294;
+the unchanged 120 Framework inputs and all fourteen rows now form the same
+414-index rectangle. The initial snapshot verifies all 294 Parent file bytes
+and modes against the published Git blobs and all 120 Framework digests.
+These are project-source admission checks, not Envoy host or full-profile proof.
+
+The existing membership method first fails with `290 != 294`, then passes
+after the source lists and row indices change. Both existing CI setup-test SHA
+expectations change before the workflow pin: five methods report nine failed
+SHA assertions. Updating only `RUST_GUARD_PARENT_SHA` to the published Parent
+SHA makes all five methods pass. The workflow retains its fetch origin, FSCK,
+Git isolation, private modes, exact identity/clean-tree checks, fork guards,
+permissions and deadlines. Parent's Framework dependency pointer is unchanged.
+
+The canonical binding updater's check/apply/check sequence verifies both
+inventories without digest drift or digest-slot writes. Legacy
+`active-cases.json` remains byte-identical: 75 executions/98 default cases,
+1060 specialist executions/2457 specialist cases and 523 Framework/234 Parent
+source inputs. Rust keeps thirteen core cases plus one overflow specialist.
+Existing IDs, selectors, groups, expectations and budgets remain unchanged.
+The retained-definition archive initially differs, then its existing generator
+and `--check` pass with 10111 available definitions in 763 sources. This is
+availability, not executed coverage. No digest is edited by hand.
+
+The existing focused selections pass seventeen catalogue/controller tests and
+27 authoring/domain/index tests; the five CI setup tests also pass. The four
+existing private Rust copy/admission controls produce three passes and one
+error. `CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
+is refused by `_framework_blob` because the edited
+`connector_suite/config/testing/product-contracts/rust-product-v1.json` differs
+from selected immutable Framework commit
+`1b9f874120b3d37cac334045a02edd70c749ce8b`. The exact error begins
+`Framework contract bytes differ from the selected immutable commit:`.
+The refusal and original log are retained. The validator and test remain strict;
+rechecking this method requires a genuine new immutable Framework commit.
+No successful recheck is claimed here yet. These overlapping selections are
+not added to the historical 155-guard result, and no new full 155-test run occurs.
+
+Ruff/check and format plus Actionlint with ShellCheck pass. The paired Change
+Record update and final documentation/source checks belong to this candidate;
+complete local validation and new-head hosted CI remain pending at this point.
+Additional security work, including a local Zizmor scan, is paused by current
+user direction. Existing automatic CI workflows remain enabled and unchanged.
+No new security analysis, host run, native build or additional fault campaign
+is performed. The known absent Legacy specialist input stays unqualified.
+Parent's recorded Framework `42f34b33` and Framework's MRTS `488e7538` are
+unchanged. Root owns separate normal candidate/delivery actions. Full-profile
+acceptance remains 0/10.

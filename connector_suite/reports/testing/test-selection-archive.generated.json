@@ -14110,7 +14110,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_native_guard_setup.NativeGuardSetupTests.test_rust_git_materialization_preserves_private_roots_and_source_modes"
       ],
       "source": "framework/tests/ci_security/test_native_guard_setup.py",
-      "source_sha256": "52abafe80cdecbdbb8a00ef1e2f853c5f8275985fb2edf6fd6ddbcc8e158bedc"
+      "source_sha256": "e10b998f70bc2bd0be4e9ab096fafc8fc45ddb743b199d982991e6b1e4e31a35"
     },
     {
       "contains_selected_definitions": [],
@@ -14970,7 +14970,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "2826579eda83f614e844163d82839a003443f47786b607c5c957e86dfc7b80a2"
+      "source_sha256": "d0e5ae0b840d03c582aa8ff774d98e8c5242c701113c7ca8aeb619879f74c42d"
     },
     {
       "contains_selected_definitions": [],

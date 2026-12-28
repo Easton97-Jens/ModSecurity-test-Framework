@@ -1658,3 +1658,69 @@ Integration; sie aktualisiert weder den Parent-Gitlink noch bestätigt sie ein
 Standardlieferpaar, Common-/Hostlaufzeit oder ein vollständiges Profil.
 Vollständige Profilabnahme bleibt 0/10. Unabhängige Schlussprüfung und gehostete
 Prüfungen am neuen Head bleiben Lieferanforderungen.
+
+
+### Veröffentlichte Envoy-Composite-Quellaufnahme, 2026-12-28
+
+Die externe Parent-Funktion ist als
+`b0cca4778aabe1d5ab4e840b099d3b0108eadc13` veröffentlicht. Der bestehende
+Framework-Rust-Vertrag nimmt genau vier Dateien unter
+`modsecurity-connectors/engvoyext_proc/` auf: `src/worker_pool/composite.rs`,
+`src/worker_pool/io_gate.rs`, `tests/composite_worker.rs` und
+`tests/composite_worker/fixture.rs`. Der Parent-Pool wächst von 290 auf 294;
+die unveränderten 120 Framework-Eingaben und alle vierzehn Zeilen bilden nun
+dasselbe Rechteck aus 414 Indizes. Der anfängliche Snapshot prüft Bytes und
+Modi aller 294 Parent-Dateien gegen die veröffentlichten Git-Blobs und alle
+120 Framework-Digests. Dies prüft die Aufnahme von Projektquellen, nicht einen
+Envoy-Host oder die vollständige Profilabnahme.
+
+Die bestehende Mitgliedschaftsmethode scheitert zunächst an `290 != 294` und
+besteht nach der Änderung der Quelllisten und Zeilenindizes. Beide bestehenden
+SHA-Erwartungen der CI-Setup-Tests ändern sich vor dem Workflow-Pin: Fünf
+Methoden melden neun fehlgeschlagene SHA-Assertions. Alle fünf Methoden bestehen,
+nachdem ausschließlich `RUST_GUARD_PARENT_SHA` auf den veröffentlichten
+Parent-SHA gesetzt wurde. Fetch-Origin, FSCK, Git-Isolation, private Modi,
+exakte Identitäts-/Clean-Tree-Prüfungen, Fork-Kontrollen, Berechtigungen und
+Fristen des Workflows bleiben erhalten. Parents Framework-Abhängigkeitszeiger
+bleibt unverändert.
+
+Die Check/Apply/Check-Folge des kanonischen Binding-Updaters verifiziert beide
+Inventare ohne Digestdrift oder Schreibzugriffe auf Digest-Slots. Das Legacy-
+Inventar `active-cases.json` bleibt byte-identisch: 75 Ausführungen/98
+Standardfälle, 1060 Spezialisten-Ausführungen/2457 Spezialistenfälle und
+523 Framework-/234 Parent-Quelleingaben. Rust behält dreizehn Kernfälle und
+einen separaten Overflow-Spezialisten. Bestehende IDs, Selektoren, Gruppen,
+Erwartungen und Budgets bleiben unverändert. Das Archiv erhaltener Definitionen
+weicht zunächst ab; anschließend bestehen sein bestehender Generator und
+`--check` mit 10111 verfügbaren Definitionen in 763 Quellen. Dies beschreibt
+Verfügbarkeit, keine ausgeführte Abdeckung. Kein Digest wird von Hand geändert.
+
+Die bestehenden gezielten Auswahlen bestehen mit siebzehn Katalog-/Controller-
+Tests und 27 Authoring-/Domain-/Index-Tests; auch die fünf CI-Setup-Tests
+bestehen. Die vier bestehenden privaten Rust-Copy-/Admission-Kontrollen ergeben
+drei bestandene Tests und einen Fehler.
+`CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
+wird von `_framework_blob` abgewiesen, weil die bearbeitete Datei
+`connector_suite/config/testing/product-contracts/rust-product-v1.json` vom
+ausgewählten unveränderlichen Framework-Commit
+`1b9f874120b3d37cac334045a02edd70c749ce8b` abweicht. Die exakte Fehlermeldung
+beginnt mit `Framework contract bytes differ from the selected immutable commit:`.
+Die Abweisung und das Originalprotokoll bleiben erhalten. Validator und Test
+bleiben strikt; eine erneute Prüfung dieser Methode benötigt einen echten
+neuen unveränderlichen Framework-Commit. Ein bestandener Wiederholungslauf wird
+hier noch nicht behauptet. Diese überlappenden Auswahlen werden nicht zum
+historischen 155-Guard-Ergebnis addiert; es gibt keinen neuen vollständigen
+lokalen Lauf aller 155 Tests.
+
+Ruff/Check und Format sowie Actionlint mit ShellCheck bestehen. Die gepaarte
+Change-Record-Aktualisierung und die abschließenden Dokumentations-/Quellprüfungen
+gehören zu diesem Kandidaten; die vollständige lokale Validierung und neue
+Hosted-CI am aktuellen Head stehen an diesem Punkt noch aus. Zusätzliche
+Sicherheitsarbeiten einschließlich eines lokalen Zizmor-Scans sind nach
+aktueller Usersteuerung pausiert. Bestehende automatische CI-Workflows bleiben
+aktiviert und unverändert. Es erfolgen keine neue Sicherheitsanalyse, kein
+Hostlauf, kein nativer Build und keine zusätzliche Fault-Kampagne. Die bekannte
+fehlende Legacy-Spezialisten-Eingabe bleibt unqualifiziert. Parents
+aufgezeichneter Framework-Pin `42f34b33` und Frameworks MRTS-Pin `488e7538` bleiben
+unverändert. Root verantwortet separate normale Kandidaten-/Delivery-Aktionen.
+Die vollständige Profilabnahme bleibt bei 0/10.
