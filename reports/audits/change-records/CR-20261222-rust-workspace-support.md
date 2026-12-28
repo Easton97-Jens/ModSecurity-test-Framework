@@ -2151,3 +2151,68 @@ marker scenarios are the functional regressions; no string/AST mirror test is
 added. All 21 focused guards, Ruff check/format and diff check pass. This proves
 rule materialization only; a genuine corrected candidate and both real host
 lanes remain required before any new aggregate runtime PASS.
+
+### Actual Traefik buffered action host qualification, 2026-12-28
+
+Both complete `--actions` runs now pass at the genuinely frozen Parent
+`90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`. Actual Traefik 3.8.3,
+http-wasm-guest 1.2.0 and unchanged SDK 3.0.19 execute artifacts from physical
+Rust 1.100.1 and 1.90.0. Each compiler completes eleven HTTP executions,
+eleven original native transactions, 51 original Common events and eleven
+normal cleanups: totals 22/22/102/22. Eleven scenarios execute twice, with eight
+Deny/Redirect actions per compiler. Six unique original YAML definitions yield
+fourteen executions; eight executions use separate TX/Redirect markers.
+Original cases, IDs, URI/header/rule/audit/expectation bytes and deadlines remain
+unchanged; synthetic markers are not original-case coverage.
+
+The separately observed clients receive Deny 403 in all four phases, original
+P1 Redirect 302 to `https://no-crs.invalid/redirect`, and synthetic P2/P3/P4
+Redirect 307 with exact Locations `https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` and
+`https://example.test/mse1/p4?q=%2f#fragment`. Every action body is the exact
+17 bytes `request rejected\n`; Allow bodies retain the expected 24 bytes.
+P1/P2 actions cause zero origin dispatches; P3/P4 cause one and preserve the
+original request assertions. Original audit assertions also pass.
+
+Original requested `engine_decision` and the separate phase-correct host report
+`phase1_intervention` through `phase4_intervention` are independently validated
+for Deny and Redirect. OUTCOME reports completed SDK response mutation; it does
+not itself prove later delivery. Actual client bytes/status/Location and origin
+dispatch supply that separate bounded observation. No original-response COMMIT
+is invented. The P2 action receipts retain `body_bytes_inspected=0` despite
+nonzero `body_bytes_seen`; original content-matching rule IDs and actual actions
+pass, without interpreting the counter as an exact inspected-byte measurement.
+
+Four actual Cargo compiler-artifact records have `fresh=false`: native engine
+and WASM guest freshly compiled per compiler in independent new targets with
+the existing locked package cache. Native/WASM SHA256 pairs are:
+
+| Actual compiler | Native engine service SHA256 | Guest WASM SHA256 |
+| --- | --- | --- |
+| 1.100.1 | `0d14e3bb6a6179d8be1e64718fa85a5fe1b5e959ba8c0ea7d9d09901bc185676` | `eb3c352192a584450d7d4f6021b75a56a0aeac156e268e4358646aa4ab7f3a3e` |
+| 1.90.0 | `aff4201b44a6a4d50f82c111447d135f1aebfc1abe9caf0c6181385eb25f961a` | `0db812974cfc0f3f970e63e25dbdf33bd842332e9002f71e44b84bec5bdf092e` |
+
+All 44 engine/host process groups exit zero without forced termination; fixture
+threads and owned sockets are gone. The final private evidence manifest SHA256
+is `ae12bee8175153147f288aab0e026bcce93d9aa54aa86b284894cd91ca59b5c9`.
+Independent read-only result verification passes with receipt SHA256
+`383295ffacc660ec679516c5257c2895c1aceacef66b18831df01c289c64dca0`
+and cutoff 2026-12-28T19:25:57.741632Z. It rechecks exact client bytes,
+all 102 original Common integrity hashes, producer/source bindings, normal
+cleanup and absence of recorded processes/sockets. The original 82-file
+schema-classification FAIL bundle and 162-file parser FAIL bundle remain
+unchanged. The final PASS is from new executions at the corrected candidate;
+the original failed summaries/events are not relabelled.
+
+The runtime pair remains the one above, with the expected
+`connector_worktree_dirty=true` development submodule combination and a clean
+Framework worktree. Later Reader commits are not another host qualification,
+a clean standard-pair claim or a verified PR. Connection/BEGIN cardinality and
+cross-callback ownership remain source-plus-run inferences, without direct
+FD/syscall, peer-PID or VM-identity measurement. Both SDK buffers remain
+mandatory; retained body/header copies are not total guest/host heap bounds.
+System-PCRE dependency closure, streaming/first-byte semantics, late actions,
+complete Go replacement and full-profile acceptance remain open at 0/10. This
+follow-up updates Reader documentation only, without new host, build, canonical,
+scanner, product, inventory, archive, protected pin or MRTS changes.

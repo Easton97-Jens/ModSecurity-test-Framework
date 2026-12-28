@@ -1120,6 +1120,8 @@ action is inferred from SDK mutations. Actual run results are recorded in the
 full-profile acceptance remains 0/10.
 
 
+### Historical Allow-only host checkpoint
+
 Observed at published Parent `d11f3a927b4aeafd77dfa03d8460eb6e862cb5d5` and
 selected Framework runtime `0c3e6f07737d079a06fac1be83fbd7464eae85aa`: actual
 Rust 1.100.1 and 1.90.0 each build fresh native/WASI artifacts and pass all three
@@ -1137,7 +1139,52 @@ hash starts `4c3439ff`, independently of the earlier component artifact.
 This remains the explicit development combination; recorded Framework gitlink
 `42f34b33` stays unchanged. Connection/BEGIN and cross-callback ownership remain
 source-plus-run inferences, not direct peer-PID or syscall observations. The
-existing native SDK uses system PCRE; complete dependency/configuration closure,
-unbuffered paths, disruptive physical actions and full profiles remain open.
+existing native SDK uses system PCRE; at that Allow-only checkpoint, complete
+dependency/configuration closure, unbuffered paths, disruptive physical actions
+and full profiles remain open.
 No COMMIT/HostOutcome is inferred. The old zero-native SDK mode is unchanged.
 Full-profile acceptance remains 0/10.
+
+### Qualified complete action selection, 2026-12-28
+
+The complete `--actions` selection passes at Parent
+`90690b9b2b40c1e8f1623506081e7c8ecf4af65a` / Framework
+`d8fcacc189195f6019a91b274e0b33f9c64038b1`, with actual Traefik 3.8.3,
+Guest SDK 1.2.0 and native SDK 3.0.19. Physical Rust 1.100.1 and 1.90.0 each
+complete 11 HTTP executions, 11 original native transactions, 51 Common events
+and 11 normal cleanups: total 22/22/102/22. Eleven scenarios execute twice,
+including eight actions per compiler. Six unique original YAML definitions
+produce fourteen executions; eight executions use the separate TX/Redirect
+markers. These counts do not enlarge original catalogue coverage.
+
+Actual clients receive P1-P4 Deny as 403, original P1 Redirect as 302 with
+`https://no-crs.invalid/redirect`, and separate P2/P3/P4 Redirects as 307 with
+exact Locations `https://example.test/mse1/p2?q=%2f#fragment`,
+`https://example.test/mse1/p3?q=%2f#fragment` and
+`https://example.test/mse1/p4?q=%2f#fragment`. Actions return exactly the
+17-byte `request rejected\n` body; Allow retains the expected 24 bytes.
+P1/P2 actions dispatch zero origin requests, P3/P4 one. Original rule/ID/URI/
+header/audit/expectation assertions remain unchanged and pass.
+
+The original `engine_decision` is checked separately from the completed SDK
+mutation reported as `phase1_intervention` through `phase4_intervention` for
+both actions. Actual client bytes/status/Location and origin dispatch are
+independent observations; no original-response COMMIT is inferred. P2 action
+events retain zero `body_bytes_inspected` with nonzero `body_bytes_seen`;
+content-matching rules and actual actions pass, but this counter does not
+establish an exact inspected-byte count.
+
+Four actual Cargo artifacts have `fresh=false`, proving new native/WASM
+compilation per compiler in independent targets. All 44 engine/host process
+groups exit zero without forced termination; fixture threads and owned sockets
+are gone. Independent read-only verification passes; the Change Record retains
+its receipt and producer hashes. The earlier schema/parser aggregate FAILs
+retain their original summaries and events.
+
+This qualification belongs to the source pair above, including the recorded
+selected-Framework development combination. Later Reader heads are not new
+host qualifications. Connection/BEGIN cardinality and cross-callback ownership
+remain source-plus-run inferences, without direct FD/syscall, peer-PID or
+VM-identity proof. BufferRequest/BufferResponse remain required; retained-copy
+bounds are not total heap bounds. Streaming, first-byte behavior, late actions,
+complete Go replacement and full-profile acceptance remain open at 0/10.
