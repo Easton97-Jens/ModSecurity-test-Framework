@@ -145,3 +145,25 @@ passed; original Framework-native EN/DE/record/link passes and separate
 Parent-context/Parent-schema failures remain bound to their actual snapshots.
 No complete contract, hosted acceptance or connector/profile acceptance is
 claimed by this independent draft.
+
+**Source-binding follow-up after the first draft push**
+
+At Framework `272f70568bf9e1700f66009f2769dbd8a3d149e5`,
+[Lint 52344632638](https://github.com/Easton97-Jens/ModSecurity-test-Framework/actions/runs/52344632638)
+failed at `Verify Connector inventory bindings` with
+`SOURCE_DIGEST_DRIFT tests/test_update_submodules_local_git.py` and
+`INVENTORY_BINDINGS_DRIFT`; Common 52344632669 passed. The first six-file
+snapshot had refreshed the archive without the existing default-inventory
+source fingerprint. That failed snapshot remains unchanged in history.
+
+The official `update-inventory-bindings.py --check` reproduced the single drift.
+Its explicit `--apply`, followed by `--check`, refreshes only that existing
+`source_bindings` digest in `connector_suite/config/testing/active-cases.json`.
+JSON normalization confirms every other field, execution, selector, case,
+exception, quota and connector path unchanged. The official archive generator
+and its `--check` update only `inventory_sha256` relative to the first archive;
+9791 definitions and 741 sources remain. The test module, protected helper and
+actual absence of `active-cases.rust-v1.json` in this base remain unchanged.
+No functional test is rerun for this provenance-only follow-up. The final draft
+therefore has seven changed files; later head CI is separate evidence, and full
+contract acceptance still requires the pending static-helper decision.

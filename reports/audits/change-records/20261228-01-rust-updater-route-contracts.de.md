@@ -157,3 +157,28 @@ bestanden; ursprüngliche native Framework-ENDE-/Record-/Link-PASS sowie separat
 Parent-Kontext-/Parent-Schema-Fehler behalten ihre tatsächliche Snapshotbindung.
 Dieser unabhängige Draft behauptet weder vollständigen Vertrag noch gehostete
 Abnahme oder Connector-/Profilabnahme.
+
+**Quellenbindungsnachtrag nach dem ersten Draft-Push**
+
+An Framework `272f70568bf9e1700f66009f2769dbd8a3d149e5` scheiterte
+[Lint 52344632638](https://github.com/Easton97-Jens/ModSecurity-test-Framework/actions/runs/52344632638)
+bei `Verify Connector inventory bindings` mit
+`SOURCE_DIGEST_DRIFT tests/test_update_submodules_local_git.py` und
+`INVENTORY_BINDINGS_DRIFT`; Common 52344632669 bestand. Der erste
+Sechs-Dateien-Snapshot hatte das Archiv ohne den vorhandenen Quellfingerabdruck
+im Default-Inventar aktualisiert. Dieser fehlgeschlagene Snapshot bleibt
+unverändert in der Historie.
+
+Das offizielle `update-inventory-bindings.py --check` reproduziert die einzelne
+Abweichung. Sein ausdrückliches `--apply` mit anschließendem `--check` aktualisiert
+nur diesen bestehenden `source_bindings`-Digest in
+`connector_suite/config/testing/active-cases.json`. JSON-Normalisierung bestätigt
+alle anderen Felder, Ausführungen, Selektoren, Fälle, Ausnahmen, Quoten und
+Connectorpfade unverändert. Offizieller Archivgenerator und `--check` ändern
+gegenüber dem ersten Archiv nur `inventory_sha256`; 9791 Definitionen und 741
+Quellen bleiben erhalten. Testmodul, geschützter Helfer und tatsächliche
+Abwesenheit von `active-cases.rust-v1.json` in dieser Basis bleiben unverändert.
+Für diesen reinen Provenienznachtrag läuft kein Funktionstest erneut. Der finale
+Draft enthält damit sieben geänderte Dateien; spätere Head-CI bleibt ein
+getrennter Beleg, und vollständige Vertragsabnahme benötigt weiterhin die
+ausstehende Entscheidung zum statischen Helper.
