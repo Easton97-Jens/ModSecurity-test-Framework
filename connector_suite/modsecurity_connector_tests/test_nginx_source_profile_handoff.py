@@ -12,6 +12,7 @@ import unittest
 import yaml
 
 from modsecurity_test_framework.connector_context import test_root
+from modsecurity_connector_ci.lib.active_test_inventory import _read_inventory_authorized
 
 
 class NginxSourceProfileHandoffTest(unittest.TestCase):
@@ -31,7 +32,9 @@ class NginxSourceProfileHandoffTest(unittest.TestCase):
                 (package / 'connector.py').write_text(
                     "import json, os, sys\n"
                     "print(json.dumps({'profile': os.environ.get('CONNECTOR_TEST_SOURCE_PROFILE'), "
-                    "'arguments': sys.argv[1:], 'unrelated': 'UNRELATED_HANDOFF_VALUE' in os.environ}))\n",
+                    "'arguments': sys.argv[1:], 'output': os.environ.get('CONNECTOR_TEST_OUTPUT_ROOT'), "
+                    "'tmp': os.environ.get('TMP_ROOT'), "
+                    "'unrelated': 'UNRELATED_HANDOFF_VALUE' in os.environ}))\n",
                     encoding='utf-8')
                 wrapper = frame / 'connector_suite/modsecurity_connector_ci/provisioning/cache/with-runtime-components.sh'
                 wrapper.parent.mkdir(parents=True)
@@ -39,11 +42,14 @@ class NginxSourceProfileHandoffTest(unittest.TestCase):
                 run_root = root / 'run'
                 temporary_root = run_root / 'tmp'
                 temporary_root.mkdir(parents=True, mode=0o700)
+                native_fixture = root / 'native-fixture'
+                native_fixture.mkdir(mode=0o700)
                 environment = os.environ.copy()
                 for name in set(re.findall(r'\$\{?([A-Z][A-Z_0-9]*)', runtime)):
                     environment[name] = 'synthetic-unused'
                 environment.update(GITHUB_WORKSPACE=str(root), RUN_ROOT=str(run_root),
                                    TMP_ROOT=str(temporary_root), VERIFIED_RUN_ROOT=str(run_root),
+                                   NATIVE_FIXTURE_ROOT=str(native_fixture),
                                    EXPECTED_PARENT_SHA='a' * 40,
                                    UNRELATED_HANDOFF_VALUE='synthetic-parent-value')
                 if selected is None:
@@ -61,6 +67,16 @@ class NginxSourceProfileHandoffTest(unittest.TestCase):
                 self.assertEqual(arguments[arguments.index('--source-profile') + 1], expected)
                 self.assertEqual(arguments[arguments.index('--group') + 1], 'nginx-hosted')
                 self.assertEqual(arguments[arguments.index('--connector-revision') + 1], 'a' * 40)
+                self.assertEqual(arguments[arguments.index('--output-root') + 1], str(native_fixture))
+                self.assertEqual(observed['output'], str(native_fixture))
+                self.assertEqual(observed['tmp'], str(temporary_root))
+                self.assertFalse(native_fixture.is_relative_to(run_root))
+                inventory = native_fixture / 'reader-probe.json'
+                inventory.write_bytes(b'{"probe":"private-inventory-readback"}\n')
+                inventory.chmod(0o600)
+                self.assertEqual(_read_inventory_authorized(
+                    inventory, native_fixture, owners=frozenset({os.geteuid()})),
+                    b'{"probe":"private-inventory-readback"}\n')
                 self.assertFalse(observed['unrelated'])
 
 

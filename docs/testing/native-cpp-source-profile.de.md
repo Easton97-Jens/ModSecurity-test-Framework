@@ -34,6 +34,13 @@ Ein nicht gesetzter Wert behält `default`. Der Selektor `nginx-hosted` lässt
 weiterhin dieselben zwei Phase-4-Callback-Fälle zu; diese Übergabe ändert das
 Inventar nicht.
 
+Seine Inventarausgabe nutzt das vorhandene private Native-Fixture-Verzeichnis
+des Runners. Der Deskriptorleser benötigt Leserechte an jedem Vorfahren;
+der root-eigene `0711`-Provisionierungsvorfahre lässt sich vom Runner absichtlich
+nicht auflisten. Temporäre Provisionierungsdateien und Host-Evidenz behalten
+ihre getrennten geschützten Wurzeln. Verzeichnisrechte und Inventarzulassung
+bleiben unverändert.
+
 ## Genau drei eingestellte Produkteingaben
 
 Die Projektion entfernt ausschließlich diese registrierten Produktquellpfade:

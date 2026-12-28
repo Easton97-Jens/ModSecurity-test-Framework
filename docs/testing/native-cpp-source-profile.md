@@ -33,6 +33,12 @@ clean runtime environment and supplies it explicitly to the inventory CLI.
 An unset value retains `default`. Its `nginx-hosted` selector still admits the
 same two Phase-4 callback cases; this handoff does not change the inventory.
 
+Its inventory output uses the existing runner-owned private native-fixture
+directory. The descriptor reader requires read access to every ancestor;
+the root-owned `0711` provisioning ancestor deliberately cannot be listed by
+the runner. Provisioning temp files and host evidence retain their separate
+protected roots. Directory permissions and inventory admission stay unchanged.
+
 ## Exactly three retired Product inputs
 
 The projection removes only these registered Product source paths:

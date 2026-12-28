@@ -25,9 +25,9 @@ SOURCES_SHA256 = "8b547af9b90cf5a93ed4c58ca7584308f84251ae02ccbfbed50411e036b058
 REVIEWED_CURRENT_SOURCE_AMENDMENTS = {
     ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml": {
         "baseline_sha256": "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
-        "current_sha256": "c13703fa02ee4f00d9f86df2d959a8c633e2f98240123cd386aefa18dc33111e",
-        "reason": "Carry the existing explicit source profile across the isolated NGINX runtime boundary while retaining exact revision, worker identity and selectors.",
-        "change_record": "CR-20261228-nginx-source-profile-handoff",
+        "current_sha256": "054f91cb6cdc898a080ac79c905e8f503d62b901dba54993732245126ec839ac",
+        "reason": "Carry the explicit source profile and place inventory output under the existing private runner-owned fixture while preserving runtime isolation, exact revision and selectors.",
+        "change_record": "CR-20261228-nginx-inventory-reader-layout",
     },
     ".github/workflows/connector-trusted-lighttpd-namespace.yml": {
         "baseline_sha256": "e3ce730eac85162fcf68dfda70ecf6f84407cee5469dc72f332761c1df0b824f",

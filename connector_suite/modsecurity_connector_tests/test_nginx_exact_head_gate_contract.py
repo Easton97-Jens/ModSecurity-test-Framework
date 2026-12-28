@@ -144,7 +144,7 @@ class NginxExactHeadGateContractTest(unittest.TestCase):
         self.assertIn('--test-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework"', runtime_step)
         self.assertIn('CONNECTOR_TEST_SOURCE_PROFILE="${CONNECTOR_TEST_SOURCE_PROFILE:-default}"', runtime_step)
         self.assertIn('--source-profile "$CONNECTOR_TEST_SOURCE_PROFILE"', runtime_step)
-        self.assertTrue(runtime_step.endswith('--profile h1 --output-root "$RUN_ROOT/tmp" --group nginx-hosted\nRUNTIME_FIXTURE\n'))
+        self.assertTrue(runtime_step.endswith('--profile h1 --output-root "$NATIVE_FIXTURE_ROOT" --group nginx-hosted\nRUNTIME_FIXTURE\n'))
         self.assertNotIn("run_github_hosted_functional_a.py", runtime_step)
         self.assertNotIn("run_exact_head_use_error_log.sh", runtime_step)
         self.assertNotIn("run_nginx_body_buffer_fixture.py", runtime_step)

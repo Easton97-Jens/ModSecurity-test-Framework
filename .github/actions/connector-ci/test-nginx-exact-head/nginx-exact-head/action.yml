@@ -271,6 +271,15 @@ runs:
             echo "exact-head gate: private temp root changed before inventory admission" >&2
             exit 1
           }
+          # The descriptor reader opens every inventory ancestor for reading.
+          # Keep its projection under the existing runner-owned fixture root;
+          # the root-owned 0711 runtime ancestor deliberately cannot be listed.
+          test ! -L "$NATIVE_FIXTURE_ROOT"
+          [ "$(/usr/bin/stat -c '%u:%g:%a' "$NATIVE_FIXTURE_ROOT")" = \
+            "$(/usr/bin/id -u):$(/usr/bin/id -g):700" ] || {
+            echo "exact-head gate: private fixture root changed before inventory admission" >&2
+            exit 1
+          }
           /usr/bin/env -i \
             PATH=/usr/bin:/bin HOME=/nonexistent LC_ALL=C \
             EXPECTED_PARENT_SHA="$EXPECTED_PARENT_SHA" \
@@ -306,7 +315,7 @@ runs:
             CONNECTOR_TEST_SOURCE_PROFILE="${CONNECTOR_TEST_SOURCE_PROFILE:-default}" \
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             CONNECTOR_TEST_PROFILE=h1 \
-            CONNECTOR_TEST_OUTPUT_ROOT="$RUN_ROOT/tmp" \
+            CONNECTOR_TEST_OUTPUT_ROOT="$NATIVE_FIXTURE_ROOT" \
             PYTHONPATH="$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework:$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework/connector_suite" \
             PYTHONSAFEPATH=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
             SMOKE_RUN_ID="$SMOKE_RUN_ID" \
@@ -318,7 +327,7 @@ runs:
             --connector-root "$GITHUB_WORKSPACE" --connector-revision "$EXPECTED_PARENT_SHA" \
             --test-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
             --source-profile "$CONNECTOR_TEST_SOURCE_PROFILE" \
-            --profile h1 --output-root "$RUN_ROOT/tmp" --group nginx-hosted
+            --profile h1 --output-root "$NATIVE_FIXTURE_ROOT" --group nginx-hosted
           RUNTIME_FIXTURE
       - name: Upload bounded NGINX Functional-A evidence
         if: success()

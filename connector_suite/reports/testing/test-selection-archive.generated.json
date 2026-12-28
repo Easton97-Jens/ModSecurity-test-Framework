@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "3910a3ff6977bd881e56dce93491b7b2cecac4e711c8263592f5ab6953fa56d1",
+  "inventory_sha256": "1f6a60f84af143f551190b509c0e4209fba07bba8ebc209ba0a443a309b68db1",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -4465,7 +4465,7 @@
         "modsecurity_connector_tests.test_nginx_exact_head_gate_contract.NginxExactHeadGateContractTest.test_existing_template_renders_directive"
       ],
       "source": "tests/test_nginx_exact_head_gate_contract.py",
-      "source_sha256": "7dffd2aa0b00d8ee726ba6e36dcb8f5286e34fadd5123b7e6f977dc308c5cdf7"
+      "source_sha256": "937f7044ca25d83e48df9b7ea3afdb914a6d1d7537dd1c36ff82f25d6c015dfb"
     },
     {
       "contains_selected_definitions": [],
@@ -5702,7 +5702,7 @@
         "modsecurity_connector_tests.test_nginx_source_profile_handoff.NginxSourceProfileHandoffTest.test_clean_runtime_handoff_preserves_profile_and_cli_argument"
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_nginx_source_profile_handoff.py",
-      "source_sha256": "d9ff86431f7ac94c93910c8cac510b1e032707ffa7b34e88e5be48701f11a857"
+      "source_sha256": "93245aef8ca0a36f8f3fb2f6969ba1cebbd2f8ccba4e0dcc7ac387e21257bad0"
     },
     {
       "contains_selected_definitions": [],
@@ -8328,7 +8328,7 @@
         "modsecurity_test_framework.selftests.ci_security.test_connector_action_pins.ConnectorActionPinsTests.test_current_amendment_rejects_wrong_immutable_baseline_anchor"
       ],
       "source": "framework/tests/ci_security/test_connector_action_pins.py",
-      "source_sha256": "7f6b29fe03c69d98561ea95403609cab1a57772ba7adc4024ca033dfd3ecc569"
+      "source_sha256": "3c8dc759a84d0f3a971f84dbbf68a11195c424e1d87278154bca7a9d47b5a417"
     },
     {
       "contains_selected_definitions": [],

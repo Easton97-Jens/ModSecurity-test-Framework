@@ -255,7 +255,7 @@ class ConnectorActionPinsTests(unittest.TestCase):
             ".github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head/action.yml"
         ] = (
             "2fbf70e6497ca8d7b11ff322b8ccc8a17216db95b3d085d1b254e53c2a9dc0d5",
-            "c13703fa02ee4f00d9f86df2d959a8c633e2f98240123cd386aefa18dc33111e",
+            "054f91cb6cdc898a080ac79c905e8f503d62b901dba54993732245126ec839ac",
         )
         amendments = PINS["REVIEWED_CURRENT_SOURCE_AMENDMENTS"]
         self.assertEqual(set(amendments), set(reviewed))
