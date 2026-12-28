@@ -67,6 +67,7 @@ LOCKED_ACTION_USE = re.compile(
 SUBMODULE_PUBLISHER_NORMALIZED_SHA256 = "57af01511903bddd3adc117ed43f0202e74a317d7254eaf023600666475ae44c"
 SONAR_NATIVE_WORKFLOW_NORMALIZED_SHA256 = "8a83e0ba81d06356688e4932fc7195a49fc4656e8715e353f8df16bf744ab0c1"
 NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256 = "3a394f58775ba1759d8bb422666d26a878e18938b595c6835b1a493bc307ce62"
+NATIVE_CPP_AUTOMATIC_GATE_WORKFLOW_NORMALIZED_SHA256 = "3949562e98d9e672e8043c1da601ef14e9af9de76f3036ae038acfb449eb59fd"
 NATIVE_CPP_SONAR_PROPERTIES = {
     "sonar.projectKey": "Easton97-Jens_ModSecurity-native-c-cpp",
     "sonar.organization": "easton97-jens",
@@ -1697,11 +1698,11 @@ def sonar_native_pr_secret_errors(text: str) -> list[str]:
 
 
 def native_cpp_sonar_errors(text: str, properties: str) -> list[str]:
-    """Keep the native dispatch/master/authentication/source/Gate contract closed.
+    """Keep both reviewed native dispatch/source/Gate contracts closed.
 
     Only exact canonical Action maintenance is normalized. Every command,
-    trigger, permission, token location, scanner argument and project property
-    otherwise remains bound to the reviewed native product contract.
+    trigger, permission, source assertion, API call, scanner argument and project
+    property remains bound to the reviewed scanner or public automatic-Gate flow.
     """
     errors = yaml_security_errors(text)
     if errors:
@@ -1715,15 +1716,19 @@ def native_cpp_sonar_errors(text: str, properties: str) -> list[str]:
             errors.append("native C/C++ Sonar must retain its exact master-only job")
         if workflow.get("permissions") != {} or job.get("permissions") != {"contents": "read"}:
             errors.append("native C/C++ Sonar must retain default-deny and job-local read-only permissions")
+        normalized = normalize_locked_action_pins(text.replace("\r\n", "\n").rstrip("\n") + "\n")
+        digest = sha256(normalized.encode("utf-8")).hexdigest()
+        automatic_gate = digest == NATIVE_CPP_AUTOMATIC_GATE_WORKFLOW_NORMALIZED_SHA256
         actions = list(LOCKED_ACTION_USE.finditer(text))
-        expected_actions = ("actions/checkout", "SonarSource/sonarqube-scan-action")
+        expected_actions = (("actions/checkout",) if automatic_gate else
+                            ("actions/checkout", "SonarSource/sonarqube-scan-action"))
         if len(actions) != len(expected_actions) or any(
                 match.group(0) != "uses: " + locked_action_reference_with_version(name)
                 for match, name in zip(actions, expected_actions)):
             errors.append("native C/C++ Sonar Actions must match their exact canonical lock identities")
-        normalized = normalize_locked_action_pins(text.replace("\r\n", "\n").rstrip("\n") + "\n")
-        if sha256(normalized.encode("utf-8")).hexdigest() != NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256:
-            errors.append("native C/C++ Sonar differs from its closed SCM/authentication/scanner contract")
+        if digest not in (NATIVE_CPP_SONAR_WORKFLOW_NORMALIZED_SHA256,
+                          NATIVE_CPP_AUTOMATIC_GATE_WORKFLOW_NORMALIZED_SHA256):
+            errors.append("native C/C++ Sonar differs from its closed SCM/access/Gate contract")
     except (KeyError, TypeError, AssertionError, yaml.YAMLError):
         errors.append("native C/C++ Sonar workflow is missing its closed reviewed structure")
     values = {}

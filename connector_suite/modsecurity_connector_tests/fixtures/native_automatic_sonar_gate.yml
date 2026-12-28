@@ -1,0 +1,101 @@
+name: Native C and C++ SonarQube Quality Gate
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: native-sonarqube-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sonarqube:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the selected master revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Verify the selected revision and public project binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          grep -Fxq 'sonar.projectKey=Easton97-Jens_ModSecurity-native-c-cpp' sonar-project.properties
+
+      - name: Wait for Automatic Analysis and verify this commit's Quality Gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const revision = process.env.GITHUB_SHA;
+          const project = 'Easton97-Jens_ModSecurity-native-c-cpp';
+          const deadline = Date.now() + 600000;
+          const pause = () => new Promise(resolve => setTimeout(resolve, 10000));
+          async function readApi(path, parameters) {
+            const url = new URL(path, 'https://sonarcloud.io');
+            url.search = new URLSearchParams(parameters).toString();
+            let response;
+            try {
+              response = await fetch(url, {
+                headers: { Accept: 'application/json' }, redirect: 'error',
+                signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))),
+              });
+            } catch {
+              return null;
+            }
+            if (response.status === 429 || response.status >= 500) return null;
+            if (!response.ok) throw new Error(`http_${response.status}`);
+            let body;
+            try { body = await response.text(); } catch { return null; }
+            if (Date.now() >= deadline) throw new Error('analysis_or_gate_timeout');
+            if (body.length > 2000000) throw new Error('response_too_large');
+            try { return JSON.parse(body); } catch { throw new Error('invalid_json'); }
+          }
+          try {
+            if (!/^[a-f0-9]{40}$/.test(revision || '')) throw new Error('invalid_revision');
+            let passed = false;
+            while (Date.now() < deadline) {
+              const result = await readApi('/api/project_analyses/search', { project, branch: 'master', ps: '100' });
+              if (result !== null) {
+                if (!Array.isArray(result.analyses)) throw new Error('invalid_analyses');
+                const analysis = result.analyses.find(item => item && item.revision === revision);
+                if (analysis) {
+                  if (typeof analysis.key !== 'string' || !/^[A-Za-z0-9_-]+$/.test(analysis.key)) {
+                    throw new Error('invalid_analysis_id');
+                  }
+                  const gateResult = await readApi('/api/qualitygates/project_status', { analysisId: analysis.key });
+                  if (gateResult !== null) {
+                    const gate = gateResult.projectStatus;
+                    if (!gate || !Array.isArray(gate.conditions) || gate.conditions.length === 0) {
+                      throw new Error('invalid_quality_gate');
+                    }
+                    if (gate.status !== 'OK' || gate.conditions.some(condition => condition.status !== 'OK')) {
+                      throw new Error('quality_gate_rejected');
+                    }
+                    console.log(JSON.stringify({ revision, analysisId: analysis.key, status: gate.status,
+                      conditions: gate.conditions.map(condition => ({ metric: condition.metricKey,
+                        status: condition.status, actual: condition.actualValue, threshold: condition.errorThreshold })) }));
+                    passed = true;
+                    break;
+                  }
+                }
+              }
+              await pause();
+            }
+            if (!passed) throw new Error('analysis_or_gate_timeout');
+          } catch (error) {
+            console.error(`::error::Exact-commit Sonar Quality Gate failed: ${error.message}`);
+            process.exitCode = 1;
+          }
+          JS

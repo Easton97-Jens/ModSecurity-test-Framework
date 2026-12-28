@@ -146,10 +146,16 @@ dass der aktuelle veröffentlichte Produkt-Pin sie bereits integriert hat.
 ## Nativer Sonar-Vertrag und Workflow-Umfang
 
 Der bestehende Sonar-Kernfall behält seine Identität. Mit diesem Profil prüft
-er den geschlossenen nativen Produktvertrag: nur manueller Dispatch und Master.
-Kanonische Action-Identitäten, Checkout-Revision, saubere Quellen,
-Authentifizierungsvoraussetzungen, schrittlokale Credentials, Scannerargumente
-und Berechtigungen bleiben eingeschränkt.
+er zwei geschlossene native Produktworkflows mit manuellem master-Dispatch:
+den bisherigen CI-Scanner oder die reine Leseprüfung der Automatic Analysis
+des öffentlichen Projekts. Exakter Checkout, saubere Quellen, Projektbindung
+und Berechtigungen bleiben erhalten. Für den Scanner gelten weiterhin seine
+Authentifizierungs- und Argumentvorgaben. Der Automatic-Gate-Pfad liest feste
+öffentliche HTTPS-API-Endpunkte ohne Token, verlangt eine Analyse genau der
+ausgewählten Revision und prüft deren Quality Gate anhand der Analyse-ID.
+Fehlende Analyse, leere oder fehlgeschlagene Gate-Bedingungen, API-Fehler und
+Zeitlimits lassen die Prüfung scheitern. Die vollständige geprüfte
+Workflow-Struktur bleibt hashgebunden; beliebige API-Skripte sind unzulässig.
 
 `.github/workflows/sonarqube.yml` und `sonar-project.properties` bleiben
 gebundene Produktquellen. Die Properties müssen das exakte native Projekt,

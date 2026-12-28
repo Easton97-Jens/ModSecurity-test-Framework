@@ -143,10 +143,15 @@ published Product pin has already integrated it.
 ## Native Sonar contract and workflow scope
 
 The existing core Sonar case keeps its identity. With this profile it validates
-the native Product's closed manual-dispatch, master-only workflow contract.
-Canonical Action identities, checkout revision, clean-source and authentication
-prerequisites, step-local credential placement, scanner arguments and permissions
-remain constrained.
+two closed manual-dispatch, master-only native Product workflows: the existing
+CI scanner, or a read-only check of the public project's Automatic Analysis.
+Both retain exact checkout, clean-source, project and permission boundaries.
+The scanner retains its authentication and argument contract. The automatic-Gate
+flow uses fixed public HTTPS API endpoints without tokens, requires an analysis
+of the exact selected revision, and queries its Quality Gate by analysis ID.
+Missing analysis, empty or failed Gate conditions, API errors and timeouts fail
+the check. The complete reviewed workflow structure remains digest-bound;
+arbitrary API scripts are not admitted.
 
 Both `.github/workflows/sonarqube.yml` and `sonar-project.properties` remain
 bound Product sources. The properties must retain the exact native project,

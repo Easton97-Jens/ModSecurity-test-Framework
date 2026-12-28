@@ -205,7 +205,7 @@
     "tests/cases/transformations/v3_transformation_trim_block.yaml"
   ],
   "generator": "connector_suite/modsecurity_connector_ci/tools/update-test-archive.py",
-  "inventory_sha256": "f7d385f03d135f2f5b52c242f67f56da98fc67b03b48ae2328899798471df6ca",
+  "inventory_sha256": "a19e7842cd31b569ffcd2742b5864b6b4d2624014d57cd69ce787d4eb88d35f4",
   "native_extracted_definitions": [
     {
       "automatic_case": false,
@@ -498,7 +498,7 @@
       "source_sha256": "dee760f59fc260d6e5b2f357c0891ed7e7a47229c6e460724dade56a85d853ce"
     }
   ],
-  "on_demand_definition_count": 6530,
+  "on_demand_definition_count": 6533,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -1992,7 +1992,7 @@
         "modsecurity_connector_tests.test_ci_security_workflows.NativeCppSonarContractTests.test_unmatched_action_pin_and_legacy_parent_contract_remain_rejected"
       ],
       "source": "tests/test_ci_security_workflows.py",
-      "source_sha256": "6f8a57780f93fae370afbbcaed0cac077be71c67fadf1eba0195c6f4545343a7"
+      "source_sha256": "1f6f9d5de05c78a820daf9d7d22e5769c70e3ae7d4c6fd4b3ef977500264ecc1"
     },
     {
       "contains_selected_definitions": [],
@@ -3811,6 +3811,17 @@
       ],
       "source": "framework/connector_suite/modsecurity_connector_tests/test_native_assert_ndebug_contract.py",
       "source_sha256": "d59807eb83eb70a5a6a38167de1e8fc20672e56acf10b8e0bf38fa9afd8d1e03"
+    },
+    {
+      "contains_selected_definitions": [],
+      "framework_path": "connector_suite/modsecurity_connector_tests/test_native_automatic_sonar_gate.py",
+      "on_demand_definitions": [
+        "modsecurity_connector_tests.test_native_automatic_sonar_gate.NativeAutomaticSonarGateTest.test_closed_automatic_contract_is_accepted",
+        "modsecurity_connector_tests.test_native_automatic_sonar_gate.NativeAutomaticSonarGateTest.test_closed_automatic_contract_rejects_mutations",
+        "modsecurity_connector_tests.test_native_automatic_sonar_gate.NativeAutomaticSonarGateTest.test_gate_behavior"
+      ],
+      "source": "framework/connector_suite/modsecurity_connector_tests/test_native_automatic_sonar_gate.py",
+      "source_sha256": "aed3f1de38964c7d725cacb47562079529d606b4bc44db163375fbe1cf04d895"
     },
     {
       "contains_selected_definitions": [],
