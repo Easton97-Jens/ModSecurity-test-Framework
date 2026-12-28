@@ -193,9 +193,12 @@ def validate_action_native(rows, run_id, expected):
             "action native phase prefix differs",
         )
     decision, report, cleanup = rows[-3:]
-    for row in (decision, report):
+    for row, event_name in (
+        (decision, "engine_decision"),
+        (report, f"phase{phase}_intervention"),
+    ):
         require(
-            row.get("event") == "engine_decision"
+            row.get("event") == event_name
             and row.get("phase") == PHASES[phase - 1]
             and row.get("status") == "blocked"
             and row.get("rule_id") == expected["rule_id"]
@@ -661,8 +664,8 @@ def run_case(lane, name, delay, marker, *, action=None):
             "role": "original file selected before native engine launch",
         }
         if selected is not None:
-            # OUTCOME emits a second original engine_decision carrying the
-            # completed API mutation. Original catalogue assertions apply to
+            # OUTCOME emits the original phase-specific intervention event
+            # carrying the completed API mutation. Catalogue assertions apply to
             # the native decision; validate_action_native separately checks
             # the additional host report without discarding the retained file.
             native_decisions = [row for row in rows if not row.get("actual_action")]

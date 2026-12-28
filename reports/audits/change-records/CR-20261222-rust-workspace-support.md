@@ -2108,3 +2108,24 @@ Root's genuine Parent/Framework candidate freeze. Existing historical host
 results retain their own source identity. No new runtime or full-profile PASS
 is claimed; full migration acceptance remains 0/10. Root owns Git/delivery,
 the generated archive refresh, final host verification and published-head CI.
+
+
+#### Correct native host-report event classification
+
+The first real Stable host run at Parent `90690b9b` / Framework `fb494b1e`
+retains aggregate FAIL: three Allow controls pass, then P1 Deny returns actual
+HTTP 403 and the exact 17-byte replacement body with normal engine/host cleanup,
+but the new validator wrongly expects another `engine_decision`. The unchanged
+Common event protocol emits `engine_decision` for the requested native action
+and `phase1_intervention` through `phase4_intervention` for its separately
+observed precommit host report, for both Deny and Redirect. No product, Core,
+SDK, rule, original expectation, timeout or transport action changes.
+
+The original private three-event P1 receipt reproduces RED. A focused guard also
+rejects substituting a second engine decision for that distinct host report.
+The minimal Framework correction and all 21 focused guards pass; rechecking the
+same original event bytes now validates their existing classification. That is
+validator verification, not a relabelled host execution: the original FAIL
+summary/events remain immutable. Ruff check/format pass. MSRV host execution
+remains NOT_RUN until Root freezes the corrected genuine candidate; both full
+host lanes require fresh qualification after that freeze.
