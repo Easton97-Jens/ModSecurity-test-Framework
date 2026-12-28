@@ -2534,3 +2534,85 @@ Produktionsreife und Coverage sind nicht belegt. Die ältere Legacy-Beobachtung
 mit 47 Fällen unter 3.2.26 und weitere frühere versionsgebundene Beobachtungen
 qualifizieren nicht automatisch 3.2.28. Die Gesamtabnahme der Migration bleibt
 0/10; alle anderen offenen Kriterien bleiben bestehen.
+
+### Native NGINX-H3-Quellvorbereitung, 2026-12-28
+
+Die ausdrückliche Framework-Lane `nginx-rust-native-h3` ergänzt einen
+eigenständigen langlebigen QUIC-Client und die Admission frischer H3-Buildreviews.
+Sie wählt neunzehn synthetische Requests für P1-P4, ursprünglichen Streamreset
+bei Strict/Default-Off mit unbeeinträchtigtem Parallel-/Follow-up-Verkehr,
+Safe-Fortsetzung, deaktivierten Bypass, HEAD, geteilten/dateibasierten
+Requestbody und Worker-Reload. `$connection_requests` des Hosts ordnet
+ursprüngliche Client-Stream-IDs0/4/8 nativen Transaktions-Ownern zu;
+`$connection` pro Stream ist keine gemeinsame H2-Verbindung. Zertifikatsvertrauen,
+ausgehandeltes ALPN h3/TLS1.3, tatsächliche UDP-Socketbeobachtungen und normaler
+Client-/Host-/Schlüssel-Cleanup bleiben erforderlich.
+
+Ein echter funktionaler RED verwendet die bisherige H2-Verifikationsseam und
+scheitert bei drei H3-Verhalten über zehn Guards. Root bewahrt diesen exakten
+Test-/Shim-Checkpoint in Framework4e2c8fae. Die Implementierung besteht danach
+siebzehn fokussierte Guards, einschließlich tatsächlich installierter
+aioquic-Ereignisklassen mit gemocktem Transmit, frischer ABI-Admission und
+Cleanup nach einem kontrollierten Wirefehler. In diesem Quellvorbereitungs-
+Checkpoint lief kein NGINX-/QUIC-Hostrequest; aus den Guards folgen weder
+H3-PASS noch neue Current-Head-Laufzeitqualifikation oder volle Profilabnahme.
+
+Root besitzt den optionalen Neun-Paket-Hashlock für CPython3.15.3/Linuxx86_64.
+Die direkte Abhängigkeit aioquic1.10.0 und acht transitive Wheels gehören
+ausschließlich in ein separates Framework-Client-Venv mit ausdrücklicher
+Installation über `--require-hashes` und `--only-binary=:all:`. Es gibt keinen
+Autoinstall, keine Änderung des normalen Framework-Venvs, der System-/Cargo-
+Abhängigkeiten oder zusätzliche Standard-CI-Auswahl. Das EN/DE-Komponenten-
+README beschreibt Lock, Aufruf und Evidenzgrenzen ohne allgemeine
+Distributions-/Gesamtlizenzbehauptung. Native Quell-/Helper-/Lockidentitäten
+und ursprüngliche Ereignisketten-/Cleanupkontrollen bleiben strikt.
+
+Source READY, Root-Checkpoint, frische getrennte Stock-H3-Host-/ABI-Builds aus
+den erhaltenen offiziellen Archiven und deren tatsächliche Buildreviews sind
+Voraussetzungen für echte Hostausführung. Neuer Host-/Targetzustand bleibt von
+geschützten historischen H1/H2-Artefakten getrennt, bei höchstens zwei Buildjobs
+und3GiB zusätzlichem Build-/Targetbudget. Dieses Framework-Inkrement ändert
+kein Parentprodukt, keinen gemeinsamen Core/native-engine, Workflow, keine
+Standardfallauswahl, Frist, Revision-Pin oder MRTS. Git/Delivery und
+Laufzeitbehauptungen gehören ausschließlich Root.
+
+Genau zwei tatsächlich konsumierte H3-Producerquellen erweitern den bisherigen
+Rustpool von123 auf125 Framework-Bindings bei311 Parentpfaden und436
+Quellindizes in jeder unveränderten Ausführungszeile. Der offizielle
+Binding-Author liefert die Digests. Standalone-Probe und optionaler Lock haben
+getrennte Laufzeit-SHA-Bindings. Bestehende Mitgliedschafts-/Anzahlguards
+bestehen; es wird kein Selector, keine ID oder Quote ergänzt. Der ursprüngliche
+Archivgenerator verzeichnet10164 verfügbare Definitionen in766 Quellen, ohne
+Ausführung zu behaupten oder automatische Auswahl zu ändern.
+
+
+### Korrektur des serialisierten H3-Receiptstatus
+
+Eine unabhängige Nur-Lese-Prüfung fand, dass der Client `status` sowohl für die
+HTTP-Status-Map pro Stream als auch für das Gesamtergebnis verwendete. Die
+tatsächliche `main`-Serialisierung ersetzte die Map durch
+`OBSERVATIONS_COMPLETE`; dadurch löste der Wirevalidator bei einem ansonsten
+gültigen Receipt immer `AttributeError` aus. Die bisherigen siebzehn Guards
+bestanden, deckten diese Serialisierungsgrenze aber nicht ab; ihre erhaltenen
+Ergebnisse belegen diese Grenze nicht als korrekt. Kein echter H3-Host war
+ausgeführt worden.
+
+Eine enge Regression führt tatsächliches `main`, privates JSON-Schreiben/-Lesen
+und den ursprünglichen Wirevalidator aus und isoliert nur Probe/Netz sowie
+Abhängigkeitsidentität. Sie reproduziert zuerst den exakten Fehler;
+ursprünglicher Test, defekte Producerbytes und RED-Log bleiben als private
+unveränderliche Evidenz erhalten. Die minimale Korrektur speichert HTTP-Status
+pro Stream in `response_status` und behält `status` für das Gesamtergebnis.
+Probe, Evidenzleser und Fixtures teilen diese getrennten Felder; gemeinsames
+H2 und die Gesamtergebnisprüfung der Lane bleiben unverändert.
+
+Alle siebzehn bisherigen Guards und der neue Grenztest bestehen (18 insgesamt).
+Die EN/DE-Komponentendokumentation benennt die Felder. Der offizielle
+Binding-Author aktualisiert ausschließlich den vorhandenen Digest der
+H3-Evidenzquelle;125 Framework-Bindings,311 Parentpfade,14 Zeilen mit436
+Indizes und sämtliche Selector/IDs/Quoten bleiben unverändert. Der offizielle
+Archivgenerator verzeichnet10165 verfügbare Definitionen in766 Quellen.
+Unabhängiger Fund und RED-Snapshot bleiben erhalten. Ein korrigiertes
+vollständiges READY-Manifest geht Roots echtem GREEN-Commit/Canonical/Sourcefreeze
+und jedem Build-/Host-GO voraus; aus diesen Guards folgt kein tatsächlicher
+H3-Laufzeit-PASS.

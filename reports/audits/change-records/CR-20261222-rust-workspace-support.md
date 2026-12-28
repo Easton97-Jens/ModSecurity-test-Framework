@@ -2332,3 +2332,74 @@ acceptance remain unqualified. Native heap bounds, production readiness and
 coverage are not established. The older 47-case Legacy observation on 3.2.26
 and other earlier version-bound observations do not automatically qualify
 3.2.28. Full migration acceptance remains 0/10; all other open criteria remain.
+
+### Native NGINX H3 source preparation, 2026-12-28
+
+The explicit Framework `nginx-rust-native-h3` lane adds a standalone persistent
+QUIC client and fresh H3 build-review admission. It selects nineteen synthetic
+requests for P1-P4, Strict/default-Off original stream reset plus unaffected
+parallel/follow-up traffic, Safe continuation, disabled bypass, HEAD, split/file
+request body and worker reload. Host `$connection_requests` maps original
+client stream IDs0/4/8 to native transaction owners; per-stream `$connection`
+is not a shared H2 connection. TLS certificate trust, negotiated ALPN h3/TLS1.3,
+actual UDP socket observations and normal client/host/key cleanup are required.
+
+A genuine functional RED reuses the existing H2 validation seam and fails three
+H3 behaviors across ten guards. Root preserves that exact test/shim checkpoint
+in Framework4e2c8fae. The implementation then passes seventeen focused guards,
+including actual installed aioquic event classes with transmit mocked, fresh
+ABI admission and cleanup after a controlled wire error. No NGINX/QUIC host
+request has run at this source-preparation checkpoint; no H3 PASS, new current-
+head runtime qualification or full-profile acceptance follows from these guards.
+
+Root owns the optional nine-package hash lock for CPython3.15.3/Linuxx86_64.
+Its direct aioquic1.10.0 dependency and eight transitive wheels belong only to
+a separate Framework client venv, installed explicitly with `--require-hashes`
+and `--only-binary=:all:`. There is no auto-install, standard Framework venv/
+system/Cargo dependency change or additional default CI selection. The paired
+component README records the lock, invocation and evidence boundaries without
+a general distribution/combined-license claim. Native source/helper/lock
+identities and original event-chain/cleanup checks remain strict.
+
+Source READY, Root checkpoint, fresh separate stock H3 host/ABI builds from
+the retained official archives and their factual build reviews are prerequisites
+for real host execution. All new host/target state stays separate from the
+protected historical H1/H2 artifacts, with at most two build jobs and a3GiB
+additional build/target budget. No Parent product, shared Core/native-engine,
+workflow, default case selection, deadline, revision pin or MRTS change is made
+by this Framework increment. Root alone owns Git/delivery and runtime claims.
+
+Exactly two genuinely consumed H3 producer sources extend the existing Rust
+pool from123 to125 Framework bindings, with311 Parent paths and436 source
+indices in each unchanged execution row. The official binding author supplies
+the digests. The standalone probe/optional lock have separate runtime SHA
+bindings. Existing membership/count guards pass; no selector, ID or quota is
+added. The original archive generator records10164 available definitions in766
+sources, without asserting execution or changing automatic selection.
+
+
+### Serialized H3 receipt status repair
+
+Independent read-only review found that the client used `status` for both the
+per-stream HTTP status map and the overall result. Actual `main` serialization
+replaced the map with `OBSERVATIONS_COMPLETE`, so the wire validator always
+raised `AttributeError` on an otherwise valid receipt. The previous seventeen
+guards passed but did not cover this serialization boundary; their retained
+results do not prove this boundary correct. No real H3 host had run.
+
+One narrow regression executes actual `main`, private JSON writing/loading
+and the original wire validator, with only probe/network and dependency
+identity isolated. It first reproduces the exact failure; its original test,
+broken producer bytes and RED log remain private immutable evidence. The
+minimal correction stores stream HTTP statuses in `response_status`, retaining
+`status` for the overall result. The probe, evidence reader and fixtures share
+these distinct fields; shared H2 and the lane's overall-status gate are unchanged.
+
+All seventeen previous guards and this new boundary guard pass (18 total).
+The paired component docs name the fields. The official binding author refreshes
+only the existing H3 evidence-source digest;125 Framework bindings,311 Parent
+paths,14 rows of436 indices and every selector/ID/quota remain unchanged. The
+official archive generator records10165 available definitions in766 sources.
+The independent finding and RED snapshot remain retained. A corrected complete
+READY manifest precedes Root's genuine GREEN commit/canonical/sourcefreeze and
+any build/host GO; no actual H3 runtime PASS follows from these guards.
