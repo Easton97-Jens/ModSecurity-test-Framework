@@ -1433,3 +1433,20 @@ inputs. Known tool files and absent project scanner configurations are checked
 before/after; full external-access observation remains open. Neither these
 infrastructure results nor later delivery-head CI promote the historical Common
 6/36 run or full-profile acceptance 0/10.
+
+### Sonar target-branch preparation (2026-12-28)
+
+The Framework Sonar workflow now includes pushes to `rust`, matching the
+existing Parent trigger. Pull request and manual triggers, same-repository
+guards, scanner signature verification, permissions and Quality Gate behavior
+are preserved. The existing inline workflow and native-boundary tests pass
+(41 tests); Actionlint with ShellCheck and offline Zizmor also pass.
+
+Direct read-only SonarCloud inspection of PR 307 confirms the actual target
+`rust` and the analyzed commit. The returned comparison base `master` alone
+does not mean that GitHub has the wrong target. No analyzed `rust` branch is
+currently listed; the inherited long-lived pattern `(branch|release)-.*`
+does not match `rust`. A project administrator must resolve that setting and
+a target-branch analysis must run before claiming a current `rust` baseline.
+No project settings, issue dispositions or gates were changed. The complete
+Rust migration remains unfinished.

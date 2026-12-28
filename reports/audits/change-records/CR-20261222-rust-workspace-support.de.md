@@ -1550,3 +1550,22 @@ Scannerkonfigurationen werden vor/nach geprüft; die vollständige externe
 Zugriffsbeobachtung bleibt offen. Weder diese Infrastrukturergebnisse noch
 spätere CI-Lieferheads stufen den historischen Common-Lauf mit 6/36 oder die
 vollständige Profilabnahme 0/10 hoch.
+
+### Vorbereitung des Sonar-Zielbranches (2026-12-28)
+
+Der Framework-Sonar-Workflow erfasst jetzt auch Pushes auf `rust`, wie der
+bestehende Parent-Trigger. PR- und manuelle Trigger, Same-Repository-Prüfung,
+Signaturprüfung des Scanners, Berechtigungen und Quality Gate bleiben
+erhalten. Die bestehenden Tests für Inline-Workflow und native Grenzen
+bestehen (41 Tests); Actionlint mit ShellCheck und das Offline-Zizmor
+bestehen ebenfalls.
+
+Der direkte lesende SonarCloud-Abruf für PR 307 bestätigt das tatsächliche
+Ziel `rust` und den analysierten Commit. Die gelieferte Vergleichsbasis
+`master` allein bedeutet kein falsches GitHub-Ziel. Ein analysierter
+`rust`-Branch ist derzeit nicht gelistet; das geerbte Muster für langlebige
+Branches `(branch|release)-.*` erfasst `rust` nicht. Ein Projektadministrator
+muss diese Einstellung klären; danach muss eine Zielbranchanalyse laufen,
+bevor eine aktuelle `rust`-Basis behauptet wird. Projekteinstellungen,
+Issue-Einstufungen und Gates wurden nicht verändert. Die vollständige
+Rust-Migration bleibt offen.
