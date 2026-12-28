@@ -32,6 +32,25 @@ Rust1.100.1/1.90.0, Originalfallläufe und47-Fall-Regressionen bleiben bis zum
 geprüften Quellenkandidaten offen. Im installierten Framework-Python fehlt das
 Coverage-Paket; es wird kein gemessener Coverageprozentsatz behauptet.
 
+**Gezielte Audit-Ausgabevorbereitung nach dem ersten tatsächlichen Hostversuch**
+
+Der erste Versuch des aktuellen Kandidaten behält einen erfolgreichen frischen
+Build, war aber vor Hoststart blockiert: Native-Child-Umask0077 maskierte öffentliche
+Fixtureverzeichnisse. Die Aufrufkorrektur verwendet den normalen0022 und erhält
+explizite private Ausgabemodi. Ihr Retry beobachtete physisch HTTP403/429/403 und
+scheiterte danach am unveränderten strengen Audit-Capture, weil die Fixture den
+erforderlichen Dateimodus nicht vorbereitet hatte. Alle drei Originalergebnisse
+bleiben NOT_VERIFIED; ursprüngliche BLOCKED-/FAIL-Belege bleiben unverändert.
+
+Die enge Korrektur bereitet exklusiv eine leere0600-Auditausgabedatei vor, erst
+nachdem der unveränderte Materialisierer den zunächst fehlenden Auditpfad akzeptiert
+hat. Der tatsächliche SDK-Writer liefert die folgenden Bytes. Originalregeln,
+Preamble, HTTP-Eingaben, Auditassertions, Ausgabeleser und Source-/Input-Unterscheidung
+bleiben unverändert. Ein funktionaler RED reproduziert die fehlende vorbereitete
+Datei; der korrigierte Guard prüft zuerst reales Rendern und dann die leere0600-
+Ausgabe. Hostqualifikation des neuen Kandidaten und beide Compilerkohorten bleiben
+offen.
+
 ## Identität
 
 | Feld | Wert |

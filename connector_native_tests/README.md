@@ -282,12 +282,17 @@ installed physical Rust tool directory on `PATH`, and a fresh private external
 `CARGO_TARGET_DIR` for each compiler cohort. The caller records the actual
 compiler and module ELF producer; Cargo remains offline and locked. The existing
 47-case caller, its eight rejection controls and 600-second limit remain intact.
+Use the normal native-child umask `0022` for the public worker fixtures; private
+runner directories and files keep their explicit `0700` and `0600` modes.
 
 The original paths, headers, body, baseline preamble and assertions stay unchanged:
 1100001/P1/403, 1100002/P1/429 and 1100101/P2/403. Their identical rule blocks are
 rendered once through `runner_core.write_rules_file`. Audit paths use the existing
 worker state projection; the rules move byte-for-byte into the private runner
 directory before worker ownership is assigned. Rules/config remain worker-denied.
+The unchanged materializer first requires the audit path to be absent. Only after
+rendering does the fixture exclusively prepare an empty `0600` audit output file
+for the actual SDK writer, without adding rules or binding audit as a source input.
 After host shutdown the actual audit bytes are retained privately before removing
 the worker projection. Audit is output, not a static source binding.
 

@@ -131,6 +131,7 @@ class Lane(apache_native.Lane):
         core.write_rules_file(self.selected[0].document, rendered, output_root=self.worker_root,
                               audit_log_file=self.audit_file, audit_log_dir=audit_dir,
                               rules_preamble_file=self.context.tests / "tests/rules/no-crs-baseline.conf")
+        private_bytes(self.audit_file, b"")
         raw = rendered.read_bytes()
         private_bytes(path, raw)
         if path.read_bytes() != raw:

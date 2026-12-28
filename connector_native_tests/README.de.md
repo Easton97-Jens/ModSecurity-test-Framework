@@ -301,6 +301,8 @@ je Compilerkohorte ist ein frischer privater externer `CARGO_TARGET_DIR` nötig.
 Der Caller protokolliert tatsächlichen Compiler und ELF-Produzenten des Moduls;
 Cargo bleibt offline und locked. Der bisherige Caller mit47 Fällen, seinen acht
 Ablehnungskontrollen und der600-Sekunden-Grenze bleibt erhalten.
+Für öffentliche Worker-Fixtures gilt der normale Native-Child-Umask `0022`;
+private Runnerverzeichnisse und Dateien behalten explizit `0700` und `0600`.
 
 Originalpfade, Header, Body, Baseline-Preamble und Assertions bleiben unverändert:
 1100001/P1/403,1100002/P1/429 und1100101/P2/403. Ihre identischen Regelblöcke werden
@@ -310,6 +312,10 @@ Runnerverzeichnis, bevor die Worker-Ownership gesetzt wird. Rules/Config bleiben
 für Worker gesperrt. Nach Hostende werden die tatsächlichen Auditbytes privat
 gesichert, bevor die Workerprojektion entfernt wird. Audit ist Ausgabe und keine
 statische Quellenbindung.
+Der unveränderte Materialisierer verlangt zunächst einen fehlenden Auditpfad.
+Erst nach dem Rendern bereitet die Fixture exklusiv eine leere `0600`-Auditdatei
+für den tatsächlichen SDK-Writer vor. Sie ergänzt keine Regeln und bindet Audit
+nicht als statischen Sourceinput.
 
 Originale Clientbytes, Auditassertions und native Regel/Phase/Status werden über
 die bestehenden gemeinsamen Validatoren geprüft. Eine zusätzliche Readiness-

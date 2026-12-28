@@ -14444,7 +14444,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_apache_catalog_lane.ApacheCatalogueTests.test_cli_passes_selected_originals_to_existing_cleanup_factory"
       ],
       "source": "framework/tests/connector_adapter/test_apache_catalog_lane.py",
-      "source_sha256": "9a55afc300ff43c3bee5e444e16dafa00c6e44c12dceca154453399fc320b852"
+      "source_sha256": "61f132ee853c6e5b219bb97ebf17103c88f2a575a631e607ca6baeffc9292e20"
     },
     {
       "contains_selected_definitions": [],

@@ -97,9 +97,18 @@ class ApacheCatalogueTests(unittest.TestCase):
             rules = lane.directory / "rules.conf"
             worker = SimpleNamespace(pw_uid=os.getuid())
             group = SimpleNamespace(gr_gid=os.getgid())
-            lane.write_primary_rules(rules, state=state, worker=worker, group=group)
+            render = core.write_rules_file
+            def render_missing_audit(*args, **kwargs):
+                self.assertFalse(Path(kwargs["audit_log_file"]).exists())
+                return render(*args, **kwargs)
+            with mock.patch.object(core, "write_rules_file", side_effect=render_missing_audit) as materialize:
+                lane.write_primary_rules(rules, state=state, worker=worker, group=group)
+            self.assertEqual(materialize.call_count, 1)
             self.assertEqual(lane.audit_file, state / "audit.log")
-            self.assertFalse(lane.audit_file.exists())
+            self.assertTrue(lane.audit_file.is_file())
+            self.assertEqual(lane.audit_file.read_bytes(), b"")
+            self.assertEqual(lane.audit_file.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(lane.audit_file, lane.inputs)
             self.assertTrue((state / "audit").is_dir())
             preamble = (FRAMEWORK / "tests/rules/no-crs-baseline.conf").read_text()
             local = self.selected[0].document["rules"].replace("@@AUDIT_LOG@@", str(lane.audit_file))

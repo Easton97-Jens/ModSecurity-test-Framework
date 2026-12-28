@@ -31,6 +31,24 @@ Rust1.100.1/1.90.0 builds, original-case runs and47-case regressions remain pend
 until the reviewed source candidate exists. Installed Framework Python has no
 coverage package; no measured coverage percentage is claimed.
 
+**Focused audit-output preparation after the first actual host attempt**
+
+The first current-candidate attempt retained a successful fresh build but was
+blocked before host start by native-child umask0077 masking public fixture
+directories. The invocation correction uses the normal0022, preserving explicit
+private output modes. Its retry physically observed HTTP403/429/403, then failed
+the unchanged strict audit-output capture: the fixture had not prepared the
+required file mode. All three original results remain NOT_VERIFIED, and the
+original BLOCKED/FAIL receipts remain unchanged.
+
+The narrow correction exclusively prepares an empty0600 audit output file only
+after the unchanged materializer has accepted the initially absent audit path.
+The actual SDK writer supplies its subsequent bytes. Original rules, preamble,
+HTTP inputs, audit assertions, output reader and source/input distinction stay
+unchanged. A functional RED reproduces the missing prepared file; the corrected
+guard checks real rendering first, then the empty0600 output. New-candidate host
+qualification and both compiler cohorts remain pending.
+
 ## Identity
 
 | Field | Value |
