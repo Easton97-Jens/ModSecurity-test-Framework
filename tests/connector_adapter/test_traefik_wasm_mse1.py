@@ -120,6 +120,19 @@ def receipt():
     }
 
 
+class ActionGuards(unittest.TestCase):
+    def test_completed_deny_uses_actual_client_and_separate_host_outcome_report(self):
+        value = receipt()
+        expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
+        value.update(action_case=expected, physical_action_proven=True,
+                     functional_expectations_pass=True, expected_location=None)
+        value["client"]["status"] = 403
+        value["client"]["location"] = None
+        value["native"]["host_outcome_report"] = expected
+        lane.settle_case(value)
+        self.assertEqual(value["status"], "PASS")
+
+
 class Guards(unittest.TestCase):
     def test_mode_preserves_distinct_sdk_only_profile(self):
         self.assertNotEqual(lane.PROFILE, sdk.PROFILE)
