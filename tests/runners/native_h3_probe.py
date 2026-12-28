@@ -63,7 +63,7 @@ def client_identity():
 def protocol_type():
     """Import the optional dependency only for the explicit client execution."""
     from aioquic.asyncio import QuicConnectionProtocol
-    from aioquic.h3.connection import H3Connection
+    from aioquic.h3.connection import H3Connection, MessageError
     from aioquic.h3.events import DataReceived, HeadersReceived
     from aioquic.quic.events import (
         ConnectionTerminated,
@@ -71,10 +71,25 @@ def protocol_type():
         StreamReset,
     )
 
+    class MethodAwareH3Connection(H3Connection):
+        def __init__(self, quic, request_methods):
+            super().__init__(quic)
+            self.request_methods = request_methods
+
+        def _check_content_length(self, stream):
+            # HEAD's Content-Length describes the GET representation. Header
+            # syntax still uses the original parser; the response body is empty.
+            if self.request_methods.get(stream.stream_id) == "HEAD":
+                if stream.content_length != 0:
+                    raise MessageError("HEAD response contains DATA")
+                return
+            super()._check_content_length(stream)
+
     class Protocol(QuicConnectionProtocol):
         def __init__(self, *args, alias, **kwargs):
             super().__init__(*args, **kwargs)
-            self.http = H3Connection(self._quic)
+            self.request_methods = {}
+            self.http = MethodAwareH3Connection(self._quic, self.request_methods)
             self.changed = asyncio.Event()
             self.hashes = {}
             self.pending = set()
@@ -86,6 +101,7 @@ def protocol_type():
                 "events": [],
                 "requests": [],
                 "response_status": {},
+                "response_location": {},
                 "terminal": {},
                 "body_bytes": {},
                 "body_sha256": {},
@@ -160,6 +176,7 @@ def protocol_type():
                         )
                 for item in self.http.handle_event(event):
                     if isinstance(item, HeadersReceived):
+                        location = None
                         status = [
                             value for name, value in item.headers if name == b":status"
                         ]
@@ -170,10 +187,27 @@ def protocol_type():
                                 "duplicate final response headers",
                             )
                             self.receipt["response_status"][key] = int(status[0])
+                            locations = [
+                                value
+                                for name, value in item.headers
+                                if name == b"location"
+                            ]
+                            require(len(locations) <= 1, "duplicate response Location")
+                            if locations:
+                                require(
+                                    len(locations[0]) <= 2048,
+                                    "response Location capacity exceeded",
+                                )
+                                location = {
+                                    "bytes": len(locations[0]),
+                                    "sha256": hashlib.sha256(locations[0]).hexdigest(),
+                                }
+                                self.receipt["response_location"][key] = location
                         observed = self.record(
                             "HeadersReceived",
                             item.stream_id,
                             stream_ended=item.stream_ended,
+                            **({"location": location} if location is not None else {}),
                         )
                         if item.stream_ended:
                             self.terminal(item.stream_id, observed)
@@ -217,6 +251,7 @@ def protocol_type():
                 stream % 4 == 0, "client request must use a bidirectional client stream"
             )
             key = str(stream)
+            self.request_methods[stream] = method
             self.pending.add(stream)
             self.hashes[key] = hashlib.sha256()
             self.receipt["body_bytes"][key] = 0

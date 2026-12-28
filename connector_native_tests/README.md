@@ -1048,8 +1048,9 @@ memory and complete profile acceptance remain open. Full acceptance is0/10.
 `connector_native_tests.nginx_h3` selects the explicit on-demand profile
 `nginx-rust-native-h3`. It adapts the native H2 fixture with a persistent HTTP/3
 client process. It never installs dependencies, builds hosts, changes the
-default case selection or falls back to TCP/H2. The current source/guard
-checkpoint is preparation; no actual H3 runtime PASS is claimed here.
+default case selection or falls back to TCP/H2. The first real stock-host run
+failed at HEAD parsing and P3 stream completion. Its original receipt remains
+FAIL; the current correction candidate has no actual H3 runtime PASS.
 
 The optional standalone client requires CPython 3.15.3 on Linux x86_64 in a
 **separate task-owned venv**. Its direct dependency is aioquic 1.10.0; eight
@@ -1077,6 +1078,8 @@ output root:
 env ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=nginx-rust-native-h3 \
   CONNECTOR_ROOT="$CONNECTOR_ROOT" CONNECTOR_REVISION="$CONNECTOR_REVISION" \
   TEST_ROOT="$FRAMEWORK_SOURCE" FRAMEWORK_ROOT="$FRAMEWORK_SOURCE" \
+  FRAMEWORK_REVISION="$FRAMEWORK_REVISION" \
+  CONNECTOR_TEST_OUTPUT_ROOT="$CONNECTOR_TEST_OUTPUT_ROOT" \
   PYTHONPATH="$FRAMEWORK_SOURCE:$FRAMEWORK_SOURCE/connector_suite" \
   "$PYTHON" -P -m connector_native_tests.nginx_h3 \
   --build-review /external/private/nginx-h3-build-review.json \
@@ -1103,7 +1106,7 @@ fixture CA and requires actual ALPN h3 plus a TLS 1.3 negotiated cipher from
 aioquic's original handshake event. Raw payloads, TLS secrets, packet traces
 and raw QUIC connection identifiers are not stored.
 
-The fixture selects nineteen synthetic requests: native P1/P2/P3 deny, Safe
+The fixture retains its original nineteen synthetic requests: native P1/P2/P3 deny, Safe
 full-body continuation, Strict/default-Off original server `StreamReset`
 0x102, an unaffected concurrent stream, later follow-up on the same persistent
 QUIC client, disabled bypass, HEAD, four overlapping requests, a split/file
@@ -1119,6 +1122,27 @@ P1–P4 and single cleanup remain required; a client reset never fabricates a
 separate native transport event. Client UDP closure, normal host exit/reload,
 no surviving process group, worker projection and private key removal are
 checked under the unchanged 600-second invocation budget.
+
+One separate P3 redirect request is appended after the original initial cases.
+It requires native rule 991007 at response headers, status 307, the exact
+`https://redirect.invalid/keep%2Fbytes` Location, clean FIN and suppression of the
+original static entity. Location length/SHA256 must agree with the original
+decoded `HeadersReceived` event. Its expected 164-byte entity is the unchanged
+stock `ngx_http_error_307_page` plus `ngx_http_error_tail`, fixed before execution;
+only this new location selects `server_tokens off` and `msie_refresh off`.
+The build review additionally binds that selected stock source file. Actual
+request/native-event counts are reported from the completed receipts.
+
+The probe remembers the actual outbound method for each allocated stream.
+For HEAD only, its own H3 subclass permits a valid representation
+`Content-Length` with an empty body and requires zero received DATA bytes.
+The installed parser still validates header syntax and every other stream's
+body length. Real QPACK/`handle_event` guards retain failures for missing GET
+bytes, nonempty HEAD DATA and invalid length syntax. This changes no installed
+library or dependency lock. A complete P3 denial body followed by reset remains
+a failure; P3 requires its original clean FIN. A new Parent H3 precommit
+correction must be built and checked on a fresh source-bound host tuple before
+this lane can qualify it.
 
 Focused optional guards run with the client venv and both import roots:
 

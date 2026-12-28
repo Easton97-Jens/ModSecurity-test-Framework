@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10183,
+  "on_demand_definition_count": 10192,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14880,19 +14880,28 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_reset_cannot_substitute_complete_body_or_missing_original_event",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_followup_requires_later_send_on_same_persistent_connection",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_exact_status_body_digest_and_unforced_client_cleanup_are_required",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_p3_complete_denial_body_still_requires_clean_fin",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.WireTests.test_p3_redirect_requires_exact_original_location",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_distinct_h3_virtual_connections_join_original_stream_ordinals",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_actual_finalizer_requires_twenty_original_observations",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_p3_redirect_requires_original_rule_phase_action_and_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_wrong_stream_ordinal_worker_or_hq_fails",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.HostJoinTests.test_duplicate_path_or_false_disabled_native_owner_fails",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_real_request_api_allocates_zero_and_four_and_reset_keeps_peer_pending",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_h3_event_types_record_exact_bytes_and_original_fin",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_unsolicited_or_duplicate_reset_is_not_an_original_terminal",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_qpack_head_representation_length_allows_only_empty_fin",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_qpack_get_missing_body_still_fails_length_check",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_qpack_head_with_data_still_fails",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_qpack_head_invalid_length_syntax_still_fails",
+        "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.ClientEventTests.test_actual_qpack_redirect_location_is_bound_from_final_headers",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_exact_fresh_h3_artifacts_and_selected_abi_are_accepted",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_legacy_or_source_changed_review_refuses_before_lane_allocation",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.AdmissionTests.test_changed_abi_and_rebound_non_h3_abi_both_refuse",
         "modsecurity_test_framework.selftests.connector_adapter.test_nginx_h3_lane.CleanupTests.test_wire_failure_still_stops_owned_process_and_removes_tls_key"
       ],
       "source": "framework/tests/connector_adapter/test_nginx_h3_lane.py",
-      "source_sha256": "85cfaed5d6bb0fa6403255939405cc34c8d8b54a4bff99cb2adda59378bb286d"
+      "source_sha256": "3ee85e00a3baf38c51fe184e938d215945af883ae9225b376995695f6c1c5d36"
     },
     {
       "contains_selected_definitions": [],

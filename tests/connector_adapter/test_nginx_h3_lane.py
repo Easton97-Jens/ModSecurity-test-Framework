@@ -215,6 +215,68 @@ class WireTests(unittest.TestCase):
                 with self.assertRaises(native.NativeLaneError):
                     native.verify_wire(wire, fixture_cases())
 
+    def test_p3_complete_denial_body_still_requires_clean_fin(self):
+        wire, cases = fixture_wire(), fixture_cases()
+        cases[0].update(
+            name="p3", path="/p3", status=403, body=native.DENIAL, reset=False
+        )
+        wire["requests"][0].update(path="/p3", transaction_id="p3")
+        wire["response_status"]["0"] = 403
+        wire["body_bytes"]["0"] = len(native.DENIAL)
+        wire["body_sha256"]["0"] = hashlib.sha256(native.DENIAL).hexdigest()
+        with self.assertRaisesRegex(native.NativeLaneError, "original FIN"):
+            native.verify_wire(wire, cases)
+        terminal = wire["terminal"]["0"]
+        terminal.clear()
+        terminal.update(
+            kind="DataReceived", stream_id=0, stream_ended=True, monotonic_ns=20
+        )
+        self.assertEqual(native.verify_wire(wire, cases)[0]["status"], 403)
+
+    def test_p3_redirect_requires_exact_original_location(self):
+        wire, cases = fixture_wire(), fixture_cases()
+        body, location = (
+            b"fixed redirect fixture\n",
+            b"https://redirect.invalid/keep%2Fbytes",
+        )
+        cases[0].update(
+            name="p3-redirect",
+            path="/p3-redirect",
+            status=307,
+            body=body,
+            reset=False,
+            location=location,
+        )
+        wire["requests"][0].update(path="/p3-redirect", transaction_id="p3-redirect")
+        wire["response_status"]["0"] = 307
+        wire["body_bytes"]["0"] = len(body)
+        wire["body_sha256"]["0"] = hashlib.sha256(body).hexdigest()
+        terminal = wire["terminal"]["0"]
+        terminal.clear()
+        terminal.update(
+            kind="DataReceived", stream_id=0, stream_ended=True, monotonic_ns=20
+        )
+        with self.assertRaisesRegex(native.NativeLaneError, "Location"):
+            native.verify_wire(wire, cases)
+        wire["response_location"] = {
+            "0": {
+                "bytes": len(location),
+                "sha256": hashlib.sha256(location).hexdigest(),
+            }
+        }
+        wire["events"].insert(
+            0,
+            {
+                "kind": "HeadersReceived",
+                "stream_id": 0,
+                "location": dict(wire["response_location"]["0"]),
+            },
+        )
+        self.assertEqual(native.verify_wire(wire, cases)[0]["status"], 307)
+        wire["response_location"]["0"]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(native.NativeLaneError, "Location"):
+            native.verify_wire(wire, cases)
+
 
 class HostJoinTests(unittest.TestCase):
     def setUp(self):
@@ -285,6 +347,154 @@ class HostJoinTests(unittest.TestCase):
         self.assertEqual(result["transactions"], 1)
         self.assertEqual(self.observed[0]["native_transaction_id"], "ngx-123-1")
         self.assertEqual(self.observed[1]["host_connection"], 71)
+
+    def finalization_fixture(self, missing=None, duplicate=False):
+        names = """allow p1 p2 p3 safe strict unaffected default-off disabled follow-up
+        head parallel-0 parallel-1 parallel-2 parallel-3 body-file p3-redirect
+        reload-allow reload-p1 reload-follow-up""".split()
+        observations, access, events, ordinals = [], [], [], {}
+        wanted = {
+            "p1": ("991001", "request_headers"),
+            "reload-p1": ("991001", "request_headers"),
+            "p2": ("991002", "request_body"),
+            "p3": ("991003", "response_headers"),
+            "p3-redirect": ("991007", "response_headers"),
+            "safe": ("991004", "response_body"),
+            "strict": ("991004", "response_body"),
+            "default-off": ("991004", "response_body"),
+        }
+        for index, name in enumerate(name for name in names if name != missing):
+            wire = "reload" if name.startswith("reload-") else "initial"
+            ordinal = ordinals.get(wire, 0)
+            ordinals[wire] = ordinal + 1
+            pid = 456 if wire == "reload" else 123
+            status = 403 if name in ("p1", "p2", "p3", "reload-p1") else 200
+            if name == "p3-redirect":
+                status = 307
+            observations.append(
+                dict(
+                    name=name,
+                    path="/" + name,
+                    status=status,
+                    native=name != "disabled",
+                    stream_id=ordinal * 4,
+                    wire=wire,
+                )
+            )
+            access.append(
+                dict(
+                    self.access[0],
+                    request_uri="/" + name,
+                    status=status,
+                    pid=pid,
+                    connection=70 + index,
+                    requests=ordinal + 1,
+                )
+            )
+            if name == "disabled":
+                continue
+            rows = copy.deepcopy(self.events)
+            if name in wanted:
+                rows[0].update(zip(("rule_id", "phase"), wanted[name], strict=True))
+                rows[0].update(
+                    requested_action="redirect" if status == 307 else "deny",
+                    http_status=status,
+                    body_bytes_inspected=len(native.P4_BODY),
+                    eos_seen=True,
+                )
+            if name == "safe":
+                continuation = dict(
+                    rows[0], event="phase4_intervention", actual_action="log_only"
+                )
+                rows.insert(1, continuation)
+            previous = 0
+            identity = f"ngx-{pid}-{index + 1}"
+            if duplicate and name == "reload-follow-up":
+                identity = "ngx-123-1"
+            for sequence, row in enumerate(rows, 1):
+                row.update(
+                    uri="/" + name,
+                    run_id=self.directory.name,
+                    transaction_id=identity,
+                    sequence=sequence,
+                    previous_event_hash=previous,
+                )
+                previous = row["event_hash"] = event_integrity_hash(row, previous)
+            events.extend(rows)
+        for name, rows in (("access.jsonl", access), ("events.jsonl", events)):
+            path = self.directory / name
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            path.chmod(0o600)
+        lane = native.Lane.__new__(native.Lane)
+        lane.directory, lane.inputs = self.directory, {}
+        lane.receipt = dict(
+            status="OBSERVATIONS_PASS",
+            client_observations=observations,
+            workers=[dict(pid=123)],
+            reload_workers=[dict(pid=456)],
+            cleanup=dict(
+                master_exit_code=0,
+                forced_shutdown=False,
+                process_group_gone=True,
+                worker_projection_removed=True,
+                private_tls_key_removed=True,
+            ),
+        )
+        return lane
+
+    def test_actual_finalizer_requires_twenty_original_observations(self):
+        for variant in (None, "reload-follow-up", "p3-redirect", "duplicate"):
+            with self.subTest(variant=variant):
+                duplicate = variant == "duplicate"
+                lane = self.finalization_fixture(
+                    None if duplicate else variant, duplicate
+                )
+                with patch.object(lane, "bindings"):
+                    if variant is None:
+                        self.assertEqual(len(lane.receipt["client_observations"]), 20)
+                        lane.verify_final()
+                        self.assertEqual(lane.receipt["status"], "PASS")
+                        self.assertEqual(lane.receipt["event_evidence"]["cleanups"], 19)
+                    else:
+                        with self.assertRaises(native.NativeLaneError):
+                            lane.verify_final()
+                        self.assertNotEqual(lane.receipt["status"], "PASS")
+
+    def test_p3_redirect_requires_original_rule_phase_action_and_status(self):
+        self.observed[0].update(name="p3-redirect", status=307)
+        self.access[0]["status"] = 307
+        with self.assertRaisesRegex(native.NativeLaneError, "redirect"):
+            self.verify()
+        self.events[0].update(
+            event="engine_decision",
+            rule_id="991007",
+            phase="response_headers",
+            requested_action="redirect",
+            http_status=307,
+        )
+        for key, wrong in (
+            ("rule_id", "991003"),
+            ("phase", "request_headers"),
+            ("requested_action", "deny"),
+            ("http_status", 302),
+            (None, None),
+        ):
+            with self.subTest(key=key):
+                correct = self.events[0].get(key)
+                if key:
+                    self.events[0][key] = wrong
+                previous = 0
+                for event in self.events:
+                    event["previous_event_hash"] = previous
+                    previous = event["event_hash"] = event_integrity_hash(
+                        event, previous
+                    )
+                if key:
+                    with self.assertRaisesRegex(native.NativeLaneError, "redirect"):
+                        self.verify()
+                    self.events[0][key] = correct
+                else:
+                    self.assertEqual(self.verify()["transactions"], 1)
 
     def test_wrong_stream_ordinal_worker_or_hq_fails(self):
         for key, value in [
@@ -388,6 +598,63 @@ class ClientEventTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(self.protocol.receipt["terminal"]["0"], original)
         self.assertIn("duplicate", self.protocol.failure)
+
+    async def parsed_response(
+        self, method, content_length, body=b"", *, status=b"200", extra_headers=()
+    ):
+        import pylsqpack
+        from aioquic.h3.connection import FrameType, encode_frame
+        from aioquic.quic.events import StreamDataReceived
+
+        stream = await self.protocol.request(
+            {"method": method, "path": "/head-control", "name": "head-control"}, 9443
+        )
+        _, block = pylsqpack.Encoder().encode(
+            stream,
+            [(b":status", status), (b"content-length", content_length), *extra_headers],
+        )
+        data = encode_frame(FrameType.HEADERS, block)
+        if body:
+            data += encode_frame(FrameType.DATA, body)
+        self.protocol.quic_event_received(
+            StreamDataReceived(data=data, end_stream=True, stream_id=stream)
+        )
+        return str(stream)
+
+    async def test_actual_qpack_head_representation_length_allows_only_empty_fin(self):
+        stream = await self.parsed_response("HEAD", b"18")
+        self.assertEqual(self.protocol.receipt["response_status"][stream], 200)
+        self.assertEqual(self.protocol.receipt["body_bytes"][stream], 0)
+        self.assertTrue(self.protocol.receipt["terminal"][stream]["stream_ended"])
+        self.assertFalse(self.protocol._quic.is_closing())
+        self.assertFalse(self.protocol.pending)
+
+    async def test_actual_qpack_get_missing_body_still_fails_length_check(self):
+        stream = await self.parsed_response("GET", b"18")
+        self.assertNotIn(stream, self.protocol.receipt["terminal"])
+        self.assertTrue(self.protocol._quic.is_closing())
+
+    async def test_actual_qpack_head_with_data_still_fails(self):
+        stream = await self.parsed_response("HEAD", b"18", body=b"x")
+        self.assertNotIn(stream, self.protocol.receipt["terminal"])
+        self.assertTrue(self.protocol._quic.is_closing())
+
+    async def test_actual_qpack_head_invalid_length_syntax_still_fails(self):
+        stream = await self.parsed_response("HEAD", b"invalid")
+        self.assertNotIn(stream, self.protocol.receipt["terminal"])
+        self.assertTrue(self.protocol._quic.is_closing())
+
+    async def test_actual_qpack_redirect_location_is_bound_from_final_headers(self):
+        location = b"https://redirect.invalid/keep%2Fbytes"
+        stream = await self.parsed_response(
+            "GET", b"0", status=b"307", extra_headers=((b"location", location),)
+        )
+        self.assertEqual(self.protocol.receipt["response_status"][stream], 307)
+        self.assertEqual(
+            self.protocol.receipt["response_location"][stream],
+            {"bytes": len(location), "sha256": hashlib.sha256(location).hexdigest()},
+        )
+        self.assertTrue(self.protocol.receipt["terminal"][stream]["stream_ended"])
 
 
 class AdmissionTests(unittest.TestCase):

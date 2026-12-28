@@ -28,9 +28,18 @@ from modsecurity_test_framework.connector_context import ConnectorContext
 
 PROFILE = "nginx-rust-native-h3"
 BODY, DENIAL, P4_BODY = nginx_h2.BODY, nginx_h2.DENIAL, nginx_h2.P4_BODY
+REDIRECT_LOCATION = b"https://redirect.invalid/keep%2Fbytes"
+# Unmodified stock ngx_http_error_307_page + ngx_http_error_tail; the new
+# redirect location alone selects server_tokens off and msie_refresh off.
+REDIRECT_BODY = (
+    b"<html>\r\n<head><title>307 Temporary Redirect</title></head>\r\n"
+    b"<body>\r\n<center><h1>307 Temporary Redirect</h1></center>\r\n"
+    b"<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+)
 RULES = (
     nginx_native.RULES
     + """SecRule REQUEST_PROTOCOL "!@streq HTTP/3.0" "id:991006,phase:1,deny,status:501"
+SecRule RESPONSE_HEADERS:X-Rust-P3-Redirect "@streq yes" "id:991007,phase:3,redirect:https://redirect.invalid/keep%2Fbytes,status:307"
 """
 )
 
@@ -226,6 +235,7 @@ class Lane(nginx_h2.Lane):
                 "p1",
                 "p2",
                 "p3",
+                "p3-redirect",
                 "unaffected",
                 "disabled",
                 "follow-up",
@@ -308,6 +318,7 @@ http {{
   ssl_certificate {quote(certificate)}; ssl_certificate_key {quote(self.key)};
   server_name example.test; root {quote(docroot)}; error_page 403 /error;
   location = /error {{ internal; }} location = /p3 {{ add_header X-Rust-Phase 3 always; }}
+  location = /p3-redirect {{ add_header X-Rust-P3-Redirect yes always; server_tokens off; msie_refresh off; }}
   location = /safe {{ modsecurity_phase4_mode safe; }} location = /strict {{ modsecurity_phase4_mode strict; }}
   location = /disabled {{ modsecurity off; }}
   location = /body-file {{ error_page 405 =200 /allow; }}
@@ -429,6 +440,15 @@ http {{
                         split_body=True,
                     )
                 ],
+                [
+                    case(
+                        33,
+                        "p3-redirect",
+                        status=307,
+                        body=REDIRECT_BODY,
+                        location=REDIRECT_LOCATION,
+                    )
+                ],
             ],
         )
         previous = {row["pid"] for row in self.receipt["workers"]}
@@ -456,7 +476,7 @@ http {{
         self.bindings()
         self.receipt.update(
             status="OBSERVATIONS_PASS",
-            http=19,
+            http=len(self.receipt["client_observations"]),
             scope="Real H3/QUIC TLS and original stream/native association; separate client reset evidence, no full profile promotion.",
         )
         return 0
@@ -479,7 +499,7 @@ http {{
             "Native H3 cleanup incomplete or forced",
         )
         require(
-            len(self.receipt["client_observations"]) == 19,
+            len(self.receipt["client_observations"]) == 20,
             "Native H3 case count differs",
         )
         pids = {

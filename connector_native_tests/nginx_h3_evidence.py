@@ -153,6 +153,21 @@ def verify_wire(wire, cases):
                 and digest == hashlib.sha256(case["body"]).hexdigest(),
                 "actual H3 response bytes differ",
             )
+        if "location" in case:
+            expected = {
+                "bytes": len(case["location"]),
+                "sha256": hashlib.sha256(case["location"]).hexdigest(),
+            }
+            require(
+                wire.get("response_location", {}).get(stream) == expected
+                and any(
+                    event["kind"] == "HeadersReceived"
+                    and event["stream_id"] == case["stream"]
+                    and event.get("location") == expected
+                    for event in wire["events"]
+                ),
+                "redirect lacks exact original Location",
+            )
         observed.append(
             {
                 "name": case["name"],
@@ -267,6 +282,20 @@ def verify_host_and_native(directory, observations, worker_pids, run_id):
                     and decisions[0]["body_bytes_inspected"] == len(P4_BODY)
                     and decisions[0]["eos_seen"] is True,
                     "P4 lacks original byte/EOS evidence",
+                )
+            if row["name"] == "p3-redirect":
+                redirects = [
+                    event
+                    for event in rows
+                    if event.get("event") == "engine_decision"
+                    and event.get("rule_id") == "991007"
+                    and event.get("phase") == "response_headers"
+                    and event.get("requested_action") == "redirect"
+                    and event.get("http_status") == 307
+                ]
+                require(
+                    len(redirects) == 1,
+                    "P3 redirect lacks its original Native decision",
                 )
             if row["name"] == "safe":
                 actions = [
