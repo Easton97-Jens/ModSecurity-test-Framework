@@ -1567,14 +1567,13 @@ The existing focused selections pass seventeen catalogue/controller tests and
 27 authoring/domain/index tests; the five CI setup tests also pass. The four
 existing private Rust copy/admission controls produce three passes and one
 error. `CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
-is refused by `_framework_blob` because the edited
-`connector_suite/config/testing/product-contracts/rust-product-v1.json` differs
-from selected immutable Framework commit
-`1b9f874120b3d37cac334045a02edd70c749ce8b`. The exact error begins
+is refused by `_framework_blob` in the outer Framework calling context
+`1b9f874120b3d37cac334045a02edd70c749ce8b`. That guard checks both source mode
+`0644` and equality with the selected immutable blob. The exact error begins
 `Framework contract bytes differ from the selected immutable commit:`.
-The refusal and original log are retained. The validator and test remain strict;
-rechecking this method requires a genuine new immutable Framework commit.
-No successful recheck is claimed here yet. These overlapping selections are
+The refusal and original log are retained. The earlier attribution exclusively
+to the old Framework revision was not established and is corrected below.
+The validator and test remain strict. These overlapping selections are
 not added to the historical 155-guard result, and no new full 155-test run occurs.
 
 Ruff/check and format plus Actionlint with ShellCheck pass. The paired Change
@@ -1587,3 +1586,29 @@ is performed. The known absent Legacy specialist input stays unqualified.
 Parent's recorded Framework `42f34b33` and Framework's MRTS `488e7538` are
 unchanged. Root owns separate normal candidate/delivery actions. Full-profile
 acceptance remains 0/10.
+
+
+#### Canonical-admission caller correction and observed candidate result
+
+Root creates the genuine eight-file local Framework commit
+`2bdfecc224c733de106c5b73d08ad83da2cbaa32`; the candidate is verified clean
+and byte-identical before the targeted rerun. Parent stays
+`b0cca4778aabe1d5ab4e840b099d3b0108eadc13`. The same single method still
+errors in the first genuine-commit run, retained as
+`24-canonical-admission-real-commit`, log SHA256
+`f2fc960bb3e3c793230518d5ec575028cfcfc8c60edda738a0d75dca321af8df`.
+The private logger had inherited `umask 077` into fixture Git clones, which
+materialize source files as `0600`; the unchanged guard requires `0644`.
+The error text therefore did not establish the earlier revision-only diagnosis.
+
+Only the private child-process mask is restored to the established `022`
+context; evidence files/directories retain `0600`/`0700`. Product source,
+validator, tests, global configuration and deadlines do not change. Repeating
+only that same method on the genuine candidate passes one test in 67.526 seconds,
+log SHA256 `09abdac63f64389310e0c7ba556423262858c4bb87a25575f994afdc1467cb1c`.
+The original four-method run remains three passes/one error, log SHA256
+`aa83a24a4e3ff8a2438bd40f2d701d9469a5dbbc7a570694aaf2d60b859ab645`;
+both failed observations remain retained. The earlier three passes are neither
+rerun nor aggregated into a new four-method result. Candidate documentation and
+294+120 input checks are recorded separately; new-head delivery CI and complete
+profile acceptance remain outside this bounded result.

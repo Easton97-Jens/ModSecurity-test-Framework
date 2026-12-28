@@ -1700,15 +1700,14 @@ Tests und 27 Authoring-/Domain-/Index-Tests; auch die fünf CI-Setup-Tests
 bestehen. Die vier bestehenden privaten Rust-Copy-/Admission-Kontrollen ergeben
 drei bestandene Tests und einen Fehler.
 `CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
-wird von `_framework_blob` abgewiesen, weil die bearbeitete Datei
-`connector_suite/config/testing/product-contracts/rust-product-v1.json` vom
-ausgewählten unveränderlichen Framework-Commit
-`1b9f874120b3d37cac334045a02edd70c749ce8b` abweicht. Die exakte Fehlermeldung
-beginnt mit `Framework contract bytes differ from the selected immutable commit:`.
-Die Abweisung und das Originalprotokoll bleiben erhalten. Validator und Test
-bleiben strikt; eine erneute Prüfung dieser Methode benötigt einen echten
-neuen unveränderlichen Framework-Commit. Ein bestandener Wiederholungslauf wird
-hier noch nicht behauptet. Diese überlappenden Auswahlen werden nicht zum
+wird von `_framework_blob` im äußeren Framework-Aufrufkontext
+`1b9f874120b3d37cac334045a02edd70c749ce8b` abgewiesen. Die Kontrolle prüft
+sowohl den Quellmodus `0644` als auch die Gleichheit mit dem ausgewählten
+unveränderlichen Blob. Die exakte Fehlermeldung beginnt mit
+`Framework contract bytes differ from the selected immutable commit:`.
+Abweisung und Originalprotokoll bleiben erhalten. Die frühere alleinige
+Zuordnung zum alten Framework-Commit war nicht belegt und wird unten berichtigt.
+Validator und Test bleiben strikt. Diese überlappenden Auswahlen werden nicht zum
 historischen 155-Guard-Ergebnis addiert; es gibt keinen neuen vollständigen
 lokalen Lauf aller 155 Tests.
 
@@ -1724,3 +1723,33 @@ fehlende Legacy-Spezialisten-Eingabe bleibt unqualifiziert. Parents
 aufgezeichneter Framework-Pin `42f34b33` und Frameworks MRTS-Pin `488e7538` bleiben
 unverändert. Root verantwortet separate normale Kandidaten-/Delivery-Aktionen.
 Die vollständige Profilabnahme bleibt bei 0/10.
+
+
+#### Berichtigter Canonical-Admission-Aufrufkontext und beobachtetes Kandidatenergebnis
+
+Root erstellt den echten lokalen Framework-Commit aus acht Dateien
+`2bdfecc224c733de106c5b73d08ad83da2cbaa32`; der Kandidat wird vor der
+gezielten Wiederholung als sauber und byte-identisch geprüft. Parent bleibt
+`b0cca4778aabe1d5ab4e840b099d3b0108eadc13`. Dieselbe einzelne Methode
+endet im ersten Lauf mit echtem Commit erneut mit einem Fehler, erhalten als
+`24-canonical-admission-real-commit`, Protokoll-SHA256
+`f2fc960bb3e3c793230518d5ec575028cfcfc8c60edda738a0d75dca321af8df`.
+Der private Logger hatte `umask 077` an Fixture-Git-Clones vererbt; dadurch
+werden Quelldateien als `0600` materialisiert. Die unveränderte Kontrolle
+verlangt `0644`. Die Fehlermeldung belegte daher die frühere reine
+Versionsdiagnose nicht.
+
+Ausschließlich die Maske des privaten Kindprozesses wird auf den etablierten
+Kontext `022` zurückgesetzt; Belegdateien/-verzeichnisse behalten `0600`/`0700`.
+Produktquellen, Validator, Tests, globale Konfiguration und Fristen bleiben
+unverändert. Die Wiederholung nur derselben Methode auf dem echten Kandidaten
+besteht mit einem Test in 67.526 Sekunden, Protokoll-SHA256
+`09abdac63f64389310e0c7ba556423262858c4bb87a25575f994afdc1467cb1c`.
+Der ursprüngliche Lauf mit vier Methoden bleibt bei drei bestandenen Tests und
+einem Fehler, Protokoll-SHA256
+`aa83a24a4e3ff8a2438bd40f2d701d9469a5dbbc7a570694aaf2d60b859ab645`;
+beide fehlgeschlagenen Beobachtungen bleiben erhalten. Die früheren drei
+bestandenen Tests werden weder wiederholt noch zu einem neuen Vier-Methoden-
+Ergebnis addiert. Kandidaten-Dokumentation und 294+120-Eingabeprüfungen werden
+getrennt erfasst; neue Delivery-CI am aktuellen Head und vollständige
+Profilabnahme bleiben außerhalb dieses begrenzten Ergebnisses.
