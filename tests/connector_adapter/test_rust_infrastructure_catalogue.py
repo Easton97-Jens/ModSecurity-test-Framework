@@ -192,11 +192,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
         self.assertEqual(
             self.rust["connector_source_paths"], self.registry["source_policy"]["paths"]
         )
-        self.assertEqual(len(self.rust["connector_source_paths"]), 294)
+        self.assertEqual(len(self.rust["connector_source_paths"]), 299)
         self.assertEqual(len(self.rust["source_bindings"]), 120)
         for row in self.rust["executions"] + self.rust["offline_unit_exceptions"]:
             with self.subTest(execution=row["id"]):
-                self.assertEqual(row["sources"], list(range(414)))
+                self.assertEqual(row["sources"], list(range(419)))
         self.assertTrue(
             {
                 "modsecurity-connectors/engvoyext_proc/src/worker_pool/composite.rs",
@@ -206,6 +206,11 @@ class RustInfrastructureCatalogueTests(unittest.TestCase):
                 "modsecurity-connectors/traefik/src/engine_request.rs",
                 "modsecurity-connectors/traefik/src/engine_request/payload.rs",
                 "modsecurity-connectors/traefik/src/engine_request/tests.rs",
+                "modsecurity-connectors/traefik/src/engine_response.rs",
+                "modsecurity-connectors/traefik/src/engine_response/payload.rs",
+                "modsecurity-connectors/traefik/src/engine_response/tests.rs",
+                "modsecurity-connectors/traefik/tests/engine_response.rs",
+                "modsecurity-connectors/traefik/tests/engine_response/fixture.rs",
             }.issubset(self.rust["connector_source_paths"])
         )
         self.assertEqual(len(self.legacy["executions"]), 75)

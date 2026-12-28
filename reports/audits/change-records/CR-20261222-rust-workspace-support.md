@@ -1612,3 +1612,46 @@ both failed observations remain retained. The earlier three passes are neither
 rerun nor aggregated into a new four-method result. Candidate documentation and
 294+120 input checks are recorded separately; new-head delivery CI and complete
 profile acceptance remain outside this bounded result.
+
+
+### Published Traefik response-source admission, 2026-12-28
+
+The external Parent checkpoint is published as
+`f991abb1cc95e4d68df3a6826064297adeb87ad3`. Framework admits exactly five
+new files beneath `modsecurity-connectors/traefik/`: `src/engine_response.rs`,
+`src/engine_response/payload.rs`, `src/engine_response/tests.rs`,
+`tests/engine_response.rs` and `tests/engine_response/fixture.rs`. Published
+Git membership and actual file bytes/modes establish 299 Parent inputs, up
+from 294, alongside the unchanged 120 Framework inputs. All fourteen Rust
+rows contain the same 419 indices. The existing thirteen core cases and one
+overflow specialist, IDs, selectors, groups, expectations and budgets remain
+unchanged. This is source admission, not Traefik host or complete-profile proof.
+
+The existing membership assertion first fails with `294 != 299`, then passes
+inside the seventeen-test catalogue/controller selection after the exact
+source-list/index update. Changing the two CI setup-test SHA expectations first
+produces nine failed SHA assertions across five methods; changing only the
+workflow fixture pin to the published Parent SHA makes all five methods pass.
+Existing fork, fetch, FSCK, identity, private-mode, clean-tree, permission and
+deadline controls stay unchanged. Six existing indexed-source controls pass.
+These separate selections are not a new whole-suite or historical-matrix result.
+
+Both canonical inventory binding check/apply/check sequences verify without
+digest drift or digest-slot writes. Legacy stays byte-identical with 75
+executions/98 default cases, 1060 specialist executions/2457 specialist cases
+and 523 Framework/234 Parent inputs. The existing archive generator and
+`--check` pass with unchanged 10111 available definitions in 763 sources.
+Only the existing two test-source hashes change in that archive. Ruff/check,
+format and Actionlint with ShellCheck pass. The established private child
+`umask 022` is used from the outset; retained evidence uses `0600`/`0700`.
+
+The one canonical-inventory case is deliberately not run before Root creates
+a genuine new immutable Framework candidate. That targeted check, final
+documentation/source verification, normal delivery and current-head CI remain
+separate pending steps at this candidate point. No other copy group, expanded
+authoring/domain group, full 155-guard suite, unavailable Legacy specialist,
+scanner, Zizmor run, new security/fault campaign, host or native build is added.
+Existing automatic CI stays enabled. No validator/test relaxation or fabricated
+revision is used. Parent's Framework pin `42f34b33` and Framework's MRTS
+`488e7538` remain unchanged. Root owns all Git/PR delivery. Full-profile
+acceptance remains 0/10.

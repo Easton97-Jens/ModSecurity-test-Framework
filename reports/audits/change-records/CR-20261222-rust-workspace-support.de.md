@@ -1753,3 +1753,51 @@ bestandenen Tests werden weder wiederholt noch zu einem neuen Vier-Methoden-
 Ergebnis addiert. Kandidaten-Dokumentation und 294+120-Eingabeprüfungen werden
 getrennt erfasst; neue Delivery-CI am aktuellen Head und vollständige
 Profilabnahme bleiben außerhalb dieses begrenzten Ergebnisses.
+
+
+### Veröffentlichte Traefik-Response-Quellaufnahme, 2026-12-28
+
+Der externe Parent-Checkpoint ist als
+`f991abb1cc95e4d68df3a6826064297adeb87ad3` veröffentlicht. Framework nimmt
+genau fünf neue Dateien unter `modsecurity-connectors/traefik/` auf:
+`src/engine_response.rs`, `src/engine_response/payload.rs`,
+`src/engine_response/tests.rs`, `tests/engine_response.rs` und
+`tests/engine_response/fixture.rs`. Veröffentlichte Git-Mitgliedschaft sowie
+tatsächliche Dateibytes/-modi belegen 299 Parent-Eingaben statt 294 neben
+den unveränderten 120 Framework-Eingaben. Alle vierzehn Rust-Zeilen enthalten
+dieselben 419 Indizes. Die bestehenden dreizehn Kernfälle und ein Overflow-
+Spezialist, IDs, Selektoren, Gruppen, Erwartungen und Budgets bleiben
+unverändert. Dies ist Quellaufnahme, kein Traefik-Host- oder Vollprofilnachweis.
+
+Die bestehende Mitgliedschaftsassertion scheitert zunächst an `294 != 299` und
+besteht nach der exakten Quelllisten-/Indexänderung innerhalb der Auswahl aus
+siebzehn Katalog-/Controller-Tests. Die beiden zunächst geänderten SHA-
+Erwartungen der CI-Setup-Tests ergeben neun fehlgeschlagene SHA-Assertions in
+fünf Methoden; ausschließlich der Workflow-Fixture-Pin auf den veröffentlichten
+Parent-SHA macht alle fünf Methoden erfolgreich. Bestehende Fork-, Fetch-,
+FSCK-, Identitäts-, Privatmodus-, Clean-Tree-, Berechtigungs- und Fristkontrollen
+bleiben unverändert. Sechs bestehende Indexed-Source-Kontrollen bestehen.
+Diese getrennten Auswahlen sind kein neuer Gesamtsuite- oder historischer
+Matrixnachweis.
+
+Beide kanonischen Inventar-Binding-Folgen aus Check/Apply/Check verifizieren
+ohne Digestdrift oder Schreibzugriffe auf Digest-Slots. Legacy bleibt byte-
+identisch mit 75 Ausführungen/98 Standardfällen, 1060 Spezialisten-Ausführungen/
+2457 Spezialistenfällen und 523 Framework-/234 Parent-Eingaben. Der bestehende
+Archivgenerator und `--check` bestehen mit unveränderten 10111 verfügbaren
+Definitionen in 763 Quellen. Nur die beiden bestehenden Test-Quellhashes ändern
+sich in diesem Archiv. Ruff/Check, Format und Actionlint mit ShellCheck bestehen.
+Der etablierte private Kindprozess-Kontext `umask 022` gilt von Anfang an;
+erhaltene Belege verwenden `0600`/`0700`.
+
+Der eine Canonical-Inventarfall wird bewusst erst ausgeführt, nachdem Root
+einen echten neuen unveränderlichen Framework-Kandidaten erstellt hat. Diese
+gezielte Prüfung, abschließende Dokumentations-/Quellprüfung, normale Delivery
+und CI am aktuellen Head bleiben an diesem Kandidatenpunkt getrennte offene
+Schritte. Es kommen keine weitere Copy-Gruppe, erweiterte Authoring-/Domain-
+Gruppe, vollständige 155-Guard-Suite, nicht verfügbare Legacy-Spezialistenprüfung,
+Scanner-, Zizmor-, neue Security-/Fault-Kampagne, Hostlauf oder native Builds
+hinzu. Bestehende automatische CI bleibt aktiviert. Es gibt keine Validator-/
+Testlockerung und keine erfundene Revision. Parents Framework-Pin `42f34b33`
+und Frameworks MRTS-Pin `488e7538` bleiben unverändert. Root verantwortet
+sämtliche Git-/PR-Delivery. Die vollständige Profilabnahme bleibt bei 0/10.
