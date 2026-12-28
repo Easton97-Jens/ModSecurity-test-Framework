@@ -79,7 +79,7 @@ class ActionCase:
         )
         return marker_rules() + (
             f'SecRule {variable} "{operator}" "id:{self.rule_id},phase:{self.phase},'
-            f"redirect:'{self.location}',status:{self.status},log,msg:'MSE1 redirect marker'"
+            f"redirect:{self.location},status:{self.status},log,msg:'MSE1 redirect marker'"
             + '"\n'
         )
 

@@ -2129,3 +2129,25 @@ validator verification, not a relabelled host execution: the original FAIL
 summary/events remain immutable. Ruff check/format pass. MSRV host execution
 remains NOT_RUN until Root freezes the corrected genuine candidate; both full
 host lanes require fresh qualification after that freeze.
+
+
+#### Preserve literal percent escapes in separate Redirect markers
+
+The next actual Stable run at Parent `90690b9b` / Framework `78663310` retains
+aggregate FAIL after eight passing HTTP/native transactions and 36 original
+events: all five original action YAMLs plus the three Allow controls pass.
+The separate P2 Redirect marker then fails native startup before HTTP or a
+native transaction; P3/P4 Redirect markers and MSRV remain unexecuted.
+
+The unchanged actual SDK 3.0.19 parser reproduces rejection of the exact stored
+marker bytes: a single-quoted Redirect predicate treats literal `%2f` as the
+start of a variable. Private copies of all three marker inputs load all six
+rules without warnings after removing only the two inner Redirect quotes.
+The one-line Framework materializer correction produces exactly those checked
+bytes. URLs including `%2f#fragment`, status 307, rule IDs, phases, request bytes,
+original YAMLs and every actual client/origin/lifecycle expectation stay exact.
+Both earlier FAIL bundles remain immutable. The existing three explicit host
+marker scenarios are the functional regressions; no string/AST mirror test is
+added. All 21 focused guards, Ruff check/format and diff check pass. This proves
+rule materialization only; a genuine corrected candidate and both real host
+lanes remain required before any new aggregate runtime PASS.
