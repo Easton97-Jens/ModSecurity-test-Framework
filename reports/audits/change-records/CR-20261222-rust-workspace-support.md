@@ -1655,3 +1655,22 @@ Existing automatic CI stays enabled. No validator/test relaxation or fabricated
 revision is used. Parent's Framework pin `42f34b33` and Framework's MRTS
 `488e7538` remain unchanged. Root owns all Git/PR delivery. Full-profile
 acceptance remains 0/10.
+
+
+#### Observed canonical inventory on the real candidate
+
+Root creates the genuine local eight-file candidate
+`66172329951236886b56ebdf4ea6eb3734b3625d`. Its clean tree and all eight
+manifest hashes are verified before running exactly the agreed
+`CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
+against unchanged Parent `f991abb1cc95e4d68df3a6826064297adeb87ad3`.
+The targeted command passes one test, elapsed 66.187 seconds; original log
+SHA256 `fc4e16a2e4804ef05a8fce4d94957efe6e3eaf9c434940bfc87304a262077952`.
+The private child context remains `022`, evidence files/directories `0600`/`0700`,
+and all original assertions/deadlines stay intact. No other group is repeated
+or aggregated into this result. The earlier 5/17/6 selections retain their own
+source-bound receipts. This closes the deliberately pending candidate admission
+step above; final documentation and 299+120 source verification are recorded
+separately. Root owns the documentation-only follow-up, normal publication and
+new-head CI. This remains source/inventory proof, not a standard recorded-pair
+acceptance, Traefik host or complete profile. Full acceptance remains 0/10.

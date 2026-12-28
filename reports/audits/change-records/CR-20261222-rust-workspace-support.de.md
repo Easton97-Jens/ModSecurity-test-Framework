@@ -1801,3 +1801,24 @@ hinzu. Bestehende automatische CI bleibt aktiviert. Es gibt keine Validator-/
 Testlockerung und keine erfundene Revision. Parents Framework-Pin `42f34b33`
 und Frameworks MRTS-Pin `488e7538` bleiben unverändert. Root verantwortet
 sämtliche Git-/PR-Delivery. Die vollständige Profilabnahme bleibt bei 0/10.
+
+
+#### Beobachtetes kanonisches Inventar auf dem echten Kandidaten
+
+Root erstellt den echten lokalen Kandidaten aus acht Dateien
+`66172329951236886b56ebdf4ea6eb3734b3625d`. Sein sauberer Arbeitsbaum und
+alle acht Manifest-Hashes werden geprüft, bevor exakt der vereinbarte Fall
+`CanonicalProductInventoryTests.test_complete_canonical_inventory_has_original_core_and_separate_overflow`
+gegen unveränderten Parent `f991abb1cc95e4d68df3a6826064297adeb87ad3` läuft.
+Der gezielte Aufruf besteht mit einem Test, Laufzeit 66.187 Sekunden;
+Originalprotokoll-SHA256
+`fc4e16a2e4804ef05a8fce4d94957efe6e3eaf9c434940bfc87304a262077952`.
+Der private Kindprozess-Kontext bleibt `022`, Belegdateien/-verzeichnisse
+`0600`/`0700`; alle ursprünglichen Assertions und Fristen bleiben erhalten.
+Keine andere Gruppe wird wiederholt oder in dieses Ergebnis eingerechnet.
+Die früheren 5/17/6-Auswahlen behalten ihre eigenen quellgebundenen Belege.
+Dies schließt den oben bewusst offenen Kandidaten-Aufnahmeschritt; finale
+Dokumentations- und 299+120-Quellprüfung werden getrennt erfasst. Root übernimmt
+den reinen Dokumentations-Follow-up, normale Veröffentlichung und CI am neuen
+Head. Dies bleibt Quell-/Inventarnachweis, keine Standard-Paar-Abnahme, kein
+Traefik-Host- oder Vollprofilnachweis. Die vollständige Abnahme bleibt bei 0/10.
