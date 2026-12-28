@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10147,
+  "on_demand_definition_count": 10153,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -15145,6 +15145,12 @@
       "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_traefik_wasm_mse1.py",
       "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_completed_deny_uses_actual_client_and_separate_host_outcome_report",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_precommit_p4_redirect_keeps_original_decision_and_distinct_api_report",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_request_deny_requires_its_original_native_phase_prefix",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_missing_api_report_cannot_satisfy_completed_action",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_original_commit_is_ineligible_for_buffered_precommit_action",
+        "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.ActionGuards.test_native_report_does_not_replace_actual_client_status",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_mode_preserves_distinct_sdk_only_profile",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_explicit_on_demand_required",
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_exact_host_selection_required",
@@ -15161,7 +15167,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_traefik_wasm_mse1.Guards.test_sdk_mutations_cannot_claim_physical_actions"
       ],
       "source": "framework/tests/connector_adapter/test_traefik_wasm_mse1.py",
-      "source_sha256": "f716d216b4d9d1d052dd36c0520b767e96c17817c1e75d71d075438e34494c5c"
+      "source_sha256": "a78e2a4e095a3e42ad1999d46cb884f6ee912dd256c385f2a591bc2eef10da27"
     },
     {
       "contains_selected_definitions": [],

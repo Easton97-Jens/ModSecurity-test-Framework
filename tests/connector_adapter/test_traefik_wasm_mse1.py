@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from connector_native_tests import traefik_wasm as sdk
 from connector_native_tests import traefik_wasm_mse1 as lane
+from connector_native_tests import traefik_wasm_mse1_fixture as fixture
 from modsecurity_test_framework.event_integrity import event_integrity_hash
 
 
@@ -120,17 +121,90 @@ def receipt():
     }
 
 
+def action_rows(phase, action="deny", status=403, rule_id="3323"):
+    values = rows()
+    decision = copy.deepcopy(values[phase - 1])
+    decision.update(
+        event="engine_decision",
+        status="blocked",
+        rule_id=rule_id,
+        action=action,
+        requested_action=action,
+        http_status=status,
+    )
+    report = copy.deepcopy(decision)
+    report.update(
+        actual_action=action, visible_http_status=status, transport_result="http_status"
+    )
+    cleanup = values[-1]
+    cleanup["eos_seen"] = phase in (2, 4)
+    return rechain(values[: phase - 1] + [decision, report, cleanup])
+
+
 class ActionGuards(unittest.TestCase):
     def test_completed_deny_uses_actual_client_and_separate_host_outcome_report(self):
         value = receipt()
         expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
-        value.update(action_case=expected, physical_action_proven=True,
-                     functional_expectations_pass=True, expected_location=None)
+        value.update(
+            action_case=expected,
+            physical_action_proven=True,
+            functional_expectations_pass=True,
+            expected_location=None,
+        )
         value["client"]["status"] = 403
         value["client"]["location"] = None
         value["native"]["host_outcome_report"] = expected
         lane.settle_case(value)
         self.assertEqual(value["status"], "PASS")
+
+    def test_precommit_p4_redirect_keeps_original_decision_and_distinct_api_report(
+        self,
+    ):
+        expected = {
+            "phase": 4,
+            "action": "redirect",
+            "status": 307,
+            "rule_id": "992524",
+        }
+        result = fixture.validate_action_native(
+            action_rows(4, "redirect", 307, "992524"), "unit", expected
+        )
+        self.assertEqual(result["events"], 6)
+        self.assertEqual(result["host_outcome_report"], expected)
+
+    def test_request_deny_requires_its_original_native_phase_prefix(self):
+        expected = {"phase": 2, "action": "deny", "status": 403, "rule_id": "3323"}
+        result = fixture.validate_action_native(action_rows(2), "unit", expected)
+        self.assertEqual(
+            result["phases"],
+            ["request_headers", "request_body", "request_body", "logging"],
+        )
+
+    def test_missing_api_report_cannot_satisfy_completed_action(self):
+        expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
+        with self.assertRaises(lane.NativeLaneError):
+            fixture.validate_action_native(action_rows(1)[1:], "unit", expected)
+
+    def test_original_commit_is_ineligible_for_buffered_precommit_action(self):
+        values = action_rows(4)
+        values[3]["headers_sent"] = True
+        expected = {"phase": 4, "action": "deny", "status": 403, "rule_id": "3323"}
+        with self.assertRaises(lane.NativeLaneError):
+            fixture.validate_action_native(rechain(values), "unit", expected)
+
+    def test_native_report_does_not_replace_actual_client_status(self):
+        value = receipt()
+        expected = {"phase": 1, "action": "deny", "status": 403, "rule_id": "3323"}
+        value.update(
+            action_case=expected,
+            physical_action_proven=True,
+            functional_expectations_pass=True,
+            expected_location=None,
+        )
+        value["native"]["host_outcome_report"] = expected
+        value["client"]["location"] = None
+        lane.settle_case(value)
+        self.assertEqual(value["status"], "FAIL")
 
 
 class Guards(unittest.TestCase):

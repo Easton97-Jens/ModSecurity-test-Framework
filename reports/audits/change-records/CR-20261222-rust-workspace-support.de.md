@@ -2264,3 +2264,30 @@ Hostbelege bleiben an d11/0c3; unveränderte Native-/WASI-Hosts werden nicht
 wiederholt. Das alte kanonische f8-Ergebnis wird nicht umetikettiert. Root
 besitzt normale Veröffentlichung und CI am neuen Head; aufgezeichneter
 Framework42 und MRTS488 bleiben gleich. Vollständige Profilabnahme bleibt 0/10.
+
+
+### Gepufferte Traefik-MSE1-Precommit-Aktionen, 2026-12-28
+
+Die bestehende optionale Host-Lane akzeptiert jetzt `--actions` und ergänzt acht
+funktionale P1-P4-Deny-/Redirect-Szenarien zu ihren drei unveränderten
+Allow-Kontrollen. Fünf Szenarien materialisieren unveränderte Original-YAMLs mit
+dem bestehenden Katalog- und Auditvertrag; drei P2/P3/P4-Redirect-Marker bleiben
+ausdrücklich separat. Wirklicher Clientstatus, exakte Location/Ersatzbytes und
+Backendaufrufe werden getrennt von ursprünglicher nativer Entscheidung und
+zusätzlichem MSE1-OUTCOME-Bericht geprüft. Originale Eventdateien und Common-
+Hashes bleiben erhalten. P1/P2 verlangen null Backendaufrufe; Antwortaktionen
+erhalten die ursprünglichen Anfragebytes. Ursprünglicher Antwort-COMMIT,
+Streaming-/First-byte-Semantik und vollständiger Go-Ersatz werden nicht
+abgeleitet. Bestehende Fristen, Defaultselektoren, geschützte Revisionspins und
+das schreibgeschützte MRTS bleiben unverändert.
+
+Ein echter funktionaler RED reproduziert die frühere reine Allow-Auswertung;
+Minimaländerung und zwanzig gezielte Python-Guards bestehen auf dem gewählten
+Framework-eigenen Python. Ruff-0.17.4-Check und -Format bestehen. Ein fehlender
+lokaler Import wurde im erweiterten Guardlauf erkannt und korrigiert; der
+Fehlversuch bleibt privat erhalten. Die echte Host-Lane ist an diesem
+Quellcheckpoint NOT_RUN und wartet auf Roots tatsächlichen Parent-/Framework-
+Kandidatenfreeze. Historische Hostbelege behalten ihre eigene Quellidentität.
+Kein neuer Runtime- oder vollständiger Profil-PASS wird behauptet; die
+Gesamtmigrationsabnahme bleibt 0/10. Root besitzt Git/Delivery, die generierte
+Archivaktualisierung, abschließende Hostprüfung und CI am veröffentlichten Head.

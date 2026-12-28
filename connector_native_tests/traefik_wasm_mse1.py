@@ -1,8 +1,9 @@
-"""Explicit real Traefik/WASI to native MSE1 buffered Allow handoff lane.
+"""Explicit real Traefik/WASI to native MSE1 buffered handoff/action lane.
 
 This mode is separate from the SDK API investigation. Native connection/BEGIN
 cardinality is a source-plus-run inference, not a syscall observation. No
-COMMIT, HostOutcome or disruptive physical-action qualification is claimed.
+COMMIT is inferred. Optional actions separate the native host report from the
+actual client status, Location, body and backend-dispatch observation.
 """
 
 from __future__ import annotations
@@ -159,6 +160,27 @@ def settle_case(result):
         "successful_connections": 1,
         "begin_count": 1,
     }
+    action = result.get("action_case")
+    action_valid = (
+        isinstance(action, dict)
+        and set(action) == {"phase", "action", "status", "rule_id"}
+        and (
+            action["phase"] in (1, 2, 3, 4)
+            and action["action"] in {"deny", "redirect"}
+            and type(action["status"]) is int
+            and isinstance(action["rule_id"], str)
+            and bool(action["rule_id"])
+            and (
+                (action["action"] == "deny" and 400 <= action["status"] <= 599)
+                or (action["action"] == "redirect" and 300 <= action["status"] <= 399)
+            )
+        )
+    )
+    action_passed = action_valid and (
+        result.get("functional_expectations_pass") is True
+        and result.get("native", {}).get("host_outcome_report") == action
+        and result.get("client", {}).get("location") == result.get("expected_location")
+    )
     passed = (
         result.get("status") == "OBSERVATIONS_PASS"
         and result.get("evidence_kind") == EVIDENCE_KIND
@@ -167,18 +189,23 @@ def settle_case(result):
         and result.get("fixture_threads_gone") is True
         and result.get("socket_removed") is True
         and result.get("errors") == []
-        and result.get("original_expectations_pass") is True
+        and (
+            action_passed
+            if action is not None
+            else result.get("original_expectations_pass") is True
+        )
         and result.get("engine_live_maps_verified") is True
         and result.get("host_native_free") is True
         and result.get("native", {}).get("transactions") == 1
         and result.get("native", {}).get("normal_cleanup") == 1
-        and result.get("client", {}).get("status") == 200
+        and result.get("client", {}).get("status")
+        == (action["status"] if action_valid else 200)
         and result.get("client", {}).get("framing_complete") is True
         and all(
             result.get("source_run_inference", {}).get(key) == value
             for key, value in inference.items()
         )
-        and result.get("physical_action_proven", False) is False
+        and result.get("physical_action_proven", False) is (action is not None)
     )
     result["status"] = "PASS" if passed else "FAIL"
 
@@ -257,6 +284,11 @@ class Lane(NativeLane):
         self.selected = catalog_cases.load_cases(
             [Path(ORIGINAL_CASE)], self.context.tests
         )[0]
+        from connector_native_tests.traefik_wasm_mse1_fixture import action_cases
+
+        self.actions = action_cases(self.context.tests) if args.actions else ()
+        self.preamble = self.context.tests / "tests/rules/no-crs-baseline.conf"
+        self.preamble_source = native_common._artifact(self.preamble)
         self.assertion_sources = {
             str(path): digest(path)
             for directory in ("tests/runners", "tests/normalizers")
@@ -284,6 +316,16 @@ class Lane(NativeLane):
             assertion_sources=self.assertion_sources,
             physical_action_proven=False,
             full_profile_acceptance=False,
+            selected_actions=[
+                {
+                    **case.expectation(),
+                    "name": case.name,
+                    "location": case.location,
+                    "original": case.original.binding() if case.original else None,
+                }
+                for case in self.actions
+            ],
+            rules_preamble=self.preamble_source,
             native_connection_proof_kind="source_plus_run",
         )
         for name in ("cargo", "rustc", "rustdoc"):
@@ -332,6 +374,13 @@ class Lane(NativeLane):
             "Parent lock changed",
         )
         self.selected.verify_unchanged()
+        require(
+            native_common._artifact(self.preamble) == self.preamble_source,
+            "canonical action rules preamble changed",
+        )
+        for case in self.actions:
+            if case.original is not None:
+                case.original.verify_unchanged()
         for name, value in self.assertion_sources.items():
             require(digest(Path(name)) == value, "original assertion source changed")
         for value in self.receipt["artifacts"].values():
@@ -513,22 +562,25 @@ class Lane(NativeLane):
             ("native-state-marker", 0, True),
         ):
             run_case(self, name, delay, marker)
+        for case in self.actions:
+            run_case(self, case.name, 0, False, action=case)
         self.verify_final()
         self.receipt.update(
             status="PASS",
-            native_transactions=3,
-            normal_cleanups=3,
-            http=3,
-            scope="Buffered Allow handoff only; physical disruptive actions and all full profiles remain open.",
+            native_transactions=3 + len(self.actions),
+            normal_cleanups=3 + len(self.actions),
+            http=3 + len(self.actions),
+            physical_action_proven=bool(self.actions),
+            scope="Buffered Allow plus explicitly selected precommit actions; streaming, late actions and all full profiles remain open.",
         )
         return 0
 
     def verify_final(self):
         self.bindings()
         require(
-            len(self.receipt["cases"]) == 3
+            len(self.receipt["cases"]) == 3 + len(self.actions)
             and all(item["status"] == "PASS" for item in self.receipt["cases"]),
-            "the three separate functional observations are incomplete",
+            "selected separate functional observations are incomplete",
         )
         for path, value in self.receipt["wasi_stdlib"].items():
             require(digest(Path(path)) == value, "selected WASI stdlib changed")
@@ -536,6 +588,11 @@ class Lane(NativeLane):
 
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--actions",
+        action="store_true",
+        help="add eight bounded P1-P4 Deny/Redirect host cases",
+    )
     for name in (
         "traefik-binary",
         "toolchain-root",
