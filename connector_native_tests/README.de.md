@@ -242,6 +242,24 @@ getrennt.
 
 ## Native Rust-Apache-Lane mit Prefork
 
+Der aktuelle Caller akzeptiert zusätzlich `--mpm prefork|worker|event`; ohne
+Angabe bleibt Prefork gewählt. `CONNECTOR_TEST_PROFILE` muss ausdrücklich
+`apache-rust-native-<mpm>-h1` entsprechen. Das Parent-Produkt verlangt eine erfolgreiche bekannte Threading-
+Abfrage mit Wert 0/1. Ausdrückliche Nutzerfreigabe erlaubt isolierte Worker-/Event-
+Tests. Die tatsächliche Hostqualifikation des Besitzerthread-Kandidaten wartet
+weiter auf Quellenfreeze und ausgewählte native Kohorten.
+Die erhaltenen Prefork-Ergebnisse behalten unten ihre ursprünglichen Quellenpaare.
+
+Der Kandidatenrunner erfasst tatsächliche Client-Socket-Ursprünge, ohne originale
+Header, Regeln oder Request-Dokumente zu ändern. Private normale Apache-Access-
+Ausgabe verbindet Methode/URI/Status/Bytes jedes Requests mit seiner Common-
+Transaktions-ID, Worker-PID, Linux-Frontend-TID und nativen Besitzer-TID.
+Beobachtete `/proc`-Tasks müssen die geprüften Worker-Credentials besitzen;
+beobachtete Prozess-/Threadzahlen allein belegen keine Ausführung. Apache
+`%{tid}P` liefert in diesem SDK einen pthread-Wert, deshalb stellt das Modul
+separate tatsächliche Linux-TID-Notes bereit. Ein Besitzer-Shutdownfehler
+verhindert die Hostabnahme auch bei erfolgreichem Master-Exit.
+
 `apache_native.py` verwendet Profil `apache-rust-native-prefork-h1`, ein explizites
 externes Apache-SDK und dieselbe Quellen-/Artefakt-/Worker-/Preflight-Grenze wie
 NGINX. Das SDK muss APXS, Header, httpd und die ausgewählten MPM-/Core-/Proxy-DSOs
@@ -255,14 +273,17 @@ expliziten Connector-/Framework-/Cargo-/Engine-/Output-Umgebungswerten wie oben:
   --worker-parent "$WORKER_PARENT"
 ```
 
-Die Lane prüft 47 HTTP-Fälle und acht Konfigurationsablehnungen. Sie beobachtet
+Die Lane prüft 47 HTTP-Fälle, sechs Ablehnungen ungültiger Konfigurationen und
+zwei Worker-/Event-Syntaxakzeptanzen. Sie beobachtet
 P1/P2/P3, statisches/progressives Safe-P4, Strict-/Off-Trunkierung mit tatsächlich
 übertragenem Body und fehlendem Chunked-Abschluss, unverändertes32.014-Byte-
 Spool/Replay, HEAD, VHost-Off, Redirect, Keepalive, Parallelität und Reload.
 Directory-/Location-Fälle prüfen Parent-zuerst-Regeln, verschachteltes Off/On,
 On-Verzeichnis im Off-VHost, scoped P2/P4, Sibling-Isolation und Reload. Eine
 workerlesbare .htaccess-Datei wird trotz Host-AllowOverrideList abgewiesen.
-Thread-MPMs bleiben abgewiesen.
+Die beiden MPM-Kontrollen rufen tatsächlich `httpd -t` auf und erfassen
+`evidence_kind=configuration_syntax`, `runtime_status=NOT_RUN`. Erst eine spätere
+tatsächliche Kohorte mit `--mpm worker|event` kann das jeweilige MPM qualifizieren.
 Die Loopback-Echo-Fixture enthält ausschließlich begrenzte Testdaten und wird
 mit dem Host beendet. SDK-Header bestimmen die getrennte Cargo-ABI-Identität.
 
@@ -300,8 +321,11 @@ oben. `PATH` muss das installierte physische Rust-Toolverzeichnis auswählen;
 `CARGO_TARGET_DIR` muss einen expliziten privaten externen Pfad auswählen.
 Wiederverwendung verlangt den protokollierten Produzenten und unveränderte
 Buildinputs. Der Caller protokolliert tatsächlichen Compiler und ELF-Produzenten;
-Cargo bleibt offline und locked. Der bisherige Caller mit47 Fällen, seinen acht
-Ablehnungskontrollen und der600-Sekunden-Grenze bleibt erhalten.
+Cargo bleibt offline und locked. Der bisherige Caller mit47 Fällen und seiner
+600-Sekunden-Grenze bleibt erhalten. Sechs echte Prüfungen ungültiger Konfigurationen
+bleiben unverändert; die bisherigen zwei Unsupported-MPM-Ablehnungen werden zu
+reinen Syntaxakzeptanzkontrollen. Historische Checkpoints behalten ihre
+ursprüngliche Klassifikation mit acht Ablehnungen.
 Für öffentliche Worker-Fixtures gilt der normale Native-Child-Umask `0022`;
 private Runnerverzeichnisse und Dateien behalten explizit `0700` und `0600`.
 

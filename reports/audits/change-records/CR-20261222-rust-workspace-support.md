@@ -2,6 +2,42 @@
 
 **Language:** English | [Deutsch](CR-20261222-rust-workspace-support.de.md)
 
+**Apache MPM owner-thread preparation, 2026-12-28 — host acceptance pending**
+
+The existing Apache native/catalogue callers now accept an explicit MPM with
+matching profile and retain the same Legacy47, baseline trio and two individual
+pass-through originals. After explicit user approval, the external Parent
+owner-thread candidate admits successful known threading queries 0/1. Its six
+genuine invalid-configuration controls remain byte-identical; the former two
+unsupported-MPM rejections become actual `httpd -t` syntax acceptances, explicitly
+recorded as configuration_syntax with runtime NOT_RUN. Actual Worker/Event
+qualification still requires the subsequent selected native cohorts. A real Worker
+baseline at Parent c98/Framework99ec builds a fresh module, passes execution
+preflight and syntax checking, then fails actual foreground startup at the
+existing MPM guard. That RED is distinct from the pending candidate host result.
+
+The external Parent lifecycle correction retains a bounded scalar cleanup intent
+per native transaction, independent of the full payload queue. Actual native
+finish/drop saturation regressions prove owner-side slot release and exactly one
+cleanup before shutdown. A failed P5 is not hidden by a host completion flag;
+Owner Drop does not repeat an expired shutdown wait. These are unit lifecycle
+observations and do not replace the required frozen-pair host cohorts.
+
+The baseline preflight retains an incorrect Prefork label with the same actual
+credential/path requirements; the candidate corrects the label. This negative
+startup observation does not qualify Worker runtime support.
+
+Actual client socket origins and ordinary private Apache access output join
+original method/URI/status/bytes, Common ID, worker PID, Linux frontend TID and
+native owner TID. `/proc` task credentials are observed independently. Original
+documents and rules remain unchanged, and no correlation header is added.
+The same strict joins apply to the existing catalogue caller, with readiness
+separate. Owner-shutdown errors prevent acceptance. Focused loopback/observation
+guards and the existing original-case regressions pass; this is Framework/unit
+evidence, not new Worker/Event runtime qualification. Source/reader freeze and
+the actual candidate host pair remain outstanding. No default selection, shared
+validator, SDK, Parent pin or MRTS change is made by this Framework work.
+
 **Apache pass-through singleton qualification, c98/fac1d0, 2026-12-28**
 
 The caller now additionally admits exactly one original

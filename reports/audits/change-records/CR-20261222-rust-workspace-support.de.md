@@ -2,6 +2,45 @@
 
 **Sprache:** [English](CR-20261222-rust-workspace-support.md) | Deutsch
 
+**Apache-MPM-Besitzerthread-Vorbereitung, 2026-12-28 — Hostabnahme ausstehend**
+
+Die vorhandenen Apache-Native-/Katalogcaller akzeptieren jetzt ein explizites MPM
+mit passendem Profil und behalten Legacy47, das Baseline-Trio und die beiden
+einzeln ausgewählten Pass-through-Originale. Nach ausdrücklicher Nutzerfreigabe
+akzeptiert der externe Parent-Besitzerthread-Kandidat erfolgreiche bekannte
+Threading-Abfragewerte 0/1. Seine sechs echten Prüfungen ungültiger Konfigurationen
+bleiben bytegleich; die bisherigen zwei Unsupported-MPM-Ablehnungen werden zu
+tatsächlichen `httpd -t`-Syntaxakzeptanzen, ausdrücklich als configuration_syntax
+mit Laufzeit NOT_RUN erfasst. Tatsächliche Worker-/Event-Qualifikation verlangt
+weiterhin die anschließenden ausgewählten nativen Kohorten.
+Die externe Parent-Lebenszykluskorrektur hält ein begrenztes skalares Cleanup-Signal
+je nativer Transaktion außerhalb der vollen Payload-Queue. Tatsächliche native
+Finish-/Drop-Sättigungsregressionen belegen ownerseitige Slotfreigabe und genau ein
+Cleanup vor Shutdown. Ein fehlgeschlagenes P5 wird nicht durch ein Hostabschlussflag
+verdeckt; Owner-Drop wiederholt keine abgelaufene Shutdown-Wartezeit. Diese Unit-
+Lebenszyklusbeobachtungen ersetzen nicht die erforderlichen Hostkohorten an
+eingefrorenen Quellenpaaren.
+
+Eine tatsächliche Worker-Baseline an Parent c98/Framework99ec baut ein frisches
+Modul, besteht Ausführungs-Preflight und Syntaxprüfung und scheitert anschließend
+beim echten Foreground-Start an der vorhandenen MPM-Grenze. Dieses RED ist vom
+noch ausstehenden Kandidaten-Hostergebnis getrennt.
+Der Baseline-Preflight behält ein falsches Prefork-Label bei gleichen tatsächlichen
+Credential-/Pfadanforderungen; der Kandidat korrigiert das Label. Diese negative
+Startbeobachtung qualifiziert keine Worker-Laufzeitunterstützung.
+
+Tatsächliche Client-Socket-Ursprünge und normale private Apache-Access-Ausgabe
+verbinden originale Methode/URI/Status/Bytes, Common-ID, Worker-PID, Linux-
+Frontend-TID und native Besitzer-TID. `/proc`-Task-Credentials werden unabhängig
+beobachtet. Originaldokumente und Regeln bleiben unverändert; es wird kein
+Korrelationsheader ergänzt. Dieselben strengen Verbindungen gelten im vorhandenen
+Katalogcaller, dessen Readiness getrennt bleibt. Besitzer-Shutdownfehler verhindern
+die Abnahme. Fokussierte Loopback-/Beobachtungsprüfungen und bisherige Originalfall-
+Regressionen bestehen. Das sind Framework-/Unit-Belege und keine neue Worker-/
+Event-Laufzeitqualifikation. Quellen-/Readerfreeze und tatsächliches Kandidaten-
+Hostpaar stehen noch aus. Diese Framework-Arbeit ändert weder Standardauswahl,
+gemeinsame Validatoren, SDK, Parent-Pin noch MRTS.
+
 **Qualifikation der Apache-Pass-through-Singletons, c98/fac1d0, 2026-12-28**
 
 Der Caller akzeptiert zusätzlich genau ein Original

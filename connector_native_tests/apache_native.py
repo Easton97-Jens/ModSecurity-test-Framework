@@ -5,6 +5,7 @@ This on-demand lane never changes the default inventory or escalates itself.
 from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from collections import defaultdict, deque
 import grp
 import hashlib
 import http.client
@@ -24,7 +25,8 @@ import time
 
 from connector_native_tests import rust_invoke
 from connector_native_tests.native_common import (
-    NativeLane, NativeLaneError, _artifact, _loaded_artifacts, _private_file, _request, _validate_events, _workers,
+    NativeLane, NativeLaneError, _artifact, _loaded_artifacts, _private_file,
+    _request as _native_request, _validate_events, _workers,
 )
 from modsecurity_connector_ci.lib import active_test_inventory as active
 
@@ -43,6 +45,112 @@ def mpm_configuration(mpm):
     if mpm == "prefork":
         return common + "MinSpareServers 2\nMaxSpareServers 2\nMaxRequestWorkers 2\n"
     return common + "MinSpareThreads 2\nMaxSpareThreads 4\nThreadsPerChild 2\nMaxRequestWorkers 4\n"
+
+
+def mpm_variant(configuration, selected, target):
+    profile(selected)
+    profile(target)
+    return configuration.replace("mpm_" + selected, "mpm_" + target).replace(
+        mpm_configuration(selected), mpm_configuration(target))
+
+
+def _request(port, path="/allow", *, connection=None, **options):
+    """Retain the actual client socket join without changing any HTTP input."""
+    client = connection or http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        if client.sock is None:
+            client.connect()
+        origin = client.sock.getsockname()[1]
+        result = _native_request(port, path, connection=client, **options)
+        result["request"] = {"client_port": origin, "method": options.get("method", "GET"), "path": path}
+        return result
+    finally:
+        if connection is None:
+            client.close()
+
+
+def observe_workers(master):
+    workers = _workers(master)
+    for worker in workers:
+        tasks = []
+        for task in sorted(Path(f"/proc/{worker['pid']}/task").iterdir(), key=lambda p: int(p.name)):
+            fields = {}
+            for line in (task / "status").read_text().splitlines():
+                if line.startswith(("Uid:", "Gid:")):
+                    fields[line.split(":")[0]] = [int(value) for value in line.split()[1:]]
+            if any(fields.get(key) != worker[key] for key in ("Uid", "Gid")):
+                raise NativeLaneError("Apache child thread credentials differ from its verified worker")
+            tasks.append(int(task.name))
+        worker["thread_ids"] = tasks
+    return workers
+
+
+def validate_access(path, groups, workers, checks, mpm):
+    """Join actual client sockets to Apache request TID and native TX owner."""
+    metadata = path.lstat()
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid() \
+            or stat.S_IMODE(metadata.st_mode) & 0o077 or metadata.st_size > 1024 * 1024:
+        raise NativeLaneError("Apache access observations are not bounded private output")
+    worker_threads = {row["pid"]: set(row["thread_ids"]) for row in workers}
+    by_origin, joined, owners, executed = defaultdict(deque), {}, {}, set()
+    lines = path.read_text().splitlines()
+    if len(lines) != len(checks):
+        raise NativeLaneError("Apache access observations differ from actual client request count")
+    for line in lines:
+        fields = line.split("\t")
+        if len(fields) != 9:
+            raise NativeLaneError("Apache access observation has an invalid field count")
+        pid, tid, owner, identity, port, method, uri, status, size = fields
+        try:
+            pid, port, status, size = map(int, (pid, port, status, size))
+            tid = int(tid) if identity != "-" else None
+        except ValueError as error:
+            raise NativeLaneError("Apache access observation has invalid numeric metadata") from error
+        if pid not in worker_threads or not 1 <= port <= 65535 \
+                or not 100 <= status <= 599 or not 0 <= size <= 64 * 1024:
+            raise NativeLaneError("Apache request did not execute on an observed worker thread")
+        row = {"worker_pid": pid, "frontend_tid": tid, "status": status, "body_length": size,
+               "transaction_id": None, "owner_tid": None}
+        if identity != "-":
+            if tid not in worker_threads[pid] or (mpm == "prefork") != (tid == pid):
+                raise NativeLaneError("Apache request thread differs from its selected MPM contract")
+            try:
+                owner = int(owner)
+            except ValueError as error:
+                raise NativeLaneError("Apache native owner thread is missing") from error
+            if owner == tid or owner not in worker_threads[pid] or identity not in groups \
+                    or not identity.startswith(f"httpd-{pid}-") or identity in joined:
+                raise NativeLaneError("Apache native transaction escaped its observed thread owner")
+            if pid in owners and owners[pid] != owner:
+                raise NativeLaneError("Apache child has more than one native engine owner")
+            origins = {(event.get("method"), event.get("uri")) for event in groups[identity]
+                       if event.get("event") != "transaction_cleanup"}
+            if origins != {(method, uri)}:
+                raise NativeLaneError("Apache host and native original request differ")
+            owners[pid] = owner
+            row.update(transaction_id=identity, owner_tid=owner)
+            joined[identity] = row
+            executed.add((pid, tid))
+        elif owner != "-":
+            raise NativeLaneError("uninspected Apache request claims a native owner")
+        by_origin[(port, method, uri)].append(row)
+    if set(joined) != set(groups):
+        raise NativeLaneError("Apache native transaction lacks one actual request observation")
+    for check in checks:
+        observed = check["observed"]
+        origin = observed["request"]
+        key = (origin["client_port"], origin["method"], origin["path"])
+        if not by_origin[key]:
+            raise NativeLaneError("actual Apache client socket is not present in the host output")
+        row = by_origin[key].popleft()
+        if row["status"] != observed["status"] or row["body_length"] != observed["body_length"]:
+            raise NativeLaneError("Apache host status/bytes differ from the actual client")
+        check.update({key: row[key] for key in ("transaction_id", "worker_pid", "frontend_tid", "owner_tid")})
+    if any(by_origin.values()):
+        raise NativeLaneError("Apache access output contains an unaccounted client request")
+    return {"artifact": _artifact(path), "joined_transactions": len(joined),
+            "executing_worker_threads": [{"pid": pid, "tid": tid} for pid, tid in sorted(executed)],
+            "native_owners": [{"pid": pid, "tid": tid} for pid, tid in sorted(owners.items())]}
 
 RULES = """SecRuleEngine On
 SecRequestBodyAccess On
@@ -127,6 +235,23 @@ class Lane(NativeLane):
             raise NativeLaneError("Apache rejection lacks the expected diagnostic")
         self.receipt.setdefault("configuration_rejections", []).append({"name": name, "status": "PASS", "expected_exit_code": 1})
 
+    def mpm_controls(self, config):
+        prefix = self.args.apache_prefix.resolve(strict=True)
+        for mpm in ("worker", "event"):
+            mpm_module = prefix / ("modules/mod_mpm_" + mpm + ".so")
+            self.receipt["artifacts"]["apache_mpm_" + mpm] = _artifact(mpm_module)
+            configuration = self.directory / ("mpm-" + mpm + ".conf")
+            variant = mpm_variant(config, self.mpm, mpm)
+            _private_file(configuration, variant)
+            self.inputs[configuration] = rust_invoke._source_digest(configuration)
+            name = "accept-mpm-" + mpm + "-syntax"
+            self.stage(name, [str(prefix / "bin/httpd"), "-f", str(configuration), "-t"], timeout=10)
+            if "Syntax OK" not in (self.directory / (name + ".stderr")).read_text():
+                raise NativeLaneError("Apache syntax acceptance lacks its actual diagnostic")
+            self.receipt.setdefault("configuration_acceptances", []).append({
+                "name": name, "mpm": mpm, "status": "PASS", "expected_exit_code": 0,
+                "evidence_kind": "configuration_syntax", "runtime_status": "NOT_RUN"})
+
     def write_primary_rules(self, path, *, state, worker, group):
         _private_file(path, RULES)
 
@@ -203,13 +328,14 @@ SecRule RESPONSE_BODY "@contains directory-phase-4" "id:992103,phase:4,deny,stat
         self.backend.daemon_threads = True
         self.backend_thread = threading.Thread(target=self.backend.serve_forever, daemon=True)
         self.backend_thread.start()
-        modules = ["mpm_" + self.mpm, "authz_core", "authz_host", "unixd", "mime", "proxy", "proxy_http"]
+        modules = ["mpm_" + self.mpm, "authz_core", "authz_host", "unixd", "mime", "proxy", "proxy_http", "log_config"]
         module_lines = []
         for name in modules:
             path = prefix / ("modules/mod_" + name + ".so")
             self.receipt["artifacts"]["apache_" + name] = _artifact(path)
             module_lines.append("LoadModule " + name + "_module " + quote(path))
         configuration = self.directory / "httpd.conf"
+        _private_file(self.directory / "requests.log", "")
         config = "\n".join(module_lines) + f"""
 LoadModule security3_module {quote(module)}
 ServerRoot {quote(prefix)}
@@ -217,6 +343,7 @@ DefaultRuntimeDir {quote(state)}
 PidFile {quote(self.directory / 'httpd.pid')}
 ErrorLog {quote(self.directory / 'httpd-errors.log')}
 LogLevel warn
+CustomLog {quote(self.directory / 'requests.log')} "%P\t%{{modsecurity-rust-frontend-tid}}n\t%{{modsecurity-rust-owner-tid}}n\t%{{modsecurity-rust-id}}n\t%{{remote}}p\t%m\t%U%q\t%>s\t%B"
 Listen 127.0.0.1:{port}
 ServerName example.test
 User nobody
@@ -284,7 +411,7 @@ modsecurity_event_run_id {self.directory.name}
 """
         _private_file(configuration, config)
         self.inputs.update({p: rust_invoke._source_digest(p) for p in (configuration, rules, directory_rules, prefix / "conf/mime.types")})
-        preflight = [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight", "--execution-context-only", "--connector", "apache", "--profile", PROFILE, "--runtime-root", str(self.directory), "--output-dir", str(self.directory / "preflight"), "--worker-user", "nobody", "--worker-group", "nogroup", "--require-root-master", "--require-chown", "--worker-read", str(docroot / "allow"), "--worker-read", str(htaccess), "--worker-write", str(state), "--worker-deny", str(rules), "--worker-deny", str(directory_rules), "--worker-deny", str(configuration), "--port", str(port)]
+        preflight = [sys.executable, "-P", "-m", "modsecurity_connector_ci.runtime.common.hostruntime_preflight", "--execution-context-only", "--connector", "apache", "--profile", profile(self.mpm), "--runtime-root", str(self.directory), "--output-dir", str(self.directory / "preflight"), "--worker-user", "nobody", "--worker-group", "nogroup", "--require-root-master", "--require-chown", "--worker-read", str(docroot / "allow"), "--worker-read", str(htaccess), "--worker-write", str(state), "--worker-deny", str(rules), "--worker-deny", str(directory_rules), "--worker-deny", str(configuration), "--port", str(port)]
         try:
             self.stage("preflight", preflight)
         except NativeLaneError:
@@ -311,15 +438,14 @@ modsecurity_event_run_id {self.directory.name}
             _private_file(rejected, config + "\n" + directive + "\n")
             self.inputs[rejected] = rust_invoke._source_digest(rejected)
             self.reject_configuration("reject-" + name, rejected, hint, startup=startup)
-        for mpm in ("worker", "event"):
-            mpm_module = prefix / ("modules/mod_mpm_" + mpm + ".so")
-            self.receipt["artifacts"]["apache_mpm_" + mpm] = _artifact(mpm_module)
-            rejected = self.directory / ("mpm-" + mpm + ".conf")
-            variant = config.replace("mpm_prefork", "mpm_" + mpm).replace("MinSpareServers 2", "MinSpareThreads 2").replace("MaxSpareServers 2", "MaxSpareThreads 4").replace("MaxRequestWorkers 2", "ThreadsPerChild 2\nMaxRequestWorkers 4")
-            _private_file(rejected, variant)
-            self.inputs[rejected] = rust_invoke._source_digest(rejected)
-            self.reject_configuration("reject-threaded-" + mpm, rejected, "Rust ModSecurity configuration or selected MPM rejected", startup=True)
+        self.mpm_controls(config)
         self.stage("configuration", [str(binary), "-f", str(configuration), "-t"])
+        self.stage("selected-mpm", [str(binary), "-f", str(configuration), "-M"])
+        loaded = (self.directory / "selected-mpm.stdout").read_text()
+        if sum(f"mpm_{name}_module" in loaded for name in ("prefork", "worker", "event")) != 1 \
+                or "mpm_" + self.mpm + "_module" not in loaded:
+            raise NativeLaneError("loaded Apache MPM differs from the explicit selection")
+        self.receipt["mpm"]["loaded"] = self.mpm
         self.bindings()
         with rust_invoke._open_log(self.directory / "host.stdout") as out:
             with rust_invoke._open_log(self.directory / "host.stderr") as err:
@@ -337,7 +463,7 @@ modsecurity_event_run_id {self.directory.name}
                 if time.monotonic() > ready:
                     raise NativeLaneError("Apache readiness timed out") from None
                 time.sleep(0.05)
-        observed = _workers(self.process.pid)
+        observed = observe_workers(self.process.pid)
         if len(observed) != 2 or any(row.get("Uid") != [worker.pw_uid] * 4 or row.get("Gid") != [group.gr_gid] * 4 for row in observed):
             raise NativeLaneError("actual Apache workers differ from preflight")
         self.receipt["workers"] = observed
@@ -396,7 +522,7 @@ modsecurity_event_run_id {self.directory.name}
         os.kill(self.process.pid, signal.SIGUSR1)
         ready = time.monotonic() + 8
         while True:
-            observed = _workers(self.process.pid)
+            observed = observe_workers(self.process.pid)
             if len(observed) == 2 and not ({row["pid"] for row in observed} & previous):
                 break
             if time.monotonic() > ready:
@@ -423,6 +549,10 @@ modsecurity_event_run_id {self.directory.name}
 
     def verify_runtime_artifacts(self):
         self.bindings()
+        error_output = self.directory / "host.stderr"
+        if error_output.exists() and (error_output.stat().st_size > 1024 * 1024 or
+                "Rust ModSecurity native owner" in error_output.read_text()):
+            raise NativeLaneError("Apache native owner cleanup failed or output exceeded its bound")
         if self.receipt["cleanup"].get("master_exit_code") != 0 or not self.receipt["cleanup"].get("echo_backend_stopped"):
             raise NativeLaneError("Apache or echo backend did not stop successfully")
         for record in self.receipt["artifacts"].values():
@@ -483,6 +613,8 @@ modsecurity_event_run_id {self.directory.name}
             raise NativeLaneError("Apache Safe evidence lacks accepted continuation")
         if any(row.get("visible_http_status") != 0 or row.get("connection_aborted") is not True or row.get("transport_result") != "connection_aborted" for row in aborted):
             raise NativeLaneError("Apache abort evidence invents an HTTP status or lacks a transport flag")
+        self.receipt["thread_ownership"] = validate_access(self.directory / "requests.log", groups,
+            workers, self.receipt["checks"], self.mpm)
         self.receipt["event_evidence"] = {"artifacts": event_artifacts, "events": len(rows), "transactions": len(groups), "cleanups": len(groups), "integrity": "verified_common_projection_and_links", "prepared_destinations": 2}
         self.receipt["runtime_inputs"] = {str(path): digest for path, digest in self.inputs.items()}
         self.receipt["status"] = "PASS"

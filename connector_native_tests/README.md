@@ -226,6 +226,23 @@ connector promotion and the dedicated submodule-update workflow remain separate.
 
 ## Native Rust Apache Prefork lane
 
+The current caller also accepts `--mpm prefork|worker|event`; omission keeps
+Prefork. The explicit `CONNECTOR_TEST_PROFILE` must match
+`apache-rust-native-<mpm>-h1`. The Parent product requires a successful known threading-query result 0/1.
+Explicit user approval enables isolated Worker/Event testing; actual host
+qualification for the owner-thread candidate is still pending its source freeze
+and selected native cohorts.
+The retained Prefork results below keep their original source pairs.
+
+The candidate runner records actual client socket origins without changing
+original headers, rules or request documents. Private ordinary Apache access
+output joins each request's method/URI/status/bytes to its Common transaction
+ID, worker PID, Linux frontend TID and native owner TID. Observed `/proc` tasks
+must have the verified worker credentials; an observed process/thread count
+alone does not establish execution. Apache `%{tid}P` is a pthread value on this
+SDK, so the module provides separate actual Linux TID notes. Host acceptance
+also rejects an owner shutdown error even when the master exits successfully.
+
 `apache_native.py` selects profile `apache-rust-native-prefork-h1`, an explicit
 external Apache SDK and the same source/artifact/worker/preflight boundary as
 NGINX. The SDK supplies APXS, headers, httpd and the selected MPM/core/proxy DSOs.
@@ -239,13 +256,16 @@ Framework, Cargo, engine and output environment described above:
   --worker-parent "$WORKER_PARENT"
 ```
 
-The lane checks 47 HTTP cases and eight configuration rejections: P1/P2/P3,
+The lane checks 47 HTTP cases, six invalid-configuration rejections and two
+Worker/Event configuration-syntax acceptances: P1/P2/P3,
 static/progressive Safe P4, Strict/Off truncation with actual body delivery and
 missing chunked termination, unchanged32,014-byte spool/replay, HEAD, vhost-off,
 redirect, keepalive, parallel requests and reload. Directory/Location cases verify
 parent-first rules, nested Off/On, an On directory in an Off vhost, scoped P2/P4,
 sibling isolation and reload. A worker-readable .htaccess file is rejected even
-with host AllowOverrideList. Threaded MPMs remain rejected. The bounded loopback echo
+with host AllowOverrideList. The two MPM controls invoke actual `httpd -t` and
+record `evidence_kind=configuration_syntax`, `runtime_status=NOT_RUN`. Only a
+subsequent real cohort selected with `--mpm worker|event` can qualify that MPM. The bounded loopback echo
 fixture contains only test data and stops with the host. SDK headers determine
 the separate Cargo ABI identity.
 
@@ -283,7 +303,10 @@ installed physical Rust tool directory on `PATH`, and an explicit private extern
 `CARGO_TARGET_DIR`. Reuse requires the recorded producer and unchanged build
 inputs; the caller records the actual compiler and module ELF producer. Cargo
 remains offline and locked. The existing
-47-case caller, its eight rejection controls and 600-second limit remain intact.
+47-case caller and its 600-second limit remain intact. Six genuine invalid-
+configuration controls remain unchanged; the former two unsupported-MPM
+rejections become syntax-only acceptance controls. Historical checkpoints keep
+their original eight-rejection classification.
 Use the normal native-child umask `0022` for the public worker fixtures; private
 runner directories and files keep their explicit `0700` and `0600` modes.
 

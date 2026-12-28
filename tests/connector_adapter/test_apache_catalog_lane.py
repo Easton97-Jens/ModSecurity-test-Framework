@@ -85,6 +85,7 @@ class ApacheCatalogueTests(unittest.TestCase):
         lane.selected, lane.inputs = self.selected if selected is None else selected, {}
         lane.receipt = {"checks": [], "cleanup": {}}
         lane.process = None
+        lane.mpm = "prefork"
         return lane, state
 
     def test_exact_original_selection_retains_all_inputs_and_assertions(self):
@@ -298,7 +299,8 @@ class ApacheCatalogueTests(unittest.TestCase):
     def prepared_result(self, directory, selected=None):
         lane, _ = self.fixture_lane(directory, selected)
         lane.receipt.update(artifacts={}, compiler_tools={},
-                            workers=[{"pid": 123}, {"pid": 456}])
+                            workers=[{"pid": 123, "thread_ids": [123, 124]},
+                                     {"pid": 456, "thread_ids": [456, 457]}])
         lane.receipt["cleanup"].update(master_exit_code=0, echo_backend_stopped=True,
                                        process_group_gone=True, worker_projection_removed=True)
         tool = lane.directory / "unit-artifact"
@@ -316,14 +318,24 @@ class ApacheCatalogueTests(unittest.TestCase):
         rows = event_rows(lane.selected, run_id=lane.directory.name)
         (lane.directory / "events.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
         (lane.directory / "events.jsonl").chmod(0o600)
-        lane.receipt["readiness"] = {"status": 200}
+        lane.receipt["readiness"] = {"status": 200, "body_length": 18,
+            "request": {"client_port": 45000, "method": "GET", "path": "/allow"}}
+        access = ["123\t123\t124\thttpd-123-1\t45000\tGET\t/allow\t200\t18\n"]
         for index, case in enumerate(lane.selected):
             path = lane.directory / f"body-{index}"
             path.write_bytes(core.response_body(case.document).encode() if len(lane.selected) == 1
                              else b"actual observed unit bytes")
             lane.receipt["checks"].append({"name": case.case_id, "catalogue": case.binding(),
                 "body_path": str(path), "observed": {"status": case.expect["status"],
-                "body": path.read_bytes(), "truncated": False}, "status": "NOT_VERIFIED"})
+                "body": path.read_bytes(), "body_length": path.stat().st_size,
+                "request": {"client_port": 45001 + index, "method": case.document["request"]["method"],
+                            "path": case.document["request"]["path"]},
+                "truncated": False}, "status": "NOT_VERIFIED"})
+            access.append(f"123\t123\t124\thttpd-123-{index + 2}\t{45001 + index}\t"
+                f"{case.document['request']['method']}\t{case.document['request']['path']}\t"
+                f"{case.expect['status']}\t{path.stat().st_size}\n")
+        (lane.directory / "requests.log").write_text("".join(access))
+        (lane.directory / "requests.log").chmod(0o600)
         return lane
 
     def test_singleton_finalizer_keeps_two_native_transactions_and_no_invented_audit_rule(self):
