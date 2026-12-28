@@ -1,4 +1,4 @@
-# Privates Matrix- und CI-Follow-up
+# Matrix- und CI-Follow-up
 
 **Sprache:** [English](CR-20261227-matrix-ci-follow-up.md) | Deutsch
 
@@ -10,11 +10,13 @@
 | UTC-Datum | 2026-12-27 |
 | Validierung der Runtime-Wartung | 2026-12-28 |
 | Framework-Basisrevision | 69ae009bf59514a70cc064af30a9536b59d7b157 |
-| Status | PRIVATE / UNPUBLISHED |
+| Status | PUBLICATION APPROVED / CI PENDING |
 
-Die Basis bezeichnet den Beginn dieses Framework-Follow-ups. Geprüfte private
-Kandidatenidentitäten und Quellrecords bleiben beim Hauptagenten; dieser Record
-behauptet weder neues öffentliches Framework-Release noch gehostetes Gate-Ergebnis.
+Die Basis bezeichnet den Beginn dieses Framework-Follow-ups. Der Maintainer hat
+die Veröffentlichung in PR #330 ausdrücklich freigegeben. Die Runtime-Code-Prüfung
+verwendet `db6a405662bab121e029c9ee1358ec5c75c5dfe4`; die aktuelle Record-Änderung
+passt nur den Veröffentlichungsstatus an. Ein öffentliches Release oder neueres
+gehostetes Gate werden nicht behauptet.
 
 ## Motivation und Problemstellung
 
@@ -53,7 +55,7 @@ wird als Abkürzung eingeführt.
 - HTTPS-Redirect-Fixture verwenden, ohne dem Redirect zu folgen.
 - Die zwei betroffenen Inventarmetadaten mit offiziellen Wartungstools regenerieren.
 - Tatsächliche Fehler, ungetestete Skips und begrenzten Integrationsumfang erhalten.
-- Kandidaten bis zur getrennten Veröffentlichungs-/Releaseprüfung privat halten.
+- Erst nach ausdrücklicher Maintainerfreigabe veröffentlichen; rohe Nachweise privat halten.
 
 ## Untersuchte Alternativen
 
@@ -165,9 +167,9 @@ Client-/TLS-Grenzen ausdrücklich. Erwartetes negatives TLS-Verhalten gehört zu
 privaten Validierung. Dieser Record enthält weder Credentials noch private
 Schlüssel oder Scanner-Rohbefunde.
 
-Kandidat und Quellreview bleiben vertraulich. Dieser Record erlaubt keine
-Veröffentlichung eines Branches, Pull Requests, Kommentars oder Artefakts.
-Eine getrennte Maintainerfreigabe bleibt erforderlich.
+Der Kandidat erhielt vor der ausdrücklichen Veröffentlichungsfreigabe des
+Maintainers einen privaten Quellreview. Rohe Befunde und Nachweise bleiben privat;
+die Veröffentlichungsfreigabe belegt weder ein Release noch ein grünes gehostetes Gate.
 
 ## Dokumentation und Runtime-Evidenz
 
@@ -182,16 +184,24 @@ Die Core-Auswahl mit 20/23 ist ein begrenzter Integrationsausschnitt, nicht das
 vollständige Defaultinventar. Die 50 Unit-Tests belegen Logik-/Aufrufverträge,
 keine native Hostqualifikation.
 
+Auf sauberem `db6a405` bestehen 118 Regressionstests, offizielle Inventar-/Archiv-
+Prüfungen, ShellCheck und sechs Dokumentationssprachpaare. Der kanonische native
+HTX-CRS-Einstieg besteht seine begrenzten H1-Allow-/Block-/kodierten Block-Proben
+mit nativer Transaktions-/Regelzuordnung und Cleanup. Zwei NGINX-Callback-Fälle
+bestehen über die offizielle Core-CLI. Die übrigen 49 Default-Core-Ausführungen
+laufen getrennt, weil der Callback seinen eigenen geschützten Root benötigt.
+Dies promoviert weder vollständige Hostkompatibilität noch ein Release-Tupel.
+
 ## Nicht ausgeführte Prüfungen
 
 - Neueres gehostetes Sonar-Quality-Gate oder vollständiger gehosteter CI-Erfolg
   werden nicht behauptet.
-- Veröffentlichung, endgültiger Produkt-Abhängigkeitshandoff und Releasefreigabe
-  bleiben offen.
+- Die Veröffentlichung ist freigegeben; endgültiger Produkt-Abhängigkeitshandoff
+  und Releasefreigabe bleiben offen.
 - Vollständiges Defaultinventar, Vier-Host-, CRS- und Last-/Stabilitätsqualifikation
   werden durch die ausgewählten Prüfungen dieses Records nicht belegt.
-- Record- und Indexprüfungen bestanden für den früheren Kandidaten. Diese
-  Erweiterung benötigt vor ihrem privaten Commit dieselben fokussierten Prüfungen.
+- Record-/Quellprüfungen bestehen am geprüften Runtime-Code-Kandidaten; die
+  Statusaktualisierung erhält dieselben fokussierten Dokumentationsprüfungen.
 
 ## Einschränkungen und Restrisiko
 
@@ -209,5 +219,6 @@ Das lokale Record-Paar folgt dem Framework-Schema mit dreizehn Abschnitten und
 erhält identische verpflichtende Identitätswerte. Gemeldete fokussierte Tests,
 echter NGINX-TLS-/Protokolllauf und begrenzte Core-Integration sind mit ihren
 Grenzen dokumentiert. Die zwei offiziellen Metadatenausgaben gehören zum Umfang;
-die Source-Map bleibt unverändert. Finale Hauptagentenprüfungen und getrennte
-Maintainerentscheidungen über Veröffentlichung/Release stehen aus.
+die Source-Map bleibt unverändert. Fokussierte Hauptagentenprüfungen bestehen und
+die Veröffentlichung ist ausdrücklich freigegeben. Aktuelle gehostete CI,
+Integration und Release-Abnahme bleiben offen.

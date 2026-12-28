@@ -1,4 +1,4 @@
-# Private matrix and CI follow-up
+# Matrix and CI follow-up
 
 **Language:** English | [Deutsch](CR-20261227-matrix-ci-follow-up.de.md)
 
@@ -10,11 +10,12 @@
 | UTC date | 2026-12-27 |
 | Runtime maintenance validation | 2026-12-28 |
 | Framework base revision | 69ae009bf59514a70cc064af30a9536b59d7b157 |
-| Status | PRIVATE / UNPUBLISHED |
+| Status | PUBLICATION APPROVED / CI PENDING |
 
-The base identifies the start of this Framework follow-up. The reviewed private
-candidate identities and source records remain with the main agent; this record
-does not assert a new public Framework release or hosted gate result.
+The base identifies the start of this Framework follow-up. The maintainer has
+explicitly approved publication in PR #330. Runtime-code validation used
+`db6a405662bab121e029c9ee1358ec5c75c5dfe4`; the current record update changes
+publication status only. No public release or newer hosted gate is claimed.
 
 ## Motivation and problem statement
 
@@ -53,7 +54,7 @@ remain applicable. No suppression or test exclusion is introduced as a shortcut.
 - Regenerate the two affected inventory metadata files using official
   maintenance tooling.
 - Retain actual failures, unexecuted skips and bounded integration scope.
-- Keep the candidate private pending separate publication/release review.
+- Publish only after explicit maintainer approval; keep raw evidence private.
 
 ## Alternatives considered
 
@@ -162,9 +163,9 @@ client/TLS boundaries explicit. Expected negative TLS behavior is part of the
 private validation. No credential, private key or raw scanner finding is
 included here.
 
-The candidate and source-level review remain confidential. This record is not
-permission to publish a branch, pull request, comment or artifact. Separate
-maintainer approval is still required.
+The candidate received private source-level review before the maintainer's
+explicit publication approval. Raw findings and evidence remain private;
+publication approval does not establish a release or a green hosted gate.
 
 ## Documentation and runtime evidence
 
@@ -178,15 +179,23 @@ selection is a bounded integration slice, not the complete default inventory.
 The 50 unit tests establish logic and invocation contracts rather than native
 host qualification.
 
+On clean `db6a405`, 118 regression tests, official inventory/archive checks,
+ShellCheck and six bilingual documentation pairs passed. The canonical native
+HTX CRS entrypoint passed its bounded H1 allow/block/encoded-block probes,
+with native transaction/rule attribution and cleanup. Two NGINX callback cases
+passed through the official Core CLI. The remaining 49 default Core executions
+are running separately because the callback requires its own protected root.
+These observations do not promote full-host compatibility or a release tuple.
+
 ## Checks not run
 
 - No newer hosted Sonar Quality Gate or complete hosted CI success is claimed.
-- Publication, final Product dependency handoff and release approval remain
-  pending.
+- Publication is approved; final Product dependency handoff and release approval
+  remain pending.
 - Complete default-inventory, four-host, CRS and load/stability qualification
   are not established by the selected tests in this record.
-- The record and index checks passed for the earlier candidate; this extension
-  requires the same focused checks before its private commit.
+- Record/source checks pass on the validated runtime-code candidate; the
+  publication-status update receives the same focused documentation checks.
 
 ## Limitations and residual risk
 
@@ -203,5 +212,5 @@ The local record pair follows the Framework's thirteen-section schema and
 retains identical mandatory identity values. The reported focused tests, actual
 NGINX TLS/protocol run and bounded Core integration slice are documented with
 their limits. The two official metadata outputs are in scope; source-map content
-is unchanged. Main-agent final checks and separate maintainer publication/release
-decisions remain pending.
+is unchanged. Main-agent focused checks passed and publication is explicitly
+approved. Current-head hosted CI, integration and release acceptance remain open.
