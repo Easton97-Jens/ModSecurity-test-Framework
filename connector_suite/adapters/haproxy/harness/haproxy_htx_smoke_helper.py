@@ -837,6 +837,185 @@ def probe_status(runtime_root: str, path: str) -> int:
     return int(read_probe(runtime_root, path)["status"])
 
 
+def crs_audit_transaction(runtime_root: str, path: str, decision: dict | None) -> str:
+    """Bind one SDK audit record to this isolated host's native intervention."""
+    root = verified_runtime_root(runtime_root)
+
+    def unique_object(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate CRS audit JSON field")
+            value[key] = item
+        return value
+
+    records = [json.loads(line, object_pairs_hook=unique_object) for line in
+               bounded_artifact_text(root, path, "CRS audit", MAX_HARNESS_EVIDENCE_BYTES).splitlines()
+               if line.strip()]
+    if len(records) != 1 or not isinstance(records[0], dict):
+        raise ValueError("one isolated probe must produce exactly one SDK audit record")
+    transaction = records[0].get("transaction", {})
+    if not isinstance(transaction, dict):
+        raise ValueError("invalid SDK audit transaction")
+    identity = transaction.get("unique_id", "")
+    if not isinstance(identity, str) or re.fullmatch(r"haproxy-htx-[0-9]+-[0-9]+", identity) is None:
+        raise ValueError("SDK audit lacks a native host-generated identity")
+    messages = transaction.get("messages", [])
+    if not isinstance(messages, list):
+        raise ValueError("invalid SDK audit messages")
+    rule_ids = set()
+    for message in messages:
+        if not isinstance(message, dict) or not isinstance(message.get("details"), dict):
+            raise ValueError("invalid SDK audit rule record")
+        rule = message["details"].get("ruleId")
+        if not isinstance(rule, str) or re.fullmatch(r"[1-9][0-9]{0,9}", rule) is None:
+            raise ValueError("invalid SDK audit rule id")
+        rule_ids.add(int(rule))
+    if decision is not None:
+        if (identity != decision.get("transaction_id") or decision.get("phase") != 2
+                or decision.get("rule_id") != 949110 or decision.get("status") != 403
+                or decision.get("action") != "deny" or not {942270, 949110} <= rule_ids):
+            raise ValueError("CRS audit does not match the actual native deny")
+    elif 949110 in rule_ids:
+        raise ValueError("allow control has a CRS blocking audit record")
+    return identity
+
+
+def run_crs_runtime(runtime_root: str, haproxy_bin: str, rules_file: str, run_id: str) -> int:
+    """Run the single pinned SQLi fixture with real allow/encoded controls."""
+    root = verified_runtime_root(runtime_root)
+    binary = checked_path(root, haproxy_bin, "native HAProxy binary", must_exist=True)
+    preamble = checked_path(root, rules_file, "prepared CRS preamble", must_exist=True)
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}", run_id) is None:
+        raise ValueError("invalid native CRS run id")
+    requests = []
+    request_lock = threading.Lock()
+    body = b"native-htx-crs-allow\n"
+
+    class Backend(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            with request_lock:
+                requests.append((self.path, self.headers.get("X-Request-Id")))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            return
+
+    backend = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Backend)
+    backend_thread = threading.Thread(target=backend.serve_forever, daemon=True)
+    backend_thread.start()
+    observations = []
+    binary_digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    try:
+        for name, uri, expected in (
+            ("allow", "/?id=42", 200),
+            ("block", "/?id=1%20UNION%20SELECT%20password%20FROM%20users", 403),
+            ("bypass", "/?id=%31%20UNION%20SELECT%20password%20FROM%20users", 403),
+        ):
+            case_root = checked_path(root, str(root / ("crs-" + name)), "CRS case", must_exist=False)
+            case_root.mkdir(mode=0o700)
+            port = free_port()
+            audit = case_root / "audit.jsonl"
+            engine_rules = case_root / "rules.conf"
+            write_text_atomic(root, str(engine_rules),
+                f'Include "{preamble}"\nSecRuleEngine On\nSecAuditEngine On\n'
+                f'SecAuditLogType Serial\nSecAuditLogFormat JSON\nSecAuditLogParts AHZ\n'
+                f'SecAuditLog "{audit}"\n', "native CRS engine rules")
+            config = case_root / "haproxy.cfg"
+            content = configuration_content(str(engine_rules), "unused.pem", port,
+                backend.server_address[1], "safe", None, None)
+            tls_bind = f"bind 127.0.0.1:{port} ssl crt unused.pem"
+            if content.count(tls_bind) != 1:
+                raise ValueError("unexpected native HTX configuration")
+            content = content.replace(tls_bind, f"bind 127.0.0.1:{port}", 1)
+            write_text_atomic(root, str(config), content, "native CRS configuration")
+            log = case_root / "stderr.log"
+            output = case_root / "stdout.log"
+            with log.open("xb") as stderr, output.open("xb") as stdout:
+                subprocess.run([str(binary), "-c", "-f", str(config)], stdout=stdout,
+                               stderr=stderr, check=True, timeout=30)
+                process = subprocess.Popen([str(binary), "-db", "-f", str(config)],
+                                           stdout=stdout, stderr=stderr)
+                try:
+                    wait_port(port)
+                    nonce = "crs-probe-" + name + "-" + run_id
+                    with request_lock:
+                        before = len(requests)
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                    try:
+                        connection.request("GET", uri, headers={"Host": "native-qualification.test",
+                            "User-Agent": "NativeQualification/1.0", "X-Request-Id": nonce,
+                            "X-Framework-Run-ID": run_id, "Connection": "close"})
+                        response = connection.getresponse()
+                        observed_status = response.status
+                        response_body = response.read(65537)
+                    finally:
+                        connection.close()
+                    if observed_status != expected or len(response_body) > 65536:
+                        raise ValueError("native CRS wire status/body bound failed")
+                    if expected == 200 and response_body != body:
+                        raise ValueError("native CRS allow did not reach the controlled backend")
+                    with request_lock:
+                        forwarded = requests[before:]
+                    if forwarded != ([(uri, nonce)] if expected == 200 else []):
+                        raise ValueError("native CRS upstream allow/deny isolation failed")
+                    deadline = time.monotonic() + 5
+                    identity = None
+                    while time.monotonic() < deadline:
+                        try:
+                            decision = decision_from_log(runtime_root, str(log), 2, 949110) if expected == 403 else None
+                            identity = crs_audit_transaction(runtime_root, str(audit), decision)
+                            break
+                        except (ValueError, OSError):
+                            if process.poll() is not None:
+                                raise ValueError("native CRS host exited during evidence capture")
+                            time.sleep(0.01)
+                    if identity is None or process.poll() is not None:
+                        raise ValueError("native CRS audit/intervention witness unavailable")
+                    observations.append({"case": name, "uri": uri, "status": observed_status,
+                        "request_id": nonce, "transaction_id": identity,
+                        "trigger_rule_id": 942270 if expected == 403 else None,
+                        "intervention_rule_id": 949110 if expected == 403 else None,
+                        "upstream_requests": len(forwarded)})
+                finally:
+                    was_running = process.poll() is None
+                    if was_running:
+                        process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
+                        raise ValueError("native CRS host did not stop cleanly") from None
+                    if not was_running or process.returncode not in (0, -15):
+                        raise ValueError("native CRS host exited unexpectedly")
+                    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as released:
+                        released.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                        released.bind(("127.0.0.1", port))
+    finally:
+        backend.shutdown()
+        backend.server_close()
+        backend_thread.join(timeout=5)
+    if (len(observations) != 3 or len({item["transaction_id"] for item in observations}) != 3
+            or hashlib.sha256(binary.read_bytes()).hexdigest() != binary_digest):
+        raise ValueError("native CRS run identity/completeness failed")
+    result = {"status": "PASS", "profile": "native-htx-crs-single-case", "run_id": run_id,
+        "connector": "haproxy", "integration_mode": "native-htx-filter", "mrts": "not-used",
+        "binary_sha256": binary_digest, "cases": observations, "cleanup": "PASS",
+        "canonical_fixture": "crs_sqli_anomaly_block", "protocol": "http/1.1",
+        "capability_promotion": "not-permitted", "framework_compatibility": "UNATTESTED",
+        "host_runtime_status": "UNATTESTED"}
+    write_text_atomic(root, str(root / "crs-result.json"), json.dumps(result, sort_keys=True) + "\n", "native CRS result")
+    print(json.dumps({key: result[key] for key in ("status", "profile", "run_id")}))
+    return 0
+
+
 def upstream_count(runtime_root: str, path: str, profile: str) -> int:
     root = verified_runtime_root(runtime_root)
     target = checked_path(root, path, UPSTREAM_REQUEST_LOG_LABEL, must_exist=False)
@@ -1717,6 +1896,10 @@ def parse_args() -> argparse.Namespace:
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("free-port")
     prepare = subparsers.add_parser("prepare-runtime-root")
+    crs_runtime = subparsers.add_parser("crs-runtime")
+    crs_runtime.add_argument("--haproxy-bin", required=True)
+    crs_runtime.add_argument("--rules-file", required=True)
+    crs_runtime.add_argument("--run-id", required=True)
     wait = subparsers.add_parser("wait-port")
     wait.add_argument("--port", required=True, type=int)
     serve = subparsers.add_parser("serve-upstream")
@@ -1819,6 +2002,7 @@ def parse_args() -> argparse.Namespace:
         validate_modes,
         serve,
         prepare,
+        crs_runtime,
         request,
         streaming,
         wait,
@@ -1847,6 +2031,9 @@ def command_handlers(args: argparse.Namespace) -> dict[str, Callable[[], int]]:
     """Map each parser-selected command to its validated implementation."""
 
     return {
+        "crs-runtime": lambda: run_crs_runtime(
+            args.runtime_root, args.haproxy_bin, args.rules_file, args.run_id,
+        ),
         "run-p4-mode-probes": lambda: run_p4_mode_probes(
             args.runtime_root, args.haproxy_bin, args.canonical_rules,
             args.tls_certificate, args.tls_ca_certificate, args.followup_port, args.run_id,
