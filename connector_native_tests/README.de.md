@@ -1112,7 +1112,7 @@ Bodies, vollständiges Streaming/Konfiguration/C-Parität, Fehler-/Last-/native
 Speicherprüfung und vollständige Profilabnahme bleiben offen. Gesamtstand0/10.
 
 
-## Separate Traefik-WASM-MSE1-Lane für den Allow-Handoff
+## Separate Traefik-WASM-MSE1-Lane für gepufferten Handoff und Aktionen
 
 `connector_native_tests.traefik_wasm_mse1` wählt das explizite Profil
 `traefik-wasm-mse1-handoff`. Die Lane baut den veröffentlichten Parent-Guest
@@ -1137,6 +1137,24 @@ export ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=traefik-wasm-mse1-handoff
   --target-root /external/private/fresh-empty-target \
   --socket-parent /external/private/short-owned-socket-parent
 ```
+
+Mit `--actions` kommen acht funktionale Hostfälle hinzu: ursprüngliche
+P1/P2/P3/P4-Deny-YAMLs und das ursprüngliche P1-Redirect-YAML sowie drei ausdrücklich
+separate P2/P3/P4-Redirect-Marker. Jeder Fall behält einen ursprünglichen MSE1-Owner.
+Originalregeln, IDs, URI, Header, Auditvorgaben und Erwartungen werden durch den
+bestehenden Katalogvertrag materialisiert. P3 erhält den erforderlichen
+Last-Modified-Originheader. Die drei Marker sind keine ursprüngliche Korpusabdeckung.
+
+Native Entscheidung und separater OUTCOME-Bericht werden unabhängig von
+wirklichem Clientstatus, Location, exakten Ersatzbytes und Backendaufrufen
+geprüft. P1/P2 dürfen keinen Backendaufruf auslösen; P3/P4 erhalten die ursprünglichen
+Anfragebytes. Alle ursprünglichen Common-Events bleiben erhalten und werden
+unabhängig geprüft. Die ursprünglichen Katalogassertionen prüfen die native
+Entscheidung; der zusätzliche Hostbericht wird separat geprüft. SDK-Mutationen
+belegen keinen ursprünglichen Antwort-COMMIT oder Clienterfolg. Die drei bisherigen
+Allow-Fälle, globale Defaultauswahl und alle vorhandenen Fristen bleiben gleich.
+Beide SDK-Puffer bleiben nötig; dies belegt weder First-byte-/Streamingverhalten
+noch einen vollständigen Ersatz der Go-Middleware.
 
 Target- und Socket-Eltern müssen bereits physische eigene `0700`-Verzeichnisse
 sein; das Target muss leer sein. Der Socket-Elternpfad muss Platz für direkte

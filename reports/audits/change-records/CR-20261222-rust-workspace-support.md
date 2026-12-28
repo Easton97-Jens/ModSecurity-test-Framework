@@ -2083,3 +2083,28 @@ Host evidence stays at d11/0c3; no unchanged Native/WASI host run is repeated.
 The old f8 canonical result is not relabelled. Root owns normal publication
 and new-head CI; recorded Framework42 and MRTS488 are unchanged. Whole-profile
 acceptance remains 0/10.
+
+
+### Buffered Traefik MSE1 precommit actions, 2026-12-28
+
+The existing opt-in host lane now accepts `--actions`, adding eight functional
+P1-P4 Deny/Redirect scenarios alongside its three unchanged Allow controls.
+Five scenarios render unchanged original YAMLs with the existing catalogue and
+audit contract; three P2/P3/P4 Redirect markers remain explicitly separate.
+Actual client status, exact Location/replacement body and backend dispatch are
+checked separately from the original native decision and its additional MSE1
+OUTCOME report. Original event files and Common hashes remain intact. P1/P2
+require zero backend requests; response actions retain original request bytes.
+No original-response COMMIT, streaming/first-byte semantics or complete Go
+replacement is inferred. Existing deadlines, default selectors, protected
+revision pins and read-only MRTS stay unchanged.
+
+A genuine functional RED reproduces the old Allow-only result settlement;
+the minimal change and twenty focused Python guards pass on the selected
+Framework-owned Python. Ruff 0.17.4 check/format pass. A missing local import
+was caught and corrected in the expanded guard run; the failed attempt remains
+private. The actual host lane is NOT_RUN at this source checkpoint, pending
+Root's genuine Parent/Framework candidate freeze. Existing historical host
+results retain their own source identity. No new runtime or full-profile PASS
+is claimed; full migration acceptance remains 0/10. Root owns Git/delivery,
+the generated archive refresh, final host verification and published-head CI.

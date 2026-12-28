@@ -1043,7 +1043,7 @@ large/slow bodies, full streaming/configuration/C parity, fault/load/native
 memory and complete profile acceptance remain open. Full acceptance is0/10.
 
 
-## Separate Traefik WASM MSE1 Allow handoff lane
+## Separate Traefik WASM MSE1 buffered handoff/action lane
 
 `connector_native_tests.traefik_wasm_mse1` selects the explicit
 `traefik-wasm-mse1-handoff` profile. It builds the published Parent Guest
@@ -1067,6 +1067,23 @@ export ON_DEMAND_TESTS=1 CONNECTOR_TEST_PROFILE=traefik-wasm-mse1-handoff
   --target-root /external/private/fresh-empty-target \
   --socket-parent /external/private/short-owned-socket-parent
 ```
+
+Add `--actions` to include eight additional functional host cases: original
+P1/P2/P3/P4 Deny YAMLs and the original P1 Redirect YAML, plus three explicitly
+separate P2/P3/P4 Redirect markers. Each keeps one original MSE1 owner. Original
+rules, IDs, URI, headers, audit requirements and expectations are rendered through
+the existing catalogue contract. P3 materializes the required Last-Modified
+origin header. The three markers are not original catalogue coverage.
+
+The native decision and its separate OUTCOME report are checked independently
+of actual client status, Location, exact replacement body and backend dispatch.
+P1/P2 must dispatch zero backend requests; P3/P4 retain the original request
+bytes. All original Common events remain retained and independently checked;
+the original catalogue assertions consume the native decision, while the
+additional host report has its own check. No original-response COMMIT or client
+success is inferred from SDK mutations. The default three Allow cases, global
+default selection and all existing deadlines remain unchanged. Both SDK buffers
+remain required; this is no first-byte/streaming or complete Go-replacement claim.
 
 The target and socket parents must already be physical owned `0700` directories;
 the target must be empty. The socket parent must leave room for the direct
