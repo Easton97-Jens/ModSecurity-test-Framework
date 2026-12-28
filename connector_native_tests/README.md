@@ -1188,3 +1188,46 @@ remain source-plus-run inferences, without direct FD/syscall, peer-PID or
 VM-identity proof. BufferRequest/BufferResponse remain required; retained-copy
 bounds are not total heap bounds. Streaming, first-byte behavior, late actions,
 complete Go replacement and full-profile acceptance remain open at 0/10.
+
+## HAProxy original P1 catalogue (on demand)
+
+`haproxy_catalog.py` selects exactly the existing
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` and
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Original rules,
+requests, expectations and YAML digests remain unchanged. The caller renders the
+canonical `tests/rules/no-crs-baseline.conf` preamble and existing audit macros,
+then checks rules 1100001/1100002, actual HTTP 403/429 and original audit messages.
+It adds only the required default Host field when absent; it adds no correlation
+header. Actual HAProxy method/URI access records associate the two requests with
+their original `haproxy-htx-<native-stream-id>` transactions. The Common hash
+chain, P1 action, one normal P5 cleanup and zero origin dispatch must agree.
+
+Select the same Framework interpreter, explicit repository revisions, external
+roots, native SDK 3.0.19 and `CONNECTOR_TEST_PROFILE=haproxy-rust-htx-direct-native`
+as for the existing direct lane. Build a fresh reviewed native host using the
+Parent `build-native.py --direct-engine` with its exact current HAProxy archive
+contract (3.2.28 at this preparation checkpoint). With `ON_DEMAND_TESTS=1`, run:
+
+```sh
+"$PYTHON" -P -m connector_native_tests.haproxy_catalog \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+The existing preparation verifies the build review, actual compiler/native SDK,
+live host/library mappings and same-context preflight. Existing source rechecks,
+the 600-second bound and owned process/thread cleanup remain required. Raw client
+body and audit bytes stay in bounded private evidence; the receipt binds their
+digests. The additional producer is consumed by the native Framework source digest
+and declared in the existing Rust source pool. Default cases, selectors and quotas
+are unchanged; functional guards remain explicitly on demand.
+
+The original `deny_request_body_marker_403.yaml` requires
+`request_body_buffered` and is refused before native preparation or traffic.
+This caller retains the direct route's `nbthread 1`, streaming request semantics
+and Strict refusal. It adds no SPOP, worker, reload or late-abort qualification.
+Focused materialization/assertion guards pass; current 3.2.28 host acceptance on
+both physical compilers remains pending at this source-preparation checkpoint.

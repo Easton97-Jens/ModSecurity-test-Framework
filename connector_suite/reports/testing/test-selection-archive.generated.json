@@ -1382,7 +1382,7 @@
       "source_sha256": "a5c97d2115b2e31089b5b3d66beb9889b117d19f8a6d71e28523f6a9b892b511"
     }
   ],
-  "on_demand_definition_count": 10154,
+  "on_demand_definition_count": 10165,
   "purpose": "Framework-owned definition archive; connector_suite/config/testing/active-cases.json alone selects Connector defaults.",
   "schema_version": 2,
   "sources": [
@@ -14725,6 +14725,25 @@
     },
     {
       "contains_selected_definitions": [],
+      "framework_path": "tests/connector_adapter/test_haproxy_catalog.py",
+      "on_demand_definitions": [
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_materialized_rules_preserve_original_preamble_and_audit_paths",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_original_audit_requirement_cannot_be_replaced_by_correct_http_status",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_only_the_two_original_p1_cases_are_selected",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_original_request_is_serialized_without_fixture_correlation_headers",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_truncated_original_response_stays_a_failure",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_original_assertions_require_client_status_native_rule_phase_and_audit",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_native_associations_require_exact_originals_and_one_normal_cleanup",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_valid_hashes_cannot_substitute_a_different_original_request",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_any_origin_dispatch_prevents_catalogue_acceptance",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_changed_original_source_is_rejected_before_rule_materialization",
+        "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_catalog.HAProxyCatalogueTests.test_buffered_p2_is_rejected_before_any_native_lane"
+      ],
+      "source": "framework/tests/connector_adapter/test_haproxy_catalog.py",
+      "source_sha256": "fef8bfb52a04f574f3e83e7281e72ffdb3a6b74c007c2a93e2c1a9e45d25c890"
+    },
+    {
+      "contains_selected_definitions": [],
       "framework_path": "tests/connector_adapter/test_haproxy_command_projection.py",
       "on_demand_definitions": [
         "modsecurity_test_framework.selftests.connector_adapter.test_haproxy_command_projection.HaproxyCommandProjectionTests.test_native_materializer_records_authenticated_original_and_executed_hashes",
@@ -15000,7 +15019,7 @@
         "modsecurity_test_framework.selftests.connector_adapter.test_rust_infrastructure_catalogue.RustInfrastructureControllerTests.test_supply_receipt_requires_exactly_one_started_method_without_skips_or_expected_failure"
       ],
       "source": "framework/tests/connector_adapter/test_rust_infrastructure_catalogue.py",
-      "source_sha256": "8e0fbecbe5b7aad876018863bc02fb68343d466651d217c06ef716263047cfaa"
+      "source_sha256": "f4f5cb67a842a11560e35cf1540f2efda306df8a95671ec1db2449d6310d7cbc"
     },
     {
       "contains_selected_definitions": [],

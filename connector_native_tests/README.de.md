@@ -1268,3 +1268,50 @@ Peer-PID- oder VM-Identitätsbeleg. BufferRequest/BufferResponse bleiben Pflicht
 Grenzen eigener Kopien sind keine gesamten Heapgrenzen. Streaming,
 First-Byte-Verhalten, späte Aktionen, vollständiger Go-Ersatz und vollständige
 Profilabnahme bleiben bei 0/10 offen.
+
+## HAProxy-Original-P1-Katalog (auf Abruf)
+
+`haproxy_catalog.py` wählt genau die vorhandenen
+`tests/cases/no-crs-baseline/deny_header_marker_403.yaml` und
+`tests/cases/no-crs-baseline/deny_with_alternative_status.yaml`. Originalregeln,
+Anfragen, Erwartungen und YAML-Digests bleiben gleich. Der Caller rendert die
+kanonische Preamble `tests/rules/no-crs-baseline.conf` und vorhandene Auditmakros
+und prüft Regeln 1100001/1100002, tatsächliches HTTP 403/429 und originale Auditmeldungen.
+Nur das erforderliche Standard-Host-Feld wird bei Fehlen ergänzt; es gibt keinen
+zusätzlichen Korrelationsheader. Tatsächliche HAProxy-Accessrecords mit Methode/URI
+ordnen beide Anfragen ihren ursprünglichen Transaktionen
+`haproxy-htx-<native-stream-id>` zu. Common-Hashkette, P1-Aktion, genau ein normaler
+P5-Cleanup und null Origin-Dispatches müssen übereinstimmen.
+
+Framework-Interpreter, explizite Repositoryrevisionen, externe Wurzeln, natives
+SDK 3.0.19 und `CONNECTOR_TEST_PROFILE=haproxy-rust-htx-direct-native` werden wie
+beim vorhandenen Direct-Caller gewählt. Einen frischen geprüften nativen Host mit
+Parent `build-native.py --direct-engine` und dessen exaktem aktuellem
+HAProxy-Archivvertrag bauen (3.2.28 an diesem Vorbereitungscheckpoint).
+Mit `ON_DEMAND_TESTS=1` ausführen:
+
+```sh
+"$PYTHON" -P -m connector_native_tests.haproxy_catalog \
+  --case tests/cases/no-crs-baseline/deny_header_marker_403.yaml \
+  --case tests/cases/no-crs-baseline/deny_with_alternative_status.yaml \
+  --haproxy-build-review "$HAPROXY_BUILD_REVIEW" \
+  --haproxy-build-review-sha256 "$HAPROXY_BUILD_REVIEW_SHA256" \
+  --modsecurity-version 3.0.19
+```
+
+Die vorhandene Vorbereitung prüft Buildreview, tatsächlichen Compiler und
+natives SDK, Live-Host-/Bibliotheksmaps und den Preflight im selben Kontext.
+Vorhandene Quellennachprüfungen, die 600-Sekunden-Grenze und eigene Prozess-/Thread-
+Bereinigung bleiben Pflicht. Rohe Clientbody- und Auditbytes bleiben in begrenzten
+privaten Belegen; das Receipt bindet ihre Digests. Der zusätzliche Producer wird
+vom nativen Framework-Quelldigest konsumiert und im vorhandenen Rust-Quellenpool
+deklariert. Defaultfälle, Selektoren und Quoten bleiben gleich; funktionale Guards
+bleiben ausdrücklich auf Abruf.
+
+Das Original `deny_request_body_marker_403.yaml` verlangt
+`request_body_buffered` und wird vor nativer Vorbereitung oder Traffic verweigert.
+Der Caller behält `nbthread 1`, Request-Streaming und Strict-Verweigerung des
+Direct-Pfads. Er ergänzt keine SPOP-, Worker-, Reload- oder Late-Abort-Qualifikation.
+Fokussierte Materialisierungs-/Assertionsguards bestehen; aktuelle 3.2.28-
+Hostabnahme mit beiden physischen Compilern bleibt an diesem Quellvorbereitungs-
+Checkpoint ausstehend.
